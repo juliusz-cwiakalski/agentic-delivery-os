@@ -1,0 +1,141 @@
+change_id: GH-412
+title: "M4-S41: Parallel lanes — a lease per lane, a cap per repository,
+  admission, sync before the pull request (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-412/parallel-lanes-lease-cap-sync
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+decisions:
+  - text: "Milestone confirmed at intake: the ticket is attached to M4:
+      Jaiship-native delivery (milestone 5). No milestone change proposed."
+    date: "2026-11-27"
+  - text: "Requirements are complete and need no owner question. The ticket body
+      plus the three owner comments of 2026-11-27 define six required behaviours
+      and six acceptance criteria. One amendment (the multi-repository work-item
+      scope question) is explicitly assigned to this change to settle and name;
+      it is a design settlement owned by the specification phase, not a blocking
+      human question."
+    date: "2026-11-27"
+  - text: "Scope reading, taken from the ticket and the comments without adding or
+      removing scope: (1) a lease per lane keyed by repository and work item,
+      with a per-repository lane cap whose shipped default is 1 (today's
+      behaviour) and a per-work-item single-flight that holds across worktrees;
+      (2) second-lane admission only when the cap allows it, the declared budget
+      funds it, and no live lane has needed more than one sync iteration; (3) a
+      declarative budget until per-lane spend exists (maximum concurrent lanes
+      and a minimum paid balance per live lane; spend reports 0 today so nothing
+      is derived from it); (4) sync before the pull request, with the
+      commit-range gate passing and CI green on the pushed head before
+      result=pr-open; (5) closeout removes each worktree only after that lane's
+      own merge is confirmed, sweeping its logs first; (6) lanes, board and
+      dispatch status show each lane's worktree path and whether its branch is
+      behind the base."
+    date: "2026-11-27"
+  - text: "The multi-repository amendment is settled in the specification phase and
+      must be named there. PM reading carried into specification: the delivered
+      worktree lane is single-repository (one lane record keyed by ref, one
+      worktree path, one base branch), and no product manifest that enumerates a
+      work item's member repositories is delivered, so the second arm is the
+      initially preferred one — declare a multi-repository work item out of
+      worktree scope by name and refuse it by name, keeping the main checkout on
+      the base branch. The specification must verify that code truth before
+      choosing; if a member list is in fact resolvable, the first arm (one
+      worktree per member, counted once in each repository) becomes feasible and
+      the choice must be justified. Either choice is recorded; a
+      precedent-setting one needs a decision record via @decision-advisor."
+    date: "2026-11-27"
+  - text: "Delivery notes from the owner, binding for this lane: add the change's
+      changeset before the first gate run (TC-RELEASE-001 fails a packages
+      change with no changeset); run only the tests this change affects while
+      working and the whole battery once, at the gate (about 28 minutes, 97 per
+      cent the test step); do not search the file system outside the checkout
+      and this change folder. Gate evidence uses TMPDIR=$PWD/tmp/tmpdir; commits
+      go through the commit primitive; the pull request targets main-tools."
+    date: "2026-11-27"
+  - text: "Vocabulary per ODR-0006, restated by the owner on 2026-11-27: a product
+      is one or more repositories planned and delivered as one; a member is a
+      repository; Jaiship is the tool, never the product; project appears only
+      as a tracker's own word or inside an existing identifier. This change
+      coins no identifier containing project (no code name, configuration key,
+      flag, schema field or help text). The surfaces this change adds or extends
+      say repository and work item. Identifiers are renamed by GH-408, which
+      lands after this change."
+    date: "2026-11-27"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start (2026-11-27): phase list GH-412 returned
+      a verified registry with no phase records; no GH-412 branch exists locally
+      or on the remote; no pull request exists for GH-412; no change folder
+      existed. The lane worktree is detached at 383d5bca, byte-identical to
+      local main-tools and origin/main-tools after observation, and the working
+      tree is clean. This is a lifecycle start that continues the recorded lane,
+      not a second session."
+    type: info
+    date: "2026-11-27"
+  - text: "Recorded lane at session start: dispatch status GH-412 reports one
+      active, live, non-stale lane in this worktree — marker active, probe live,
+      harness opencode, iteration 1, restarts 0, sessionId
+      ses_de11fb9b2ffeZgQp8qspeCqtkt, attemptId
+      attempt-GH-412-1795814341822-acbcc794-8699-4272-b841-e43571756a16,
+      worktreePath equal to this session's own working directory, recorded at
+      2026-11-27T21:19:01.822Z. The repository lease is the lane's own
+      acquisition record. That is this session's own record, so the run
+      continues the recorded lane rather than starting a second one."
+    type: info
+    date: "2026-11-27"
+  - text: "System-spec cross-check for clarify_scope. feature-dispatch-engine.md
+      (Current) documents a repository-exclusive lease claimed once and never
+      renewed by the claim, per-ref single-flight decided inside that claim, and
+      the worktree-per-lane foundation (detached at the base tip, resume
+      verification, additive worktree path). It states no per-repository lane
+      cap, no second-lane admission, no sync-before-pull-request and no behind
+      indicator. feature-closeout.md documents worktree removal after a
+      confirmed merge and the bounded runner-log sweep.
+      feature-quality-gates-and-pr.md and feature-merge-verify-deploy.md
+      document the pull-request and merge path, and merge.sync-required exists
+      as a merge-time refusal. The change therefore closes a documented coverage
+      gap and the spec must be reconciled in phase 7; no contradiction was
+      found."
+    type: info
+    date: "2026-11-27"
+  - text: "Code-truth facts that constrain the specification (verify each before
+      relying on it): the queue lease contract declares the scope set
+      [repo-exclusive, worktree] and names worktree as declared-only, and the
+      fold keeps at most one active lease per repository keyed
+      queue.leases:<repository>; the dispatch claim uses the fixed holder
+      dispatch and never renews; the lane record is keyed by ref
+      (dispatch.lanes:<ref>) and carries an optional worktreePath and
+      providerProfile; the lane policy keys in use are lane.liveness-interval,
+      lane.restart-budget, lane.worktree-root, lane.disable-worktrees and
+      lane.disable-peak-pausing; spend reports no per-lane cost today."
+    type: info
+    date: "2026-11-27"
+  - text: "Doc-risk inventory for phase 7 (current-truth docs likely to change):
+      doc/spec/features/feature-dispatch-engine.md (leases, admission, lane
+      record, operator surfaces, worktree placement, behind),
+      feature-scheduling-engine.md (queue lease fold), feature-closeout.md
+      (per-lane removal ordering and sweep), feature-quality-gates-and-pr.md and
+      feature-delivery-lifecycle.md (sync before the pull request),
+      feature-merge-verify-deploy.md (merge-time sync), feature-peak-pausing.md
+      (lease renewal through the park), feature-provider-profiles.md (budget
+      nomination) if the declared budget lands there, feature-config-layer.md
+      for every new configuration key, the relevant doc/quality/test-specs
+      pages, doc/guides/engine-first-operations.md,
+      doc/guides/change-lifecycle.md and AGENTS.md, the reference pages for
+      lanes, board and dispatch status, plus a new or amending decision record
+      for the lease-scope and admission ruling. The changeset under .changeset/
+      is required before the first gate run."
+    type: info
+    date: "2026-11-27"
