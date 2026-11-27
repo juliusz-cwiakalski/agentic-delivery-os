@@ -8,7 +8,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
   specification: { started: null, completed: 2026-11-27T21:34:58.253Z }
   test_planning: { started: null, completed: 2026-11-27T21:43:54.360Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-11-27T22:24:17.187Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -98,6 +98,81 @@ decisions:
       as the thirtieth prompt-required command (GH-416 delivered twenty-nine).
       Cap 1 must reproduce every delivered refusal and payload; the single
       declared cap-1 payload delta is the lane lease's leaseScope value."
+    date: "2026-11-27"
+  - text: "Ruling R1 (plan finding I-11), accepted: the post-sync commit-range gate
+      is a lane-run instruction ordered by the two product surfaces (as the
+      pr_creation step already orders the gate today), not a typed port inside
+      `sync`. The typed parts this change delivers for the tail are the `sync`
+      command and the bounded CI read window. Adding a typed gate act would put
+      a script-path literal into the no-shell surface and needs a spec amendment
+      first; that is not this change. The test plan's gate-port arms are
+      re-expressed as ordered-instruction plus the gate's own verdicts."
+    date: "2026-11-27"
+  - text: "Ruling R2 (plan finding I-13), accepted: a lane has consumed its sync
+      iteration when ANY record in that lane's `dispatch.lane-sync` family
+      records a consumed iteration, not only the newest record. NFR-5 bounds the
+      iteration across the lane's whole life and the ticket says no live lane
+      may have needed more than one; a newest-only read would admit a second
+      merge after a later `up-to-date` record. The one bounded family read
+      already returns the needed history."
+    date: "2026-11-27"
+  - text: "Ruling R3 (plan finding I-15), accepted: the sync budget is consulted
+      before any act, on the lane's own recorded history, with no fetch. A lane
+      whose iteration is spent answers `sync-budget-exhausted` for every
+      default-form invocation and appends no record; `--check` remains available
+      because it merges nothing."
+    date: "2026-11-27"
+  - text: "Ruling R4 (plan finding I-4), accepted: the append-only sync operation is
+      a declared member of the seam's closed MERGE_GIT_OPERATIONS union, so the
+      exported union stays the truth of everything the seam performs; the two
+      exact pins move by one and the no-force-capable pattern pin stays green.
+      TDR-0080 records the membership."
+    date: "2026-11-27"
+  - text: "Ruling R5 (plan finding I-5), accepted: the bounded CI wait is composed
+      over the delivered check-run read and lives in the verify-gates command
+      and/or the sync use case, with the verify-gates contract only if needed.
+      No new source name, verdict, reason or failure class; a third home is
+      drift."
+    date: "2026-11-27"
+  - text: "Ruling R6 (plan finding I-8), accepted: the cap-1 `queue.lease-conflict`
+      is produced inside the claim fence, and the pre-claim other-ref refusal
+      arm retires into the in-fence arm, which already produces the delivered
+      bounded detail and `conflict` projection. NFR-3 requires the verdict
+      inside the fence; the committed cap-1 byte fixture decides, and a delta is
+      a change defect."
+    date: "2026-11-27"
+  - text: "Ruling R7 (plan findings I-1 and I-2), accepted: the three refusal rows
+      cannot land without the pinned table totals, the queue row set, the
+      allowlist counts, the five count-bearing doc/spec pages and the documented
+      rows in feature-result-contract.md moving in the SAME commit, because the
+      aggregate gate's error-table sync check fails an undocumented source
+      entry. Those pinned statements therefore move in plan phase 1 (a delivery
+      phase); the behavioural reconciliation of every other current-truth page
+      stays with lifecycle phase 7. The spec's section 16/18 split is corrected
+      to say so."
+    date: "2026-11-27"
+  - text: "Ruling R8 (plan findings I-3, I-10 and I-14), accepted: the GH-416
+      surface pin is re-keyed to the evidence push (the occurrence after the
+      phase completion), never relaxed; the composition proof uses the existing
+      tests/behaviour/entrypoint-composition.test.ts and
+      tests/structure/entrypoint-bin.test.ts, and the non-existent
+      tests/structure/entrypoint-composition.test.ts path is corrected in the
+      test plan; TP-R1 governs a second conflicting invocation, so it appends a
+      second `conflicted` record while the answer-only budget refusal appends
+      none."
+    date: "2026-11-27"
+  - text: "Ruling R9 (plan finding I-12), accepted: the post-final re-check is
+      skipped when the tail itself recorded no base head. `sync <ref> --check`
+      with no recorded base answers `failed` with the delivered `unclassified`
+      cause inside the five-value answer set, appends no record, and guesses no
+      base from the checkout; a sixth answer token is drift."
+    date: "2026-11-27"
+  - text: "Ruling R10 (plan findings I-6, I-7 and I-9), accepted: the lockstep
+      verdict-tuple baseline is captured in phase 1 and the multi-repository
+      unchanged-path baselines at the start of phase 3, each before that phase's
+      first edit; TDR-0080 is the declared expectation for the next free
+      technical decision id; and the phase-9 reach list beyond the spec's page
+      list is conditional and handed to @doc-syncer at lifecycle phase 7."
     date: "2026-11-27"
 open_questions: []
 blockers: []
@@ -215,4 +290,50 @@ notes:
       privacy-release check, the delivered merge and push seams, and the cap-1
       fixture captured before implementation)."
     type: info
+    date: "2026-11-27"
+  - text: "Plan accepted at PM validation: chg-GH-412-plan.yaml, revision v1.0,
+      schema delivery.plan.v1, tier full, nine phases (1-8 delivery, 9
+      planning), with each of the 13 ACs and 48 TCs owned by exactly one phase.
+      `jaiship plan validate GH-412` reports verdict=valid,
+      readyForDevelopment=true. The plan's cross-artifact findings are resolved
+      by the ten accepted rulings R1..R10 above, and the corrections they
+      require are staged with this plan: spec revision 1.2 (any-record sync
+      consumption, the pre-act budget refusal, the lane-run gate instruction,
+      the no-base `--check` answer, the section 16/18 split, and the
+      MERGE_GIT_OPERATIONS membership) and test plan revision 1.1 (TP-R7, TP-R8,
+      the gate-verdict suite, the corrected composition suite path, and TP-R1's
+      second-conflict record). Artifact obligations: phase 1 creates the
+      lockstep changeset before any gate runs, phase 8 stages TDR-0080 as
+      Proposed with its index row, phase 9 declares the phase-7 reconciliation
+      input, and the aggregate gate runs once at lifecycle quality_gates."
+    type: info
+    date: "2026-11-27"
+  - text: "Resume reconciliation (2026-11-27T22:22Z): `dispatch status GH-412` names
+      this harness (pid 1555726, session ses_de0e81466ffekIZj7ZEaaN0gKk, attempt
+      attempt-GH-412-1795817988736-8c003cc8-70d3-4e47-8cc0-1cc56176f196,
+      ownerStartedAt 22:19:35Z, marker active, probe live, stale false) as the
+      one live lane. The earlier attempt attempt-GH-412-1795814341822-...
+      (session ses_de11fb9b2..., the attempt named in the intake note) was still
+      running in this same worktree and rewriting the spec and test plan through
+      two subagents; it was stopped pid-tree-wise (SIGTERM to 14 pids, zero
+      survivors, nothing outside its tree signalled) before this lane wrote
+      anything, because two writers on one capsule can truncate artifacts and
+      duplicate phase records. Post-stop validation: plan valid, pm-notes lint
+      conforms, both Markdown files parse with intact frontmatter and tails,
+      `git diff --check` clean, and every R1..R10 marker present (TP-R7 23,
+      TP-R8 8, MERGE_GIT_OPERATIONS 6, the corrected composition suite path 6,
+      `unclassified` 8). Resume sync: `git fetch origin --prune` left the branch
+      3 ahead / 0 behind origin/main-tools at 383d5bcab, so no merge was
+      needed."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: two PM attempts ran concurrently on GH-412. The dispatcher started
+      the second attempt at 22:19:35Z while the first (21:19:22Z) was still live
+      and mid-write, and the second became the recorded lane; the first had to
+      be stopped to keep one writer per capsule. Cost: roughly twenty minutes of
+      state detection and re-validation, plus the risk window before the stop.
+      Improvement: dispatch should refuse a second attempt while a live
+      attempt's probe is live, and a resumed PM should treat an advancing mtime
+      in its own change folder as a stop condition before writing."
+    type: retro
     date: "2026-11-27"
