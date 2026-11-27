@@ -7,7 +7,7 @@ delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
   specification: { started: null, completed: 2026-11-27T22:51:13.833Z }
-  test_planning: { started: null, completed: 2026-11-27T21:43:54.360Z }
+  test_planning: { started: null, completed: 2026-11-27T23:06:07.820Z }
   delivery_planning: { started: null, completed: 2026-11-27T22:24:17.187Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
