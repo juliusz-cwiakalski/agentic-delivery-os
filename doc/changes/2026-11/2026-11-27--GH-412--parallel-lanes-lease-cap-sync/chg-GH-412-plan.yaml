@@ -6,10 +6,12 @@
 # remediation for the findings routed to delivery_planning (readiness-review/
 # readiness-iter-1.md: findings 3, 4, 5, 7, 13, 23, 25) and for the
 # plan-visible consequences of findings 1, 2, 6, 8, 9, 10, 11, 12, 16, 18,
-# 21, and 22, re-derived from spec v1.3 and test plan v1.2, both read in
-# full, and carrying the binding rulings R11 to R24 of the change's
-# pm-notes. The phase count and order are unchanged (nine phases, ids 1 to
-# 9), so every phase id, AC reference, and TC reference keeps its number.
+# 21, and 22, re-derived from spec v1.4 and test plan v1.3 (read in full
+# at v1.3 and v1.2, then their R25 revisions checked in every passage the
+# two revision logs name), and carrying the binding rulings R11 to R25 of
+# the change's pm-notes. The phase count and order are unchanged (nine
+# phases, ids 1 to 9), so every phase id, AC reference, and TC reference
+# keeps its number.
 #
 # Changelog against v1.0 (DoR iteration 1; the ruling in brackets):
 #   - phase 4 delivers the fetch as a NEW adapter seam in the push seam's
@@ -62,16 +64,26 @@
 #     reserved-word scan TC-VOCAB-001 (phase 5); R24 AC-F5-2 judged from
 #     observed evidence, the agent definition, and the lifecycle prompt.
 #   - new plan findings I-16 to I-21 are recorded in the findings block.
+#   - R25 (spec v1.4, test plan v1.3): `green`, `red`, `pending` and
+#     `unknown` are the tail's four DERIVED decision labels, not delivered
+#     contract tokens; the head mode returns the delivered verdict
+#     (`pass | fail | unknown`) with the delivered `ci-*` outcome and
+#     reason tokens, and the tail derives the labels (finding I-18).
+#     tests/behaviour/closeout-queue-removal.test.ts is a delivered suite
+#     (finding I-16). Carried in the header comments, in the phase 5
+#     comment block with its exit criterion, and in one escalation
+#     trigger's wording; no case, AC, scope entry, summary, owner, or
+#     phase moved.
 #
 # Sources, the single source of truth for every phase, case, and path below:
-#   chg-GH-412-spec.md (v1.3: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
+#   chg-GH-412-spec.md (v1.4: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
 #   NFR-1..NFR-12, RSK-1..RSK-15, NG-1..NG-13, AC-F1-1..AC-F9-3, nineteen
 #   acceptance criteria, Appendices A to H), this folder;
-#   chg-GH-412-test-plan.md (v1.2: 16 families, 55 cases, readings TP-R1..R17,
+#   chg-GH-412-test-plan.md (v1.3: 16 families, 55 cases, readings TP-R1..R17,
 #   residuals R-1, R-3, R-4 with R-2 closed by the worktree guard, boundary
 #   CB-1), this folder;
 #   chg-GH-412-pm-notes.yaml, whose decisions bind this plan (the intake
-#   decisions and the rulings R1..R24);
+#   decisions and the rulings R1..R25);
 #   readiness-review/readiness-iter-1.md, the Definition of Ready iteration 1
 #   record this revision answers.
 # Precedent plans read for shape and for pinned-surface discipline:
@@ -398,7 +410,7 @@
 #   phase 9  TC-DOCCHECK-001 (manual, after the lifecycle's documentation
 #            phase); it names the gate half of TC-RELGATE-001
 # Step numbers are cited by content first and number second, against test
-# plan v1.2.
+# plan v1.3 (each cited step re-read there: R25 moved no step number).
 #
 # AC ownership: each of the nineteen acceptance criteria is owned by exactly
 # one phase, the phase that completes it. The phases in brackets carry a
@@ -522,10 +534,14 @@
 #     budget, closed causes); the merge seam stays network-free and
 #     tests/checks/merge-branch-read-scan.test.ts is never edited.
 #   - The CI read is the CI-only head mode `verify gates --head <sha>`
-#     (R12, NG-13): no pull-request resolution, the lifecycle and
-#     pull-request gates skipped, exactly one of green, red, pending, and
-#     unknown; `sync` gains no CI member; no verdict, reason, or failure
-#     class is added.
+#     (R12, NG-13, R25): no pull-request resolution, the lifecycle and
+#     pull-request gates skipped; the mode returns the delivered verdict
+#     (`pass | fail | unknown`) with the delivered `ci-*` outcome and
+#     reason tokens, and the TAIL derives exactly one of green, red,
+#     pending, and unknown from that read. The four labels are not
+#     contract tokens; wherever a phase comment says the mode "answers"
+#     one of them, it reads under this rule. `sync` gains no CI member;
+#     no verdict, reason, or failure class is added.
 #   - The sync merge is an append-only merge behind three preconditions
 #     (R21): an attached HEAD on the lane's change branch, a clean working
 #     tree, and no merge in progress; an unmet one is the delivered
@@ -641,8 +657,10 @@
 #      two guides whose `pr_creation` step names the tail, the queue and
 #      verify-gates reference pages, and doc/00-index.md. Each is
 #      conditional, in phase 9. The two pages of finding 23 are no longer
-#      here: spec v1.3 and test plan v1.2 list them, so they are primary
-#      phase-9 input.
+#      here: test plan v1.3 lists them (TC-DOCCHECK-001 step 8 and its
+#      target layer), so they are primary phase-9 input; spec v1.4 section
+#      16 does not name them, so the pair stands on the test plan and on
+#      this plan's phase-9 scope.
 #   I-10 (owned by phase 5; settled by R8) Test plan v1.0 named a suite
 #      that does not exist: tests/structure/entrypoint-composition.test.ts.
 #      The tree holds the composition suites at
@@ -700,18 +718,17 @@
 #      because it merged nothing and has no record outcome, although its one
 #      fetch did run (R11: post-fetch, pre-merge); a precondition refusal
 #      appends nothing because it never reached the act.
-#   I-16 (owned by phase 7; route: test-plan-writer, PM) Test plan v1.2
-#      labels tests/behaviour/closeout-queue-removal.test.ts "(new)" for
+#   I-16 (owned by phase 7; settled by R25) Test plan v1.2 labelled
+#      tests/behaviour/closeout-queue-removal.test.ts "(new)" for
 #      TC-LANECLOSE-004 (its target layer, the section 7 row, the section
 #      7.1 run line, and the suite-placement note). The tree holds that file
 #      as a DELIVERED suite of 317 lines (TC-QLC-020 to TC-QLC-022, the
 #      `closeout --apply` removal cells; created by GH-292, since touched
 #      by GH-310 and GH-349). Declared: an existing suite, in phase 7's
-#      scope, extended
-#      ADDITIVELY with TC-LANECLOSE-004's cap-2 arms; its delivered cells
-#      are never rewritten and no file is created under that name. The
-#      label
-#      should read "Existing - Update".
+#      scope, extended ADDITIVELY with TC-LANECLOSE-004's cap-2 arms; its
+#      delivered cells are never rewritten and no file is created under
+#      that name. Settled: test plan v1.3 relabels it "Existing - Update;
+#      the delivered TC-QLC-020..022 suite", extended additively.
 #   I-17 (owned by phase 4; route: test-plan-writer, `@decision-advisor`)
 #      The no-shell surface and the merge seam. Test plan v1.2 (TC-NOSHELL-001
 #      step 1, TC-FETCH-002 step 4) says the declared surface list gains
@@ -728,19 +745,22 @@
 #      own scans; no runner rewrite is declared. The two steps should read
 #      "the fetch seam's entry is added" and "the merge seam stays off the
 #      surface, proven by its own scans".
-#   I-18 (owned by phase 5; route: spec-writer, test-plan-writer) The head
-#      mode's answer vocabulary. Spec v1.3 and test plan v1.2 call
-#      `green | red | pending | unknown` "the delivered CI verdict
-#      vocabulary". The delivered contract has verdicts `pass | fail |
-#      unknown` and closed reasons
+#   I-18 (owned by phase 5; settled by R25) The CI decision labels. Spec
+#      v1.3 and test plan v1.2 called `green | red | pending | unknown`
+#      "the delivered CI verdict vocabulary", and this plan's v1.1 answered
+#      by declaring them a closed constant on the `verify gates` contract.
+#      Code truth: the delivered contract has verdicts `pass | fail |
+#      unknown` and the closed `ci-*` reasons
 #      (packages/core/src/contracts/verify-gates.ts:23, :273-285) and holds
-#      no such four-value set. Declared: the mode's answer set is a closed
-#      constant this change declares on the `verify gates` contract, a total
-#      mapping over the delivered `ci-green` verdict and reason tokens (R12:
-#      the contract widens only where the mode needs it); no verdict,
-#      reason, or failure class is added. TC-SYNCTAIL-013 step 3's "the
-#      delivered vocabulary rather than a new one" reads as that mapping,
-#      and the mapping table should be named in the contract.
+#      no four-value set. Settled (R25, spec v1.4, test plan v1.3): the
+#      head mode returns the delivered verdict with the delivered CI
+#      outcome and reason tokens (`ci-green`, `ci-failed`, `ci-pending`,
+#      and the delivered unresolved causes), and the four labels are the
+#      TAIL's derived decision labels, never contract tokens: `pass` is
+#      green, `fail` with `ci-failed` is red, `ci-pending` at the bound is
+#      pending, and `unknown` or an unconfirmed read at the bound is
+#      unknown. No verdict, reason, or failure class is added, and `sync`
+#      keeps its five values with no CI member.
 #   I-19 (owned by phase 5; route: test-plan-writer) The `--head` flag's
 #      grammar has no module in test plan v1.2: it names
 #      tests/behaviour/verify-gates-surface.test.ts for "the flag's grammar"
@@ -791,7 +811,7 @@ tier:
     - "The fetch seam spawns a shell, inherits a terminal or stdin, reads a credential helper, a credential store, or helper output, retries, runs without its 60 000 ms bound, names a URL or an option-looking remote, pushes, prunes, updates a ref, writes a tag, or lets stderr, a remote URL, a user name, or a credential fragment leave the seam (RSK-14, NFR-4, NFR-10, TC-FETCH-001): stop and report."
     - "A pull request is created on a spent-lane refusal, a conflicted sync, an unmet merge precondition, a failed or unverifiable post-sync gate, a refused synced-head push, or a red, pending, or unknown CI, or a surface reports a mergeable pull request for any of them (AC-F5-2, DEC-5, TC-SYNCTAIL-003 to TC-SYNCTAIL-006, TC-SYNCTAIL-011): stop and report; this is the defect the change exists to close."
     - "A sync merge starts on a detached or foreign HEAD, a dirty working tree, or a merge already in progress, or an unmet precondition is refused by any identity other than the delivered `merge.transaction-aborted` (R21, TC-SYNCTAIL-003, TC-SYNCTAIL-009): stop and report."
-    - "`verify gates --head <sha>` resolves a pull request, evaluates a lifecycle or pull-request gate, appends a verification record or a capsule event, answers a fifth value, adds a verdict, reason, or failure class, or moves a byte of the full workflow, or `sync` gains a CI member (NG-13, R12, AC-F5-5, TC-SYNCTAIL-013): stop and report."
+    - "`verify gates --head <sha>` resolves a pull request, evaluates a lifecycle or pull-request gate, appends a verification record or a capsule event, derives a fifth decision label or answers a value outside the delivered `pass | fail | unknown` verdict set and its delivered `ci-*` outcome and reason tokens, adds a verdict, reason, or failure class, or moves a byte of the full workflow, or `sync` gains a CI member (NG-13, R12, AC-F5-5, TC-SYNCTAIL-013): stop and report."
     - "A record is appended for the answer-only `sync-budget-exhausted`, a fifth record outcome or a sixth answer outcome appears, a `sync:` reference is folded from anything but a record, the reserved block exceeds nine of the sixteen-reference budget, or a new result token, derivation arm, corroboration source, comparison reason, or attempt-record field appears (DM-4, DM-5, NG-8, TC-SYNCFACT-004): stop and report."
     - "The record append precedes the act it records, the sync payload exceeds 512 UTF-8 bytes, or git's failure text, a remote URL, a stderr line, a diff, or a credential-shaped fragment reaches a record, an answer, a status fact, or the attempt evidence (DM-4, spec section 20, section 21, TC-SYNCFACT-001, TC-SYNCTAIL-008): stop and report."
     - "A multi-repository work item is started in the main checkout or reaches a claim, a spawn, a resume, a worktree, or a record, the multi-repository plan read follows the queue-entry lookup, or an absent, unreadable, unparseable, or one-member plan is refused `dispatch.multi-repository-unsupported` (AC-F8-1, DM-9, RSK-10, TC-MULTIREPO-001 to TC-MULTIREPO-003): stop and report."
@@ -1989,7 +2009,7 @@ phases:
     # request (TP-R3: the record stays `synced`). An absent commitlint
     # configuration is SKIP, never the ERROR fixture (TP-R17).
     # The CI read is the declared CI-only head mode of `verify gates`
-    # (R12; finding I-5), in four parts:
+    # (R12, R25; finding I-5), in four parts:
     #   - the mode: `verify gates --head <sha>` (AC-F5-5, TC-SYNCTAIL-013).
     #     It reads the required checks of the named pushed head through the
     #     delivered workflow and check-run reads, resolves NO pull request
@@ -1997,19 +2017,23 @@ phases:
     #     and pull-request gates (zero evaluations of lifecycle-finalization,
     #     push-parity, owner-gate, and squash-preflight), and appends
     #     nothing: no verification record and no capsule event, where the
-    #     full workflow appends one of each. It answers exactly one of
-    #     `green`, `red`, `pending`, `unknown`; a fifth value, a new reason,
-    #     or a new failure class is drift (NG-13, NFR-12). The full workflow
-    #     without `--head` is byte-identical to today;
-    #   - the answer set (finding I-18): packages/core/src/contracts/verify-gates.ts
-    #     declares the mode's four-value set as a closed constant this
-    #     change adds, a total mapping over the delivered `ci-green` verdict
-    #     and reason tokens (`pass` with `ci-green` is green; a definitive
-    #     failure is red; `ci-pending` is pending; an unknown or unreadable
-    #     conclusion is unknown). The gate order, the verdict set `pass |
-    #     fail | unknown`, the reason set, the source set, and the failure
-    #     classes are byte-identical to today: the contract widens only
-    #     where the mode needs it (R12);
+    #     full workflow appends one of each. It answers with the delivered
+    #     `verify gates` verdict (`pass | fail | unknown`) together with
+    #     the delivered `ci-*` outcome and reason tokens; the TAIL derives
+    #     one of `green`, `red`, `pending`, `unknown` from that answer. A
+    #     verdict, reason, or failure class outside the delivered set is
+    #     drift (NG-13, NFR-12). The full workflow without `--head` is
+    #     byte-identical to today;
+    #   - the derived labels (R25; finding I-18): `green`, `red`, `pending`,
+    #     and `unknown` are the tail's four decision labels, DERIVED from
+    #     the mode's answer and never contract tokens. The tail maps `pass`
+    #     to green, `fail` with `ci-failed` to red, `ci-pending` at the
+    #     bound to pending, and `unknown` or an unconfirmed read at the
+    #     bound to unknown. This change adds no four-value contract
+    #     constant and no new verdict, reason, or failure class: the gate
+    #     order, the verdict set `pass | fail | unknown`, the reason set,
+    #     the source set, and the failure classes are byte-identical to
+    #     today, and the contract widens only where the mode needs it (R12);
     #   - the window: one bounded read window of at most `lane.ci-wait`
     #     (default 1800000 ms, the phase-1 key; `0` is one read and report
     #     the observed verdict; R19) over the injected clock. Green
@@ -2021,16 +2045,19 @@ phases:
     #     short, non-hex, or repeated value is the delivered
     #     `input.value.rejected` before any read, and the mode adds no error
     #     identity.
-    # The home of each part (R12 settled finding I-5): the handler
+    # The home of each part (R12 and R25 settled finding I-5): the handler
     # packages/cli/src/commands/verify-gates.ts (the mode's branch beside
     # the delivered workflow, so the delivered path is untouched), the
     # command definition packages/cli/src/commands/verify.ts (the `--head`
     # flag: `flags` is the empty list today, so the definition gains
     # exactly one declared flag; finding I-19), the contract
-    # packages/core/src/contracts/verify-gates.ts, the pure evaluation and
-    # mapping (CONDITIONAL: packages/core/src/domain/verify-gates.ts, only
-    # when they do not fit the delivered evaluator's exports), and the
-    # runtime binding in packages/cli/src/production.ts and
+    # packages/core/src/contracts/verify-gates.ts (only the mode's declared
+    # shape over the delivered verdict and tokens; no four-value constant),
+    # the pure evaluation and, if the delivery types the tail's derivation
+    # so a test can assert it, that derivation as a pure function
+    # (CONDITIONAL: packages/core/src/domain/verify-gates.ts, only when
+    # they do not fit the delivered evaluator's exports; never a contract
+    # token), and the runtime binding in packages/cli/src/production.ts and
     # packages/cli/src/edge.ts (the `lane.ci-wait` bound read once at
     # composition and the clock; the delivered `readWorkflow` and
     # `readCheckRuns` reads are reused, and no provider API is introduced).
@@ -2164,10 +2191,11 @@ phases:
     # rule, and phase-definition item 11 (:292) states the same tail. The
     # instruction names `sync <ref>`, the delivered gate script by the
     # invocation the `<step id="8">` element already uses (:380-383),
-    # `push <ref>`, and `verify gates --head <sha>`; it names no raw git
-    # invocation, no force, no rebase, and no retry (the prompt-conformance
-    # rule set forbids raw git writes). The five lifecycle section markers
-    # are unchanged.
+    # `push <ref>`, and `verify gates --head <sha>`, with the rule by which
+    # the tail derives its decision label from the delivered verdict and
+    # `ci-*` tokens (R25); it names no raw git invocation, no force, no
+    # rebase, and no retry (the prompt-conformance rule set forbids raw git
+    # writes). The five lifecycle section markers are unchanged.
     # `.ados-claude/agents/pm.md` is REGENERATED by
     # scripts/build-claude-plugin.sh in the same commit, never edited.
     # packages/core/src/domain/dispatch-prompt.ts gains the one sentence that
@@ -2336,9 +2364,12 @@ phases:
     #     `sync-budget-exhausted` after its one fetch, with no merge and no
     #     record (AC-F5-4);
     #   - `verify gates --head <sha>` resolves no pull request, evaluates no
-    #     lifecycle or pull-request gate, appends nothing, answers exactly
-    #     one of the four values for a pushed head with no pull request, and
-    #     leaves the full workflow byte-identical (AC-F5-5);
+    #     lifecycle or pull-request gate, appends nothing, answers a pushed
+    #     head with no pull request with exactly one delivered verdict
+    #     (`pass | fail | unknown`) and the delivered `ci-*` tokens, from
+    #     which the tail derives exactly one of its four labels, adds no
+    #     four-value contract constant and no verdict, reason, or failure
+    #     class, and leaves the full workflow byte-identical (AC-F5-5);
     #   - the record set is four and the answer set five, the answer carries
     #     no CI member, and the reserved block holds at most nine of
     #     sixteen;
@@ -2978,8 +3009,9 @@ phases:
     #     and its re-entry; the operator and daemon scope is stated as
     #     unchanged;
     #   - doc/planning/oss-tooling/milestones/m1/commands/lanes.md, board.md,
-    #     dispatch.md, and verify-gates.md (the CI-only head mode and its
-    #     four-value answer), with
+    #     dispatch.md, and verify-gates.md (the CI-only head mode: the
+    #     delivered verdict with the `ci-*` tokens, and the tail's four
+    #     derived labels), with
     #     doc/planning/oss-tooling/milestones/m4/commands/sync.md (authored
     #     in phase 5): the reference pages;
     #   - doc/quality/test-specs/test-spec-dispatch-engine.md and
