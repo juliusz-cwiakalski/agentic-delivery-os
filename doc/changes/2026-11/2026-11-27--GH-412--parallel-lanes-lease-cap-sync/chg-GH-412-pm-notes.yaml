@@ -6,7 +6,7 @@ branch: feat/GH-412/parallel-lanes-lease-cap-sync
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-11-27T21:34:58.253Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -71,6 +71,33 @@ decisions:
       flag, schema field or help text). The surfaces this change adds or extends
       say repository and work item. Identifiers are renamed by GH-408, which
       lands after this change."
+    date: "2026-11-27"
+  - text: "The multi-repository amendment is settled at PM validation as arm (b),
+      change-scoped and owner-visible at PR review: a work item whose plan
+      declares two or more distinct member repository keys has no worktree until
+      a later change, and dispatch refuses it by name
+      (dispatch.multi-repository-unsupported, exit 1) after one bounded local
+      plan read, before any claim, spawn, resume, worktree or record. The main
+      checkout stays on the base branch. Evidence: the dispatch run form admits
+      only the work-item grammar, the spawn title requires the same shape, the
+      composition binds one repository resolved from the invoking clone, the
+      worktree path is keyed by ref alone, and a member-declaring plan keys no
+      bare-ref queue entry (spec Appendix E). A one-member member-declaring plan
+      is not multi-repository and keeps its delivered behaviour. The system-wide
+      lease/admission ruling is recorded in TDR-0080, which the plan must
+      include."
+    date: "2026-11-27"
+  - text: "The specification's declared growth is accepted for planning: the
+      declared-only worktree lease scope becomes implemented for the dispatch
+      lane claim; one record kind dispatch.lane-sync; two evidence references
+      sync:<outcome> and sync-cause:<cause>; three refusal rows
+      queue.budget-unmet, queue.sync-budget-exhausted and
+      dispatch.multi-repository-unsupported; four lane.* keys
+      max-concurrent-lanes, min-paid-balance-per-lane, paid-balance and ci-wait;
+      additive baseRef on the lane record and behind on three surfaces; and sync
+      as the thirtieth prompt-required command (GH-416 delivered twenty-nine).
+      Cap 1 must reproduce every delivered refusal and payload; the single
+      declared cap-1 payload delta is the lane lease's leaseScope value."
     date: "2026-11-27"
 open_questions: []
 blockers: []
@@ -138,4 +165,39 @@ notes:
       for the lease-scope and admission ruling. The changeset under .changeset/
       is required before the first gate run."
     type: info
+    date: "2026-11-27"
+  - text: "clarify_scope landed: commit c284164b6, atomic, staging only this
+      pm-notes file (no scope drift, forbidden paths, or oversized binaries);
+      phase list reports clarify_scope completed; jaiship lint GH-412 reported
+      conforms; branch feat/GH-412/parallel-lanes-lease-cap-sync was created
+      from 383d5bca after a fetch that left the lane 0 ahead / 0 behind
+      origin/main-tools. Tracker labels change+planning applied; milestone M4
+      unchanged; issue open."
+    type: info
+    date: "2026-11-27"
+  - text: "Specification accepted at PM validation: chg-GH-412-spec.md, 805 lines,
+      status Proposed, milestone M4, ten decisions DEC-1..DEC-10, capabilities
+      F-1..F-9, data-model items DM-1..DM-11, NFR-1..NFR-12, RSK-1..RSK-12, and
+      acceptance criteria AC-F1-1..AC-F9-2. The amendment is settled as arm (b)
+      with the code evidence in Appendix E; TDR-0080 is reserved as a required
+      plan artifact (next free id; TDR-0079 is GH-416's). Read counts and
+      bounded read posture are declared; the per-lane lease read names the
+      delivered verified snapshot read; the sync is an append-only merge because
+      the delivered merge seam's refresh is a rebase and the push is non-force;
+      the behind fact is local and network-free; closeout is explicitly per
+      lane."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: the first spec draft, though strong on design and code evidence,
+      shipped four internal inconsistencies that PM validation caught before
+      test planning: (1) sync-budget-exhausted appeared both as a durable record
+      outcome and as a refusal that appends nothing; (2) the 'only cap-1 payload
+      delta is leaseScope' claim contradicted the widened queue.lease-conflict
+      detail; (3) the per-lane lease key left the claim's read mechanism
+      unstated; (4) adding the thirtieth prompt-required command was not
+      declared as pinned count/tail movement. Lesson: any declaration that
+      restates a delivered constant, a pinned count, or an append/no-append rule
+      must name the file or pin it is preserving, and the spec must distinguish
+      written vocabularies from answered ones."
+    type: retro
     date: "2026-11-27"
