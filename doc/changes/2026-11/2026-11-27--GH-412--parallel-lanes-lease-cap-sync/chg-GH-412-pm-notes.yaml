@@ -174,6 +174,118 @@ decisions:
       technical decision id; and the phase-9 reach list beyond the spec's page
       list is conditional and handed to @doc-syncer at lifecycle phase 7."
     date: "2026-11-27"
+  - text: "Ruling R11 (DoR finding 1, critical), accepted: the one-sync-iteration
+      budget bounds merges, not fetches or answers. A spent lane's default-form
+      `sync <ref>` still performs the bounded fetch and behind test, appends one
+      `up-to-date` record when the branch already contains the base, and answers
+      `up-to-date`; it answers `sync-budget-exhausted` only when a merge would be
+      needed (behind true). This supersedes R3's no-fetch pre-act rule. The tail
+      can therefore re-enter after any downstream stop (gate FAIL or unresolved
+      ERROR, refused synced-head push, red, pending or unknown CI) and reach the
+      pull request once the work is corrected. The spec adds the AC clause, the
+      test plan adds a re-entry arm per downstream stop, and a risk row records
+      the residual fetch cost."
+    date: "2026-11-27"
+  - text: "Ruling R12 (DoR finding 2, critical), accepted: the CI-green read is a
+      declared CI-only head mode of the delivered `verify gates` command
+      (`--head <sha>`, lifecycle and pull-request gates skipped), returning the
+      delivered CI verdict vocabulary (green, red, pending, unknown) for the
+      pushed synced head with no open pull request required. `sync` keeps its
+      five-value answer and gains no CI member. The tail orders: sync, post-sync
+      commit-range gate, synced-head push, CI-only head read, pull request. The
+      verify-gates contract widens only where the mode needs it; no new verdict,
+      reason or failure class."
+    date: "2026-11-27"
+  - text: "Ruling R13 (DoR finding 3, major), accepted: the fetch is a new adapter
+      seam in the push seam's house style at `packages/adapters/src/git/fetch.ts`,
+      not inside the merge seam. The merge seam keeps its no-network contract and
+      `tests/checks/merge-branch-read-scan.test.ts` stays green; the append-only
+      merge remains a member of MERGE_GIT_OPERATIONS (R4 unchanged). The fetch
+      seam is the adapters' first remote-read act, is declared in the spec's
+      growth list and section 16, carries the push seam's non-interactive and
+      remote-name guards, and is recorded in TDR-0080."
+    date: "2026-11-27"
+  - text: "Ruling R14 (DoR finding 4, major), accepted: the artifacts state the
+      in-fence truth. The dispatch claim is invoked exactly once and decides
+      single flight, cap, budget, sync iteration and lease conflict inside the
+      fence; the pre-claim predicate is not described as the production path.
+      TC-LANECAP-003 step 4 becomes 'the claim is invoked exactly once and no
+      lease, lane, attempt or event is appended'."
+    date: "2026-11-27"
+  - text: "Ruling R15 (DoR finding 5, major), accepted: the behind read posture is
+      the delivered lane read plus the delivered park and lane-push reads plus
+      exactly one bounded lane-sync family read when a comparison base is needed,
+      and at most two bounded local read-only git invocations per lane; zero
+      network, fence, append or delete. NFR-6, DM-7, AC-F6-1,
+      TC-LOCKSTEP-003 step 2 and TC-BEHIND-003 step 5 all state that posture."
+    date: "2026-11-27"
+  - text: "Ruling R16 (DoR finding 8, major), accepted: queue removal is per lane.
+      F-9 gains the rule and an AC clause: removing a landed lane removes only
+      that lane's queue entry, a sibling live lane's lease does not block it, and
+      the two removal-time lease checks become per lane while cap 1 stays
+      byte-identical. TC-LANECLOSE-001 gains the cap-2 arm (A is removed while
+      B's lease is live)."
+    date: "2026-11-27"
+  - text: "Ruling R17 (DoR finding 9, major), accepted: `behind` is an additive
+      boolean on the `laneSync` answer object for every `sync` form, present when
+      computable. `sync <ref> --check` reports the newest record's outcome plus
+      `behind` and invents no outcome; a sixth answer token remains drift.
+      TC-SYNCTAIL-007 step 4 asserts `behind: true`, and TC-SYNCTAIL-008 covers
+      the member's presence rule."
+    date: "2026-11-27"
+  - text: "Ruling R18 (DoR finding 10, major), accepted: a cap above 1 with
+      `lane.disable-worktrees: true` fails closed at configuration validation
+      with the delivered `config.value.invalid` identity naming
+      `lane.max-concurrent-lanes`; a TC covers the refusal and cap 1 with
+      worktrees disabled keeps today's behaviour. TDR-0080 records the guard."
+    date: "2026-11-27"
+  - text: "Ruling R19 (DoR finding 11, major), accepted: the `lane.ci-wait`
+      default becomes 1,800,000 ms (30 minutes), justified by the owner's
+      measured ~28-minute gate battery for this repository; the tail's report
+      names the bound and the operator remedy (raise `lane.ci-wait` and re-run
+      the tail; the lane is not re-synced)."
+    date: "2026-11-27"
+  - text: "Ruling R20 (DoR finding 12, major), accepted: the capacity detail
+      `cap:<n>; live:<n>` is appended only to a cap refusal when the cap exceeds
+      1; the named holder and lease are the deterministic newest other-ref live
+      lease (latest acquiredAt, then leaseId); `live` counts admitted lanes and a
+      live `repo-exclusive` lease fills every slot. Test arms corrected: a third
+      dispatch at cap 2 with two live lanes reads `cap:2; live:2`; cap 3 with two
+      live lanes admits."
+    date: "2026-11-27"
+  - text: "Ruling R21 (DoR findings 14 to 20), accepted: section 22 matches F-4
+      (an invocation that fetched writes one record, including up-to-date); the
+      lane-sync admission read is stated as one prefix-scoped verified snapshot
+      read filtered in memory; the sync-iteration admission fails closed on an
+      unreadable family with the delivered `state.*` identity and DEC-4 records
+      it; DEC-3 declares the budget applies from the first lane; the sync merge
+      declares its preconditions (attached HEAD on the change branch, clean tree,
+      no merge in progress) with a named refusal and arms; the multi-repository
+      plan read precedes the entry lookup and an absent plan keeps today's
+      `queue.entry.unobserved`; section 14 declares that the final evidence head
+      after the last `push <ref>` receives no CI read, and that 'needed more than
+      one sync iteration' is read as 'used its one sync iteration'."
+    date: "2026-11-27"
+  - text: "Ruling R22 (DoR findings 6, 21 and 22), accepted: gate fixtures seed the
+      repository's commitlint configuration; ERROR is built from an unresolvable
+      base or a missing binary, never from an absent configuration (that is
+      SKIP); the 'only zero' clause is dropped; a structural case scans every
+      identifier this change coins for the reserved word."
+    date: "2026-11-27"
+  - text: "Ruling R23 (DoR findings 7, 13, 23 and 25), accepted: the plan is
+      revised to v1.1 carrying R1 to R23;
+      `tests/behaviour/dispatch-sync-gate-verdicts.test.ts` is declared in phase
+      5; the reserved-block description is corrected (the five delivered
+      disclosures include the push parity reference; the maximum is seven, so at
+      most nine); `doc/spec/features/feature-monorepo-scaffold-toolchain.md` and
+      `feature-autonomous-delivery.md` join the phase-9 reach; the prose says
+      'the agent definition and the lifecycle prompt', and the gate reference is
+      the step whose id is 8."
+    date: "2026-11-27"
+  - text: "Ruling R24 (DoR finding 24), accepted: the AC-F9-2 process clauses move
+      to section 18; AC-F5-2's unobservable final-message clause is restated as
+      the two-surface pin, judged from observed evidence."
+    date: "2026-11-27"
 open_questions: []
 blockers: []
 notes:
@@ -335,5 +447,29 @@ notes:
       Improvement: dispatch should refuse a second attempt while a live
       attempt's probe is live, and a resumed PM should treat an advancing mtime
       in its own change folder as a stop condition before writing."
+    type: retro
+    date: "2026-11-27"
+  - text: "Definition of Ready iteration 1 (2026-11-27): NOT_READY, pause not
+      required, 25 findings (2 critical, 10 major, 11 minor, 2 nit), recorded at
+      readiness-review/readiness-iter-1.md. The two critical findings are a
+      synced lane that deadlocks on re-entry after any downstream stop, and a
+      CI-green read with no surface the lane can invoke before a pull request
+      exists. Remediation is routed to three reopened phases in dependency order:
+      specification (findings 1-5, 8-12, 14-20, 24, 25), test_planning (4-6, 8,
+      9, 12, 16, 18, 21, 22), delivery_planning (3-5, 7, 13, 23, 25). The
+      rulings R11-R24 above are the settlements the authors must carry; findings
+      1, 3 and 10 are recorded for TDR-0080 (plan phase 8) and are owner-visible
+      at pull-request review. This is iteration 1 of a maximum of 3. No delivery
+      work starts until the gate returns READY."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: the artifacts passed an internal consistency review (the plan
+      author's own findings plus the ten PM rulings) yet the independent DoR gate
+      found two critical defects no author had raised: tail re-entry after a
+      downstream stop, and the CI read's missing invocation surface. Lesson: an
+      author reviewing its own findings is not a readiness gate; the adversarial
+      pass must run before delivery, and a cross-artifact claim about an
+      invocable surface must name the command, its mode and its answer, not just
+      the behaviour."
     type: retro
     date: "2026-11-27"
