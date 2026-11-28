@@ -10,7 +10,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-28T06:49:50.671Z }
   delivery_planning: { started: null, completed: 2026-11-28T07:58:36.427Z }
   dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-28T09:26:05.260Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -1022,47 +1022,42 @@ notes:
     type: info
     date: "2026-11-28"
   - text: "Targeted fix round after the TDR-0080 reconciliation (delivery reopened
-      by the PM). Fixes, each with evidence:
-      (1) CRITICAL fetch defect fixed: fetch.ts resolved the git directory
-      through the worktree `.git` pointer into `commondir` and read
-      `<common-dir>/FETCH_HEAD`; a probe showed a fetch in a linked worktree
-      writes `FETCH_HEAD` to that worktree's own gitdir. The resolver is split:
-      config resolution keeps the common-dir resolver, `fetchedHeadOf` uses a
-      worktree-gitdir resolver that stops at the pointer target. New real-git
-      arm: two linked worktrees, each fetch returns the remote head, the heads
-      differ after the base advances, and each worktree's FETCH_HEAD is
-      independent.
-      (2) TDR-0080 heading corrected to `# TDR-0080: A Lease per Lane and a Sync
-      Before the Pull Request` (matching the index row) and the readiness
-      iterations corrected 1 to 3 -> 1 to 4.
-      (3a) REAL DEFECT: `syncMerge` checked only `MERGE_HEAD`; it now also reads
-      the rebase state paths (`rebase-merge`, `rebase-apply`) with two bounded
-      local reads and refuses the delivered `merge.transaction-aborted`
-      precondition `merge-in-progress`; new real-git arm plants the state dir
-      and then proves the clean merge proceeds.
-      (3b) REAL DEFECT: a stale same-lane re-dispatch produced `taken-over`
-      where the delivered claim renews; the lane mode now renews an own-holder
-      stale lease under the per-lane key, preserving the delivered outcome and
-      lease identity; arm added.
-      (3c) REAL DEFECT: the duplicate-acquisition key was
+      by the PM). Fixes, each with evidence: (1) CRITICAL fetch defect fixed:
+      fetch.ts resolved the git directory through the worktree `.git` pointer
+      into `commondir` and read `<common-dir>/FETCH_HEAD`; a probe showed a
+      fetch in a linked worktree writes `FETCH_HEAD` to that worktree's own
+      gitdir. The resolver is split: config resolution keeps the common-dir
+      resolver, `fetchedHeadOf` uses a worktree-gitdir resolver that stops at
+      the pointer target. New real-git arm: two linked worktrees, each fetch
+      returns the remote head, the heads differ after the base advances, and
+      each worktree's FETCH_HEAD is independent. (2) TDR-0080 heading corrected
+      to `# TDR-0080: A Lease per Lane and a Sync Before the Pull Request`
+      (matching the index row) and the readiness iterations corrected 1 to 3 ->
+      1 to 4. (3a) REAL DEFECT: `syncMerge` checked only `MERGE_HEAD`; it now
+      also reads the rebase state paths (`rebase-merge`, `rebase-apply`) with
+      two bounded local reads and refuses the delivered
+      `merge.transaction-aborted` precondition `merge-in-progress`; new real-git
+      arm plants the state dir and then proves the clean merge proceeds. (3b)
+      REAL DEFECT: a stale same-lane re-dispatch produced `taken-over` where the
+      delivered claim renews; the lane mode now renews an own-holder stale lease
+      under the per-lane key, preserving the delivered outcome and lease
+      identity; arm added. (3c) REAL DEFECT: the duplicate-acquisition key was
       (repository, holder, acquiredAt) and would fold two valid lanes acquired
-      at one instant to `undefined`; it is now
-      (repository, ref, holder, acquiredAt); arm added (two same-instant lanes
-      fold to two).
-      (3d) REAL DEFECT: `--check` with no recorded base hardcoded
-      `consumed: false`; it now reports the family-derived value; arm added.
-      (3e) CONFIRMED: a completed merge whose record did not land already
-      answers `consumed: true` (R38 wording); arm added.
-      Also fixed a token-home literal in the phase-6
+      at one instant to `undefined`; it is now (repository, ref, holder,
+      acquiredAt); arm added (two same-instant lanes fold to two). (3d) REAL
+      DEFECT: `--check` with no recorded base hardcoded `consumed: false`; it
+      now reports the family-derived value; arm added. (3e) CONFIRMED: a
+      completed merge whose record did not land already answers `consumed: true`
+      (R38 wording); arm added. Also fixed a token-home literal in the phase-6
       dispatch-operator-behind module found by the same run. Tests run, green:
       pnpm typecheck; git-fetch-seam (contract + real-git, including the new
       linked-worktree arm), dispatch-sync-real-git, dispatch-sync-command,
       queue-lane-lease, queue-lease/takeover/renewal-narrowing/remove-lease,
       dispatch-lane-cap/cap-atomicity/single-flight, the whole-registry parity
       battery, decision-record, doc-conformance, dispatch-token-home,
-      content-inventory, no-shell-dispatch, merge-branch-read-scan,
-      pnpm check:no-shell, git diff --check. The commit primitive stages the
-      whole round in one commit because it never allows hand-staging; that is
-      the one deviation from 'one commit per logical fix'."
+      content-inventory, no-shell-dispatch, merge-branch-read-scan, pnpm
+      check:no-shell, git diff --check. The commit primitive stages the whole
+      round in one commit because it never allows hand-staging; that is the one
+      deviation from 'one commit per logical fix'."
     type: info
     date: "2026-11-28"
