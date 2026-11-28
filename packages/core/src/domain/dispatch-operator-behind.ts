@@ -9,7 +9,13 @@
  * of the lane record's `baseRef`. Never a guess: with no record and no
  * `baseRef` the fact is not computable.
  */
-import type { DispatchLaneRecord, DispatchLaneSyncRecord } from "#contracts";
+import {
+  DISPATCH_LANE_MERGE_OUTCOMES,
+  type DispatchLaneRecord,
+  type DispatchLaneSyncRecord,
+} from "#contracts";
+
+const MERGE_FAILED = DISPATCH_LANE_MERGE_OUTCOMES[1];
 
 /** One lane's join key: `repository|ref`, the delivered worktree-path shape. */
 export const behindLaneKey = (repository: string, ref: string): string => `${repository}|${ref}`;
@@ -26,7 +32,7 @@ export type BehindReadPorts = {
   readonly isContained: (input: {
     readonly worktreePath: string;
     readonly sha: string;
-  }) => Promise<boolean | "failed">;
+  }) => Promise<boolean | (typeof DISPATCH_LANE_MERGE_OUTCOMES)[1]>;
 };
 
 /**
@@ -53,7 +59,7 @@ export const computeBehindByLane = async (
         : await ports.readBaseHead({ worktreePath, baseRef }));
     if (comparison === undefined) continue;
     const contained = await ports.isContained({ worktreePath, sha: comparison });
-    if (contained === "failed") continue;
+    if (contained === MERGE_FAILED) continue;
     behind[behindLaneKey(record.repository, record.ref)] = !contained;
   }
   return behind;

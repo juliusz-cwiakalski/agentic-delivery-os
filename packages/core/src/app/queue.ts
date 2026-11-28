@@ -2272,6 +2272,33 @@ export const claimQueueLease = (
       // Step 5: acquire, or take over a stale same-lane lease with its
       // incident evidence. A live same-ref lease never reaches here.
       const staleSameLane = repositoryLeases.find((lease) => lease.ref === ref);
+      // NFR-1 cap-1 fidelity: the delivered claim RENEWS an own-holder lease for
+      // the same ref (stale or not); the lane mode keeps that outcome instead of
+      // turning a re-dispatch into a takeover.
+      if (staleSameLane !== undefined && staleSameLane.holder === request.holder) {
+        const renewed = newLeaseRecord({
+          operation: "renewed",
+          repository,
+          holder: request.holder,
+          ref,
+          runner: request.runner,
+          weightClass: request.weightClass,
+          ttlMs,
+          nowIso: request.nowIso,
+          acquiredAt: staleSameLane.acquiredAt,
+          leaseId: staleSameLane.leaseId,
+          scope: "worktree",
+        });
+        const appended = appendLeaseRecords(store, handle, [
+          {
+            kind: QUEUE_LEASE_RECORD_KIND,
+            recordKey: queueLaneLeaseRecordKey(repository, ref),
+            payload: leasePayload(renewed),
+          },
+        ]);
+        if (!appended.ok) return appended;
+        return { ok: true, value: { result: "renewed", lease: renewed } };
+      }
       const record = newLeaseRecord({
         operation: staleSameLane === undefined ? "acquired" : "taken-over",
         repository,

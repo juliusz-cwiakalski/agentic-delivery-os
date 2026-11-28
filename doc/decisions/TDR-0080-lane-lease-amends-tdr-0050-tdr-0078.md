@@ -29,7 +29,7 @@ governance:
   contributors:
     - "@pm (GH-412 intake and the binding rulings R1 to R41)"
     - "@spec-writer (GH-412 specification v1.6: DEC-1 to DEC-14, F-1 to F-9, DM-1 to DM-12, NFR-1 to NFR-12, AC-F1-1..AC-F9-3)"
-    - "@readiness-reviewer (GH-412 Definition-of-Ready iterations 1 to 3)"
+    - "@readiness-reviewer (GH-412 Definition-of-Ready iterations 1 to 4)"
     - "@test-plan-writer (GH-412 test plan v1.5)"
     - "@plan-writer (GH-412 plan v1.4)"
     - "@decision-advisor (repository analysis and this record)"
@@ -59,7 +59,7 @@ revisit_triggers:
   - "`consumed` is proposed to be replaced by the `iteration` member as the tail's condition. The two members are distinct by construction."
 ---
 
-# The Lane Lease and the Sync-Before-Pull-Request Tail
+# TDR-0080: A Lease per Lane and a Sync Before the Pull Request
 
 ## Context
 

@@ -209,3 +209,36 @@ describe("TC-LANELEASE-002 the per-lane fold", () => {
     expect(queueLeaseRecordKey(REPO)).toBe(`queue.leases:${REPO}`);
   });
 });
+
+describe("GH-412 NFR-1 the lane claim keeps the delivered own-holder outcome", () => {
+  test("a stale same-lane re-dispatch renews instead of taking over", () => {
+    const fixture = makeAuditStore("gh412-lane-stale-renew");
+    seedEntry(fixture.store, "GH-100");
+    expect(claimLane(fixture.store, "GH-100").ok).toBe(true);
+    const later = NOW_MS + TTL + 1_000;
+    const again = claimLane(fixture.store, "GH-100", {
+      nowIso: new Date(later).toISOString(),
+      nowMs: later,
+    });
+    expect(again.ok).toBe(true);
+    if (again.ok) {
+      expect(again.value.result).toBe("renewed");
+      expect(again.value.lease.leaseId).toContain("dispatch@");
+      expect(again.value.lease.scope).toBe("worktree");
+    }
+  });
+});
+
+describe("GH-412 the duplicate-acquisition detector is per lane", () => {
+  test("two valid lanes acquired at one instant fold to two active leases", () => {
+    const fixture = makeAuditStore("gh412-lane-same-instant");
+    seedEntry(fixture.store, "GH-100");
+    seedEntry(fixture.store, "GH-101");
+    const a = claimLane(fixture.store, "GH-100");
+    const b = claimLane(fixture.store, "GH-101");
+    expect(a.ok && b.ok).toBe(true);
+    const active = readActiveLeases(fixture.store, NOW_MS);
+    expect(active.ok).toBe(true);
+    if (active.ok) expect(active.active).toHaveLength(2);
+  });
+});

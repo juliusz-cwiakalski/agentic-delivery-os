@@ -85,7 +85,10 @@ export const foldActiveLeases = (
   const acquisitions = new Set<string>();
   for (const record of records) {
     if (record.operation === "acquired" || record.operation === "taken-over") {
-      const key = `${record.repository}\u0000${record.holder}\u0000${record.acquiredAt}`;
+      // Per lane (GH-412): two valid lanes of one repository may share a holder
+      // and an instant; only a duplicate acquisition FOR THE SAME LANE is a
+      // corrupted history.
+      const key = `${record.repository}\u0000${record.ref}\u0000${record.holder}\u0000${record.acquiredAt}`;
       if (acquisitions.has(key)) return undefined;
       acquisitions.add(key);
     }

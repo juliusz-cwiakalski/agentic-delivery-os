@@ -164,7 +164,7 @@ export const runLaneSync = async (
             outcome: SYNC_FAILED,
             branch,
             cause: FAILED_CAUSE,
-            consumed: false,
+            consumed,
             recorded: false,
           }),
         },

@@ -257,3 +257,39 @@ describe("TC-SYNCTAIL-007 the check form", () => {
     expect(calls.records).toHaveLength(0);
   });
 });
+
+describe("GH-412 the reconciliation arms", () => {
+  test("--check with no recorded base still reflects the family's consumed", async () => {
+    const { ports: p } = ports({
+      family: [
+        familyRecord("synced", { iteration: 1 }),
+        familyRecord("failed", { baseHead: undefined, cause: "unclassified" }),
+      ],
+    });
+    const result = await runLaneSync(p, { ref: REF, check: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      consumed: true,
+      recorded: false,
+    });
+    expect(result.data.laneSync.baseHead).toBeUndefined();
+  });
+
+  test("a completed merge whose record did not land still reads consumed true", async () => {
+    const { ports: base } = ports({ contained: false });
+    const result = await runLaneSync(
+      { ...base, appendRecord: () => ({ recorded: false }) },
+      { ref: REF, check: false },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "synced",
+      iteration: 1,
+      consumed: true,
+      recorded: false,
+    });
+  });
+});

@@ -180,26 +180,29 @@ const kindOf = (path: string): "file" | "directory" | undefined => {
   }
 };
 
-const linkedGitDirectory = (pointerFile: string, base: string): string | undefined => {
+/**
+ * The linked worktree's OWN git directory: the `.git` pointer's target, not the
+ * clone's common directory. `FETCH_HEAD` lives here (a fetch run inside a
+ * linked worktree writes `<gitdir>/FETCH_HEAD`), while the shared configuration
+ * lives in the common directory.
+ */
+const linkedWorktreeGitDirectory = (pointerFile: string, base: string): string | undefined => {
   const text = readBoundedText(pointerFile, MAX_POINTER_BYTES);
   if (text === undefined) return undefined;
   const match = /^\s*gitdir:\s*(.+?)\s*$/mu.exec(text);
   const target = match?.[1];
   if (target === undefined || target.length === 0) return undefined;
-  const gitDirectory = isAbsolute(target) ? target : resolve(base, target);
-  const common = readBoundedText(join(gitDirectory, "commondir"), MAX_POINTER_BYTES);
-  if (common === undefined) return gitDirectory;
-  const trimmed = common.trim();
-  return trimmed.length === 0 ? gitDirectory : resolve(gitDirectory, trimmed);
+  return isAbsolute(target) ? target : resolve(base, target);
 };
 
-const gitDirectoryOf = (start: string): string | undefined => {
+/** The worktree git directory, found without following `commondir`. */
+const worktreeGitDirectoryOf = (start: string): string | undefined => {
   let current = resolve(start);
   for (let depth = 0; depth < MAX_SEARCH_DEPTH; depth += 1) {
     const entry = join(current, ".git");
     const kind = kindOf(entry);
     if (kind === "directory") return entry;
-    if (kind === "file") return linkedGitDirectory(entry, current);
+    if (kind === "file") return linkedWorktreeGitDirectory(entry, current);
     const parent = dirname(current);
     if (parent === current) break;
     current = parent;
@@ -209,8 +212,18 @@ const gitDirectoryOf = (start: string): string | undefined => {
     : undefined;
 };
 
+/** The clone's common git directory, following a linked worktree's `commondir`. */
+const commonGitDirectoryOf = (start: string): string | undefined => {
+  const worktree = worktreeGitDirectoryOf(start);
+  if (worktree === undefined) return undefined;
+  const common = readBoundedText(join(worktree, "commondir"), MAX_POINTER_BYTES);
+  if (common === undefined) return worktree;
+  const trimmed = common.trim();
+  return trimmed.length === 0 ? worktree : resolve(worktree, trimmed);
+};
+
 const resolveFetchRemoteFor = (branch: string, cwd: string | undefined): string | undefined => {
-  const gitDirectory = gitDirectoryOf(cwd ?? process.cwd());
+  const gitDirectory = commonGitDirectoryOf(cwd ?? process.cwd());
   if (gitDirectory === undefined) return undefined;
   const text = readBoundedText(join(gitDirectory, "config"), MAX_CONFIG_BYTES);
   if (text === undefined) return undefined;
@@ -221,7 +234,7 @@ const resolveFetchRemoteFor = (branch: string, cwd: string | undefined): string 
 
 /** The first full-hex SHA in `FETCH_HEAD`, read locally; no second child. */
 const fetchedHeadOf = (cwd: string | undefined): string | undefined => {
-  const gitDirectory = gitDirectoryOf(cwd ?? process.cwd());
+  const gitDirectory = worktreeGitDirectoryOf(cwd ?? process.cwd());
   if (gitDirectory === undefined) return undefined;
   const text = readBoundedText(join(gitDirectory, "FETCH_HEAD"), MAX_CONFIG_BYTES);
   if (text === undefined) return undefined;

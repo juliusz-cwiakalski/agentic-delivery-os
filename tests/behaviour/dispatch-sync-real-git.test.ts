@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createGitMergeSeam } from "../../packages/adapters/src/git/merge";
 import { MERGE_GIT_OPERATIONS } from "../../packages/core/src/contracts/merge";
@@ -125,3 +125,24 @@ const fetchBase = (landscape: ReturnType<typeof createFetchLandscape>): string =
   landscape.runIn(landscape.clone, ["fetch", "--quiet", "origin", landscape.baseRef]);
   return landscape.runIn(landscape.clone, ["rev-parse", "FETCH_HEAD"]);
 };
+
+describe("GH-412 R34 an in-progress rebase is an unmet sync precondition", () => {
+  test("a rebase state directory refuses with merge-in-progress before any merge", async () => {
+    const landscape = createFetchLandscape({ label: "merge-rebase-precondition" });
+    try {
+      const baseHead = fetchBase(landscape);
+      const gitDirectory = landscape.runIn(landscape.clone, [
+        "rev-parse",
+        "--absolute-git-dir",
+      ]);
+      mkdirSync(join(gitDirectory, "rebase-merge"), { recursive: true });
+      const seam = createGitMergeSeam({ cwd: landscape.clone });
+      const outcome = await seam.syncMerge({ branch: landscape.branch, baseHead });
+      expect(outcome).toEqual({ outcome: "precondition-unmet", precondition: "merge-in-progress" });
+      rmSync(join(gitDirectory, "rebase-merge"), { recursive: true, force: true });
+      expect((await seam.syncMerge({ branch: landscape.branch, baseHead })).outcome).toBe("merged");
+    } finally {
+      landscape.dispose();
+    }
+  });
+});

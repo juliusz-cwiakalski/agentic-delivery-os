@@ -8,6 +8,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import {
   MERGE_GIT_OPERATIONS,
   type MergeGitOperation,
@@ -263,6 +264,17 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
     const merging = await git(["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]);
     if (merging.status === 0) {
       return { outcome: "precondition-unmet", precondition: "merge-in-progress" };
+    }
+    // R34: an in-progress rebase is its own unmet precondition. Two bounded
+    // local path reads; a rebase state directory means a stopped rebase.
+    const rebasePath = (value: string): string =>
+      isAbsolute(value) ? value : resolve(options.cwd ?? process.cwd(), value);
+    for (const state of ["rebase-merge", "rebase-apply"]) {
+      const read = await git(["rev-parse", "--git-path", state]);
+      const candidate = trim(read.stdout);
+      if (read.status === 0 && candidate.length > 0 && existsSync(rebasePath(candidate))) {
+        return { outcome: "precondition-unmet", precondition: "merge-in-progress" };
+      }
     }
     const merge = await git(["merge", "--no-ff", "--no-edit", input.baseHead]);
     if (merge.status === 0) {
