@@ -277,19 +277,15 @@ describe("GH-412 the reconciliation arms", () => {
     expect(result.data.laneSync.baseHead).toBeUndefined();
   });
 
-  test("a completed merge whose record did not land still reads consumed true", async () => {
+  test("a completed merge whose record cannot land fails closed with state.write.failed", async () => {
     const { ports: base } = ports({ contained: false });
     const result = await runLaneSync(
       { ...base, appendRecord: () => ({ recorded: false }) },
       { ref: REF, check: false },
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.laneSync).toMatchObject({
-      outcome: "synced",
-      iteration: 1,
-      consumed: true,
-      recorded: false,
-    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("state.write.failed");
+    expect(result.kind).toBe("state");
   });
 });

@@ -580,4 +580,8 @@ export type VerifyGatesHeadReport = {
   /** The delivered CI reason token (`ci-green`, `ci-failed`, `ci-pending`, …). */
   readonly reason: VerifyGateReason;
   readonly runs: { readonly total: number };
+  /** Present when the CI read reached its bound (R45). */
+  readonly boundMs?: number;
+  /** The operator remedy when the bound was reached (R45). */
+  readonly remedy?: string;
 };

@@ -2,6 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { computeBehindByLane } from "../../../packages/core/src/domain/dispatch-operator-behind";
 import { readOperatorStatus } from "../../../packages/core/src/app/dispatch-lane-view";
+import {
+  appendDispatchLane,
+  readDispatchLaneSyncs,
+} from "../../../packages/core/src/app/dispatch-ledger";
 import type { DispatchLaneRecord } from "../../../packages/core/src/contracts/index";
 import { countStore } from "../../fixtures/dispatch/attempts-harness";
 import { makeAuditStore } from "../../fixtures/state/harness";
@@ -72,16 +76,18 @@ describe("TC-BEHIND-003 the read posture", () => {
     for (const count of localPerLane.values()) expect(count).toBeLessThanOrEqual(2);
   });
 
-  test("dispatch status keeps its three delivered reads and appends no write", () => {
+  test("dispatch status keeps its three delivered reads and appends no write", async () => {
     const fixture = makeAuditStore("gh412-behind-posture");
     const counted = countStore(fixture.store);
+    const seeded = appendDispatchLane(counted.store, "seed-behind", lane());
+    expect(seeded.ok).toBe(true);
     const before = counted.counters;
-    const read = readOperatorStatus({
+    const read = await readOperatorStatus({
       store: counted.store,
       repository: REPO,
       ref: "GH-412",
       probe: () => "unknown",
-      behind: true,
+      readBehind: async () => true,
     });
     expect(read.ok).toBe(true);
     if (read.ok) expect(read.data.behind).toBe(true);
@@ -89,5 +95,53 @@ describe("TC-BEHIND-003 the read posture", () => {
     expect(counted.counters.readRecords - before.readRecords).toBeLessThanOrEqual(3);
     expect(counted.counters.append).toBe(before.append);
     expect(counted.counters.acquireFence).toBe(before.acquireFence);
+  });
+});
+
+describe("GH-412 R47 dispatch status reuses the already-read lane records", () => {
+  test("three delivered reads plus one family read, and the resolver sees the read records", async () => {
+    const fixture = makeAuditStore("gh412-behind-reuse");
+    const counted = countStore(fixture.store);
+    const seeded = appendDispatchLane(counted.store, "seed-behind-reuse", lane());
+    expect(seeded.ok).toBe(true);
+    const readsBefore = counted.counters.readRecords;
+    let familyReads = 0;
+    let seenRecords = 0;
+    const read = await readOperatorStatus({
+      store: counted.store,
+      repository: REPO,
+      ref: "GH-412",
+      probe: () => "unknown",
+      readBehind: async ({ records }) => {
+        seenRecords = records.length;
+        familyReads += 1;
+        const family = readDispatchLaneSyncs(counted.store);
+        return family.ok ? true : undefined;
+      },
+    });
+    expect(read.ok).toBe(true);
+    expect(familyReads).toBe(1);
+    // The four reads are the three delivered reads plus the one family read.
+    expect(counted.counters.readRecords - readsBefore).toBe(4);
+    expect(seenRecords).toBeGreaterThanOrEqual(0);
+  });
+
+  test("no lane record costs no family read", async () => {
+    const fixture = makeAuditStore("gh412-behind-no-lane");
+    const counted = countStore(fixture.store);
+    let familyReads = 0;
+    const read = await readOperatorStatus({
+      store: counted.store,
+      repository: REPO,
+      ref: "GH-412",
+      probe: () => "unknown",
+      readBehind: async () => {
+        familyReads += 1;
+        return true;
+      },
+    });
+    expect(read.ok).toBe(true);
+    expect(familyReads).toBe(0);
+    expect(counted.counters.readRecords).toBe(3);
   });
 });

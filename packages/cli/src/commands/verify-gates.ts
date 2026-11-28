@@ -123,6 +123,9 @@ export type VerifyGatesCommandRuntime = {
     limit: number,
   ) => Promise<VerifyGatesReadResult<VerifyGatesCheckRunPage>>;
   readonly readWorkItem: (changeRef: string) => Promise<VerifyGatesReadResult<VerifyGatesWorkItem>>;
+  /** R45: the injected clock and the `lane.ci-wait` bound for the head mode. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly ciWaitMs?: () => number;
   /** The additive cross-repository seam; absent keeps the delivered path. */
   readonly members?: VerifyGatesMemberRuntime;
   /**
@@ -597,7 +600,7 @@ export const createVerifyGatesHeadHandler = (
   runtime: VerifyGatesCommandRuntime,
 ): CommandHandler => {
   return async (invocation) => {
-    const head = invocation.flags.head;
+    const head = invocation.flags["--head"];
     if (typeof head !== "string" || !isFullHexSha(head)) {
       return {
         error: {
@@ -607,26 +610,53 @@ export const createVerifyGatesHeadHandler = (
         },
       };
     }
-    const page = await runtime.readCheckRuns(head, VERIFY_GATES_CI_RUN_LIMIT);
-    if (!page.ok) {
-      return {
-        error: {
-          kind: "verify",
-          code: "verify.gates.unavailable",
-          summary: `the required checks of ${head} could not be read`,
-        },
-      };
+    // R45: the lane.ci-wait window over the injected clock. `0` means one read
+    // and report the observed verdict; a definitive verdict returns at once.
+    const boundMs = runtime.ciWaitMs?.() ?? 1_800_000;
+    const nowMs = runtime.nowMs;
+    const sleep =
+      runtime.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    const startedAt = nowMs();
+    for (;;) {
+      const page = await runtime.readCheckRuns(head, VERIFY_GATES_CI_RUN_LIMIT);
+      if (!page.ok) {
+        return {
+          error: {
+            kind: "verify",
+            code: "verify.gates.unavailable",
+            summary: `the required checks of ${head} could not be read`,
+          },
+        };
+      }
+      const evaluation = evaluateHeadCi(page.value);
+      if (evaluation.verdict === "pass" || evaluation.verdict === "fail") {
+        return {
+          data: {
+            target: "gates",
+            mode: "head",
+            head,
+            verdict: evaluation.verdict,
+            reason: evaluation.reason,
+            runs: { total: evaluation.total },
+          },
+        };
+      }
+      const elapsed = nowMs() - startedAt;
+      if (boundMs === 0 || elapsed >= boundMs) {
+        return {
+          data: {
+            target: "gates",
+            mode: "head",
+            head,
+            verdict: evaluation.verdict,
+            reason: evaluation.reason,
+            runs: { total: evaluation.total },
+            boundMs,
+            remedy: "raise lane.ci-wait and re-run the tail; the lane is not re-synced",
+          },
+        };
+      }
+      await sleep(Math.min(1_000, boundMs - elapsed));
     }
-    const evaluation = evaluateHeadCi(page.value);
-    return {
-      data: {
-        target: "gates",
-        mode: "head",
-        head,
-        verdict: evaluation.verdict,
-        reason: evaluation.reason,
-        runs: { total: evaluation.total },
-      },
-    };
   };
 };

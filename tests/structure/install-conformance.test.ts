@@ -1,7 +1,7 @@
 /**
  * GH-346 TC-INST-100..103 — the declared conformance surface.
  *
- * The prompt-required set is exactly 29 by name and order with `push` last,
+ * The prompt-required set is exactly 30 by name and order with `sync` last, `push` before it,
  * `provider` immediately before it, `loop` before that, `install` before that,
  * and `supervise` before that; every lifecycle entry has a full static help entry; the M4 reference page
  * exists and the page-root mapping resolves it; and the coverage inventory agrees

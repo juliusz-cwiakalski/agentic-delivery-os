@@ -83,9 +83,9 @@ const storeOf = (records: readonly StateRecord[]) => {
   return { store, reads: () => reads };
 };
 
-const statusOf = (probe: "live" | "unknown" | "dead", park = true) => {
+const statusOf = async (probe: "live" | "unknown" | "dead", park = true) => {
   const fixture = storeOf(park ? [laneRecord(), parkRecord()] : [laneRecord()]);
-  const result = readOperatorStatus({
+  const result = await readOperatorStatus({
     store: fixture.store,
     repository: REPOSITORY,
     ref: "GH-413",
@@ -96,9 +96,9 @@ const statusOf = (probe: "live" | "unknown" | "dead", park = true) => {
 };
 
 describe("TC-PEAK-011 the status park fact and the three probe arms", () => {
-  test("the park fact carries the cause, end, stop instant, preservation, and refusal", () => {
+  test("the park fact carries the cause, end, stop instant, preservation, and refusal", async () => {
     const fixture = storeOf([laneRecord(), parkRecord()]);
-    const result = readOperatorStatus({
+    const result = await readOperatorStatus({
       store: fixture.store,
       repository: REPOSITORY,
       ref: "GH-413",
@@ -116,24 +116,24 @@ describe("TC-PEAK-011 the status park fact and the three probe arms", () => {
     expect(fixture.reads()).toBe(3);
   });
 
-  test("live and unknown report stale false with delivering true and the park fact present", () => {
+  test("live and unknown report stale false with delivering true and the park fact present", async () => {
     for (const probe of ["live", "unknown"] as const) {
-      const { data } = statusOf(probe);
+      const { data } = await statusOf(probe);
       expect(data.stale, probe).toBe(false);
       expect(data.delivering, probe).toBe(true);
       expect(data.park?.until, probe).toBe(UNTIL);
     }
   });
 
-  test("dead reports stale true and delivering false with the recorded end visible", () => {
-    const { data } = statusOf("dead");
+  test("dead reports stale true and delivering false with the recorded end visible", async () => {
+    const { data } = await statusOf("dead");
     expect(data.stale).toBe(true);
     expect(data.delivering).toBe(false);
     expect(data.park?.until).toBe(UNTIL);
   });
 
-  test("the park fact is absent, never null, when no park stands", () => {
-    const { data } = statusOf("live", false);
+  test("the park fact is absent, never null, when no park stands", async () => {
+    const { data } = await statusOf("live", false);
     expect(Object.hasOwn(data, "park")).toBe(false);
   });
 });

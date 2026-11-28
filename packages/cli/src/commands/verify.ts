@@ -124,6 +124,37 @@ const gatesHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefi
 const deployHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefined =>
   runtime.deploy === undefined ? undefined : createVerifyDeployHandler(runtime.deploy);
 
+const isHeadReport = (
+  data: unknown,
+): data is {
+  readonly target: "gates";
+  readonly mode: "head";
+  readonly head: string;
+  readonly verdict: "pass" | "fail" | "unknown";
+  readonly reason: string;
+  readonly runs: { readonly total: number };
+} =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  (data as { readonly target?: unknown }).target === "gates" &&
+  (data as { readonly mode?: unknown }).mode === "head";
+
+const renderHeadHuman = (data: {
+  readonly head: string;
+  readonly verdict: string;
+  readonly reason: string;
+  readonly runs: { readonly total: number };
+}): string =>
+  [
+    `target=gates`,
+    `mode=head`,
+    `head=${data.head}`,
+    `verdict=${data.verdict}`,
+    `reason=${data.reason}`,
+    `runs=${String(data.runs.total)}`,
+  ].join("\n") + "\n";
+
 const isGatesReport = (data: unknown): data is VerifyGatesReport =>
   typeof data === "object" &&
   data !== null &&
@@ -146,6 +177,7 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
     // single definition parses it for the sibling forms too, which the handler
     // refuses before any read.
     flags: ["--head"],
+    requiresValue: ["--head"],
     positionals: { max: 2 },
     humanSuccess: true,
     /**
@@ -157,7 +189,9 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         ? "user-validation"
         : "success",
     humanText: (data, brand) =>
-      isCrossRepositoryVerifyGatesReport(data)
+      isHeadReport(data)
+        ? renderHeadHuman(data)
+        : isCrossRepositoryVerifyGatesReport(data)
         ? renderCrossRepositoryVerifyGatesHuman(data, brand)
         : isGatesReport(data)
           ? renderVerifyGatesHuman(data, brand)
@@ -170,11 +204,11 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         return { error: grammar.error };
       }
       if (!("changeRef" in grammar)) return grammar;
-      if (invocation.flags.head !== undefined && grammar.subcommand !== "gates") {
+      if (invocation.flags["--head"] !== undefined && grammar.subcommand !== "gates") {
         return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
       }
       if (grammar.subcommand === "gates") {
-        if (invocation.flags.head !== undefined) {
+        if (invocation.flags["--head"] !== undefined) {
           return gatesHeadHandler === undefined
             ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
             : gatesHeadHandler(invocation);

@@ -59,6 +59,9 @@ const runPage = (jobs: readonly string[]) => {
     readBattery: () => undefined,
     readConfigDocument: () => undefined,
     readSuiteMap: () => undefined,
+    nowMs: () => 0,
+    sleep: async () => undefined,
+    ciWaitMs: () => 0,
   };
   return { calls, runtime };
 };
@@ -66,7 +69,7 @@ const runPage = (jobs: readonly string[]) => {
 const evaluate = async (jobs: readonly string[]) => {
   const { calls, runtime } = runPage(jobs);
   const handler = createVerifyGatesHeadHandler(runtime as never);
-  const result = (await handler(invocation({ head: HEAD }))) as {
+  const result = (await handler(invocation({ "--head": HEAD }))) as {
     data?: Record<string, unknown>;
     error?: Record<string, unknown>;
   };
@@ -107,7 +110,7 @@ describe("TC-SYNCTAIL-013 the CI-only head mode", () => {
     const { calls, result } = await evaluate(["succeeded"]);
     expect(result.data).toBeDefined();
     const handler = createVerifyGatesHeadHandler({} as never);
-    const refused = (await handler(invocation({ head: "abc" }))) as {
+    const refused = (await handler(invocation({ "--head": "abc" }))) as {
       error?: { code?: string };
     };
     expect(refused.error?.code).toBe("input.value.rejected");
@@ -126,7 +129,7 @@ describe("TC-SYNCTAIL-013 the flag is scoped to the gates subcommand", () => {
   test("verify change --head is refused before any read", async () => {
     const definition = createVerifyCommandDefinition(runtime as never);
     const invocationChange = {
-      ...invocation({ head: HEAD }),
+      ...invocation({ "--head": HEAD }),
       positionals: ["change", "GH-412"],
     };
     const result = (await definition.handler(invocationChange)) as {
@@ -138,12 +141,158 @@ describe("TC-SYNCTAIL-013 the flag is scoped to the gates subcommand", () => {
   test("verify deploy --head is refused before any read", async () => {
     const definition = createVerifyCommandDefinition(runtime as never);
     const invocationDeploy = {
-      ...invocation({ head: HEAD }),
+      ...invocation({ "--head": HEAD }),
       positionals: ["deploy", "GH-412"],
     };
     const result = (await definition.handler(invocationDeploy)) as {
       error?: { code?: string };
     };
     expect(result.error?.code).toBe("input.value.rejected");
+  });
+});
+
+describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
+  const clocked = (jobs: readonly string[], ciWaitMs: number, bound: number) => {
+    let now = 0;
+    let reads = 0;
+    const runtime = {
+      readLifecycle: () => {
+        throw new Error("lifecycle must not be read");
+      },
+      readRepository: () => ({ binding: "resolved" as const, head: { detached: false } }),
+      readWorkflow: () => ({ outcome: "read" as const, names: [] }),
+      readOpenPullRequests: async () => {
+        throw new Error("no pull request may be resolved");
+      },
+      readDeliveryRequestDetail: async () => {
+        throw new Error("no pull request detail may be read");
+      },
+      readCheckRuns: async () => {
+        reads += 1;
+        return {
+          ok: true as const,
+          value: {
+            items: [
+              {
+                identity: { provider: "github", entityId: "run-1" },
+                pipelineName: "ci",
+                jobs: jobs.map((state, index) => ({ jobName: `job-${String(index)}`, jobState: state as never })),
+                traceEvidence: [],
+              },
+            ],
+            pageItemCount: 1,
+          },
+        };
+      },
+      readWorkItem: async () => ({ ok: false as const, reason: "not-attempted" as const, detail: "" }),
+      nowMs: () => now,
+      sleep: async (ms: number) => {
+        now += ms;
+        expect(now).toBeLessThanOrEqual(bound);
+      },
+      ciWaitMs: () => ciWaitMs,
+    };
+    return { runtime, reads: () => reads };
+  };
+
+  const run = async (jobs: readonly string[], ciWaitMs: number) => {
+    const fixture = clocked(jobs, ciWaitMs, ciWaitMs);
+    const handler = createVerifyGatesHeadHandler(fixture.runtime as never);
+    const result = (await handler(invocation({ "--head": HEAD }))) as {
+      data?: Record<string, unknown>;
+      error?: { code?: string };
+    };
+    return { result, reads: fixture.reads() };
+  };
+
+  test("green returns on the first definitive read", async () => {
+    const { result, reads } = await run(["succeeded"], 1_800_000);
+    expect(result.data).toMatchObject({ verdict: "pass", reason: "ci-green" });
+    expect(reads).toBe(1);
+  });
+
+  test("red returns on the first definitive read", async () => {
+    const { result } = await run(["failed"], 1_800_000);
+    expect(result.data).toMatchObject({ verdict: "fail", reason: "ci-failed" });
+  });
+
+  test("pending at the bound names the bound and the remedy", async () => {
+    const { result, reads } = await run(["running"], 2_000);
+    expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-pending", boundMs: 2_000 });
+    expect(result.data?.remedy).toContain("lane.ci-wait");
+    expect(reads).toBeGreaterThan(1);
+  });
+
+  test("unknown at the bound names the observed reason", async () => {
+    const { result } = await run(["canceled"], 1_000);
+    expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-canceled", boundMs: 1_000 });
+  });
+
+  test("0 means one read and report the observed verdict", async () => {
+    const { result, reads } = await run(["running"], 0);
+    expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-pending", boundMs: 0 });
+    expect(reads).toBe(1);
+  });
+});
+
+describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
+  const cli = async (args: readonly string[]) => {
+    const { runtime } = runPage(["succeeded"]);
+    const definition = createVerifyCommandDefinition({
+      readPmNotes: () => ({ ok: false as const, reason: "missing" as const }),
+      readRegistry: () => ({ ok: false as const, error: { kind: "state", code: "state.x" } }),
+      gates: runtime as never,
+      deploy: {} as never,
+    });
+    const { runCli } = await import("../../packages/cli/src/index");
+    const { resolveBrandIdentity } = await import("../../packages/core/src/branding");
+    const brand = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brand.ok) throw new Error("brand");
+    const out: string[] = [];
+    const sink = { write: (chunk: string) => out.push(chunk) };
+    const exitCode = await runCli(
+      ["verify", ...args, "--json"],
+      { stdout: sink, stderr: sink },
+      {
+        brand: brand.value,
+        clock: { now: () => "2026-11-28T00:00:00Z" },
+        newRunId: () => "run-head-cli",
+        secrets: [],
+        program: { commands: { verify: definition } },
+      } as never,
+    );
+    const text = out.join("");
+    let envelope: Record<string, unknown> | undefined;
+    try {
+      envelope = JSON.parse(text.trim()) as Record<string, unknown>;
+    } catch {
+      envelope = undefined;
+    }
+    return { exitCode, text, envelope };
+  };
+
+  test("`--head <sha>` reaches the head mode through the parser", async () => {
+    const result = await cli(["gates", "GH-412", "--head", HEAD]);
+    expect(result.exitCode).toBe(0);
+    expect(result.envelope.data).toMatchObject({ target: "gates", mode: "head", verdict: "pass" });
+  });
+
+  test("`--head=<sha>` reaches the head mode through the parser", async () => {
+    const result = await cli(["gates", "GH-412", `--head=${HEAD}`]);
+    expect(result.exitCode).toBe(0);
+    expect(result.envelope.data).toMatchObject({ target: "gates", mode: "head", verdict: "pass" });
+  });
+
+  test("a bare `--head` is the delivered input rejection", async () => {
+    const result = await cli(["gates", "GH-412", "--head"]);
+    expect(result.exitCode).toBe(1);
+    // The parser refuses the missing value before any read.
+    expect(result.text.length).toBeGreaterThan(0);
+    expect(result.text).toContain("missing value");
+  });
+
+  test("the human head block renders instead of throwing", async () => {
+    const result = await cli(["gates", "GH-412", "--head", HEAD]);
+    expect(result.exitCode).toBe(0);
   });
 });

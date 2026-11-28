@@ -72,7 +72,39 @@ describe("TC-SYNCTAIL-008 the sync answer contract", () => {
         return { ok: true, data: data("up-to-date") };
       },
     });
-    await definition.handler(invocation(["GH-412"], { check: true }));
+    await definition.handler(invocation(["GH-412"], { "--check": true }));
     expect(seen).toEqual({ ref: "GH-412", check: true });
+  });
+});
+
+describe("GH-412 R43 the check form is parser-level", () => {
+  test("`sync <ref> --check` reaches the use case with check true", async () => {
+    const { createSyncCommandDefinition } = await import("../../packages/cli/src/commands/sync");
+    const { runCli } = await import("../../packages/cli/src/index");
+    const { resolveBrandIdentity } = await import("../../packages/core/src/branding");
+    const seen: { check?: boolean } = {};
+    const definition = createSyncCommandDefinition({
+      run: (input) => {
+        seen.check = input.check;
+        return { ok: true, data: data("up-to-date") };
+      },
+    });
+    const brand = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brand.ok) throw new Error("brand");
+    const out: string[] = [];
+    const sink = { write: (chunk: string) => out.push(chunk) };
+    const exitCode = await runCli(
+      ["sync", "GH-412", "--check", "--json"],
+      { stdout: sink, stderr: sink },
+      {
+        brand: brand.value,
+        clock: { now: () => "2026-11-28T00:00:00Z" },
+        newRunId: () => "run-sync-check-cli",
+        secrets: [],
+        program: { commands: { sync: definition } },
+      } as never,
+    );
+    expect(exitCode).toBe(0);
+    expect(seen.check).toBe(true);
   });
 });

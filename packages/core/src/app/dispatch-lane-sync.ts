@@ -269,6 +269,38 @@ export const runLaneSync = async (
   const baseHead = fetched.head;
   const headBefore = (await ports.readHead()) ?? "";
   const contained = await ports.isContained(baseHead, "HEAD");
+  if (contained === MERGE_FAILED) {
+    // R48: an ancestry-read failure is not "behind": answer failed with the
+    // delivered unclassified cause, append one failed record (baseRef only),
+    // and start no merge.
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      baseRef,
+      headBefore,
+      outcome: SYNC_FAILED,
+      cause: FAILED_CAUSE,
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_FAILED,
+          branch,
+          baseRef,
+          cause: FAILED_CAUSE,
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
   if (contained === true) {
     const record: DispatchLaneSyncRecord = {
       ...recordBase,
@@ -372,7 +404,40 @@ export const runLaneSync = async (
       },
     };
   }
-  const headAfter = merged.outcome === MERGE_MERGED ? merged.headAfter : merged.headBefore;
+  if (merged.outcome !== MERGE_MERGED) {
+    // R48: a merge that answers up-to-date is not a sync; it records
+    // up-to-date and consumes no iteration.
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      baseRef,
+      baseHead,
+      headBefore,
+      outcome: SYNC_UP_TO_DATE,
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_UP_TO_DATE,
+          branch,
+          behind: false,
+          baseRef,
+          baseHead,
+          headBefore,
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
+  const headAfter = merged.headAfter;
   const record: DispatchLaneSyncRecord = {
     ...recordBase,
     baseRef,
@@ -386,6 +451,17 @@ export const runLaneSync = async (
     ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
   };
   const appended = ports.appendRecord(record);
+  if (!appended.recorded) {
+    // R44/R48: a completed merge whose record cannot land fails closed; the
+    // command reports the delivered state.write.failed identity, never a
+    // successful answer with a silent `recorded: false`.
+    return {
+      ok: false,
+      kind: "state",
+      code: "state.write.failed",
+      summary: `the synced record for ${input.ref} did not land`,
+    };
+  }
   return {
     ok: true,
     data: {

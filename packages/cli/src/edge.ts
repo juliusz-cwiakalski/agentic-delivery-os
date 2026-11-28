@@ -6907,7 +6907,9 @@ export type QueueComposition = {
   readonly degraded?: readonly QueueDegradationReason[] | (() => readonly QueueDegradationReason[]);
   readonly economics?: Readonly<Record<string, QueueLaneEconomics>>;
   /** The GH-412 behind join over the lane worktrees (bounded local reads). */
-  readonly behindByLane?: () => Promise<Readonly<Record<string, boolean>>>;
+  readonly behindByLane?: (
+    records: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+  ) => Promise<Readonly<Record<string, boolean>>>;
   readonly readyRuntime?: QueueReadyCommandRuntime;
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
@@ -7853,6 +7855,7 @@ export const createLanesCommandRuntime = (
             ? { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(dispatchLanes.records) }
             : {};
         })(),
+
         peakEnforcement: {
           mode: watchComposed ? "window-watch" : "iteration-start-gating",
           parkClaimed,
@@ -7863,7 +7866,10 @@ export const createLanesCommandRuntime = (
   const readLanes = async (): Promise<import("./commands/lanes.js").LanesRuntimeRead> => {
     const base = readLanesBase();
     if (!base.ok || composition.behindByLane === undefined) return base;
-    const behindByLane = await composition.behindByLane();
+    const dispatchLanes = readDispatchLanes(composition.store);
+    if (!dispatchLanes.ok) return base;
+    if (!dispatchLanes.records.some((record) => record.worktreePath !== undefined)) return base;
+    const behindByLane = await composition.behindByLane(dispatchLanes.records);
     return {
       ok: true,
       data: {
@@ -8187,9 +8193,8 @@ export type DispatchOperatorComposition = {
   readonly probe: DispatchOwnerProbe;
   /** The GH-412 behind resolver over the lane's own worktree (bounded reads). */
   readonly behind?: (input: {
-    readonly repository: string;
-    readonly ref: string;
-    readonly worktreePath: string;
+    readonly records: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[];
+    readonly record: import("@delivery-os/core/contracts").DispatchLaneRecord;
   }) => Promise<boolean | undefined>;
   /** The artifact family's root and edge (GH-354 API-7); absent = uncomposed. */
   readonly artifactRoot?: string;
@@ -8233,22 +8238,15 @@ export const createDispatchOperatorRuntime = (
             },
           };
         }
-        const read = readOperatorStatus({
+        const read = await readOperatorStatus({
           store: composition.store,
           repository,
           ref: input.ref,
           probe: composition.probe,
+          ...(composition.behind === undefined ? {} : { readBehind: composition.behind }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
-        const worktreePath = read.data.worktreePath;
-        const behind =
-          worktreePath === undefined || composition.behind === undefined
-            ? undefined
-            : await composition.behind({ repository, ref: input.ref, worktreePath });
-        return {
-          ok: true as const,
-          data: behind === undefined ? read.data : { ...read.data, behind },
-        };
+        return { ok: true as const, data: read.data };
       },
     },
     delivering: {

@@ -3049,11 +3049,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       {
         store,
         facts: queueFacts,
-        behindByLane: async () => {
-          const lanes = readDispatchLanes(store);
+        behindByLane: async (records) => {
           const syncs = readDispatchLaneSyncs(store);
-          if (!lanes.ok || !syncs.ok) return {};
-          return computeBehindByLane(lanes.records, {
+          if (!syncs.ok) return {};
+          return computeBehindByLane(records, {
             readNewestSync: () => newestSyncByRef(syncs.records),
             readBaseHead: ({ worktreePath, baseRef }) =>
               createGitMergeSeam({ cwd: worktreePath }).readBranchHead(baseRef),
@@ -5403,22 +5402,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         store,
         resolveRepository: () => resolveProductionRepository(undefined, { persist: false }),
         probe: facts.ownerProbe ?? productionOwnerProbe,
-        behind: async ({ repository, ref, worktreePath }) => {
-          const lanes = readDispatchLanes(store);
+        behind: async ({ records, record }) => {
+          // The already-read lane records are passed in; one family read, and
+          // only when the lane has a worktree path (R47).
+          if (records.every((candidate) => candidate.worktreePath === undefined)) return undefined;
           const syncs = readDispatchLaneSyncs(store);
-          if (!lanes.ok || !syncs.ok) return undefined;
-          const seam = createGitMergeSeam({ cwd: worktreePath });
-          const map = await computeBehindByLane(
-            lanes.records.filter(
-              (record) => record.repository === repository && record.ref === ref,
-            ),
-            {
-              readNewestSync: () => newestSyncByRef(syncs.records.filter((r) => r.ref === ref)),
-              readBaseHead: ({ baseRef }) => seam.readBranchHead(baseRef),
-              isContained: ({ sha }) => seam.isContained(sha, "HEAD"),
-            },
-          );
-          return map[`${repository}|${ref}`];
+          if (!syncs.ok) return undefined;
+          const map = await computeBehindByLane(records, {
+            readNewestSync: () =>
+              newestSyncByRef(syncs.records.filter((r) => r.ref === record.ref)),
+            readBaseHead: ({ worktreePath, baseRef }) =>
+              createGitMergeSeam({ cwd: worktreePath }).readBranchHead(baseRef),
+            isContained: ({ worktreePath, sha }) =>
+              createGitMergeSeam({ cwd: worktreePath }).isContained(sha, "HEAD"),
+          });
+          return map[`${record.repository}|${record.ref}`];
         },
         artifactRoot: dispatchLogRoot,
         artifactFs: dispatchLogFs,

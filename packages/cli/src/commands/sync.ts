@@ -43,8 +43,8 @@ export const createSyncCommandDefinition = (runtime: SyncCommandRuntime): Comman
     if (extra.length > 0) return failure(`unexpected argument "${extra[0] as string}"`);
     if (ref === undefined || ref.length === 0) return failure("a work-item reference is required");
     if (!REF_PATTERN.test(ref)) return failure(`"${ref}" is not a work item ref`);
-    const check = flags.check !== undefined;
-    if (check && flags.check !== true) return failure("--check takes no value");
+    const check = flags["--check"] !== undefined;
+    if (check && flags["--check"] !== true) return failure("--check takes no value");
     const result = await runtime.run({ ref, check });
     if (!result.ok) return { error: { kind: result.kind, code: result.code, summary: result.summary } };
     return { data: result.data };

@@ -85,7 +85,7 @@ describe("TC-NFR-003 the query latency budget", () => {
     const environment = `${process.platform}/${process.arch} node=${process.version}`;
 
     const status = measure(() => {
-      readOperatorStatus({ store, repository: REPOSITORY, ref: "GH-1000", probe: () => "live" });
+      void readOperatorStatus({ store, repository: REPOSITORY, ref: "GH-1000", probe: () => "live" });
     });
     const delivering = measure(() => {
       readOperatorDelivering({ store, repository: REPOSITORY, probe: () => "live" });

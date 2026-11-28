@@ -550,6 +550,20 @@ const parseInvocation = (argv: readonly string[], program: CommandProgram): Pars
       positionals.push(token);
       continue;
     }
+    // `--flag=value` is the same declared value-taking flag (GH-412 R42).
+    const separator = token.indexOf("=");
+    if (separator > 2) {
+      const name = token.slice(0, separator);
+      const value = token.slice(separator + 1);
+      if (!definition.acceptsAnyFlag && !allowedFlags.has(name)) {
+        return { ok: false, reason: `unknown flag "${name}"` };
+      }
+      if (!(definition.requiresValue ?? []).includes(name) || value.length === 0) {
+        return { ok: false, reason: `missing value for "${name}"` };
+      }
+      flags[name] = value;
+      continue;
+    }
     if (!definition.acceptsAnyFlag && !allowedFlags.has(token)) {
       return { ok: false, reason: `unknown flag "${token}"` };
     }

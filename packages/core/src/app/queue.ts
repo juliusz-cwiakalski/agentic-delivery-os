@@ -2361,7 +2361,9 @@ export const claimQueueLease = (
     // claim`, the daemon, and the production dispatch binding until it supplies
     // the lane mode): byte-for-byte today's path. Any live lease in the
     // repository — lane or `repo-exclusive` — is its conflict.
-    const existing = repositoryLeases[0];
+    // R46: any LIVE lease of the repository is this claim's conflict; only a
+    // repository with no live lease may take over a stale one.
+    const existing = live[0] ?? repositoryLeases[0];
     if (existing === undefined) {
       const record = newLeaseRecord({
         operation: "acquired",

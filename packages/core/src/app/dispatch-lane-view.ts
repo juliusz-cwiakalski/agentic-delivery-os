@@ -105,14 +105,17 @@ export const dispatchStatusParkFact = (
  * `dispatch status <ref>` — one bounded lane read, one bounded park read, one
  * additional bounded lane-push read (NFR-3, DEC-3), then the fold.
  */
-export const readOperatorStatus = (input: {
+export const readOperatorStatus = async (input: {
   readonly store: StateStorePort;
   readonly repository: string;
   readonly ref: string;
   readonly probe: DispatchOwnerProbe;
-  /** The GH-412 behind fact, computed by the composition's bounded reads. */
-  readonly behind?: boolean;
-}): OperatorStatusRead => {
+  /** GH-412: the bounded behind resolver, over the already-read lane records. */
+  readonly readBehind?: (input: {
+    readonly records: readonly DispatchLaneRecord[];
+    readonly record: DispatchLaneRecord;
+  }) => Promise<boolean | undefined>;
+}): Promise<OperatorStatusRead> => {
   const read = readDispatchLanes(input.store);
   if (!read.ok) return { ok: false, code: read.code, path: read.path };
   const record = operatorLaneFor(read.records, input.repository, input.ref);
@@ -136,6 +139,10 @@ export const readOperatorStatus = (input: {
       : undefined;
   const lanePush: DispatchStatusLanePushFact | undefined =
     lanePushRecord === undefined ? undefined : lanePushFactOf(lanePushRecord);
+  const behind =
+    input.readBehind === undefined || record === undefined
+      ? undefined
+      : await input.readBehind({ records: read.records, record });
   return {
     ok: true,
     data: buildStatusData({
@@ -145,7 +152,7 @@ export const readOperatorStatus = (input: {
       probe: probed(input.probe, record),
       ...(park === undefined ? {} : { park }),
       ...(lanePush === undefined ? {} : { lanePush }),
-      ...(input.behind === undefined ? {} : { behind: input.behind }),
+      ...(behind === undefined ? {} : { behind }),
     }),
   };
 };

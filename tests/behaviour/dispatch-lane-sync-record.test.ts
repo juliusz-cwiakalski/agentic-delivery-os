@@ -101,3 +101,18 @@ describe("TC-SYNCFACT-004 the two vocabularies and the fold", () => {
     expect(laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-2")).toEqual([]);
   });
 });
+
+describe("GH-412 R44 the payload bound fits production-length identifiers", () => {
+  test("a synced record with the repository's real identifiers is under 1024 bytes", () => {
+    const record = syncedRecord({
+      repository: "github.com/juliusz-cwiakalski/agentic-delivery-os",
+      branch: "feat/GH-412/parallel-lanes-lease-cap-sync",
+      attemptId: "attempt-GH-412-1795814341822-acbcc794-8699-4272-b841-e43571756a16",
+      sessionId: "ses_de11fb9b2ffeZgQp8qspeCqtkt",
+    });
+    expect(isDispatchLaneSyncRecord(record)).toBe(true);
+    expect(
+      new TextEncoder().encode(JSON.stringify(record)).length,
+    ).toBeLessThanOrEqual(1024);
+  });
+});

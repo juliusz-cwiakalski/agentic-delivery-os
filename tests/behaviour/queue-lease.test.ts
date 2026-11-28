@@ -719,3 +719,76 @@ describe("GH-280 owner hold claim precondition", () => {
     });
   });
 });
+
+/* GH-412 R46 — the operator claim refuses any live lease before a takeover. */
+describe("GH-412 AC-F9-1 the operator claim at cap 1", () => {
+  test("a stale GH-400 and a live GH-500 refuse an operator GH-600 claim", () => {
+    const fixture = makeAuditStore("gh412-operator-live");
+    seedEntry(fixture.store, "GH-400");
+    seedEntry(fixture.store, "GH-500");
+    seedEntry(fixture.store, "GH-600");
+    seedLease(fixture.store, {
+      holder: "lane-400",
+      ref: "GH-400",
+      repository: REPO,
+      heartbeatAt: heartbeatAgo(TTL + 5_000),
+    });
+    seedLease(fixture.store, {
+      holder: "lane-500",
+      ref: "GH-500",
+      repository: REPO,
+      heartbeatAt: NOW_ISO,
+    });
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "operator",
+      runner: "operator",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "operator-600",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lease");
+    }
+  });
+
+  test("the same two leases in the swapped ref order name the same live holder", () => {
+    const fixture = makeAuditStore("gh412-operator-live-swapped");
+    seedEntry(fixture.store, "GH-400");
+    seedEntry(fixture.store, "GH-500");
+    seedEntry(fixture.store, "GH-600");
+    // Insert GH-400's stale record AFTER GH-500's live one, so a naive
+    // first-record pick would see the stale lease first.
+    seedLease(fixture.store, {
+      holder: "lane-500",
+      ref: "GH-500",
+      repository: REPO,
+      heartbeatAt: NOW_ISO,
+    });
+    seedLease(fixture.store, {
+      holder: "lane-400",
+      ref: "GH-400",
+      repository: REPO,
+      heartbeatAt: heartbeatAgo(TTL + 5_000),
+    });
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "operator",
+      runner: "operator",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "operator-600-swapped",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lease");
+    }
+  });
+});

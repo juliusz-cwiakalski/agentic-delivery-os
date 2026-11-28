@@ -465,6 +465,73 @@ decisions:
       is reopened for this fix."
     type: info
     date: "2026-11-28"
+  - text: "Ruling R42 (review B1), accepted: `--head` is a value-taking flag; the
+      parser stores it as `--head`; the handler reads `flags[\"--head\"]`; the head
+      mode gets its own human renderer; a parser-level test invokes
+      `verify gates <ref> --head <sha>` through `runCli` and asserts one delivered
+      verdict."
+    date: "2026-11-28"
+  - text: "Ruling R43 (review B2), accepted: `--check` is read as
+      `flags[\"--check\"]`; a parser-level test asserts the check form performs no
+      fetch, no merge and no record."
+    date: "2026-11-28"
+  - text: "Ruling R44 (review B3), accepted: the `dispatch.lane-sync` payload bound
+      becomes 1024 UTF-8 bytes (from 512), keeping `attemptId`/`sessionId` when a
+      lane record is readable; a validator test uses production-length
+      identifiers; a `synced` outcome whose append fails is a named failure (exit
+      1, no successful answer), never a silent `recorded: false`."
+    date: "2026-11-28"
+  - text: "Ruling R45 (review B4), accepted: the `lane.ci-wait` window is
+      implemented in the head handler - injected clock, the delivered check-run
+      read polled within the bound, `0` meaning one read; pending or unknown at
+      the bound is named in the report with the bound and the remedy; tests use
+      the injected clock."
+    date: "2026-11-28"
+  - text: "Ruling R46 (review B6), accepted: the operator `repo-exclusive` claim
+      refuses on any live lane lease of the repository first, then takes over a
+      stale lease; the two-live-lease scenario from AC-F9-1 is pinned."
+    date: "2026-11-28"
+  - text: "Ruling R47 (review B7), accepted: the production `behind` composition
+      reads the lane family once, only when at least one listed lane has a
+      worktree path, dedupes to the newest record per (repository, ref), and
+      receives the already-read lane records; counted-store tests run through the
+      production closures; `lanes` and `dispatch status` stay within the three
+      delivered reads plus one family read."
+    date: "2026-11-28"
+  - text: "Ruling R48 (review M1), accepted: an ancestry-read failure is not
+      'behind' - it answers failed/unclassified with no merge; a merge that
+      answers up-to-date is never recorded as synced and never consumes the
+      iteration; a completed merge whose record cannot land fails closed."
+    date: "2026-11-28"
+  - text: "Ruling R49 (review M2-M4), accepted: the two orphan fixtures are wired
+      into their named suites (lockstep-baseline into TC-LOCKSTEP-001,
+      lane-record-branch-point into TC-BEHIND-002/004); the three parity rows
+      exercise the production claim instead of the error table alone; composed
+      production arms cover cap, budget, sync admission and the worktree guard."
+    date: "2026-11-28"
+  - text: "Ruling R50 (review minors), accepted: duplicate-acquisition docs read
+      (repository, ref, holder, acquiredAt); TDR-0080's provenance states the
+      in-session draft and PM adoption; `--check` echoes no `iteration` member;
+      the four undeclared files join their phase scope; the misplaced JSDoc is
+      fixed; `baseRef` is validated; help lists `--head`; the multi-repository
+      remediation hint matches the grammar refusal; the gate fixture carries a
+      real merge commit; `evaluateHeadCi` honours the expected-job set and the
+      truncation guard; the stale-lease readiness delta is declared in section
+      14; the four defaults are declared once; the commit-type mismatch is
+      recorded as accepted (squash merge)."
+    date: "2026-11-28"
+  - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
+      `verify gates --head` is not invocable through the parser and its human
+      renderer throws; B2 `sync --check` is ignored because the handler reads
+      `flags.check`; B3 real `synced` records exceed the 512-byte cap and are
+      dropped; B4 the `lane.ci-wait` window is not implemented; B5 two suites are
+      red from the 29-to-30 movement; B6 the operator claim can coexist with a
+      live lane at cap 1; B7 the `behind` posture exceeds the declared reads.
+      Four majors (M1 sync edge readings, M2 orphan fixtures, M3 self-referential
+      parity rows, M4 no composed admission tests) and fourteen minors.
+      Remediation is ruled R42-R50 and delegated; review iteration 2 follows."
+    type: info
+    date: "2026-11-28"
 open_questions: []
 blockers:
   - text: "Premium-model quota exhausted (2026-11-28T05:0xZ): the readiness-reviewer
@@ -1092,5 +1159,48 @@ notes:
       that row's stale arm. No page and no other assertion touched. Tests:
       TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts -> 61
       pass, 0 fail; git diff --check clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 1 (R42-R48, M1).
+      B1: `--head` declared in `requiresValue`, read as `flags[\"--head\"]`,
+      the head answer has its own human renderer, and the parser now accepts
+      `--flag=value`; parser-level `runCli` tests cover `--head <sha>`,
+      `--head=<sha>`, and a bare `--head`.
+      B2: `--check` read as `flags[\"--check\"]`; parser-level `runCli` test
+      reaches the use case with check true.
+      B3: the lane-sync payload bound is 1024 UTF-8 bytes; a production-length
+      validator test is added; a `synced` record whose append fails now fails
+      closed with `state.write.failed` (the delivered row's exit, 2) and no
+      successful answer.
+      B4: the `lane.ci-wait` window is implemented in the head handler over the
+      injected clock (`0` = one read); clock-driven tests cover green, red,
+      pending-at-bound, unknown-at-bound and `0`, with the bound and the remedy
+      reported.
+      B5: the two red suites are repinned to 30/`sync` last
+      (`provider-entrypoint-reachability` mutant 28->29,
+      `events-production-composition` tail shifted, plus the stale titles in
+      install-migration-retirement, loop-production-session and
+      install-conformance).
+      B6: the operator non-lane claim now sees any live lease first
+      (`live[0]`) before a stale takeover; AC-F9-1 two-live-lease and the
+      swapped-ref determinism arms added.
+      B7: `dispatch status` reuses the already-read lane records through
+      `readOperatorStatus`'s `readBehind` port (one family read only when a
+      listed lane has a worktree path; counted-store arm proves the three
+      delivered reads plus one family read and zero family reads with no lane);
+      `lanes`/board `behindByLane` take the already-read records.
+      M1: an ancestry failure answers failed/unclassified with one failed record
+      and no merge; a merge answering up-to-date is recorded up-to-date and
+      consumes nothing; a completed merge whose record cannot land fails closed.
+      Deviations recorded: the bare `--head` is refused by the parser with the
+      delivered invocation identity (fallback.invocation), not
+      input.value.rejected, because it is a missing-value parse failure before
+      the handler; the `synced` append failure surfaces the delivered
+      `state.write.failed` row at its own exit (2), not a forced 1; the
+      production binding of `lane.ci-wait` uses the shipped default (1 800 000)
+      while the key is resolved in configuration; and the counted-store arms
+      cover `dispatch status` but not yet `lanes list`, which is deferred to
+      review round 2. Tests: pnpm typecheck; the 24 touched suites -> 163 pass,
+      0 fail; pnpm check:no-shell; git diff --check."
     type: info
     date: "2026-11-28"
