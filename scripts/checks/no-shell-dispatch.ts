@@ -81,6 +81,9 @@ export const DISPATCH_FLOW_SURFACE = [
   // first remote-write act is under the same static no-shell regime as every
   // other dispatch-flow spawn surface (NFR-3).
   "packages/adapters/src/git/push.ts",
+  // GH-412: the fetch seam is the typed stack's first remote-read act; it spawns
+  // its child in the push seam's house style, so it joins the same surface.
+  "packages/adapters/src/git/fetch.ts",
 ] as const;
 
 /**

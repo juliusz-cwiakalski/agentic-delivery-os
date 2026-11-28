@@ -3258,6 +3258,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "adapters/src/git/commit.ts": ["createGitCommitSeam", "parsePorcelainStatus"],
   "adapters/src/git/merge.ts": ["createGitMergeSeam", "MERGE_SEAM_OPERATIONS"],
+  "adapters/src/git/fetch.ts": ["FETCH_DEFAULT_TIMEOUT_MS", "createGitFetchSeam"],
   "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS", "createGitPushSeam"],
   "adapters/src/github/deploy-trace.ts": ["createGitHubDeployTraceReader", "normalizeDeployTrace"],
   "adapters/src/inference/index.ts": ["COMMIT_MESSAGE_SCHEMA", "createInferenceTransport"],

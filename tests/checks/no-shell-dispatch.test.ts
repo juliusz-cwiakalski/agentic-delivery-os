@@ -54,6 +54,8 @@ const FIXED_SURFACE = [
   // GH-386: the push seam is a fixed (non-glob) member — the adapters git
   // module family matches no dispatch glob, so its membership is declared here.
   "packages/adapters/src/git/push.ts",
+  // GH-412: the fetch seam joins the fixed surface with the push seam.
+  "packages/adapters/src/git/fetch.ts",
 ] as const;
 
 /** The declared entries the reachability guard starts from. */

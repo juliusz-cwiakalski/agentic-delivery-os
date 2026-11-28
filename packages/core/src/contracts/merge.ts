@@ -201,6 +201,9 @@ export const MERGE_GIT_OPERATIONS = [
   "resolve-ref",
   "read-change-record",
   "rebase-refresh",
+  // GH-412 DM-5/R4: the append-only sync merge, a declared member so the
+  // seam's exported union stays the truth of everything the seam performs.
+  "append-only-merge",
   "squash-land",
   "delete-branch",
 ] as const;

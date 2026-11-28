@@ -32,6 +32,8 @@ const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/git/index.ts",
   "packages/adapters/src/git/merge.ts",
   "packages/adapters/src/git/push.ts",
+  // GH-412: the fetch seam is the typed stack's first remote-read act.
+  "packages/adapters/src/git/fetch.ts",
   "packages/adapters/src/git/watchdog.ts",
   "packages/adapters/src/github/cli-transport.ts",
   "packages/adapters/src/host/index.ts",

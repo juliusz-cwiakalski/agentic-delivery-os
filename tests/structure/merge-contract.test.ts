@@ -284,6 +284,7 @@ describe("TC-MERGE-004 default surface applicability", () => {
       "resolve-ref",
       "read-change-record",
       "rebase-refresh",
+      "append-only-merge",
       "squash-land",
       "delete-branch",
     ]);
