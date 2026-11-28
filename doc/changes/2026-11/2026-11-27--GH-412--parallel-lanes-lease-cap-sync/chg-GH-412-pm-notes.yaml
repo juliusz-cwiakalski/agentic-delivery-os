@@ -849,3 +849,33 @@ notes:
       --check."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 5 complete at commit
+      75944c9d4203c139faa55fff6a16724453d7776d (the sync command, the CI-only
+      head mode, the prompt tail, and the 29-to-30 movement). Delivered: the
+      `sync <ref> [--check]` command over a typed use case (one fetch, behind
+      test, merge only when behind and unspent, one record per act, `behind`
+      and `consumed` on every form, the answer-only budget refusal, the check
+      form with no base answering failed/unclassified), the bounded human
+      renderer with `consumed` rendered; the `verify gates <ref> --head <sha>`
+      CI-only mode (delivered verdict plus `ci-*` reason, no pull-request
+      resolution, no lifecycle gate, no append) with `--head` declared as the
+      one flag of the single verify definition and refused on the sibling
+      forms; the sync evidence fold in the attempt reservation (at most two
+      references); the prompt tail on the agent definition and the built
+      lifecycle prompt keyed on `consumed`, regenerated into the Claude plugin;
+      sync as the thirtieth prompt-required command with its help entry,
+      reference page, coverage inventory, forbidden-literals registration, and
+      every pinned count, tail, alias cell, mounting fixture, and page moved by
+      exactly one. Tests run, all green: pnpm typecheck; the eleven new
+      behaviour/structure/check suites; the verify-gates surface/ci/contract
+      suites; prompt-conformance and its mutants, lane-push-surfaces,
+      dispatch-sync-tail-surfaces; check:prompt, check:help,
+      check:forbidden-literals, check:no-shell; the eighteen count/pinning and
+      entrypoint suites; doc-conformance, vocabulary-conformance, cli-edge-seam,
+      content-inventory, port-contract-inventory, dispatch-token-home,
+      dispatch-contract, harness-imports; the phase-4 seam suites re-run; git
+      diff --check. The toolsmith (as required for agent definitions) authored
+      the pm.md and lifecycle-prompt wording; prompt-conformance reported five
+      prompts clean."
+    type: info
+    date: "2026-11-28"
