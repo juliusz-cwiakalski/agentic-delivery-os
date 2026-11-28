@@ -4952,6 +4952,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // by default, so a fresh installation refuses `provider.profile.absent`
       // until it declares its profiles (the branch's fail-closed contract).
       nominate: nominationPredicate,
+      multiRepositoryRefusal: (ref: string) => {
+        // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
+        // queue-entry lookup. An absent or unreadable plan keeps today's
+        // `queue.entry.unobserved`; only a parsed plan with two or more
+        // distinct member repository keys refuses.
+        const members = readPlanMembers(ref);
+        if (members === undefined) return undefined;
+        const keys = [...new Set(members.map((member) => member.repoKey))];
+        if (keys.length < 2) return undefined;
+        return {
+          code: "dispatch.multi-repository-unsupported",
+          summary: `work item ${ref} declares member repositories: ${keys.join(", ")}`,
+        };
+      },
+      baseRef: dispatchBaseBranch,
       claimLease: (ref) =>
         claimDispatchLease(store, {
           ref,
@@ -4960,6 +4975,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           fenceToken: newFenceToken(),
           ownerHold: readOwnerHold(),
           delay: dispatchDelay,
+          lane: {
+            maxConcurrentLanes: lane.maxConcurrentLanes,
+            minPaidBalancePerLane: lane.minPaidBalancePerLane,
+            ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+          },
         }),
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {

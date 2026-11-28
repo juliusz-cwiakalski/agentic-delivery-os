@@ -7921,6 +7921,14 @@ export type DispatchComposition = {
   readonly harnessBinding?: (ref: string) => DispatchPorts["harnessBinding"];
   /** The advisory lane owner facts (GH-347 DM-1); absent keeps the lane write off. */
   readonly laneOwner?: DispatchPorts["laneOwner"];
+  /** The resolved base branch recorded on every active lane record (GH-412 DM-6). */
+  readonly baseRef?: string;
+  /** The pre-claim multi-repository refusal (GH-412 F-8, DM-9). */
+  readonly multiRepositoryRefusal?: (
+    ref: string,
+  ) =>
+    | { readonly code: string; readonly summary?: string }
+    | undefined;
   /** The deterministic title fact (GH-347 DM-6); absent keeps the run role-less. */
   readonly freshTitle?: (ref: string) => string | undefined;
   /** The borrowed terminate grace (GH-347 DEC-4). */
@@ -8409,6 +8417,13 @@ export const createDispatchCommandRuntime = (
         ...(harnessAgent === undefined ? {} : { harnessAgent }),
         ...(harnessBinding === undefined ? {} : { harnessBinding }),
         ...(composition.laneOwner === undefined ? {} : { laneOwner: composition.laneOwner }),
+        ...(composition.baseRef === undefined ? {} : { baseRef: composition.baseRef }),
+        ...(composition.multiRepositoryRefusal === undefined
+          ? {}
+          : {
+              multiRepositoryRefusal: () =>
+                composition.multiRepositoryRefusal?.(input.ref),
+            }),
         ...(composition.killGraceMs === undefined ? {} : { killGraceMs: composition.killGraceMs }),
         ...(composition.freshTitle === undefined
           ? {}

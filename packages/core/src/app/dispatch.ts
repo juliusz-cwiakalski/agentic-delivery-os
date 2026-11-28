@@ -397,6 +397,19 @@ export type DispatchPorts = {
    * Absent keeps the delivered no-nomination behavior for pre-change suites.
    */
   readonly nominate?: DispatchNominatePort;
+  /**
+   * The multi-repository refusal (GH-412 F-8, DM-9, DEC-8): one bounded plan
+   * read that precedes the claim and its queue-entry lookup. A refusal is
+   * pre-session: no lease, spawn, resume, worktree, or record.
+   */
+  readonly multiRepositoryRefusal?: () =>
+    | { readonly code: string; readonly summary?: string }
+    | undefined;
+  /**
+   * The resolved base branch the lane was provisioned against (GH-412 DM-6):
+   * written on every `active` lane record this invocation appends.
+   */
+  readonly baseRef?: string;
   readonly newAttemptId: () => string;
   readonly newDivergenceId: () => string;
   readonly readTruth: () => Promise<DispatchTruthReads>;
@@ -907,6 +920,23 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     nomination = { profile: nominated.profile };
   }
 
+  // The multi-repository refusal (GH-412 F-8): the one bounded plan read runs
+  // before the claim (and therefore before its queue-entry lookup). A refusal
+  // is pre-session and appends nothing.
+  if (ports.multiRepositoryRefusal !== undefined) {
+    const refusal = ports.multiRepositoryRefusal();
+    if (refusal !== undefined) {
+      return {
+        ok: false,
+        error: {
+          kind: "dispatch",
+          code: refusal.code,
+          ...(refusal.summary === undefined ? {} : { summary: refusal.summary }),
+        },
+      };
+    }
+  }
+
   // Admission precondition: a refusal here is pre-session. It runs before the
   // lease claim and before any spawn, resume, attempt, or divergence record.
   if (ports.preflight !== undefined) {
@@ -1388,6 +1418,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           state: "active",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+          ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;

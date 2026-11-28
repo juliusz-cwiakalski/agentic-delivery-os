@@ -2639,6 +2639,11 @@ export const claimDispatchLease = async (
     readonly ttlMs?: number;
     readonly ownerHold?: OwnerHoldFact;
     readonly delay?: DispatchDelay;
+    readonly lane?: {
+      readonly maxConcurrentLanes: number;
+      readonly minPaidBalancePerLane: number;
+      readonly paidBalance?: number;
+    };
   },
 ): Promise<DispatchLeaseClaimOutcome> => {
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
@@ -2654,6 +2659,7 @@ export const claimDispatchLease = async (
       nowMs: request.nowMs(),
       fenceToken: request.fenceToken,
       ...(request.ownerHold === undefined ? {} : { ownerHold: request.ownerHold }),
+      ...(request.lane === undefined ? {} : { lane: request.lane }),
       noRenewal: true,
     });
     if (attempt.ok)
