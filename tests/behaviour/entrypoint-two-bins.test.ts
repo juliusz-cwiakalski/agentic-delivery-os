@@ -209,7 +209,7 @@ describe("TC-BIN-003 help family parity is exact and non-vacuous", () => {
   const alias = identityOf("delivery-os");
   const next = identityOf("jaiship");
 
-  test("family-parity: both help renders carry exactly the declared twenty-eight families", () => {
+  test("family-parity: both help renders carry exactly the declared thirty families", () => {
     const declared = [...PROMPT_REQUIRED_COMMANDS].sort();
     for (const brand of [alias, next]) {
       expect([...familyRows(renderRootHelp(brand))].sort()).toEqual(declared);

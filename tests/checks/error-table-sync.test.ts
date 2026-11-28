@@ -1,3 +1,4 @@
+// TC-ERRTABLE-001 (the three additive rows and the unchanged lease-conflict row).
 /**
  * TC-SYNC-001..005 — the binding docs/code sync check is bidirectional,
  * non-vacuous, fail-closed, and level-scoped. Every mutation runs in a temp copy;

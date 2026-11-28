@@ -7,6 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   appendDispatchLaneSync,
+  isDispatchLaneRecord,
   isDispatchLaneSyncRecord,
   readDispatchLaneSyncs,
 } from "../../packages/core/src/app/dispatch-ledger";
@@ -114,5 +115,26 @@ describe("GH-412 R44 the payload bound fits production-length identifiers", () =
     expect(
       new TextEncoder().encode(JSON.stringify(record)).length,
     ).toBeLessThanOrEqual(1024);
+  });
+});
+
+describe("GH-412 R58 baseRef validation on the lane record", () => {
+  test("a valid baseRef is accepted and an empty or multi-line one is refused", () => {
+    const base = {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-412",
+      repository: "github.com/acme/widgets",
+      attemptId: "attempt-1",
+      sessionId: "ses-1",
+      harnessKind: "opencode",
+      owner: { processId: 1, startedAt: "2026-11-28T09:00:00.000Z" },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      recordedAt: "2026-11-28T09:00:01.000Z",
+    } as const;
+    expect(isDispatchLaneRecord({ ...base, baseRef: "main-tools" })).toBe(true);
+    expect(isDispatchLaneRecord({ ...base, baseRef: "" })).toBe(false);
+    expect(isDispatchLaneRecord({ ...base, baseRef: "main\ntools" })).toBe(false);
   });
 });

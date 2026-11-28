@@ -458,11 +458,11 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify"],
     "Verify artifact, gate, and deploy evidence",
-    ["<binary> verify <change|gates|deploy> <ref>"],
-    [],
+    ["<binary> verify <change|gates|deploy> <ref> [--head <sha>]"],
+    [["--head <sha>", "With `gates`, read the named pushed head's CI only"]],
     [
       "<binary> verify change GH-242",
-      "<binary> verify gates GH-242",
+      "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
       "<binary> verify deploy GH-242",
     ],
     "verify-change",

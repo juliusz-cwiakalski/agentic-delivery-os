@@ -1290,7 +1290,7 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Lane-push records retained per verified read | 5,000 |
 | Lane-push record payload | 512 UTF-8 bytes, single-line members, identifiers and full-hex SHAs only |
 | Lane-sync records retained per verified read | 5,000 |
-| Lane-sync record payload | 512 UTF-8 bytes, identifiers, refs, and full-hex SHAs only |
+| Lane-sync record payload | 1024 UTF-8 bytes, identifiers, refs, and full-hex SHAs only |
 | Sync fetch child timeout | 60 000 ms default, one attempt, no retry |
 | `behind` read | at most one bounded lane-sync family read per operator answer, taken only when a listed lane has a worktree path, and at most two bounded local read-only git invocations per lane |
 | `last_message` | 512 characters, single line, redacted |

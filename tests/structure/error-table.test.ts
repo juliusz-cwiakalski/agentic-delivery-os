@@ -1747,7 +1747,7 @@ const DISPATCH_ROWS = [
     "user",
     false,
     "not_landed",
-    "Dispatch a single-repository work item; a work item whose plan declares two or more member repositories has no worktree until a later change, so correct the plan or dispatch it per member.",
+    "Dispatch a single-repository work item using the run-form work-item reference grammar; a multi-repository work item has no worktree until a later change, so correct the plan to a single member.",
     "user-validation",
     "The work item declares more than one member repository.",
   ],

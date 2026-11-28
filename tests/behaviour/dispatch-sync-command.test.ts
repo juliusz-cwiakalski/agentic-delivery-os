@@ -45,6 +45,7 @@ const ports = (options: {
   readonly family?: readonly DispatchLaneSyncRecord[];
   readonly baseRef?: string | undefined;
   readonly contained?: boolean;
+  readonly containedResult?: boolean | "failed";
   readonly fetch?: "fetched" | "refused";
   readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition";
 }): { ports: LaneSyncPorts; calls: Calls } => {
@@ -76,7 +77,7 @@ const ports = (options: {
             return { outcome: "merged", headBefore: HEAD_BEFORE, headAfter: HEAD_AFTER };
         }
       },
-      isContained: async () => options.contained ?? false,
+      isContained: async () => options.containedResult ?? options.contained ?? false,
       readHead: async () => HEAD_BEFORE,
       appendRecord: (record) => {
         calls.records.push(record);
@@ -289,5 +290,27 @@ describe("GH-412 the reconciliation arms", () => {
     if (result.ok) return;
     expect(result.code).toBe("state.write.failed");
     expect(result.kind).toBe("state");
+  });
+});
+
+describe("GH-412 R55 the three M1 edge arms", () => {
+  test("an ancestry failure answers failed/unclassified, never behind, with no merge", async () => {
+    const { ports: p, calls } = ports({ containedResult: "failed" });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({ outcome: "failed", cause: "unclassified", consumed: false });
+    expect(result.data.laneSync.behind).toBeUndefined();
+    expect(calls.merge).toBe(0);
+  });
+
+  test("a merge answering up-to-date is recorded up-to-date and consumes nothing", async () => {
+    const { ports: p, calls } = ports({ contained: false, merge: "up-to-date" });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({ outcome: "up-to-date", consumed: false });
+    expect(result.data.laneSync.iteration).toBeUndefined();
+    expect(calls.records[0]?.outcome).toBe("up-to-date");
   });
 });

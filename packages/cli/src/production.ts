@@ -5415,13 +5415,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         store,
         resolveRepository: () => resolveProductionRepository(undefined, { persist: false }),
         probe: facts.ownerProbe ?? productionOwnerProbe,
-        behind: async ({ records, record }) => {
-          // The already-read lane records are passed in; one family read, and
-          // only when the lane has a worktree path (R47).
-          if (records.every((candidate) => candidate.worktreePath === undefined)) return undefined;
+        behind: async ({ record }) => {
+          // R54: the addressed lane only. No worktree path means no family read
+          // and no git call; other lanes' records are never swept.
+          if (record.worktreePath === undefined) return undefined;
           const syncs = readDispatchLaneSyncs(store);
           if (!syncs.ok) return undefined;
-          const map = await computeBehindByLane(records, {
+          const map = await computeBehindByLane([record], {
             readNewestSync: () =>
               newestSyncByRef(syncs.records.filter((r) => r.ref === record.ref)),
             readBaseHead: ({ worktreePath, baseRef }) =>
@@ -7006,6 +7006,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       run: ({ ref, check }) => {
         const lanes = readDispatchLanes(store);
         const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, ref) : undefined;
+        // R57: one lane read and one family read per invocation.
+        const family = readDispatchLaneSyncs(store);
         const cwdForLane = laneRecord?.worktreePath ?? cwd;
         const fetchSeam = createGitFetchSeam({
           cwd: cwdForLane,
@@ -7014,13 +7016,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const mergeSeam = createGitMergeSeam({ cwd: cwdForLane });
         return runLaneSync(
           {
-            repository: resolveProductionRepository(undefined, { persist: false }) ?? "",
+            repository:
+              resolveProductionRepository(undefined, { persist: false }) ??
+              laneRecord?.repository ??
+              "",
             nowIso,
             compositionBaseRef: dispatchBaseBranch,
             readLane: (target) => {
-              const read = readDispatchLanes(store);
-              if (!read.ok) return undefined;
-              const latest = latestDispatchLaneFor(read.records, target);
+              if (!lanes.ok) return undefined;
+              const latest = latestDispatchLaneFor(lanes.records, target);
               if (latest === undefined) return undefined;
               const branch = readChangeBranchDeclaration(target);
               return {
@@ -7034,11 +7038,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               };
             },
             readFamily: (target) => {
-              const read = readDispatchLaneSyncs(store);
-              if (!read.ok) return { ok: false, code: read.code };
+              if (!family.ok) return { ok: false, code: family.code };
               return {
                 ok: true,
-                records: read.records.filter((record) => record.ref === target),
+                records: family.records.filter((record) => record.ref === target),
               };
             },
             fetchBase: (input) => fetchSeam.fetchBase(input),

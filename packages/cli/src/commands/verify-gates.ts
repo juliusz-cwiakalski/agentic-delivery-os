@@ -634,6 +634,8 @@ export const createVerifyGatesHeadHandler = (
       const expectedJobs = workflow.outcome === "read" ? workflow.names : undefined;
       const evaluation = evaluateHeadCi(page.value, {
         ...(expectedJobs === undefined ? {} : { expectedJobs }),
+        // R55: the delivered truncation fact.
+        ...(page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT ? { truncated: true } : {}),
       });
       if (evaluation.verdict === "pass" || evaluation.verdict === "fail") {
         return {
@@ -662,7 +664,7 @@ export const createVerifyGatesHeadHandler = (
           },
         };
       }
-      await sleep(Math.min(1_000, boundMs - elapsed));
+      await sleep(Math.min(10_000, boundMs - elapsed));
     }
   };
 };

@@ -1,3 +1,4 @@
+// TC-SYNCTAIL-006 (a red, pending, or unknown CI stops the tail).
 /**
  * GH-412 TC-SYNCTAIL-013 — the CI-only head mode `verify gates <ref> --head
  * <sha>`: it resolves no pull request, evaluates no lifecycle or pull-request
@@ -236,7 +237,7 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
 });
 
 describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
-  const cli = async (args: readonly string[]) => {
+  const cli = async (args: readonly string[], json = true) => {
     const { runtime } = runPage(["succeeded"]);
     const definition = createVerifyCommandDefinition({
       readPmNotes: () => ({ ok: false as const, reason: "missing" as const }),
@@ -251,7 +252,7 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
     const out: string[] = [];
     const sink = { write: (chunk: string) => out.push(chunk) };
     const exitCode = await runCli(
-      ["verify", ...args, "--json"],
+      json ? ["verify", ...args, "--json"] : ["verify", ...args],
       { stdout: sink, stderr: sink },
       {
         brand: brand.value,
@@ -293,9 +294,11 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
     expect(result.text).toContain("missing value");
   });
 
-  test("the human head block renders instead of throwing", async () => {
-    const result = await cli(["gates", "GH-412", "--head", HEAD]);
+  test("the human head block renders without --json", async () => {
+    const result = await cli(["gates", "GH-412", "--head", HEAD], false);
     expect(result.exitCode).toBe(0);
+    expect(result.text).toContain("mode=head");
+    expect(result.text).toContain("verdict=pass");
   });
 });
 
@@ -331,5 +334,78 @@ describe("GH-412 R50 the expected-job set and the truncation guard", () => {
         { truncated: true },
       ),
     ).toMatchObject({ verdict: "unknown", reason: "ci-truncated" });
+  });
+});
+
+describe("GH-412 R55 the human head report carries the bound and remedy", () => {
+  test("a bounded pending report renders boundMs and remedy without --json", async () => {
+    const runtime = {
+      readLifecycle: () => {
+        throw new Error("lifecycle must not be read");
+      },
+      readRepository: () => ({ binding: "resolved" as const, head: { detached: false } }),
+      readWorkflow: () => ({ outcome: "read" as const, names: [] }),
+      readOpenPullRequests: async () => {
+        throw new Error("no pull request");
+      },
+      readDeliveryRequestDetail: async () => {
+        throw new Error("no pull request detail");
+      },
+      readCheckRuns: async () => ({
+        ok: true as const,
+        value: {
+          items: [
+            {
+              identity: { provider: "github", entityId: "run-1" },
+              pipelineName: "ci",
+              jobs: [{ jobName: "job-0", jobState: "running" as never }],
+              traceEvidence: [],
+            },
+          ],
+          pageItemCount: 1,
+        },
+      }),
+      readWorkItem: async () => ({ ok: false as const, reason: "not-attempted" as const, detail: "" }),
+      nowMs: () => 0,
+      sleep: async () => undefined,
+      ciWaitMs: () => 0,
+    };
+    const definition = createVerifyCommandDefinition({
+      readPmNotes: () => ({ ok: false as const, reason: "missing" as const }),
+      readRegistry: () => ({ ok: false as const, error: { kind: "state", code: "state.x" } }),
+      gates: runtime as never,
+      deploy: {} as never,
+    });
+    const { runCli } = await import("../../packages/cli/src/index");
+    const { resolveBrandIdentity } = await import("../../packages/core/src/branding");
+    const brand = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brand.ok) throw new Error("brand");
+    const out: string[] = [];
+    const sink = { write: (chunk: string) => out.push(chunk) };
+    await runCli(
+      ["verify", "gates", "GH-412", "--head", HEAD],
+      { stdout: sink, stderr: sink },
+      {
+        brand: brand.value,
+        clock: { now: () => "2026-11-28T00:00:00Z" },
+        newRunId: () => "run-head-human-bound",
+        secrets: [],
+        program: { commands: { verify: definition } },
+      } as never,
+    );
+    const text = out.join("");
+    expect(text).toContain("boundMs=0");
+    expect(text).toContain("remedy=");
+  });
+});
+
+describe("GH-412 R57 the ci-wait bound is threaded from configuration", () => {
+  test("the production composition passes configuredCiWaitMs into the gates runtime", () => {
+    const source = require("node:fs").readFileSync(
+      require("node:path").join(process.cwd(), "packages/cli/src/production.ts"),
+      "utf8",
+    ) as string;
+    expect(source).toContain("ciWaitMs: configuredCiWaitMs");
+    expect(source).toContain("lane.value.ciWaitMs");
   });
 });

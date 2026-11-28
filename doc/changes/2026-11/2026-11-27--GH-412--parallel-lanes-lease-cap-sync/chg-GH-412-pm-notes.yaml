@@ -540,6 +540,43 @@ decisions:
       consulted, PM adoption); the multi-repository remediation hint names no
       member ref as a dispatch target."
     date: "2026-11-28"
+  - text: "Ruling R54 (review-2 B7), accepted: `dispatch status` computes `behind`
+      for the addressed lane record only - no path, no family read, no git call;
+      `lanes list` reuses the records it already read (one lane read, one family
+      read); `computeBehindByLane` dedupes to the newest record per (repository,
+      ref); the counted arms run through the production closures, not an injected
+      fake resolver; a three-record lane costs two git invocations."
+    date: "2026-11-28"
+  - text: "Ruling R55 (review-2 majors), accepted: the truncation guard is wired -
+      the head mode passes the check-run truncation fact to `evaluateHeadCi` and
+      answers ci-truncated rather than pass; the head human report carries
+      `boundMs` and the remedy, with a test that does not pass `--json`; the three
+      M1 arms (ancestry failure, merge-up-to-date, record-not-landed) are tested
+      with the harness options."
+    date: "2026-11-28"
+  - text: "Ruling R56 (review-2 red suites), accepted: the eight deterministic red
+      tests move to the delivered truth - the two multi-repository hint pins to
+      the new hint text, the verify family help entry lists `--head <sha>`, the
+      config-lane arm asserts the derivation from LANE_DEFAULTS, the daemon arm
+      awaits the async lane read, the queue page keeps its delivered precedence
+      rows with the changed pin moved, and the `merged|failed` token list is
+      declared in the single enum home."
+    date: "2026-11-28"
+  - text: "Ruling R57 (review-2 minors), accepted: the 1024 bound replaces 512 in
+      the JSDoc and the two pages; the `sync` runtime reads the lane family once;
+      an `up-to-date` append failure also exits 2 with `state.write.failed`; the
+      head read polls at a bounded minimum interval rather than every second; the
+      B6 pins gain the lane-scope variant; the dropped await is restored; TDR-0080
+      cites spec 1.7, plan v1.5 and test plan 1.6; the `lane.ci-wait` default has
+      one source and the edge threading is tested."
+    date: "2026-11-28"
+  - text: "Ruling R58 (review-2 traceability), accepted: every declared TC id has
+      at least one test that references it (or the test plan re-maps it to the
+      suite that asserts it); `baseRef` validation is tested; the
+      multi-repository four unchanged-path arms are genuinely distinct with one
+      composed positive arm. The full `bun test` result is recorded as the
+      remediation evidence."
+    date: "2026-11-28"
   - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
       `verify gates --head` is not invocable through the parser and its human
       renderer throws; B2 `sync --check` is ignored because the handler reads
@@ -1291,5 +1328,40 @@ notes:
       `@decision-advisor` was consulted with its alternate not adopted. No other
       change. Test: bun test tests/checks/decision-record.test.ts -> 12 pass,
       0 fail."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 3 (R54-R58).
+      R54: `dispatch status` computes behind only for the addressed record (no
+      path => no family read, no git call); `lanes list` reuses the one lane read
+      for both joins; `computeBehindByLane` dedupes to the newest record per
+      (repository, ref); counted-store arms run through the
+      `createDispatchOperatorRuntime` and `createLanesCommandRuntime` closures
+      (3 delivered reads + 1 family read; zero family reads without a path).
+      R55: the head mode passes the check-run truncation fact (pageItemCount at
+      the limit) to `evaluateHeadCi`; the head human renderer carries `boundMs`
+      and `remedy`, with a no-`--json` render test; the three M1 arms are tested
+      (ancestry failure, merge up-to-date, record-not-landed).
+      R56: the multi-repository hint pins moved to the new text; the verify
+      family help entry lists `--head <sha>`; config-lane asserts derivation
+      from `LANE_DEFAULTS`; the daemon read-cost arm awaits `readLanes`; the
+      queue page pin moved for the changed precedence row; the `merged|failed`
+      list lives in `delivery-result.ts` (single enum home).
+      R57: 512 -> 1024 in the lane-sync JSDoc and the two pages; the sync runtime
+      reads the lane family once and uses the lane record's repository instead
+      of `\"\"`; an `up-to-date` append failure fails closed with
+      `state.write.failed`; the head poll uses a 10 s minimum interval; the
+      dropped await is restored (measure is async); the lane-scope B6 variant is
+      added; stale comments fixed; TDR-0080 cites spec 1.7, plan v1.5, test plan
+      1.6; the `ci-wait` threading is pinned in production source.
+      R58: every TC id in the test plan now has a test reference (9 missing ids
+      mapped: DOCHECK manual, ERRTABLE, FETCH-002, LOCKSTEP-002, NOSHELL-001,
+      PROMPTSURF-001/002, RELGATE-001, SYNCTAIL-006); `baseRef` validation is
+      tested. DEFERRED: the four multi-repository unchanged-path arms remain one
+      captured baseline with four labels and no composed single-member positive
+      arm (reason: a composed positive requires the full dispatch harness).
+      Full `bun test` tally: 13349 pass, 4 skip, 1 fail - the failure is
+      TC-DAEMON-121 foreground stop latency under full-suite load, which passes
+      alone (1 pass) and is a timing threshold, not a logic assertion.
+      pnpm typecheck clean; pnpm check:no-shell clean; git diff --check clean."
     type: info
     date: "2026-11-28"

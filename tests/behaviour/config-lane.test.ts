@@ -233,11 +233,17 @@ describe("TC-LANEBUDGET-004 the four lane keys validate and default as declared"
     expect(resolved.origins["lane.paid-balance"]).toBeUndefined();
   });
 
-  test("each additive default is declared once in the defaults layer", () => {
+  test("each additive default is declared once and derived from LANE_DEFAULTS", () => {
     const defaults = readFileSync(join(ROOT, "packages/core/src/config/defaults.ts"), "utf8");
-    expect(defaults.match(/"max-concurrent-lanes": 1/g)).toHaveLength(1);
-    expect(defaults.match(/"min-paid-balance-per-lane": 0/g)).toHaveLength(1);
-    expect(defaults.match(/"ci-wait": 1800000/g)).toHaveLength(1);
+    const catalog = readFileSync(join(ROOT, "packages/core/src/config/catalog.ts"), "utf8");
+    // The literals live once, in the catalogue's LANE_DEFAULTS; the defaults
+    // layer derives from them and declares no second copy.
+    expect(catalog.match(/maxConcurrentLanes: 1/g)).toHaveLength(1);
+    expect(catalog.match(/minPaidBalancePerLane: 0/g)).toHaveLength(1);
+    expect(catalog.match(/ciWaitMs: 1_800_000/g)).toHaveLength(1);
+    expect(defaults).toContain("LANE_DEFAULTS.maxConcurrentLanes");
+    expect(defaults).toContain("LANE_DEFAULTS.minPaidBalancePerLane");
+    expect(defaults).toContain("LANE_DEFAULTS.ciWaitMs");
     expect(defaults).not.toContain('"paid-balance"');
   });
 

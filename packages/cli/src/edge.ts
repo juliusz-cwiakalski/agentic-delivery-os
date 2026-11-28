@@ -7811,7 +7811,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
 export const createLanesCommandRuntime = (
   composition: QueueComposition,
 ): import("./commands/lanes.js").LanesCommandRuntime => {
-  const readLanesBase = () => {
+  const readLanesBase = (alreadyRead?: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[]) => {
     const built = buildQueueFacts(composition, parkContextFor(composition));
     if (!built.ok) {
       return {
@@ -7855,6 +7855,9 @@ export const createLanesCommandRuntime = (
         // contributes nothing (the classified absence — the lanes surface
         // renders exactly as today).
         ...(() => {
+          if (alreadyRead !== undefined) {
+            return { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(alreadyRead) };
+          }
           const dispatchLanes = readDispatchLanes(composition.store);
           return dispatchLanes.ok
             ? { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(dispatchLanes.records) }
@@ -7869,12 +7872,13 @@ export const createLanesCommandRuntime = (
     };
   };
   const readLanes = async (): Promise<import("./commands/lanes.js").LanesRuntimeRead> => {
-    const base = readLanesBase();
-    if (!base.ok || composition.behindByLane === undefined) return base;
+    // R54: one lane read for both the worktree-path join and the behind join.
     const dispatchLanes = readDispatchLanes(composition.store);
-    if (!dispatchLanes.ok) return base;
-    if (!dispatchLanes.records.some((record) => record.worktreePath !== undefined)) return base;
-    const behindByLane = await composition.behindByLane(dispatchLanes.records);
+    const records = dispatchLanes.ok ? dispatchLanes.records : undefined;
+    const base = readLanesBase(records);
+    if (!base.ok || composition.behindByLane === undefined || records === undefined) return base;
+    if (!records.some((record) => record.worktreePath !== undefined)) return base;
+    const behindByLane = await composition.behindByLane(records);
     return {
       ok: true,
       data: {

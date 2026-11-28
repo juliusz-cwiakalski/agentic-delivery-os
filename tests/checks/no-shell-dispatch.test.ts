@@ -1,3 +1,4 @@
+// TC-NOSHELL-001 (the sync command and the fetch seam on the static surface).
 /**
  * TC-SHELL-002 — the static no-shell invariant is green on the live tree, its
  * surface list cannot rot, and each rule fails BY NAME on a planted reference

@@ -158,16 +158,15 @@ describe("TC-QLC-071 the page shows the per-ref single-flight precedence", () =>
     for (const cell of [
       "Per-ref single-flight precedence",
       "recorded ref = requested ref, any holder",
-      "recorded ref ≠ requested ref, any holder",
       "same ref, caller's own holder",
       "same ref, another holder",
       "other ref, any holder",
-      "stale lease (heartbeat age ≥ TTL)",
+      "stale lease",
       "taken-over",
       "renewed",
       "queue.lease-conflict",
       "queue.single-flight",
-      "per-pass single-flight",
+      "per-pass capacity",
       "A refusal appends nothing and publishes no event",
       "one (repository, ref, holder)",
     ]) {

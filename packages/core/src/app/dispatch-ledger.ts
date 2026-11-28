@@ -665,7 +665,7 @@ const isSortedPathList = (value: unknown): value is readonly string[] => {
 /**
  * The closed lane-sync record guard (DM-4, R39): the declared member values,
  * the presence rules in both directions, identifiers and full-hex SHAs only,
- * and the 512-byte bound.
+ * and the 1024-byte bound.
  */
 export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneSyncRecord => {
   if (!isRecord(value)) return false;

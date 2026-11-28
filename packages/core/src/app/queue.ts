@@ -2120,8 +2120,8 @@ export const claimQueueLease = (
      * claim acquires the `worktree` scope under the per-lane key and decides
      * the cap, the declared budget, and the sync-iteration verdict inside the
      * fence. Absent keeps today's `repo-exclusive` repository-key claim, which
-     * the operator `queue claim`, the daemon, and the production dispatch
-     * binding use until it supplies the mode.
+     * the operator `queue claim` and the daemon use; the production dispatch
+     * binding always supplies the mode.
      */
     readonly lane?: {
       readonly maxConcurrentLanes: number;

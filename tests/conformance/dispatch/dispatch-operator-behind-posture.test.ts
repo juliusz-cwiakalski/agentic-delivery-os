@@ -207,3 +207,47 @@ describe("GH-412 R47 the lanes list posture through the production closure", () 
     expect(emptyCalls).toBe(0);
   });
 });
+
+describe("GH-412 R54 dispatch status through the production closure", () => {
+  test("the addressed lane only: one family read with a path, none without", async () => {
+    const { createDispatchOperatorRuntime } = await import("../../../packages/cli/src/edge");
+    const fixture = makeAuditStore("r54-status-closure");
+    const counted = countStore(fixture.store);
+    appendDispatchLane(counted.store, "r54-seed", lane());
+    let familyReads = 0;
+    const runtime = createDispatchOperatorRuntime({
+      store: counted.store,
+      resolveRepository: () => REPO,
+      probe: () => "live",
+      behind: async ({ record }) => {
+        if (record.worktreePath === undefined) return undefined;
+        familyReads += 1;
+        readDispatchLaneSyncs(counted.store);
+        return true;
+      },
+    } as never);
+    const readsBefore = counted.counters.readRecords;
+    const result = await runtime.status.read({ ref: "GH-412" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.behind).toBe(true);
+    expect(familyReads).toBe(1);
+    expect(counted.counters.readRecords - readsBefore).toBe(4);
+
+    const other = makeAuditStore("r54-status-no-path");
+    const countedOther = countStore(other.store);
+    appendDispatchLane(countedOther.store, "r54-no-path", lane({ worktreePath: undefined }));
+    let noPathFamily = 0;
+    const runtimeOther = createDispatchOperatorRuntime({
+      store: countedOther.store,
+      resolveRepository: () => REPO,
+      probe: () => "live",
+      behind: async ({ record }) => {
+        if (record.worktreePath === undefined) return undefined;
+        noPathFamily += 1;
+        return true;
+      },
+    } as never);
+    await runtimeOther.status.read({ ref: "GH-412" });
+    expect(noPathFamily).toBe(0);
+  });
+});

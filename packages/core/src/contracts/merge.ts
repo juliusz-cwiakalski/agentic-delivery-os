@@ -533,10 +533,12 @@ export type MergeResolutionFacts = {
 };
 
 /**
- * The merge-port outcome tokens the GH-412 sync use case compares against,
- * declared in the merge home so no dispatch-named module carries a delivery
- * result token literal (TC-TOKEN-001). Not a `MERGE_GIT_OPERATIONS` member: it
- * is the sync use case's reading of the seam's result, not an operation.
+ * The two merge-port tokens the GH-412 sync use case compares against. They
+ * are declared as scalars, not as a token list, so the single enum home
+ * (`delivery-result.ts`) stays the only module carrying a token array.
  */
-export const DISPATCH_LANE_MERGE_OUTCOMES = ["merged", "failed"] as const;
-export type DispatchLaneMergeOutcome = (typeof DISPATCH_LANE_MERGE_OUTCOMES)[number];
+export const DISPATCH_LANE_MERGE_MERGED = "merged" as const;
+export const DISPATCH_LANE_MERGE_FAILED = "failed" as const;
+export type DispatchLaneMergeOutcome =
+  | typeof DISPATCH_LANE_MERGE_MERGED
+  | typeof DISPATCH_LANE_MERGE_FAILED;

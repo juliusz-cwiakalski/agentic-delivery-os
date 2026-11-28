@@ -823,3 +823,41 @@ describe("TC-LOCKSTEP-001 the branch-point verdict tuples hold at cap 1", () => 
     expect(lockstepTupleFor("single-flight")?.identity).toBe("queue.single-flight");
   });
 });
+
+describe("GH-412 R57 the lane-scope admission sees any live lane before a stale one", () => {
+  test("stale GH-400 and live GH-500 refuse a lane claim for GH-600 at cap 2", () => {
+    const fixture = makeAuditStore("gh412-lane-scope-live");
+    for (const ref of ["GH-400", "GH-500", "GH-600"]) seedEntry(fixture.store, ref);
+    const lane = (ref: string, holder: string, at: string) =>
+      claimQueueLease(fixture.store, {
+        ref,
+        holder,
+        runner: holder,
+        weightClass: "standard",
+        nowIso: at,
+        nowMs: Date.parse(at),
+        fenceToken: `lane-${ref}-${holder}`,
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+    expect(lane("GH-400", "lane-400", "2026-11-07T09:00:00Z").ok).toBe(true);
+    expect(lane("GH-500", "lane-500", "2026-11-07T09:59:00Z").ok).toBe(true);
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "dispatch",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "lane-600",
+      noRenewal: true,
+      lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lane");
+    }
+  });
+});

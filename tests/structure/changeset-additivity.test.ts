@@ -1,3 +1,4 @@
+// TC-RELGATE-001 (one lockstep changeset, five packages, all minor).
 /**
  * TC-SYNC-011 — the release additivity pin. The rule is a PINNED BASELINE PLUS
  * ONE OR MORE VALID ADDITIONS, never a fixed list of expected files:

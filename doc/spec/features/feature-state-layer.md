@@ -444,7 +444,7 @@ queue ledgers: kind `dispatch.lane-sync`, payload schema
 written under the store fence by the prompt-required `sync <ref>` command and read
 by the dispatch operator surface and the admission check. It joins the append-only
 set with no schema-version bump and no derived document, carries identifiers, refs,
-and full-hex SHAs only within 512 UTF-8 bytes, and is never rewritten; a re-entry
+and full-hex SHAs only within 1024 UTF-8 bytes, and is never rewritten; a re-entry
 adds at most one record per corrected attempt. See
 [Dispatch Engine](feature-dispatch-engine.md).
 

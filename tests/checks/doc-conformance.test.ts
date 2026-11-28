@@ -1,3 +1,4 @@
+// TC-DOCCHECK-001 (the manual reconciliation check runs after lifecycle phase 7).
 /**
  * TC-DOCREC-004 — the §16.1.1 stale/required phrase table is the single source
  * for the doc-conformance scan. This scope asserts the two behavior-spec rows

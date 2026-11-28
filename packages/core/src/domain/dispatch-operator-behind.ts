@@ -10,12 +10,12 @@
  * `baseRef` the fact is not computable.
  */
 import {
-  DISPATCH_LANE_MERGE_OUTCOMES,
+  DISPATCH_LANE_MERGE_FAILED,
   type DispatchLaneRecord,
   type DispatchLaneSyncRecord,
 } from "#contracts";
 
-const MERGE_FAILED = DISPATCH_LANE_MERGE_OUTCOMES[1];
+const MERGE_FAILED = DISPATCH_LANE_MERGE_FAILED;
 
 /** One lane's join key: `repository|ref`, the delivered worktree-path shape. */
 export const behindLaneKey = (repository: string, ref: string): string => `${repository}|${ref}`;
@@ -32,7 +32,7 @@ export type BehindReadPorts = {
   readonly isContained: (input: {
     readonly worktreePath: string;
     readonly sha: string;
-  }) => Promise<boolean | (typeof DISPATCH_LANE_MERGE_OUTCOMES)[1]>;
+  }) => Promise<boolean | typeof DISPATCH_LANE_MERGE_FAILED>;
 };
 
 /**
@@ -45,9 +45,13 @@ export const computeBehindByLane = async (
   ports: BehindReadPorts,
 ): Promise<Readonly<Record<string, boolean>>> => {
   if (!records.some((record) => record.worktreePath !== undefined)) return {};
+  // Dedupe to the newest record per (repository, ref) before reading any path
+  // (R54): a lane's older record never drives the comparison.
+  const newestByLane = new Map<string, DispatchLaneRecord>();
+  for (const record of records) newestByLane.set(`${record.repository}\u0000${record.ref}`, record);
   const newestSync = ports.readNewestSync();
   const behind: Record<string, boolean> = {};
-  for (const record of records) {
+  for (const record of newestByLane.values()) {
     const worktreePath = record.worktreePath;
     if (worktreePath === undefined) continue;
     const sync = newestSync[record.ref];

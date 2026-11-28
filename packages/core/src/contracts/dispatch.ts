@@ -950,7 +950,7 @@ export const DISPATCH_LANE_SYNC_CAUSES = [
 
 export type DispatchLaneSyncCause = (typeof DISPATCH_LANE_SYNC_CAUSES)[number];
 
-/** The whole lane-sync payload bound (DM-4, NFR-8): 512 UTF-8 bytes. */
+/** The whole lane-sync payload bound (DM-4, NFR-8): 1024 UTF-8 bytes. */
 export const DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES = 1024 as const;
 
 /** The `sync:<outcome>` evidence reference (DM-5): record outcomes only. */

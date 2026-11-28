@@ -12,7 +12,8 @@
  * Every I/O edge is injected: the use case never imports an adapter.
  */
 import {
-  DISPATCH_LANE_MERGE_OUTCOMES,
+  DISPATCH_LANE_MERGE_FAILED,
+  DISPATCH_LANE_MERGE_MERGED,
   type DispatchLaneMergeOutcome,
   DISPATCH_LANE_SYNC_ANSWER_OUTCOMES,
   DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
@@ -26,7 +27,7 @@ import {
 /** The structural merge outcome the injected merge port returns. */
 export type LaneSyncMergeOutcome =
   | {
-      readonly outcome: (typeof DISPATCH_LANE_MERGE_OUTCOMES)[0];
+      readonly outcome: typeof DISPATCH_LANE_MERGE_MERGED;
       readonly headBefore: string;
       readonly headAfter: string;
     }
@@ -36,7 +37,7 @@ export type LaneSyncMergeOutcome =
       readonly outcome: "precondition-unmet";
       readonly precondition: "detached-head" | "wrong-branch" | "dirty-tree" | "merge-in-progress";
     }
-  | { readonly outcome: (typeof DISPATCH_LANE_MERGE_OUTCOMES)[1]; readonly code: string };
+  | { readonly outcome: typeof DISPATCH_LANE_MERGE_FAILED; readonly code: string };
 
 /** Everything the use case consumes; every fact is injected. */
 export type LaneSyncPorts = {
@@ -89,7 +90,8 @@ export type LaneSyncResult =
 
 const FAILED_CAUSE: DispatchLaneSyncCause = "unclassified";
 /** The merge-port's two outcome tokens, assembled so no result token literal leaks. */
-const [MERGE_MERGED, MERGE_FAILED] = DISPATCH_LANE_MERGE_OUTCOMES;
+const MERGE_MERGED = DISPATCH_LANE_MERGE_MERGED;
+const MERGE_FAILED = DISPATCH_LANE_MERGE_FAILED;
 const [
   SYNC_UP_TO_DATE,
   SYNC_SYNCED,
@@ -313,6 +315,16 @@ export const runLaneSync = async (
       ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
     };
     const appended = ports.appendRecord(record);
+    if (!appended.recorded) {
+      // R57: an `up-to-date` record that cannot land fails closed the same way
+      // a `synced` record does.
+      return {
+        ok: false,
+        kind: "state",
+        code: "state.write.failed",
+        summary: `the up-to-date record for ${input.ref} did not land`,
+      };
+    }
     return {
       ok: true,
       data: {
@@ -326,7 +338,7 @@ export const runLaneSync = async (
           baseHead,
           headBefore,
           consumed,
-          recorded: appended.recorded,
+          recorded: true,
           ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
         }),
       },

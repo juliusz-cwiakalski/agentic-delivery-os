@@ -133,6 +133,8 @@ const isHeadReport = (
   readonly verdict: "pass" | "fail" | "unknown";
   readonly reason: string;
   readonly runs: { readonly total: number };
+  readonly boundMs?: number;
+  readonly remedy?: string;
 } =>
   typeof data === "object" &&
   data !== null &&
@@ -145,6 +147,8 @@ const renderHeadHuman = (data: {
   readonly verdict: string;
   readonly reason: string;
   readonly runs: { readonly total: number };
+  readonly boundMs?: number;
+  readonly remedy?: string;
 }): string =>
   [
     `target=gates`,
@@ -153,6 +157,8 @@ const renderHeadHuman = (data: {
     `verdict=${data.verdict}`,
     `reason=${data.reason}`,
     `runs=${String(data.runs.total)}`,
+    ...(data.boundMs === undefined ? [] : [`boundMs=${String(data.boundMs)}`]),
+    ...(data.remedy === undefined ? [] : [`remedy=${data.remedy}`]),
   ].join("\n") + "\n";
 
 const isGatesReport = (data: unknown): data is VerifyGatesReport =>
@@ -164,7 +170,8 @@ const isGatesReport = (data: unknown): data is VerifyGatesReport =>
 /**
  * Build the one verify command definition. `positionals.max` is two so a third
  * positional is rejected by the parser (`fallback.invocation`) before the
- * handler; there are no command-specific flags. The first positional dispatches
+ * handler; `--head` is the one declared value-taking flag, scoped to the
+ * `gates` subcommand by the handler. The first positional dispatches
  * `change` or `gates` after grammar validation.
  */
 export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): CommandDefinition => {

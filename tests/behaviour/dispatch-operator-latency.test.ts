@@ -65,33 +65,33 @@ const p95 = (samples: readonly number[]): number => {
   return sorted[index] ?? 0;
 };
 
-const measure = (run: () => void): number => {
+const measure = async (run: () => void | Promise<void>): Promise<number> => {
   const samples: number[] = [];
-  run();
+  await run();
   for (let index = 0; index < 10; index += 1) {
     const started = performance.now();
-    run();
+    await run();
     samples.push(performance.now() - started);
   }
   return p95(samples);
 };
 
 describe("TC-NFR-003 the query latency budget", () => {
-  test("each query answers within 1 000 ms over the 5 000-record reference store", () => {
+  test("each query answers within 1 000 ms over the 5 000-record reference store", async () => {
     const records = Array.from({ length: DISPATCH_MAX_ATTEMPT_RECORDS }, (_, index) =>
       laneRecord(index),
     );
     const store = storeOf(records);
     const environment = `${process.platform}/${process.arch} node=${process.version}`;
 
-    const status = measure(() => {
-      void readOperatorStatus({ store, repository: REPOSITORY, ref: "GH-1000", probe: () => "live" });
+    const status = await measure(() => {
+      readOperatorStatus({ store, repository: REPOSITORY, ref: "GH-1000", probe: () => "live" });
     });
-    const delivering = measure(() => {
+    const delivering = await measure(() => {
       readOperatorDelivering({ store, repository: REPOSITORY, probe: () => "live" });
     });
     const lines = Array.from({ length: 500 }, (_, index) => `L-${index}-${"x".repeat(2_000)}`);
-    const tail = measure(() => {
+    const tail = await measure(() => {
       boundDispatchLogLines({
         lines,
         requested: 500,
@@ -100,7 +100,7 @@ describe("TC-NFR-003 the query latency budget", () => {
         measureBytes: (candidate) => candidate.reduce((total, line) => total + line.length + 1, 0),
       });
     });
-    const message = measure(() => {
+    const message = await measure(() => {
       composeDispatchMessage({
         text: "the final message of the session ".repeat(40),
         secrets: [],

@@ -52,13 +52,13 @@
 #     tests/behaviour/dispatch-status-park.test.ts. The fifth,
 #     packages/cli/src/index.ts, carried the parser's equals-form widening
 #     for one commit: R51 refuses it, the widening is reverted (9940953db),
-#     and the file is byte-identical to the base again; its entry in phase
-#     5's `scope.files` stays as the record of that and is no licence to
-#     edit the shared parser (finding I-26, settled). The audit run again
-#     over the 213 paths changed on the branch at 9940953db (the change
-#     folder aside) finds none undeclared under this revision. A new suite
-#     the remediation first wrote for the composed arms sat outside every
-#     scope and was withdrawn for the declared
+#     the file is byte-identical to the base again, and the entry this
+#     revision had declared for it in phase 5 is dropped, so the shared
+#     parser is in no phase's scope (finding I-26, settled). The audit run
+#     again over the 213 paths changed on the branch at 9940953db (the
+#     change folder aside) finds none undeclared under this revision. A
+#     new suite the remediation first wrote for the composed arms sat
+#     outside every scope and was withdrawn for the declared
 #     tests/behaviour/dispatch-lane-cap.test.ts (the pm-notes record it):
 #     the rule working, in that a declared file left untouched is an
 #     observation in `plan diff`, never a failure, and an undeclared file
@@ -1344,9 +1344,8 @@
 #      space-separated form only; the equals form keeps the delivered
 #      unknown-flag refusal, `fallback.invocation`, and the test plan
 #      asserts that refusal; the widening is reverted (9940953db) and no
-#      other command's grammar changes. The scope entry stays as the
-#      record of the reverted widening and is no licence to edit the
-#      parser.
+#      other command's grammar changes. With the revert the interim scope
+#      entry is dropped: the file is in no phase's scope, as in v1.4.
 #   I-27 (settled by R52 and R53) The deviations the remediation rounds
 #      recorded in the pm-notes, each stated in its phase comment beside
 #      the ruling it departs from. R52 declares two as truth: (a) a bare
@@ -3028,9 +3027,7 @@ phases:
     #     `fallback.invocation` identity at exit 1 before any handler, and
     #     the test plan asserts that refusal. The shared argument parser,
     #     packages/cli/src/index.ts, is NOT widened and no other command's
-    #     grammar changes; its entry in this phase's `scope.files` records
-    #     the widening remediation round 1 committed and R51 reverted, and
-    #     is no licence to edit it (finding I-26, settled).
+    #     grammar changes (finding I-26, settled).
     # The home of each part (R12 and R25 settled finding I-5): the handler
     # packages/cli/src/commands/verify-gates.ts (the mode's branch beside
     # the delivered workflow, so the delivered path is untouched), the
@@ -3544,7 +3541,6 @@ phases:
         - packages/cli/src/edge.ts
         - packages/cli/src/help.ts
         - packages/cli/src/help/prompt-required-commands.ts
-        - packages/cli/src/index.ts
         - packages/cli/src/output/index.ts
         - packages/cli/src/output/sync-text.ts
         - packages/cli/src/production.ts
