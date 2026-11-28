@@ -665,6 +665,33 @@ notes:
       unchanged, only `.git/worktrees/jaiship-GH-412/FETCH_HEAD` was rewritten."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 1 complete at commit 4ad132a8d0273893bb32afea9a251120878da77e
+      (contracts, configuration, the three refusal rows, the branch-point
+      captures, and the changeset). Implemented exactly the declared scope: the
+      two-member implemented lease-scope set and the per-lane key builder; the
+      `dispatch.lane-sync` record kind, schema, prefix, four-value record set,
+      five-value answer set, five causes, two evidence builders, the additive
+      `baseRef` on the lane record, the `sync` answer contract with `behind` and
+      `consumed`, and the fetch-act outcome contract; the four `lane.*` keys and
+      their defaults (cap 1, floor 0, balance absent, ci-wait 1800000) with the
+      worktree guard; the three error-table rows and their pinned totals (176
+      identities, 175 delivered, 75 two-segment codes, +142); the lane-sync
+      validator/read/append in the dispatch ledger (nothing appended); one
+      lockstep changeset. Branch-point captures committed before any lease
+      behaviour changed: tests/fixtures/dispatch/lease-conflict-cap-1.json
+      (captured by running the delivered claimQueueLease at NOW 2026-11-28T10:00:00Z),
+      tests/fixtures/dispatch/lane-record-branch-point.ts (worktreePath present,
+      baseRef absent), and tests/fixtures/dispatch/lockstep-baseline.ts (the
+      delivered error-table projection tuples), plus the lane-sync record
+      builder. Tests run, all green: pnpm typecheck; event-state-additivity,
+      cross-repository-contract, port-contract-inventory, content-inventory,
+      dispatch-contract, dispatch-contract-invariance,
+      operator-contract-invariance; the eleven error-table/pin suites;
+      config-lane, config-schema, config-contract, config-default-positions,
+      economics-budget-config; dispatch-token-home; privacy-release and
+      changeset-additivity; pnpm check:boundaries; git diff --check."
+    type: info
+    date: "2026-11-28"
   - text: "Definition of Ready verification (2026-11-28, after iteration 3): READY;
       all ten facets pass and the three iteration-3 findings are closed in the
       artifacts (R38-R40 carried by spec 1.6, test plan 1.5, plan v1.3);
