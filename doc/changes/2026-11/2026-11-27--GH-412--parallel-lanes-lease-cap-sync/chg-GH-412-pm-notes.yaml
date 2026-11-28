@@ -748,3 +748,28 @@ notes:
       tests/structure/board-nonregression.test.ts (58 pass, 0 fail)."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 2 complete at commit
+      8ddd6e8cbb2a24b05966ad92291043ae7b69bddd (the lease domain and the queue
+      admission path). foldActiveLeases now keeps one active lease per
+      (repository, ref) with duplicate acquisitions still failing closed; the
+      claim's opt-in lane mode acquires the worktree scope under
+      queue.leases:<repo>#<ref> and decides, inside the fence, single flight, the
+      cap (capacity text only above cap 1, deterministic newest other-ref lease,
+      a live repo-exclusive lease filling every slot), the declared budget
+      (floor x (live+1), fail closed on an absent balance), and the sync
+      iteration through ONE bounded dispatch.lane-sync family read (an
+      unreadable family fails closed with the state.* identity). Release,
+      renewal, and the two removal-time lease checks are per lane; readiness
+      and precedence compute free slots against the facts' cap; the lanes fold
+      joins leases per lane. The parity registry gained the three declared
+      admission rows (cap-1 second ref, cap-2 third ref, consumed iteration) and
+      its length literal moved 43 to 46; the two-worktree composed arms and the
+      production lane binding stay phase 3's. Tests run, all green: pnpm
+      typecheck; the six new behaviour suites plus queue-lease, the
+      ten-suite lockstep battery, readiness/precedence/lanes, the five
+      read-only admission controls, the eight byte-identical goldens/daemon
+      controls, both parity admission suites and the whole-registry battery,
+      dispatch-token-home and content-inventory; pnpm check:boundaries; git diff
+      --check."
+    type: info
+    date: "2026-11-28"
