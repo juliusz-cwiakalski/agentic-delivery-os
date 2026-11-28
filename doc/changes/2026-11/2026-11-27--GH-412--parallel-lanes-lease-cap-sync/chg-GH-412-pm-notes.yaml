@@ -1365,3 +1365,16 @@ notes:
       pnpm typecheck clean; pnpm check:no-shell clean; git diff --check clean."
     type: info
     date: "2026-11-28"
+  - text: "Review remediation round 3 evidence, final run at commit
+      72ccb075fecb5e8a67c017add32a81820c5c02b3: full `bun test` ->
+      13 351 pass, 4 skip, 0 fail (13 355 tests across 1 596 files). The
+      earlier run's single failure (TC-DAEMON-121 foreground stop latency) was
+      a timing threshold under full-suite load and does not reproduce. One
+      correction to the round-3 note: the `merged`/`failed` scalars are
+      declared in `contracts/merge.ts` as two scalar constants (no token
+      array), so the single enum home in `delivery-result.ts` stays the only
+      module carrying a token list; `verify-imports` is green and the secret
+      scanner reports no finding. pnpm typecheck clean; pnpm check:no-shell
+      clean; git diff --check clean."
+    type: info
+    date: "2026-11-28"
