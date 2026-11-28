@@ -926,3 +926,25 @@ notes:
       port file was edited."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 8 complete at commit
+      a23c0b8567ec4182f9c66782db2864c65c8c1859: TDR-0080 authored at
+      doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md as
+      `Proposed` with a null decision date, and its index row written in the
+      same commit. The record amends TDR-0050 (DC-1 the lease scope, DC-2 the
+      same-ref and other-ref verdicts, DC-3 the never-renew rule, as they now
+      apply to a per-lane lease) and TDR-0078 (per-repository renewal becomes
+      per lane) without editing either, and records the declared budget, the
+      durable `dispatch.lane-sync` fact, the append-only sync history shape and
+      the `consumed` member the tail keys on, the merge-bounded budget and
+      re-entry (DEC-11), the separate fetch seam with the required `--refmap=`
+      (DEC-12), the worktree guard (DEC-13), the `behind` and `consumed`
+      members (DEC-14), the multi-repository arm (DEC-8), and the
+      MERGE_GIT_OPERATIONS membership. Exactly one record was created and no
+      other record was edited. Tests run: tests/checks/decision-record.test.ts
+      and tests/checks/doc-conformance.test.ts, 73 pass, 0 fail. Deviation: the
+      record was drafted in the delivery session after the delegated
+      @decision-advisor run did not return within the session; the record's
+      content follows the GH-412 spec DEC-1..DEC-14 and the TDR-0079 structure
+      and awaits the owner's acceptance at the pull request."
+    type: info
+    date: "2026-11-28"
