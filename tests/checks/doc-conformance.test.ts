@@ -782,13 +782,14 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "family count (26)",
       "family count (27)",
       "family count (28)",
+      "family count (29)",
     ],
     required: [
       "176 entries",
       "175 delivered rows",
       "75 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 142",
-      "family count (29)",
+      "family count (30)",
     ],
   },
   {
