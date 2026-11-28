@@ -277,10 +277,10 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
     expect(result.envelope.data).toMatchObject({ target: "gates", mode: "head", verdict: "pass" });
   });
 
-  test("`--head=<sha>` reaches the head mode through the parser", async () => {
+  test("`--head=<sha>` keeps the delivered refusal (R51)", async () => {
     const result = await cli(["gates", "GH-412", `--head=${HEAD}`]);
-    expect(result.exitCode).toBe(0);
-    expect(result.envelope.data).toMatchObject({ target: "gates", mode: "head", verdict: "pass" });
+    expect(result.exitCode).toBe(1);
+    expect(result.text).toContain("unknown flag");
   });
 
   test("a bare `--head` is the delivered input rejection", async () => {

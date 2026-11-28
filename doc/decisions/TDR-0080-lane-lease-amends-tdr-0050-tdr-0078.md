@@ -24,7 +24,7 @@ classification:
   blast_radius: org
   recurrence: recurring
 governance:
-  driver: "@decision-advisor (GH-412 DEC-1..DEC-14: the companion record the change specification mandates for the amendment of TDR-0050 and TDR-0078 and for the declared concurrency, history, and remote-read decisions)"
+  driver: "@pm (the GH-412 delivery session: the record was drafted in-session from the specification's DEC-1..DEC-14 and the TDR-0079 structure, and the PM adopted it as Proposed)"
   decider: "Juliusz Ćwiąkalski: human acceptance at the GH-412 pull-request review; AI does not accept this R2 record"
   contributors:
     - "@pm (GH-412 intake and the binding rulings R1 to R41)"
@@ -32,7 +32,7 @@ governance:
     - "@readiness-reviewer (GH-412 Definition-of-Ready iterations 1 to 4)"
     - "@test-plan-writer (GH-412 test plan v1.5)"
     - "@plan-writer (GH-412 plan v1.4)"
-    - "@decision-advisor (repository analysis and this record)"
+    - "@decision-advisor (consulted on the decision; its alternate draft was not adopted)"
   reviewers:
     - "@reviewer"
     - "Human owner (GH-412 pull-request review)"

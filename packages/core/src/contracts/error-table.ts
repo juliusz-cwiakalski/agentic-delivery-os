@@ -1498,7 +1498,7 @@ export const ERROR_TABLE = [
     retryable: false,
     consequence: "not_landed",
     remediationHint:
-      "Dispatch the single-repository work-item reference (`<REF>` matching the run-form grammar); a multi-repository work item has no worktree until a later change, and a member ref (`<REF>@<repoKey>`) is refused by the input grammar, so correct the plan or dispatch per member.",
+      "Dispatch a single-repository work item using the run-form work-item reference grammar; a multi-repository work item has no worktree until a later change, so correct the plan to a single member.",
     projectionClass: "user-validation",
     summary: "The work item declares more than one member repository.",
   },

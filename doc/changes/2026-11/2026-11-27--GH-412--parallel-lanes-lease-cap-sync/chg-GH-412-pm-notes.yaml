@@ -520,6 +520,26 @@ decisions:
       14; the four defaults are declared once; the commit-type mismatch is
       recorded as accepted (squash merge)."
     date: "2026-11-28"
+  - text: "Ruling R51 (review remediation I-26), accepted: the shared argument
+      parser is NOT widened. `--head` accepts only the space-separated form
+      (`--head <sha>`); `--head=<sha>` keeps the delivered refusal, and the test
+      plan asserts that refusal instead of acceptance. Revert the
+      `packages/cli/src/index.ts` widening; no other command's grammar changes."
+    date: "2026-11-28"
+  - text: "Ruling R52 (review remediation I-27), accepted: two deviations stand as
+      declared truth. A bare `--head` without a value is refused with the
+      delivered parser identity `fallback.invocation` (no new identity is
+      invented). A `synced` record whose append fails exits 2 with the delivered
+      `state.write.failed` identity (the state-failure exit), not exit 1; the
+      spec states that exit. Neither is a silent success."
+    date: "2026-11-28"
+  - text: "Ruling R53 (review remediation), accepted: the plan's record-size
+      escalation trigger reads 1024 bytes, and its cap-1 trigger names the
+      stale-lease readiness cell as the one declared exception; TDR-0080's
+      governance block matches its Provenance section (in-session draft, advisor
+      consulted, PM adoption); the multi-repository remediation hint names no
+      member ref as a dispatch target."
+    date: "2026-11-28"
   - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
       `verify gates --head` is not invocable through the parser and its human
       renderer throws; B2 `sync --check` is ignored because the handler reads
@@ -1245,5 +1265,21 @@ notes:
       declared tests/behaviour/dispatch-lane-cap.test.ts (the new file named in
       the previous note was outside the plan scope and is removed), so the
       commit primitive stages them. Tests: dispatch-lane-cap 12 pass, 0 fail."
+    type: info
+    date: "2026-11-28"
+  - text: "Final review remediation (R51-R53). R51: the shared `--flag=value`
+      parser widening is reverted; `--head` works only as `--head <sha>` via
+      `requiresValue` and `flags[\"--head\"]`, and the parser arm now asserts
+      the delivered refusal for `--head=<sha>` (unknown flag / invocation).
+      R53: TDR-0080's governance block now agrees with its Provenance section -
+      driver is the GH-412 delivery session's in-session draft from the spec
+      DEC-1..DEC-14 and the TDR-0079 structure, `@decision-advisor` is listed as
+      consulted with its alternate not adopted, and the PM adopted the record as
+      Proposed. The `dispatch.multi-repository-unsupported` remediation names
+      no member ref as a dispatch target: it reads \"dispatch a
+      single-repository work item using the run-form work-item reference
+      grammar; correct the plan to a single member\". Tests: verify-gates head
+      mode (18), dispatch-multi-repository, decision-record and doc-conformance
+      -> 101 pass, 0 fail; pnpm typecheck; git diff --check clean."
     type: info
     date: "2026-11-28"
