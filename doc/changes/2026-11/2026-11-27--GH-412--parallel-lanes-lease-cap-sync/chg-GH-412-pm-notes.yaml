@@ -773,3 +773,27 @@ notes:
       --check."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 3 progress at commit
+      3083689bcde7eefd40814aa9f23e4e35ab55b946: the production binding now
+      supplies the lane claim its resolved cap, floor, and balance (read once at
+      composition), every active lane record carries `baseRef` (the resolved
+      dispatch base branch), and the engine gained the pre-claim
+      multi-repository predicate backed by the delivered one bounded plan read
+      (dispatch.multi-repository-unsupported, before the queue-entry lookup and
+      before any claim, spawn, resume, worktree, or record). The parity
+      lane-resume suite's active key set gains `baseRef` (terminal excludes it).
+      Tests run, all green: pnpm typecheck; dispatch-multi-repository (engine
+      refusal, unchanged-path byte identity, member-ref grammar, one/two-member
+      parser arms), dispatch-single-flight, the five phase-2 lane suites,
+      dispatch-harness-lease, both parity admission suites, the whole-registry
+      battery, dispatch-production-worktree, dispatch-worktree-lifecycle,
+      dispatch-peak-nomination, dispatch-additive-stability, the dispatch-text
+      golden, pnpm check:no-shell, no-shell-dispatch, dispatch-token-home,
+      content-inventory, git diff --check. NOT yet delivered for this phase: the
+      real linked-worktree two-lane fixture (TC-LANECAP-002's two worktrees at
+      cap 2) and its TC-LANECAP-003 sibling-worktree arm, and the four
+      unchanged-path baselines captured as files (the byte identity is asserted
+      against the captured baseline in dispatch-multi-repository.test.ts). The
+      phase is therefore not claimed complete; phases 4 to 9 are not started."
+    type: info
+    date: "2026-11-28"
