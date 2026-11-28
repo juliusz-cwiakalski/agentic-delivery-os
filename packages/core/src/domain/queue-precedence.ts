@@ -26,6 +26,7 @@ import {
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_MAX_REASONS,
   QUEUE_STUCK_PARK_FINDING_CODE,
+  type QueueActiveLease,
   type QueueBlocking,
   type QueueBlockingReason,
   type QueueDeployEvidence,
@@ -354,18 +355,30 @@ const evaluateEntry = (
       projected: false,
     };
   }
-  const liveLease = facts.leases.find((candidate) => candidate.repository === entry.repository);
-  if (liveLease !== undefined) {
+  // GH-412 F-9 "Precedence": a lane is held by `lease-held` only when no slot
+  // is free. At cap 1 this is exactly today (one live lease fills the slot).
+  const cap = facts.maxConcurrentLanes ?? 1;
+  const live = facts.leases.filter(
+    (candidate) =>
+      candidate.repository === entry.repository && candidate.heartbeatAgeMs < candidate.ttlMs,
+  );
+  const ownLease = live.find((candidate) => candidate.ref === ref);
+  if (ownLease !== undefined) {
+    return {
+      ...base,
+      state: "held",
+      blocking: [blocking("lease-held", `holder:${ownLease.holder}; lease:${ownLease.leaseId}; self`)],
+      projected: false,
+    };
+  }
+  const exclusive = live.find((candidate) => candidate.scope === "repo-exclusive");
+  if (exclusive !== undefined || live.length >= cap) {
+    const named = exclusive ?? (live[0] as QueueActiveLease);
     return {
       ...base,
       state: "held",
       blocking: [
-        blocking(
-          "lease-held",
-          liveLease.ref === ref
-            ? `holder:${liveLease.holder}; lease:${liveLease.leaseId}; self`
-            : `holder:${liveLease.holder}; lease:${liveLease.leaseId}; ref:${liveLease.ref}`,
-        ),
+        blocking("lease-held", `holder:${named.holder}; lease:${named.leaseId}; ref:${named.ref}`),
       ],
       projected: false,
     };
@@ -503,20 +516,30 @@ export const computeQueueSchedule = (
         .filter((state) => state.state === "ready")
         .sort((left, right) => entryOrder(facts.fold, left, right));
 
-  // Step 13b: at most one projected action per repository per pass.
-  const projectedRepositories = new Set<string>();
+  // Step 13b: at most the repository's remaining lane capacity per pass
+  // (GH-412 F-9 "Precedence"; one at cap 1, which is exactly today).
+  const cap = facts.maxConcurrentLanes ?? 1;
+  const projectedByRepository = new Map<string, number>();
   const orderedEligible: EntryState[] = [];
   for (const state of eligible) {
     const repository = state.repository;
-    if (repository !== undefined && projectedRepositories.has(repository)) {
-      byRef.set(state.ref, {
-        ...state,
-        state: "held",
-        blocking: [blocking("repo-claimed-in-pass", `repo:${repository}`)],
-      });
-      continue;
+    if (repository !== undefined) {
+      const liveCount = facts.leases.filter(
+        (lease) =>
+          lease.repository === repository && lease.heartbeatAgeMs < lease.ttlMs,
+      ).length;
+      const capacity = Math.max(0, cap - liveCount);
+      const used = projectedByRepository.get(repository) ?? 0;
+      if (used >= capacity) {
+        byRef.set(state.ref, {
+          ...state,
+          state: "held",
+          blocking: [blocking("repo-claimed-in-pass", `repo:${repository}`)],
+        });
+        continue;
+      }
+      projectedByRepository.set(repository, used + 1);
     }
-    if (repository !== undefined) projectedRepositories.add(repository);
     orderedEligible.push(state);
     byRef.set(state.ref, { ...state, projected: true });
   }

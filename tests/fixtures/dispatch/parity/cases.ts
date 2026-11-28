@@ -18,7 +18,13 @@ import {
   spawnFreshObservation,
   spawnResumeObservation,
 } from "./harness";
-import { admissionOtherRefLease, admissionSameRefRace } from "./interleave";
+import {
+  admissionCapOneSecondRef,
+  admissionCapTwoThirdRef,
+  admissionOtherRefLease,
+  admissionSameRefRace,
+  admissionSyncIterationConsumed,
+} from "./interleave";
 import {
   resumeOverPrOpen,
   resumePrOpenEqualHeads,
@@ -414,6 +420,27 @@ export const PARITY_CASES: readonly ParityCase[] = [
     group: "admission",
     declaredSeam: "claim",
     scenario: () => admissionOtherRefLease(),
+    expected: { exit: 1 },
+  },
+  {
+    id: "admission-cap-one-second-ref",
+    group: "admission",
+    declaredSeam: "claim",
+    scenario: () => admissionCapOneSecondRef(),
+    expected: { exit: 1 },
+  },
+  {
+    id: "admission-cap-two-third-ref",
+    group: "admission",
+    declaredSeam: "claim",
+    scenario: () => admissionCapTwoThirdRef(),
+    expected: { exit: 1 },
+  },
+  {
+    id: "admission-sync-iteration-consumed",
+    group: "admission",
+    declaredSeam: "claim",
+    scenario: () => admissionSyncIterationConsumed(),
     expected: { exit: 1 },
   },
   {

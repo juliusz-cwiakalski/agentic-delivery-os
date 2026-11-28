@@ -730,3 +730,21 @@ notes:
       opportunistically."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 1 continuation (R41, plan v1.4) complete at commit
+      fb332e6c04f7230fad12a6004ff0c5454f471d98: exactly the three declared pin
+      moves landed. tests/fixtures/queue/vocabulary/closed-sets.json
+      implementedLeaseScopes grew to the two-member set;
+      tests/structure/queue-scheduling-contract.test.ts:195 states the
+      two-member literal and its nine-row title moves; and
+      tests/structure/queue-additivity.test.ts's local queue-row literal grew
+      seven to nine, appending queue.budget-unmet and
+      queue.sync-budget-exhausted after queue.single-flight. No other cell in
+      the three files moved. Finding I-23
+      (tests/fixtures/queue/leases/scope/cases.json) is untouched: it is read
+      by nothing and the plan leaves it out of this change. Tests run, all
+      green: tests/structure/queue-scheduling-contract.test.ts,
+      tests/structure/queue-additivity.test.ts,
+      tests/behaviour/queue-lease.test.ts and
+      tests/structure/board-nonregression.test.ts (58 pass, 0 fail)."
+    type: info
+    date: "2026-11-28"

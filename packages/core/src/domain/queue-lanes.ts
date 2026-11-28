@@ -115,8 +115,11 @@ const weightClassOf = (entry: QueueSchedule["entries"][number]): QueueWeightClas
  */
 export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
   const entries = input.schedule.entries.slice(0, QUEUE_MAX_LANES);
-  const leaseByRepository = new Map(
-    input.schedule.leases.map((lease) => [lease.repository, lease]),
+  // GH-412 F-1/DM-1: the lease join keys per lane, so `leaseScope` and
+  // `leaseHolder` are the lane's own. A pre-change store's one lease per
+  // repository still matches its entry.
+  const leaseByLane = new Map(
+    input.schedule.leases.map((lease) => [`${lease.repository}\u0000${lease.ref}`, lease]),
   );
   const daemonByRef = new Map<string, DaemonLaneRecord>();
   for (const lane of input.daemonLanes ?? []) daemonByRef.set(lane.ref, lane);
@@ -130,7 +133,9 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
   );
   const lanes: QueueLane[] = entries.map((entry) => {
     const lease =
-      entry.repository === undefined ? undefined : leaseByRepository.get(entry.repository);
+      entry.repository === undefined
+        ? undefined
+        : leaseByLane.get(`${entry.repository}\u0000${entry.ref}`);
     const economics = input.economics[entry.ref];
     const daemon = daemonByRef.get(entry.ref);
     const activePark = activeParkByRef.get(entry.ref);

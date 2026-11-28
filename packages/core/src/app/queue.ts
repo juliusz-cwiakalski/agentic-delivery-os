@@ -54,6 +54,7 @@ import {
   type QueueGraphDocument,
   type QueueIncidentRecord,
   type QueueLeaseRecord,
+  type QueueLeaseScope,
   type QueueParkCause,
   type QueueParkCondition,
   type QueueParkRecord,
@@ -99,6 +100,7 @@ const ownerHoldDetail = (hold: Extract<OwnerHoldFact, { readonly active: true }>
     : `owner hold active (${hold.source}): ${hold.reason}`;
 
 import { isMemberRef, parseMemberRef } from "../domain/plan-members.js";
+import { readDispatchLaneSyncs } from "./dispatch-ledger.js";
 import {
   claimScope,
   earliestTakeoverAtIso,
@@ -106,7 +108,11 @@ import {
   isLeaseStale,
   leaseConflict,
   leaseHeartbeatAgeMs,
+  budgetAdmits,
+  budgetRequiredTotal,
+  liveLaneCount,
   makeLeaseId,
+  newestOtherRefLease,
   type QueueClaimPrecondition,
   type QueueLeaseConflict,
 } from "../domain/queue-lease.js";
@@ -1420,7 +1426,9 @@ export const removeQueueEntryWithinFence = (
           location: { path: store.identity.stateDirectory },
         });
       }
-      const held = activeRead.active.find((lease) => lease.repository === repository);
+      const held = activeRead.active.find(
+        (lease) => lease.repository === repository && lease.ref === ref,
+      );
       if (held !== undefined && !isLeaseStale(held.heartbeatAgeMs, held.ttlMs)) {
         return {
           ok: false,
@@ -1537,7 +1545,9 @@ export const queueRemovalForCloseout = (
   if (entry.repository !== undefined) {
     const leases = readActiveLeases(store, input.nowMs);
     if (!leases.ok) return { outcome: "skipped", skipReason: "state-unavailable", ref };
-    const held = leases.active.find((lease) => lease.repository === entry.repository);
+    const held = leases.active.find(
+      (lease) => lease.repository === entry.repository && lease.ref === ref,
+    );
     // A lease at or over its TTL is not live: the closeout removal proceeds
     // instead of reporting `lease-held` (spec §5.1 F-1, RSK-2).
     if (held !== undefined && !isLeaseStale(held.heartbeatAgeMs, held.ttlMs)) {
@@ -1924,6 +1934,18 @@ export type QueueLeaseFailure =
       readonly kind: "queue";
       readonly code: "queue.park-condition-stuck";
       readonly detail?: string;
+    }
+  | {
+      readonly ok: false;
+      readonly kind: "queue";
+      readonly code: "queue.budget-unmet";
+      readonly detail: string;
+    }
+  | {
+      readonly ok: false;
+      readonly kind: "queue";
+      readonly code: "queue.sync-budget-exhausted";
+      readonly detail: string;
     };
 
 export type QueueClaimResult =
@@ -2040,10 +2062,11 @@ const newLeaseRecord = (input: {
   readonly acquiredAt?: string;
   readonly leaseId?: string;
   readonly takeover?: QueueLeaseRecord["takeover"];
+  readonly scope?: QueueLeaseScope;
 }): QueueLeaseRecord => ({
   schema: QUEUE_LEASE_SCHEMA,
   leaseId: input.leaseId ?? makeLeaseId(input.repository, input.holder, input.nowIso),
-  scope: claimScope(),
+  scope: input.scope ?? claimScope(),
   repository: input.repository,
   holder: input.holder,
   ref: input.ref,
@@ -2092,6 +2115,19 @@ export const claimQueueLease = (
      * it and keeps its delivered own-holder renewal.
      */
     readonly noRenewal?: boolean;
+    /**
+     * The dispatch family's lane mode (GH-412 F-1, F-2, F-3, F-4, DEC-1): the
+     * claim acquires the `worktree` scope under the per-lane key and decides
+     * the cap, the declared budget, and the sync-iteration verdict inside the
+     * fence. Absent keeps today's `repo-exclusive` repository-key claim, which
+     * the operator `queue claim`, the daemon, and the production dispatch
+     * binding use until it supplies the mode.
+     */
+    readonly lane?: {
+      readonly maxConcurrentLanes: number;
+      readonly minPaidBalancePerLane: number;
+      readonly paidBalance?: number;
+    };
   },
 ): QueueClaimResult => {
   if (request.holder.length === 0) {
@@ -2158,7 +2194,147 @@ export const claimQueueLease = (
         consequence: "not_landed",
         location: { path: store.identity.stateDirectory },
       });
-    const existing = activeRead.active.find((lease) => lease.repository === repository);
+    const repositoryLeases = activeRead.active.filter((lease) => lease.repository === repository);
+    const live = repositoryLeases.filter(
+      (lease) => !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+    );
+    // GH-412 F-2 step 1, and the delivered dispatch refusal: a live same-ref
+    // lease under ANY holder refuses `queue.single-flight` inside the fence.
+    const sameRefLive = live.find((lease) => lease.ref === ref);
+    if (
+      sameRefLive !== undefined &&
+      (request.noRenewal === true || request.lane !== undefined)
+    ) {
+      return {
+        ok: false,
+        kind: "queue",
+        code: "queue.single-flight",
+        holder: sameRefLive.holder,
+        detail: `holder:${sameRefLive.holder}; ref:${sameRefLive.ref}`,
+      };
+    }
+    const lane = request.lane;
+    if (lane !== undefined) {
+      // Step 2: the per-repository cap. A live `repo-exclusive` lease fills
+      // every slot; the capacity text appears only above cap 1.
+      const cap = lane.maxConcurrentLanes;
+      const liveCount = liveLaneCount(live, cap);
+      if (liveCount >= cap) {
+        const named = newestOtherRefLease(live, ref) ?? live[0];
+        if (named !== undefined) {
+          const conflict = leaseConflict(named);
+          const capacity = cap > 1 ? `; cap:${String(cap)}; live:${String(liveCount)}` : "";
+          return {
+            ok: false,
+            kind: "queue",
+            code: "queue.lease-conflict",
+            conflict,
+            detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${capacity}`,
+          };
+        }
+      }
+      // Step 3: the declared budget. Floor 0 always funds; a positive floor
+      // with an absent or insufficient balance fails closed.
+      const floor = lane.minPaidBalancePerLane;
+      if (!budgetAdmits(floor, lane.paidBalance, liveCount)) {
+        const balanceText =
+          lane.paidBalance === undefined ? "absent" : String(lane.paidBalance);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.budget-unmet",
+          detail: `floor:${String(floor)}; required:${String(budgetRequiredTotal(floor, liveCount))}; balance:${balanceText}`,
+        };
+      }
+      // Step 4: the lane-sync iteration, through ONE bounded family read
+      // filtered in memory to the repository's live lanes. An unreadable
+      // family fails admission closed with the delivered `state.*` identity.
+      const syncRead = readDispatchLaneSyncs(store);
+      if (!syncRead.ok)
+        return stateFailureOf({
+          ...syncRead,
+          kind: "state",
+          consequence: "not_landed",
+          location: { path: store.identity.stateDirectory },
+        });
+      const liveRefs = new Set(live.map((lease) => lease.ref));
+      const consumed = syncRead.records.find(
+        (record) => liveRefs.has(record.ref) && record.iteration !== undefined,
+      );
+      if (consumed !== undefined) {
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.sync-budget-exhausted",
+          detail: `lane:${consumed.ref}; iteration:${String(consumed.iteration ?? 1)}`,
+        };
+      }
+      // Step 5: acquire, or take over a stale same-lane lease with its
+      // incident evidence. A live same-ref lease never reaches here.
+      const staleSameLane = repositoryLeases.find((lease) => lease.ref === ref);
+      const record = newLeaseRecord({
+        operation: staleSameLane === undefined ? "acquired" : "taken-over",
+        repository,
+        holder: request.holder,
+        ref,
+        runner: request.runner,
+        weightClass: request.weightClass,
+        ttlMs,
+        nowIso: request.nowIso,
+        scope: "worktree",
+        ...(staleSameLane === undefined
+          ? {}
+          : {
+              takeover: {
+                previousHolder: staleSameLane.holder,
+                leaseId: staleSameLane.leaseId,
+                heartbeatAgeMs: staleSameLane.heartbeatAgeMs,
+                lastHeartbeatAt: staleSameLane.heartbeatAt,
+                takenOverAt: request.nowIso,
+              },
+            }),
+      });
+      const recordKey = queueLaneLeaseRecordKey(repository, ref);
+      if (staleSameLane === undefined) {
+        const appended = appendLeaseRecords(store, handle, [
+          {
+            kind: QUEUE_LEASE_RECORD_KIND,
+            recordKey,
+            payload: leasePayload(record),
+          },
+        ]);
+        if (!appended.ok) return appended;
+        return { ok: true, value: { result: "claimed", lease: record } };
+      }
+      const incident: QueueIncidentRecord = {
+        schema: QUEUE_INCIDENT_SCHEMA,
+        type: "lease-stale-takeover",
+        repository,
+        evidence: [
+          { key: "previousHolder", value: staleSameLane.holder },
+          { key: "leaseId", value: staleSameLane.leaseId },
+          { key: "heartbeatAgeMs", value: String(staleSameLane.heartbeatAgeMs) },
+          { key: "lastHeartbeatAt", value: staleSameLane.heartbeatAt },
+          { key: "earliestTakeoverAt", value: earliestTakeoverAtIso(staleSameLane) },
+        ],
+        recordedAt: request.nowIso,
+      };
+      const appended = appendLeaseRecords(store, handle, [
+        { kind: QUEUE_LEASE_RECORD_KIND, recordKey, payload: leasePayload(record) },
+        {
+          kind: QUEUE_INCIDENT_RECORD_KIND,
+          recordKey: queueIncidentRecordKey(repository),
+          payload: incidentPayload(incident),
+        },
+      ]);
+      if (!appended.ok) return appended;
+      return { ok: true, value: { result: "taken-over", lease: record, incident } };
+    }
+    // The delivered `repo-exclusive` repository-key claim (operator `queue
+    // claim`, the daemon, and the production dispatch binding until it supplies
+    // the lane mode): byte-for-byte today's path. Any live lease in the
+    // repository — lane or `repo-exclusive` — is its conflict.
+    const existing = repositoryLeases[0];
     if (existing === undefined) {
       const record = newLeaseRecord({
         operation: "acquired",
@@ -2337,7 +2513,10 @@ export const renewDispatchLease = (
     if (!activeRead.ok) {
       return { ok: false, kind: "state", code: activeRead.code };
     }
-    const existing = activeRead.active.find((lease) => lease.repository === request.repository);
+    const existing = activeRead.active.find(
+      (lease) =>
+        lease.repository === request.repository && lease.ref === request.ref,
+    );
     if (existing === undefined) return { ok: false, result: "not-owned" };
     if (existing.holder !== request.holder || existing.ref !== request.ref) {
       return { ok: false, result: "not-owned" };
@@ -2356,11 +2535,15 @@ export const renewDispatchLease = (
       nowIso: request.nowIso,
       acquiredAt: existing.acquiredAt,
       leaseId: existing.leaseId,
+      scope: existing.scope,
     });
     const appended = appendLeaseRecords(store, acquired.value.handle, [
       {
         kind: QUEUE_LEASE_RECORD_KIND,
-        recordKey: queueLeaseRecordKey(request.repository),
+        recordKey:
+          existing.scope === "worktree"
+            ? queueLaneLeaseRecordKey(request.repository, request.ref)
+            : queueLeaseRecordKey(request.repository),
         payload: leasePayload(record),
       },
     ]);
@@ -2537,7 +2720,9 @@ export const releaseQueueLease = (
         location: { path: store.identity.stateDirectory },
       });
     }
-    const existing = activeRead.active.find((lease) => lease.repository === repository);
+    const existing = activeRead.active.find(
+      (lease) => lease.repository === repository && lease.ref === ref,
+    );
     if (existing === undefined) {
       return { ok: true, value: { result: "noop" } };
     }
