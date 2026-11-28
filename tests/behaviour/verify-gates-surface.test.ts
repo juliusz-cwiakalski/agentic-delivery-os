@@ -140,12 +140,14 @@ describe("TC-SPAR-005 the grammar is unchanged by the suite map", () => {
     expect(name.length).toBeGreaterThan(0);
   });
 
-  test("the command definition still declares two positionals and no flags", async () => {
+  test("the command definition still declares two positionals and exactly one declared flag", async () => {
     const { createVerifyCommandDefinition } = await import(
       "../../packages/cli/src/commands/verify"
     );
     const definition = createVerifyCommandDefinition(combinedRuntime());
     expect(definition.positionals?.max).toBe(2);
-    expect(definition.flags ?? []).toEqual([]);
+    // GH-412 R40: `--head` is the one declared flag, scoped to the `gates`
+    // subcommand by the handler; the delivered sibling forms refuse it.
+    expect(definition.flags ?? []).toEqual(["--head"]);
   });
 });

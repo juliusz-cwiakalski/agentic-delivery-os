@@ -28,7 +28,11 @@ import {
   renderDeployHuman,
   type VerifyDeployRuntime,
 } from "./verify-deploy.js";
-import { createVerifyGatesHandler, type VerifyGatesCommandRuntime } from "./verify-gates.js";
+import {
+  createVerifyGatesHandler,
+  createVerifyGatesHeadHandler,
+  type VerifyGatesCommandRuntime,
+} from "./verify-gates.js";
 
 /** A pm-notes target read at the edge: values, absence, or a safe parse failure. */
 export type VerifyPmNotesRead =
@@ -134,9 +138,14 @@ const isGatesReport = (data: unknown): data is VerifyGatesReport =>
  */
 export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): CommandDefinition => {
   const gatesHandler = gatesHandlerFor(runtime);
+  const gatesHeadHandler =
+    runtime.gates === undefined ? undefined : createVerifyGatesHeadHandler(runtime.gates);
   const deployHandler = deployHandlerFor(runtime);
   return {
-    flags: [],
+    // GH-412 R40: `--head` is a flag of the `gates` subcommand only; the
+    // single definition parses it for the sibling forms too, which the handler
+    // refuses before any read.
+    flags: ["--head"],
     positionals: { max: 2 },
     humanSuccess: true,
     /**
@@ -161,7 +170,15 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         return { error: grammar.error };
       }
       if (!("changeRef" in grammar)) return grammar;
+      if (invocation.flags.head !== undefined && grammar.subcommand !== "gates") {
+        return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
+      }
       if (grammar.subcommand === "gates") {
+        if (invocation.flags.head !== undefined) {
+          return gatesHeadHandler === undefined
+            ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
+            : gatesHeadHandler(invocation);
+        }
         return gatesHandler === undefined
           ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
           : gatesHandler(invocation);

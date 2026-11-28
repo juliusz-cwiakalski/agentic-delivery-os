@@ -28,9 +28,13 @@ import {
   type DispatchEvidenceClass,
   type DispatchHandoverState,
   type DispatchPhaseLedger,
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  type DispatchLaneSyncRecord,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
+  dispatchLaneSyncCauseEvidenceRef,
+  dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
   ERROR_TABLE,
   HARNESS_OUTCOMES,
@@ -83,6 +87,7 @@ import {
   foldDispatchDivergences,
   readDispatchDivergences,
   readDispatchLanePushes,
+  readDispatchLaneSyncs,
 } from "./dispatch-ledger.js";
 import {
   type DispatchPeakObservation,
@@ -107,6 +112,36 @@ type DispatchToken = DeliveryResultToken;
  * unreadable store, no record, a foreign attempt, and a record without identity
  * each contribute nothing; the fold never fabricates a lane push.
  */
+/**
+ * The GH-412 sync evidence fold: at most two references from the newest
+ * `dispatch.lane-sync` record of the resolved repository and attempt
+ * (`sync:<outcome>`, plus `sync-cause:<cause>` on a failed record). Only a
+ * record folds; an unreadable store, no record, and a foreign attempt
+ * contribute nothing.
+ */
+const LANE_SYNC_FAILED_OUTCOME = DISPATCH_LANE_SYNC_RECORD_OUTCOMES[3];
+
+export const laneSyncEvidenceRefsForAttempt = (
+  store: StateStorePort,
+  repository: string,
+  attemptId: string,
+): readonly string[] => {
+  const read = readDispatchLaneSyncs(store);
+  if (!read.ok) return [];
+  let newest: DispatchLaneSyncRecord | undefined;
+  for (const record of read.records) {
+    if (record.repository !== repository || record.attemptId !== attemptId) continue;
+    newest = record;
+  }
+  if (newest === undefined) return [];
+  return [
+    dispatchLaneSyncEvidenceRef(newest.outcome),
+    ...(newest.outcome === LANE_SYNC_FAILED_OUTCOME && newest.cause !== undefined
+      ? [dispatchLaneSyncCauseEvidenceRef(newest.cause)]
+      : []),
+  ];
+};
+
 export const lanePushEvidenceRefsForAttempt = (
   store: StateStorePort,
   repository: string,
@@ -1167,6 +1202,9 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         // delivered disclosures; at most two references, so the block's
         // maximum is seven of the sixteen-reference budget.
         ...lanePushEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
+        // GH-412: the sync fact joins the reservation; at most two references,
+        // so the block's maximum is nine of the sixteen-reference budget.
+        ...laneSyncEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         ...input.evidenceRefs,
       ].slice(0, DISPATCH_MAX_EVIDENCE_REFS);
       const attempt: DispatchAttemptRecord = {

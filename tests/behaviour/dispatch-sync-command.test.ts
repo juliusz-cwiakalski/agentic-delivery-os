@@ -1,0 +1,259 @@
+/**
+ * GH-412 TC-SYNCTAIL-001/002/003/005/006/007/008/010/012 (use-case arms) —
+ * the `sync` command's answers over injected ports: one fetch, behind test,
+ * merge only when behind and unspent, one record per act, `consumed` and
+ * `behind` on every form, the answer-only budget refusal, and the check form.
+ */
+import { describe, expect, test } from "bun:test";
+import {
+  type LaneSyncPorts,
+  runLaneSync,
+} from "../../packages/core/src/app/dispatch-lane-sync";
+import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
+
+const REF = "GH-412";
+const BASE = "main-tools";
+const BASE_HEAD = "1111111111111111111111111111111111111111";
+const HEAD_BEFORE = "2222222222222222222222222222222222222222";
+const HEAD_AFTER = "3333333333333333333333333333333333333333";
+const NOW = "2026-11-28T10:00:00.000Z";
+
+const familyRecord = (
+  outcome: "up-to-date" | "synced" | "conflicted" | "failed",
+  extra: Partial<DispatchLaneSyncRecord> = {},
+): DispatchLaneSyncRecord => ({
+  schema: "delivery.dispatch.lane-sync.v1",
+  ref: REF,
+  repository: "github.com/acme/widgets",
+  branch: "feat/GH-412/x",
+  baseRef: BASE,
+  baseHead: BASE_HEAD,
+  headBefore: HEAD_BEFORE,
+  outcome,
+  recordedAt: NOW,
+  ...extra,
+});
+
+type Calls = {
+  fetch: number;
+  merge: number;
+  records: DispatchLaneSyncRecord[];
+  check: boolean;
+};
+
+const ports = (options: {
+  readonly family?: readonly DispatchLaneSyncRecord[];
+  readonly baseRef?: string | undefined;
+  readonly contained?: boolean;
+  readonly fetch?: "fetched" | "refused";
+  readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition";
+}): { ports: LaneSyncPorts; calls: Calls } => {
+  const calls: Calls = { fetch: 0, merge: 0, records: [], check: false };
+  return {
+    calls,
+    ports: {
+      repository: "github.com/acme/widgets",
+      nowIso: () => NOW,
+      compositionBaseRef: options.baseRef === undefined ? BASE : options.baseRef,
+      readLane: () => ({ branch: "feat/GH-412/x", attemptId: "attempt-1", sessionId: "ses-1" }),
+      readFamily: () => ({ ok: true, records: options.family ?? [] }),
+      fetchBase: async () => {
+        calls.fetch += 1;
+        return options.fetch === "refused"
+          ? { outcome: "refused", cause: "remote-unavailable" }
+          : { outcome: "fetched", head: BASE_HEAD };
+      },
+      mergeBase: async () => {
+        calls.merge += 1;
+        switch (options.merge) {
+          case "conflicted":
+            return { outcome: "conflicted", paths: ["src/b.ts", "src/a.ts"] };
+          case "precondition":
+            return { outcome: "precondition-unmet", precondition: "dirty-tree" };
+          case "up-to-date":
+            return { outcome: "up-to-date", headBefore: HEAD_BEFORE };
+          default:
+            return { outcome: "merged", headBefore: HEAD_BEFORE, headAfter: HEAD_AFTER };
+        }
+      },
+      isContained: async () => options.contained ?? false,
+      readHead: async () => HEAD_BEFORE,
+      appendRecord: (record) => {
+        calls.records.push(record);
+        return { recorded: true, recordedAt: record.recordedAt };
+      },
+    },
+  };
+};
+
+describe("TC-SYNCTAIL-002 a behind lane syncs once and records the fact", () => {
+  test("one fetch, one merge, one synced record, iteration 1, consumed true", async () => {
+    const { ports: p, calls } = ports({ contained: false });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "synced",
+      behind: false,
+      baseRef: BASE,
+      baseHead: BASE_HEAD,
+      headAfter: HEAD_AFTER,
+      iteration: 1,
+      consumed: true,
+      recorded: true,
+    });
+    expect(calls.fetch).toBe(1);
+    expect(calls.merge).toBe(1);
+    expect(calls.records).toHaveLength(1);
+    expect(calls.records[0]).toMatchObject({ outcome: "synced", iteration: 1 });
+  });
+});
+
+describe("TC-SYNCTAIL-001 a never-synced contained lane keeps consumed false", () => {
+  test("one fetch, no merge, one up-to-date record, consumed false", async () => {
+    const { ports: p, calls } = ports({ contained: true });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "up-to-date",
+      behind: false,
+      consumed: false,
+      recorded: true,
+    });
+    expect(result.data.laneSync.iteration).toBeUndefined();
+    expect(calls.merge).toBe(0);
+    expect(calls.records).toHaveLength(1);
+  });
+});
+
+describe("TC-SYNCTAIL-012 re-entry on a spent lane", () => {
+  test("contained: up-to-date with consumed true and no iteration", async () => {
+    const { ports: p, calls } = ports({
+      family: [familyRecord("synced", { iteration: 1 })],
+      contained: true,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "up-to-date",
+      consumed: true,
+      recorded: true,
+    });
+    expect(result.data.laneSync.iteration).toBeUndefined();
+    expect(calls.merge).toBe(0);
+  });
+
+  test("behind: the answer-only refusal, no merge, no record", async () => {
+    const { ports: p, calls } = ports({
+      family: [familyRecord("synced", { iteration: 1 })],
+      contained: false,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "sync-budget-exhausted",
+      behind: true,
+      consumed: true,
+      recorded: false,
+    });
+    expect(calls.fetch).toBe(1);
+    expect(calls.merge).toBe(0);
+    expect(calls.records).toHaveLength(0);
+  });
+});
+
+describe("TC-SYNCTAIL-003/005/006 refusals", () => {
+  test("an unmet merge precondition is merge.transaction-aborted with no record", async () => {
+    const { ports: p, calls } = ports({ merge: "precondition" });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("merge.transaction-aborted");
+      expect(result.summary).toContain("dirty-tree");
+    }
+    expect(calls.records).toHaveLength(0);
+  });
+
+  test("a conflict is conflicted with sorted bounded paths", async () => {
+    const { ports: p, calls } = ports({ merge: "conflicted" });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync.outcome).toBe("conflicted");
+    expect(result.data.laneSync.paths).toEqual(["src/a.ts", "src/b.ts"]);
+    expect(result.data.laneSync.consumed).toBe(false);
+    expect(calls.records[0]?.paths).toEqual(["src/a.ts", "src/b.ts"]);
+  });
+
+  test("a refused fetch is failed with baseRef and no baseHead", async () => {
+    const { ports: p, calls } = ports({ fetch: "refused" });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      cause: "remote-unavailable",
+      baseRef: BASE,
+      consumed: false,
+      recorded: true,
+    });
+    expect(result.data.laneSync.baseHead).toBeUndefined();
+    expect(calls.merge).toBe(0);
+    expect(calls.records[0]?.baseRef).toBe(BASE);
+    expect(calls.records[0]?.baseHead).toBeUndefined();
+  });
+
+  test("an unresolved base writes one failed record with neither member", async () => {
+    const { ports: p } = ports({ baseRef: undefined });
+    (p as { compositionBaseRef: string | undefined }).compositionBaseRef = undefined;
+    const result = await runLaneSync(
+      { ...p, readLane: () => ({ branch: "feat/GH-412/x" }), compositionBaseRef: undefined },
+      { ref: REF, check: false },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync.outcome).toBe("failed");
+    expect(result.data.laneSync.baseRef).toBeUndefined();
+    expect(result.data.laneSync.baseHead).toBeUndefined();
+  });
+});
+
+describe("TC-SYNCTAIL-007 the check form", () => {
+  test("no recorded base answers failed/unclassified, records nothing", async () => {
+    const { ports: p, calls } = ports({ family: [] });
+    const result = await runLaneSync(p, { ref: REF, check: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      cause: "unclassified",
+      consumed: false,
+      recorded: false,
+    });
+    expect(result.data.laneSync.behind).toBeUndefined();
+    expect(calls.fetch).toBe(0);
+    expect(calls.merge).toBe(0);
+  });
+
+  test("behind true reports the newest outcome and invents none", async () => {
+    const { ports: p, calls } = ports({
+      family: [familyRecord("synced", { iteration: 1 })],
+      contained: false,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "synced",
+      behind: true,
+      consumed: true,
+      recorded: false,
+    });
+    expect(calls.fetch).toBe(0);
+    expect(calls.merge).toBe(0);
+    expect(calls.records).toHaveLength(0);
+  });
+});

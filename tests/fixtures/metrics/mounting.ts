@@ -48,7 +48,7 @@ export const INSTALL_MOUNTED_FAMILIES = [...SUPERVISE_MOUNTED_FAMILIES, "install
 export const LOOP_MOUNTED_FAMILIES = [...INSTALL_MOUNTED_FAMILIES, "loop"] as const;
 
 /** The mounted set after GH-416: provider at 28th and push as the twenty-ninth and last family. */
-export const MOUNTED_FAMILIES = [...LOOP_MOUNTED_FAMILIES, "provider", "push"] as const;
+export const MOUNTED_FAMILIES = [...LOOP_MOUNTED_FAMILIES, "provider", "push", "sync"] as const;
 
 /** The suites that pin the family count and must all read 29. */
 export const PINNING_FILES = [

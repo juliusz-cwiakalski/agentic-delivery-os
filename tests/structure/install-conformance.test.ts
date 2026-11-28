@@ -28,14 +28,14 @@ const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };
 
-describe("TC-INST-100 the composed set is exactly 29 by name and order", () => {
+describe("TC-INST-100 the composed set is exactly 30 by name and order", () => {
   test("push is last, provider is immediately before it, loop three from last, install four from last, and supervise five from last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(29);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(30);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "install")).toHaveLength(1);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([
       "status",
@@ -67,6 +67,7 @@ describe("TC-INST-100 the composed set is exactly 29 by name and order", () => {
       "loop",
       "provider",
       "push",
+      "sync",
     ]);
   });
 
@@ -77,16 +78,17 @@ describe("TC-INST-100 the composed set is exactly 29 by name and order", () => {
       if (actual.length !== expected.length) failures.push(`count ${actual.length} != 29`);
       for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
       for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
-      if (actual.at(-1) !== "push") failures.push("tail is not push");
-      if (actual.at(-2) !== "provider") failures.push("provider is not immediately before push");
-      if (actual.at(-3) !== "loop") failures.push("loop is not immediately before provider");
-      if (actual.at(-4) !== "install") failures.push("install is not immediately before loop");
+      if (actual.at(-1) !== "sync") failures.push("tail is not sync");
+      if (actual.at(-2) !== "push") failures.push("push is not immediately before sync");
+      if (actual.at(-3) !== "provider") failures.push("provider is not immediately before push");
+      if (actual.at(-4) !== "loop") failures.push("loop is not immediately before provider");
+      if (actual.at(-5) !== "install") failures.push("install is not immediately before loop");
       return failures;
     };
     expect(comparator([...PROMPT_REQUIRED_COMMANDS])).toEqual([]);
     expect(comparator(PROMPT_REQUIRED_COMMANDS.slice(0, 27))).toContain("missing provider");
     expect(comparator([...PROMPT_REQUIRED_COMMANDS, "doctor"])).toContain("undeclared doctor");
-    expect(comparator([...PROMPT_REQUIRED_COMMANDS].reverse())).toContain("tail is not push");
+    expect(comparator([...PROMPT_REQUIRED_COMMANDS].reverse())).toContain("tail is not sync");
   });
 });
 

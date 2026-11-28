@@ -178,6 +178,7 @@ describe("TC-ENTRY-004 help coverage", () => {
         "loop",
         "provider",
         "push",
+        "sync",
       ].sort(),
     );
   });

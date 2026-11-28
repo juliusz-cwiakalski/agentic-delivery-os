@@ -583,7 +583,10 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       "createPhaseCommandDefinition",
     ]);
     expect(exported(`${CLI_DIR}/commands/verify.ts`)).toEqual(["createVerifyCommandDefinition"]);
-    expect(exported(`${CLI_DIR}/commands/verify-gates.ts`)).toEqual(["createVerifyGatesHandler"]);
+    expect(exported(`${CLI_DIR}/commands/verify-gates.ts`)).toEqual([
+      "createVerifyGatesHandler",
+      "createVerifyGatesHeadHandler",
+    ]);
     expect(exported(`${CLI_DIR}/commands/status.ts`)).toEqual([
       "collectStatusFacts",
       "createStatusCommandDefinition",
@@ -639,6 +642,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       `${CLI_DIR}/commands/status.ts`,
       `${CLI_DIR}/commands/steer.ts`,
       `${CLI_DIR}/commands/supervise.ts`,
+      `${CLI_DIR}/commands/sync.ts`,
       `${CLI_DIR}/commands/verify.ts`,
       `${CLI_DIR}/commands/watchdog.ts`,
     ]);

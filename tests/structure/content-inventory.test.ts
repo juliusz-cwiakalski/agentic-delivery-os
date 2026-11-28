@@ -231,6 +231,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "harnessRefusalDetail",
     "lanePushEvidenceRefsForAttempt",
     "runDispatch",
+      "laneSyncEvidenceRefsForAttempt",
   ],
   "core/src/app/dispatch-gate.ts": [
     "handoverDispatchEvidence",
@@ -356,6 +357,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "writeDispatchAuthority",
   ],
   "core/src/app/dispatch-lane-push.ts": ["runDispatchLanePush"],
+  "core/src/app/dispatch-lane-sync.ts": ["runLaneSync"],
   "adapters/src/file/dispatch-authority.ts": [
     "dispatchAuthorityDocumentName",
     "dualRunDispatchAuthority",
@@ -1002,6 +1004,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_TRANSACTION_SCHEMA",
     "MERGE_WAIVER_RECORD_KIND",
     "MERGE_WAIVER_SCHEMA",
+      "DISPATCH_LANE_MERGE_OUTCOMES",
   ],
   "core/src/contracts/verify-deploy.ts": [
     "DEPLOY_EVIDENCE_CAUSES",
@@ -2158,6 +2161,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "verifyGateSummaryLine",
     "verifyGatesSummaryHeader",
     "verifyGatesUnknownIdentity",
+    "evaluateHeadCi",
   ],
   "core/src/domain/verify-gates-suite-map.ts": [
     "extractVerifySuiteMapNode",
@@ -2486,6 +2490,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/classify.ts": ["classifyDomainKind", "classifyThrown", "resolveAppErrorCode"],
   "cli/src/commands/config.ts": ["createConfigCommandDefinition"],
   "cli/src/commands/push.ts": ["createPushCommandDefinition"],
+  "cli/src/commands/sync.ts": ["createSyncCommandDefinition"],
   "cli/src/commands/commit.ts": ["createCommitCommandDefinition", "planPhaseForLifecycle"],
   "cli/src/commands/closeout.ts": ["createCloseoutCommandDefinition"],
   "cli/src/commands/db.ts": ["createDbCommandDefinition"],
@@ -2537,7 +2542,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/metrics.ts": ["createMetricsCommandDefinition"],
   "cli/src/commands/verify.ts": ["createVerifyCommandDefinition"],
   "cli/src/commands/watchdog.ts": ["createWatchdogCommandDefinition", "renderWatchdogHuman"],
-  "cli/src/commands/verify-gates.ts": ["createVerifyGatesHandler"],
+  "cli/src/commands/verify-gates.ts": [
+    "createVerifyGatesHandler",
+    "createVerifyGatesHeadHandler",
+  ],
   "cli/src/edge.ts": [
     "createLoopCommandRuntime",
     "createLoopLedgerPort",
@@ -2650,6 +2658,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveProfileContextFrom",
   ],
   "cli/src/output/push-text.ts": ["renderPushText"],
+  "cli/src/output/sync-text.ts": ["renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
   "cli/src/output/plan-text.ts": [
     "serializePlanDiffText",

@@ -146,6 +146,12 @@ export {
   readDispatchLastMessage,
 } from "./dispatch-last-message.js";
 export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./dispatch-lane-sync.js";
+export {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchHandover,

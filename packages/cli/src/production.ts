@@ -71,6 +71,7 @@ import {
 } from "@delivery-os/adapters/file";
 import {
   createGitBranchSeam,
+  createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
   type GitChildRunner,
@@ -124,6 +125,7 @@ import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
+  appendDispatchLaneSync,
   artifactAdvancedSince,
   assembleHarnessLiveness,
   bindingEnvironmentRecords,
@@ -214,7 +216,9 @@ import {
   readDaemonLanes,
   readDispatchGate,
   readDispatchHandover,
+  readDispatchLaneSyncs,
   readDispatchLanes,
+  runLaneSync,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
@@ -400,6 +404,7 @@ import type {
   ProjectsRuntimeRead,
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
+import type { SyncCommandRuntime } from "./commands/sync.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -6952,6 +6957,64 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ),
     };
 
+    // GH-412 — the sync before the pull request. One use case over the delivered
+    // lane-sync family read/append, the fetch and merge seams (in the lane's own
+    // worktree), the local ancestry/head reads, and the resolved base branch.
+    const syncRuntime: SyncCommandRuntime = {
+      run: ({ ref, check }) => {
+        const lanes = readDispatchLanes(store);
+        const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, ref) : undefined;
+        const cwdForLane = laneRecord?.worktreePath ?? cwd;
+        const fetchSeam = createGitFetchSeam({
+          cwd: cwdForLane,
+          ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+        });
+        const mergeSeam = createGitMergeSeam({ cwd: cwdForLane });
+        return runLaneSync(
+          {
+            repository: resolveProductionRepository(undefined, { persist: false }) ?? "",
+            nowIso,
+            compositionBaseRef: dispatchBaseBranch,
+            readLane: (target) => {
+              const read = readDispatchLanes(store);
+              if (!read.ok) return undefined;
+              const latest = latestDispatchLaneFor(read.records, target);
+              if (latest === undefined) return undefined;
+              const branch = readChangeBranchDeclaration(target);
+              return {
+                ...(latest.baseRef === undefined ? {} : { baseRef: latest.baseRef }),
+                ...(branch === undefined ? {} : { branch }),
+                attemptId: latest.attemptId,
+                sessionId: latest.sessionId,
+                ...(latest.worktreePath === undefined
+                  ? {}
+                  : { worktreePath: latest.worktreePath }),
+              };
+            },
+            readFamily: (target) => {
+              const read = readDispatchLaneSyncs(store);
+              if (!read.ok) return { ok: false, code: read.code };
+              return {
+                ok: true,
+                records: read.records.filter((record) => record.ref === target),
+              };
+            },
+            fetchBase: (input) => fetchSeam.fetchBase(input),
+            mergeBase: (input) => mergeSeam.syncMerge(input),
+            isContained: (sha, refName) => mergeSeam.isContained(sha, refName),
+            readHead: () => mergeSeam.head(),
+            appendRecord: (record) => {
+              const appended = appendDispatchLaneSync(store, newFenceToken(), record);
+              return appended.ok
+                ? { recorded: true, recordedAt: record.recordedAt }
+                : { recorded: false };
+            },
+          },
+          { ref, check },
+        );
+      },
+    };
+
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -6969,6 +7032,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       phase: committedPhaseRuntime,
       commit: commitOptions,
       push: pushRuntime,
+      sync: syncRuntime,
       // The provider family is registered unconditionally through the delivered
       // config program (GH-350 F-8, TDR-0063): the six declared
       // `ProviderComposition` seams and the Intl-backed zone binder are supplied

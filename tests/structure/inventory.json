@@ -12,6 +12,7 @@
     "src/app/dispatch-attempts.ts",
     "src/app/dispatch-gate.ts",
     "src/app/dispatch-lane-push.ts",
+    "src/app/dispatch-lane-sync.ts",
     "src/app/dispatch-lane-view.ts",
     "src/app/dispatch-lane.ts",
     "src/app/dispatch-last-message.ts",
@@ -442,6 +443,7 @@
     "src/commands/status.ts",
     "src/commands/steer.ts",
     "src/commands/supervise.ts",
+    "src/commands/sync.ts",
     "src/commands/verify-deploy.ts",
     "src/commands/verify-gates.ts",
     "src/commands/verify.ts",
@@ -468,6 +470,7 @@
     "src/output/push-text.ts",
     "src/output/repos-text.ts",
     "src/output/serialize.ts",
+    "src/output/sync-text.ts",
     "src/production.ts",
     "src/projection.ts"
   ],

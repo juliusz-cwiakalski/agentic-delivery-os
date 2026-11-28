@@ -31,6 +31,7 @@ export const DISPATCH_FLOW_SURFACE = [
   "packages/core/src/app/dispatch-gate.ts",
   "packages/core/src/app/dispatch-ledger.ts",
   "packages/core/src/app/dispatch-lane.ts",
+  "packages/core/src/app/dispatch-lane-sync.ts",
   // GH-416: the lane-push use case and its pure rules join the surface.
   "packages/core/src/app/dispatch-lane-push.ts",
   "packages/core/src/app/dispatch-lane-view.ts",
@@ -81,6 +82,7 @@ export const DISPATCH_FLOW_SURFACE = [
   // first remote-write act is under the same static no-shell regime as every
   // other dispatch-flow spawn surface (NFR-3).
   "packages/adapters/src/git/push.ts",
+  "packages/cli/src/commands/sync.ts",
   // GH-412: the fetch seam is the typed stack's first remote-read act; it spawns
   // its child in the push seam's house style, so it joins the same surface.
   "packages/adapters/src/git/fetch.ts",

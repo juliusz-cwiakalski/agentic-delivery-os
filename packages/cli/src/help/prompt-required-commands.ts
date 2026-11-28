@@ -42,6 +42,8 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "provider",
   // GH-416 appends the lane-push command as the twenty-ninth and last.
   "push",
+  // GH-412 appends the lane's sync as the thirtieth and last.
+  "sync",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

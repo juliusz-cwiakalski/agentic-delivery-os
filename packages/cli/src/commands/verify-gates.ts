@@ -15,6 +15,7 @@ import {
   EvaluateVerifyChange,
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
+  evaluateHeadCi,
   isFullHexSha,
   ownerAttentionLabels,
   renderSuiteMapCauseLine,
@@ -582,5 +583,50 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
     return identity === undefined
       ? failed("verify", "verify.gates.unavailable")
       : failed(identity.domainKind, identity.code);
+  };
+};
+
+/**
+ * The CI-only head mode (GH-412 F-5, AC-F5-5, R12/R35/R40): one bounded
+ * check-run read for the named pushed head, with no pull-request resolution,
+ * no lifecycle or pull-request gate evaluation, and no append. It answers the
+ * delivered verdict with one delivered `ci-*` reason; the tail derives its own
+ * decision label from that answer.
+ */
+export const createVerifyGatesHeadHandler = (
+  runtime: VerifyGatesCommandRuntime,
+): CommandHandler => {
+  return async (invocation) => {
+    const head = invocation.flags.head;
+    if (typeof head !== "string" || !isFullHexSha(head)) {
+      return {
+        error: {
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "--head requires exactly one full-hex SHA",
+        },
+      };
+    }
+    const page = await runtime.readCheckRuns(head, VERIFY_GATES_CI_RUN_LIMIT);
+    if (!page.ok) {
+      return {
+        error: {
+          kind: "verify",
+          code: "verify.gates.unavailable",
+          summary: `the required checks of ${head} could not be read`,
+        },
+      };
+    }
+    const evaluation = evaluateHeadCi(page.value);
+    return {
+      data: {
+        target: "gates",
+        mode: "head",
+        head,
+        verdict: evaluation.verdict,
+        reason: evaluation.reason,
+        runs: { total: evaluation.total },
+      },
+    };
   };
 };

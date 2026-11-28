@@ -37,6 +37,8 @@ const GH350_CLAUSE =
 /** The GH-416 clause the working baseline gained as the twenty-ninth family. */
 const GH416_CLAUSE =
   " Regenerated deliberately on 2026-11-27 for GH-416's lane-push family as the twenty-ninth and last: only the help cell's Commands list gained one `push` line, and every other cell is byte-unchanged.";
+const GH412_CLAUSE =
+  " Regenerated deliberately on 2026-11-28 for GH-412's sync family as the thirtieth and last: only the help cell's Commands list gained one `sync` line, and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -185,7 +187,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     // `loop` and this branch's `provider`, in that order; the install row is the
     // one changed row (the GH-365 alias deprecation sentence).
     expect(after.prefix).toBe(before.prefix);
-    expect(afterOther).toHaveLength(beforeOther.length + 3);
+    expect(afterOther).toHaveLength(beforeOther.length + 4);
     expect(afterOther.slice(0, beforeOther.length)).toEqual([...beforeOther]);
     const installRow = after.rows.find((row) => row.startsWith("  install  "));
     expect(installRow).toContain("declared compatibility shim removed in release 0.2.0");
@@ -195,24 +197,28 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     expect(loopSummary).toBeDefined();
     expect(providerSummary).toBeDefined();
     expect(pushSummary).toBeDefined();
-    expect(afterOther.at(-3)).toBe(`  loop  ${loopSummary ?? ""}`);
-    expect(afterOther.at(-2)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-1)).toBe(`  push  ${pushSummary ?? ""}`);
+    const syncSummary = helpEntryFor(["sync"])?.summary;
+    expect(syncSummary).toBeDefined();
+    expect(afterOther.at(-4)).toBe(`  loop  ${loopSummary ?? ""}`);
+    expect(afterOther.at(-3)).toBe(`  provider  ${providerSummary ?? ""}`);
+    expect(afterOther.at(-2)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-1)).toBe(`  sync  ${syncSummary ?? ""}`);
     // Relative to the GH-348 tip (which already carries `loop`), this branch
     // appends exactly one provider line; every other non-install row is unchanged.
     expect(loopOther).toHaveLength(26);
-    expect(afterOther).toHaveLength(28);
+    expect(afterOther).toHaveLength(29);
     expect(afterOther.slice(0, loopOther.length)).toEqual([...loopOther]);
-    expect(afterOther.at(-2)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-1)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-3)).toBe(`  provider  ${providerSummary ?? ""}`);
+    expect(afterOther.at(-2)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-1)).toBe(`  sync  ${syncSummary ?? ""}`);
     expect(beforeOther).toHaveLength(25);
     expect(before.rows).toHaveLength(26);
-    expect(after.rows).toHaveLength(29);
+    expect(after.rows).toHaveLength(30);
   });
 
   test("the provenance note gained exactly the GH-350 clause", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}`,
     );
   });
 

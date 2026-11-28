@@ -33,7 +33,9 @@ describe("GH-416 TC-LMSG-001 the agent surface carries the tail and the message 
     const pr = step.indexOf("@pr-manager");
     const url = step.indexOf("Record the PR/MR URL");
     const phase = step.indexOf("phase complete <workItemRef> pr_creation");
-    const push = step.indexOf("push <workItemRef>");
+    // GH-412: the synced-head push is named earlier in the step, so the
+    // evidence-push pin is the occurrence AFTER the phase completion.
+    const push = step.indexOf("push <workItemRef>", phase);
     const stop = step.indexOf("STOP");
     expect(pr).toBeGreaterThanOrEqual(0);
     expect(url).toBeGreaterThan(pr);

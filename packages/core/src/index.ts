@@ -116,6 +116,12 @@ export {
 } from "./app/dispatch-lane.js";
 // GH-416: the lane's own evidence push (use case + pure rules).
 export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./app/dispatch-lane-sync.js";
+export {
   type DispatchLanePushAnswered,
   type DispatchLanePushPorts,
   type DispatchLanePushRefusal,
@@ -144,6 +150,7 @@ export {
   appendDispatchHandover,
   appendDispatchLane,
   appendDispatchLanePush,
+  appendDispatchLaneSync,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
@@ -154,6 +161,7 @@ export {
   readDispatchDivergences,
   readDispatchHandover,
   readDispatchLanePushes,
+  readDispatchLaneSyncs,
   readDispatchLanes,
   resolveDispatchDivergence,
   writeDispatchAuthority,
@@ -1043,6 +1051,7 @@ export {
   evaluateDeploy,
   evaluateDeployGate,
   evaluateDiffSweep,
+  evaluateHeadCi,
   evaluateHarnessModeAvailability,
   evaluateHarnessVersion,
   evaluateLoopVerdict,

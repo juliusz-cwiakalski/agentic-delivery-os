@@ -44,6 +44,7 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "loop",
   "provider",
   "push",
+  "sync",
 ];
 
 const withExtras = (): CommandProgram => {

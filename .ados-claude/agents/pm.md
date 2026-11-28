@@ -300,7 +300,7 @@ Phase definitions (see `doc/guides/change-lifecycle.md` for details):
 8. **review_fix** — Run `@reviewer`; if FAIL, fix via `@coder` and repeat until PASS
 9. **quality_gates** — Run builds/tests via `@runner`; fix via `@fixer` if needed
 10. **dod_check** — Verify all phases complete, all AC satisfied, all plan tasks done; reopen phases if gaps found
-11. **pr_creation** — Create PR/MR via `@pr-manager`, record the PR/MR URL as a pm-notes `notes:` entry, assign ticket to human, run `phase complete <workItemRef> pr_creation`, run `push <workItemRef>`, name the PR/MR URL and the push outcome in the final message, STOP
+11. **pr_creation** — Run `sync <workItemRef>` first; when its answer carries `consumed: true` (never its `iteration` member) and no pull request exists yet, re-run the commit-range gate (`./scripts/lint-commit-range.sh --base <base>`), run `push <workItemRef>` for the synced head, and run one CI read `verify gates <workItemRef> --head <sha>` within `lane.ci-wait`, all before the pull request (an answer carrying `consumed: false` with outcome `up-to-date` runs none of the three); then create PR/MR via `@pr-manager`, record the PR/MR URL as a pm-notes `notes:` entry, assign ticket to human, run `phase complete <workItemRef> pr_creation`, run `push <workItemRef>`, run `sync <workItemRef> --check`, name the PR/MR URL, the push outcome, the sync outcome, and the CI decision label in the final message, STOP
 </step>
 
 <step id="4">Ensure branch and delegate artifact generation (phases 2-4)
@@ -413,16 +413,27 @@ When the delegation request or command invocation contains the bare-string `"no 
 
 <step id="10">PR/MR creation (phase 11)
 
+- **Sync first.** Run `sync <workItemRef>` before anything else in this phase: one fetch of the base branch, one behind test, and one merge of the fetched base into the change branch only when the lane is behind and its one merge iteration is unspent. The command runs no gate, pushes nothing, and reads no CI; those are the next acts.
+- **The evidence sequence — one rule, keyed on `consumed`.** Whenever the `sync <workItemRef>` answer just received carries `consumed: true` (a record in the lane's `dispatch.lane-sync` family carries `iteration`, because this invocation completed a merge or an earlier one did) and no pull request exists yet, run the three acts in this order before the pull request:
+  1. **Post-sync commit-range gate.** Re-run the delivered gate exactly as the Quality gates step (phase 9) invokes it: `./scripts/lint-commit-range.sh --base <base>`. `PASS` or `SKIP` continues; a `FAIL` or an unresolved `ERROR` stops the tail with the gate's own verdict named.
+  2. **Synced-head push.** Run `push <workItemRef>` on the current head through the delivered push seam; it is idempotent on an already-pushed head, and a refusal stops the tail naming its cause.
+  3. **CI-only head read.** Run one `verify gates <workItemRef> --head <sha>` on the pushed head, within `lane.ci-wait`, and derive exactly one decision label from its answer: `pass` → green; `fail` with `ci-failed` → red; `ci-pending` at the bound → pending; `unknown`, or a read left unconfirmed at the bound → unknown. Green continues; red, pending, or unknown stops the tail naming the label as observed.
+- **The rule's key.** Key the sequence on the answer member `consumed` and NEVER on the `iteration` member: `iteration` is present only when this invocation completed a merge, while `consumed` is present on every answer, so a re-entry answers `up-to-date` without `iteration` and still carries `consumed: true`.
+- **The no-work arm.** An answer carrying `consumed: false` with outcome `up-to-date` (the lane never synced) runs none of the three acts: go straight to the pull request with no gate re-run, no synced-head push, and no CI read. `consumed` gates the three acts, never the pull request itself: the pull request is reached on both paths.
+- **Refusals stop the tail with no pull request.** Only an `up-to-date` or `synced` answer continues the tail. A `failed` sync, a spent-lane refusal when a merge would be needed (`sync-budget-exhausted`), a conflicted sync, an unmet merge precondition (`merge.transaction-aborted`), a gate `FAIL` or unresolved `ERROR`, a refused synced-head push, and a red, pending, or unknown CI each stop the tail with the refusal named and create no pull request. Never claim mergeability for a refusal.
+- **Re-entry.** After any downstream stop (a gate `FAIL` or unresolved `ERROR`, a refused synced-head push, or a red, pending, or unknown CI), correct the work and re-run from `sync <workItemRef>`. A spent lane still fetches and answers `up-to-date` with `consumed: true` when its branch contains the fetched base, so the sequence runs again in full over the corrected range and the pull request is reached.
 - Create/update the PR/MR via `@pr-manager`
 - **Record the PR/MR URL** as a pm-notes `notes:` entry (`text` containing the URL, `type: info`, `date`), using `commit` if the note is landed separately
 - Assign ticket to human reviewer in tracker
 - Run `phase complete <workItemRef> pr_creation` (with `--no-commit` when the request carries `"no commit"`)
 - Run `push <workItemRef>` — one fast-forward push of the change branch through the delivered push seam, then one durable record; the act authors and amends nothing, and the head it pushes is the lane's own last evidence commit (the phase completion commit)
+- Run `sync <workItemRef> --check` — the post-final behind re-check against the fetched base head (no fetch, no merge, no record), skipped when the tail recorded no base head; when the branch is behind again, name it and never claim the pull request is mergeable
 - In the final message, name the PR/MR URL and the push outcome:
   - On acceptance, the branch head is pushed; name the head when the answer names it
   - On a refusal, name the cause and never state or imply the branch is on the remote
   - When the record did not land, report what landed and the missing record together: on acceptance, the push landed and its record did not; on a refusal, the act was refused with its cause and its record did not land
   - Do not retry, force, author a commit to make the push succeed, or reopen a phase: the remedy is the engine's reconciliation, an operator, or the next dispatch
+- The final message also names the sync outcome (including `up-to-date`) and the CI decision label; when the CI bound (`lane.ci-wait`) was reached, it names the bound and the remedy: raise `lane.ci-wait` and re-run the tail; the lane is not re-synced
 - The `"no commit"` directive suppresses commits, not the push: under it the phase-completion commit is skipped and the `push` step still runs, still records, and is still named by the final message
 - A pre-act resolution refusal (declaration/convention disagreement, no match, more than one match, or an unsafe name) appends no durable record, so the final message names it as a refused push (the observed state), never as a pushed branch
 - STOP for user approval and manual merge

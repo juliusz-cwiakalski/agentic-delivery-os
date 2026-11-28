@@ -38,6 +38,12 @@ const environment = (): NodeJS.ProcessEnv => ({
 export const createCommitlintRepo = (input: {
   readonly label: string;
   readonly checkoutRoot?: string;
+  /** Write a non-conventional commit in the range (the FAIL cell). */
+  readonly nonConventional?: boolean;
+  /** Seed no commitlint configuration (the config-less SKIP cell). */
+  readonly noConfig?: boolean;
+  /** Seed no `node_modules` link (the missing-binary ERROR cell). */
+  readonly noBinary?: boolean;
 }): CommitlintRepo => {
   const checkoutRoot = input.checkoutRoot ?? process.cwd();
   const root = mkdtempSync(join(tmpdir(), `gh412-lint-${input.label}-`));
@@ -49,15 +55,25 @@ export const createCommitlintRepo = (input: {
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
   run(["init", "--quiet", "--initial-branch=main"]);
-  cpSync(join(checkoutRoot, "commitlint.config.js"), join(root, "commitlint.config.js"));
-  symlinkSync(join(checkoutRoot, "node_modules"), join(root, "node_modules"));
+  if (input.noConfig !== true) {
+    cpSync(join(checkoutRoot, "commitlint.config.js"), join(root, "commitlint.config.js"));
+  }
+  if (input.noBinary !== true) {
+    symlinkSync(join(checkoutRoot, "node_modules"), join(root, "node_modules"));
+  }
   writeFileSync(join(root, "base.txt"), "base\n");
-  run(["add", "base.txt", "commitlint.config.js"]);
+  run(["add", "base.txt"]);
+  if (input.noConfig !== true) run(["add", "commitlint.config.js"]);
   run(["commit", "--quiet", "-m", "chore: seed the fixture"]);
   const base = run(["rev-parse", "HEAD"]);
   writeFileSync(join(root, "change.txt"), "change\n");
   run(["add", "change.txt"]);
-  run(["commit", "--quiet", "-m", "feat(GH-412): a conventional change"]);
+  run([
+    "commit",
+    "--quiet",
+    "-m",
+    input.nonConventional === true ? "bad message" : "feat(GH-412): a conventional change",
+  ]);
   const head = run(["rev-parse", "HEAD"]);
   return {
     root,

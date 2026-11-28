@@ -1350,6 +1350,14 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> push GH-242"],
   ),
+  // GH-412: the lane's sync before the pull request is the thirtieth and last.
+  m4PageEntry("sync")(
+    ["sync"],
+    "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",
+    ["<binary> sync <ref> [--check]"],
+    [["--check", "Report the newest sync record plus behind and consumed; fetch, merge, and record nothing"]],
+    ["<binary> sync GH-242", "<binary> sync GH-242 --check"],
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];

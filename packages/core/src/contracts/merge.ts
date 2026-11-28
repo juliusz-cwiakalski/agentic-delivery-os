@@ -531,3 +531,12 @@ export type MergeResolutionFacts = {
   readonly matchedIdentities?: readonly string[];
   readonly headSha: string;
 };
+
+/**
+ * The merge-port outcome tokens the GH-412 sync use case compares against,
+ * declared in the merge home so no dispatch-named module carries a delivery
+ * result token literal (TC-TOKEN-001). Not a `MERGE_GIT_OPERATIONS` member: it
+ * is the sync use case's reading of the seam's result, not an operation.
+ */
+export const DISPATCH_LANE_MERGE_OUTCOMES = ["merged", "failed"] as const;
+export type DispatchLaneMergeOutcome = (typeof DISPATCH_LANE_MERGE_OUTCOMES)[number];

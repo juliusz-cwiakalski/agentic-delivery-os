@@ -596,6 +596,7 @@ import {
   type ProviderCommandRuntime,
 } from "./commands/provider.js";
 import { createPushCommandDefinition, type PushCommandRuntime } from "./commands/push.js";
+import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import {
   createQueueCommandDefinition,
   createQueueReadyCommandDefinition,
@@ -4594,6 +4595,8 @@ export type ConfigProgramOptions = {
   readonly phase?: PhaseCommandRuntime;
   readonly commit?: CommitRuntimeOptions;
   readonly push?: PushCommandRuntime;
+  /** GH-412: the lane's sync before the pull request. */
+  readonly sync?: SyncCommandRuntime;
   readonly provider?: ProviderComposition;
   readonly verify?: VerifyCommandRuntime;
   readonly dispatch?: DispatchCommandRuntime;
@@ -5485,6 +5488,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.push !== undefined) {
     commands.push = createPushCommandDefinition(options.push);
+  }
+  if (options.sync !== undefined) {
+    commands.sync = createSyncCommandDefinition(options.sync);
   }
   if (options.provider !== undefined) {
     const provider = options.provider;

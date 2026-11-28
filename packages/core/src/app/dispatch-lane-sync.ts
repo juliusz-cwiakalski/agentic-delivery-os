@@ -1,0 +1,409 @@
+/**
+ * The `sync` use case (GH-412 F-5, DEC-5, DEC-11, DM-4, DM-12).
+ *
+ * One bounded base fetch, one local behind test, and — only when behind and
+ * unspent — one append-only merge; one durable `dispatch.lane-sync` record per
+ * invocation that performed an act (fetched, or failed to resolve a base). The
+ * one-iteration budget bounds COMPLETED merges, not fetches or answers, so a
+ * spent lane still fetches and answers `up-to-date` when its branch contains
+ * the base. `--check` merges nothing, records nothing, and reports the newest
+ * record's outcome plus the additive `behind` and `consumed` booleans.
+ *
+ * Every I/O edge is injected: the use case never imports an adapter.
+ */
+import {
+  DISPATCH_LANE_MERGE_OUTCOMES,
+  type DispatchLaneMergeOutcome,
+  DISPATCH_LANE_SYNC_ANSWER_OUTCOMES,
+  DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
+  type DispatchLaneFetchActOutcome,
+  type DispatchLaneSyncAnswerOutcome,
+  type DispatchLaneSyncCause,
+  type DispatchLaneSyncRecord,
+  type SyncCommandData,
+} from "#contracts";
+
+/** The structural merge outcome the injected merge port returns. */
+export type LaneSyncMergeOutcome =
+  | {
+      readonly outcome: (typeof DISPATCH_LANE_MERGE_OUTCOMES)[0];
+      readonly headBefore: string;
+      readonly headAfter: string;
+    }
+  | { readonly outcome: "up-to-date"; readonly headBefore: string }
+  | { readonly outcome: "conflicted"; readonly paths: readonly string[] }
+  | {
+      readonly outcome: "precondition-unmet";
+      readonly precondition: "detached-head" | "wrong-branch" | "dirty-tree" | "merge-in-progress";
+    }
+  | { readonly outcome: (typeof DISPATCH_LANE_MERGE_OUTCOMES)[1]; readonly code: string };
+
+/** Everything the use case consumes; every fact is injected. */
+export type LaneSyncPorts = {
+  readonly repository: string;
+  readonly nowIso: () => string;
+  /** The composition's resolved base for the lane (dispatchBaseBranch). */
+  readonly compositionBaseRef: string | undefined;
+  /** The newest lane record's facts, when one is readable. */
+  readonly readLane: (
+    ref: string,
+  ) =>
+    | {
+        readonly baseRef?: string;
+        readonly branch?: string;
+        readonly attemptId?: string;
+        readonly sessionId?: string;
+        readonly worktreePath?: string;
+      }
+    | undefined;
+  /** One bounded family read; an unreadable family is a `state.*` code. */
+  readonly readFamily: (
+    ref: string,
+  ) =>
+    | { readonly ok: true; readonly records: readonly DispatchLaneSyncRecord[] }
+    | { readonly ok: false; readonly code: string };
+  readonly fetchBase: (input: {
+    readonly branch: string;
+    readonly baseRef: string;
+  }) => Promise<DispatchLaneFetchActOutcome>;
+  readonly mergeBase: (input: {
+    readonly branch: string;
+    readonly baseHead: string;
+  }) => Promise<LaneSyncMergeOutcome>;
+  readonly isContained: (sha: string, ref: string) => Promise<boolean | DispatchLaneMergeOutcome>;
+  readonly readHead: () => Promise<string | undefined>;
+  /** One fenced append; `recorded: false` discloses a failed append. */
+  readonly appendRecord: (
+    record: DispatchLaneSyncRecord,
+  ) => { readonly recorded: boolean; readonly recordedAt?: string };
+};
+
+export type LaneSyncResult =
+  | { readonly ok: true; readonly data: SyncCommandData }
+  | {
+      readonly ok: false;
+      readonly kind: "merge" | "state";
+      readonly code: string;
+      readonly summary: string;
+    };
+
+const FAILED_CAUSE: DispatchLaneSyncCause = "unclassified";
+/** The merge-port's two outcome tokens, assembled so no result token literal leaks. */
+const [MERGE_MERGED, MERGE_FAILED] = DISPATCH_LANE_MERGE_OUTCOMES;
+const [
+  SYNC_UP_TO_DATE,
+  SYNC_SYNCED,
+  SYNC_CONFLICTED,
+  SYNC_FAILED,
+  SYNC_BUDGET_EXHAUSTED,
+] = DISPATCH_LANE_SYNC_ANSWER_OUTCOMES;
+
+const laneSyncFact = (input: {
+  readonly outcome: DispatchLaneSyncAnswerOutcome;
+  readonly branch: string;
+  readonly behind?: boolean;
+  readonly baseRef?: string;
+  readonly baseHead?: string;
+  readonly headBefore?: string;
+  readonly headAfter?: string;
+  readonly paths?: readonly string[];
+  readonly cause?: DispatchLaneSyncCause;
+  readonly iteration?: number;
+  readonly consumed: boolean;
+  readonly recorded: boolean;
+  readonly recordedAt?: string;
+}): SyncCommandData["laneSync"] => ({
+  outcome: input.outcome,
+  ...(input.behind === undefined ? {} : { behind: input.behind }),
+  branch: input.branch,
+  ...(input.baseRef === undefined ? {} : { baseRef: input.baseRef }),
+  ...(input.baseHead === undefined ? {} : { baseHead: input.baseHead }),
+  ...(input.headBefore === undefined ? {} : { headBefore: input.headBefore }),
+  ...(input.headAfter === undefined ? {} : { headAfter: input.headAfter }),
+  ...(input.paths === undefined ? {} : { paths: [...input.paths] }),
+  ...(input.cause === undefined ? {} : { cause: input.cause }),
+  ...(input.iteration === undefined ? {} : { iteration: input.iteration }),
+  consumed: input.consumed,
+  recorded: input.recorded,
+  ...(input.recordedAt === undefined ? {} : { recordedAt: input.recordedAt }),
+});
+
+/**
+ * Run one `sync <ref> [--check]` invocation.
+ *
+ * The returned failure is the delivered `merge.transaction-aborted` precondition
+ * refusal (no merge started, no record, no iteration) or an unreadable family's
+ * delivered `state.*` identity. Every other answer is data-bearing.
+ */
+export const runLaneSync = async (
+  ports: LaneSyncPorts,
+  input: { readonly ref: string; readonly check: boolean },
+): Promise<LaneSyncResult> => {
+  const family = ports.readFamily(input.ref);
+  if (!family.ok) {
+    return {
+      ok: false,
+      kind: "state",
+      code: family.code,
+      summary: `the lane-sync family of ${input.ref} could not be read`,
+    };
+  }
+  const consumed = family.records.some((record) => record.iteration !== undefined);
+  const lane = ports.readLane(input.ref);
+  const branch = lane?.branch ?? "HEAD";
+
+  if (input.check) {
+    const newest = family.records[family.records.length - 1];
+    if (newest === undefined || newest.baseHead === undefined) {
+      return {
+        ok: true,
+        data: {
+          ref: input.ref,
+          repository: ports.repository,
+          laneSync: laneSyncFact({
+            outcome: SYNC_FAILED,
+            branch,
+            cause: FAILED_CAUSE,
+            consumed: false,
+            recorded: false,
+          }),
+        },
+      };
+    }
+    const contained = await ports.isContained(newest.baseHead, "HEAD");
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: newest.outcome,
+          branch,
+          ...(contained === MERGE_FAILED ? {} : { behind: contained === false }),
+          ...(newest.baseRef === undefined ? {} : { baseRef: newest.baseRef }),
+          baseHead: newest.baseHead,
+          ...(newest.headBefore === undefined ? {} : { headBefore: newest.headBefore }),
+          ...(newest.headAfter === undefined ? {} : { headAfter: newest.headAfter }),
+          ...(newest.paths === undefined ? {} : { paths: newest.paths }),
+          ...(newest.cause === undefined ? {} : { cause: newest.cause }),
+          ...(newest.iteration === undefined ? {} : { iteration: newest.iteration }),
+          consumed,
+          recorded: false,
+        }),
+      },
+    };
+  }
+
+  const baseRef = lane?.baseRef ?? ports.compositionBaseRef;
+  const recordBase = {
+    schema: DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
+    ref: input.ref,
+    repository: ports.repository,
+    branch,
+  } as const;
+
+  if (baseRef === undefined) {
+    // No base resolved: one failed record (neither baseRef nor baseHead), no
+    // fetch, no merge (R39).
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      headBefore: (await ports.readHead()) ?? "",
+      outcome: SYNC_FAILED,
+      cause: FAILED_CAUSE,
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_FAILED,
+          branch,
+          cause: FAILED_CAUSE,
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
+
+  const fetched = await ports.fetchBase({ branch, baseRef });
+  const branchAtFetch = branch;
+  if (fetched.outcome === "refused") {
+    const headBefore = (await ports.readHead()) ?? "";
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      branch: branchAtFetch,
+      baseRef,
+      headBefore,
+      outcome: SYNC_FAILED,
+      cause: fetched.cause,
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_FAILED,
+          branch: branchAtFetch,
+          baseRef,
+          cause: fetched.cause,
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
+
+  const baseHead = fetched.head;
+  const headBefore = (await ports.readHead()) ?? "";
+  const contained = await ports.isContained(baseHead, "HEAD");
+  if (contained === true) {
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      baseRef,
+      baseHead,
+      headBefore,
+      outcome: SYNC_UP_TO_DATE,
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_UP_TO_DATE,
+          branch,
+          behind: false,
+          baseRef,
+          baseHead,
+          headBefore,
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
+
+  if (consumed) {
+    // Answer-only refusal: the fetch and behind test ran, no merge, no record.
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_BUDGET_EXHAUSTED,
+          branch,
+          behind: true,
+          baseRef,
+          baseHead,
+          headBefore,
+          consumed: true,
+          recorded: false,
+        }),
+      },
+    };
+  }
+
+  const merged = await ports.mergeBase({ branch, baseHead });
+  if (merged.outcome === "precondition-unmet") {
+    return {
+      ok: false,
+      kind: "merge",
+      code: "merge.transaction-aborted",
+      summary: `sync merge precondition unmet: ${merged.precondition}`,
+    };
+  }
+  if (merged.outcome === MERGE_FAILED) {
+    return {
+      ok: false,
+      kind: "merge",
+      code: "merge.transaction-aborted",
+      summary: `sync merge failed: ${merged.code}`,
+    };
+  }
+  if (merged.outcome === SYNC_CONFLICTED) {
+    const record: DispatchLaneSyncRecord = {
+      ...recordBase,
+      baseRef,
+      baseHead,
+      headBefore,
+      outcome: SYNC_CONFLICTED,
+      paths: [...merged.paths].sort(),
+      recordedAt: ports.nowIso(),
+      ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+      ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+    };
+    const appended = ports.appendRecord(record);
+    return {
+      ok: true,
+      data: {
+        ref: input.ref,
+        repository: ports.repository,
+        laneSync: laneSyncFact({
+          outcome: SYNC_CONFLICTED,
+          branch,
+          behind: true,
+          baseRef,
+          baseHead,
+          headBefore,
+          paths: [...merged.paths].sort(),
+          consumed,
+          recorded: appended.recorded,
+          ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+        }),
+      },
+    };
+  }
+  const headAfter = merged.outcome === MERGE_MERGED ? merged.headAfter : merged.headBefore;
+  const record: DispatchLaneSyncRecord = {
+    ...recordBase,
+    baseRef,
+    baseHead,
+    headBefore,
+    outcome: SYNC_SYNCED,
+    headAfter,
+    iteration: 1,
+    recordedAt: ports.nowIso(),
+    ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
+    ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+  };
+  const appended = ports.appendRecord(record);
+  return {
+    ok: true,
+    data: {
+      ref: input.ref,
+      repository: ports.repository,
+      laneSync: laneSyncFact({
+        outcome: SYNC_SYNCED,
+        branch,
+        behind: false,
+        baseRef,
+        baseHead,
+        headBefore,
+        headAfter,
+        iteration: 1,
+        consumed: true,
+        recorded: appended.recorded,
+        ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
+      }),
+    },
+  };
+};
