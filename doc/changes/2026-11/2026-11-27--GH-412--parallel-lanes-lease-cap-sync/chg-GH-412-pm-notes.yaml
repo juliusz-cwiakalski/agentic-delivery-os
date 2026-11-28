@@ -901,3 +901,28 @@ notes:
       git diff --check. I-23 untouched."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 7 complete at commit
+      dba7f17e60e9be358a7d2b03e0709bb2e538b87e (per-lane closeout and
+      per-lane queue removal). tests/behaviour/closeout-per-lane.test.ts builds
+      two real linked worktrees and proves closeout of one lane removes only
+      that lane's worktree and branch at its own head while the sibling's
+      worktree, branch head, and lease are untouched; the refusal arms (an
+      unmerged lane, a missing merge, a dirty tree, a foreign path, the main
+      checkout) each keep the worktree and are named. The existing
+      closeout-queue-removal suite gains the cap-2 per-lane arm: A's entry is
+      removed while B's live lease is neither a blocker nor released, B's lease
+      identity and heartbeat are byte-unchanged, and the cap-1 removal is
+      compared with the captured branch-point baseline
+      (tests/fixtures/closeout/cap-1-removal-baseline.json).
+      tests/checks/closeout-mutants.test.ts gains the five ordering mutants
+      (removal before merge confirmation, removal before the sweep, the
+      predicate on pre-sweep state, the other worktree, the main checkout), each
+      refused by its own named guard. Tests run, all green: pnpm typecheck; the
+      two closeout suites, closeout-worktree-refusal/idempotency/worktree,
+      closeout-composition-facts, queue-remove-lease, the closeout and merge
+      golden hosts, the closeout contract/port-neutrality/contracts-git
+      pins, worktree-seam-house-style, merge-production-composition,
+      pnpm check:no-shell, git diff --check. No existing closeout contract or
+      port file was edited."
+    type: info
+    date: "2026-11-28"
