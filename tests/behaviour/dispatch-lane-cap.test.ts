@@ -12,6 +12,9 @@ import {
   readActiveLeases,
 } from "../../packages/core/src/app/index";
 import { makeAuditStore } from "../fixtures/state/harness";
+import { claimDispatchLease } from "../../packages/core/src/app/index";
+import { resolveLaneSettings } from "../../packages/core/src/index";
+import { appendDispatchLaneSync } from "../../packages/core/src/app/dispatch-ledger";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
@@ -206,6 +209,116 @@ describe("TC-LANECAP-003 cross-worktree single flight over the shared state root
       }
     } finally {
       git.dispose();
+    }
+  });
+});
+
+/* GH-412 R49 — composed admission arms. */
+const COMPOSED_REPO = "github.com/acme/widgets";
+const NOW = Date.parse("2026-11-28T10:00:00Z");
+
+const laneValues = (overrides: Record<string, unknown> = {}) => {
+  const resolved = resolveLaneSettings({
+    lane: { "liveness-interval": 30000, "restart-budget": 3, ...overrides },
+  } as never);
+  if (!resolved.ok) throw new Error(JSON.stringify(resolved.error));
+  return resolved.value;
+};
+
+const seedComposed = (store: Parameters<typeof declareQueueEntry>[0], ref: string): void => {
+  const declared = declareQueueEntry(store, {
+    ref,
+    repository: COMPOSED_REPO,
+    repositoryRoot: "/work/widgets",
+    priority: 1,
+    recordedAt: "2026-11-28T10:00:00.000Z",
+    fenceToken: `seed-${ref}`,
+  });
+  if (!declared.ok) throw new Error(JSON.stringify(declared));
+};
+
+const claimComposed = (store: Parameters<typeof claimDispatchLease>[0], ref: string, lane: ReturnType<typeof laneValues>, offset = 0) =>
+  claimDispatchLease(store, {
+    ref,
+    nowIso: () => new Date(NOW + offset).toISOString(),
+    nowMs: () => NOW + offset,
+    fenceToken: `claim-${ref}`,
+    lane: {
+      maxConcurrentLanes: lane.maxConcurrentLanes,
+      minPaidBalancePerLane: lane.minPaidBalancePerLane,
+      ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+    },
+  });
+
+describe("R49 composed cap, budget, sync, and guard", () => {
+  test("cap 2 admits two lanes and the third is refused", async () => {
+    const fixture = makeAuditStore("r49-cap");
+    for (const ref of ["GH-100", "GH-101", "GH-102"]) seedComposed(fixture.store, ref);
+    const lane = laneValues({ "max-concurrent-lanes": 2 });
+    expect((await claimComposed(fixture.store, "GH-100", lane)).ok).toBe(true);
+    expect((await claimComposed(fixture.store, "GH-101", lane, 1)).ok).toBe(true);
+    const third = await claimComposed(fixture.store, "GH-102", lane, 2);
+    expect(third.ok).toBe(false);
+    if (!third.ok) expect(third.code).toBe("queue.lease-conflict");
+  });
+
+  test("the configured budget refuses at the composed claim", async () => {
+    const fixture = makeAuditStore("r49-budget");
+    seedComposed(fixture.store, "GH-100");
+    const lane = laneValues({ "min-paid-balance-per-lane": 5 });
+    const refused = await claimComposed(fixture.store, "GH-100", lane);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("queue.budget-unmet");
+  });
+
+  test("the declared budget admits at the configured total", async () => {
+    const fixture = makeAuditStore("r49-budget-ok");
+    seedComposed(fixture.store, "GH-100");
+    const lane = laneValues({
+      "min-paid-balance-per-lane": 5,
+      "paid-balance": 5,
+    });
+    expect((await claimComposed(fixture.store, "GH-100", lane)).ok).toBe(true);
+  });
+
+  test("a consumed sync iteration refuses the next composed claim", async () => {
+    const fixture = makeAuditStore("r49-sync");
+    seedComposed(fixture.store, "GH-100");
+    seedComposed(fixture.store, "GH-101");
+    const lane = laneValues({ "max-concurrent-lanes": 2 });
+    expect((await claimComposed(fixture.store, "GH-100", lane)).ok).toBe(true);
+    const appended = appendDispatchLaneSync(fixture.store, "r49-sync", {
+      schema: "delivery.dispatch.lane-sync.v1",
+      ref: "GH-100",
+      repository: COMPOSED_REPO,
+      branch: "feat/GH-100/x",
+      baseRef: "main-tools",
+      baseHead: "1111111111111111111111111111111111111111",
+      headBefore: "2222222222222222222222222222222222222222",
+      outcome: "synced",
+      headAfter: "3333333333333333333333333333333333333333",
+      iteration: 1,
+      recordedAt: "2026-11-28T10:00:00.000Z",
+    });
+    expect(appended.ok).toBe(true);
+    const refused = await claimComposed(fixture.store, "GH-101", lane, 1);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("queue.sync-budget-exhausted");
+  });
+
+  test("the worktree guard refuses cap 2 with worktrees disabled", () => {
+    const resolved = resolveLaneSettings({
+      lane: {
+        "liveness-interval": 30000,
+        "restart-budget": 3,
+        "max-concurrent-lanes": 2,
+        "disable-worktrees": true,
+      },
+    } as never);
+    expect(resolved.ok).toBe(false);
+    if (!resolved.ok) {
+      expect(resolved.error.code).toBe("config.value.invalid");
+      expect(resolved.error.key).toBe("lane.max-concurrent-lanes");
     }
   });
 });

@@ -1241,3 +1241,9 @@ notes:
       dedicated arms; pnpm check:no-shell; git diff --check."
     type: info
     date: "2026-11-28"
+  - text: "Correction to round 2: the composed admission arms live in the
+      declared tests/behaviour/dispatch-lane-cap.test.ts (the new file named in
+      the previous note was outside the plan scope and is removed), so the
+      commit primitive stages them. Tests: dispatch-lane-cap 12 pass, 0 fail."
+    type: info
+    date: "2026-11-28"
