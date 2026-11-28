@@ -1283,3 +1283,13 @@ notes:
       -> 101 pass, 0 fail; pnpm typecheck; git diff --check clean."
     type: info
     date: "2026-11-28"
+  - text: "Final TDR-0080 correction: the body's Decision Rights sentence named
+      `@decision-advisor` as driver and author, contradicting the aligned
+      governance block and Provenance section. It now states that the GH-412
+      delivery session drafted the record from the spec DEC-1..DEC-14 and the
+      TDR-0079 structure, the PM adopted it as Proposed, and
+      `@decision-advisor` was consulted with its alternate not adopted. No other
+      change. Test: bun test tests/checks/decision-record.test.ts -> 12 pass,
+      0 fail."
+    type: info
+    date: "2026-11-28"

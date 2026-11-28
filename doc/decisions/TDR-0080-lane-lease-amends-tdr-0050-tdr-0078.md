@@ -91,7 +91,7 @@ Parallel delivery without giving up per-work-item single flight; an honest `pr-o
 
 ## Decision Rights (DACI)
 
-Driver and author: `@decision-advisor`. Contributors: the artifact authors and the readiness gate. Decider: the human owner at pull-request review. Consulted: the reviewer. Informed: operators raising the cap and future per-lane spend authors.
+Driver and author: the GH-412 delivery session, which drafted the record from the specification's DEC-1..DEC-14 and the TDR-0079 structure, adopted as `Proposed` by the PM. `@decision-advisor` was consulted; its alternate draft was not adopted. Contributors: the artifact authors and the readiness gate. Decider: the human owner at pull-request review. Consulted: the reviewer. Informed: operators raising the cap and future per-lane spend authors.
 
 ## Evidence, Assumptions & Unknowns
 

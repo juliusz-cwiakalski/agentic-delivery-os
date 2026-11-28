@@ -17,12 +17,16 @@
 # readings, M2 orphan fixtures, M3 self-referential parity rows, M4 no
 # composed admission tests) and fourteen minors. The PM settled them as R42
 # to R50; the remediation ran under them in two recorded rounds, and this
-# revision declares what they changed. This revision
-# moves scope entries and comments only: no phase id, phase order, phase
-# kind, title, summary, AC or TC ownership, escalation trigger, tier,
-# default lease, weight class, or schema field moves, and every v1.4 scope
-# entry stays. The phase count and order are unchanged (nine phases, ids 1
-# to 9).
+# revision declares what they changed. R51 to R53 then ruled on this
+# revision's own findings: R51 on the equals form (I-26), R52 on the two
+# recorded deviations (I-27), R53 on the two trigger literals (I-24), on
+# TDR-0080's governance block, and on the multi-repository hint; each is
+# carried in place. This revision moves scope entries, comments, and TWO
+# trigger literals (R53): no phase id, phase order, phase kind, title,
+# summary, AC or TC ownership, tier, default lease, weight class, or schema
+# field moves; no trigger is added, removed, or reordered; and every v1.4
+# scope entry stays. The phase count and order are unchanged (nine phases,
+# ids 1 to 9).
 #
 # Changelog against v1.4 (the ruling in brackets):
 #   - the four files the review found changed on the branch and declared by
@@ -39,23 +43,26 @@
 #     iteration 1 audited (the change folder aside), against every phase's
 #     files and folders finds these four and no other.
 #   - the remediation's first commit reached five files no phase declared
-#     (f99eacfde), and each is declared by the phase that owns it
-#     [R42, R47]: phase 5 gains packages/cli/src/index.ts (the parser's
-#     equals form; finding I-26), and phase 6 gains the four delivered
-#     suites that call readOperatorStatus and take one mechanical `await`
-#     each, because the composed read is now async:
+#     (f99eacfde). Phase 6 gains the four delivered suites that call
+#     readOperatorStatus and take one mechanical `await` each, because the
+#     composed read is now async [R47]:
 #     tests/behaviour/dispatch-operator-latency.test.ts,
 #     tests/behaviour/dispatch-peak-byte-identical.test.ts,
 #     tests/behaviour/dispatch-status-lane-push.test.ts, and
-#     tests/behaviour/dispatch-status-park.test.ts. The audit run again
-#     over the 214 paths changed on the branch at 57b7bcd4b, the
-#     remediation's last commit (the change folder aside), finds none
-#     undeclared under this revision. A new suite the remediation first
-#     wrote for the composed arms sat outside every scope and was
-#     withdrawn for the declared tests/behaviour/dispatch-lane-cap.test.ts
-#     (the pm-notes record it): the rule working, in that a declared file
-#     left untouched is an observation in `plan diff`, never a failure,
-#     and an undeclared file is stopped before its commit.
+#     tests/behaviour/dispatch-status-park.test.ts. The fifth,
+#     packages/cli/src/index.ts, carried the parser's equals-form widening
+#     for one commit: R51 refuses it, the widening is reverted (9940953db),
+#     and the file is byte-identical to the base again; its entry in phase
+#     5's `scope.files` stays as the record of that and is no licence to
+#     edit the shared parser (finding I-26, settled). The audit run again
+#     over the 213 paths changed on the branch at 9940953db (the change
+#     folder aside) finds none undeclared under this revision. A new suite
+#     the remediation first wrote for the composed arms sat outside every
+#     scope and was withdrawn for the declared
+#     tests/behaviour/dispatch-lane-cap.test.ts (the pm-notes record it):
+#     the rule working, in that a declared file left untouched is an
+#     observation in `plan diff`, never a failure, and an undeclared file
+#     is stopped before its commit.
 #   - phase 5, the flag reads [R42, R43; review B1 and B2]: `--head` is a
 #     value-taking flag the parser stores as `--head`, so the handler reads
 #     `flags["--head"]`, and the head mode gets its own human renderer;
@@ -118,21 +125,23 @@
 #     phase 5's declared count-and-tail movement, where a red pin is
 #     corrected by moving the count and never by weakening a cell (test
 #     plan v1.6's TC-PROMPTSURF-002 note adds no case).
-#   - one v1.1 clause leaves phase 5's grammar bullet: the refused
-#     "repeated value" of `--head`, which no spec section or test plan step
-#     requires and which the delivered parser does not detect (it keeps the
-#     last value); finding I-25.
-#   - no escalation trigger moves. Two of their literals now read under the
-#     ruling they cite and are left as written by instruction: the record
-#     bound (1024 under R44) and the cap-1 readiness equality (one declared
-#     stale-lease cell under R50). Finding I-24 routes the two literals to
-#     the PM.
-#   - findings I-24 (the two trigger literals; route: PM), I-25 (two spec
-#     v1.7 wording gaps and one plan-only clause; route: PM), I-26 (the
-#     parser change the equals-form arm needs; decision needed), and I-27
-#     (the deviations the remediation rounds recorded; route: PM) are
-#     recorded in the findings block. No deviation is adopted as plan truth
-#     until the PM rules.
+#   - two escalation-trigger literals move [R53] and no trigger is added,
+#     removed, or reordered: the record-size trigger reads 1024 UTF-8 bytes
+#     (the bound R44 set), and the cap-1 trigger names the stale-lease
+#     readiness cell as its one declared exception (the cell R50 declares).
+#     Finding I-24 is settled by the move.
+#   - phase 5's record comment carries R52's exit: a `synced` outcome whose
+#     append fails is the delivered `state.write.failed` identity at the
+#     delivered state-failure exit, 2, never a forced exit 1; and a bare
+#     `--head` is the delivered `fallback.invocation` refusal, with no new
+#     identity. The same phase's grammar bullet reads a bare `--head` that
+#     way [R52] and keeps its "repeated value" clause, which test plan v1.6
+#     (TC-SYNCTAIL-013 step 5) requires while the delivered parser keeps
+#     the last value of a repeated flag (finding I-25).
+#   - findings I-24 (settled by R53), I-25 (two spec v1.7 wording gaps and
+#     the parser's reading of a repeated flag; route: PM), I-26 (settled by
+#     R51), and I-27 (settled by R52 and R53) are recorded in the findings
+#     block.
 #
 # Plan revision v1.4 (2026-11-28): the delivery escalation R41 of the
 # change's pm-notes (binding). Plan phase 1 was completed at commit
@@ -396,7 +405,7 @@
 #   residuals R-1, R-3, R-4 with R-2 closed by the worktree guard, boundary
 #   CB-1), this folder;
 #   chg-GH-412-pm-notes.yaml, whose decisions bind this plan (the intake
-#   decisions, the rulings R1..R50, and the notes that record the review
+#   decisions, the rulings R1..R53, and the notes that record the review
 #   iteration 1 verdict and each remediation round's recorded deviations);
 #   readiness-review/readiness-iter-3.md, the Definition of Ready iteration 3
 #   record the v1.3 revision answered; readiness-iter-2.md, the iteration 2
@@ -725,9 +734,11 @@
 #     board page's path in the help text, not its content).
 #   - packages/cli/src/index.ts, parseInvocation: a flag a command
 #     definition declares in `requiresValue` consumes the next token and is
-#     stored under its own name, and every other `--name` token is stored
-#     as `true`; until the remediation every `--name=value` token was the
-#     unknown-flag refusal for every command (finding I-26).
+#     stored under its own name (a repeated flag keeps its LAST value), and
+#     every other `--name` token is stored as `true`; every `--name=value`
+#     token is the unknown-flag refusal, `fallback.invocation`, for every
+#     command, and a parser's missing-value reason is that identity too
+#     (R51 and R52: the parser is not widened; finding I-26).
 #   - The four delivered suites that call readOperatorStatus synchronously
 #     (tests/behaviour/dispatch-operator-latency.test.ts,
 #     tests/behaviour/dispatch-peak-byte-identical.test.ts,
@@ -1016,8 +1027,8 @@
 # I-19 to the `gates` subcommand (R40); v1.4 raises I-22 (the R41 sweep,
 # declared) and I-23 (an orphan fixture, routed to the PM) and completes
 # I-1's queue-row family with three cells no Verify line ran; v1.5 raises
-# I-24 to I-27 (each routed to the PM) and carries R42 to R50 into the
-# phase comments.
+# I-24 to I-27 (routed to the PM: I-24, I-26, and I-27 are settled by R53,
+# R51, and R52 with R53) and carries R42 to R53 into the phase comments.
 #   I-1 (owned by phase 1; open) The three refusal rows move a wider pinned
 #      family than TC-ERRTABLE-001 names. The tree pins the table's total
 #      (173) and the dispatch kind's size (5) in eight suites and one strict
@@ -1291,19 +1302,15 @@
 #      :2638, :2782; tests/structure/dispatch-error-identity.test.ts:2,
 #      :126; tests/fixtures/dispatch/parity/cases.ts:4). They move no
 #      assertion and gate nothing.
-#   I-24 (route: PM; a decision on two literals) Two escalation triggers
-#      state a value the rulings moved, and this revision moves no trigger.
-#      The record-size trigger reads "the sync payload exceeds 512 UTF-8
-#      bytes"; R44 makes the bound 1024 (spec v1.7 DM-4, NFR-8), so the
-#      trigger reads as the record's declared bound. The cap-1 trigger
-#      reads a readiness outcome that "differs from the branch-point
-#      baseline" as a change defect; R50 declares ONE cap-1 readiness delta
-#      (spec v1.7 section 14, section 8.5, NFR-1, AC-F9-1: a stale lease is
-#      not live and does not fill a lane slot), so the trigger reads as
-#      every readiness outcome but that cell. Each trigger cites the DM,
-#      NFR, or AC that carries the ruling. The PM decides whether a later
-#      amendment moves the two literals; until then the phase comments
-#      (phase 2's, phase 5's) are the reading.
+#   I-24 (settled by R53) Two escalation triggers stated a value the
+#      rulings moved. The record-size trigger read "the sync payload
+#      exceeds 512 UTF-8 bytes" where R44 sets the bound at 1024 (spec
+#      v1.7 DM-4, NFR-8); it now reads 1024. The cap-1 trigger read every
+#      readiness delta as a change defect where R50 declares ONE (spec
+#      v1.7 section 14, section 8.5, NFR-1, AC-F9-1: a stale lease is not
+#      live and does not fill a lane slot); it now names the stale-lease
+#      readiness cell as its one declared exception. Both literals moved in
+#      this revision; no trigger was added, removed, or reordered.
 #   I-25 (route: PM) Three wording gaps. (a) R48's first reading, an
 #      ancestry-read failure answered `failed` with the delivered
 #      `unclassified` cause and no merge, is in ruling R48 and test plan
@@ -1315,50 +1322,54 @@
 #      test plan v1.6 (TC-SYNCFACT-001 step 6, arm h) name the `synced`
 #      outcome only; the plan declares the ruled and tested cell and keeps
 #      `recorded: false` as the disclosure for a failed append of the
-#      other three record outcomes, which change no budget state. (c) The
-#      refused "repeated value" of `--head`, a v1.1 clause of phase 5's
-#      grammar bullet, is in no spec section and no test plan step, and the
-#      delivered parser does not detect it (it keeps the last value); the
-#      clause is dropped.
-#   I-26 (route: PM; decision needed) Test plan v1.6's parser-level arm
-#      (TC-SYNCTAIL-013 step 10 and its precondition list) requires the
-#      equals form `verify gates <ref> --head=<sha>` to reach the handler.
-#      R42 names the space-separated form only. Accepting the equals form
-#      is a change to the shared CLI parser, packages/cli/src/index.ts,
-#      that widens the accepted grammar of the sixteen delivered command
-#      definitions beside `verify` that declare a value-taking flag; it is
-#      in no entry of the spec's declared growth and in no ruling.
-#      Remediation round 1 (the pm-notes) made the change and committed
-#      it. Declared meanwhile: the file in phase 5's scope, so its edits
-#      disclose no drift. Decision needed: the PM either accepts the
-#      parser widening (then spec section 7.1 and section 16 declare it,
-#      and the arm stays) or has it reverted with the arm dropped from the
-#      test plan; consult `@decision-advisor` if the widening is kept, and
-#      hold its record as a decision-record placeholder until then.
-#   I-27 (route: PM) The deviations the remediation rounds recorded in
-#      the pm-notes, each stated in its phase comment beside the ruling it
-#      departs from and none adopted here as plan truth until the PM
-#      rules. Standing after round 2: (a) a bare `--head` is refused with
-#      the delivered `fallback.invocation` identity, where R42's grammar
-#      and test plan v1.6 (TC-SYNCTAIL-013 step 10) name
-#      `input.value.rejected` (round 2: the delivered parser has no
-#      distinct missing-value identity); (b) a `synced` append failure
-#      surfaces the delivered `state.write.failed` row at its own exit, 2,
-#      where R44 names exit 1. Recorded in round 1 and closed in round 2:
-#      the production binding of `lane.ci-wait` (the resolved key is now
-#      threaded into the verify-gates runtime) and the counted-store arms
-#      (a `lanes list` arm now stands beside the `dispatch status` arm).
-#      Deferred in round 2, as the notes record: the parity rows call the
-#      production claim entry point directly, not a fully composed
-#      dispatch program (M3); the multi-repository unchanged-path arms
-#      still share one baseline for four labels and no composed
-#      single-member arm is added (M4). Two observations for review
-#      iteration 2: TDR-0080's governance block still names the decision
-#      advisor as driver and author beside its new Provenance section; and
-#      the hint of the `dispatch.multi-repository-unsupported` row, as
-#      rewritten, ends "so correct the plan or dispatch per member", which
-#      DM-11's "never names a member ref as a dispatch target" may not
-#      admit.
+#      other three record outcomes, which change no budget state; R52 has
+#      since stated the exit in the spec. (c) Test plan v1.6
+#      (TC-SYNCTAIL-013 step 5) requires a repeated `--head` value to be
+#      the delivered `input.value.rejected`, and phase 5's grammar bullet
+#      keeps that clause; the delivered parser keeps the LAST value of a
+#      repeated value-taking flag, so as delivered that refusal is not
+#      reachable for two well-formed values. An earlier text of this
+#      finding read the clause as in no test plan step; that was wrong and
+#      is corrected.
+#   I-26 (settled by R51) Test plan v1.6's parser-level arm first
+#      required the equals form `verify gates <ref> --head=<sha>` to reach
+#      the handler, where R42 names the space-separated form only.
+#      Accepting it was a change to the shared CLI parser,
+#      packages/cli/src/index.ts, that widened the accepted grammar of the
+#      sixteen delivered command definitions beside `verify` that declare
+#      a value-taking flag, in no entry of the spec's declared growth and
+#      in no ruling; remediation round 1 made it and committed it, and
+#      this revision declared the file in phase 5's scope meanwhile.
+#      Settled: the parser is NOT widened. `--head` accepts the
+#      space-separated form only; the equals form keeps the delivered
+#      unknown-flag refusal, `fallback.invocation`, and the test plan
+#      asserts that refusal; the widening is reverted (9940953db) and no
+#      other command's grammar changes. The scope entry stays as the
+#      record of the reverted widening and is no licence to edit the
+#      parser.
+#   I-27 (settled by R52 and R53) The deviations the remediation rounds
+#      recorded in the pm-notes, each stated in its phase comment beside
+#      the ruling it departs from. R52 declares two as truth: (a) a bare
+#      `--head` is refused with the delivered parser identity
+#      `fallback.invocation` (the delivered parser has no distinct
+#      missing-value identity, and none is invented); (b) a `synced`
+#      record whose append fails exits 2 with the delivered
+#      `state.write.failed` identity (the state-failure exit), not exit 1,
+#      and the spec states that exit. Neither is a silent success.
+#      Recorded in round 1 and closed in round 2: the production binding
+#      of `lane.ci-wait` and the counted-store arms (a `lanes list` arm
+#      beside the `dispatch status` arm). Deferred in round 2, as the
+#      notes record: the parity rows call the production claim entry point
+#      directly, not a fully composed dispatch program (M3); the
+#      multi-repository unchanged-path arms still share one baseline for
+#      four labels and no composed single-member arm is added (M4). Two
+#      observations were settled by R53 (9940953db): the
+#      `dispatch.multi-repository-unsupported` hint now names no member
+#      ref as a dispatch target, and TDR-0080's governance block matches
+#      its Provenance section (the in-session draft, the advisor
+#      consulted, the PM adoption). One residue is left for review
+#      iteration 2: the record's Decision Rights sentence in its body
+#      still names the decision advisor as driver and author.
 #
 schemaVersion: delivery.plan.v1
 workItemRef: GH-412
@@ -1366,7 +1377,7 @@ tier:
   name: full
   phases: [1, 2, 3, 4, 5, 6, 7, 8, 9]
   escalationTriggers:
-    - "A cap-1 behavioural delta: with `lane.max-concurrent-lanes` unset or `1`, a delivered refusal identity, exit, category, summary, remediation, bounded detail, or `conflict` projection differs from the committed branch-point fixture `tests/fixtures/dispatch/lease-conflict-cap-1.json`, a readiness, precedence, release, park, renewal, or `leaseHolder` outcome differs from the branch-point baseline, or a payload member other than the lane lease's `leaseScope` value moves (AC-F1-1, AC-F9-1, NFR-1, TC-LANECAP-001, TC-LOCKSTEP-001): stop; it is a change defect, and regenerating the fixture or the baseline is never the remedy."
+    - "A cap-1 behavioural delta: with `lane.max-concurrent-lanes` unset or `1`, a delivered refusal identity, exit, category, summary, remediation, bounded detail, or `conflict` projection differs from the committed branch-point fixture `tests/fixtures/dispatch/lease-conflict-cap-1.json`, a readiness, precedence, release, park, renewal, or `leaseHolder` outcome differs from the branch-point baseline (the one declared exception is the stale-lease readiness cell: a stale lease is not a live lease and no longer fills a lane slot, so `repo-free` may be satisfied where the delivered check reported it unsatisfied; R50), or a payload member other than the lane lease's `leaseScope` value moves (AC-F1-1, AC-F9-1, NFR-1, TC-LANECAP-001, TC-LOCKSTEP-001): stop; it is a change defect, and regenerating the fixture or the baseline is never the remedy."
     - "A second lane is admitted past the cap, a cap, budget, or sync-iteration verdict is decided from a fact read before the claim fence, the claim is invoked more than once per dispatch, a verdict is routed through the pre-claim predicate, or a refused dispatch appends a lease, lane, attempt, sync record, or event, or starts a session or provisions a worktree (NFR-2, NFR-3, TC-LANECAP-005, TC-LANECAP-006, TC-SYNCFACT-002, TC-MULTIREPO-001): stop and report."
     - "The fold still groups by repository, the per-lane key loses the delivered `queue.leases:` prefix, the claim gains a per-key loop, a second store read, or a network call, or a duplicate acquisition stops failing closed (DM-1, NFR-2, NFR-9, TC-LANELEASE-002, TC-LANELEASE-003): stop and report."
     - "The budget reads `spend`, derives a verdict from a cost, admits a lane on an absent balance with a positive floor, or reports a declared zero as an absence or an absence as a declared zero (NG-2, DEC-3, TC-LANEBUDGET-001, TC-LANEBUDGET-005): stop and report."
@@ -1378,7 +1389,7 @@ tier:
     - "A sync merge starts on a detached or foreign HEAD, a dirty working tree, or a merge already in progress, or an unmet precondition is refused by any identity other than the delivered `merge.transaction-aborted` (R21, TC-SYNCTAIL-003, TC-SYNCTAIL-009): stop and report."
     - "`verify gates <ref> --head <sha>` resolves a pull request, evaluates a lifecycle or pull-request gate, appends a verification record or a capsule event, derives a fifth decision label or answers a value outside the delivered `pass | fail | unknown` verdict set and its delivered `ci-*` outcome and reason tokens, adds a verdict, reason, or failure class, or moves a byte of the full workflow, or `sync` gains a CI member (NG-13, R12, AC-F5-5, TC-SYNCTAIL-013): stop and report."
     - "A record is appended for the answer-only `sync-budget-exhausted`, a fifth record outcome or a sixth answer outcome appears, a `sync:` reference is folded from anything but a record, the reserved block exceeds nine of the sixteen-reference budget, or a new result token, derivation arm, corroboration source, comparison reason, or attempt-record field appears (DM-4, DM-5, NG-8, TC-SYNCFACT-004): stop and report."
-    - "The record append precedes the act it records, the sync payload exceeds 512 UTF-8 bytes, or git's failure text, a remote URL, a stderr line, a diff, or a credential-shaped fragment reaches a record, an answer, a status fact, or the attempt evidence (DM-4, spec section 20, section 21, TC-SYNCFACT-001, TC-SYNCTAIL-008): stop and report."
+    - "The record append precedes the act it records, the sync payload exceeds 1024 UTF-8 bytes, or git's failure text, a remote URL, a stderr line, a diff, or a credential-shaped fragment reaches a record, an answer, a status fact, or the attempt evidence (DM-4, spec section 20, section 21, TC-SYNCFACT-001, TC-SYNCTAIL-008): stop and report."
     - "A multi-repository work item is started in the main checkout or reaches a claim, a spawn, a resume, a worktree, or a record, the multi-repository plan read follows the queue-entry lookup, or an absent, unreadable, unparseable, or one-member plan is refused `dispatch.multi-repository-unsupported` (AC-F8-1, DM-9, RSK-10, TC-MULTIREPO-001 to TC-MULTIREPO-003): stop and report."
     - "A lane-sync record, a lane record, a lease record, or a park record of one work item is written under another work item's key, or two lanes of one repository share an append key (RSK-11, TC-LANELEASE-002): stop and report."
     - "An unreadable `dispatch.lane-sync` family admits a lane, is read as no consumption, or surfaces as a queue refusal instead of the delivered `state.*` identity (NFR-9, TC-SYNCFACT-003): stop and report."
@@ -1586,11 +1597,11 @@ phases:
     # category user, retryable false, consequence not_landed, projectionClass
     # user-validation, exit 1, with a remediation hint that names the next
     # action. The `dispatch.multi-repository-unsupported` hint matches the
-    # grammar refusal (R50; spec v1.7 DM-11 and F-8): it instructs
-    # dispatching the single-repository work-item reference and splitting
-    # the work into one work item per repository, states that a member ref
-    # is refused by the input grammar, and never names a member ref as a
-    # dispatch target. The delivered `queue.lease-conflict` row is
+    # grammar refusal (R50 and R53; spec v1.7 DM-11 and F-8): it instructs
+    # dispatching a single-repository work item by the run-form work-item
+    # reference and correcting the plan to a single member, and it never
+    # names a member ref as a dispatch target. The delivered
+    # `queue.lease-conflict` row is
     # byte-unchanged on every member (TC-ERRTABLE-001 step 2). Conditional:
     # packages/core/src/contracts/result.ts, only if a code rides its
     # `AppErrorCode` alias in a way that narrows it (a string alias today).
@@ -2247,10 +2258,11 @@ phases:
     # plan leaves today's path byte-identical (the baselines above decide).
     # A member ref keeps the delivered grammar refusal: the run form admits
     # only the work-item shape, so a member ref never reaches a plan read.
-    # The refusal's remediation matches that grammar refusal (R50; spec
-    # v1.7 F-8 and DM-11; the hint is the phase-1 row's): it instructs
-    # splitting the work into one work item per repository and never names
-    # a member ref as a dispatch target.
+    # The refusal's remediation matches that grammar refusal (R50 and
+    # R53; spec v1.7 F-8 and DM-11; the hint is the phase-1 row's): it
+    # instructs dispatching a single-repository work item and correcting
+    # the plan to a single member, and never names a member ref as a
+    # dispatch target.
     # The main checkout is never used for a refused work item. Arm (a) of
     # the amendment, one worktree per member, is out of scope and
     # unreachable (Appendix E); no multi-repository lane, per-member
@@ -2841,15 +2853,16 @@ phases:
     #    store fence after the act, bound to the attempt and session identity
     #    of the newest readable lane record (absent, never null, when none is
     #    readable). A fence or append that fails in one bounded attempt is
-    #    disclosed as `recorded: false`, with ONE exception (R44 and R48;
-    #    spec v1.7 section 8.1 `sync` exits, F-4, DM-4; test plan v1.6
+    #    disclosed as `recorded: false`, with ONE exception (R44, R48, and
+    #    R52; spec v1.7 section 8.1 `sync` exits, F-4, DM-4; test plan v1.6
     #    TC-SYNCFACT-001 step 6, arm h, TC-SYNCTAIL-008 step 12): on a
     #    `synced` outcome a failed fence or append is a NAMED FAILURE with
-    #    no successful answer, never a silent `recorded: false`: the merge
-    #    completed, no record carrying `iteration` is in the family, and
-    #    the command fails closed rather than answering success. The
-    #    act is neither retried nor
-    #    repeated and no partial record exists. The validator enforces the
+    #    no successful answer, the delivered `state.write.failed` identity
+    #    at the delivered state-failure exit, 2 (never a forced exit 1),
+    #    never a silent `recorded: false`: the merge completed, no record
+    #    carrying `iteration` is in the family, and the command fails
+    #    closed rather than answering success. The act is neither retried
+    #    nor repeated and no partial record exists. The validator enforces the
     #    phase-1 presence rules in both directions (R39): the
     #    unresolved-base `failed` record, with neither `baseRef` nor
     #    `baseHead`, is accepted and lands, and a `failed` record carrying
@@ -2979,12 +2992,15 @@ phases:
     #     deviation here was closed in round 2; finding I-27);
     #   - the grammar: `--head` takes exactly one full-hex SHA; a missing,
     #     short, or non-hex value is refused before any read, and the mode
-    #     adds no error identity: a short or non-hex value is the delivered
+    #     adds no error identity (R52; test plan v1.6 TC-SYNCTAIL-013 step
+    #     5): a short or non-hex value is the delivered
     #     `input.value.rejected` in the handler, and a BARE `--head` is
     #     the parser's missing-value refusal with the delivered
-    #     `fallback.invocation` identity (the deviation remediation round 1
-    #     recorded against the `input.value.rejected` this bullet and test
-    #     plan v1.6 named; finding I-27). `--head` is a flag of
+    #     `fallback.invocation` identity, no new identity invented. The same
+    #     step requires a repeated value to be that `input.value.rejected`
+    #     too; the delivered parser keeps only the LAST value of a repeated
+    #     value-taking flag, so as delivered that refusal is not reachable
+    #     for two well-formed values (finding I-25). `--head` is a flag of
     #     `verify gates` ONLY (R40):
     #     `verify` is one command definition whose handler dispatches on
     #     the first positional (packages/cli/src/commands/verify.ts:158-174),
@@ -3004,12 +3020,17 @@ phases:
     #     the head report has its OWN human renderer, so the full
     #     workflow's renderer is never handed a head report. The proof is
     #     parser-level (test plan v1.6 TC-SYNCTAIL-013 step 10):
-    #     `verify gates <ref> --head <sha>` and the equals form
-    #     `--head=<sha>` are invoked through the real `runCli` parser,
-    #     never the handler directly, and each returns exactly one
-    #     delivered verdict. The equals form is the shared parser's own
-    #     change, packages/cli/src/index.ts (in this phase's scope;
-    #     finding I-26).
+    #     `verify gates <ref> --head <sha>` is invoked through the real
+    #     `runCli` parser, never the handler directly, and returns exactly
+    #     one delivered verdict. `--head` takes the SPACE-SEPARATED form
+    #     ONLY (R51): the equals form `--head=<sha>` keeps the delivered
+    #     refusal, the parser's unknown-flag rejection with the
+    #     `fallback.invocation` identity at exit 1 before any handler, and
+    #     the test plan asserts that refusal. The shared argument parser,
+    #     packages/cli/src/index.ts, is NOT widened and no other command's
+    #     grammar changes; its entry in this phase's `scope.files` records
+    #     the widening remediation round 1 committed and R51 reverted, and
+    #     is no licence to edit it (finding I-26, settled).
     # The home of each part (R12 and R25 settled finding I-5): the handler
     # packages/cli/src/commands/verify-gates.ts (the mode's branch beside
     # the delivered workflow, so the delivered path is untouched), the
@@ -3466,8 +3487,9 @@ phases:
     #     `failed` record carrying `baseHead` is refused
     #     `state.write.failed` (R39, TC-SYNCFACT-001 steps 1, 2, and 6);
     #   - a `synced` outcome whose record append fails is a named failure
-    #     with no successful answer, never a `recorded: false` success and
-    #     never a silent drop (R44, R48; TC-SYNCFACT-001 step 6, arm h;
+    #     with no successful answer, the delivered `state.write.failed`
+    #     identity at exit 2, never a `recorded: false` success and never
+    #     a silent drop (R44, R48, R52; TC-SYNCFACT-001 step 6, arm h;
     #     TC-SYNCTAIL-008 step 12); an ancestry-read failure answers
     #     `failed` with the `unclassified` cause and starts no merge, and
     #     a merge reported up-to-date is recorded `up-to-date` with no
@@ -4052,8 +4074,11 @@ phases:
     # request. The remediation adds that section and nothing else: the
     # record stays Proposed with a null decision date, exactly one record
     # exists, and neither amended record is edited. The governance block
-    # still names the decision advisor as driver and author beside it
-    # (finding I-27).
+    # matches the Provenance section (R53; 9940953db): the PM is the
+    # driver, the in-session draft is named, and the decision advisor is
+    # recorded as consulted. The record's Decision Rights sentence in its
+    # body still names the decision advisor as driver and author, a
+    # residue for review iteration 2 (finding I-27).
     # The record amends, in the spec's DEC-9 wording: TDR-0050 (DC-1 to DC-3:
     # the lease scope, the same-ref and other-ref verdicts, and the
     # never-renew rule, as they now apply to a lane lease) and TDR-0078 (the
