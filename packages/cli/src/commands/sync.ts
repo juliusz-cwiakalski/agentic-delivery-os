@@ -27,7 +27,8 @@ const failure = (summary: string): { readonly error: Record<string, unknown> } =
 
 const exitProjectionFor = (data: unknown): "success" | "user-validation" => {
   if (typeof data !== "object" || data === null) return "success";
-  const outcome = (data as { readonly laneSync?: { readonly outcome?: unknown } }).laneSync?.outcome;
+  const outcome = (data as { readonly laneSync?: { readonly outcome?: unknown } }).laneSync
+    ?.outcome;
   return outcome === "up-to-date" || outcome === "synced" ? "success" : "user-validation";
 };
 
@@ -46,7 +47,8 @@ export const createSyncCommandDefinition = (runtime: SyncCommandRuntime): Comman
     const check = flags["--check"] !== undefined;
     if (check && flags["--check"] !== true) return failure("--check takes no value");
     const result = await runtime.run({ ref, check });
-    if (!result.ok) return { error: { kind: result.kind, code: result.code, summary: result.summary } };
+    if (!result.ok)
+      return { error: { kind: result.kind, code: result.code, summary: result.summary } };
     return { data: result.data };
   },
 });

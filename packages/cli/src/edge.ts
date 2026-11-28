@@ -7811,7 +7811,9 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
 export const createLanesCommandRuntime = (
   composition: QueueComposition,
 ): import("./commands/lanes.js").LanesCommandRuntime => {
-  const readLanesBase = (alreadyRead?: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[]) => {
+  const readLanesBase = (
+    alreadyRead?: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+  ) => {
     const built = buildQueueFacts(composition, parkContextFor(composition));
     if (!built.ok) {
       return {
@@ -7978,9 +7980,7 @@ export type DispatchComposition = {
   /** The pre-claim multi-repository refusal (GH-412 F-8, DM-9). */
   readonly multiRepositoryRefusal?: (
     ref: string,
-  ) =>
-    | { readonly code: string; readonly summary?: string }
-    | undefined;
+  ) => { readonly code: string; readonly summary?: string } | undefined;
   /** The deterministic title fact (GH-347 DM-6); absent keeps the run role-less. */
   readonly freshTitle?: (ref: string) => string | undefined;
   /** The borrowed terminate grace (GH-347 DEC-4). */
@@ -8479,8 +8479,7 @@ export const createDispatchCommandRuntime = (
         ...(composition.multiRepositoryRefusal === undefined
           ? {}
           : {
-              multiRepositoryRefusal: () =>
-                composition.multiRepositoryRefusal?.(input.ref),
+              multiRepositoryRefusal: () => composition.multiRepositoryRefusal?.(input.ref),
             }),
         ...(composition.killGraceMs === undefined ? {} : { killGraceMs: composition.killGraceMs }),
         ...(composition.freshTitle === undefined

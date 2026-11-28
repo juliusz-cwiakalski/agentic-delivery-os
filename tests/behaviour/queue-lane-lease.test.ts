@@ -36,10 +36,7 @@ const fixtureJson = JSON.parse(
   readonly conflict: Record<string, unknown>;
 };
 
-const seedEntry = (
-  store: Parameters<typeof declareQueueEntry>[0],
-  ref: string,
-): void => {
+const seedEntry = (store: Parameters<typeof declareQueueEntry>[0], ref: string): void => {
   const seeded = declareQueueEntry(store, {
     ref,
     repository: REPO,

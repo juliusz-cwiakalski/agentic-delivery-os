@@ -46,9 +46,7 @@ export type LaneSyncPorts = {
   /** The composition's resolved base for the lane (dispatchBaseBranch). */
   readonly compositionBaseRef: string | undefined;
   /** The newest lane record's facts, when one is readable. */
-  readonly readLane: (
-    ref: string,
-  ) =>
+  readonly readLane: (ref: string) =>
     | {
         readonly baseRef?: string;
         readonly branch?: string;
@@ -74,9 +72,10 @@ export type LaneSyncPorts = {
   readonly isContained: (sha: string, ref: string) => Promise<boolean | DispatchLaneMergeOutcome>;
   readonly readHead: () => Promise<string | undefined>;
   /** One fenced append; `recorded: false` discloses a failed append. */
-  readonly appendRecord: (
-    record: DispatchLaneSyncRecord,
-  ) => { readonly recorded: boolean; readonly recordedAt?: string };
+  readonly appendRecord: (record: DispatchLaneSyncRecord) => {
+    readonly recorded: boolean;
+    readonly recordedAt?: string;
+  };
 };
 
 export type LaneSyncResult =
@@ -92,13 +91,8 @@ const FAILED_CAUSE: DispatchLaneSyncCause = "unclassified";
 /** The merge-port's two outcome tokens, assembled so no result token literal leaks. */
 const MERGE_MERGED = DISPATCH_LANE_MERGE_MERGED;
 const MERGE_FAILED = DISPATCH_LANE_MERGE_FAILED;
-const [
-  SYNC_UP_TO_DATE,
-  SYNC_SYNCED,
-  SYNC_CONFLICTED,
-  SYNC_FAILED,
-  SYNC_BUDGET_EXHAUSTED,
-] = DISPATCH_LANE_SYNC_ANSWER_OUTCOMES;
+const [SYNC_UP_TO_DATE, SYNC_SYNCED, SYNC_CONFLICTED, SYNC_FAILED, SYNC_BUDGET_EXHAUSTED] =
+  DISPATCH_LANE_SYNC_ANSWER_OUTCOMES;
 
 const laneSyncFact = (input: {
   readonly outcome: DispatchLaneSyncAnswerOutcome;

@@ -29,11 +29,7 @@ const seed = (store: Parameters<typeof declareQueueEntry>[0], ref: string): void
   expect(seeded.ok).toBe(true);
 };
 
-const claim = (
-  store: Parameters<typeof claimQueueLease>[0],
-  ref: string,
-  offsetMs = 0,
-) =>
+const claim = (store: Parameters<typeof claimQueueLease>[0], ref: string, offsetMs = 0) =>
   claimQueueLease(store, {
     ref,
     holder: "dispatch",

@@ -231,7 +231,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "harnessRefusalDetail",
     "lanePushEvidenceRefsForAttempt",
     "runDispatch",
-      "laneSyncEvidenceRefsForAttempt",
+    "laneSyncEvidenceRefsForAttempt",
   ],
   "core/src/app/dispatch-gate.ts": [
     "handoverDispatchEvidence",
@@ -1009,7 +1009,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_TRANSACTION_SCHEMA",
     "MERGE_WAIVER_RECORD_KIND",
     "MERGE_WAIVER_SCHEMA",
-        "DISPATCH_LANE_MERGE_MERGED",
+    "DISPATCH_LANE_MERGE_MERGED",
     "DISPATCH_LANE_MERGE_FAILED",
   ],
   "core/src/contracts/verify-deploy.ts": [
@@ -1159,7 +1159,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DELIVERY_RESULT_PROJECTION_CLASSES",
     "DELIVERY_RESULT_TAXONOMY",
     "DELIVERY_RESULT_TOKENS",
-    ],
+  ],
   "core/src/contracts/result.ts": [
     "COMMAND_FAILURE_DETAIL_MAX_CHARS",
     "COMMAND_FAILURE_HARNESS_VERSION_MAX_CHARS",
@@ -2548,10 +2548,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/metrics.ts": ["createMetricsCommandDefinition"],
   "cli/src/commands/verify.ts": ["createVerifyCommandDefinition"],
   "cli/src/commands/watchdog.ts": ["createWatchdogCommandDefinition", "renderWatchdogHuman"],
-  "cli/src/commands/verify-gates.ts": [
-    "createVerifyGatesHandler",
-    "createVerifyGatesHeadHandler",
-  ],
+  "cli/src/commands/verify-gates.ts": ["createVerifyGatesHandler", "createVerifyGatesHeadHandler"],
   "cli/src/edge.ts": [
     "createLoopCommandRuntime",
     "createLoopLedgerPort",
@@ -3260,7 +3257,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveLaneSettings",
     "resolvePollSettings",
     "resolveQueueSettings",
-      "LANE_DEFAULTS",
+    "LANE_DEFAULTS",
   ],
   "core/src/config/defaults.ts": ["PRODUCTION_DEFAULTS", "defaultsFor"],
   "core/src/config/provenance.ts": ["descendants", "removeOrigins", "copyOrigins", "originLabel"],

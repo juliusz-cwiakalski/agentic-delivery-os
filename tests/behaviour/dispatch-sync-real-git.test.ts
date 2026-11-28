@@ -53,7 +53,12 @@ describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
       const laneTip = landscape.cloneHead();
       // Publish a conflicting base commit and fetch it.
       const publisher = join(landscape.root, "conflict-publisher");
-      landscape.runIn(landscape.root, ["clone", "--quiet", landscape.bareRemote, "conflict-publisher"]);
+      landscape.runIn(landscape.root, [
+        "clone",
+        "--quiet",
+        landscape.bareRemote,
+        "conflict-publisher",
+      ]);
       writeFileSync(join(publisher, "shared.txt"), "base side\n");
       landscape.runIn(publisher, ["add", "shared.txt"]);
       landscape.runIn(publisher, ["commit", "--quiet", "-m", "base shared"]);
@@ -131,10 +136,7 @@ describe("GH-412 R34 an in-progress rebase is an unmet sync precondition", () =>
     const landscape = createFetchLandscape({ label: "merge-rebase-precondition" });
     try {
       const baseHead = fetchBase(landscape);
-      const gitDirectory = landscape.runIn(landscape.clone, [
-        "rev-parse",
-        "--absolute-git-dir",
-      ]);
+      const gitDirectory = landscape.runIn(landscape.clone, ["rev-parse", "--absolute-git-dir"]);
       mkdirSync(join(gitDirectory, "rebase-merge"), { recursive: true });
       const seam = createGitMergeSeam({ cwd: landscape.clone });
       const outcome = await seam.syncMerge({ branch: landscape.branch, baseHead });

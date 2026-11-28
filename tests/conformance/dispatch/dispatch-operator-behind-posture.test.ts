@@ -148,9 +148,7 @@ describe("GH-412 R47 dispatch status reuses the already-read lane records", () =
 
 describe("GH-412 R47 the lanes list posture through the production closure", () => {
   test("one family read with a worktree path; zero without one", async () => {
-    const { createLanesCommandRuntime } = await import(
-      "../../../packages/cli/src/edge"
-    );
+    const { createLanesCommandRuntime } = await import("../../../packages/cli/src/edge");
     const fixture = makeAuditStore("gh412-lanes-posture");
     const counted = countStore(fixture.store);
     const seeded = appendDispatchLane(counted.store, "seed-lanes-behind", lane());

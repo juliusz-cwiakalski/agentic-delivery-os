@@ -250,7 +250,8 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
     const before = await head();
     if (before === undefined) return { outcome: "failed", code: "head-unresolved" };
     const branchNow = await git(["symbolic-ref", "--quiet", "--short", "HEAD"]);
-    if (branchNow.status !== 0) return { outcome: "precondition-unmet", precondition: "detached-head" };
+    if (branchNow.status !== 0)
+      return { outcome: "precondition-unmet", precondition: "detached-head" };
     if (trim(branchNow.stdout) !== input.branch) {
       return { outcome: "precondition-unmet", precondition: "wrong-branch" };
     }

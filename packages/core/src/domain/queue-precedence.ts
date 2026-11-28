@@ -367,7 +367,9 @@ const evaluateEntry = (
     return {
       ...base,
       state: "held",
-      blocking: [blocking("lease-held", `holder:${ownLease.holder}; lease:${ownLease.leaseId}; self`)],
+      blocking: [
+        blocking("lease-held", `holder:${ownLease.holder}; lease:${ownLease.leaseId}; self`),
+      ],
       projected: false,
     };
   }
@@ -525,8 +527,7 @@ export const computeQueueSchedule = (
     const repository = state.repository;
     if (repository !== undefined) {
       const liveCount = facts.leases.filter(
-        (lease) =>
-          lease.repository === repository && lease.heartbeatAgeMs < lease.ttlMs,
+        (lease) => lease.repository === repository && lease.heartbeatAgeMs < lease.ttlMs,
       ).length;
       const capacity = Math.max(0, cap - liveCount);
       const used = projectedByRepository.get(repository) ?? 0;

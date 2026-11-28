@@ -97,8 +97,19 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
     const cases: readonly [GitFetchRunnerResult, string][] = [
       [{ stdout: "", stderr: "", status: 0, timedOut: true }, "timed-out"],
       [{ stdout: "", stderr: "", status: 1, timedOut: false, spawnFailed: true }, "spawn-failed"],
-      [{ stdout: "", stderr: "fatal: Authentication failed", status: 1, timedOut: false }, "auth-rejected"],
-      [{ stdout: "", stderr: "fatal: could not read from remote repository", status: 1, timedOut: false }, "remote-unavailable"],
+      [
+        { stdout: "", stderr: "fatal: Authentication failed", status: 1, timedOut: false },
+        "auth-rejected",
+      ],
+      [
+        {
+          stdout: "",
+          stderr: "fatal: could not read from remote repository",
+          status: 1,
+          timedOut: false,
+        },
+        "remote-unavailable",
+      ],
       [{ stdout: "", stderr: "fatal: odd", status: 1, timedOut: false }, "unclassified"],
     ];
     for (const [result, cause] of cases) {
@@ -116,9 +127,7 @@ describe("TC-FETCH-001 the fetch seam's fixed argv and guards", () => {
   });
 
   test("the default bound is the declared 60 000 ms", async () => {
-    const source = await Bun.file(
-      join(process.cwd(), "packages/adapters/src/git/fetch.ts"),
-    ).text();
+    const source = await Bun.file(join(process.cwd(), "packages/adapters/src/git/fetch.ts")).text();
     expect(source).toContain("FETCH_DEFAULT_TIMEOUT_MS = 60_000");
   });
 });

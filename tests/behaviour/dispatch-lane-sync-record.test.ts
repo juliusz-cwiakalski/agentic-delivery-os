@@ -60,7 +60,10 @@ describe("TC-SYNCFACT-001 the lane-sync record is validated in both directions",
 
   test("a payload over 512 bytes is refused", () => {
     const record = conflictedRecord({
-      paths: Array.from({ length: 40 }, (_, index) => `a/very/long/conflicted/path-${String(index)}.ts`),
+      paths: Array.from(
+        { length: 40 },
+        (_, index) => `a/very/long/conflicted/path-${String(index)}.ts`,
+      ),
     });
     expect(isDispatchLaneSyncRecord(record)).toBe(false);
   });
@@ -96,10 +99,12 @@ describe("TC-SYNCFACT-004 the two vocabularies and the fold", () => {
     });
     const appended = appendDispatchLaneSync(fixture.store, "fold-1", record);
     expect(appended.ok).toBe(true);
-    expect(
-      laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-1"),
-    ).toEqual(["sync:synced"]);
-    expect(laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-2")).toEqual([]);
+    expect(laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-1")).toEqual([
+      "sync:synced",
+    ]);
+    expect(laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-2")).toEqual(
+      [],
+    );
   });
 });
 
@@ -112,9 +117,7 @@ describe("GH-412 R44 the payload bound fits production-length identifiers", () =
       sessionId: "ses_de11fb9b2ffeZgQp8qspeCqtkt",
     });
     expect(isDispatchLaneSyncRecord(record)).toBe(true);
-    expect(
-      new TextEncoder().encode(JSON.stringify(record)).length,
-    ).toBeLessThanOrEqual(1024);
+    expect(new TextEncoder().encode(JSON.stringify(record)).length).toBeLessThanOrEqual(1024);
   });
 });
 

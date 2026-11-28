@@ -58,9 +58,7 @@ export const computeBehindByLane = async (
     const baseRef = sync?.baseRef ?? record.baseRef;
     const comparison =
       sync?.baseHead ??
-      (baseRef === undefined
-        ? undefined
-        : await ports.readBaseHead({ worktreePath, baseRef }));
+      (baseRef === undefined ? undefined : await ports.readBaseHead({ worktreePath, baseRef }));
     if (comparison === undefined) continue;
     const contained = await ports.isContained({ worktreePath, sha: comparison });
     if (contained === MERGE_FAILED) continue;

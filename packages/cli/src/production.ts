@@ -7032,9 +7032,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 ...(branch === undefined ? {} : { branch }),
                 attemptId: latest.attemptId,
                 sessionId: latest.sessionId,
-                ...(latest.worktreePath === undefined
-                  ? {}
-                  : { worktreePath: latest.worktreePath }),
+                ...(latest.worktreePath === undefined ? {} : { worktreePath: latest.worktreePath }),
               };
             },
             readFamily: (target) => {

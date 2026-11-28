@@ -259,7 +259,6 @@ export const ENABLE_PEAK_PAUSING_SOURCE: ConfigSourceFacts = laneSource({
   "disable-peak-pausing": false,
 });
 
-
 /** A valid cap above 1 with worktrees enabled (the supported parallel control). */
 export const MAX_LANES_SOURCE: ConfigSourceFacts = laneSource({
   "liveness-interval": 30000,

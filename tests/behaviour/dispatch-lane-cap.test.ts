@@ -237,7 +237,12 @@ const seedComposed = (store: Parameters<typeof declareQueueEntry>[0], ref: strin
   if (!declared.ok) throw new Error(JSON.stringify(declared));
 };
 
-const claimComposed = (store: Parameters<typeof claimDispatchLease>[0], ref: string, lane: ReturnType<typeof laneValues>, offset = 0) =>
+const claimComposed = (
+  store: Parameters<typeof claimDispatchLease>[0],
+  ref: string,
+  lane: ReturnType<typeof laneValues>,
+  offset = 0,
+) =>
   claimDispatchLease(store, {
     ref,
     nowIso: () => new Date(NOW + offset).toISOString(),

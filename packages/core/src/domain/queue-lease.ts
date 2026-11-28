@@ -137,7 +137,9 @@ export const liveLaneLeases = (
   active: readonly QueueActiveLease[],
   repository: string,
 ): readonly QueueActiveLease[] =>
-  active.filter((lease) => lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs));
+  active.filter(
+    (lease) => lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+  );
 
 /** True when a live `repo-exclusive` lease stands (it fills every lane slot). */
 export const hasRepoExclusiveLease = (live: readonly QueueActiveLease[]): boolean =>

@@ -248,9 +248,7 @@ const repoFreeCondition = (facts: QueueSchedulerFacts, ref: string): QueueReadyC
   const repositoryLeases = facts.leases.filter(
     (candidate) => candidate.repository === entry.repository,
   );
-  const live = repositoryLeases.filter(
-    (candidate) => candidate.heartbeatAgeMs < candidate.ttlMs,
-  );
+  const live = repositoryLeases.filter((candidate) => candidate.heartbeatAgeMs < candidate.ttlMs);
   const own = live.find((candidate) => candidate.ref === ref);
   if (own !== undefined) {
     return {

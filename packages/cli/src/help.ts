@@ -480,7 +480,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     "Verify CI gate evidence",
     ["<binary> verify gates <ref> [--head <sha>]"],
     [["--head <sha>", "Read the named pushed head's CI only; no pull request, no lifecycle gate"]],
-    ["<binary> verify gates GH-242", "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567"],
+    [
+      "<binary> verify gates GH-242",
+      "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
+    ],
     "verify-gates",
   ),
   entry(
@@ -1355,7 +1358,12 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",
     ["<binary> sync <ref> [--check]"],
-    [["--check", "Report the newest sync record plus behind and consumed; fetch, merge, and record nothing"]],
+    [
+      [
+        "--check",
+        "Report the newest sync record plus behind and consumed; fetch, merge, and record nothing",
+      ],
+    ],
     ["<binary> sync GH-242", "<binary> sync GH-242 --check"],
   ),
 ];

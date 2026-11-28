@@ -1592,10 +1592,7 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "family-count pins read 24",
       "family-count pins read 28",
     ],
-    required: [
-      "30-family mount",
-      "twenty-fourth prompt-required command family",
-    ],
+    required: ["30-family mount", "twenty-fourth prompt-required command family"],
   },
   {
     page: "doc/00-index.md",
@@ -1618,10 +1615,7 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "twenty-eight families",
       "twenty-nine families",
     ],
-    required: [
-      "thirty families",
-      "`supervise`, `install`, `loop`, `provider`, `push`, and `sync`",
-    ],
+    required: ["thirty families", "`supervise`, `install`, `loop`, `provider`, `push`, and `sync`"],
   },
   {
     page: "doc/planning/oss-tooling/cli-command-registry.md",

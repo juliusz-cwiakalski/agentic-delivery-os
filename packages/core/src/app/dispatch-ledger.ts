@@ -707,7 +707,9 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
   }
   if (
     value.iteration !== undefined &&
-    (typeof value.iteration !== "number" || !Number.isInteger(value.iteration) || value.iteration < 1)
+    (typeof value.iteration !== "number" ||
+      !Number.isInteger(value.iteration) ||
+      value.iteration < 1)
   ) {
     return false;
   }

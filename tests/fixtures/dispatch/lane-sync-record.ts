@@ -39,20 +39,15 @@ const base = (
 });
 
 /** `up-to-date`: fetched, contained, no merge, no iteration. */
-export const upToDateRecord = (
-  overrides: LaneSyncRecordOverrides = {},
-): DispatchLaneSyncRecord => base("up-to-date", overrides);
+export const upToDateRecord = (overrides: LaneSyncRecordOverrides = {}): DispatchLaneSyncRecord =>
+  base("up-to-date", overrides);
 
 /** `synced`: one completed merge, iteration present. */
-export const syncedRecord = (
-  overrides: LaneSyncRecordOverrides = {},
-): DispatchLaneSyncRecord =>
+export const syncedRecord = (overrides: LaneSyncRecordOverrides = {}): DispatchLaneSyncRecord =>
   base("synced", { headAfter: SYNC_HEAD_AFTER, iteration: 1, ...overrides });
 
 /** `conflicted`: the bounded sorted paths, no head after, no iteration. */
-export const conflictedRecord = (
-  overrides: LaneSyncRecordOverrides = {},
-): DispatchLaneSyncRecord =>
+export const conflictedRecord = (overrides: LaneSyncRecordOverrides = {}): DispatchLaneSyncRecord =>
   base("conflicted", {
     paths: ["src/b.ts", "src/c.ts"],
     ...overrides,
@@ -71,7 +66,11 @@ export const refusedFetchRecord = (
 export const unresolvedBaseRecord = (
   overrides: LaneSyncRecordOverrides = {},
 ): DispatchLaneSyncRecord => {
-  const { baseHead: _head, baseRef: _ref, ...rest } = base("failed", {
+  const {
+    baseHead: _head,
+    baseRef: _ref,
+    ...rest
+  } = base("failed", {
     cause: "unclassified",
     ...overrides,
   });

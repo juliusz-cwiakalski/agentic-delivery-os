@@ -167,7 +167,14 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
 
   test("a one-member plan is not multi-repository", () => {
     const parsed = parsePlanMembers(
-      [{ repoKey: "api-service-1a2b3c4d", slice: "packages/api", branch: "feat/GH-301/api", gates: ["verify"] }],
+      [
+        {
+          repoKey: "api-service-1a2b3c4d",
+          slice: "packages/api",
+          branch: "feat/GH-301/api",
+          gates: ["verify"],
+        },
+      ],
       "GH-301",
     );
     expect(parsed.errors).toEqual([]);
@@ -178,8 +185,18 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
   test("a two-member plan yields two distinct keys and no errors", () => {
     const parsed = parsePlanMembers(
       [
-        { repoKey: "api-service-1a2b3c4d", slice: "packages/api", branch: "feat/GH-301/api", gates: ["verify"] },
-        { repoKey: "web-ui-5e6f7a8b", slice: "packages/web", branch: "feat/GH-301/web", gates: ["verify"] },
+        {
+          repoKey: "api-service-1a2b3c4d",
+          slice: "packages/api",
+          branch: "feat/GH-301/api",
+          gates: ["verify"],
+        },
+        {
+          repoKey: "web-ui-5e6f7a8b",
+          slice: "packages/web",
+          branch: "feat/GH-301/web",
+          gates: ["verify"],
+        },
       ],
       "GH-301",
     );

@@ -1378,3 +1378,25 @@ notes:
       clean; git diff --check clean."
     type: info
     date: "2026-11-28"
+  - text: "Lifecycle quality_gates evidence (2026-11-28): TMPDIR=$PWD/tmp/tmpdir
+      pnpm check -> exit 0, every stage green. bun: 13351 pass, 4 skip, 0 fail
+      (13355 tests across 1596 files, 1080.90 s); format:check clean over 3285
+      files after a formatting-only round on 39 files; lint exits 0 with 136
+      warnings and 52 infos (non-fatal by configuration); typecheck clean for the
+      six packages and tests/types; boundaries report no violation (536 modules,
+      1747 dependencies), ambient-globals 268 OK, workspace-entrypoints OK,
+      secret-read-boundary 501 files OK; allowlist-tripwire 111 configuration
+      surfaces, 0 findings; memory-lint records=3 areas=8 errors=0;
+      forbidden-literals 7/7 scope classes, 0 violations; new-code-naming 2595
+      files, 0 violations; namespace-tree conforms; prompt-conformance 5 prompts
+      clean; help-guide-coverage covers every prompt-required command;
+      exports-parity 5 publishables pass. The first gate run stopped only at
+      format:check with 39 files not biome-format-clean;
+      `biome format --write` was applied to exactly those 39 files, and the diff
+      is formatting only (an AST-printer comparison of each file with its
+      pre-format blob is identical modulo whitespace and trailing commas).
+      Commit-range gate at a68c6ff: PASS, 54 commits in range, 0 offending;
+      git diff --check clean. Log:
+      tmp/run-logs-runner/quality-gates-20261128T130441Z.log."
+    type: info
+    date: "2026-11-28"

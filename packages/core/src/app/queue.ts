@@ -2201,10 +2201,7 @@ export const claimQueueLease = (
     // GH-412 F-2 step 1, and the delivered dispatch refusal: a live same-ref
     // lease under ANY holder refuses `queue.single-flight` inside the fence.
     const sameRefLive = live.find((lease) => lease.ref === ref);
-    if (
-      sameRefLive !== undefined &&
-      (request.noRenewal === true || request.lane !== undefined)
-    ) {
+    if (sameRefLive !== undefined && (request.noRenewal === true || request.lane !== undefined)) {
       return {
         ok: false,
         kind: "queue",
@@ -2237,8 +2234,7 @@ export const claimQueueLease = (
       // with an absent or insufficient balance fails closed.
       const floor = lane.minPaidBalancePerLane;
       if (!budgetAdmits(floor, lane.paidBalance, liveCount)) {
-        const balanceText =
-          lane.paidBalance === undefined ? "absent" : String(lane.paidBalance);
+        const balanceText = lane.paidBalance === undefined ? "absent" : String(lane.paidBalance);
         return {
           ok: false,
           kind: "queue",
@@ -2543,8 +2539,7 @@ export const renewDispatchLease = (
       return { ok: false, kind: "state", code: activeRead.code };
     }
     const existing = activeRead.active.find(
-      (lease) =>
-        lease.repository === request.repository && lease.ref === request.ref,
+      (lease) => lease.repository === request.repository && lease.ref === request.ref,
     );
     if (existing === undefined) return { ok: false, result: "not-owned" };
     if (existing.holder !== request.holder || existing.ref !== request.ref) {

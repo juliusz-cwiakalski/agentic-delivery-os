@@ -10,14 +10,8 @@
  * invocation decided "proceed" before the winner's lease existed, and only an
  * in-fence re-decision refuses it afterwards.
  */
-import {
-  appendDispatchLaneSync,
-  claimQueueLease,
-} from "../../../../packages/core/src/app/index";
-import {
-  ERROR_TABLE,
-  type DispatchDelay,
-} from "../../../../packages/core/src/contracts/index";
+import { appendDispatchLaneSync, claimQueueLease } from "../../../../packages/core/src/app/index";
+import { ERROR_TABLE, type DispatchDelay } from "../../../../packages/core/src/contracts/index";
 import {
   createParityHarness,
   type ParityEnvelope,
@@ -186,10 +180,7 @@ const refusalEnvelope = (code: string): ParityEnvelope => {
   };
 };
 
-const admissionObservation = (
-  h: ParityHarness,
-  code: string | undefined,
-): ParityObservation => {
+const admissionObservation = (h: ParityHarness, code: string | undefined): ParityObservation => {
   const base = h.observe();
   const envelope = code === undefined ? undefined : refusalEnvelope(code);
   const exit = envelope === undefined ? 0 : envelope.exitCode;

@@ -16,9 +16,10 @@ describe("TC-SYNCFACT-004 only a record folds", () => {
     });
     const appended = appendDispatchLaneSync(fixture.store, "fold-failed", record);
     expect(appended.ok).toBe(true);
-    expect(
-      laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-9"),
-    ).toEqual(["sync:failed", "sync-cause:remote-unavailable"]);
+    expect(laneSyncEvidenceRefsForAttempt(fixture.store, record.repository, "attempt-9")).toEqual([
+      "sync:failed",
+      "sync-cause:remote-unavailable",
+    ]);
   });
 
   test("no record folds nothing", () => {

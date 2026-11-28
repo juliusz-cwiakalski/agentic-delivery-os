@@ -630,9 +630,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
 
     const laneFacts = [...repository.lanes].sort(compareTextBy((fact) => fact.ref));
     for (const fact of laneFacts.slice(0, BOARD_MAX_LANES))
-      lanes.push(
-        laneRow(repository.key, fact, input.dispatchWorktreePaths, input.behindByLane),
-      );
+      lanes.push(laneRow(repository.key, fact, input.dispatchWorktreePaths, input.behindByLane));
     omittedBySection.lanes +=
       (repository.omittedLanes ?? 0) + Math.max(0, laneFacts.length - BOARD_MAX_LANES);
 

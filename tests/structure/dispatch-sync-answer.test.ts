@@ -16,7 +16,8 @@ const data = (
   laneSync: {
     outcome,
     branch: "feat/GH-412/x",
-    consumed: outcome === "up-to-date" || outcome === "synced" || outcome === "sync-budget-exhausted",
+    consumed:
+      outcome === "up-to-date" || outcome === "synced" || outcome === "sync-budget-exhausted",
     recorded: outcome === "up-to-date" || outcome === "synced",
     ...extra,
   },
@@ -38,7 +39,9 @@ describe("TC-SYNCTAIL-008 the sync answer contract", () => {
   });
 
   test("exit 0 for up-to-date and synced; 1 for the three refusals", () => {
-    const definition = createSyncCommandDefinition({ run: () => ({ ok: true, data: data("synced") }) });
+    const definition = createSyncCommandDefinition({
+      run: () => ({ ok: true, data: data("synced") }),
+    });
     const projection = definition.exitProjection as (value: unknown) => string;
     expect(projection(data("synced"))).toBe("success");
     expect(projection(data("up-to-date"))).toBe("success");

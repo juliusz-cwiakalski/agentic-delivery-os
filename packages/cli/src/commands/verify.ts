@@ -199,12 +199,12 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
       isHeadReport(data)
         ? renderHeadHuman(data)
         : isCrossRepositoryVerifyGatesReport(data)
-        ? renderCrossRepositoryVerifyGatesHuman(data, brand)
-        : isGatesReport(data)
-          ? renderVerifyGatesHuman(data, brand)
-          : isDeployReport(data)
-            ? renderDeployHuman(data, brand)
-            : undefined,
+          ? renderCrossRepositoryVerifyGatesHuman(data, brand)
+          : isGatesReport(data)
+            ? renderVerifyGatesHuman(data, brand)
+            : isDeployReport(data)
+              ? renderDeployHuman(data, brand)
+              : undefined,
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {

@@ -56,7 +56,11 @@ const runPage = (jobs: readonly string[]) => {
         pageItemCount: 1,
       },
     }),
-    readWorkItem: async () => ({ ok: false as const, reason: "not-attempted" as const, detail: "" }),
+    readWorkItem: async () => ({
+      ok: false as const,
+      reason: "not-attempted" as const,
+      detail: "",
+    }),
     readBattery: () => undefined,
     readConfigDocument: () => undefined,
     readSuiteMap: () => undefined,
@@ -177,7 +181,10 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
               {
                 identity: { provider: "github", entityId: "run-1" },
                 pipelineName: "ci",
-                jobs: jobs.map((state, index) => ({ jobName: `job-${String(index)}`, jobState: state as never })),
+                jobs: jobs.map((state, index) => ({
+                  jobName: `job-${String(index)}`,
+                  jobState: state as never,
+                })),
                 traceEvidence: [],
               },
             ],
@@ -185,7 +192,11 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
           },
         };
       },
-      readWorkItem: async () => ({ ok: false as const, reason: "not-attempted" as const, detail: "" }),
+      readWorkItem: async () => ({
+        ok: false as const,
+        reason: "not-attempted" as const,
+        detail: "",
+      }),
       nowMs: () => now,
       sleep: async (ms: number) => {
         now += ms;
@@ -226,7 +237,11 @@ describe("GH-412 R45 the lane.ci-wait window over the injected clock", () => {
 
   test("unknown at the bound names the observed reason", async () => {
     const { result } = await run(["canceled"], 1_000);
-    expect(result.data).toMatchObject({ verdict: "unknown", reason: "ci-canceled", boundMs: 1_000 });
+    expect(result.data).toMatchObject({
+      verdict: "unknown",
+      reason: "ci-canceled",
+      boundMs: 1_000,
+    });
   });
 
   test("0 means one read and report the observed verdict", async () => {
@@ -328,12 +343,10 @@ describe("GH-412 R50 the expected-job set and the truncation guard", () => {
 
   test("a truncated read is unknown/ci-truncated", async () => {
     const { evaluateHeadCi } = await import("../../packages/core/src/domain/verify-gates");
-    expect(
-      evaluateHeadCi(
-        { items: [], pageItemCount: 0 },
-        { truncated: true },
-      ),
-    ).toMatchObject({ verdict: "unknown", reason: "ci-truncated" });
+    expect(evaluateHeadCi({ items: [], pageItemCount: 0 }, { truncated: true })).toMatchObject({
+      verdict: "unknown",
+      reason: "ci-truncated",
+    });
   });
 });
 
@@ -365,7 +378,11 @@ describe("GH-412 R55 the human head report carries the bound and remedy", () => 
           pageItemCount: 1,
         },
       }),
-      readWorkItem: async () => ({ ok: false as const, reason: "not-attempted" as const, detail: "" }),
+      readWorkItem: async () => ({
+        ok: false as const,
+        reason: "not-attempted" as const,
+        detail: "",
+      }),
       nowMs: () => 0,
       sleep: async () => undefined,
       ciWaitMs: () => 0,
@@ -382,17 +399,13 @@ describe("GH-412 R55 the human head report carries the bound and remedy", () => 
     if (!brand.ok) throw new Error("brand");
     const out: string[] = [];
     const sink = { write: (chunk: string) => out.push(chunk) };
-    await runCli(
-      ["verify", "gates", "GH-412", "--head", HEAD],
-      { stdout: sink, stderr: sink },
-      {
-        brand: brand.value,
-        clock: { now: () => "2026-11-28T00:00:00Z" },
-        newRunId: () => "run-head-human-bound",
-        secrets: [],
-        program: { commands: { verify: definition } },
-      } as never,
-    );
+    await runCli(["verify", "gates", "GH-412", "--head", HEAD], { stdout: sink, stderr: sink }, {
+      brand: brand.value,
+      clock: { now: () => "2026-11-28T00:00:00Z" },
+      newRunId: () => "run-head-human-bound",
+      secrets: [],
+      program: { commands: { verify: definition } },
+    } as never);
     const text = out.join("");
     expect(text).toContain("boundMs=0");
     expect(text).toContain("remedy=");

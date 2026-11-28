@@ -56,7 +56,12 @@ describe("TC-FETCH-001 the fetch argv against a local bare repository", () => {
       // Advance the remote base; the second worktree sees the new head while
       // the first worktree's own FETCH_HEAD is untouched.
       const publisher = join(landscape.root, "worktree-publisher");
-      landscape.runIn(landscape.root, ["clone", "--quiet", landscape.bareRemote, "worktree-publisher"]);
+      landscape.runIn(landscape.root, [
+        "clone",
+        "--quiet",
+        landscape.bareRemote,
+        "worktree-publisher",
+      ]);
       writeFileSync(join(publisher, "second.txt"), "second\n");
       landscape.runIn(publisher, ["add", "second.txt"]);
       landscape.runIn(publisher, ["commit", "--quiet", "-m", "second"]);

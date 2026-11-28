@@ -6,10 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  claimQueueLease,
-  declareQueueEntry,
-} from "../../packages/core/src/app/index";
+import { claimQueueLease, declareQueueEntry } from "../../packages/core/src/app/index";
 import { makeAuditStore } from "../fixtures/state/harness";
 
 const ROOT = process.cwd();

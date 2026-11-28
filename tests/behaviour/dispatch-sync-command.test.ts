@@ -5,10 +5,7 @@
  * `behind` on every form, the answer-only budget refusal, and the check form.
  */
 import { describe, expect, test } from "bun:test";
-import {
-  type LaneSyncPorts,
-  runLaneSync,
-} from "../../packages/core/src/app/dispatch-lane-sync";
+import { type LaneSyncPorts, runLaneSync } from "../../packages/core/src/app/dispatch-lane-sync";
 import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
 
 const REF = "GH-412";
@@ -299,7 +296,11 @@ describe("GH-412 R55 the three M1 edge arms", () => {
     const result = await runLaneSync(p, { ref: REF, check: false });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.laneSync).toMatchObject({ outcome: "failed", cause: "unclassified", consumed: false });
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      cause: "unclassified",
+      consumed: false,
+    });
     expect(result.data.laneSync.behind).toBeUndefined();
     expect(calls.merge).toBe(0);
   });
