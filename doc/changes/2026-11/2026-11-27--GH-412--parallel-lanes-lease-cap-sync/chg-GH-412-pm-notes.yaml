@@ -10,7 +10,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-28T06:49:50.671Z }
   delivery_planning: { started: null, completed: 2026-11-28T07:58:36.427Z }
   dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-28T09:46:03.317Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -1061,29 +1061,27 @@ notes:
       deviation from 'one commit per logical fix'."
     type: info
     date: "2026-11-28"
-  - text: "Delivery fix after the documentation reconciliation: five
-      doc-conformance rows still required the pre-reconciliation
-      twenty-nine-family / `push`-last phrases. Updated in
-      tests/checks/doc-conformance.test.ts only (no page edited by this fix):
-      GH-320 TC-BIN-070 and GH-346 TC-INST-111/112 now require
-      `feature-cli-entrypoint.md`'s `thirty families` (and list
+  - text: "Delivery fix after the documentation reconciliation: five doc-conformance
+      rows still required the pre-reconciliation twenty-nine-family /
+      `push`-last phrases. Updated in tests/checks/doc-conformance.test.ts only
+      (no page edited by this fix): GH-320 TC-BIN-070 and GH-346 TC-INST-111/112
+      now require `feature-cli-entrypoint.md`'s `thirty families` (and list
       `twenty-nine families` as stale); GH-350 phase 8 now requires `exactly
       30`, `at exactly 30 families`, `30-family mount`, `family-count pins read
       30`, the thirty-family prompt-required set, the glossary tail ending
       `push`, and `sync`, and the registry's exact thirty-family sentence
-      (`loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last);
-      GH-350 documentation truth now requires the `30-family mount`,
-      `30-family counts`, and the loop test-spec's `30 families with `sync`
-      last, `push` 29th`. The same file was swept for other 29/`push`-last
-      prompt-family pins; every remaining 29 is in a stale list.
-      Observation, not fixed here because pages were out of scope:
-      feature-metrics.md still states `family-count pins read 29` and
-      `mounted family count (29)`; its `30-family mount` phrase is pinned, and
-      the two stale statements are deliberately neither required nor listed
-      stale, so the page defect remains for the doc owner.
-      Tests: TMPDIR=$PWD/tmp/tmpdir bun test
+      (`loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last); GH-350
+      documentation truth now requires the `30-family mount`, `30-family
+      counts`, and the loop test-spec's `30 families with `sync` last, `push`
+      29th`. The same file was swept for other 29/`push`-last prompt-family
+      pins; every remaining 29 is in a stale list. Observation, not fixed here
+      because pages were out of scope: feature-metrics.md still states
+      `family-count pins read 29` and `mounted family count (29)`; its
+      `30-family mount` phrase is pinned, and the two stale statements are
+      deliberately neither required nor listed stale, so the page defect remains
+      for the doc owner. Tests: TMPDIR=$PWD/tmp/tmpdir bun test
       tests/checks/doc-conformance.test.ts -> 61 pass, 0 fail;
-      help-guide-coverage + reference-page-parity -> 10 pass, 0 fail;
-      git diff --check clean."
+      help-guide-coverage + reference-page-parity -> 10 pass, 0 fail; git diff
+      --check clean."
     type: info
     date: "2026-11-28"

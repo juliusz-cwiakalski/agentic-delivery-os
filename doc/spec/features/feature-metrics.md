@@ -263,7 +263,7 @@ The identity resolves by exact code only and joins the closed two-segment allowl
 
 ### Mounting
 
-`metrics` is the twenty-fourth prompt-required command family, appended after `steer` and before GH-295's `supervise` in `PROMPT_REQUIRED_COMMANDS`. The production composition supplies its runtime unconditionally — the read-only state store, the local PM context, the project root and its configuration directory, the injected clock, and the file facts — so the family appears in root `--help`, answers `metrics --help` at exit 0, and serves its M2 reference page through the per-command page-root mapping. The help-coverage inventory carries the metrics row and reference page. The family-count pins read 29 and no stale 23, 24, 25, 26, 27, or 28 remains, and mounting changes no other command's composition.
+`metrics` is the twenty-fourth prompt-required command family, appended after `steer` and before GH-295's `supervise` in `PROMPT_REQUIRED_COMMANDS`. The production composition supplies its runtime unconditionally — the read-only state store, the local PM context, the project root and its configuration directory, the injected clock, and the file facts — so the family appears in root `--help`, answers `metrics --help` at exit 0, and serves its M2 reference page through the per-command page-root mapping. The help-coverage inventory carries the metrics row and reference page. The family-count pins read 30 and no stale 23, 24, 25, 26, 27, 28, or 29 remains, and mounting changes no other command's composition.
 
 ## Technical Architecture & Codebase Map
 
@@ -389,7 +389,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 ### Maintenance
 
 - **Committed-data coupling.** The baseline-consumed entries depend on the log's metric IDs, definitions, and status semantics. A definition change allocates a new `MET-` ID and the vocabulary extends by exact declaration, never by pattern.
-- **Count pins.** The error-table counts (176 / 175 / 75 / +142) and the mounted family count (29) are pinned in the sites the registration and mounting suites enumerate; a future identity or family addition moves them the same way.
+- **Count pins.** The error-table counts (176 / 175 / 75 / +142) and the mounted family count (30) are pinned in the sites the registration and mounting suites enumerate; a future identity or family addition moves them the same way.
 - **Vocabulary closure.** Metric IDs, classes, verdicts, evaluation states, and bases are closed sets in the contract module; a new member is a contract change with its own consumers, not a data value.
 - **Threshold ownership.** Thresholds are project policy; the tooling ships none and operators maintain theirs in their project's committed document.
 
