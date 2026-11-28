@@ -112,6 +112,7 @@ produced):
 | Removal of a ref with no entry | `queue.entry.unobserved` | 1 |
 | Removal or claim blocked by a precondition (`lease-held`, owner hold) | `queue.precondition.unmet` | 1 |
 | Claim for another ref while a live lease is held in one repository | `queue.lease-conflict` | 1 |
+| Claim when the lane cap is full, the declared budget cannot fund it, or a live lane consumed its sync iteration | `queue.lease-conflict` (above cap `1`, with `cap:<n>; live:<n>` in the bounded detail), `queue.budget-unmet`, `queue.sync-budget-exhausted` | 1 |
 | Out-of-vocabulary reason, non-canonical ref, malformed grammar | `input.value.rejected` | 1 |
 | Cycle-closing add | `queue.dependency-cycle` | 1 |
 | Tracker credential rejected during reconcile | `provider.auth.rejected` | 1 |
@@ -236,7 +237,11 @@ $ <binary> queue claim GH-310 --holder lane-2 --json
 `queue.dependency-cycle`, `queue.lease-conflict`,
 `queue.park-condition-stuck`, `queue.entry.unobserved`,
 `queue.precondition.unmet`, `queue.reason-missing`,
-`queue.single-flight` (seven queue identities). An invocation rejection
+`queue.single-flight`, `queue.budget-unmet`, `queue.sync-budget-exhausted`
+(nine queue identities). The two admission rows are raised on `dispatch <ref>`
+by the in-claim order below; above cap `1` the capacity refusal keeps the
+delivered `queue.lease-conflict` identity and carries `cap:<n>; live:<n>` only in
+its bounded detail. An invocation rejection
 such as an unknown park cause reuses `fallback.invocation` at exit 1; an
 out-of-vocabulary `--reason` value, a non-canonical ref, or a malformed
 grammar token is `input.value.rejected` at exit 1; a reconcile over an
@@ -365,16 +370,18 @@ and an exact `remainder`; a repeat run over reconciled entries exits 0 and
 reports the second observation truthfully.
 
 Per-ref single-flight precedence (distinct from the scheduling engine's
-per-pass single-flight — one action per repository per pass — and from the
-repository-exclusive lease, both unchanged). Every requester/live-lease pair
+per-pass capacity — at most the repository's remaining lane capacity per pass —
+and from the lane lease and its cap, both described below). Every
+requester/live-lease pair
 has exactly one outcome:
 
 | Path | Live lease state | Outcome |
 |---|---|---|
 | dispatch family (`dispatch run`, composed daemon supervision claim) | recorded ref = requested ref, any holder | refused `queue.single-flight` at exit 1, envelope-root `detail.holder` names the holder; zero records, zero events |
-| dispatch family | recorded ref ≠ requested ref, any holder | refused `queue.lease-conflict` at exit 1 |
-| dispatch family | no live lease | `claimed` (one `acquired` record) |
-| dispatch family | stale lease (heartbeat age ≥ TTL) | `taken-over` + incident evidence |
+| dispatch family | live lane count ≥ `lane.max-concurrent-lanes`, work item not live | refused `queue.lease-conflict` at exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease |
+| dispatch family | a live lane consumed its sync iteration | refused `queue.sync-budget-exhausted` at exit 1, naming the live lane |
+| dispatch family | the declared budget cannot fund a further lane | refused `queue.budget-unmet` at exit 1, naming the floor, the required total, and the declared balance or its absence |
+| dispatch family | nothing live, or a stale lease on the requested ref | `claimed` (one `acquired` record), or `taken-over` + incident evidence for a stale lease |
 | `queue claim` | same ref, caller's own holder | `renewed` (one record, no session, no `detail`) |
 | `queue claim` | same ref, another holder | refused `queue.single-flight` at exit 1, envelope-root `detail.holder` |
 | `queue claim` | other ref, any holder | refused `queue.lease-conflict` at exit 1, the lease's recorded ref unchanged |
@@ -397,6 +404,25 @@ refusing. Renewal is narrowed to one (repository, ref, holder): a same-holder
 claim for a different ref refuses `queue.lease-conflict`, and the lease's
 recorded ref is never rewritten. The direct `claimQueueLease` seam keeps its
 delivered same-holder/same-ref renewal, and the dispatch caller never renews.
+
+**The lane lease and its admission.** A dispatch lane acquires a `worktree`-scope
+lease under the per-lane key `queue.leases:<repository>#<ref>`; the operator
+`queue claim` and the daemon keep the `repo-exclusive` lease under the repository
+key and stay at most one lane per repository. The fold yields at most one active
+lease per `(repository, work item)`, and a live `repo-exclusive` lease fills every
+lane slot. The cap is `lane.max-concurrent-lanes` (positive integer, shipped default
+`1`) and the budget is `lane.min-paid-balance-per-lane` (floor, default `0`) with
+the operator-declared `lane.paid-balance` (absent by default): a positive floor
+admits a further lane only when the declared balance is at least
+`floor × (live + 1)`, with the live count starting at `0`. A live lane's sync
+iteration is read from one bounded `dispatch.lane-sync` family read; any record
+carrying `iteration` marks it spent, and an unreadable family fails closed with the
+delivered `state.*` identity. A cap above `1` with
+`lane.disable-worktrees: true` is refused at configuration validation with
+`config.value.invalid` naming `lane.max-concurrent-lanes` (the worktree guard). A
+work item whose plan declares two or more member repositories is refused
+`dispatch.multi-repository-unsupported` after one bounded local plan read, before
+the claim.
 
 ## HELP
 

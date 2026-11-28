@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PROVIDER-PROFILES
 status: Current
 created: 2026-11-07
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
 summary: "Model-profile selection and provider watching: the typed provider.profiles branch (tiers, profiles, seats with a typed pacingClass, preference chain, pacing rungs, watch targets, optional per-profile peak-window rules that drive both owning lane watches and ship empty), the pure selection engine (declarative heuristics, hard capability gate, lazy memoized eligibility probes over declaration, enablement, declared peak, recorded parks, and watch freshness, with seat-level substitution and a named refusal), profile park/switch/revert with a persisted target record, the coding-plan/DeepSeek/OpenAI watch mappings, the provider profile resolve and provider watch status CLI surfaces, and resolve-before-spawn with a hardened data-v1 env-record contract."
 links:
-  related_changes: ["GH-234", "GH-182", "GH-233", "GH-242", "GH-294", "GH-335", "GH-350", "GH-374", "GH-377", "GH-413"]
+  related_changes: ["GH-234", "GH-182", "GH-233", "GH-242", "GH-294", "GH-335", "GH-350", "GH-374", "GH-377", "GH-412", "GH-413"]
   related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "TDR-0028", "TDR-0032", "TDR-0062", "TDR-0075"]
   contracts:
     - "packages/core/src/contracts/provider-profile.ts"
@@ -21,6 +21,11 @@ links:
 ## Overview
 
 Model profiles turn model routing from hand-maintained environment discipline into declared, validated, replayable machinery. A **tier** is a responsibility group; a **profile** is a named model-per-tier assignment with per-seat capability descriptors, an optional per-agent override, the providers it uses, and a typed `pacingClass` per seat. A **preference chain** declares the base profile and fallbacks; **pacing** declares ordered goal priorities, named rungs, and the subscription-window tail. All of it is layered configuration and ships **empty by default**: a fresh installation declares no profile and refuses a spawn with a classified error rather than inventing a model.
+
+The declared lane budget is deliberately not a provider-profile value:
+`lane.min-paid-balance-per-lane` and `lane.paid-balance` live in the typed `lane`
+configuration branch, so funding a further lane never changes provider selection,
+model routing, or profile eligibility ([Configuration Layer](feature-config-layer.md), [Dispatch Engine](feature-dispatch-engine.md)).
 
 Selection is pure policy. The hard capability gate runs first (a text-only seat never receives a vision task, regardless of chain position or quota pressure), then the preference chain is walked in declared order. A profile is eligible if and only if every provider it uses is available, and availability is composed from the declared descriptor, its enablement, its declared peak window, the verified provider-park fold, and recorded watch freshness — all read from local state, with no live quota fetch, no watch transport call, no credential read, and no state write. Probes are lazy and memoized once per provider per pass, and a probe failure is never availability. The first fully eligible profile wins; every later profile is reported as shadowed-equivalent without a probe. Seat resolution then re-checks each seat's effective model against recorded unavailability — an active provider-attributable park or a stale watch observation — and either takes the seat from the first valid later profile or refuses `provider.profile.unavailable`, naming the seat and the provider. The decision is a structured envelope carrying the profile, tier, rung, per-agent overrides, the full eligibility list, and events.
 

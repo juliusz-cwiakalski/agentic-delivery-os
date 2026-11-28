@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-25
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), and the merge.* / verify.deploy.* error identities."
+summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing with crafted metadata and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -209,6 +209,24 @@ merge sequence `verify gates <ref>` → `merge <ref>` lands with no intermediate
 step. `merge --dry-run` is an evaluation-only surface: it appends its
 merge-applicable verification record and lands nothing, and it is never a
 required pre-step on the landing path.
+
+The **CI-only head read** the sync tail performs is a mode of `verify gates`
+(`verify gates <ref> --head <sha>`), not a separate command: it reads the pushed
+head's required checks with no open pull request, skips the lifecycle and
+pull-request gates, and appends **no** verification record and no capsule event.
+That is deliberate: a CI-only evaluation must not feed this freshness envelope, so
+it can never be consumed as merge evidence. The envelope therefore accepts records
+only from the two producers named above, and `--head` is a `gates`-only flag that
+`merge` and `verify deploy` do not accept.
+
+The base a lane merges is the base the sync fetched. Because an append-only sync
+merge brings the fetched base into the change branch, a synced lane's head contains
+the base, and its pull request is not behind at landing. The merge transaction
+performs no fetch: it reads the head it verified and the provider's mergeability.
+`merge.sync-required` remains the backstop for a base that moved after the lane's
+fetch — `dirty` when the request reads conflicting with no landing attempt, and
+`behind-unconfirmed` when the provider refused and the one bounded re-read cannot
+separate an out-of-date head from another protection rule.
 
 ## Change-branch resolution and convergence
 
@@ -488,7 +506,9 @@ identity.
 - No path mutates the head it verified: there is no internal rebase, no fetch,
   no push, and no force, bypass, auto-merge, queue, or landing-retry variant; the
   mutation union cannot express them, and a production-source scan runs with a
-  mandatory failing control.
+  mandatory failing control. The base fetch the sync performs is a sibling
+  git-adapter seam, not a member of the merge seam: the merge seam declares no
+  network and no remotes, and its no-fetch scan stays green.
 - The composition's declared emittable set (`MERGE_COMPOSITION_EMITTABLE_CODES`
   plus the declared `merge.gate.<gate-id>.failed` family) is exhaustive over
   every code its refusal branches can emit, and every emitted pair resolves to a

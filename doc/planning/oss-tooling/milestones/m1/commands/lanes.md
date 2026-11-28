@@ -32,7 +32,16 @@ when it is not.
 Text: one line per lane with state and reason. Envelope `data` (schema
 `delivery.lanes.v1`): `lanes[]` (`id`, `ref`, `state`, `reason`, `lease`,
 `leaseScope`, `restarts`, `amplification`, `amplificationWarning`,
-`weightClass`), `findings[]`, `degraded[]`, `truncated`, `counts`.
+`weightClass`, and the additive optional `leaseHolder`, `worktreePath`, `until`,
+and `behind`), `findings[]`, `degraded[]`, `truncated`, `counts`.
+
+`behind` is the additive advisory boolean (GH-412): `true` when the lane's branch
+does not contain the base head its newest `dispatch.lane-sync` record fetched (and
+otherwise the local head of the lane record's `baseRef`). It is present exactly
+when computable, costs at most one bounded lane-sync family read per answer
+(taken only when a listed lane has a worktree path) and at most two bounded
+read-only local git invocations per lane, and carries no merge authority. A lane
+whose fact is absent renders byte-identically to a lane without it.
 
 ## EXIT STATUS
 
@@ -106,7 +115,8 @@ set is `delivering`, `idle-with-reason`, `parked`, `merge-ready`, `in-review`,
 `failed`; an idle reason is a declared token, and a parked reason is
 `parked:<cause>` over the closed cause set. Each lane carries its lease holder
 and scope when held, `restarts` and `amplification` from the delivered economics
-fold (`null` plus a warning when underivable), and its weight class.
+fold (`null` plus a warning when underivable), its weight class, and the additive
+optional `leaseHolder`, `worktreePath`, `until`, and `behind` facts (GH-412).
 
 Machine envelope: `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts`.
 An empty queue is an explicit observed-empty with counts. `show` returns one

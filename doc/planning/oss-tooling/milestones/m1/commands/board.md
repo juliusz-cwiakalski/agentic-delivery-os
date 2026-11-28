@@ -26,6 +26,12 @@ on one screen) arrives in M2-S4 sharing this state source.
 Text: aging grid. Envelope `data`: `gates[]` (id, kind, ref, age,
 slaState (fresh, escalated, default-applied), default, waived by).
 
+The delivered full board's `LANES` rows carry the additive optional `behind` fact
+alongside `worktreePath`; it is `true` when the lane's branch does not contain the
+base head its newest sync record fetched, is present only when computable, and
+carries no merge authority. See [board v1](../../m2/commands/board.md) for the
+delivered contract.
+
 ## EXIT STATUS
 
 0 rendered; 2 collectors unavailable (declared).

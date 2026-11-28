@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-413", "GH-416"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416"]
 ---
 
 # Change Lifecycle
@@ -428,20 +428,24 @@ flowchart TD
 
 **Actions**:
 
-- `@pm` invokes `@pr-manager` to create or update the PR/MR. `@pr-manager` pushes a clean branch before any create or update, and that pre-PR push is unchanged.
+- `@pm` runs `sync <workItemRef>` first: one bounded fetch of the base branch, one behind test, and one append-only merge of the fetched base only when the lane is behind and its one merge iteration is unspent. The answer carries `consumed` and `behind` ([sync reference page](../planning/oss-tooling/milestones/m4/commands/sync.md)).
+- When that answer's `consumed` is `true` (the lane's `dispatch.lane-sync` family records a consumed iteration) and no PR/MR exists yet, `@pm` runs the evidence sequence in this order: the post-sync commit-range gate over the current range (`./scripts/lint-commit-range.sh --base <base>`), `push <workItemRef>` of the synced head, and one CI-only `verify gates <workItemRef> --head <sha>` read on the pushed head within `lane.ci-wait`. A `FAIL` or unresolved `ERROR` gate, a refused push, and a red, pending, or unknown CI each stop the phase with no PR/MR. When the answer is `up-to-date` with `consumed: false`, none of the three runs.
+- `@pm` invokes `@pr-manager` to create or update the PR/MR. `@pr-manager` pushes a clean branch before any create or update, and that pre-PR push is unchanged; when a sync ran, it follows the synced-head push, so it is never the first remote write of a synced tail.
 - `@pm` records the PR/MR URL as a pm-notes `notes:` entry, landed by the commit primitive.
 - `@pm` assigns the ticket to a human reviewer in the tracker.
 - `@pm` runs `phase complete <workItemRef> pr_creation`, which lands the phase-completion commit.
 - `@pm` runs `push <workItemRef>`: one non-force push of the change branch's head — the phase-completion commit just landed — to the checkout's configured push remote through the delivered push seam, followed by one durable `dispatch.lane-push` record. A refused push is a data-bearing answer at exit `1` with one closed cause; the lane does not retry, force, author a commit to make it succeed, or reopen a phase. The engine's ensure-push reconciles a pushable branch at the next classification ([push reference page](../planning/oss-tooling/milestones/m4/commands/push.md)).
-- `@pm` states the final message: the PR/MR URL and the push outcome, naming the cause on a refusal and never claiming the branch is on the remote.
+- `@pm` runs `sync <workItemRef> --check`: it reports the newest sync record plus `behind` and invents no outcome; it fetches, merges, gates, pushes, and records nothing.
+- `@pm` states the final message: the PR/MR URL, the push outcome, the sync outcome, and the CI decision label, naming the cause on a refusal and never claiming the branch is on the remote.
 - **STOP**: Do not start another ticket automatically.
 
-**Outcome**: PR/MR is ready for human review, the lane's own last commit is pushed (or the refusal is named with its cause), and the ticket is assigned.
+**Outcome**: PR/MR is ready for human review, the lane's last commit is on the remote (or the refusal is named with its cause), the lane's sync outcome and CI decision are named, and the ticket is assigned.
 
 **Exit criteria**:
 
-- PR/MR exists and is up to date.
+- PR/MR exists and is up to date, and was created only on a head that contains the fetched base.
 - The `push <workItemRef>` answer is recorded (`pushed`), or a refusal is reported with its cause.
+- The sync outcome and the CI decision label are named in the final message.
 - Ticket is assigned to a human reviewer.
 - `@pm` stops and waits for human approval and merge.
 
@@ -557,7 +561,7 @@ Finalization is variant-aware and read-only. `verify change <ref>` checks the ef
 | 8. review_fix | `@reviewer` | `@coder` |
 | 9. quality_gates | `@runner` | `@fixer` |
 | 10. dod_check | `@pm` | — |
-| 11. pr_creation | `@pr-manager` | `@pm` (records the PR URL note, lands `phase complete <ref> pr_creation`, runs `push <ref>`) |
+| 11. pr_creation | `@pr-manager` | `@pm` (runs `sync <ref>`, the evidence sequence keyed on `consumed`, records the PR URL note, lands `phase complete <ref> pr_creation`, runs `push <ref>` and `sync <ref> --check`) |
 
 ---
 

@@ -79,13 +79,22 @@ recorded attempt — including a `pr-open` attempt — is the resumable artifact
 rather than a fresh spawn. A pre-session refusal appends no lease, lane, attempt,
 or queue record.
 
-The dispatch claim decides the per-ref verdict inside the claim: a live lease
+The dispatch claim decides the admission verdict inside the claim, in one fixed
+order: a live lease
 that already records the requested ref refuses `queue.single-flight` with the
-holder at the failure-envelope root, a live lease on another ref refuses
-`queue.lease-conflict`, a stale lease is taken over with incident evidence, and no
-live lease claims. Store-fence contention is waited out within the lease TTL and
+holder at the failure-envelope root; a live lane count at or above
+`lane.max-concurrent-lanes` refuses `queue.lease-conflict` (above cap `1` the
+bounded detail appends `cap:<n>; live:<n>` and names the newest other-ref live
+lease); a declared budget that cannot fund the lane refuses `queue.budget-unmet`;
+a live lane that consumed its sync iteration refuses `queue.sync-budget-exhausted`;
+otherwise the claim acquires the `worktree`-scope lane lease under
+`queue.leases:<repository>#<ref>`, or takes over a stale one with incident
+evidence. Store-fence contention is waited out within the lease TTL and
 then re-decided. The dispatch caller never renews; the sibling `queue claim`
-keeps its own-holder renewal and repository exclusivity unchanged.
+keeps its own-holder renewal and its `repo-exclusive` repository exclusivity
+unchanged. A work item whose plan declares two or more member repositories is
+refused `dispatch.multi-repository-unsupported` after one bounded local plan read,
+before the claim.
 
 Dual-run keeps the bash stack authoritative. A repository moves to
 engine-authoritative only when the evidence-based handover bar is met. The bar is
@@ -246,7 +255,13 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
   `dispatch.lane-push` record whose attempt identity equals the addressed lane's,
   rendered as additive human lines only when present, and read through one
   additional bounded record read
-  ([push reference page](../../m4/commands/push.md)).
+  ([push reference page](../../m4/commands/push.md)). It carries the additive
+  optional `worktreePath` and the additive optional `behind` fact: `true` when the
+  lane's branch does not contain the base head its newest sync record fetched (and
+  otherwise the local head of the lane record's `baseRef`), present only when
+  computable, computed with at most one bounded lane-sync family read per answer
+  and at most two bounded read-only local git invocations per lane, with no network
+  call and no append, and carrying no merge authority ([sync reference page](../../m4/commands/sync.md)).
 - `is-delivering` answers a boolean: `ref` set for the per-ref form (no `refs`
   list), `ref=null` with up to 20 `refs` and one truncation fact for the
   repository-wide form. Exit `0` when in progress and `1` when not; the JSON
@@ -368,7 +383,10 @@ $ <binary> dispatch stop GH-354 --cause peak-window --until 2026-11-12T10:00:00Z
 `provider.payload.invalid`, `input.value.rejected`,
 `dispatch.session.spawn-failed`, `dispatch.restart-budget-exceeded`,
 `dispatch.resume-uneconomical`, `dispatch.state-unverified`,
-`dispatch.resume-parked`. The `dispatch.resume-parked` row is the pre-session
+`dispatch.resume-parked`, `dispatch.multi-repository-unsupported`. The `dispatch.multi-repository-unsupported` row refuses a work item
+whose plan declares two or more member repository keys, at exit `1`, projection
+`user-validation`, category `user`, non-retryable, consequence `not_landed`,
+after one bounded local plan read. The `dispatch.resume-parked` row is the pre-session
 refusal of a resume or re-dispatch whose lane's standing peak-window park has
 not expired: exit `2`, projection `platform-provider`, category `transient`,
 retryable, consequence `not_landed`, with a remediation to resume after the

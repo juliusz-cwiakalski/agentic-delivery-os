@@ -50,7 +50,11 @@ the root delta and [../contracts.md](../contracts.md) for the contract.
 ## OUTPUT
 
 Text: five sections in fixed order - `LANES`, `GATES`, `ASKS`, `ACTIONS`, `PARKED` - each
-row naming its clone identity, ref, and owner. A header states the audience,
+row naming its clone identity, ref, and owner. A `LANES` row appends
+`behind=<true|false>` when the additive `behind` fact is present and nothing when
+it is absent; the fact is `true` when the lane's branch does not contain the base
+head its newest sync record fetched (and otherwise the local head of the lane
+record's `baseRef`), and it carries no merge authority. A header states the audience,
 scope, selection, repository count, and per-repository collector evidence. An
 empty board or the `unbound` scope renders `observed-empty`. Each section label
 carries a `+N more <section> omitted` marker when the human cap, the machine
@@ -65,7 +69,7 @@ Envelope `data` carries:
 | `scope` | `repository` or `unbound` |
 | `selection` | `current`, `project`, or `all` |
 | `repositories[]` | The included clone identities, ascending, unique, at most 128 |
-| `lanes[]` | Active lanes with ref, phase, lease holder, and owner |
+| `lanes[]` | Active lanes with ref, phase, lease holder, owner, and the additive optional `worktreePath` and `behind` |
 | `gates[]` | Open gates with ref, condition, SLA state, drawn default, and owner |
 | `asks[]` | Owner asks with age, drawn default, and default state |
 | `actions[]` | Open retro improvement actions with owner, level, age, aging state, and window count/limit |
