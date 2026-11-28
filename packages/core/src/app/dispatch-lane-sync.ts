@@ -186,7 +186,7 @@ export const runLaneSync = async (
           ...(newest.headAfter === undefined ? {} : { headAfter: newest.headAfter }),
           ...(newest.paths === undefined ? {} : { paths: newest.paths }),
           ...(newest.cause === undefined ? {} : { cause: newest.cause }),
-          ...(newest.iteration === undefined ? {} : { iteration: newest.iteration }),
+          // R50: `--check` never merges, so it echoes no `iteration` member.
           consumed,
           recorded: false,
         }),

@@ -147,8 +147,10 @@ export const admissionOtherRefLease = async (): Promise<ParityObservation> => {
 /* ------------------------------------------------------------------------- */
 /* GH-412 — the admission registry rows: the claim seam in lane mode.         */
 /* Each scenario drives the delivered claim directly (the admission verdict is */
-/* decided inside its fence), so the rows stay runnable while the production  */
-/* dispatch binding still supplies the delivered non-lane mode.               */
+/* decided inside its fence) over the production claim entry point, so each   */
+/* row exercises the claim construction and outcome rather than an error-table */
+/* lookup. The lane mode is passed explicitly; the production dispatch binding */
+/* supplies it from composition (R49).                                        */
 /* ------------------------------------------------------------------------- */
 
 const laneClaim = (

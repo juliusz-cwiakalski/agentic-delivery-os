@@ -106,13 +106,6 @@ const O_FAILED = HARNESS_OUTCOMES[2];
 type DispatchToken = DeliveryResultToken;
 
 /**
- * The lane-push reserved references for one attempt (GH-416 F-3, DM-2): one
- * bounded read of the lane-push family per classification, filtered to the
- * resolved repository first and matched on the exact attempt identity. An
- * unreadable store, no record, a foreign attempt, and a record without identity
- * each contribute nothing; the fold never fabricates a lane push.
- */
-/**
  * The GH-412 sync evidence fold: at most two references from the newest
  * `dispatch.lane-sync` record of the resolved repository and attempt
  * (`sync:<outcome>`, plus `sync-cause:<cause>` on a failed record). Only a
@@ -142,6 +135,13 @@ export const laneSyncEvidenceRefsForAttempt = (
   ];
 };
 
+/**
+ * The lane-push reserved references for one attempt (GH-416 F-3, DM-2): one
+ * bounded read of the lane-push family per classification, filtered to the
+ * resolved repository first and matched on the exact attempt identity. An
+ * unreadable store, no record, a foreign attempt, and a record without identity
+ * each contribute nothing; the fold never fabricates a lane push.
+ */
 export const lanePushEvidenceRefsForAttempt = (
   store: StateStorePort,
   repository: string,

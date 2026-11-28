@@ -628,7 +628,13 @@ export const createVerifyGatesHeadHandler = (
           },
         };
       }
-      const evaluation = evaluateHeadCi(page.value);
+      // R50: honour the declared expected-job set, when the workflow read
+      // supplies one; an absent/unreadable workflow adds no constraint.
+      const workflow = runtime.readWorkflow();
+      const expectedJobs = workflow.outcome === "read" ? workflow.names : undefined;
+      const evaluation = evaluateHeadCi(page.value, {
+        ...(expectedJobs === undefined ? {} : { expectedJobs }),
+      });
       if (evaluation.verdict === "pass" || evaluation.verdict === "fail") {
         return {
           data: {

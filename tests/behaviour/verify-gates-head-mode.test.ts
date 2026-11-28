@@ -286,7 +286,9 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
   test("a bare `--head` is the delivered input rejection", async () => {
     const result = await cli(["gates", "GH-412", "--head"]);
     expect(result.exitCode).toBe(1);
-    // The parser refuses the missing value before any read.
+    // The delivered parser has no distinct missing-value identity: its
+    // missing-value reason is the outer `fallback.invocation` rejection, so
+    // that identity is kept rather than inventing a new one.
     expect(result.text.length).toBeGreaterThan(0);
     expect(result.text).toContain("missing value");
   });
@@ -294,5 +296,40 @@ describe("GH-412 R42 the flag is a parser-level value-taking flag", () => {
   test("the human head block renders instead of throwing", async () => {
     const result = await cli(["gates", "GH-412", "--head", HEAD]);
     expect(result.exitCode).toBe(0);
+  });
+});
+
+describe("GH-412 R50 the expected-job set and the truncation guard", () => {
+  test("an expected job missing from the page is unknown/ci-missing-jobs", async () => {
+    const { evaluateHeadCi } = await import("../../packages/core/src/domain/verify-gates");
+    const page = {
+      items: [
+        {
+          identity: { provider: "github", entityId: "run-1" },
+          pipelineName: "ci",
+          jobs: [{ jobName: "test", jobState: "succeeded" as const }],
+          traceEvidence: [],
+        },
+      ],
+      pageItemCount: 1,
+    };
+    expect(evaluateHeadCi(page, { expectedJobs: ["test", "lint"] })).toMatchObject({
+      verdict: "unknown",
+      reason: "ci-missing-jobs",
+    });
+    expect(evaluateHeadCi(page, { expectedJobs: ["test"] })).toMatchObject({
+      verdict: "pass",
+      reason: "ci-green",
+    });
+  });
+
+  test("a truncated read is unknown/ci-truncated", async () => {
+    const { evaluateHeadCi } = await import("../../packages/core/src/domain/verify-gates");
+    expect(
+      evaluateHeadCi(
+        { items: [], pageItemCount: 0 },
+        { truncated: true },
+      ),
+    ).toMatchObject({ verdict: "unknown", reason: "ci-truncated" });
   });
 });

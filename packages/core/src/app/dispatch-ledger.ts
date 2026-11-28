@@ -489,6 +489,16 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   ) {
     return false;
   }
+  // GH-412 DM-6: `baseRef` is the recorded base branch; when present it is a
+  // non-empty single-line ref, never an inferred or empty value.
+  if (
+    value.baseRef !== undefined &&
+    (typeof value.baseRef !== "string" ||
+      value.baseRef.length === 0 ||
+      /[\r\n]/u.test(value.baseRef))
+  ) {
+    return false;
+  }
   if (value.state === "active")
     return value.lastToken === undefined && value.lastOutcome === undefined;
   if (value.state !== "terminal") return false;

@@ -201,6 +201,10 @@ The change specification (v1.6) and plan (v1.4) carry DEC-1..DEC-14 and the nine
 
 Medium-high. Every clause rests on delivered code and a passed test; the residual uncertainty is operational (concurrency at a raised cap and the single-iteration policy), which the revisit triggers and the declared residuals name.
 
+## Provenance
+
+This record was drafted in the GH-412 delivery session after the delegated `@decision-advisor` run did not return in time, and the in-session draft was adopted by the PM as the record on the branch; the owner accepts or rejects it at the pull request.
+
 ## References
 
 - GH-412 specification v1.6 (`doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-spec.md`), DEC-1..DEC-14 and Appendices A–G.

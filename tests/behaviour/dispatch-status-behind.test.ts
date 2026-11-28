@@ -104,3 +104,26 @@ describe("TC-BEHIND-004 the comparison-base preference", () => {
     expect(readNewestSync).toBe(1);
   });
 });
+
+/* GH-412 TC-BEHIND-002/004 — the captured pre-change lane record. */
+import { BRANCH_POINT_LANE_RECORD, BRANCH_POINT_LANE_KEYS } from "../fixtures/dispatch/lane-record-branch-point";
+import { isDispatchLaneRecord } from "../../packages/core/src/app/dispatch-ledger";
+
+describe("GH-412 the pre-change lane record answers absence", () => {
+  test("the captured record is valid, carries no baseRef, and computes no behind", async () => {
+    expect(isDispatchLaneRecord(BRANCH_POINT_LANE_RECORD)).toBe(true);
+    expect(Object.hasOwn(BRANCH_POINT_LANE_RECORD, "baseRef")).toBe(false);
+    expect(Object.keys(BRANCH_POINT_LANE_RECORD).sort()).toEqual([...BRANCH_POINT_LANE_KEYS].sort());
+    let familyReads = 0;
+    const behind = await computeBehindByLane([BRANCH_POINT_LANE_RECORD], {
+      readNewestSync: () => {
+        familyReads += 1;
+        return {};
+      },
+      readBaseHead: async () => "aaaa",
+      isContained: async () => true,
+    });
+    expect(behind).toEqual({});
+    expect(familyReads).toBe(1);
+  });
+});

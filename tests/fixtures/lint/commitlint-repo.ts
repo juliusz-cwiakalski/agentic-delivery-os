@@ -66,6 +66,14 @@ export const createCommitlintRepo = (input: {
   if (input.noConfig !== true) run(["add", "commitlint.config.js"]);
   run(["commit", "--quiet", "-m", "chore: seed the fixture"]);
   const base = run(["rev-parse", "HEAD"]);
+  // A real merge commit in the range: the delivered gate must ignore a merge
+  // subject, so the PASS fixture carries one (GH-412 review M-round).
+  run(["checkout", "--quiet", "-b", "side"]);
+  writeFileSync(join(root, "side.txt"), "side\n");
+  run(["add", "side.txt"]);
+  run(["commit", "--quiet", "-m", "feat: a side change"]);
+  run(["checkout", "--quiet", "main"]);
+  run(["merge", "--no-ff", "--no-edit", "side"]);
   writeFileSync(join(root, "change.txt"), "change\n");
   run(["add", "change.txt"]);
   run([

@@ -3133,7 +3133,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return suiteMapReadOfDocument(committedSuiteMapRead);
     };
 
+    // R45: `lane.ci-wait` is resolved once at composition (the shipped default
+    // applies when the key is absent), and the head mode's window uses it.
+    const configuredCiWaitMs = (): number => {
+      const gitRoot = gitRootForConfig();
+      const acquired = acquireProjectConfiguration(gitRoot);
+      if (!acquired.ok) return 1_800_000;
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) return 1_800_000;
+      const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
+      return lane.ok ? lane.value.ciWaitMs : 1_800_000;
+    };
     const gates = createVerifyGatesCommandRuntime({
+      ciWaitMs: configuredCiWaitMs,
+      sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       store,
       changesDirectory,
       fs: notesFs,

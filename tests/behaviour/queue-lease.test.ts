@@ -792,3 +792,34 @@ describe("GH-412 AC-F9-1 the operator claim at cap 1", () => {
     }
   });
 });
+
+/* GH-412 TC-LOCKSTEP-001 step 7 — the branch-point verdict-tuple baseline. */
+import {
+  LOCKSTEP_BASELINE,
+  lockstepTupleFor,
+} from "../fixtures/dispatch/lockstep-baseline";
+import { DELIVERY_RESULT_TAXONOMY, ERROR_TABLE } from "../../packages/core/src/contracts/index";
+
+describe("TC-LOCKSTEP-001 the branch-point verdict tuples hold at cap 1", () => {
+  test("every captured lease outcome keeps its identity, exit, and projection", () => {
+    for (const tuple of LOCKSTEP_BASELINE) {
+      if (tuple.cell === "claimed" || tuple.cell === "renewed" || tuple.cell === "taken-over" || tuple.cell === "released" || tuple.cell === "parked" || tuple.cell === "release-noop" || tuple.cell === "renewal-not-owned") {
+        // Success outcomes carry no error identity; their exit is the delivery
+        // taxonomy's success projection.
+        expect(tuple.exit).toBe(0);
+        continue;
+      }
+      const row = ERROR_TABLE.find((entry) => entry.code === tuple.identity);
+      expect(row, tuple.cell).toBeDefined();
+      if (row === undefined) continue;
+      const exit = row.projectionClass === "success" ? 0 : row.projectionClass === "user-validation" ? 1 : 2;
+      expect({ identity: row.code, exit, projectionClass: row.projectionClass }).toEqual({
+        identity: tuple.identity,
+        exit: tuple.exit,
+        projectionClass: tuple.projectionClass,
+      });
+      expect(DELIVERY_RESULT_TAXONOMY.length).toBeGreaterThan(0);
+    }
+    expect(lockstepTupleFor("single-flight")?.identity).toBe("queue.single-flight");
+  });
+});

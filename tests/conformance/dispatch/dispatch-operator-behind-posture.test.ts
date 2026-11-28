@@ -145,3 +145,65 @@ describe("GH-412 R47 dispatch status reuses the already-read lane records", () =
     expect(counted.counters.readRecords).toBe(3);
   });
 });
+
+describe("GH-412 R47 the lanes list posture through the production closure", () => {
+  test("one family read with a worktree path; zero without one", async () => {
+    const { createLanesCommandRuntime } = await import(
+      "../../../packages/cli/src/edge"
+    );
+    const fixture = makeAuditStore("gh412-lanes-posture");
+    const counted = countStore(fixture.store);
+    const seeded = appendDispatchLane(counted.store, "seed-lanes-behind", lane());
+    expect(seeded.ok).toBe(true);
+    let behindCalls = 0;
+    const withLane = createLanesCommandRuntime({
+      store: counted.store,
+      facts: {
+        plans: {},
+        workItems: {},
+        ci: {},
+        provider: { state: "unavailable", reason: "not-configured" },
+        close: {},
+        deploy: { expectations: {}, verdicts: {} },
+      },
+      nowIso: () => "2026-11-28T00:00:00.000Z",
+      nowMs: () => 0,
+      newFenceToken: () => "fence-lanes",
+      behindByLane: async () => {
+        behindCalls += 1;
+        return {};
+      },
+    } as never);
+    const readsBefore = counted.counters.readRecords;
+    const result = await withLane.readLanes();
+    expect(result.ok).toBe(true);
+    expect(behindCalls).toBe(1);
+    // The delivered schedule reads plus the one lane read and one family read
+    // stay bounded; the family read is not one per lane.
+    expect(counted.counters.readRecords - readsBefore).toBeLessThanOrEqual(9);
+
+    const withoutLane = makeAuditStore("gh412-lanes-posture-empty");
+    const countedEmpty = countStore(withoutLane.store);
+    let emptyCalls = 0;
+    const runtimeEmpty = createLanesCommandRuntime({
+      store: countedEmpty.store,
+      facts: {
+        plans: {},
+        workItems: {},
+        ci: {},
+        provider: { state: "unavailable", reason: "not-configured" },
+        close: {},
+        deploy: { expectations: {}, verdicts: {} },
+      },
+      nowIso: () => "2026-11-28T00:00:00.000Z",
+      nowMs: () => 0,
+      newFenceToken: () => "fence-lanes-empty",
+      behindByLane: async () => {
+        emptyCalls += 1;
+        return {};
+      },
+    } as never);
+    expect((await runtimeEmpty.readLanes()).ok).toBe(true);
+    expect(emptyCalls).toBe(0);
+  });
+});

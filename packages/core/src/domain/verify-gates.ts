@@ -1460,12 +1460,14 @@ const evaluateDeclaredEntry = (
  */
 export const evaluateHeadCi = (
   page: VerifyGatesCheckRunPage,
+  options: { readonly expectedJobs?: readonly string[]; readonly truncated?: boolean } = {},
 ): {
   readonly verdict: VerifyGateVerdict;
   readonly reason: VerifyGateReason;
   readonly total: number;
 } => {
   const total = page.items.length;
+  if (options.truncated === true) return { verdict: "unknown", reason: "ci-truncated", total };
   if (total === 0) return { verdict: "unknown", reason: "ci-no-runs", total };
   const jobs = page.items.flatMap((run) => run.jobs);
   if (jobs.some((job) => job.jobState === "failed")) {
@@ -1480,5 +1482,11 @@ export const evaluateHeadCi = (
   if (jobs.length === 0) return { verdict: "unknown", reason: "ci-missing-jobs", total };
   const succeeded = jobs.filter((job) => job.jobState === "succeeded").length;
   if (succeeded === 0) return { verdict: "unknown", reason: "ci-all-skipped", total };
+  if (options.expectedJobs !== undefined && options.expectedJobs.length > 0) {
+    const present = new Set(jobs.map((job) => job.jobName));
+    if (options.expectedJobs.some((name) => !present.has(name))) {
+      return { verdict: "unknown", reason: "ci-missing-jobs", total };
+    }
+  }
   return { verdict: "pass", reason: "ci-green", total };
 };

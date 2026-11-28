@@ -483,6 +483,13 @@ const HARNESS_BRANCH = {
  * absent); `lane.ci-wait` is the sync tail's bounded CI read window (DM-10,
  * non-negative integer milliseconds). All nine keys are policy-as-data.
  */
+/** The shipped additive `lane.*` defaults, declared once (GH-412 R50). */
+export const LANE_DEFAULTS = {
+  maxConcurrentLanes: 1,
+  minPaidBalancePerLane: 0,
+  ciWaitMs: 1_800_000,
+} as const;
+
 export const LANE_BRANCH = {
   type: "object",
   fields: {
@@ -759,7 +766,7 @@ export const resolveLaneSettings = (
   if (disablePeakPausing !== undefined && typeof disablePeakPausing !== "boolean") {
     return laneFailure("config.value.invalid", origins, "lane.disable-peak-pausing");
   }
-  const maxConcurrentLanes = branch["max-concurrent-lanes"] ?? 1;
+  const maxConcurrentLanes = branch["max-concurrent-lanes"] ?? LANE_DEFAULTS.maxConcurrentLanes;
   if (
     typeof maxConcurrentLanes !== "number" ||
     !Number.isInteger(maxConcurrentLanes) ||
@@ -767,7 +774,8 @@ export const resolveLaneSettings = (
   ) {
     return laneFailure("config.value.invalid", origins, "lane.max-concurrent-lanes");
   }
-  const minPaidBalancePerLane = branch["min-paid-balance-per-lane"] ?? 0;
+  const minPaidBalancePerLane =
+    branch["min-paid-balance-per-lane"] ?? LANE_DEFAULTS.minPaidBalancePerLane;
   if (
     typeof minPaidBalancePerLane !== "number" ||
     !Number.isInteger(minPaidBalancePerLane) ||
@@ -782,7 +790,7 @@ export const resolveLaneSettings = (
   ) {
     return laneFailure("config.value.invalid", origins, "lane.paid-balance");
   }
-  const ciWait = branch["ci-wait"] ?? 1_800_000;
+  const ciWait = branch["ci-wait"] ?? LANE_DEFAULTS.ciWaitMs;
   if (typeof ciWait !== "number" || !Number.isInteger(ciWait) || ciWait < 0) {
     return laneFailure("config.value.invalid", origins, "lane.ci-wait");
   }

@@ -3259,6 +3259,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveLaneSettings",
     "resolvePollSettings",
     "resolveQueueSettings",
+      "LANE_DEFAULTS",
   ],
   "core/src/config/defaults.ts": ["PRODUCTION_DEFAULTS", "defaultsFor"],
   "core/src/config/provenance.ts": ["descendants", "removeOrigins", "copyOrigins", "originLabel"],

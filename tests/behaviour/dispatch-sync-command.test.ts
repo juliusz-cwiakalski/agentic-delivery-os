@@ -252,6 +252,8 @@ describe("TC-SYNCTAIL-007 the check form", () => {
       consumed: true,
       recorded: false,
     });
+    // R50: the check form never echoes an `iteration` member.
+    expect(result.data.laneSync.iteration).toBeUndefined();
     expect(calls.fetch).toBe(0);
     expect(calls.merge).toBe(0);
     expect(calls.records).toHaveLength(0);

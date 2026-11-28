@@ -478,9 +478,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify", "gates"],
     "Verify CI gate evidence",
-    ["<binary> verify gates <ref>"],
-    [],
-    ["<binary> verify gates GH-242"],
+    ["<binary> verify gates <ref> [--head <sha>]"],
+    [["--head <sha>", "Read the named pushed head's CI only; no pull request, no lifecycle gate"]],
+    ["<binary> verify gates GH-242", "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567"],
     "verify-gates",
   ),
   entry(

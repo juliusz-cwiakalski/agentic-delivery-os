@@ -1295,6 +1295,9 @@ export type VerifyGatesRuntimeOptions = {
   readonly appendVerification?: VerifyGatesCommandRuntime["appendVerification"];
   /** The injected clock in epoch milliseconds. */
   readonly nowMs?: () => number;
+  /** R45: the resolved `lane.ci-wait` bound and the injected sleep. */
+  readonly ciWaitMs?: () => number;
+  readonly sleep?: (ms: number) => Promise<void>;
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
   /**
@@ -1475,6 +1478,8 @@ export const createVerifyGatesCommandRuntime = (
       }),
     appendVerification: options.appendVerification ?? (() => ({ ok: true as const })),
     nowMs: options.nowMs ?? (() => Date.now()),
+    ...(options.ciWaitMs === undefined ? {} : { ciWaitMs: options.ciWaitMs }),
+    ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),

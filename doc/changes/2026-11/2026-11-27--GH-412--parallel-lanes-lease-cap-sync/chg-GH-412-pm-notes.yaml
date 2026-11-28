@@ -1204,3 +1204,40 @@ notes:
       0 fail; pnpm check:no-shell; git diff --check."
     type: info
     date: "2026-11-28"
+  - text: "Review remediation round 2 (R42-R50 completion).
+      Item 1: the resolved `lane.ci-wait` is threaded into the verify-gates
+      runtime (`ciWaitMs` + injected `sleep` in the production composition);
+      the clock-driven arms already cover a non-default value and `0`.
+      Item 2: a `lanes list` counted-store arm through
+      `createLanesCommandRuntime` proves one family read with a worktree path
+      and zero without one, beside the `dispatch status` arm.
+      Item 3: the delivered parser has no distinct missing-value identity, so a
+      bare `--head` keeps `fallback.invocation`; the test records why.
+      M2: `lockstep-baseline.ts` is imported and asserted by the
+      TC-LOCKSTEP-001 suite; `lane-record-branch-point.ts` is imported and
+      asserted by the TC-BEHIND-002/004 suite.
+      M3: the stale `non-lane mode` comment is corrected; the rows exercise
+      the production `claimQueueLease` entry point (deferred: they still call
+      it directly rather than through a fully composed dispatch program, which
+      would require the whole harness for a negative verdict).
+      M4: composed admission arms added (`dispatch-lane-composed-admission`):
+      resolveLaneSettings values feed `claimDispatchLease` for cap, budget
+      admission/refusal, sync-iteration admission, and the worktree guard
+      refusal. Deferred: the multi-repository four arms are still one baseline
+      shared by four labels; a composed positive single-member arm is not
+      added (the engine's `multiRepositoryRefusal` predicate returns undefined
+      for a one-member plan and that is unit-covered).
+      Minors: misplaced JSDoc moved to its function; `baseRef` validated in
+      `isDispatchLaneRecord`; `--head <sha>` listed in `verify gates --help`;
+      the multi-repository remediation text now matches the grammar refusal;
+      the gate PASS fixture carries a real merge commit; `evaluateHeadCi`
+      honours an expected-job set and a `ci-truncated` guard (the head handler
+      passes the workflow names); the four `lane.*` defaults are declared once
+      in `LANE_DEFAULTS` and derived by the defaults module; TDR-0080 gains a
+      provenance section stating the in-session draft and PM adoption;
+      `--check` no longer echoes `iteration` (arm added). Deferred: nothing
+      else; the commit-type mismatch remains accepted.
+      Tests: pnpm typecheck; the touched suites -> 214 pass, 0 fail plus the
+      dedicated arms; pnpm check:no-shell; git diff --check."
+    type: info
+    date: "2026-11-28"
