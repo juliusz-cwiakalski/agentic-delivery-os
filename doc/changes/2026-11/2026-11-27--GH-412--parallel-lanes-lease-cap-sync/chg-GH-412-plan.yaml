@@ -2,7 +2,67 @@
 # GH-412: M4-S41: Parallel lanes: a lease per lane, a cap per repository,
 # admission, sync before the pull request (M4)
 #
-# Plan revision v1.1 (2026-11-28): the Definition of Ready iteration 1
+# Plan revision v1.2 (2026-11-28): the Definition of Ready iteration 2
+# remediation (readiness-review/readiness-iter-2.md) for the findings
+# routed to delivery_planning (1, 2, 3 and 7: comment alignment only, every
+# path and owner staying) and for the plan-visible consequences of findings
+# 4, 8, 9, 10, 11 and 12, re-derived from spec v1.5 and test plan v1.4 (read
+# in full at v1.4 and v1.3, then the R26 to R37 revisions checked in every
+# passage the two revision logs name), and carrying the binding rulings R26
+# to R37 of the change's pm-notes beside the R1 to R25 rulings already
+# carried. This revision moves comments, fences, exit criteria, the wording
+# of two escalation triggers and the phase-9 input only: no scope entry,
+# phase id, phase order, AC or TC ownership, summary, or schema field
+# moves. The phase count and order are unchanged (nine phases, ids 1 to 9),
+# so every phase id, AC reference, and TC reference keeps its number.
+#
+# Changelog against v1.1 (DoR iteration 2; the ruling in brackets):
+#   - phase 5's tail comment, its re-entry paragraph and its tail exit
+#     criteria state ONE tail rule (finding 1, R26): the evidence sequence
+#     (post-sync gate,
+#     synced-head push, CI-only head read, pull request) runs whenever the
+#     lane's `dispatch.lane-sync` family records a consumed iteration and
+#     no pull request exists yet, on the merge invocation and on every
+#     re-entry; the observable is that family record, never the current
+#     answer; on re-entry the gate re-runs over the corrected range before
+#     the push; the no-work arm is the lane whose family records no
+#     consumed iteration. The "when the head moved" condition and the "runs
+#     no new post-sync gate act" reading are removed.
+#   - the fetch argv is `fetch --no-tags --refmap= <remote> <base>` in the
+#     fence and in phase 4, with its reason (finding 3, R28): without
+#     `--refmap=` git updates the shared `refs/remotes/<remote>/<base>`;
+#     with it only `FETCH_HEAD` is written, so the read-act-only contract
+#     holds and no two tails contend on one ref lock.
+#   - the fetch seam joins the static no-shell surface in both lists and
+#     the merge seam stays off it, proven by its own scans (the no-fetch
+#     scan, the no-force pattern pin, the landing-retirement check);
+#     finding I-17 is settled (finding 2, R27).
+#   - the behind posture's lane-sync family read is conditioned on at least
+#     one listed lane having a worktree path: at most one per answer when
+#     any has one, zero when none, at most two local git invocations per
+#     lane, and a pre-change store at the delivered three reads plus at
+#     most one; the fence, phase 6, its exit criterion and the escalation
+#     trigger follow (finding 4, R29).
+#   - `sync`'s base resolution order is stated in phase 5 (finding 5, R30).
+#   - the quality-gates page's reconciliation input reads that the PR
+#     workflow's own pre-PR push is unchanged and FOLLOWS the synced-head
+#     push when a sync ran (finding 7, R32).
+#   - the worktree guard refuses with the delivered `config.value.invalid`
+#     identity at the `lane.max-concurrent-lanes` location; the "bounded
+#     detail naming both values" clause is dropped (finding 8, R33).
+#   - only a COMPLETED merge consumes the iteration, and "clean working
+#     tree" means no tracked or staged modification and no merge or rebase
+#     in progress, untracked files permitted (finding 9, R34).
+#   - the head mode appends no verification record and no capsule event,
+#     now stated also in the merge-verify-deploy reconciliation line
+#     (finding 10, R35).
+#   - the two pages of finding 23 are primary phase-9 input on the spec's
+#     own page list (finding 11, R36).
+#   - every invocation reads `verify gates <ref> --head <sha>`, and the
+#     R3-era phrase "whose only invocations were spent-lane refusals" is
+#     removed (finding 12, R37).
+#
+# Revision v1.1 (2026-11-28): the Definition of Ready iteration 1
 # remediation for the findings routed to delivery_planning (readiness-review/
 # readiness-iter-1.md: findings 3, 4, 5, 7, 13, 23, 25) and for the
 # plan-visible consequences of findings 1, 2, 6, 8, 9, 10, 11, 12, 16, 18,
@@ -20,7 +80,7 @@
 #     tests/checks/merge-branch-read-scan.test.ts stays unedited and green
 #     (finding 3, R13). The append-only merge stays a MERGE_GIT_OPERATIONS
 #     member with its two exact pins moved by one (R4).
-#   - phase 5 delivers the CI-only head mode `verify gates --head <sha>`
+#   - phase 5 delivers the CI-only head mode `verify gates <ref> --head <sha>`
 #     (finding 2, R12), the re-entry rule after a downstream stop with
 #     tests/behaviour/dispatch-sync-reentry.test.ts (finding 1, R11), and
 #     tests/behaviour/dispatch-sync-gate-verdicts.test.ts (finding 7).
@@ -28,7 +88,8 @@
 #     every verdict inside its fence (finding 4, R14).
 #   - the behind posture is the three delivered reads plus one bounded
 #     lane-sync family read when a comparison base is needed, plus at most
-#     two local read-only git invocations per lane (finding 5, R15).
+#     two local read-only git invocations per lane (finding 5, R15; the
+#     read's condition is restated by R29 in the v1.2 changelog above).
 #   - the reserved block is described without double counting: the five
 #     delivered disclosures already include the push parity reference, the
 #     maximum is seven, and at most two sync references make nine of
@@ -76,16 +137,17 @@
 #     phase moved.
 #
 # Sources, the single source of truth for every phase, case, and path below:
-#   chg-GH-412-spec.md (v1.4: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
+#   chg-GH-412-spec.md (v1.5: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
 #   NFR-1..NFR-12, RSK-1..RSK-15, NG-1..NG-13, AC-F1-1..AC-F9-3, nineteen
 #   acceptance criteria, Appendices A to H), this folder;
-#   chg-GH-412-test-plan.md (v1.3: 16 families, 55 cases, readings TP-R1..R17,
+#   chg-GH-412-test-plan.md (v1.4: 16 families, 55 cases, readings TP-R1..R17,
 #   residuals R-1, R-3, R-4 with R-2 closed by the worktree guard, boundary
 #   CB-1), this folder;
 #   chg-GH-412-pm-notes.yaml, whose decisions bind this plan (the intake
-#   decisions and the rulings R1..R25);
-#   readiness-review/readiness-iter-1.md, the Definition of Ready iteration 1
-#   record this revision answers.
+#   decisions and the rulings R1..R37);
+#   readiness-review/readiness-iter-2.md, the Definition of Ready iteration 2
+#   record this revision answers, and readiness-iter-1.md, the iteration 1
+#   record the v1.1 revision answered.
 # Precedent plans read for shape and for pinned-surface discipline:
 #   chg-GH-416-plan.yaml (v1.7: the header fences, the per-phase comments, a
 #   new prompt-required command and its count-and-tail movement, the finalize
@@ -323,8 +385,8 @@
 #     :229-233 every declared file must be reachable from the entries
 #     (:60-66) through import specifiers; :368-392 the push seam's planted
 #     shell control (the pattern for the fetch seam's).
-#     packages/adapters/src/git/merge.ts is on neither list and cannot join
-#     either as delivered: its `execFile` import is an R3 hit.
+#     packages/adapters/src/git/merge.ts is on neither list and can be on
+#     neither: its `execFile` import is an R3 hit (R27).
 #     packages/adapters/src/git/push.ts is on both (:83 and :56).
 #   - packages/cli/src/commands/verify-gates.ts:275-348 readProviderFacts
 #     resolves the open pull request first (:301-323) and leaves the
@@ -410,7 +472,9 @@
 #   phase 9  TC-DOCCHECK-001 (manual, after the lifecycle's documentation
 #            phase); it names the gate half of TC-RELGATE-001
 # Step numbers are cited by content first and number second, against test
-# plan v1.3 (each cited step re-read there: R25 moved no step number).
+# plan v1.4 (each cited step re-read there: the R25 and the R26 to R37
+# revisions reworded steps in place and moved no step number; the case set
+# is still 55).
 #
 # AC ownership: each of the nineteen acceptance criteria is owned by exactly
 # one phase, the phase that completes it. The phases in brackets carry a
@@ -426,13 +490,14 @@
 #   AC-F4-1  phase 2  (parts in 1, 3, 5)
 #   AC-F5-1  phase 5  (parts in 1, 4)
 #   AC-F5-2  phase 5  (parts in 4)
-#   AC-F5-3  phase 5
-#   AC-F5-4  phase 5  (the re-entry rule, R11)
+#   AC-F5-3  phase 5  (the never-synced arm of the one tail rule, R26)
+#   AC-F5-4  phase 5  (the re-entry rule, R11; the one tail rule, R26)
 #   AC-F5-5  phase 5  (the CI-only head read, R12; the `lane.ci-wait`
 #                      contract basis in 1, R19)
 #   AC-F5-6  phase 5  (the `behind` member on the `sync` answer; the
 #                      contract basis in 1, R17)
-#   AC-F6-1  phase 6  (parts in 1)
+#   AC-F6-1  phase 6  (the worktree-conditioned family read, R29; parts
+#                      in 1)
 #   AC-F7-1  phase 7
 #   AC-F8-1  phase 3  (parts in 1)
 #   AC-F9-1  phase 2  (parts in 1, 3, 6)
@@ -527,15 +592,27 @@
 #     spent lane still fetches and tests, answers `up-to-date` when its
 #     branch contains the base, and answers `sync-budget-exhausted` only
 #     when a merge would be needed; a corrected lane re-enters the tail.
-#   - The fetch is a sibling adapter seam (DEC-12, NG-12, RSK-14):
+#     Only a COMPLETED merge consumes the iteration: a conflicted attempt
+#     and a precondition-refused attempt complete no merge, record no
+#     `iteration`, and consume nothing (R34).
+#   - The fetch is a sibling adapter seam (DEC-12, NG-12, RSK-14, R28):
 #     packages/adapters/src/git/fetch.ts in the push seam's house style
-#     (fixed argv `fetch --no-tags <remote> <base>`, a literal non-shell
-#     non-interactive child, no credential read, one attempt, the 60 000 ms
-#     budget, closed causes); the merge seam stays network-free and
-#     tests/checks/merge-branch-read-scan.test.ts is never edited.
-#   - The CI read is the CI-only head mode `verify gates --head <sha>`
-#     (R12, NG-13, R25): no pull-request resolution, the lifecycle and
-#     pull-request gates skipped; the mode returns the delivered verdict
+#     (fixed argv `fetch --no-tags --refmap= <remote> <base>`, a literal
+#     non-shell non-interactive child, no credential read, one attempt, the
+#     60 000 ms budget, closed causes). The empty `--refmap=` is part of
+#     the argv: without it git opportunistically updates the shared
+#     `refs/remotes/<remote>/<base>` in the clone's common directory, where
+#     two parallel tails would contend on one ref lock; with it the seam
+#     writes only `FETCH_HEAD`, so the fetch is a read act (no push, no
+#     prune, no tag write, no ref update). The merge seam stays
+#     network-free, tests/checks/merge-branch-read-scan.test.ts is never
+#     edited, and the fetch seam is the seam that joins the static no-shell
+#     surface (R27).
+#   - The CI read is the CI-only head mode `verify gates <ref> --head <sha>`
+#     (R12, NG-13, R25, R35): no pull-request resolution, the lifecycle and
+#     pull-request gates skipped, and no verification record and no capsule
+#     event appended (a CI-only evaluation must not feed `merge`'s
+#     freshness envelope); the mode returns the delivered verdict
 #     (`pass | fail | unknown`) with the delivered `ci-*` outcome and
 #     reason tokens, and the TAIL derives exactly one of green, red,
 #     pending, and unknown from that read. The four labels are not
@@ -543,13 +620,17 @@
 #     one of them, it reads under this rule. `sync` gains no CI member;
 #     no verdict, reason, or failure class is added.
 #   - The sync merge is an append-only merge behind three preconditions
-#     (R21): an attached HEAD on the lane's change branch, a clean working
-#     tree, and no merge in progress; an unmet one is the delivered
-#     `merge.transaction-aborted` refusal and no merge starts.
+#     (R21, R34): an attached HEAD on the lane's change branch, a clean
+#     working tree (no tracked or staged modification and no merge or
+#     rebase in progress; untracked files are permitted), and no merge in
+#     progress; an unmet one is the delivered `merge.transaction-aborted`
+#     refusal, no merge starts, and no iteration is consumed.
 #   - The operator surfaces widen by exactly one bounded lane-sync family
-#     read when a comparison base is needed and at most two bounded local
-#     read-only git invocations per lane, and nothing else (NFR-6, DM-7,
-#     RSK-8, R15).
+#     read per answer, taken only when at least one listed lane has a
+#     worktree path (zero when none has one), and at most two bounded local
+#     read-only git invocations per lane, and nothing else; a pre-change
+#     store with no worktree path costs the delivered three reads plus at
+#     most one, its family read not taken (NFR-6, DM-7, RSK-8, R15, R29).
 #   - A cap above 1 with worktrees disabled fails closed at configuration
 #     validation (DEC-13, R18), and an unreadable lane-sync family fails
 #     admission closed with the delivered `state.*` identity (NFR-9, R21).
@@ -569,7 +650,8 @@
 # Findings reported to the PM. Each entry records what this plan found, what
 # it declared meanwhile, the ruling that settled it where one exists, and who
 # routes it. None blocks; each is owner-visible at the Definition of Ready
-# gate. I-1 to I-15 were raised by v1.0; I-16 to I-21 are new in v1.1.
+# gate. I-1 to I-15 were raised by v1.0; I-16 to I-21 are new in v1.1;
+# v1.2 raises none and settles I-17 (R27).
 #   I-1 (owned by phase 1; open) The three refusal rows move a wider pinned
 #      family than TC-ERRTABLE-001 names. The tree pins the table's total
 #      (173) and the dispatch kind's size (5) in eight suites and one strict
@@ -657,10 +739,10 @@
 #      two guides whose `pr_creation` step names the tail, the queue and
 #      verify-gates reference pages, and doc/00-index.md. Each is
 #      conditional, in phase 9. The two pages of finding 23 are no longer
-#      here: test plan v1.3 lists them (TC-DOCCHECK-001 step 8 and its
-#      target layer), so they are primary phase-9 input; spec v1.4 section
-#      16 does not name them, so the pair stands on the test plan and on
-#      this plan's phase-9 scope.
+#      here: test plan v1.4 lists them (TC-DOCCHECK-001 step 8 and its
+#      target layer) and spec v1.5 section 16 and AC-F9-2 name them (R36,
+#      which settles DoR iteration 2 finding 11), so the pair is primary
+#      phase-9 input on the spec's own page list.
 #   I-10 (owned by phase 5; settled by R8) Test plan v1.0 named a suite
 #      that does not exist: tests/structure/entrypoint-composition.test.ts.
 #      The tree holds the composition suites at
@@ -729,22 +811,24 @@
 #      delivered cells are never rewritten and no file is created under
 #      that name. Settled: test plan v1.3 relabels it "Existing - Update;
 #      the delivered TC-QLC-020..022 suite", extended additively.
-#   I-17 (owned by phase 4; route: test-plan-writer, `@decision-advisor`)
-#      The no-shell surface and the merge seam. Test plan v1.2 (TC-NOSHELL-001
-#      step 1, TC-FETCH-002 step 4) says the declared surface list gains
-#      "the file carrying the sync operation" and that "the merge seam's
-#      entry is unchanged in the list". Code truth:
-#      packages/adapters/src/git/merge.ts has NO entry in
-#      DISPATCH_FLOW_SURFACE or FIXED_SURFACE and cannot take one as
-#      delivered, because it imports `execFile` (merge.ts:9) and the
-#      invariant's rule R3 forbids that import
-#      (scripts/checks/no-shell-dispatch.ts:116-123). Declared: the fetch
-#      seam packages/adapters/src/git/fetch.ts takes the surface entry (both
-#      lists, the push seam's pattern); the merge seam stays off the surface
-#      as delivered, its no-network and no-shell properties proven by its
-#      own scans; no runner rewrite is declared. The two steps should read
-#      "the fetch seam's entry is added" and "the merge seam stays off the
-#      surface, proven by its own scans".
+#   I-17 (owned by phase 4; settled by R27) The no-shell surface and the
+#      merge seam. Test plan v1.2 (TC-NOSHELL-001 step 1, TC-FETCH-002
+#      step 4) said the declared surface list gains "the file carrying the
+#      sync operation" and that "the merge seam's entry is unchanged in the
+#      list". Code truth: packages/adapters/src/git/merge.ts has NO entry
+#      in DISPATCH_FLOW_SURFACE or FIXED_SURFACE and can take none, because
+#      it imports `execFile` (merge.ts:9) and the invariant's rule R3
+#      forbids that import (scripts/checks/no-shell-dispatch.ts:116-123).
+#      Settled (R27; spec v1.5 NFR-10; test plan v1.4 TC-NOSHELL-001
+#      step 1): the fetch seam packages/adapters/src/git/fetch.ts JOINS
+#      the static surface (both lists, the push seam's pattern); the merge
+#      seam neither is nor can be on it, so the sync merge stays in the
+#      merge seam, proven by its own scans: the no-fetch scan
+#      (tests/checks/merge-branch-read-scan.test.ts), the no-force-capable
+#      pattern pin (tests/structure/merge-contract.test.ts:281-293), and
+#      the landing-retirement check
+#      (tests/checks/merge-landing-retirement.test.ts:88-97). No runner
+#      rewrite is declared, and no merge-seam entry is added or claimed.
 #   I-18 (owned by phase 5; settled by R25) The CI decision labels. Spec
 #      v1.3 and test plan v1.2 called `green | red | pending | unknown`
 #      "the delivered CI verdict vocabulary", and this plan's v1.1 answered
@@ -811,13 +895,13 @@ tier:
     - "The fetch seam spawns a shell, inherits a terminal or stdin, reads a credential helper, a credential store, or helper output, retries, runs without its 60 000 ms bound, names a URL or an option-looking remote, pushes, prunes, updates a ref, writes a tag, or lets stderr, a remote URL, a user name, or a credential fragment leave the seam (RSK-14, NFR-4, NFR-10, TC-FETCH-001): stop and report."
     - "A pull request is created on a spent-lane refusal, a conflicted sync, an unmet merge precondition, a failed or unverifiable post-sync gate, a refused synced-head push, or a red, pending, or unknown CI, or a surface reports a mergeable pull request for any of them (AC-F5-2, DEC-5, TC-SYNCTAIL-003 to TC-SYNCTAIL-006, TC-SYNCTAIL-011): stop and report; this is the defect the change exists to close."
     - "A sync merge starts on a detached or foreign HEAD, a dirty working tree, or a merge already in progress, or an unmet precondition is refused by any identity other than the delivered `merge.transaction-aborted` (R21, TC-SYNCTAIL-003, TC-SYNCTAIL-009): stop and report."
-    - "`verify gates --head <sha>` resolves a pull request, evaluates a lifecycle or pull-request gate, appends a verification record or a capsule event, derives a fifth decision label or answers a value outside the delivered `pass | fail | unknown` verdict set and its delivered `ci-*` outcome and reason tokens, adds a verdict, reason, or failure class, or moves a byte of the full workflow, or `sync` gains a CI member (NG-13, R12, AC-F5-5, TC-SYNCTAIL-013): stop and report."
+    - "`verify gates <ref> --head <sha>` resolves a pull request, evaluates a lifecycle or pull-request gate, appends a verification record or a capsule event, derives a fifth decision label or answers a value outside the delivered `pass | fail | unknown` verdict set and its delivered `ci-*` outcome and reason tokens, adds a verdict, reason, or failure class, or moves a byte of the full workflow, or `sync` gains a CI member (NG-13, R12, AC-F5-5, TC-SYNCTAIL-013): stop and report."
     - "A record is appended for the answer-only `sync-budget-exhausted`, a fifth record outcome or a sixth answer outcome appears, a `sync:` reference is folded from anything but a record, the reserved block exceeds nine of the sixteen-reference budget, or a new result token, derivation arm, corroboration source, comparison reason, or attempt-record field appears (DM-4, DM-5, NG-8, TC-SYNCFACT-004): stop and report."
     - "The record append precedes the act it records, the sync payload exceeds 512 UTF-8 bytes, or git's failure text, a remote URL, a stderr line, a diff, or a credential-shaped fragment reaches a record, an answer, a status fact, or the attempt evidence (DM-4, spec section 20, section 21, TC-SYNCFACT-001, TC-SYNCTAIL-008): stop and report."
     - "A multi-repository work item is started in the main checkout or reaches a claim, a spawn, a resume, a worktree, or a record, the multi-repository plan read follows the queue-entry lookup, or an absent, unreadable, unparseable, or one-member plan is refused `dispatch.multi-repository-unsupported` (AC-F8-1, DM-9, RSK-10, TC-MULTIREPO-001 to TC-MULTIREPO-003): stop and report."
     - "A lane-sync record, a lane record, a lease record, or a park record of one work item is written under another work item's key, or two lanes of one repository share an append key (RSK-11, TC-LANELEASE-002): stop and report."
     - "An unreadable `dispatch.lane-sync` family admits a lane, is read as no consumption, or surfaces as a queue refusal instead of the delivered `state.*` identity (NFR-9, TC-SYNCFACT-003): stop and report."
-    - "`dispatch status`, `lanes`, or `board` makes a network call, takes a fence, appends or deletes anything, starts a process other than the recorded read-only git invocations, exceeds two bounded local read-only invocations per lane, takes more than one lane-sync family read per answer or one when the fact is not computable, retries a failed read, or renders a line, a key, a trailing space, or a reorder when `behind` is absent (NFR-6, NFR-7, TC-BEHIND-002, TC-BEHIND-003, TC-LOCKSTEP-003): stop and report."
+    - "`dispatch status`, `lanes`, or `board` makes a network call, takes a fence, appends or deletes anything, starts a process other than the recorded read-only git invocations, exceeds two bounded local read-only invocations per lane, takes more than one lane-sync family read per answer, takes one per lane, or takes one when no listed lane has a worktree path, retries a failed read, or renders a line, a key, a trailing space, or a reorder when `behind` is absent (NFR-6, NFR-7, R29, TC-BEHIND-002, TC-BEHIND-003, TC-LOCKSTEP-003): stop and report."
     - "A golden is regenerated for an absent arm, a pre-change lane record, or a `dispatch <ref>` cell to satisfy a pin (TC-BEHIND-002, the testing strategy's golden rule): stop; a golden that must change is escalated, never accepted."
     - "Closeout removes an unmerged lane's worktree, another lane's worktree, a foreign or missing path, or the main checkout, sweeps or deletes another lane's logs, deletes another lane's branch, evaluates the safety predicate before the sweep, leaves a landed lane's queue entry in place because a sibling lane's lease is live, or releases a sibling's lease (DM-8, NFR-11, AC-F9-3, TC-LANECLOSE-001 to TC-LANECLOSE-004): stop and report; a weakened mutant or assertion is never the remedy."
     - "The thirtieth-command re-pin moves anything but the count, the registration, the last-family entry, the alias baseline's help cell and its provenance clause, and the ordinal phrase rows with their pages; a page outside the declared count-and-tail set is rewritten to satisfy a pin; `tests/fixtures/steer/mounting.ts` moves; or the `sync` reference page lands outside the M4 command-page root (RSK-9, spec section 4.1, TC-PROMPTSURF-001, TC-PROMPTSURF-002): stop and report."
@@ -889,7 +973,8 @@ phases:
     #     order (schema, ref, repository, branch, baseRef, baseHead, headBefore,
     #     outcome, recordedAt; headAfter exactly when synced, paths exactly
     #     when conflicted, bounded and sorted, cause exactly when failed,
-    #     iteration exactly when consumed, attemptId and sessionId exactly when
+    #     iteration exactly when the invocation that wrote the record
+    #     completed a merge (R26), attemptId and sessionId exactly when
     #     a lane record was readable), identifiers and full-hex SHAs only,
     #     single-line members, the whole payload at most 512 UTF-8 bytes.
     #   - Two vocabularies as two constants (DM-4, DM-5): the RECORD outcome
@@ -952,14 +1037,17 @@ phases:
     #     positive integer; floor and balance: non-negative integers in minor
     #     currency units; ci-wait: a non-negative integer, `0` valid). No new
     #     configuration identity exists (TC-LANEBUDGET-004 step 5).
-    #   - The worktree guard (DEC-13, R18, AC-F2-1, TC-LANECAP-007): in the
-    #     same validation, a cap above 1 together with
+    #   - The worktree guard (DEC-13, R18, R33, AC-F2-1, TC-LANECAP-007): in
+    #     the same validation, a cap above 1 together with
     #     `lane.disable-worktrees: true` fails closed with the delivered
-    #     `config.value.invalid` identity NAMING `lane.max-concurrent-lanes`
-    #     (never the worktree key, never a generic message), its bounded
-    #     detail naming both values it read. It is a validation refusal, not
-    #     a warning and never a coercion to 1; cap 1 with worktrees disabled
-    #     resolves exactly as today. The guard lands here, with the cap key,
+    #     `config.value.invalid` identity AT the `lane.max-concurrent-lanes`
+    #     location (never the worktree key, never a generic message). The
+    #     refusal is the delivered `ConfigFailure` shape and nothing more:
+    #     location, `kind`, and `code`, with no detail member, so the guard
+    #     adds none and names no value it read. It is a validation refusal,
+    #     not a warning and never a coercion to 1; cap 1 with worktrees
+    #     disabled resolves exactly as today. The guard lands here, with the
+    #     cap key,
     #     so no later phase can admit two lanes into one checkout; the
     #     composed proof that no lane is admitted under the refused
     #     configuration is phase 3's arm (TC-LANECAP-007 steps 2 and 4).
@@ -1101,8 +1189,9 @@ phases:
     #     contract baseline reads 176 rows, 98 configuration keys, and
     #     `baseRef` in LANE_KEYS;
     #   - the worktree guard refuses a cap above 1 with worktrees disabled by
-    #     the delivered identity naming `lane.max-concurrent-lanes`, and cap
-    #     1 with worktrees disabled resolves as today;
+    #     the delivered identity at the `lane.max-concurrent-lanes` location,
+    #     in the delivered `ConfigFailure` shape with no detail member, and
+    #     cap 1 with worktrees disabled resolves as today;
     #   - the cap-1 fixture, the pre-change lane record, and the lockstep
     #     baseline are committed and were captured before any lease behaviour
     #     changed (recorded as a pm-notes `notes:` entry);
@@ -1641,10 +1730,11 @@ phases:
     # (the merge seam reused; the push seam's house style), section 16 (the
     # merge adapter updated, the fetch adapter new), DEC-5, DEC-12, DM-10
     # (the 60 000 ms budget), NFR-4, NFR-10, NG-5, NG-12, RSK-4, RSK-14,
-    # section 21, Appendix A, Appendix C step 1; test plan TP-R5, TP-R11,
-    # TP-R17, section 7.2 rank 5.
+    # section 21, Appendix A, Appendix C step 1; rulings R27 (the surface)
+    # and R28 (the argv); test plan TP-R5, TP-R11, TP-R17, section 7.2
+    # rank 5.
     #
-    # TWO seams, two contracts (DEC-12, R13).
+    # TWO seams, two contracts (DEC-12, R13, R27, R28).
     #
     # A. The fetch seam, NEW: packages/adapters/src/git/fetch.ts, the typed
     # stack's first remote-read act, in the push seam's house style
@@ -1657,12 +1747,17 @@ phases:
     #     injectable child runner), one operation: fetch the base branch
     #     once and return the fetched base head (a full-hex SHA) or a typed
     #     refusal;
-    #   - fixed argv, exactly `fetch --no-tags <remote> <base>` as an argv
-    #     array: the remote is a NAME resolved by one bounded local
+    #   - fixed argv, exactly `fetch --no-tags --refmap= <remote> <base>` as
+    #     an argv array: the remote is a NAME resolved by one bounded local
     #     configuration read (`branch.<branch>.remote`, then `origin`; a
     #     missing or ambiguous remote is a named refusal that starts no
     #     child), never a URL and never an interpolated ref; the base is the
-    #     declared branch name behind the safe-ref predicate;
+    #     declared branch name behind the safe-ref predicate. The empty
+    #     `--refmap=` is REQUIRED (R28, DEC-12): without it git
+    #     opportunistically updates the shared `refs/remotes/<remote>/<base>`
+    #     in the clone's common directory, where two parallel tails would
+    #     contend on one ref lock; with it the seam writes only `FETCH_HEAD`,
+    #     so no sibling worktree's ref moves (TC-FETCH-001 steps 1, 2 and 8);
     #   - the push seam's two guards: the remote-name guard (the push seam's
     #     accepted alphabet with no leading `-`; a path, a URL, or an
     #     option-looking value is refused before any child starts) and the
@@ -1683,9 +1778,11 @@ phases:
     #     (push.ts:135-171); git's own text never leaves the seam, so no
     #     stderr, remote URL, user name, or credential fragment reaches an
     #     outcome, a record, or an answer;
-    #   - a read act and nothing else: no push, no prune, no ref update, no
-    #     tag write; its argument surface cannot express a force, a refspec
-    #     destination, or a ref other than the base (TC-FETCH-001 step 8).
+    #   - a read act and nothing else: no push, no prune, no ref update (every
+    #     `refs/remotes/**` ref is unchanged and only `FETCH_HEAD` is
+    #     written), no tag write; its argument surface cannot express a
+    #     force, a refspec destination, or a ref other than the base
+    #     (TC-FETCH-001 step 8);
     # The seam's port/contract: the exported `GitFetchSeam` type and its
     # outcome union live in the seam module and are re-exported by the
     # `@delivery-os/adapters/git` barrel packages/adapters/src/git/index.ts
@@ -1706,12 +1803,14 @@ phases:
     #     never `refresh` (the landed push is non-force, so a rebased
     #     history could not be pushed);
     #   - three preconditions checked BEFORE the merge act, read from the
-    #     lane's own worktree (R21; spec section 8.1 "`sync` merge
+    #     lane's own worktree (R21, R34; spec section 8.1 "`sync` merge
     #     preconditions"): an attached HEAD on the lane's change branch, a
-    #     clean working tree, and no merge in progress. An unmet one is a
-    #     typed outcome naming the precondition and no merge starts;
-    #     phase 5 maps it to the delivered `merge.transaction-aborted`
-    #     identity;
+    #     clean working tree (no tracked or staged modification and no
+    #     merge or rebase in progress; untracked files are permitted,
+    #     because the delivered provisioning rule may carry them), and no
+    #     merge in progress. An unmet one is a typed outcome naming the
+    #     precondition and no merge starts; phase 5 maps it to the delivered
+    #     `merge.transaction-aborted` identity;
     #   - on a non-zero exit the conflicted paths are read
     #     (`diff --name-only --diff-filter=U`, the delivered `refresh`
     #     discipline), the merge is aborted, and nothing is left behind: no
@@ -1750,10 +1849,11 @@ phases:
     # names no `fetch(` call inside it.
     #
     # The static no-shell surface (NFR-10; TC-NOSHELL-001 step 1;
-    # TC-FETCH-002 step 4): packages/adapters/src/git/fetch.ts joins
-    # DISPATCH_FLOW_SURFACE in scripts/checks/no-shell-dispatch.ts AND
-    # FIXED_SURFACE in tests/checks/no-shell-dispatch.test.ts in the same
-    # commit, because the declared-equality rule needs both lists equal
+    # TC-FETCH-002 step 4): packages/adapters/src/git/fetch.ts JOINS the
+    # static surface in the same commit, DISPATCH_FLOW_SURFACE in
+    # scripts/checks/no-shell-dispatch.ts AND FIXED_SURFACE in
+    # tests/checks/no-shell-dispatch.test.ts, because the declared-equality
+    # rule needs both lists equal
     # (:207-227) and the reachability rule needs the barrel export
     # (:229-233). The seam passes all four rules by construction (`spawn`
     # with a literal `shell: false`, no script-path literal). The suite
@@ -1762,15 +1862,18 @@ phases:
     # (the push seam's GH-386 control at :368-392 is the pattern), and
     # removing the fetch module from the declared surface fails the
     # equality by name.
-    # The MERGE seam module is NOT added to the surface and no runner
-    # rewrite is declared: packages/adapters/src/git/merge.ts imports
-    # `execFile` (:9), which the invariant's rule R3 forbids
-    # (scripts/checks/no-shell-dispatch.ts:116-123), so it can never join
-    # either list as delivered; it is on neither today, and its no-network
-    # and no-shell properties are proven by its own scans
-    # (tests/checks/merge-branch-read-scan.test.ts,
-    # tests/checks/merge-landing-retirement.test.ts,
-    # tests/structure/merge-contract.test.ts). Finding I-17.
+    # The MERGE seam STAYS OFF that surface (R27, NFR-10, TC-NOSHELL-001
+    # step 1; finding I-17): the sync merge stays in the merge seam,
+    # packages/adapters/src/git/merge.ts, which is not and cannot be on it,
+    # because it imports `execFile` (:9) and the invariant's rule R3 forbids
+    # that import (scripts/checks/no-shell-dispatch.ts:116-123). No
+    # merge-seam entry is added, none is claimed, and no runner rewrite is
+    # declared. The merge is proven by the seam's own scans instead: the
+    # no-fetch scan (tests/checks/merge-branch-read-scan.test.ts, run as
+    # delivered), the no-force-capable pattern pin
+    # (tests/structure/merge-contract.test.ts:281-293), and the
+    # landing-retirement check
+    # (tests/checks/merge-landing-retirement.test.ts:88-97).
     #
     # The real-git arms (TC-FETCH-001 and TC-SYNCTAIL-009): both seams with
     # their DEFAULT runner and default timeout against a temporary base
@@ -1782,13 +1885,18 @@ phases:
     # (the base repository, the bare remote, and the clone whose branch is
     # behind it); tests/fixtures/dispatch/parity/temp-repo.ts is extended
     # with a lane branch behind a base and a conflict path. They prove the
-    # fetch argv is one git accepts (`--no-tags` and the explicit base ref
-    # are what git received, and the fetched head is readable in the clone),
-    # the merge argv is one git accepts, the result is a two-parent merge
-    # with a conventional merge subject, the conflict arm restores the
-    # pre-merge state, the dirty-tree and detached-HEAD arms refuse before
-    # any merge starts, and no `rebase` or `refresh` ran. No network is
-    # reachable: every configured remote is a local path, asserted.
+    # fetch argv is one git accepts (`--no-tags`, `--refmap=` and the
+    # explicit base ref are what git received, and the fetched head is
+    # readable in the clone) and that the fetch is a read act: by
+    # `git for-each-ref` before and after, every `refs/remotes/**` ref is
+    # unchanged while `FETCH_HEAD` was written (R28, TC-FETCH-001 step 8).
+    # They prove the merge argv is one git accepts, the result is a
+    # two-parent merge with a conventional merge subject, the conflict arm
+    # restores the pre-merge state, the dirty-tree arm (a modified TRACKED
+    # file, since untracked files are permitted; R34) and the detached-HEAD
+    # arm refuse before any merge starts, and no `rebase` or `refresh` ran.
+    # No network is reachable: every configured remote is a local path,
+    # asserted.
     # The gate fixture tests/fixtures/lint/commitlint-repo.ts is CREATED
     # here (finding I-20), because TC-SYNCTAIL-009 step 6 runs the delivered
     # gate script over the seeded fixture and must read PASS, not SKIP
@@ -1843,17 +1951,21 @@ phases:
     # Verify: git diff --check
     # Exit criteria:
     #   - every verify line exits 0;
-    #   - real git accepts the fetch argv and the merge argv; the fetched
-    #     head is readable in the clone; the result is a merge commit with
-    #     two parents, the lane's previous head first, and a conventional
+    #   - real git accepts the fetch argv (`--no-tags`, `--refmap=` and the
+    #     explicit base ref) and the merge argv; the fetched head is
+    #     readable in the clone; the result is a merge commit with two
+    #     parents, the lane's previous head first, and a conventional
     #     merge subject whose range the delivered gate reads PASS over the
     #     seeded fixture;
     #   - the fetch seam's child is literal and non-shell, non-interactive,
     #     one attempt, bounded at 60 000 ms, reads no credential, refuses a
-    #     bad remote name before any child starts, and performs no write;
+    #     bad remote name before any child starts, and writes nothing but
+    #     `FETCH_HEAD`: every `refs/remotes/**` ref is unchanged, with no
+    #     push, no prune, and no tag write;
     #   - the conflict arm returns the conflicted path, aborts, and leaves
     #     the head unchanged with a clean status and no merge in progress;
-    #     the dirty-tree and detached-HEAD arms refuse before any merge
+    #     the dirty-tree arm (a modified tracked file; untracked files are
+    #     permitted, R34) and the detached-HEAD arm refuse before any merge
     #     starts;
     #   - no invocation of the suites ran `rebase` or `refresh`, and no argv
     #     carries a force flag, a `+` refspec, or a shell;
@@ -1863,7 +1975,8 @@ phases:
     #   - tests/checks/merge-branch-read-scan.test.ts is green with zero
     #     edits, and the merge seam's source carries no fetch verb;
     #   - the static no-shell check is green with the fetch seam on the
-    #     surface in both lists, and its planted controls fail by name;
+    #     surface in both lists and the merge seam still off it (no entry
+    #     added), and its planted controls fail by name;
     #   - only the declared paths changed.
     scope:
       files:
@@ -1904,10 +2017,12 @@ phases:
     title: "The `sync` command (the thirtieth prompt-required command), the CI-only head mode of `verify gates`, the sync-before-pull-request tail on the agent definition and the lifecycle prompt, and the count-and-tail movement"
     kind: delivery
     summary: "add the sync command, the CI-only head read, the tail"
-    # AC: owns AC-F5-1, AC-F5-2, AC-F5-3, AC-F5-4 (the re-entry rule, R11),
-    # AC-F5-5 (the CI-only head read, R12), and AC-F5-6 (the `behind`
-    # member on the `sync` answer, R17); carries the answer-only refusal and
-    # the fold of AC-F4-1 (DM-4, DM-5) and the pinned count-and-tail pages
+    # AC: owns AC-F5-1, AC-F5-2, AC-F5-3 (the never-synced arm of the one
+    # tail rule, R26), AC-F5-4 (the re-entry rule, R11, under the one tail
+    # rule, R26), AC-F5-5 (the CI-only head read, R12), and AC-F5-6 (the
+    # `behind` member on the `sync` answer, R17); carries the answer-only
+    # refusal and the fold of AC-F4-1 (DM-4, DM-5) and the pinned
+    # count-and-tail pages
     # and the `sync` reference page of AC-F9-2 (the part lifecycle phase 7
     # does not own); DM-4, DM-5, DM-10, DM-12, NFR-4, NFR-5, NFR-7, NFR-8,
     # NFR-10, NFR-12.
@@ -1920,11 +2035,13 @@ phases:
     # F-5, DEC-4, DEC-5, DEC-10, DEC-11, DEC-14, DM-4, DM-5, DM-10, DM-12,
     # NFR-4, NFR-5, NFR-7, NFR-8, NFR-10, NFR-12, RSK-4, RSK-5, RSK-6,
     # RSK-9, RSK-13, section 4.1 (29 to 30), section 7.1, section 8.1
-    # (`sync <ref> [--check]`, `verify gates --head <sha>`, the `behind`
-    # member, the merge preconditions), section 10, section 16, section 18,
+    # (`sync <ref> [--check]`, `sync` base resolution,
+    # `verify gates <ref> --head <sha>`, the `behind` member, the merge
+    # preconditions), section 10, section 16, section 18,
     # section 20, section 21, Appendix C with its re-entry note, Appendix D,
-    # Appendix G; test plan TP-R1, TP-R3, TP-R7, TP-R8, TP-R9, TP-R10,
-    # TP-R14, TP-R16, TP-R17, CB-1, section 7.2 ranks 4, 5, 6, and 12.
+    # Appendix G; rulings R26, R30, R34, R35; test plan TP-R1, TP-R3, TP-R7,
+    # TP-R8, TP-R9, TP-R10, TP-R14, TP-R16, TP-R17, CB-1, section 7.2
+    # ranks 4, 5, 6, and 12.
     #
     # The command, in its declared order.
     # 1. Grammar: exactly one positional, the work-item reference; the only
@@ -1932,37 +2049,55 @@ phases:
     #    reference is the delivered `input.value.rejected` before any read,
     #    act, or append; an undeclared flag is the delivered
     #    `fallback.invocation`. No new error identity exists.
-    # 2. The budget bounds MERGES, not fetches or answers (DEC-11, R11;
-    #    findings I-13 and I-15): one bounded read of the lane's own
+    # 2. The budget bounds MERGES, not fetches or answers (DEC-11, R11,
+    #    R34; findings I-13 and I-15): one bounded read of the lane's own
     #    `dispatch.lane-sync` family tells whether an iteration was consumed
-    #    ANYWHERE in it. A spent lane is still allowed to fetch and test: it
-    #    fetches once, tests once, and when its branch already contains the
-    #    fetched base head it appends one `up-to-date` record and answers
-    #    `up-to-date` (exit 0), which is what lets a corrected lane re-enter
-    #    the tail. It answers the answer-only `sync-budget-exhausted`
-    #    (data-bearing, exit 1, `recorded: false`, no `recordedAt`,
-    #    `behind: true`, naming the lane and the spent iteration) ONLY when
-    #    a merge would be needed: a post-fetch, pre-merge refusal, so no
-    #    merge, no push, no record, and nothing folded (DM-4, DM-5, NFR-5).
-    #    A pre-act refusal (no fetch) is declared drift: it deadlocks a
-    #    corrected lane. `--check` is never subject to the budget, because
-    #    it merges nothing.
-    # 3. Otherwise: the phase-4 fetch seam resolves the remote (one bounded
-    #    local configuration read) and fetches the base once; the fetched
+    #    ANYWHERE in it, and only a COMPLETED merge consumes one: a
+    #    conflicted attempt and a precondition-refused attempt complete no
+    #    merge, record no `iteration`, and consume nothing. A spent lane is
+    #    still allowed to fetch and test: it fetches once, tests once, and
+    #    when its branch already contains the fetched base head it appends
+    #    one `up-to-date` record and answers `up-to-date` (exit 0), which is
+    #    what lets a corrected lane re-enter the tail. It answers the
+    #    answer-only `sync-budget-exhausted` (data-bearing, exit 1,
+    #    `recorded: false`, no `recordedAt`, `behind: true`, naming the lane
+    #    and the spent iteration) ONLY when a merge would be needed: a
+    #    post-fetch, pre-merge refusal, so no merge, no push, no record,
+    #    and nothing folded (DM-4, DM-5, NFR-5). A pre-act refusal (no
+    #    fetch) is declared drift: it deadlocks a corrected lane. `--check`
+    #    is never subject to the budget, because it merges nothing.
+    # 3. Every default-form invocation then proceeds in this order (the
+    #    budget of step 2 bounds the merge only).
+    #    (a) The base branch is resolved FIRST (R30; spec section 8.1
+    #    "`sync` base resolution"): the newest active lane record's
+    #    `baseRef`; else the composition's resolved base for the lane
+    #    (`dispatchBaseBranch` with its delivered integration-base fallback,
+    #    the same value provisioning records,
+    #    packages/cli/src/production.ts:3150-3153). When neither resolves,
+    #    `sync` answers `failed` with the delivered `unclassified` cause,
+    #    appends ONE `failed` record (the one record written without a
+    #    fetch; no base head is on it, which is what later makes `--check`
+    #    answer `failed` in step 5), and performs no fetch and no merge.
+    #    (b) The phase-4 fetch seam resolves the remote (one bounded local
+    #    configuration read) and fetches the resolved base once; the fetched
     #    base head is recorded; behind-ness is one bounded local ancestry
     #    read against it (no second fetch in one invocation). Contained is
     #    `up-to-date`: no iteration, no merge, and still one record (TP-R1:
     #    an invocation that fetched writes one record). Not contained and
     #    unspent: the merge preconditions first (an attached HEAD on the
     #    lane's change branch, a clean working tree, no merge in progress;
-    #    R21, TP-R16), then one append-only merge of the fetched head
-    #    through the phase-4 merge operation, in the lane's worktree. An
-    #    unmet precondition is the delivered `merge.transaction-aborted`
-    #    refusal at exit 1 naming the unmet one, with no merge started, no
-    #    `laneSync` outcome, no record, and no pull request (TC-SYNCTAIL-003
+    #    R21, TP-R16; "clean" means no tracked or staged modification and
+    #    no merge or rebase in progress, with untracked files permitted
+    #    because the delivered provisioning rule may carry them, R34), then
+    #    one append-only merge of the fetched head through the phase-4
+    #    merge operation, in the lane's worktree. An unmet precondition is
+    #    the delivered `merge.transaction-aborted` refusal at exit 1 naming
+    #    the unmet one, with no merge started, no `laneSync` outcome, no
+    #    record, no iteration consumed, and no pull request (TC-SYNCTAIL-003
     #    arms B to D). A conflict is `conflicted` with its bounded, sorted
-    #    paths, the merge aborted, and nothing left behind. A refused fetch
-    #    is `failed` with its closed cause and starts no merge.
+    #    paths, the merge aborted, and nothing left behind; it consumes no
+    #    iteration either. A refused fetch is `failed` with its closed
+    #    cause and starts no merge.
     # 4. Act first, append second: one `dispatch.lane-sync` record under the
     #    store fence after the act, bound to the attempt and session identity
     #    of the newest readable lane record (absent, never null, when none is
@@ -1974,18 +2109,23 @@ phases:
     #    CI read, no record; never subject to the budget. It reports the
     #    newest record's outcome plus the additive `behind` boolean (DM-12,
     #    DEC-14, R17) and invents no outcome; the answer set stays five
-    #    values. With no recorded base head (a lane that never fetched, or
-    #    whose only invocations were spent-lane refusals) it answers
-    #    `failed` with the delivered `unclassified` cause, exit 1,
-    #    `recorded: false`, `behind` absent, appends no record, and guesses
-    #    no base from the checkout (R9, TP-R8).
+    #    values. With no recorded base head it answers `failed` with the
+    #    delivered `unclassified` cause, exit 1, `recorded: false`, `behind`
+    #    absent, appends no record, and guesses no base from the checkout
+    #    (R9, TP-R8). That arm has two reachable forms: a lane that never
+    #    fetched (no record at all), and a lane whose newest record is the
+    #    `failed` record of an unresolved base (step 3a: no fetch ran, so
+    #    no base head was recorded). A spent lane is never a no-base case:
+    #    it always holds a `synced` record (R37).
     # 6. The answer (section 8.1): `ref`, `repository`, and one bounded
     #    `laneSync` object over the five-value ANSWER set with its presence
     #    rules (`behind` present exactly when computable for every form,
     #    `true` and `false` both present values; `headAfter` exactly when
     #    `synced`, `paths` exactly when `conflicted`, `cause` exactly when
-    #    `failed`, `iteration` exactly when consumed, `recordedAt` exactly
-    #    when `recorded`); an absent member is an absent key, never `null`.
+    #    `failed`, `iteration` exactly when THIS invocation completed a
+    #    merge and never merely because the lane's iteration is spent (R26),
+    #    `recordedAt` exactly when `recorded`); an absent member is an
+    #    absent key, never `null`.
     #    The object carries NO CI member of any kind (R12). Human: one
     #    key=value block in the declared key order, at most 16 lines and
     #    2 KiB, `behind` one additive line when present and no line when
@@ -2010,14 +2150,17 @@ phases:
     # configuration is SKIP, never the ERROR fixture (TP-R17).
     # The CI read is the declared CI-only head mode of `verify gates`
     # (R12, R25; finding I-5), in four parts:
-    #   - the mode: `verify gates --head <sha>` (AC-F5-5, TC-SYNCTAIL-013).
+    #   - the mode: `verify gates <ref> --head <sha>`
+    #     (AC-F5-5, TC-SYNCTAIL-013).
     #     It reads the required checks of the named pushed head through the
     #     delivered workflow and check-run reads, resolves NO pull request
     #     (the open-PR read records zero invocations), skips the lifecycle
     #     and pull-request gates (zero evaluations of lifecycle-finalization,
     #     push-parity, owner-gate, and squash-preflight), and appends
     #     nothing: no verification record and no capsule event, where the
-    #     full workflow appends one of each. It answers with the delivered
+    #     full workflow appends one of each (R35: a CI-only evaluation must
+    #     not feed `merge`'s freshness envelope, which consumes full
+    #     `verify gates` records). It answers with the delivered
     #     `verify gates` verdict (`pass | fail | unknown`) together with
     #     the delivered `ci-*` outcome and reason tokens; the TAIL derives
     #     one of `green`, `red`, `pending`, `unknown` from that answer. A
@@ -2071,19 +2214,33 @@ phases:
     # positionals and exactly one declared flag" in the same commit; it is
     # a declared move, never a relaxation.
     # The tail (Appendix C; DEC-5), on the agent definition and the
-    # lifecycle prompt that reach the lane, in order: `sync <ref>`; when the
-    # head moved, the delivered commit-range gate over the new range
-    # (`--base <base>`); when the head moved, `push <ref>` of the synced
-    # head (the delivered non-force act and its record; a refusal stops the
-    # tail); one CI-only head read `verify gates --head <sha>` on the pushed
-    # head within `lane.ci-wait`; then the GH-416 tail unchanged: the pull
-    # request on that head, the URL note, `phase complete <ref>
-    # pr_creation`, `push <ref>`, the post-final `sync <ref> --check`
-    # (skipped when the tail recorded no base head), the final message (URL,
-    # push outcome, sync outcome including `up-to-date`, CI verdict, and,
-    # when the CI bound was reached, the bound and the operator remedy:
-    # raise `lane.ci-wait` and re-run the tail; the lane is not re-synced),
-    # STOP.
+    # lifecycle prompt that reach the lane, in order: `sync <ref>`; then
+    # the evidence sequence under ONE rule (R26); then the GH-416 tail
+    # unchanged. The one rule: the post-sync commit-range gate, the
+    # synced-head push, the CI-only head read, and the pull request that
+    # follows them run as one sequence WHENEVER the lane's
+    # `dispatch.lane-sync` family records a consumed iteration and no pull
+    # request exists yet, that is, on the invocation that completed a merge
+    # and on every re-entry. The observable is that family record, a record
+    # carrying `iteration`, read by the one bounded family read `sync`
+    # already performs; it is NEVER the current answer, because `sync`'s
+    # answer `iteration` member is present exactly when this invocation
+    # completed a merge, and a first up-to-date run and a re-entry both
+    # answer `up-to-date` without it. On every such invocation the gate
+    # re-runs over the current range (`--base <base>`) BEFORE the push;
+    # `push <ref>` is the delivered non-force act and its record, idempotent
+    # on an already-pushed head (a refusal stops the tail); one CI-only head
+    # read `verify gates <ref> --head <sha>` follows on the pushed head
+    # within `lane.ci-wait`; then the pull request on that head, the URL
+    # note, `phase complete <ref> pr_creation`, `push <ref>`, the post-final
+    # `sync <ref> --check` (skipped when the tail recorded no base head),
+    # the final message (URL, push outcome, sync outcome including
+    # `up-to-date`, CI verdict, and, when the CI bound was reached, the
+    # bound and the operator remedy: raise `lane.ci-wait` and re-run the
+    # tail; the lane is not re-synced), STOP. The no-work arm is the lane
+    # whose family records NO consumed iteration (never synced) and whose
+    # answer is `up-to-date`: it keeps today's tail, with no gate run, no
+    # synced-head push, and no CI read (AC-F5-3).
     # Each of these stops the tail with a named refusal and NO pull request:
     # a spent-lane refusal when a merge would be needed, a conflicting sync,
     # an unmet merge precondition, a failed or unverifiable post-sync gate,
@@ -2091,22 +2248,26 @@ phases:
     # never claims mergeability. `pr-open` stays the artifact fact and never
     # a mergeability claim; no engine arm, token, or corroboration source is
     # added (NG-8).
-    # Re-entry (DEC-11, R11, AC-F5-4, TC-SYNCTAIL-012): a lane whose sync
-    # succeeded and whose tail then stopped downstream (a gate FAIL or an
-    # unresolved ERROR, a refused synced-head push, or a red, pending, or
+    # Re-entry (DEC-11, R11, R26, AC-F5-4, TC-SYNCTAIL-012): a lane whose
+    # sync succeeded and whose tail then stopped downstream (a gate FAIL or
+    # an unresolved ERROR, a refused synced-head push, or a red, pending, or
     # unknown CI) re-enters at the same `sync <ref>` step once the work is
     # corrected. Its iteration is spent, so the re-entry fetches and tests,
-    # appends one `up-to-date` record, answers `up-to-date`, merges nothing,
-    # runs no new post-sync gate act (the range the first merge created was
-    # already gated), pushes the corrected head through the delivered
-    # non-force `push <ref>`, reads CI through the head mode, and REACHES
+    # appends one `up-to-date` record, answers `up-to-date`, and merges
+    # nothing. Because its family STILL records the consumed iteration and
+    # no pull request exists, the evidence sequence runs again in full
+    # under the one rule above: the gate re-runs over the CORRECTED range
+    # before the push (a range the first pass never gated), the corrected
+    # head is pushed through the delivered non-force `push <ref>`, CI is
+    # read through the head mode on that pushed head, and the lane REACHES
     # the pull-request step. It is refused only when the branch is behind
     # and a further merge would be needed. Each re-entry costs exactly one
     # bounded fetch (60 000 ms, one attempt, no retry) and one record; that
     # cost is the declared residual R-4 (RSK-13). The assertion that
     # separates the corrected implementation from the pre-act one is "one
-    # fetch, zero merges, the pull-request step reached" (TC-SYNCTAIL-012
-    # step 2), not the answer token alone.
+    # fetch, zero merges, the gate re-run over the corrected range, the
+    # pull-request step reached" (TC-SYNCTAIL-012 steps 2 and 5), not the
+    # answer token alone.
     # The classification fold (DM-5): at classification the engine reads the
     # lane-sync family once (the pattern of lanePushEvidenceRefsForAttempt),
     # filtered to the resolved repository and the exact attempt identity, and
@@ -2187,13 +2348,14 @@ phases:
     # The agent definition and the lifecycle prompt. `.opencode/agent/pm.md`
     # is edited THROUGH `@toolsmith` (AGENTS.md: agent definitions are never
     # hand-edited): the `pr_creation` step (the `<step id="10">` element at
-    # :403-418) gains the ordered tail, the refusal rule, and the re-entry
-    # rule, and phase-definition item 11 (:292) states the same tail. The
+    # :403-418) gains the ordered tail, the ONE rule and its family-record
+    # observable (R26), the refusal rule, and the re-entry rule, and
+    # phase-definition item 11 (:292) states the same tail. The
     # instruction names `sync <ref>`, the delivered gate script by the
     # invocation the `<step id="8">` element already uses (:380-383),
-    # `push <ref>`, and `verify gates --head <sha>`, with the rule by which
-    # the tail derives its decision label from the delivered verdict and
-    # `ci-*` tokens (R25); it names no raw git invocation, no force, no
+    # `push <ref>`, and `verify gates <ref> --head <sha>`, with the rule by
+    # which the tail derives its decision label from the delivered verdict
+    # and `ci-*` tokens (R25); it names no raw git invocation, no force, no
     # rebase, and no retry (the prompt-conformance rule set forbids raw git
     # writes). The five lifecycle section markers are unchanged.
     # `.ados-claude/agents/pm.md` is REGENERATED by
@@ -2343,29 +2505,36 @@ phases:
     #   - every verify line exits 0;
     #   - the ticket's AC-3 fixture is green: a behind lane performs exactly
     #     one fetch and one append-only merge, appends one record (`synced`,
-    #     iteration 1), and the tail hands the pull request step the pushed
-    #     head after a passing gate and a green CI read through the head
-    #     mode;
+    #     iteration 1), and, that family record being the observable that
+    #     enters the evidence sequence (R26), the tail hands the pull request
+    #     step the pushed head after a passing gate and a green CI read
+    #     through the head mode;
     #   - every refusal arm (a spent lane that is behind, a conflict, an
     #     unmet precondition, a gate FAIL, an unresolved gate ERROR, a
     #     refused push, a red, pending, or unknown CI) stops with its named
     #     refusal, aborts the merge on conflict, starts no merge on an
-    #     unmet precondition, and creates no pull request;
-    #   - an up-to-date lane answers `up-to-date` with one record and no
-    #     iteration, and performs no merge, no gate run, and no pre-PR CI
-    #     read;
+    #     unmet precondition, consumes no iteration in either attempt, and
+    #     creates no pull request;
+    #   - a lane whose family records NO consumed iteration (never synced)
+    #     and whose answer is `up-to-date` appends one record with no
+    #     iteration and performs no merge, no gate run, no synced-head push,
+    #     and no pre-PR CI read: it keeps today's tail (AC-F5-3);
     #   - `--check` fetches, merges, gates, pushes, reads CI, and records
     #     nothing; it reports the newest record's outcome plus `behind`, and
     #     with no recorded base answers `failed` with the `unclassified`
     #     cause (AC-F5-6);
     #   - each of the six re-entry arms re-enters on a spent lane with ONE
-    #     fetch and ZERO merges, appends one `up-to-date` record, and
-    #     reaches the pull-request step; the behind spent lane answers
-    #     `sync-budget-exhausted` after its one fetch, with no merge and no
-    #     record (AC-F5-4);
-    #   - `verify gates --head <sha>` resolves no pull request, evaluates no
-    #     lifecycle or pull-request gate, appends nothing, answers a pushed
-    #     head with no pull request with exactly one delivered verdict
+    #     fetch and ZERO merges, appends one `up-to-date` record, and,
+    #     because its family records the consumed iteration and no pull
+    #     request exists, re-runs the gate over the corrected range BEFORE
+    #     the push, pushes, reads CI on the pushed head, and reaches the
+    #     pull-request step; the behind spent lane answers
+    #     `sync-budget-exhausted` after its one fetch, with no merge and
+    #     no record (AC-F5-4);
+    #   - `verify gates <ref> --head <sha>` resolves no pull request,
+    #     evaluates no lifecycle or pull-request gate, appends nothing,
+    #     answers a pushed head with no pull request with exactly one
+    #     delivered verdict
     #     (`pass | fail | unknown`) and the delivered `ci-*` tokens, from
     #     which the tail derives exactly one of its four labels, adds no
     #     four-value contract constant and no verdict, reason, or failure
@@ -2378,11 +2547,16 @@ phases:
     #     well-formed one;
     #   - the answer obeys its bounds and its exits, and the human form is at
     #     most 16 lines and 2 KiB;
-    #   - one tail performs at most one fetch, one merge, one gate run BY
-    #     THE LANE-RUN INSTRUCTION (the typed stack runs none), two pushes,
-    #     and one CI window, with no retry and no second fetch;
+    #   - one tail invocation performs at most one fetch, one merge, one
+    #     gate run BY THE LANE-RUN INSTRUCTION (the typed stack runs none),
+    #     two pushes (the synced head and the delivered final evidence
+    #     push), and one CI window, with no retry and no second fetch; a
+    #     re-entered invocation spends one fetch, one gate re-run, one
+    #     synced-head push and one CI window and merges nothing, so ONE
+    #     completed merge is the lane's lifetime bound (R26, R34);
     #   - the agent definition and the lifecycle prompt carry the ordered
-    #     tail, the planted inversion fails the pin by name, `pnpm
+    #     tail and the one rule with its family-record observable, the
+    #     planted inversion fails the pin by name, `pnpm
     #     check:prompt` is green, and the generated plugin is current;
     #   - `PROMPT_REQUIRED_COMMANDS` reads 30 with `sync` last, every pinning
     #     suite reads 30, the steer mounting fixture is byte-unchanged, the
@@ -2534,7 +2708,8 @@ phases:
     # TC-BEHIND-004, TC-LOCKSTEP-003.
     # Scope: spec F-6, flow 6, DM-6, DM-7, DEC-6, NFR-6, NFR-7, NFR-8,
     # RSK-7, RSK-8, section 8.1 (`behind` typing), section 8.5, section 9
-    # (NFR-6, the widened posture); ruling R15 (DoR finding 5); residual
+    # (NFR-6, the widened posture); rulings R15 (DoR iteration 1 finding 5)
+    # and R29 (DoR iteration 2 finding 4); residual
     # R-1; test plan TP-R2, section 7.2 rank 9.
     #
     # One rule, three renderings. The comparison base is the base head the
@@ -2550,7 +2725,8 @@ phases:
     # stays the authority.
     # The chain, following the `worktreePath` precedent of GH-404 end to end:
     #   - packages/core/src/app/dispatch-lane-view.ts: readOperatorStatus
-    #     gains the lane-sync family read (when the comparison base is needed)
+    #     gains the lane-sync family read (taken only when at least one
+    #     listed lane has a worktree path; R29)
     #     and the local reads through an injected local-git port;
     #   - packages/core/src/domain/dispatch-operator-view.ts: the status data
     #     carries `behind` when computable. The pure comparison-base rule
@@ -2568,15 +2744,21 @@ phases:
     # The local reads reuse the delivered merge seam's `readBranchHead` and
     # `isContained`, built with the lane's worktree as `cwd`; no adapters edit
     # is needed for that, and never a fetch. The read posture, stated once
-    # (R15, NFR-6, DM-7, TC-BEHIND-003 step 5, TC-LOCKSTEP-003 steps 2 and
-    # 3): `dispatch status <ref>` keeps its three delivered record reads
-    # (lane, park, lane-push) and adds EXACTLY ONE bounded
-    # `dispatch.lane-sync` family read WHEN a comparison base is needed (a
-    # recorded `baseHead` or the `baseRef` fallback): zero such reads when
-    # the fact is not computable, and never more than one per answer. `lanes`
+    # (R15, R29, NFR-6, DM-7, TC-BEHIND-003 step 5, TC-LOCKSTEP-003 steps 2,
+    # 3 and 5): `dispatch status <ref>` keeps its three delivered record
+    # reads (lane, park, lane-push) and adds AT MOST ONE bounded
+    # `dispatch.lane-sync` family read per answer, taken ONLY when at least
+    # one listed lane has a worktree path: zero such reads when no listed
+    # lane has one, and never more than one per answer. The condition is
+    # the worktree path, never the current lane's computability: when any
+    # listed lane has one, the one read is taken for the whole answer, so a
+    # lane with a worktree path but no readable base (no sync record and no
+    # `baseRef`) still costs that one read and then answers absence. `lanes`
     # and `board` keep their delivered bounded reads and add the same single
     # family read on the same condition, one per answer and not one per
-    # lane. Each surface makes at most TWO bounded local read-only git
+    # lane. A pre-change store, where no listed lane has a worktree path,
+    # costs the delivered three reads plus at most one: its family read is
+    # not taken. Each surface makes at most TWO bounded local read-only git
     # invocations per lane (the ancestry read, plus the base-ref head
     # resolution only when no sync record stands). Zero network calls, zero
     # fences, zero appends, zero deletions, and no process start other than
@@ -2587,7 +2769,10 @@ phases:
     # Absent, every delivered member and line is byte-identical: the four
     # not-computable arms (no worktree path; no comparison base, the
     # pre-change lane record of phase 1; a failed ancestry read; a failed
-    # base-ref read). An unreadable store answers the delivered
+    # base-ref read). Only an answer where no listed lane has a worktree
+    # path leaves the family read untaken; the other three arms render
+    # absence AFTER the one family read whenever the lane carries a
+    # worktree path (R29). An unreadable store answers the delivered
     # `status.collector.*` identity, never an absence masquerading as
     # computability. The fact carries no path and no SHA beyond what the
     # payloads already carry (NFR-8).
@@ -2652,11 +2837,13 @@ phases:
     #     starts across the three answers, with byte, mode, and mtime
     #     stability of the state directory and the worktree;
     #   - each of the three surfaces answers within the three delivered
-    #     record reads plus exactly one lane-sync family read when a
-    #     comparison base is needed and at most two local reads per lane;
-    #     the family read is zero when the fact is not computable and never
-    #     one per lane; and the delivered read counts are otherwise
-    #     unchanged at both caps;
+    #     record reads plus at most one lane-sync family read per answer,
+    #     taken only when at least one listed lane has a worktree path, and
+    #     at most two local reads per lane; the family read is zero when no
+    #     listed lane has a worktree path and is never one per lane; a
+    #     pre-change store costs the delivered three reads plus at most one,
+    #     its family read not taken; and the delivered read counts are
+    #     otherwise unchanged at both caps;
     #   - only the declared paths changed.
     scope:
       files:
@@ -2957,7 +3144,8 @@ phases:
     #     `sync-cause:<cause>` evidence beside `push:` and `lane-push:` (the
     #     reserved block as code truth: at most nine of sixteen), the
     #     `behind` fact and its widened read posture (the three delivered
-    #     reads plus one lane-sync family read and at most two local reads),
+    #     reads plus at most one lane-sync family read, taken only when a
+    #     listed lane has a worktree path, and at most two local reads),
     #     the per-lane queue removal, the multi-repository refusal, and the
     #     line-1214 link text that says "the five dispatch rows";
     #   - doc/spec/features/feature-scheduling-engine.md: the per-lane fold,
@@ -2971,24 +3159,30 @@ phases:
     #     order, the fetch through the new seam, the append-only merge with
     #     its three preconditions, the post-sync gate as a lane-run
     #     instruction, the synced-head push, the CI read through
-    #     `verify gates --head <sha>`, the re-entry rule, no pull request on
-    #     any refusal, and the PR workflow's own pre-PR push remaining
-    #     first;
+    #     `verify gates <ref> --head <sha>`, the re-entry rule (the gate
+    #     re-run over the corrected range before the push, R26), no pull
+    #     request on any refusal, and the PR workflow's own pre-PR push
+    #     unchanged and FOLLOWING the synced-head push when a sync ran,
+    #     never the first remote write of a synced tail (R32,
+    #     TC-DOCCHECK-001 step 4);
     #   - doc/spec/features/feature-merge-verify-deploy.md: the merged-in
     #     base, the merge seam remaining network-free with the fetch as a
-    #     sibling seam, and `merge.sync-required` as the merge-time backstop
-    #     for a base that moved after the fetch;
+    #     sibling seam, the CI-only head mode appending no verification
+    #     record and no capsule event because a CI-only evaluation must not
+    #     feed `merge`'s freshness envelope (R35), and `merge.sync-required`
+    #     as the merge-time backstop for a base that moved after the fetch;
     #   - doc/spec/features/feature-monorepo-scaffold-toolchain.md (finding
-    #     23; TC-DOCCHECK-001 step 8): the `packages/adapters/src/git` row
-    #     (:232) declares the git package's admitted surface, so it names
-    #     the new fetch seam as the seam family's first remote-read
-    #     operation and the merge-transaction's mutations as still no
-    #     network, no remotes (the GH-416 precedent reconciled this row for
-    #     the push seam);
+    #     23; spec section 16 and AC-F9-2, R36; TC-DOCCHECK-001 step 8): the
+    #     `packages/adapters/src/git` row (:232) declares the git package's
+    #     admitted surface, so it names the new fetch seam as the seam
+    #     family's first remote-read operation and the merge-transaction's
+    #     mutations as still no network, no remotes (the GH-416 precedent
+    #     reconciled this row for the push seam);
     #   - doc/spec/features/feature-autonomous-delivery.md (finding 23;
-    #     TC-DOCCHECK-001 step 8): its declared shell-fallback divergence
-    #     (:90, the GH-386 and GH-416 paragraph) states that the sync tail's
-    #     session-side acts (`sync <ref>`, the post-sync gate, the
+    #     spec section 16 and AC-F9-2, R36; TC-DOCCHECK-001 step 8): its
+    #     declared shell-fallback divergence (:90, the GH-386 and GH-416
+    #     paragraph) states that the sync tail's session-side acts
+    #     (`sync <ref>`, the post-sync gate, the
     #     synced-head push, and the CI-only head read) are typed-lane
     #     behaviour the bash fallback does not perform, so the fallback's
     #     `pr-open` makes no not-behind claim and reads no CI on the pushed
