@@ -396,7 +396,16 @@ decisions:
       spent lane always holds a `synced` record); section 2 cites R11-R37."
     date: "2026-11-28"
 open_questions: []
-blockers: []
+blockers:
+  - text: "Premium-model quota exhausted (2026-11-28T05:0xZ): the readiness-reviewer
+      run for DoR iteration 3 returned 'Weekly/Monthly Limit Exhausted. Your limit
+      will reset at 2026-12-03 00:29:11'. The tier-1 and codex seats (readiness
+      reviewer, coder, reviewer, doc-syncer, plan-writer, pm config) cannot run
+      until then; the mini seats and the PM session's own model still work. The
+      DoR gate cannot be skipped, so delivery is blocked pending an owner
+      decision: switch the premium seats to an available model, authorise a named
+      model for the gate and delivery, or park until the reset."
+    date: "2026-11-28"
 notes:
   - text: "State detection at session start (2026-11-27): phase list GH-412 returned
       a verified registry with no phase records; no GH-412 branch exists locally
