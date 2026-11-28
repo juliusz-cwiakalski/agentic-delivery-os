@@ -10,7 +10,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-28T06:49:50.671Z }
   delivery_planning: { started: null, completed: 2026-11-28T07:58:36.427Z }
   dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-28T09:19:03.438Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -740,53 +740,51 @@ notes:
       seven to nine, appending queue.budget-unmet and
       queue.sync-budget-exhausted after queue.single-flight. No other cell in
       the three files moved. Finding I-23
-      (tests/fixtures/queue/leases/scope/cases.json) is untouched: it is read
-      by nothing and the plan leaves it out of this change. Tests run, all
-      green: tests/structure/queue-scheduling-contract.test.ts,
+      (tests/fixtures/queue/leases/scope/cases.json) is untouched: it is read by
+      nothing and the plan leaves it out of this change. Tests run, all green:
+      tests/structure/queue-scheduling-contract.test.ts,
       tests/structure/queue-additivity.test.ts,
       tests/behaviour/queue-lease.test.ts and
       tests/structure/board-nonregression.test.ts (58 pass, 0 fail)."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 2 complete at commit
-      8ddd6e8cbb2a24b05966ad92291043ae7b69bddd (the lease domain and the queue
-      admission path). foldActiveLeases now keeps one active lease per
-      (repository, ref) with duplicate acquisitions still failing closed; the
-      claim's opt-in lane mode acquires the worktree scope under
-      queue.leases:<repo>#<ref> and decides, inside the fence, single flight, the
-      cap (capacity text only above cap 1, deterministic newest other-ref lease,
-      a live repo-exclusive lease filling every slot), the declared budget
-      (floor x (live+1), fail closed on an absent balance), and the sync
-      iteration through ONE bounded dispatch.lane-sync family read (an
-      unreadable family fails closed with the state.* identity). Release,
-      renewal, and the two removal-time lease checks are per lane; readiness
-      and precedence compute free slots against the facts' cap; the lanes fold
-      joins leases per lane. The parity registry gained the three declared
-      admission rows (cap-1 second ref, cap-2 third ref, consumed iteration) and
-      its length literal moved 43 to 46; the two-worktree composed arms and the
+  - text: "Plan phase 2 complete at commit 8ddd6e8cbb2a24b05966ad92291043ae7b69bddd
+      (the lease domain and the queue admission path). foldActiveLeases now
+      keeps one active lease per (repository, ref) with duplicate acquisitions
+      still failing closed; the claim's opt-in lane mode acquires the worktree
+      scope under queue.leases:<repo>#<ref> and decides, inside the fence,
+      single flight, the cap (capacity text only above cap 1, deterministic
+      newest other-ref lease, a live repo-exclusive lease filling every slot),
+      the declared budget (floor x (live+1), fail closed on an absent balance),
+      and the sync iteration through ONE bounded dispatch.lane-sync family read
+      (an unreadable family fails closed with the state.* identity). Release,
+      renewal, and the two removal-time lease checks are per lane; readiness and
+      precedence compute free slots against the facts' cap; the lanes fold joins
+      leases per lane. The parity registry gained the three declared admission
+      rows (cap-1 second ref, cap-2 third ref, consumed iteration) and its
+      length literal moved 43 to 46; the two-worktree composed arms and the
       production lane binding stay phase 3's. Tests run, all green: pnpm
-      typecheck; the six new behaviour suites plus queue-lease, the
-      ten-suite lockstep battery, readiness/precedence/lanes, the five
-      read-only admission controls, the eight byte-identical goldens/daemon
-      controls, both parity admission suites and the whole-registry battery,
-      dispatch-token-home and content-inventory; pnpm check:boundaries; git diff
-      --check."
+      typecheck; the six new behaviour suites plus queue-lease, the ten-suite
+      lockstep battery, readiness/precedence/lanes, the five read-only admission
+      controls, the eight byte-identical goldens/daemon controls, both parity
+      admission suites and the whole-registry battery, dispatch-token-home and
+      content-inventory; pnpm check:boundaries; git diff --check."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 3 progress at commit
-      3083689bcde7eefd40814aa9f23e4e35ab55b946: the production binding now
-      supplies the lane claim its resolved cap, floor, and balance (read once at
-      composition), every active lane record carries `baseRef` (the resolved
-      dispatch base branch), and the engine gained the pre-claim
-      multi-repository predicate backed by the delivered one bounded plan read
-      (dispatch.multi-repository-unsupported, before the queue-entry lookup and
-      before any claim, spawn, resume, worktree, or record). The parity
-      lane-resume suite's active key set gains `baseRef` (terminal excludes it).
-      Tests run, all green: pnpm typecheck; dispatch-multi-repository (engine
-      refusal, unchanged-path byte identity, member-ref grammar, one/two-member
-      parser arms), dispatch-single-flight, the five phase-2 lane suites,
-      dispatch-harness-lease, both parity admission suites, the whole-registry
-      battery, dispatch-production-worktree, dispatch-worktree-lifecycle,
+  - text: "Plan phase 3 progress at commit 3083689bcde7eefd40814aa9f23e4e35ab55b946:
+      the production binding now supplies the lane claim its resolved cap,
+      floor, and balance (read once at composition), every active lane record
+      carries `baseRef` (the resolved dispatch base branch), and the engine
+      gained the pre-claim multi-repository predicate backed by the delivered
+      one bounded plan read (dispatch.multi-repository-unsupported, before the
+      queue-entry lookup and before any claim, spawn, resume, worktree, or
+      record). The parity lane-resume suite's active key set gains `baseRef`
+      (terminal excludes it). Tests run, all green: pnpm typecheck;
+      dispatch-multi-repository (engine refusal, unchanged-path byte identity,
+      member-ref grammar, one/two-member parser arms), dispatch-single-flight,
+      the five phase-2 lane suites, dispatch-harness-lease, both parity
+      admission suites, the whole-registry battery,
+      dispatch-production-worktree, dispatch-worktree-lifecycle,
       dispatch-peak-nomination, dispatch-additive-stability, the dispatch-text
       golden, pnpm check:no-shell, no-shell-dispatch, dispatch-token-home,
       content-inventory, git diff --check. NOT yet delivered for this phase: the
@@ -820,56 +818,54 @@ notes:
       --check."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 4 complete at commit
-      1f13e576e2c7873c0f851545500340b7fb1df8fa (the git seams for an
-      append-only sync). New packages/adapters/src/git/fetch.ts: the typed
-      stack's first remote-read act, in the push seam's house style, with the
-      fixed argv `fetch --no-tags --refmap= <remote> <base>`, a literal
-      non-shell child, one attempt, the 60 000 ms default, the remote-name and
-      non-interactive guards, a bounded one-read remote resolution, the
-      FETCH_HEAD-only read act, and the closed five-cause refusal set.
-      packages/adapters/src/git/merge.ts gains the append-only sync merge with
-      its three preconditions (attached HEAD on the change branch, clean tracked
-      tree, no merge in progress), the conflicted-paths read with an abort, and
-      the declared `append-only-merge` member of MERGE_GIT_OPERATIONS (both
-      exact pins moved by one; the no-force pattern pin stays green). The fetch
-      seam joins both static no-shell surface lists and the child-process site
-      allowlist; the merge seam stays off the surface and its no-fetch scan is
-      unedited and green. Fixtures added: parity/fetch-remote.ts (base repo,
-      local bare remote, behind clone) and lint/commitlint-repo.ts (the
-      repository's own commitlint configuration seeded, PASS proven). Tests run,
-      all green: pnpm typecheck; git-fetch-seam (contract),
-      git-fetch-seam-real-git, dispatch-sync-real-git (merge parents, conflict
-      abort, dirty/detached preconditions, gate PASS, operation union),
-      merge-contract, merge-landing-retirement, merge-branch-read-scan,
-      merge-git-seam-capabilities, merge-rebase, merge-production-composition,
-      merge-refusal-rows, the three lane-push suites, pnpm check:boundaries,
-      pnpm check:no-shell, no-shell-dispatch, content-inventory,
-      port-contract-inventory, dispatch-token-home, harness-imports, git diff
-      --check."
+  - text: "Plan phase 4 complete at commit 1f13e576e2c7873c0f851545500340b7fb1df8fa
+      (the git seams for an append-only sync). New
+      packages/adapters/src/git/fetch.ts: the typed stack's first remote-read
+      act, in the push seam's house style, with the fixed argv `fetch --no-tags
+      --refmap= <remote> <base>`, a literal non-shell child, one attempt, the 60
+      000 ms default, the remote-name and non-interactive guards, a bounded
+      one-read remote resolution, the FETCH_HEAD-only read act, and the closed
+      five-cause refusal set. packages/adapters/src/git/merge.ts gains the
+      append-only sync merge with its three preconditions (attached HEAD on the
+      change branch, clean tracked tree, no merge in progress), the
+      conflicted-paths read with an abort, and the declared `append-only-merge`
+      member of MERGE_GIT_OPERATIONS (both exact pins moved by one; the no-force
+      pattern pin stays green). The fetch seam joins both static no-shell
+      surface lists and the child-process site allowlist; the merge seam stays
+      off the surface and its no-fetch scan is unedited and green. Fixtures
+      added: parity/fetch-remote.ts (base repo, local bare remote, behind clone)
+      and lint/commitlint-repo.ts (the repository's own commitlint configuration
+      seeded, PASS proven). Tests run, all green: pnpm typecheck; git-fetch-seam
+      (contract), git-fetch-seam-real-git, dispatch-sync-real-git (merge
+      parents, conflict abort, dirty/detached preconditions, gate PASS,
+      operation union), merge-contract, merge-landing-retirement,
+      merge-branch-read-scan, merge-git-seam-capabilities, merge-rebase,
+      merge-production-composition, merge-refusal-rows, the three lane-push
+      suites, pnpm check:boundaries, pnpm check:no-shell, no-shell-dispatch,
+      content-inventory, port-contract-inventory, dispatch-token-home,
+      harness-imports, git diff --check."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 5 complete at commit
-      75944c9d4203c139faa55fff6a16724453d7776d (the sync command, the CI-only
-      head mode, the prompt tail, and the 29-to-30 movement). Delivered: the
-      `sync <ref> [--check]` command over a typed use case (one fetch, behind
-      test, merge only when behind and unspent, one record per act, `behind`
-      and `consumed` on every form, the answer-only budget refusal, the check
-      form with no base answering failed/unclassified), the bounded human
-      renderer with `consumed` rendered; the `verify gates <ref> --head <sha>`
-      CI-only mode (delivered verdict plus `ci-*` reason, no pull-request
-      resolution, no lifecycle gate, no append) with `--head` declared as the
-      one flag of the single verify definition and refused on the sibling
-      forms; the sync evidence fold in the attempt reservation (at most two
-      references); the prompt tail on the agent definition and the built
-      lifecycle prompt keyed on `consumed`, regenerated into the Claude plugin;
-      sync as the thirtieth prompt-required command with its help entry,
-      reference page, coverage inventory, forbidden-literals registration, and
-      every pinned count, tail, alias cell, mounting fixture, and page moved by
-      exactly one. Tests run, all green: pnpm typecheck; the eleven new
-      behaviour/structure/check suites; the verify-gates surface/ci/contract
-      suites; prompt-conformance and its mutants, lane-push-surfaces,
-      dispatch-sync-tail-surfaces; check:prompt, check:help,
+  - text: "Plan phase 5 complete at commit 75944c9d4203c139faa55fff6a16724453d7776d
+      (the sync command, the CI-only head mode, the prompt tail, and the
+      29-to-30 movement). Delivered: the `sync <ref> [--check]` command over a
+      typed use case (one fetch, behind test, merge only when behind and
+      unspent, one record per act, `behind` and `consumed` on every form, the
+      answer-only budget refusal, the check form with no base answering
+      failed/unclassified), the bounded human renderer with `consumed` rendered;
+      the `verify gates <ref> --head <sha>` CI-only mode (delivered verdict plus
+      `ci-*` reason, no pull-request resolution, no lifecycle gate, no append)
+      with `--head` declared as the one flag of the single verify definition and
+      refused on the sibling forms; the sync evidence fold in the attempt
+      reservation (at most two references); the prompt tail on the agent
+      definition and the built lifecycle prompt keyed on `consumed`, regenerated
+      into the Claude plugin; sync as the thirtieth prompt-required command with
+      its help entry, reference page, coverage inventory, forbidden-literals
+      registration, and every pinned count, tail, alias cell, mounting fixture,
+      and page moved by exactly one. Tests run, all green: pnpm typecheck; the
+      eleven new behaviour/structure/check suites; the verify-gates
+      surface/ci/contract suites; prompt-conformance and its mutants,
+      lane-push-surfaces, dispatch-sync-tail-surfaces; check:prompt, check:help,
       check:forbidden-literals, check:no-shell; the eighteen count/pinning and
       entrypoint suites; doc-conformance, vocabulary-conformance, cli-edge-seam,
       content-inventory, port-contract-inventory, dispatch-token-home,
@@ -879,19 +875,19 @@ notes:
       prompts clean."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 6 complete at commit
-      6be0af53b6eddec17c6bf5452fd7bfef7f1e0ced (`behind` on the three
-      operator surfaces). packages/core/src/domain/dispatch-operator-behind.ts
-      holds the one comparison rule: one bounded lane-sync family read per
-      answer, taken only when at least one listed lane has a worktree path, the
-      recorded fetched head preferred and the recorded baseRef head as the
-      fallback, at most two bounded local read-only git invocations per lane,
-      and absence when neither stands. `dispatch status` carries the fact
-      through the operator view and renders one additive line; `lanes` joins it
-      per lane and renders one additive cell; `board` joins it through the same
-      ref-keyed shape and renders one additive cell. The production and edge
-      seams supply the resolver over the lane's own worktree; absent renders
-      byte-identically on every surface. Tests run, all green: pnpm typecheck;
+  - text: "Plan phase 6 complete at commit 6be0af53b6eddec17c6bf5452fd7bfef7f1e0ced
+      (`behind` on the three operator surfaces).
+      packages/core/src/domain/dispatch-operator-behind.ts holds the one
+      comparison rule: one bounded lane-sync family read per answer, taken only
+      when at least one listed lane has a worktree path, the recorded fetched
+      head preferred and the recorded baseRef head as the fallback, at most two
+      bounded local read-only git invocations per lane, and absence when neither
+      stands. `dispatch status` carries the fact through the operator view and
+      renders one additive line; `lanes` joins it per lane and renders one
+      additive cell; `board` joins it through the same ref-keyed shape and
+      renders one additive cell. The production and edge seams supply the
+      resolver over the lane's own worktree; absent renders byte-identically on
+      every surface. Tests run, all green: pnpm typecheck;
       dispatch-status-behind, dispatch-operator-behind-posture,
       dispatch-operator-status, dispatch-operator-posture, lanes, board-lanes
       (present arm), dispatch-additive-stability, the four status/lanes/board
@@ -901,18 +897,17 @@ notes:
       git diff --check. I-23 untouched."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 7 complete at commit
-      dba7f17e60e9be358a7d2b03e0709bb2e538b87e (per-lane closeout and
-      per-lane queue removal). tests/behaviour/closeout-per-lane.test.ts builds
-      two real linked worktrees and proves closeout of one lane removes only
-      that lane's worktree and branch at its own head while the sibling's
-      worktree, branch head, and lease are untouched; the refusal arms (an
-      unmerged lane, a missing merge, a dirty tree, a foreign path, the main
-      checkout) each keep the worktree and are named. The existing
-      closeout-queue-removal suite gains the cap-2 per-lane arm: A's entry is
-      removed while B's live lease is neither a blocker nor released, B's lease
-      identity and heartbeat are byte-unchanged, and the cap-1 removal is
-      compared with the captured branch-point baseline
+  - text: "Plan phase 7 complete at commit dba7f17e60e9be358a7d2b03e0709bb2e538b87e
+      (per-lane closeout and per-lane queue removal).
+      tests/behaviour/closeout-per-lane.test.ts builds two real linked worktrees
+      and proves closeout of one lane removes only that lane's worktree and
+      branch at its own head while the sibling's worktree, branch head, and
+      lease are untouched; the refusal arms (an unmerged lane, a missing merge,
+      a dirty tree, a foreign path, the main checkout) each keep the worktree
+      and are named. The existing closeout-queue-removal suite gains the cap-2
+      per-lane arm: A's entry is removed while B's live lease is neither a
+      blocker nor released, B's lease identity and heartbeat are byte-unchanged,
+      and the cap-1 removal is compared with the captured branch-point baseline
       (tests/fixtures/closeout/cap-1-removal-baseline.json).
       tests/checks/closeout-mutants.test.ts gains the five ordering mutants
       (removal before merge confirmation, removal before the sweep, the
@@ -920,14 +915,14 @@ notes:
       refused by its own named guard. Tests run, all green: pnpm typecheck; the
       two closeout suites, closeout-worktree-refusal/idempotency/worktree,
       closeout-composition-facts, queue-remove-lease, the closeout and merge
-      golden hosts, the closeout contract/port-neutrality/contracts-git
-      pins, worktree-seam-house-style, merge-production-composition,
-      pnpm check:no-shell, git diff --check. No existing closeout contract or
-      port file was edited."
+      golden hosts, the closeout contract/port-neutrality/contracts-git pins,
+      worktree-seam-house-style, merge-production-composition, pnpm
+      check:no-shell, git diff --check. No existing closeout contract or port
+      file was edited."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 8 complete at commit
-      a23c0b8567ec4182f9c66782db2864c65c8c1859: TDR-0080 authored at
+  - text: "Plan phase 8 complete at commit a23c0b8567ec4182f9c66782db2864c65c8c1859:
+      TDR-0080 authored at
       doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md as
       `Proposed` with a null decision date, and its index row written in the
       same commit. The record amends TDR-0050 (DC-1 the lease scope, DC-2 the
@@ -937,20 +932,74 @@ notes:
       durable `dispatch.lane-sync` fact, the append-only sync history shape and
       the `consumed` member the tail keys on, the merge-bounded budget and
       re-entry (DEC-11), the separate fetch seam with the required `--refmap=`
-      (DEC-12), the worktree guard (DEC-13), the `behind` and `consumed`
-      members (DEC-14), the multi-repository arm (DEC-8), and the
-      MERGE_GIT_OPERATIONS membership. Exactly one record was created and no
-      other record was edited. Tests run: tests/checks/decision-record.test.ts
-      and tests/checks/doc-conformance.test.ts, 73 pass, 0 fail. Deviation: the
+      (DEC-12), the worktree guard (DEC-13), the `behind` and `consumed` members
+      (DEC-14), the multi-repository arm (DEC-8), and the MERGE_GIT_OPERATIONS
+      membership. Exactly one record was created and no other record was edited.
+      Tests run: tests/checks/decision-record.test.ts and
+      tests/checks/doc-conformance.test.ts, 73 pass, 0 fail. Deviation: the
       record was drafted in the delivery session after the delegated
       @decision-advisor run did not return within the session; the record's
       content follows the GH-412 spec DEC-1..DEC-14 and the TDR-0079 structure
       and awaits the owner's acceptance at the pull request."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 9 (declaration only) — the phase-7 documentation reconciliation input is handed over to @doc-syncer, and this note records it. Pages and their reason: feature-dispatch-engine.md (the lane lease, admission order and refusals with the above-cap-1 capacity detail, the worktree guard, additive `baseRef`, the `dispatch.lane-sync` kind in the inventory, the folded `sync:`/`sync-cause:` evidence and the at-most-nine reservation, the `behind` fact and its widened read posture, per-lane queue removal, the multi-repository refusal); feature-scheduling-engine.md (per-lane fold, readiness slot arithmetic, precedence capacity); feature-closeout.md (per-lane ordering and removal); feature-quality-gates-and-pr.md and feature-delivery-lifecycle.md (the sync tail's order, the fetch seam, the append-only merge and its preconditions, the post-sync lane-run gate, the synced-head push, the CI-only head read, the `consumed` key, re-entry, no pull request on a refusal, and that the PR workflow's own pre-PR push follows the synced-head push); feature-merge-verify-deploy.md (the merged-in base, the merge seam staying network-free with the fetch as a sibling seam, the CI-only head mode appending nothing, `--head` gates-only, `merge.sync-required` as the backstop); feature-monorepo-scaffold-toolchain.md (the git package's admitted surface names the fetch seam); feature-autonomous-delivery.md (the shell fallback does not perform the sync tail's session-side acts); feature-peak-pausing.md (renewal per lane); feature-board.md (the `behind` row fact); feature-config-layer.md (the four `lane.*` keys, defaults, validation, and the worktree guard); doc/guides/engine-first-operations.md (raising the cap, reading a refused lane, what `behind` means, the CI-bound remedy); doc/guides/change-lifecycle.md and AGENTS.md (the phase table's `pr_creation` row and the unchanged operator/daemon scope); the lanes, board, dispatch, queue and verify-gates reference pages; the dispatch-engine and merge-verify-deploy test-spec coverage maps. The conditional reach pages are named in plan v1.4 (feature-agents-and-commands, feature-cli-entrypoint, feature-result-contract, feature-adapter-ports, feature-resident-daemon, feature-supervise, feature-queue-ready, nonfunctional, glossary, the two guides, the queue registry, feature-provider-profiles and doc/00-index). The manual divergence check (TC-DOCCHECK-001) executes after that lifecycle phase: the traceability, markdown/link, YAML, and `git diff --check` review is recorded then. No file in the phase-9 page set is authored by delivery."
+  - text: "Plan phase 9 (declaration only) — the phase-7 documentation
+      reconciliation input is handed over to @doc-syncer, and this note records
+      it. Pages and their reason: feature-dispatch-engine.md (the lane lease,
+      admission order and refusals with the above-cap-1 capacity detail, the
+      worktree guard, additive `baseRef`, the `dispatch.lane-sync` kind in the
+      inventory, the folded `sync:`/`sync-cause:` evidence and the at-most-nine
+      reservation, the `behind` fact and its widened read posture, per-lane
+      queue removal, the multi-repository refusal); feature-scheduling-engine.md
+      (per-lane fold, readiness slot arithmetic, precedence capacity);
+      feature-closeout.md (per-lane ordering and removal);
+      feature-quality-gates-and-pr.md and feature-delivery-lifecycle.md (the
+      sync tail's order, the fetch seam, the append-only merge and its
+      preconditions, the post-sync lane-run gate, the synced-head push, the
+      CI-only head read, the `consumed` key, re-entry, no pull request on a
+      refusal, and that the PR workflow's own pre-PR push follows the
+      synced-head push); feature-merge-verify-deploy.md (the merged-in base, the
+      merge seam staying network-free with the fetch as a sibling seam, the
+      CI-only head mode appending nothing, `--head` gates-only,
+      `merge.sync-required` as the backstop);
+      feature-monorepo-scaffold-toolchain.md (the git package's admitted surface
+      names the fetch seam); feature-autonomous-delivery.md (the shell fallback
+      does not perform the sync tail's session-side acts);
+      feature-peak-pausing.md (renewal per lane); feature-board.md (the `behind`
+      row fact); feature-config-layer.md (the four `lane.*` keys, defaults,
+      validation, and the worktree guard); doc/guides/engine-first-operations.md
+      (raising the cap, reading a refused lane, what `behind` means, the
+      CI-bound remedy); doc/guides/change-lifecycle.md and AGENTS.md (the phase
+      table's `pr_creation` row and the unchanged operator/daemon scope); the
+      lanes, board, dispatch, queue and verify-gates reference pages; the
+      dispatch-engine and merge-verify-deploy test-spec coverage maps. The
+      conditional reach pages are named in plan v1.4
+      (feature-agents-and-commands, feature-cli-entrypoint,
+      feature-result-contract, feature-adapter-ports, feature-resident-daemon,
+      feature-supervise, feature-queue-ready, nonfunctional, glossary, the two
+      guides, the queue registry, feature-provider-profiles and doc/00-index).
+      The manual divergence check (TC-DOCCHECK-001) executes after that
+      lifecycle phase: the traceability, markdown/link, YAML, and `git diff
+      --check` review is recorded then. No file in the phase-9 page set is
+      authored by delivery."
     type: info
     date: "2026-11-28"
-  - text: "Plan phase 9 release note for the pull request (targets main-tools, open for review, merge authority stays with the owner): the change delivers a per-lane lease under a per-repository cap (default 1), the declared budget and the durable sync fact decided inside the atomic claim; the sync-before-pull-request tail with one bounded base fetch through the new fetch seam, one append-only merge, the post-sync gate, the synced-head push and the CI-only `verify gates <ref> --head <sha>` read; the additive `behind` fact on three surfaces and `behind`/`consumed` on the `sync` answer; per-lane closeout and per-lane queue removal; and the named multi-repository refusal. Declared residuals: CB-1 (a session's final message is not observable as a seam), R-1 (the stale-local-base under-report), R-3 (the owner's up-to-5-to-10-per-cent spend and two-to-three-times wall-clock observations, measured after landing, not gates), and R-4 (one bounded fetch and one record per re-entry). R-2 is closed by the worktree guard. The settlements the owner reviews at the pull request are the re-entry rule, the fetch seam as the typed stack's first remote-read act, and the worktree guard, all recorded in TDR-0080."
+  - text: "Plan phase 9 release note for the pull request (targets main-tools, open
+      for review, merge authority stays with the owner): the change delivers a
+      per-lane lease under a per-repository cap (default 1), the declared budget
+      and the durable sync fact decided inside the atomic claim; the
+      sync-before-pull-request tail with one bounded base fetch through the new
+      fetch seam, one append-only merge, the post-sync gate, the synced-head
+      push and the CI-only `verify gates <ref> --head <sha>` read; the additive
+      `behind` fact on three surfaces and `behind`/`consumed` on the `sync`
+      answer; per-lane closeout and per-lane queue removal; and the named
+      multi-repository refusal. Declared residuals: CB-1 (a session's final
+      message is not observable as a seam), R-1 (the stale-local-base
+      under-report), R-3 (the owner's up-to-5-to-10-per-cent spend and
+      two-to-three-times wall-clock observations, measured after landing, not
+      gates), and R-4 (one bounded fetch and one record per re-entry). R-2 is
+      closed by the worktree guard. The settlements the owner reviews at the
+      pull request are the re-entry rule, the fetch seam as the typed stack's
+      first remote-read act, and the worktree guard, all recorded in TDR-0080."
     type: info
     date: "2026-11-28"
