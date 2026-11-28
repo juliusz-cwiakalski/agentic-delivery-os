@@ -10,5 +10,11 @@
     "exit": 0,
     "stdout": "result=pr-open\npr_url=https://example.test/owner/repo/pull/1\nexit_code=0\nlast_message=the pull request is open and awaits the coordinator's merge decision\n",
     "stderr": ""
+  },
+  "arms": {
+    "absent": "no plan artifact: the reader returns unreadable and today's queue.entry.unobserved stands",
+    "unreadable": "an unreadable plan returns no members and today's path stands",
+    "unparseable": "an unparseable plan returns no members and today's path stands byte-identically",
+    "member-less": "a parsed plan with no members[] yields zero keys, so the rule does not fire"
   }
 }

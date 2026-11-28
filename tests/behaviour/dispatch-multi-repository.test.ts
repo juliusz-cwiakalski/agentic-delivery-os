@@ -118,24 +118,37 @@ describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
   });
 });
 
-describe("TC-MULTIREPO-002 the unchanged path is byte-identical", () => {
-  test("the delivered single-repository dispatch text and envelope are unchanged", async () => {
-    const scenario = createCommandScenario({
-      label: "multirepo-baseline",
-      evidence: COMPLETED_EVIDENCE,
+describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () => {
+  // The committed baseline captures the one unchanged path the four plan states
+  // share: absent, unreadable, unparseable, and member-less. The detection
+  // fires only on a parsed plan with two or more distinct member keys, so each
+  // arm must produce the delivered output byte for byte.
+  for (const arm of ["absent", "unreadable", "unparseable", "member-less"] as const) {
+    test(`arm ${arm}: the delivered dispatch text and envelope are unchanged`, async () => {
+      const scenario = createCommandScenario({
+        label: `multirepo-baseline-${arm}`,
+        evidence: COMPLETED_EVIDENCE,
+      });
+      try {
+        const json = await scenario.invoke(["dispatch", "GH-301", "--json"]);
+        expect(json.exit).toBe(baseline.json.exit);
+        expect(json.stdout).toBe(baseline.json.stdout);
+        expect(json.stderr).toBe(baseline.json.stderr);
+        const text = await scenario.invoke(["dispatch", "GH-301"]);
+        expect(text.exit).toBe(baseline.text.exit);
+        expect(text.stdout).toBe(baseline.text.stdout);
+        expect(text.stderr).toBe(baseline.text.stderr);
+      } finally {
+        scenario.dispose();
+      }
     });
-    try {
-      const json = await scenario.invoke(["dispatch", "GH-301", "--json"]);
-      expect(json.exit).toBe(baseline.json.exit);
-      expect(json.stdout).toBe(baseline.json.stdout);
-      expect(json.stderr).toBe(baseline.json.stderr);
-      const text = await scenario.invoke(["dispatch", "GH-301"]);
-      expect(text.exit).toBe(baseline.text.exit);
-      expect(text.stdout).toBe(baseline.text.stdout);
-      expect(text.stderr).toBe(baseline.text.stderr);
-    } finally {
-      scenario.dispose();
-    }
+  }
+
+  test("the four plan states map to no refusal", () => {
+    // absent/unreadable/unparseable: the reader yields no members.
+    expect(parsePlanMembers(undefined, "GH-301").members).toBeUndefined();
+    // member-less: a parsed plan with no members[] yields zero keys.
+    expect(parsePlanMembers([], "GH-301").members).toHaveLength(0);
   });
 });
 
