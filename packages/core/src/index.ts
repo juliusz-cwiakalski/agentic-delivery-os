@@ -307,6 +307,7 @@ export {
   queueEntryRecordKey,
   queueGraphDocumentPath,
   queueIncidentRecordKey,
+  queueLaneLeaseRecordKey,
   queueLeaseRecordKey,
   queueParkRecordKey,
   queueRemovalForCloseout,

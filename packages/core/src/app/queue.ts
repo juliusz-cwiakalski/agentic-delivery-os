@@ -461,6 +461,16 @@ export const queueDependencyRecordKey = (ref: string): string =>
 export const queueLeaseRecordKey = (repository: string): string =>
   `${QUEUE_LEASE_KEY_PREFIX}${repository}`;
 
+/**
+ * The declared store-scoped key for one lane lease history (GH-412 DM-1): the
+ * delivered `queue.leases:` prefix joined to the repository and the work item
+ * with `#`, so the claim's prefix classification never changes and two lanes of
+ * one repository never share an append target. `queueLeaseRecordKey` stays the
+ * `repo-exclusive` key the operator `queue claim` and the daemon keep using.
+ */
+export const queueLaneLeaseRecordKey = (repository: string, ref: string): string =>
+  `${QUEUE_LEASE_KEY_PREFIX}${repository}#${ref}`;
+
 /** The declared store-scoped key for one entry park history. */
 export const queueParkRecordKey = (ref: string): string =>
   `${QUEUE_PARK_KEY_PREFIX}${canonicalQueueRef(ref) ?? ref}`;

@@ -718,6 +718,12 @@ export type DispatchLaneRecord = {
    * window-pausable.
    */
   readonly providerProfile?: string;
+  /**
+   * The base branch the lane was provisioned against (GH-412 DM-6), written on
+   * every `active` record this invocation appends. Absent on pre-change
+   * records and never inferred.
+   */
+  readonly baseRef?: string;
   readonly recordedAt: string;
 };
 
@@ -880,6 +886,154 @@ export type PushCommandData = {
   readonly ref: string;
   readonly repository: string;
   readonly lanePush: PushLanePushFact;
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the lane-sync record kind, its two vocabularies, the `sync`       */
+/* answer contract, and the fetch act's outcome contract. Data and pure       */
+/* predicates only.                                                          */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The four `lane.*` keys this change declares (GH-412 DM-2, DM-3, DM-10),
+ * co-located with the delivered five. Each is read once at composition, like
+ * the delivered `lane.*` keys.
+ */
+export const DISPATCH_LANE_MAX_CONCURRENT_KEY = "lane.max-concurrent-lanes" as const;
+export const DISPATCH_LANE_MIN_PAID_BALANCE_KEY = "lane.min-paid-balance-per-lane" as const;
+export const DISPATCH_LANE_PAID_BALANCE_KEY = "lane.paid-balance" as const;
+export const DISPATCH_LANE_CI_WAIT_KEY = "lane.ci-wait" as const;
+
+/** The lane-sync record kind and its self-describing payload schema (DM-4). */
+export const DISPATCH_LANE_SYNC_RECORD_KIND = "dispatch.lane-sync" as const;
+export const DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA = "delivery.dispatch.lane-sync.v1" as const;
+export const DISPATCH_LANE_SYNC_KEY_PREFIX = "dispatch.lane-syncs:" as const;
+
+/**
+ * The closed RECORD outcome set (DM-4): the values a `dispatch.lane-sync`
+ * record may carry. `sync-budget-exhausted` is answer-only and never recorded.
+ */
+export const DISPATCH_LANE_SYNC_RECORD_OUTCOMES = [
+  "up-to-date",
+  "synced",
+  "conflicted",
+  "failed",
+] as const;
+
+export type DispatchLaneSyncRecordOutcome = (typeof DISPATCH_LANE_SYNC_RECORD_OUTCOMES)[number];
+
+/**
+ * The closed ANSWER outcome set (DM-5): the four record outcomes plus the
+ * answer-only spent-lane refusal, which merges nothing and appends no record.
+ */
+export const DISPATCH_LANE_SYNC_ANSWER_OUTCOMES = [
+  "up-to-date",
+  "synced",
+  "conflicted",
+  "failed",
+  "sync-budget-exhausted",
+] as const;
+
+export type DispatchLaneSyncAnswerOutcome = (typeof DISPATCH_LANE_SYNC_ANSWER_OUTCOMES)[number];
+
+/**
+ * The closed sync cause set (DM-4): the five causes a `failed` record or
+ * answer carries, taken from the delivered push vocabulary and never extended.
+ */
+export const DISPATCH_LANE_SYNC_CAUSES = [
+  "remote-unavailable",
+  "auth-rejected",
+  "spawn-failed",
+  "timed-out",
+  "unclassified",
+] as const;
+
+export type DispatchLaneSyncCause = (typeof DISPATCH_LANE_SYNC_CAUSES)[number];
+
+/** The whole lane-sync payload bound (DM-4, NFR-8): 512 UTF-8 bytes. */
+export const DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES = 512 as const;
+
+/** The `sync:<outcome>` evidence reference (DM-5): record outcomes only. */
+export const dispatchLaneSyncEvidenceRef = (outcome: DispatchLaneSyncRecordOutcome): string =>
+  `sync:${outcome}`;
+
+/** The `sync-cause:<cause>` evidence reference (DM-5): a closed cause only. */
+export const dispatchLaneSyncCauseEvidenceRef = (cause: DispatchLaneSyncCause): string =>
+  `sync-cause:${cause}`;
+
+/** The per-ref lane-sync record key: one key per work item (DM-4). */
+export const dispatchLaneSyncRecordKey = (ref: string): string =>
+  `${DISPATCH_LANE_SYNC_KEY_PREFIX}${ref}`;
+
+/**
+ * The durable lane-sync record payload (DM-4, Appendix D), in declaration
+ * order. Identifiers, refs, and full-hex SHAs only; no stderr, remote URL,
+ * diff, prompt, or credential can pass the validator.
+ *
+ * Presence rules: `baseRef` exactly when a base branch resolved; `baseHead`
+ * exactly when a base head was fetched, so never on a `failed` record;
+ * `headAfter` exactly when `synced`; `paths` exactly when `conflicted`;
+ * `cause` exactly when `failed`; `iteration` exactly when the invocation that
+ * wrote the record completed a merge; `attemptId`/`sessionId` exactly when a
+ * lane record was readable.
+ */
+export type DispatchLaneSyncRecord = {
+  readonly schema: typeof DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA;
+  readonly ref: string;
+  readonly repository: string;
+  readonly branch: string;
+  readonly baseRef?: string;
+  readonly baseHead?: string;
+  readonly headBefore: string;
+  readonly outcome: DispatchLaneSyncRecordOutcome;
+  readonly recordedAt: string;
+  readonly headAfter?: string;
+  readonly paths?: readonly string[];
+  readonly cause?: DispatchLaneSyncCause;
+  readonly iteration?: number;
+  readonly attemptId?: string;
+  readonly sessionId?: string;
+};
+
+/**
+ * The bounded fetch-act outcome the `sync` use case consumes through its
+ * injected fetch port (finding I-21), in the pattern of
+ * `DispatchLanePushActOutcome`. The adapter seam satisfies this shape; the
+ * five causes are the record/answer cause set declared once above.
+ */
+export type DispatchLaneFetchActOutcome =
+  | { readonly outcome: "fetched"; readonly head: string }
+  | { readonly outcome: "refused"; readonly cause: DispatchLaneSyncCause };
+
+/**
+ * The `sync` answer's bounded `laneSync` object (spec §8.1, DM-12).
+ *
+ * `behind` is present exactly when computable for every form; `consumed` is
+ * present on every form and true exactly when any record in the lane's
+ * `dispatch.lane-sync` family carries `iteration`. `iteration` is present
+ * exactly when THIS invocation completed a merge.
+ */
+export type SyncLaneSyncFact = {
+  readonly outcome: DispatchLaneSyncAnswerOutcome;
+  readonly behind?: boolean;
+  readonly branch: string;
+  readonly baseRef?: string;
+  readonly baseHead?: string;
+  readonly headBefore?: string;
+  readonly headAfter?: string;
+  readonly paths?: readonly string[];
+  readonly cause?: DispatchLaneSyncCause;
+  readonly iteration?: number;
+  readonly consumed: boolean;
+  readonly recorded: boolean;
+  readonly recordedAt?: string;
+};
+
+/** The `sync <ref> [--check]` command's answer data (spec §8.1). */
+export type SyncCommandData = {
+  readonly ref: string;
+  readonly repository: string;
+  readonly laneSync: SyncLaneSyncFact;
 };
 
 const SAFE_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;

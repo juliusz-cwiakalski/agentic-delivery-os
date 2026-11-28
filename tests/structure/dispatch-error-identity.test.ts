@@ -76,13 +76,24 @@ const NEW_ROWS = [
     projectionClass: "platform-provider",
     summary: "A resume was refused because the lane's standing park has not expired.",
   },
+  {
+    code: "dispatch.multi-repository-unsupported",
+    domainKind: "dispatch",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Dispatch a single-repository work item; a work item whose plan declares two or more member repositories has no worktree until a later change, so correct the plan or dispatch it per member.",
+    projectionClass: "user-validation",
+    summary: "The work item declares more than one member repository.",
+  },
 ] as const;
 
 describe("TC-ERR-003 dispatch error identities", () => {
-  test("dispatch declares exactly five rows in order after the queue kind", () => {
+  test("dispatch declares exactly six rows in order after the queue kind", () => {
     expect(DOMAIN_KINDS).toContain("dispatch");
     const dispatch = entries.filter((entry) => entry.domainKind === "dispatch");
-    expect(dispatch).toHaveLength(5);
+    expect(dispatch).toHaveLength(6);
     expect(dispatch.map((entry) => entry.code)).toEqual([
       ...DELIVERED_ROWS.map((row) => row.code),
       ...NEW_ROWS.map((row) => row.code),
@@ -118,7 +129,7 @@ describe("TC-ERR-003 dispatch error identities", () => {
     expect(FALLBACK_INTERNAL_CODE).toBe("fallback.internal");
   });
 
-  test("the two new identities are the only dispatch additions", () => {
+  test("the three added identities are the only dispatch additions", () => {
     const codes = entries
       .filter((entry) => entry.domainKind === "dispatch")
       .map((entry) => entry.code);
@@ -126,6 +137,7 @@ describe("TC-ERR-003 dispatch error identities", () => {
       "dispatch.session.spawn-failed",
       "dispatch.state-unverified",
       "dispatch.resume-parked",
+      "dispatch.multi-repository-unsupported",
     ]);
   });
 });

@@ -737,8 +737,8 @@ const GH346_ROWS: readonly PageClaimRow[] = [
     ],
     required: [
       "install | user | false | not_landed | Build and install from the main checkout",
-      "The table declares 173 machine identities",
-      "allowlist of 72 declared identities",
+      "The table declares 176 machine identities",
+      "allowlist of 75 declared identities",
       "the ten `install` rows",
       "the thirteen `harness` rows",
       "the twelve concrete `merge` rows",
@@ -756,7 +756,7 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "66-entry allowlist",
       "68-entry allowlist",
     ],
-    required: ["173 identities", "72-entry allowlist"],
+    required: ["176 identities", "75-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -782,17 +782,17 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "family count (28)",
     ],
     required: [
-      "173 entries",
-      "172 delivered rows",
-      "72 allowlisted two-segment codes",
-      "BASELINE_ROWS.length + 139",
+      "176 entries",
+      "175 delivered rows",
+      "75 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 142",
       "family count (29)",
     ],
   },
   {
     page: "doc/spec/features/feature-supervise.md",
     stale: ["65-member allowlist", "66-member allowlist", "68-member allowlist", "26th family"],
-    required: ["72-member allowlist", "25th family"],
+    required: ["75-member allowlist", "25th family"],
   },
   {
     page: "doc/spec/features/feature-branding-seam.md",
@@ -908,10 +908,10 @@ describe("GH-346 TC-INST-111/112 the page set states the delivered truth", () =>
     );
     const withoutRequired = (page: string): string | undefined =>
       page === "doc/spec/features/feature-ceremony-runner.md"
-        ? (pageText(page) ?? "").replaceAll("173 identities", "the moved count")
+        ? (pageText(page) ?? "").replaceAll("176 identities", "the moved count")
         : pageText(page);
     expect(pageClaimViolations(GH346_ROWS, withoutRequired).join("\n")).toContain(
-      "missing required phrase: 173 identities",
+      "missing required phrase: 176 identities",
     );
   });
 
@@ -992,10 +992,10 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "BASELINE_ROWS.length + 135",
     ],
     required: [
-      "173 machine identities",
-      "the same 173 identities",
+      "176 machine identities",
+      "the same 176 identities",
       "delivered-rows metric",
-      "BASELINE_ROWS.length + 139",
+      "BASELINE_ROWS.length + 142",
       "the sixteen `provider` rows",
       "provider.peak.zone-unknown",
       "provider.budget.exceeded",
@@ -1011,7 +1011,7 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "66-entry allowlist",
       "68-entry allowlist",
     ],
-    required: ["173 identities", "72-entry allowlist"],
+    required: ["176 identities", "75-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1026,7 +1026,7 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "BASELINE_ROWS.length + 133",
       "BASELINE_ROWS.length + 135",
     ],
-    required: ["173 entries", "172 delivered rows", "BASELINE_ROWS.length + 139"],
+    required: ["176 entries", "175 delivered rows", "BASELINE_ROWS.length + 142"],
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
@@ -1037,7 +1037,7 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "66 declared identities",
       "68 declared identities",
     ],
-    required: ["declared table total at 173 machine identities", "72 declared identities"],
+    required: ["declared table total at 176 machine identities", "75 declared identities"],
   },
   {
     page: "doc/spec/features/feature-provider-engine.md",

@@ -12,10 +12,16 @@ import {
   resolveLaneSettings,
 } from "../../packages/core/src/index";
 import {
+  BUDGET_SOURCE,
+  CI_WAIT_LONG_SOURCE,
+  CI_WAIT_SHORT_SOURCE,
+  CI_WAIT_ZERO_SOURCE,
   DISABLE_PEAK_PAUSING_SOURCE,
+  DISABLE_WORKTREES_SOURCE,
   ENABLE_PEAK_PAUSING_SOURCE,
   INVALID_LANE_CASES,
   laneSource,
+  MAX_LANES_SOURCE,
   VALID_LANE_SOURCE,
   ZERO_BUDGET_SOURCE,
 } from "../fixtures/config/lane";
@@ -41,7 +47,13 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
     const resolved = resolveLane();
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
-    expect(resolved.lane).toEqual({ livenessIntervalMs: 30000, restartBudget: 3 });
+    expect(resolved.lane).toEqual({
+      livenessIntervalMs: 30000,
+      restartBudget: 3,
+      maxConcurrentLanes: 1,
+      minPaidBalancePerLane: 0,
+      ciWaitMs: 1800000,
+    });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({ layer: "defaults" });
     expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "defaults" });
   });
@@ -50,7 +62,13 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
     const resolved = resolveLane({ sources: [VALID_LANE_SOURCE] });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
-    expect(resolved.lane).toEqual({ livenessIntervalMs: 15000, restartBudget: 5 });
+    expect(resolved.lane).toEqual({
+      livenessIntervalMs: 15000,
+      restartBudget: 5,
+      maxConcurrentLanes: 1,
+      minPaidBalancePerLane: 0,
+      ciWaitMs: 1800000,
+    });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({
       layer: "project-committed",
       file: "fixtures/project-committed.yaml",
@@ -63,7 +81,13 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
     if (!resolved.ok) return;
     expect(Object.hasOwn(resolved.values, "lane")).toBe(true);
     const branch = resolved.values.lane as Record<string, unknown>;
-    expect(Object.keys(branch).sort()).toEqual(["liveness-interval", "restart-budget"]);
+    expect(Object.keys(branch).sort()).toEqual([
+      "ci-wait",
+      "liveness-interval",
+      "max-concurrent-lanes",
+      "min-paid-balance-per-lane",
+      "restart-budget",
+    ]);
     expect(PRODUCTION_CATALOG.lane.type).toBe("object");
   });
 
@@ -159,5 +183,141 @@ describe("TC-ECON-071 invalid lane configuration reuses existing identities", ()
     if (!control.ok) return;
     expect(control.lane.restartBudget).toBe(5);
     expect(control.lane.livenessIntervalMs).toBe(15000);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the four additive `lane.*` keys and the worktree guard           */
+/* (TC-LANEBUDGET-004 validation arms, TC-LANECAP-007 validation arms 1, 3,   */
+/* 5 and 6). The composed arms are phase 3's.                                 */
+/* ------------------------------------------------------------------------- */
+
+const GH412_INVALID_IDS = [
+  "max-concurrent-zero",
+  "max-concurrent-negative",
+  "max-concurrent-non-integer",
+  "min-paid-balance-negative",
+  "min-paid-balance-non-integer",
+  "paid-balance-negative",
+  "paid-balance-non-integer",
+  "ci-wait-negative",
+  "ci-wait-non-integer",
+  "worktree-guard",
+] as const;
+
+describe("TC-LANEBUDGET-004 the four lane keys validate and default as declared", () => {
+  test("each invalid value is config.value.invalid naming its own key", () => {
+    for (const id of GH412_INVALID_IDS) {
+      const entry = INVALID_LANE_CASES.find((candidate) => candidate.id === id);
+      expect(entry, id).toBeDefined();
+      if (entry === undefined) continue;
+      const resolved = resolveLane({ sources: [laneSource(entry.lane)] });
+      expect(resolved.ok, id).toBe(false);
+      if (resolved.ok) continue;
+      expect(resolved.error.code, id).toBe("config.value.invalid");
+      expect(resolved.error.key, id).toBe(entry.key);
+    }
+  });
+
+  test("the shipped defaults are cap 1, floor 0, balance absent and CI wait 1800000", () => {
+    const resolved = resolveLane();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.lane.maxConcurrentLanes).toBe(1);
+    expect(resolved.lane.minPaidBalancePerLane).toBe(0);
+    expect(Object.hasOwn(resolved.lane, "paidBalance")).toBe(false);
+    expect(resolved.lane.ciWaitMs).toBe(1800000);
+    expect(resolved.origins["lane.max-concurrent-lanes"]).toMatchObject({ layer: "defaults" });
+    expect(resolved.origins["lane.min-paid-balance-per-lane"]).toMatchObject({ layer: "defaults" });
+    expect(resolved.origins["lane.ci-wait"]).toMatchObject({ layer: "defaults" });
+    expect(resolved.origins["lane.paid-balance"]).toBeUndefined();
+  });
+
+  test("each additive default is declared once in the defaults layer", () => {
+    const defaults = readFileSync(join(ROOT, "packages/core/src/config/defaults.ts"), "utf8");
+    expect(defaults.match(/"max-concurrent-lanes": 1/g)).toHaveLength(1);
+    expect(defaults.match(/"min-paid-balance-per-lane": 0/g)).toHaveLength(1);
+    expect(defaults.match(/"ci-wait": 1800000/g)).toHaveLength(1);
+    expect(defaults).not.toContain('"paid-balance"');
+  });
+
+  test("the cap, floor and CI wait accept their valid controls", () => {
+    const cap = resolveLane({ sources: [MAX_LANES_SOURCE] });
+    expect(cap.ok).toBe(true);
+    if (cap.ok) expect(cap.lane.maxConcurrentLanes).toBe(3);
+
+    const budget = resolveLane({ sources: [BUDGET_SOURCE] });
+    expect(budget.ok).toBe(true);
+    if (budget.ok) {
+      expect(budget.lane.minPaidBalancePerLane).toBe(7);
+      expect(budget.lane.paidBalance).toBe(0);
+    }
+
+    for (const [name, source] of [
+      ["zero", CI_WAIT_ZERO_SOURCE],
+      ["one", CI_WAIT_SHORT_SOURCE],
+      ["long", CI_WAIT_LONG_SOURCE],
+    ] as const) {
+      const resolved = resolveLane({ sources: [source] });
+      expect(resolved.ok, name).toBe(true);
+    }
+  });
+
+  test("the four key spellings are the declared ones and carry no reserved word", () => {
+    const resolved = resolveLane();
+    if (!resolved.ok) return;
+    expect(Object.keys(resolved.values.lane as Record<string, unknown>).sort()).toEqual([
+      "ci-wait",
+      "liveness-interval",
+      "max-concurrent-lanes",
+      "min-paid-balance-per-lane",
+      "restart-budget",
+    ]);
+    for (const key of GH412_INVALID_IDS) {
+      expect(key).not.toContain("project");
+    }
+  });
+});
+
+describe("TC-LANECAP-007 the worktree guard fails closed at configuration validation", () => {
+  test("arm A is refused at lane.max-concurrent-lanes in the delivered ConfigFailure shape", () => {
+    const entry = INVALID_LANE_CASES.find((candidate) => candidate.id === "worktree-guard");
+    expect(entry).toBeDefined();
+    if (entry === undefined) return;
+    const resolved = resolveLane({ sources: [laneSource(entry.lane)] });
+    expect(resolved.ok).toBe(false);
+    if (resolved.ok) return;
+    expect(resolved.error).toMatchObject({
+      kind: "config",
+      code: "config.value.invalid",
+      key: "lane.max-concurrent-lanes",
+    });
+    expect(Object.hasOwn(resolved.error, "detail")).toBe(false);
+  });
+
+  test("arm B: cap 1 with worktrees disabled still resolves as today", () => {
+    const resolved = resolveLane({ sources: [DISABLE_WORKTREES_SOURCE] });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.lane.maxConcurrentLanes).toBe(1);
+    expect(resolved.lane.disableWorktrees).toBe(true);
+  });
+
+  test("arm C: cap 2 with worktrees enabled resolves", () => {
+    const resolved = resolveLane({ sources: [MAX_LANES_SOURCE] });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.lane.maxConcurrentLanes).toBe(3);
+    expect(resolved.lane.disableWorktrees).toBeUndefined();
+  });
+
+  test("the guard is validation, never a warning or a silent coercion to 1", () => {
+    const entry = INVALID_LANE_CASES.find((candidate) => candidate.id === "worktree-guard");
+    if (entry === undefined) return;
+    const resolved = resolveLane({ sources: [laneSource(entry.lane)] });
+    expect(resolved.ok).toBe(false);
+    const catalog = readFileSync(join(ROOT, "packages/core/src/config/catalog.ts"), "utf8");
+    expect(catalog).not.toContain("console.warn");
+    expect(catalog).not.toContain("process.emitWarning");
   });
 });

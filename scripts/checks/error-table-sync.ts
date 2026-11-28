@@ -196,6 +196,12 @@ export const RESERVED_TWO_SEGMENT_CODES = new Set([
   // `queue.*` family stays an exact allowlist with no wildcard widening.
   "queue.reason-missing",
   "queue.single-flight",
+  // GH-412 pins the two admission identities the budget and the sync
+  // iteration add, plus the multi-repository refusal; each is a kind-first
+  // two-segment code, so the allowlist stays exact with no wildcard.
+  "queue.budget-unmet",
+  "queue.sync-budget-exhausted",
+  "dispatch.multi-repository-unsupported",
   // GH-238 pins the eight resident-daemon identities exactly.
   "daemon.already-running",
   "daemon.takeover-refused",

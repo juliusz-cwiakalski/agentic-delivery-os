@@ -476,9 +476,12 @@ const HARNESS_BRANCH = {
  * dispatch time). `lane.disable-worktrees` is the worktree-lane exception
  * (boolean; unset or false keeps worktree lanes on). `lane.disable-peak-pausing`
  * is the automatic peak-pausing exception (boolean; unset or false keeps
- * pausing on, true supplies no in-flight watch). All five keys are
- * policy-as-data: no default literal lives in the gate — the exception keys stay
- * unset by default and their defaults are derived at the consumption seam.
+ * pausing on, true supplies no in-flight watch). `lane.max-concurrent-lanes`
+ * is the per-repository lane cap (GH-412 DM-2, positive integer, default 1);
+ * `lane.min-paid-balance-per-lane` and `lane.paid-balance` are the declared
+ * budget (DM-3, non-negative integers in minor units; floor default 0, balance
+ * absent); `lane.ci-wait` is the sync tail's bounded CI read window (DM-10,
+ * non-negative integer milliseconds). All nine keys are policy-as-data.
  */
 export const LANE_BRANCH = {
   type: "object",
@@ -488,6 +491,10 @@ export const LANE_BRANCH = {
     "worktree-root": { type: "string" },
     "disable-worktrees": { type: "boolean" },
     "disable-peak-pausing": { type: "boolean" },
+    "max-concurrent-lanes": { type: "number" },
+    "min-paid-balance-per-lane": { type: "number" },
+    "paid-balance": { type: "number" },
+    "ci-wait": { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -651,6 +658,22 @@ export type LaneSettings = {
    * keeps automatic pausing on — `true` supplies no in-flight window watch.
    */
   readonly disablePeakPausing?: boolean;
+  /**
+   * The per-repository lane cap (GH-412 DM-2, DEC-2): the maximum number of
+   * concurrent lane leases a repository admits. Resolved to the shipped `1`.
+   */
+  readonly maxConcurrentLanes: number;
+  /**
+   * The declared budget's per-live-lane floor and optional balance (GH-412
+   * DM-3, DEC-3), in minor currency units. Nothing derives from `spend`.
+   */
+  readonly minPaidBalancePerLane: number;
+  readonly paidBalance?: number;
+  /**
+   * The sync tail's bounded CI read window (GH-412 DM-10), in milliseconds;
+   * `0` means one read and report the observed verdict. Resolved to 1 800 000.
+   */
+  readonly ciWaitMs: number;
 };
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -694,7 +717,11 @@ export const resolveLaneSettings = (
       key !== "restart-budget" &&
       key !== "worktree-root" &&
       key !== "disable-worktrees" &&
-      key !== "disable-peak-pausing"
+      key !== "disable-peak-pausing" &&
+      key !== "max-concurrent-lanes" &&
+      key !== "min-paid-balance-per-lane" &&
+      key !== "paid-balance" &&
+      key !== "ci-wait"
     ) {
       return laneFailure("config.key.unknown", origins, `lane.${key}`);
     }
@@ -732,6 +759,39 @@ export const resolveLaneSettings = (
   if (disablePeakPausing !== undefined && typeof disablePeakPausing !== "boolean") {
     return laneFailure("config.value.invalid", origins, "lane.disable-peak-pausing");
   }
+  const maxConcurrentLanes = branch["max-concurrent-lanes"] ?? 1;
+  if (
+    typeof maxConcurrentLanes !== "number" ||
+    !Number.isInteger(maxConcurrentLanes) ||
+    maxConcurrentLanes < 1
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.max-concurrent-lanes");
+  }
+  const minPaidBalancePerLane = branch["min-paid-balance-per-lane"] ?? 0;
+  if (
+    typeof minPaidBalancePerLane !== "number" ||
+    !Number.isInteger(minPaidBalancePerLane) ||
+    minPaidBalancePerLane < 0
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.min-paid-balance-per-lane");
+  }
+  const paidBalance = branch["paid-balance"];
+  if (
+    paidBalance !== undefined &&
+    (typeof paidBalance !== "number" || !Number.isInteger(paidBalance) || paidBalance < 0)
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.paid-balance");
+  }
+  const ciWait = branch["ci-wait"] ?? 1_800_000;
+  if (typeof ciWait !== "number" || !Number.isInteger(ciWait) || ciWait < 0) {
+    return laneFailure("config.value.invalid", origins, "lane.ci-wait");
+  }
+  // The worktree guard (GH-412 DEC-13, R18, AC-F2-1): two lanes would share
+  // one checkout, so the combination fails closed at the cap key, in the
+  // delivered ConfigFailure shape (location, kind, code; no detail member).
+  if (maxConcurrentLanes > 1 && disableWorktrees === true) {
+    return laneFailure("config.value.invalid", origins, "lane.max-concurrent-lanes");
+  }
   return {
     ok: true,
     value: {
@@ -742,6 +802,10 @@ export const resolveLaneSettings = (
         : {}),
       ...(disableWorktrees === true ? { disableWorktrees: true } : {}),
       ...(disablePeakPausing === true ? { disablePeakPausing: true } : {}),
+      maxConcurrentLanes,
+      minPaidBalancePerLane,
+      ...(typeof paidBalance === "number" ? { paidBalance } : {}),
+      ciWaitMs: ciWait,
     },
   };
 };

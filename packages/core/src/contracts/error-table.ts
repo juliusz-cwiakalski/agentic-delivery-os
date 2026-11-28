@@ -1470,6 +1470,39 @@ export const ERROR_TABLE = [
     summary: "The requested ref already has an active lane.",
   },
   {
+    code: "queue.budget-unmet",
+    domainKind: "queue",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane` times the live-lane count plus one, or lower the floor, then retry; nothing was appended.",
+    projectionClass: "user-validation",
+    summary: "The declared budget cannot fund the requested lane.",
+  },
+  {
+    code: "queue.sync-budget-exhausted",
+    domainKind: "queue",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Wait for the named live lane's delivery to finish and its sync iteration to stop standing, or correct why it needed a second one, then retry; nothing was appended.",
+    projectionClass: "user-validation",
+    summary: "A live lane already consumed its one sync iteration.",
+  },
+  {
+    code: "dispatch.multi-repository-unsupported",
+    domainKind: "dispatch",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Dispatch a single-repository work item; a work item whose plan declares two or more member repositories has no worktree until a later change, so correct the plan or dispatch it per member.",
+    projectionClass: "user-validation",
+    summary: "The work item declares more than one member repository.",
+  },
+  {
     code: "blockers.invalid-type",
     domainKind: "blockers",
     category: "user",

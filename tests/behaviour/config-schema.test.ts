@@ -234,6 +234,10 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       "worktree-root",
       "disable-worktrees",
       "disable-peak-pausing",
+      "max-concurrent-lanes",
+      "min-paid-balance-per-lane",
+      "paid-balance",
+      "ci-wait",
     ]);
     expect(LANE_BRANCH.fields["worktree-root"]).toMatchObject({ type: "string" });
     expect(LANE_BRANCH.fields["disable-worktrees"]).toMatchObject({ type: "boolean" });
@@ -259,7 +263,13 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
     const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
     expect(lane.ok).toBe(true);
     if (!lane.ok) return;
-    expect(lane.value).toEqual({ livenessIntervalMs: 30000, restartBudget: 3 });
+    expect(lane.value).toEqual({
+      livenessIntervalMs: 30000,
+      restartBudget: 3,
+      maxConcurrentLanes: 1,
+      minPaidBalancePerLane: 0,
+      ciWaitMs: 1800000,
+    });
     expect(resolved.value.origins["lane.worktree-root"]).toBeUndefined();
     expect(resolved.value.origins["lane.disable-worktrees"]).toBeUndefined();
   });
@@ -275,6 +285,9 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       livenessIntervalMs: 30000,
       restartBudget: 3,
       worktreeRoot: "/tmp/lane-worktrees",
+      maxConcurrentLanes: 1,
+      minPaidBalancePerLane: 0,
+      ciWaitMs: 1800000,
     });
     expect(both.value.origins["lane.worktree-root"]).toMatchObject({
       layer: "project-committed",

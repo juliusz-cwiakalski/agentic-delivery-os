@@ -130,6 +130,82 @@ export const INVALID_LANE_CASES: readonly InvalidLaneCase[] = [
     code: "config.value.invalid",
     key: "lane",
   },
+  // GH-412 DM-2/DM-3/DM-10: the four additive keys validate at their own key.
+  {
+    id: "max-concurrent-zero",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "max-concurrent-lanes": 0 },
+    code: "config.value.invalid",
+    key: "lane.max-concurrent-lanes",
+  },
+  {
+    id: "max-concurrent-negative",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "max-concurrent-lanes": -1 },
+    code: "config.value.invalid",
+    key: "lane.max-concurrent-lanes",
+  },
+  {
+    id: "max-concurrent-non-integer",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "max-concurrent-lanes": 1.5 },
+    code: "config.value.invalid",
+    key: "lane.max-concurrent-lanes",
+  },
+  {
+    id: "min-paid-balance-negative",
+    lane: {
+      "liveness-interval": 30000,
+      "restart-budget": 3,
+      "min-paid-balance-per-lane": -1,
+    },
+    code: "config.value.invalid",
+    key: "lane.min-paid-balance-per-lane",
+  },
+  {
+    id: "min-paid-balance-non-integer",
+    lane: {
+      "liveness-interval": 30000,
+      "restart-budget": 3,
+      "min-paid-balance-per-lane": 0.5,
+    },
+    code: "config.value.invalid",
+    key: "lane.min-paid-balance-per-lane",
+  },
+  {
+    id: "paid-balance-negative",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "paid-balance": -1 },
+    code: "config.value.invalid",
+    key: "lane.paid-balance",
+  },
+  {
+    id: "paid-balance-non-integer",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "paid-balance": 2.5 },
+    code: "config.value.invalid",
+    key: "lane.paid-balance",
+  },
+  {
+    id: "ci-wait-negative",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "ci-wait": -1 },
+    code: "config.value.invalid",
+    key: "lane.ci-wait",
+  },
+  {
+    id: "ci-wait-non-integer",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "ci-wait": 1.5 },
+    code: "config.value.invalid",
+    key: "lane.ci-wait",
+  },
+  // The worktree guard (GH-412 DEC-13, AC-F2-1): a cap above 1 with worktrees
+  // disabled is refused at the cap key, in the delivered ConfigFailure shape.
+  {
+    id: "worktree-guard",
+    lane: {
+      "liveness-interval": 30000,
+      "restart-budget": 3,
+      "max-concurrent-lanes": 2,
+      "disable-worktrees": true,
+    },
+    code: "config.value.invalid",
+    key: "lane.max-concurrent-lanes",
+  },
 ] as const;
 
 /** A resolvable zero bound: the positive control proving budget 0 is valid (D-12). */
@@ -181,4 +257,41 @@ export const ENABLE_PEAK_PAUSING_SOURCE: ConfigSourceFacts = laneSource({
   "liveness-interval": 30000,
   "restart-budget": 3,
   "disable-peak-pausing": false,
+});
+
+
+/** A valid cap above 1 with worktrees enabled (the supported parallel control). */
+export const MAX_LANES_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "max-concurrent-lanes": 3,
+});
+
+/** A valid declared budget: floor 7 with a declared balance of 0. */
+export const BUDGET_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "min-paid-balance-per-lane": 7,
+  "paid-balance": 0,
+});
+
+/** The valid CI-wait boundary: `0` means one read and report the verdict. */
+export const CI_WAIT_ZERO_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "ci-wait": 0,
+});
+
+/** A valid short CI wait. */
+export const CI_WAIT_SHORT_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "ci-wait": 1,
+});
+
+/** A valid long CI wait. */
+export const CI_WAIT_LONG_SOURCE: ConfigSourceFacts = laneSource({
+  "liveness-interval": 30000,
+  "restart-budget": 3,
+  "ci-wait": 3600000,
 });
