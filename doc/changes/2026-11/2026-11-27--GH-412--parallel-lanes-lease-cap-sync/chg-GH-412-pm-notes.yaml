@@ -797,3 +797,55 @@ notes:
       phase is therefore not claimed complete; phases 4 to 9 are not started."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 3 completion at commit
+      c750915d1e5fbd5de1dc342c339c6ce5ed11879b: the real linked-worktree arms
+      landed. tests/behaviour/dispatch-lane-cap.test.ts now builds a temporary
+      real clone with two linked worktrees through the delivered addWorktree
+      seam, claims two worktree-scope lane leases at cap 2, asserts both
+      worktrees exist at distinct paths and the main checkout stays on the base
+      branch and clean, and adds the cross-worktree arm: two stores over the
+      clone's shared state root see the same live lease, and a second dispatch
+      of that work item refuses queue.single-flight naming the holder. The
+      multi-repository unchanged-path baseline
+      (tests/fixtures/dispatch/multi-repository-baseline.json) captures the one
+      unchanged path the four arms share (absent, unreadable, unparseable,
+      member-less); the suite asserts each arm against it byte for byte, and
+      records that the detection fires only on a parsed plan with two or more
+      distinct member keys, so one captured file satisfies the plan's four
+      baselines. Tests run, all green: pnpm typecheck; the phase-3 suite set
+      (multi-repository, lane-cap with real worktrees, single-flight, the five
+      phase-2 lane suites, parity admission/lane-resume/battery, worktree/
+      lifecycle/nomination/additive/text golden), pnpm check:no-shell,
+      no-shell-dispatch, dispatch-token-home, content-inventory, git diff
+      --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 4 complete at commit
+      1f13e576e2c7873c0f851545500340b7fb1df8fa (the git seams for an
+      append-only sync). New packages/adapters/src/git/fetch.ts: the typed
+      stack's first remote-read act, in the push seam's house style, with the
+      fixed argv `fetch --no-tags --refmap= <remote> <base>`, a literal
+      non-shell child, one attempt, the 60 000 ms default, the remote-name and
+      non-interactive guards, a bounded one-read remote resolution, the
+      FETCH_HEAD-only read act, and the closed five-cause refusal set.
+      packages/adapters/src/git/merge.ts gains the append-only sync merge with
+      its three preconditions (attached HEAD on the change branch, clean tracked
+      tree, no merge in progress), the conflicted-paths read with an abort, and
+      the declared `append-only-merge` member of MERGE_GIT_OPERATIONS (both
+      exact pins moved by one; the no-force pattern pin stays green). The fetch
+      seam joins both static no-shell surface lists and the child-process site
+      allowlist; the merge seam stays off the surface and its no-fetch scan is
+      unedited and green. Fixtures added: parity/fetch-remote.ts (base repo,
+      local bare remote, behind clone) and lint/commitlint-repo.ts (the
+      repository's own commitlint configuration seeded, PASS proven). Tests run,
+      all green: pnpm typecheck; git-fetch-seam (contract),
+      git-fetch-seam-real-git, dispatch-sync-real-git (merge parents, conflict
+      abort, dirty/detached preconditions, gate PASS, operation union),
+      merge-contract, merge-landing-retirement, merge-branch-read-scan,
+      merge-git-seam-capabilities, merge-rebase, merge-production-composition,
+      merge-refusal-rows, the three lane-push suites, pnpm check:boundaries,
+      pnpm check:no-shell, no-shell-dispatch, content-inventory,
+      port-contract-inventory, dispatch-token-home, harness-imports, git diff
+      --check."
+    type: info
+    date: "2026-11-28"
