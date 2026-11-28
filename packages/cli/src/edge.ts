@@ -3808,6 +3808,10 @@ export type BoardComposition = {
   readonly rootExists?: (root: string) => boolean;
   readonly stateLocationFor?: (projectKey: string) => string;
   readonly openStore?: (stateLocation: string) => StateStorePort;
+  /** GH-412: the bounded behind resolver over one repository's lane records. */
+  readonly behindByLane?: (
+    records: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+  ) => Promise<Readonly<Record<string, boolean>>>;
 };
 
 const ownerAttention = (item: WorkItem): boolean =>
@@ -4046,6 +4050,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
    * keyed by the record's own string never matches a board row.
    */
   const boardDispatchWorktreePaths: Record<string, string> = {};
+  const boardBehindByLane: Record<string, boolean> = {};
 
   let resolvedSelection:
     | {
@@ -4092,6 +4097,12 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     // join; re-key the newest-per-(repository, ref) paths onto the BOARD's
     // repository key so the row lookup in `projectBoard` hits.
     const laneRead = readDispatchLanes(store);
+    if (laneRead.ok && composition.behindByLane !== undefined) {
+      const behind = await composition.behindByLane(laneRead.records);
+      for (const [key, value] of Object.entries(behind)) {
+        boardBehindByLane[`${repository}|${key.slice(key.indexOf("|") + 1)}`] = value;
+      }
+    }
     if (laneRead.ok) {
       for (const [recordKey, path] of Object.entries(
         newestDispatchLaneWorktreePaths(laneRead.records),
@@ -4356,6 +4367,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     // rows only; a repository whose load reported no records contributes
     // nothing (the classified absence — the board renders exactly as today).
     dispatchWorktreePaths: () => boardDispatchWorktreePaths,
+    behindByLane: async () => boardBehindByLane,
   };
 };
 
@@ -6894,6 +6906,8 @@ export type QueueComposition = {
    */
   readonly degraded?: readonly QueueDegradationReason[] | (() => readonly QueueDegradationReason[]);
   readonly economics?: Readonly<Record<string, QueueLaneEconomics>>;
+  /** The GH-412 behind join over the lane worktrees (bounded local reads). */
+  readonly behindByLane?: () => Promise<Readonly<Record<string, boolean>>>;
   readonly readyRuntime?: QueueReadyCommandRuntime;
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
@@ -7790,7 +7804,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
 export const createLanesCommandRuntime = (
   composition: QueueComposition,
 ): import("./commands/lanes.js").LanesCommandRuntime => {
-  const readLanes = () => {
+  const readLanesBase = () => {
     const built = buildQueueFacts(composition, parkContextFor(composition));
     if (!built.ok) {
       return {
@@ -7846,10 +7860,27 @@ export const createLanesCommandRuntime = (
       }),
     };
   };
+  const readLanes = async (): Promise<import("./commands/lanes.js").LanesRuntimeRead> => {
+    const base = readLanesBase();
+    if (!base.ok || composition.behindByLane === undefined) return base;
+    const behindByLane = await composition.behindByLane();
+    return {
+      ok: true,
+      data: {
+        ...base.data,
+        lanes: base.data.lanes.map((lane) => {
+          const entry = Object.entries(behindByLane).find(
+            ([key]) => key.slice(key.indexOf("|") + 1) === lane.ref,
+          );
+          return entry === undefined ? lane : { ...lane, behind: entry[1] };
+        }),
+      },
+    };
+  };
   return {
     readLanes,
     watch: watchStreamFor(composition, "lanes", () => {
-      const read = readLanes();
+      const read = readLanesBase();
       return read.ok ? { ok: true, data: read.data } : { ok: false, code: read.code };
     }),
   };
@@ -8154,6 +8185,12 @@ export type DispatchOperatorComposition = {
   readonly store: DispatchPorts["store"];
   readonly resolveRepository: () => string | undefined;
   readonly probe: DispatchOwnerProbe;
+  /** The GH-412 behind resolver over the lane's own worktree (bounded reads). */
+  readonly behind?: (input: {
+    readonly repository: string;
+    readonly ref: string;
+    readonly worktreePath: string;
+  }) => Promise<boolean | undefined>;
   /** The artifact family's root and edge (GH-354 API-7); absent = uncomposed. */
   readonly artifactRoot?: string;
   readonly artifactFs?: DispatchLogFileSystem;
@@ -8203,7 +8240,15 @@ export const createDispatchOperatorRuntime = (
           probe: composition.probe,
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
-        return { ok: true as const, data: read.data };
+        const worktreePath = read.data.worktreePath;
+        const behind =
+          worktreePath === undefined || composition.behind === undefined
+            ? undefined
+            : await composition.behind({ repository, ref: input.ref, worktreePath });
+        return {
+          ok: true as const,
+          data: behind === undefined ? read.data : { ...read.data, behind },
+        };
       },
     },
     delivering: {

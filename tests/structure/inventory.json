@@ -158,6 +158,7 @@
     "src/domain/dispatch-liveness.ts",
     "src/domain/dispatch-log.ts",
     "src/domain/dispatch-message.ts",
+    "src/domain/dispatch-operator-behind.ts",
     "src/domain/dispatch-operator-view.ts",
     "src/domain/dispatch-prompt.ts",
     "src/domain/dispatch-result.ts",

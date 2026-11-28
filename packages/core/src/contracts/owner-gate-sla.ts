@@ -431,6 +431,8 @@ export type BoardProjectionInput = {
    * delivered board byte-for-byte.
    */
   readonly dispatchWorktreePaths?: Readonly<Record<string, string>>;
+  /** The `repository|ref`-keyed behind join source (GH-412 DM-7). */
+  readonly behindByLane?: Readonly<Record<string, boolean>>;
 };
 
 /** The projection: the bounded payload plus the decisions the edge must append. */

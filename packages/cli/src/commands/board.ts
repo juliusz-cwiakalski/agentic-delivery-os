@@ -54,6 +54,8 @@ export type BoardCommandRuntime = {
    * delivered board byte-for-byte.
    */
   readonly dispatchWorktreePaths?: () => Readonly<Record<string, string>>;
+  /** The GH-412 behind join over the lane worktrees (bounded local reads). */
+  readonly behindByLane?: () => Promise<Readonly<Record<string, boolean>>>;
   readonly appendDecision: (
     repository: string,
     decision: OwnerGateSlaDecisionRecord,
@@ -115,6 +117,8 @@ export const createBoardCommandDefinition = (runtime: BoardCommandRuntime): Comm
     }
 
     const dispatchWorktreePaths = runtime.dispatchWorktreePaths?.() ?? {};
+    const behindByLane =
+      runtime.behindByLane === undefined ? undefined : await runtime.behindByLane();
     const project = (repositories: readonly BoardRepositoryFacts[]) =>
       projectBoard({
         audience: "owner",
@@ -129,6 +133,7 @@ export const createBoardCommandDefinition = (runtime: BoardCommandRuntime): Comm
         // The ref-keyed worktree-path join source (GH-404 F-7,
         // TC-SURFACES-002): contributes paths to existing lane rows only.
         dispatchWorktreePaths,
+        ...(behindByLane === undefined ? {} : { behindByLane }),
       });
 
     // First pass: the decisions this invocation must append.

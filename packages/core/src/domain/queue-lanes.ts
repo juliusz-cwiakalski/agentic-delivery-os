@@ -52,6 +52,11 @@ export type QueueLaneFoldInput = {
    */
   readonly dispatchWorktreePaths?: Readonly<Record<string, string>>;
   /**
+   * The `repository|ref`-keyed behind join source (GH-412 DM-7): present on
+   * existing rows only; absent renders exactly as today.
+   */
+  readonly behindByLane?: Readonly<Record<string, boolean>>;
+  /**
    * The declared peak-enforcement state (GH-294 F-8, OQ-TP-6). Absent means
    * the delivered daemon-absent default: `iteration-start-gating` with
    * `parkClaimed: false` — the fold never claims a park that did not happen.
@@ -167,6 +172,11 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       // The (repository, ref)-keyed join (GH-404 F-7; review F-7): contributes
       // the path to the existing row only; a row without a dispatch-lane
       // worktree context renders exactly as today (DEC-8).
+      ...(input.behindByLane === undefined || entry.repository === undefined
+        ? {}
+        : input.behindByLane[`${entry.repository}|${entry.ref}`] === undefined
+          ? {}
+          : { behind: input.behindByLane[`${entry.repository}|${entry.ref}`] }),
       ...(input.dispatchWorktreePaths === undefined
         ? {}
         : entry.repository === undefined
@@ -233,7 +243,10 @@ const truncateToBytes = (value: string, maxBytes: number): string => {
  */
 export const renderLanesHuman = (data: QueueLanesData): string => {
   const lines = data.lanes.map(
-    (lane) => `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}`,
+    (lane) =>
+      `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
+        lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
+      }`,
   );
   const header = `lanes ${data.counts.lanes}${data.truncated ? "+more" : ""}`;
   const kept: string[] = [];

@@ -110,6 +110,8 @@ export const readOperatorStatus = (input: {
   readonly repository: string;
   readonly ref: string;
   readonly probe: DispatchOwnerProbe;
+  /** The GH-412 behind fact, computed by the composition's bounded reads. */
+  readonly behind?: boolean;
 }): OperatorStatusRead => {
   const read = readDispatchLanes(input.store);
   if (!read.ok) return { ok: false, code: read.code, path: read.path };
@@ -143,6 +145,7 @@ export const readOperatorStatus = (input: {
       probe: probed(input.probe, record),
       ...(park === undefined ? {} : { park }),
       ...(lanePush === undefined ? {} : { lanePush }),
+      ...(input.behind === undefined ? {} : { behind: input.behind }),
     }),
   };
 };

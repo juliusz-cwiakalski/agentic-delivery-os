@@ -139,6 +139,12 @@ export {
   readOperatorStatus,
 } from "./app/dispatch-lane-view.js";
 export {
+  behindLaneKey,
+  computeBehindByLane,
+  newestSyncByRef,
+  type BehindReadPorts,
+} from "./domain/dispatch-operator-behind.js";
+export {
   type DispatchLastMessageRead,
   type DispatchTranscriptRead,
   type DispatchTranscriptResult,

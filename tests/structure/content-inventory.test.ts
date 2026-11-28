@@ -298,6 +298,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createNodeDispatchLogFileSystem",
     "DISPATCH_LOG_FILE_MODE",
   ],
+  "core/src/domain/dispatch-operator-behind.ts": [
+    "behindLaneKey",
+    "computeBehindByLane",
+    "newestSyncByRef",
+  ],
   "core/src/domain/dispatch-operator-view.ts": [
     "boundDeliveringRefs",
     "buildRefDeliveringData",

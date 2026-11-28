@@ -34,7 +34,11 @@ const record = (worktreePath?: string): DispatchLaneRecord => ({
   ...(worktreePath === undefined ? {} : { worktreePath }),
 });
 
-const statusFor = (worktreePath?: string, lanePush?: DispatchStatusLanePushFact): string =>
+const statusFor = (
+  worktreePath?: string,
+  lanePush?: DispatchStatusLanePushFact,
+  behind?: boolean,
+): string =>
   renderDispatchStatusText({
     query: "status",
     ref: "GH-404",
@@ -55,6 +59,7 @@ const statusFor = (worktreePath?: string, lanePush?: DispatchStatusLanePushFact)
     },
     ...(worktreePath === undefined ? {} : { worktreePath }),
     ...(lanePush === undefined ? {} : { lanePush }),
+    ...(behind === undefined ? {} : { behind }),
   });
 
 const LANE_PUSH: DispatchStatusLanePushFact = {
@@ -71,6 +76,18 @@ describe("GH-416 TC-LSTATUS-002 the lanePush fact renders additive lines only", 
 
   test("the delivered goldens are unchanged when the fact is absent", () => {
     expect(statusFor()).toBe(readGolden("status-context-less.txt"));
+    expect(statusFor("/repos/checkout-GH-404")).toBe(readGolden("status-worktree.txt"));
+  });
+});
+
+describe("GH-412 TC-BEHIND-001 dispatch status renders the behind fact additively", () => {
+  test("the present arm is byte-identical to its explicitly captured golden", () => {
+    expect(statusFor("/repos/checkout-GH-404", undefined, true)).toBe(
+      readGolden("status-behind.txt"),
+    );
+  });
+
+  test("absent renders byte-identically to the delivered worktree golden", () => {
     expect(statusFor("/repos/checkout-GH-404")).toBe(readGolden("status-worktree.txt"));
   });
 });

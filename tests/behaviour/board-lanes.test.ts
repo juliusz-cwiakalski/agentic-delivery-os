@@ -187,3 +187,30 @@ describe("TC-SURFACES-002 the board lane rows carry the worktree path", () => {
     expect(board.data.lanes).toHaveLength(1);
   });
 });
+
+describe("GH-412 TC-BEHIND-001 the behind join on board", () => {
+  test("a lane row carries behind and the human line renders one additive cell", async () => {
+    const lane = deliveringLane();
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          asks: [],
+          parks: [],
+          lanes: [lane],
+        },
+      ],
+      behindByLane: { [`${BOARD_REPOSITORY}|${lane.ref}`]: true },
+    });
+    try {
+      const jsonRun = await board.run([], { json: true });
+      const lanes = boardLanes(jsonRun);
+      expect(lanes[0]?.behind).toBe(true);
+      const humanRun = await board.run([], { json: false });
+      expect(humanRun.stdout).toContain("behind=true");
+    } finally {
+      board.cleanup();
+    }
+  });
+});

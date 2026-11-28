@@ -1,0 +1,93 @@
+/** GH-412 TC-BEHIND-003 / TC-LOCKSTEP-003 — the behind read posture. */
+import { describe, expect, test } from "bun:test";
+import { computeBehindByLane } from "../../../packages/core/src/domain/dispatch-operator-behind";
+import { readOperatorStatus } from "../../../packages/core/src/app/dispatch-lane-view";
+import type { DispatchLaneRecord } from "../../../packages/core/src/contracts/index";
+import { countStore } from "../../fixtures/dispatch/attempts-harness";
+import { makeAuditStore } from "../../fixtures/state/harness";
+
+const REPO = "github.com/acme/widgets";
+const lane = (overrides: Partial<DispatchLaneRecord> = {}): DispatchLaneRecord => ({
+  schema: "delivery.dispatch.lane.v1",
+  ref: "GH-412",
+  repository: REPO,
+  attemptId: "attempt-1",
+  sessionId: "ses-1",
+  harnessKind: "opencode",
+  owner: { processId: 1, startedAt: "2026-11-28T09:00:00.000Z" },
+  iterationOrdinal: 1,
+  restartsConsumed: 0,
+  state: "active",
+  worktreePath: "/work/widgets-GH-412",
+  baseRef: "main-tools",
+  recordedAt: "2026-11-28T09:00:01.000Z",
+  ...overrides,
+});
+
+describe("TC-BEHIND-003 the read posture", () => {
+  test("no listed lane with a worktree path costs zero family and zero local reads", async () => {
+    let familyReads = 0;
+    let localReads = 0;
+    const behind = await computeBehindByLane([lane({ worktreePath: undefined })], {
+      readNewestSync: () => {
+        familyReads += 1;
+        return {};
+      },
+      readBaseHead: async () => {
+        localReads += 1;
+        return "aaaa";
+      },
+      isContained: async () => {
+        localReads += 1;
+        return true;
+      },
+    });
+    expect(behind).toEqual({});
+    expect(familyReads).toBe(0);
+    expect(localReads).toBe(0);
+  });
+
+  test("one family read per answer and at most two local reads per lane", async () => {
+    let familyReads = 0;
+    const localPerLane = new Map<string, number>();
+    const behind = await computeBehindByLane(
+      [lane(), lane({ ref: "GH-411", worktreePath: "/work/widgets-GH-411" })],
+      {
+        readNewestSync: () => {
+          familyReads += 1;
+          return {};
+        },
+        readBaseHead: async ({ worktreePath }) => {
+          localPerLane.set(worktreePath, (localPerLane.get(worktreePath) ?? 0) + 1);
+          return "aaaa";
+        },
+        isContained: async ({ worktreePath }) => {
+          localPerLane.set(worktreePath, (localPerLane.get(worktreePath) ?? 0) + 1);
+          return true;
+        },
+      },
+    );
+    expect(Object.keys(behind)).toHaveLength(2);
+    expect(familyReads).toBe(1);
+    for (const count of localPerLane.values()) expect(count).toBeLessThanOrEqual(2);
+  });
+
+  test("dispatch status keeps its three delivered reads and appends no write", () => {
+    const fixture = makeAuditStore("gh412-behind-posture");
+    const counted = countStore(fixture.store);
+    const before = counted.counters;
+    const read = readOperatorStatus({
+      store: counted.store,
+      repository: REPO,
+      ref: "GH-412",
+      probe: () => "unknown",
+      behind: true,
+    });
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.data.behind).toBe(true);
+    // The delivered lane, park, and lane-push reads; nothing else.
+    expect(counted.counters.readRecords - before.readRecords).toBeLessThanOrEqual(3);
+    expect(counted.counters.append).toBe(before.append);
+    expect(counted.counters.acquireFence).toBe(before.acquireFence);
+  });
+});
