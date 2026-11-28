@@ -8,7 +8,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
   specification: { started: null, completed: 2026-11-28T06:49:29.498Z }
   test_planning: { started: null, completed: 2026-11-28T06:49:50.671Z }
-  delivery_planning: { started: null, completed: 2026-11-28T06:50:09.850Z }
+  delivery_planning: { started: null, completed: 2026-11-28T07:58:36.427Z }
   dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -422,6 +422,31 @@ decisions:
       rejection before any read. The test plan adds the arm, and the spec states
       the scope of the flag."
     date: "2026-11-28"
+  - text: "Ruling R41 (delivery escalation at plan phase 1), accepted: the two
+      delivered controls that pin values this change changes are declared
+      phase-1 scope with their exact deltas:
+      `tests/fixtures/queue/vocabulary/closed-sets.json`
+      (`implementedLeaseScopes` grows from `[repo-exclusive]` to
+      `[repo-exclusive, worktree]`) and the local queue-row literal in
+      `tests/structure/queue-additivity.test.ts` (seven rows to nine, the two
+      declared refusal identities). These are declared pin moves that accompany
+      the growth, not relaxations: no other cell in either file moves, and every
+      other assertion stays as delivered. The plan is amended to v1.4 to declare
+      every such pin that states a value this change changes, so the aggregate
+      gate cannot fail on an undeclared pin. The coder applies the two moves and
+      resumes at plan phase 2."
+    date: "2026-11-28"
+  - text: "Plan v1.4 sweep note: the amendment also declares three further
+      undeclared gate pins found by the sweep - the second implemented-scope
+      literal in `tests/structure/queue-scheduling-contract.test.ts`, the parity
+      battery's `PARITY_CASES` count (43 plus the rows phase 2 adds), and the
+      child-process site set in `tests/structure/harness-imports.test.ts` (the
+      fetch seam joins it in phase 4). Finding I-23,
+      `tests/fixtures/queue/leases/scope/cases.json`, is read by nothing; it is
+      left untouched this change rather than inventing a shape, and the phase-9
+      reconciliation may record it."
+    type: info
+    date: "2026-11-28"
 open_questions: []
 blockers:
   - text: "Premium-model quota exhausted (2026-11-28T05:0xZ): the readiness-reviewer
@@ -679,17 +704,18 @@ notes:
       validator/read/append in the dispatch ledger (nothing appended); one
       lockstep changeset. Branch-point captures committed before any lease
       behaviour changed: tests/fixtures/dispatch/lease-conflict-cap-1.json
-      (captured by running the delivered claimQueueLease at NOW 2026-11-28T10:00:00Z),
-      tests/fixtures/dispatch/lane-record-branch-point.ts (worktreePath present,
-      baseRef absent), and tests/fixtures/dispatch/lockstep-baseline.ts (the
-      delivered error-table projection tuples), plus the lane-sync record
-      builder. Tests run, all green: pnpm typecheck; event-state-additivity,
-      cross-repository-contract, port-contract-inventory, content-inventory,
-      dispatch-contract, dispatch-contract-invariance,
-      operator-contract-invariance; the eleven error-table/pin suites;
-      config-lane, config-schema, config-contract, config-default-positions,
-      economics-budget-config; dispatch-token-home; privacy-release and
-      changeset-additivity; pnpm check:boundaries; git diff --check."
+      (captured by running the delivered claimQueueLease at NOW
+      2026-11-28T10:00:00Z), tests/fixtures/dispatch/lane-record-branch-point.ts
+      (worktreePath present, baseRef absent), and
+      tests/fixtures/dispatch/lockstep-baseline.ts (the delivered error-table
+      projection tuples), plus the lane-sync record builder. Tests run, all
+      green: pnpm typecheck; event-state-additivity, cross-repository-contract,
+      port-contract-inventory, content-inventory, dispatch-contract,
+      dispatch-contract-invariance, operator-contract-invariance; the eleven
+      error-table/pin suites; config-lane, config-schema, config-contract,
+      config-default-positions, economics-budget-config; dispatch-token-home;
+      privacy-release and changeset-additivity; pnpm check:boundaries; git diff
+      --check."
     type: info
     date: "2026-11-28"
   - text: "Definition of Ready verification (2026-11-28, after iteration 3): READY;

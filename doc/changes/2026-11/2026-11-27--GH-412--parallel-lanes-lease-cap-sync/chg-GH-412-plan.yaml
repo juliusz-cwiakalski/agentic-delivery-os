@@ -2,6 +2,72 @@
 # GH-412: M4-S41: Parallel lanes: a lease per lane, a cap per repository,
 # admission, sync before the pull request (M4)
 #
+# Plan revision v1.4 (2026-11-28): the delivery escalation R41 of the
+# change's pm-notes (binding). Plan phase 1 was completed at commit
+# 4ad132a8d and the coder stopped there: two delivered controls pin values
+# this change changes and sat in no phase's scope, so the aggregate gate
+# would have failed on them at the lifecycle quality_gates phase. R41
+# declares the two as phase-1 pin moves, orders a sweep of the tree for
+# every other delivered pin of a changed value, and resumes the coder at
+# phase 2 once the moves land. The sweep read tests/ and doc/ in the
+# checkout only, value by value: the lease scope and the lease keys, the
+# queue rows and the error-code sets, the error-table totals, the
+# configuration key count, the prompt-required count with its pages,
+# fixtures and alias baseline, the merge operation union, the evidence
+# reserved block, the closed registries a new file joins, and every golden
+# or fixture that renders a lease scope, a lease key, a queue row, or the
+# lane configuration block. This revision moves scope entries and comments
+# only: no phase id, phase order, phase kind, title, summary, AC or TC
+# ownership, escalation trigger, tier, default lease, weight class, or
+# schema field moves, and every v1.3 scope entry stays. The phase count and
+# order are unchanged (nine phases, ids 1 to 9).
+#
+# Changelog against v1.3 (the ruling in brackets):
+#   - phase 1 scope gains the two R41 controls with their declared deltas
+#     [R41]: tests/fixtures/queue/vocabulary/closed-sets.json
+#     (`implementedLeaseScopes`, one member to two) and
+#     tests/structure/queue-additivity.test.ts (its local queue-row
+#     literal, seven to nine).
+#   - the sweep found ONE more cell of the same values, in a suite v1.3
+#     named as a never-edited control but ran in no Verify line:
+#     tests/structure/queue-scheduling-contract.test.ts:195 states the
+#     implemented scope as a literal beside its fixture comparison. It
+#     joins phase 1 scope with that one cell, and both queue suites join
+#     phase 1's Verify lines.
+#   - the sweep found TWO closed registries a new file joins that no phase
+#     declared; each is now in its owning phase's scope with its delta and
+#     a Verify line:
+#     tests/conformance/dispatch/dispatch-parity-battery.test.ts:152 pins
+#     the parity registry's length at 43 and moves with the admission rows
+#     phase 2 adds (phase 2);
+#     tests/structure/harness-imports.test.ts:26-41 pins the exact fifteen
+#     packages/ files that import node:child_process and gains the fetch
+#     seam, which spawns its child in the push seam's style (phase 4).
+#   - recorded beside their phase with the reason they hold, in no scope:
+#     the seeded `repo-exclusive` records and goldens, the repository key
+#     builder pin, the operator-claim scope cell, the containment-only
+#     readers of the queue codes and the two-segment allowlist, the
+#     config-source token control, the merge operation's two exact pins
+#     (declared in v1.3), the evidence reserved block (no count pin),
+#     the prompt-required count family (complete in phase 5), and the
+#     boundary scans over the modules the phases edit (by construction).
+#   - phases 4 and 5 name the boundary rules their new modules fall inside
+#     (the child-process site set, the `dispatch-merge-absence` prefix rule,
+#     the one required-check evaluator scan) and their Verify lines gain
+#     `pnpm check:boundaries`, so each is proven where the module lands.
+#   - phase 9's reconciliation input gains the pages that state a changed
+#     value in prose and are required by no check (the queue and dispatch
+#     row enumerations, the lease-scope and lease-model sentences), and its
+#     conditional reach gains doc/spec/features/feature-state-layer.md,
+#     doc/overview/architecture-overview.md, and
+#     doc/planning/oss-tooling/status.md.
+#   - finding I-22 records the sweep and I-23 an orphan fixture that
+#     states the pre-change scope and is read by nothing (route: PM).
+#   - one comment path corrected in passing: phase 5's conditional list
+#     named tests/checks/dispatch-help-inventory.test.ts, a path that does
+#     not exist; the suite is tests/structure/dispatch-help-inventory.test.ts,
+#     as that phase's scope entry and Verify line already read.
+#
 # Plan revision v1.3 (2026-11-28): the Definition of Ready iteration 3
 # remediation (readiness-review/readiness-iter-3.md) for its three
 # findings (1 critical and persistent, 2 minor, 3 nit; all three routed to
@@ -198,7 +264,7 @@
 #   residuals R-1, R-3, R-4 with R-2 closed by the worktree guard, boundary
 #   CB-1), this folder;
 #   chg-GH-412-pm-notes.yaml, whose decisions bind this plan (the intake
-#   decisions and the rulings R1..R40);
+#   decisions and the rulings R1..R41);
 #   readiness-review/readiness-iter-3.md, the Definition of Ready iteration 3
 #   record this revision answers; readiness-iter-2.md, the iteration 2 record
 #   the v1.2 revision answered; and readiness-iter-1.md, the iteration 1
@@ -326,6 +392,50 @@
 #     rows in table order; read by tests/structure/queue-scheduling-contract.test.ts:378-380
 #     against ERROR_TABLE and QUEUE_ERROR_CODES, and by
 #     tests/structure/queue-additivity.test.ts:176-181.
+#   - The same two values stated two and three more times (read for the R41
+#     sweep, plan v1.4, at the branch point):
+#     tests/fixtures/queue/vocabulary/closed-sets.json carries the queue
+#     vocabulary's closed sets, `implementedLeaseScopes` as ["repo-exclusive"]
+#     (:3) beside `leaseScopes` with both members (:2); its one reader is
+#     tests/structure/queue-scheduling-contract.test.ts (:143, :188-195),
+#     whose :195 states the implemented scope again as a literal.
+#     tests/structure/queue-additivity.test.ts:166-181 states the seven queue
+#     rows a third time, as a local literal beside its references.json read.
+#     The three cells are phase 1's R41 pin moves.
+#   - tests/structure/queue-surface.test.ts:209 pins the delivered
+#     repository key builder (`queue.leases:<repository>`), which stays the
+#     operator `queue claim` and daemon builder.
+#   - tests/fixtures/dispatch/parity/cases.ts: PARITY_CASES, the one parity
+#     registry (the admission, class, loop, push-parity, resume, spawn,
+#     terminate, and tracker-outage groups). Its length is a literal at
+#     tests/conformance/dispatch/dispatch-parity-battery.test.ts:152 (43;
+#     GH-386 moved it with its own rows), the suite runs the WHOLE registry
+#     twice through the real production composition, and its :191-192 hold
+#     the eleven class rows.
+#   - tests/structure/harness-imports.test.ts:26-41:
+#     DECLARED_CHILD_PROCESS_SITES, the exact fifteen packages/ files that
+#     import node:child_process (the five git seams among them), asserted
+#     equal both ways at :81.
+#     .dependency-cruiser.cjs:232 `dispatch-merge-absence` runs FROM every
+#     packages/core/src/(app|domain)/dispatch* module TO
+#     packages/core/src/domain/merge-* and state/merge, and :283
+#     `runtime-apis-confinement` admits ^packages/adapters/src/git/ whole.
+#   - tests/checks/merge-check-path-scan.test.ts:66-68 and :101-104: exactly
+#     one exported required-check evaluator over all product source
+#     (packages/core/src/domain/merge-probe.ts:evaluateRequiredJobGate).
+#   - No count pins the evidence reserved block
+#     (packages/core/src/app/dispatch.ts:1130-1139): its suites assert the
+#     sixteen-reference cap, containment, and order.
+#   - Required by no check, so reconciliation input and never a gate pin:
+#     the lease-scope and lease-model sentences
+#     (doc/spec/features/feature-scheduling-engine.md:72,
+#     doc/spec/features/feature-state-layer.md:419-420,
+#     doc/overview/glossary.md:55 and :486,
+#     doc/overview/architecture-overview.md:138, and
+#     doc/planning/oss-tooling/status.md:173) and the row enumerations
+#     (feature-scheduling-engine.md:809-817 and :893,
+#     doc/planning/oss-tooling/milestones/m1/commands/queue.md:234-239, and
+#     doc/planning/oss-tooling/milestones/m1/commands/dispatch.md:369-371).
 #   - tests/checks/dispatch-contract-invariance.test.ts:48-54: the exact
 #     LANE_BRANCH.fields list; :124-140 and :255-261 the two closed row sets
 #     (five dispatch rows, seven queue rows); :178-188 the projections;
@@ -596,6 +706,13 @@
 #     no-shell surface, the family-count pins, the error-table counts and
 #     their pages, the phrase rows. Each is declared beside its code with its
 #     declared delta.
+#   - A closed registry is a pinned surface too (R41, plan v1.4): a fixture
+#     or suite that states a changed value as a literal, and a list a new
+#     file must join (a site allowlist, a case registry), move in the same
+#     commit as the value or the file, each declared by path with its delta.
+#     A suite named as a control in a phase comment is RUN by one of that
+#     phase's Verify lines or it is no control: the R41 cells were named in
+#     v1.3 and never run.
 #   - `@doc-syncer` reconciles documentation in lifecycle phase 7 and
 #     modifies no source, test files included. So a document statement that a
 #     test or a check pins moves with its pin in a delivery phase (the
@@ -715,7 +832,9 @@
 # routes it. None blocks; each is owner-visible at the Definition of Ready
 # gate. I-1 to I-15 were raised by v1.0; I-16 to I-21 are new in v1.1;
 # v1.2 raises none and settles I-17 (R27); v1.3 raises none and narrows
-# I-19 to the `gates` subcommand (R40).
+# I-19 to the `gates` subcommand (R40); v1.4 raises I-22 (the R41 sweep,
+# declared) and I-23 (an orphan fixture, routed to the PM) and completes
+# I-1's queue-row family with three cells no Verify line ran.
 #   I-1 (owned by phase 1; open) The three refusal rows move a wider pinned
 #      family than TC-ERRTABLE-001 names. The tree pins the table's total
 #      (173) and the dispatch kind's size (5) in eight suites and one strict
@@ -801,8 +920,11 @@
 #      feature-queue-ready.md, doc/spec/nonfunctional.md (the operator
 #      posture rows), doc/overview/glossary.md (the section 23 terms), the
 #      two guides whose `pr_creation` step names the tail, the queue and
-#      verify-gates reference pages, and doc/00-index.md. Each is
-#      conditional, in phase 9. The two pages of finding 23 are no longer
+#      verify-gates reference pages, and doc/00-index.md; v1.4 adds
+#      feature-state-layer.md, doc/overview/architecture-overview.md, and
+#      doc/planning/oss-tooling/status.md, each with its reason in phase 9
+#      (I-22). Each is conditional, in phase 9. The two pages of finding 23
+#      are no longer
 #      here: test plan v1.4 lists them (TC-DOCCHECK-001 step 8 and its
 #      target layer) and spec v1.5 section 16 and AC-F9-2 name them (R36,
 #      which settles DoR iteration 2 finding 11), so the pair is primary
@@ -951,6 +1073,41 @@
 #      unchanged") and its executable exports are pinned
 #      (tests/structure/content-inventory.test.ts:3237), so the fetch seam
 #      carries its own bounded configuration read in the same shape.
+#   I-22 (owned by phases 1, 2, 4, 5, and 9; settled by R41, declared) The
+#      R41 sweep of tests/ and doc/ for every delivered pin of a value this
+#      change changes. It found five undeclared cells and no others: the
+#      two R41 controls, one more cell of the same values
+#      (tests/structure/queue-scheduling-contract.test.ts:195), the parity
+#      registry's length literal
+#      (tests/conformance/dispatch/dispatch-parity-battery.test.ts:152),
+#      and the child-process site set
+#      (tests/structure/harness-imports.test.ts:26-41). Declared: each, by
+#      path, in its owning phase's scope with its delta and a Verify line;
+#      the controls that hold are recorded beside them with the reason they
+#      do not move. No further ruling is needed: R41's rule (a declared pin
+#      move, never a relaxation) governs all five. The same sweep added
+#      three pages to phase 9's conditional reach
+#      (doc/spec/features/feature-state-layer.md,
+#      doc/overview/architecture-overview.md, and
+#      doc/planning/oss-tooling/status.md), each with its reason there, and
+#      named there the prose statements of a changed value that no check
+#      requires.
+#   I-23 (route: PM) tests/fixtures/queue/leases/scope/cases.json states
+#      `{ "implemented": "repo-exclusive", "declaredOnly": "worktree" }`,
+#      the pre-change scope. It is not a pin: no suite, script, or directory
+#      walk reads it (it is one of ten one-line GH-237 fixture notes under
+#      tests/fixtures/queue/leases/*/cases.json, none of them consumed), so
+#      the aggregate gate cannot fail on it. It is left in no scope: with
+#      both scopes implemented its two single-value members have no
+#      truthful shape this plan can declare, and inventing one is not this
+#      change's. The PM decides whether a housekeeping change updates or
+#      deletes the family. Assertion-free residue of the same kind, in
+#      files phase 1 already edited or the tests/fixtures/dispatch folder
+#      entry already covers: titles and comments that still state the
+#      outgoing counts (tests/structure/error-table.test.ts:1998, :2065,
+#      :2638, :2782; tests/structure/dispatch-error-identity.test.ts:2,
+#      :126; tests/fixtures/dispatch/parity/cases.ts:4). They move no
+#      assertion and gate nothing.
 #
 schemaVersion: delivery.plan.v1
 workItemRef: GH-412
@@ -1254,12 +1411,60 @@ phases:
     # the amendment of TDR-0050 and TDR-0078) and names TDR-0050 and TDR-0078;
     # it does not cite TDR-0080's id, so authoring that record (phase 8) never
     # re-opens the changeset.
+    # Pin moves that complete this phase (R41, binding; plan v1.4). Three
+    # delivered cells state the two values this phase changes and were run
+    # by no Verify line, so the aggregate gate would have failed on them.
+    # They land before phase 2's first edit, inside this phase's scope, and
+    # each is a declared pin move that accompanies the growth, never a
+    # relaxation: no other assertion in the three files moves.
+    #   - tests/fixtures/queue/vocabulary/closed-sets.json:
+    #     `implementedLeaseScopes` grows from ["repo-exclusive"] to
+    #     ["repo-exclusive", "worktree"]. `leaseScopes` (both members) and
+    #     every other closed set in the file are byte-unchanged.
+    #   - tests/structure/queue-scheduling-contract.test.ts: the fixture's
+    #     one reader. :195 states the implemented scope a second time, as
+    #     the literal ["repo-exclusive"], and becomes the two-member list;
+    #     :189 compares the constant with the fixture and moves with it;
+    #     :194 (the declared set holds two members) is unchanged. Its
+    #     queue-row cells (:377-380) compare ERROR_TABLE and
+    #     QUEUE_ERROR_CODES with references.json and already pass, because
+    #     that fixture carries the nine rows; only their title states the
+    #     outgoing seven and is re-worded with them.
+    #   - tests/structure/queue-additivity.test.ts:166-175: the local
+    #     queue-row literal grows from seven to nine, appending
+    #     `queue.budget-unmet` and `queue.sync-budget-exhausted` after
+    #     `queue.single-flight` in the source's declared order; the
+    #     references.json comparison (:176-181) follows it, and the title's
+    #     declared delta reads seven to nine.
+    # The lease-scope value in the rest of tests/ holds without an edit
+    # (read for the sweep): the records seeded `repo-exclusive`
+    # (tests/fixtures/queue/schedule/harness.ts:97,
+    # tests/behaviour/queue-cli.test.ts:40, and
+    # tests/behaviour/queue-lease.test.ts:72, :128, :258) and the goldens
+    # that echo them (tests/fixtures/queue/golden/lanes-list.json:16,
+    # lanes-show.json:16, tests/behaviour/lanes.test.ts:49) are
+    # operator-shaped leases the fold echoes; TC-LEASE-009
+    # (tests/behaviour/queue-lease.test.ts:365-376) drives the operator
+    # `claimQueueLease`, which keeps `repo-exclusive` (NG-7), so its
+    # assertions hold and only its describe title's "single implemented
+    # scope" wording ages; tests/types/queue-scheduling.type-test.ts:46 pins
+    # `QueueLeaseScope`, the unchanged two-member declared set; and the
+    # export-name registrations of QUEUE_IMPLEMENTED_LEASE_SCOPES name a
+    # constant whose name did not change. The repository key builder pin
+    # (tests/structure/queue-surface.test.ts:209) holds because that builder
+    # stays the operator and daemon builder. No test asserts the lane lease's
+    # `worktree` scope before phase 3 produces it.
     # Read-only controls proving nothing else grew (never edited):
     # tests/checks/operator-contract-invariance.test.ts,
-    # tests/structure/event-state-additivity.test.ts,
-    # tests/structure/queue-scheduling-contract.test.ts,
-    # tests/structure/queue-additivity.test.ts, the two captured error-table
-    # baselines, and tests/behaviour/economics-budget-config.test.ts.
+    # tests/structure/event-state-additivity.test.ts, the two captured
+    # error-table baselines, and
+    # tests/behaviour/economics-budget-config.test.ts. Two delivered
+    # controls over the modules this phase edits, run below and not edited
+    # in this phase: tests/behaviour/queue-lease.test.ts (TC-LEASE-009, the
+    # operator scope; phase 2 extends that suite) and
+    # tests/structure/board-nonregression.test.ts (:31-40, the
+    # configuration sources carry no `owner-gate`, `owner_gate`, or `sla`
+    # token; the four keys and their comments introduce none).
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/event-state-additivity.test.ts tests/structure/cross-repository-contract.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/content-inventory.test.ts tests/structure/dispatch-contract.test.ts tests/checks/dispatch-contract-invariance.test.ts tests/checks/operator-contract-invariance.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/error-table.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/dispatch-error-identity.test.ts tests/structure/supervision-error-family.test.ts tests/structure/ceremony-contract.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/checks/error-table-sync.test.ts tests/checks/supervision-error-socialization.test.ts tests/behaviour/ceremony-nonregression.test.ts tests/checks/doc-conformance.test.ts tests/checks/dispatch-doc-conformance.test.ts
@@ -1268,6 +1473,9 @@ phases:
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/dispatch-token-home.test.ts
     # Verify (the two release suites, run early and never edited):
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/privacy-release.test.ts tests/structure/changeset-additivity.test.ts
+    # Verify (the R41 pin moves, with the delivered controls over the
+    # lease-scope and queue-row values that no earlier Verify line ran):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/queue-scheduling-contract.test.ts tests/structure/queue-additivity.test.ts tests/behaviour/queue-lease.test.ts tests/structure/board-nonregression.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
     # Verify: git diff --check
     # Exit criteria:
@@ -1297,6 +1505,11 @@ phases:
     #     minor, and the two release suites are green without edit;
     #   - no lease is appended under a per-lane key yet and no record of the
     #     new kind exists;
+    #   - the implemented-scope fixture and the two queue suites' literals
+    #     read the two-member implemented scope and the nine queue rows, the
+    #     operator claim still lands `repo-exclusive` (TC-LEASE-009), and no
+    #     assertion of either suite moved besides the declared literals
+    #     (R41);
     #   - only the declared paths changed.
     scope:
       files:
@@ -1337,6 +1550,7 @@ phases:
         - tests/fixtures/events/state-additivity-baseline.json
         - tests/fixtures/ports/v1-contract-inventory.json
         - tests/fixtures/queue/errors/references.json
+        - tests/fixtures/queue/vocabulary/closed-sets.json
         - tests/structure/ceremony-contract.test.ts
         - tests/structure/config-contract.test.ts
         - tests/structure/content-inventory.test.ts
@@ -1346,6 +1560,8 @@ phases:
         - tests/structure/dispatch-error-identity.test.ts
         - tests/structure/error-table.test.ts
         - tests/structure/inventory.json
+        - tests/structure/queue-additivity.test.ts
+        - tests/structure/queue-scheduling-contract.test.ts
         - tests/structure/supervision-error-family.test.ts
         - tests/structure/verify-gates-suite-map-contract.test.ts
       folders:
@@ -1500,6 +1716,22 @@ phases:
     # tests/fixtures/dispatch/parity/cases.ts gains the admission rows the
     # extended conformance suite consumes (TC-LANECAP-001, TC-LANECAP-004,
     # TC-LANECAP-006, TC-SYNCFACT-002), inside the same folder entry.
+    # The registry's length is a pinned value (plan v1.4, the R41 sweep):
+    # tests/conformance/dispatch/dispatch-parity-battery.test.ts:152 states
+    # `PARITY_CASES` at 43, the literal GH-386 moved with its own rows, and
+    # the suite runs the WHOLE registry twice through the real production
+    # composition. The literal moves in this phase's commit, with the rows:
+    # 43 to the registry's live length, which is 43 plus exactly the
+    # admission rows added here (the test plan names TC-LANECAP-004's and
+    # TC-SYNCFACT-002's as one row each, and TC-LANECAP-001's cap-1 row
+    # beside TC-ADMIT-002). Nothing else in the suite moves: its eleven
+    # class rows stay eleven, because this change adds no result token
+    # (NG-8), and the new rows declare the existing `claim` seam, so the
+    # proof boundary's nine proven and six not-proven ids are unchanged.
+    # Phase 3 adds no registry row (its cases target
+    # tests/behaviour/dispatch-lane-cap.test.ts and
+    # tests/behaviour/dispatch-single-flight.test.ts) and re-runs the suite
+    # unedited.
     # tests/fixtures/config/lane.ts carries the cap, floor, balance, and
     # wait values the budget arms resolve (the four keys and the
     # worktree-guard arms landed in phase 1).
@@ -1529,6 +1761,8 @@ phases:
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/queue-lane-lease.test.ts tests/behaviour/queue-lane-lease-read-cost.test.ts tests/behaviour/queue-lease.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-lane-cap.test.ts tests/behaviour/dispatch-lane-cap-atomicity.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-lane-budget.test.ts tests/behaviour/dispatch-lane-sync-admission.test.ts
+    # Verify (the whole-registry battery; its length literal moves with the admission rows):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance/dispatch/dispatch-parity-battery.test.ts
     # Verify (the lockstep regression, cap 1 throughout, compared with the phase-1 baseline):
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/queue-lease.test.ts tests/behaviour/queue-lease-takeover.test.ts tests/behaviour/queue-lease-renewal-narrowing.test.ts tests/behaviour/queue-lease-concurrency.test.ts tests/behaviour/queue-single-flight-purity.test.ts tests/behaviour/queue-single-flight-read-cost.test.ts tests/behaviour/queue-hold-claim.test.ts tests/behaviour/queue-park.test.ts tests/behaviour/queue-remove-lease.test.ts tests/behaviour/queue-cli.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/queue-readiness.test.ts tests/behaviour/queue-precedence.test.ts tests/behaviour/lanes.test.ts
@@ -1572,6 +1806,9 @@ phases:
     #   - the readiness and precedence cap-1 arms are byte-identical to the
     #     branch point and the cap-2 arms project the remaining capacity;
     #   - no refusal appends, spawns, or provisions anything;
+    #   - the parity registry's length literal equals the registry's live
+    #     length and the whole-registry battery is green twice over, with
+    #     its eleven class rows unchanged;
     #   - only the declared paths changed.
     scope:
       files:
@@ -1605,6 +1842,7 @@ phases:
         - tests/behaviour/queue-lane-lease-read-cost.test.ts
         - tests/behaviour/queue-lane-lease.test.ts
         - tests/conformance/dispatch/dispatch-parity-admission.test.ts
+        - tests/conformance/dispatch/dispatch-parity-battery.test.ts
         - tests/fixtures/config/lane.ts
         - tests/fixtures/ports/v1-contract-inventory.json
         - tests/structure/content-inventory.test.ts
@@ -1737,7 +1975,8 @@ phases:
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-lane-cap.test.ts tests/behaviour/dispatch-single-flight.test.ts
     # Verify (the wiring re-proves the phase-2 verdicts through the production binding):
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-lane-budget.test.ts tests/behaviour/dispatch-lane-sync-admission.test.ts tests/behaviour/dispatch-lane-cap-atomicity.test.ts tests/behaviour/queue-lane-lease.test.ts tests/behaviour/queue-lane-lease-read-cost.test.ts
-    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-harness-lease.test.ts tests/behaviour/dispatch-admission-preflight.test.ts tests/behaviour/dispatch-admission-diagnostics.test.ts tests/conformance/dispatch/dispatch-parity-admission.test.ts tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts
+    # Verify (the last suite is the whole-registry battery, re-run unedited after the production wiring):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-harness-lease.test.ts tests/behaviour/dispatch-admission-preflight.test.ts tests/behaviour/dispatch-admission-diagnostics.test.ts tests/conformance/dispatch/dispatch-parity-admission.test.ts tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts tests/conformance/dispatch/dispatch-parity-battery.test.ts
     # Verify (the engine's delivered worktree, resume, and nomination cells):
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/dispatch-production-worktree.test.ts tests/behaviour/dispatch-worktree-lifecycle.test.ts tests/behaviour/dispatch-peak-nomination.test.ts tests/behaviour/dispatch-additive-stability.test.ts tests/golden/dispatch-text.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
@@ -2016,6 +2255,35 @@ phases:
     # executable-export allowance, the pattern of
     # "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS",
     # "createGitPushSeam"] at :3237).
+    # A second closed registry joins the seam (plan v1.4, the R41 sweep):
+    # tests/structure/harness-imports.test.ts:26-41,
+    # DECLARED_CHILD_PROCESS_SITES, the exact set of packages/ files that
+    # import node:child_process, asserted equal both ways at :81 ("an
+    # addition and a removal both fail by name"). The fetch seam's
+    # production runner spawns its child as the push seam's does, so it is
+    # the sixteenth site: the list gains exactly
+    # `packages/adapters/src/git/fetch.ts` and nothing else in the suite
+    # moves. No cruiser rule is edited: runtime-apis-confinement
+    # (.dependency-cruiser.cjs:283) already admits `^packages/adapters/src/git/`
+    # whole, and `pnpm check:boundaries` joins this phase's Verify lines
+    # because the seam is the change's first new adapters module.
+    # Two delivered scans read files this phase edits and hold by
+    # construction; both are run and neither edited: the worktree seam's
+    # house-style scan reads the barrel for a `fetch(` call
+    # (tests/checks/worktree-seam-house-style.test.ts:29), which a named
+    # re-export line cannot contain, and TC-MERGE-039 scans
+    # packages/adapters/src/git/merge.ts for the same construct
+    # (tests/checks/merge-deploy-no-live-calls.test.ts), which the sync
+    # merge operation never writes. The merge operation's two exact pins
+    # were declared in v1.3 and are re-verified by the sweep:
+    # tests/structure/merge-contract.test.ts:281-289 and
+    # tests/checks/merge-landing-retirement.test.ts:88-97, each moving by
+    # exactly one member; tests/behaviour/merge-rebase.test.ts:113-115
+    # iterates the union under the no-force pattern, and the
+    # MERGE_SEAM_OPERATIONS cells of
+    # tests/checks/merge-landing-retirement.test.ts:98-99 and
+    # tests/behaviour/merge-git-seam-capabilities.test.ts:121, :150 only
+    # contain, so none of them moves.
     # Conditional, ONLY IF the named change happens:
     #   - packages/core/src/contracts/dispatch.ts and
     #     tests/fixtures/ports/v1-contract-inventory.json (with
@@ -2046,6 +2314,9 @@ phases:
     # Verify (the no-shell surface: TC-FETCH-002 step 4, TC-NOSHELL-001 steps 1 and 2):
     # TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts tests/structure/content-inventory.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/dispatch-token-home.test.ts
+    # Verify (the child-process site set with the fetch seam, the two delivered scans over the barrel and the merge seam, and the boundary rules no edit moves):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/harness-imports.test.ts tests/checks/worktree-seam-house-style.test.ts tests/checks/merge-deploy-no-live-calls.test.ts
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
     # Verify: git diff --check
     # Exit criteria:
     #   - every verify line exits 0;
@@ -2075,6 +2346,10 @@ phases:
     #   - the static no-shell check is green with the fetch seam on the
     #     surface in both lists and the merge seam still off it (no entry
     #     added), and its planted controls fail by name;
+    #   - the child-process site set holds exactly sixteen files with the
+    #     fetch seam among them, the two delivered scans over the barrel and
+    #     the merge seam are green unedited, and `pnpm check:boundaries` is
+    #     green with no rule edited;
     #   - only the declared paths changed.
     scope:
       files:
@@ -2095,6 +2370,7 @@ phases:
         - tests/fixtures/lint/commitlint-repo.ts
         - tests/fixtures/ports/v1-contract-inventory.json
         - tests/structure/content-inventory.test.ts
+        - tests/structure/harness-imports.test.ts
         - tests/structure/inventory.json
         - tests/structure/merge-contract.test.ts
         - tests/structure/port-contract-inventory.test.ts
@@ -2507,6 +2783,24 @@ phases:
     # declared for the exports. The outcome and cause tokens reach every
     # dispatch-named module through the contracts vocabulary, never as a
     # literal (`failed` is a forbidden literal outside the contracts home).
+    # Two boundary rules reach the modules this phase creates (plan v1.4,
+    # the R41 sweep; both hold by construction and neither is edited). The
+    # cruiser rule `dispatch-merge-absence` (.dependency-cruiser.cjs:232)
+    # reaches the new dispatch-named modules BY PREFIX: it runs FROM every
+    # packages/core/src/(app|domain)/dispatch* module TO
+    # packages/core/src/domain/merge-* and state/merge, so
+    # packages/core/src/app/dispatch-lane-sync.ts and
+    # packages/core/src/domain/dispatch-lane-sync.ts import neither: the
+    # merge operation reaches the use case as an injected port typed
+    # outside those paths (the fetch port's pattern, finding I-21), and the
+    # operation itself stays in the adapters seam (R27). TC-F3-006 holds
+    # ONE exported required-check evaluator over all product source,
+    # packages/core/src/domain/merge-probe.ts:evaluateRequiredJobGate
+    # (tests/checks/merge-check-path-scan.test.ts:66-68 and :101-104: an
+    # exported `evaluate` or `classify` name carrying RequiredJob,
+    # RequiredCheck, CheckRun, or JobState): the head mode reuses that
+    # evaluator through the delivered workflow and check-run reads and
+    # exports no second one, whatever its own helpers are named.
     # The agent definition and the lifecycle prompt. `.opencode/agent/pm.md`
     # is edited THROUGH `@toolsmith` (AGENTS.md: agent definitions are never
     # hand-edited): the `pr_creation` step (the `<step id="10">` element at
@@ -2605,8 +2899,28 @@ phases:
     #     behavioural reconciliation of each page is lifecycle phase 7's.
     #   - never edited: the decision records that state a family's ordinal,
     #     and every pre-existing changeset.
+    # The R41 sweep re-read this family and found nothing missing (plan
+    # v1.4). Every suite and page that states the count (29, or 28
+    # non-install), the tail (`push` last), or the page count (43) is in
+    # this phase's scope or Verify lines, and PINNING_FILES stays seventeen
+    # (tests/structure/provider-mounting.test.ts:125 is in scope). The
+    # suites outside them read the set live and need no edit:
+    # tests/behaviour/daemon-mount-help.test.ts, daemon-state-scope.test.ts,
+    # entrypoint-help.test.ts, install-migrate.test.ts, and
+    # projects-help.test.ts iterate PROMPT_REQUIRED_COMMANDS, and
+    # tests/structure/coordinator-production-composition.test.ts contains
+    # one member;
+    # tests/checks/steer-mutants.test.ts hunts a stale 22;
+    # tests/behaviour/identity-override.test.ts and
+    # tests/checks/artifact-identity.test.ts read alias-baseline cells
+    # other than the help cell; and
+    # tests/checks/engine-first-doc-reconciliation.test.ts:135-138 and
+    # tests/structure/action-imports.test.ts:144-150 assert names absent
+    # from the list, never its size. No suite pins the `verify` definition's
+    # empty flag list besides the one cell this phase moves, and none pins
+    # the evidence reserved block's size.
     # Conditional, ONLY IF the named change happens:
-    #   - tests/checks/dispatch-help-inventory.test.ts,
+    #   - tests/structure/dispatch-help-inventory.test.ts,
     #     tests/behaviour/entrypoint-help-coverage.test.ts,
     #     tests/checks/help-guide-coverage.test.ts,
     #     tests/checks/help-guide-coverage-mutants.test.ts,
@@ -2659,6 +2973,9 @@ phases:
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/dispatch-sync-tail-surfaces.test.ts tests/checks/lane-push-surfaces.test.ts tests/checks/prompt-conformance.test.ts tests/checks/prompt-conformance-mutants.test.ts && TMPDIR=$PWD/tmp/tmpdir pnpm check:prompt
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:no-shell && TMPDIR=$PWD/tmp/tmpdir pnpm check:help && TMPDIR=$PWD/tmp/tmpdir pnpm check:forbidden-literals
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/no-shell-dispatch.test.ts tests/checks/dispatch-contract-invariance.test.ts tests/structure/dispatch-token-home.test.ts tests/structure/dispatch-contract.test.ts
+    # Verify (the boundary rules that reach the new dispatch-named modules, and the one-evaluator scan):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/merge-check-path-scan.test.ts
     # Verify (the count-and-tail movement, part 1):
     # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/entrypoint-bin.test.ts tests/structure/steer-mounting.test.ts tests/structure/board-mounting.test.ts tests/structure/events-production-composition.test.ts tests/structure/dispatch-attempts-composition.test.ts tests/structure/daemon-production-composition.test.ts tests/structure/metrics-mounting.test.ts tests/structure/supervision-mounting.test.ts tests/structure/install-conformance.test.ts tests/structure/loop-production-composition.test.ts tests/structure/loop-production-session.test.ts tests/structure/provider-mounting.test.ts
     # Verify (the count-and-tail movement, part 2):
@@ -2750,6 +3067,10 @@ phases:
     #     note, and the reference page exists at the M4 root;
     #   - no identifier this change coins carries the reserved word
     #     (TC-VOCAB-001), and the scan's planted controls fail by name;
+    #   - `pnpm check:boundaries` is green with no rule edited, the two
+    #     dispatch-named sync modules import no merge module, and the
+    #     product source still holds exactly one exported required-check
+    #     evaluator;
     #   - only the declared paths changed.
     scope:
       files:
@@ -3340,7 +3661,12 @@ phases:
     #   - doc/spec/features/feature-scheduling-engine.md: the per-lane fold,
     #     the readiness slot arithmetic (a `repo-exclusive` lease fills every
     #     slot), the precedence capacity per pass, and the per-member queue
-    #     model unchanged;
+    #     model unchanged; also three statements of a changed value the R41
+    #     sweep found on the page, required by no check (plan v1.4): the
+    #     scope sentence that calls `repo-exclusive` the only implemented
+    #     scope (:72), the error-identities table and the sentence that
+    #     call the queue kind seven rows (:809-817), and the link text
+    #     that says "the seven queue rows" (:893);
     #   - doc/spec/features/feature-closeout.md: the per-lane ordering, the
     #     per-lane queue removal, and the untouched sibling lanes;
     #   - doc/spec/features/feature-quality-gates-and-pr.md and
@@ -3398,7 +3724,10 @@ phases:
     #     delivered verdict with the `ci-*` tokens, the tail's four
     #     derived labels, and `--head` as a `gates`-only flag, R40), with
     #     doc/planning/oss-tooling/milestones/m4/commands/sync.md (authored
-    #     in phase 5): the reference pages;
+    #     in phase 5): the reference pages. dispatch.md also enumerates the
+    #     five dispatch identities (:369-371), which become six, and states
+    #     the repository lease beside the per-ref refusal (:83-85); neither
+    #     statement is required by a check;
     #   - doc/quality/test-specs/test-spec-dispatch-engine.md and
     #     doc/quality/test-specs/test-spec-merge-verify-deploy.md: the
     #     lane-lease, cap, budget, sync-fact, sync-tail, re-entry, CI-only
@@ -3424,16 +3753,32 @@ phases:
     #     bounded lane-sync family read and the two bounded local reads per
     #     lane);
     #   - doc/overview/glossary.md: the section 23 terms, beyond the count
-    #     statement phase 5 moved;
+    #     statement phase 5 moved; also its Lease scope row (:486, `worktree`
+    #     declared and never acquired) and its Single-flight row (:55, one
+    #     active delivery per repository), which state the pre-change lease
+    #     model and are required by no check;
     #   - doc/guides/opencode-agents-and-commands-guide.md and
     #     doc/guides/unified-change-convention-tracker-agnostic-specification.md:
     #     their `pr_creation` step;
     #   - doc/planning/oss-tooling/milestones/m1/commands/queue.md and
     #     doc/planning/oss-tooling/cli-command-registry.md: the two queue
-    #     refusal rows and the registry rows beyond the family statement;
+    #     refusal rows and the registry rows beyond the family statement,
+    #     and the queue page's ERRORS sentence that calls the kind seven
+    #     queue identities (:234-239); the two new rows belong to the
+    #     `queue` kind and are raised on `dispatch <ref>` (NG-7);
     #   - doc/spec/features/feature-provider-profiles.md: only to record that
     #     the declared budget is not placed there (spec section 18); the
     #     page's own content is otherwise unchanged;
+    #   - doc/spec/features/feature-state-layer.md: the implemented lease
+    #     scope it names as `repo-exclusive` alone (:419-420) and the
+    #     additive `dispatch.lane-sync` record kind in the state layer's
+    #     append-only set (spec section 8.2), neither on the spec's page
+    #     list (added by plan v1.4, I-22);
+    #   - doc/overview/architecture-overview.md and
+    #     doc/planning/oss-tooling/status.md: their queue summaries describe
+    #     the lease as repo-exclusive (:138 and :173), which stays true of
+    #     the operator `queue claim` and the daemon and not of a dispatch
+    #     lane (added by plan v1.4, I-22);
     #   - doc/00-index.md: index rows that follow a reconciled page.
     # TC-DOCCHECK-001 is a manual content check (traceability review, markdown
     # and link review, YAML syntax, `git diff --check`) whose result is
@@ -3496,6 +3841,7 @@ phases:
         - doc/guides/engine-first-operations.md
         - doc/guides/opencode-agents-and-commands-guide.md
         - doc/guides/unified-change-convention-tracker-agnostic-specification.md
+        - doc/overview/architecture-overview.md
         - doc/overview/glossary.md
         - doc/planning/oss-tooling/cli-command-registry.md
         - doc/planning/oss-tooling/milestones/m1/commands/board.md
@@ -3504,6 +3850,7 @@ phases:
         - doc/planning/oss-tooling/milestones/m1/commands/queue.md
         - doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md
         - doc/planning/oss-tooling/milestones/m4/commands/sync.md
+        - doc/planning/oss-tooling/status.md
         - doc/quality/test-specs/test-spec-dispatch-engine.md
         - doc/quality/test-specs/test-spec-merge-verify-deploy.md
         - doc/spec/features/feature-adapter-ports.md
@@ -3524,6 +3871,7 @@ phases:
         - doc/spec/features/feature-resident-daemon.md
         - doc/spec/features/feature-result-contract.md
         - doc/spec/features/feature-scheduling-engine.md
+        - doc/spec/features/feature-state-layer.md
         - doc/spec/features/feature-supervise.md
         - doc/spec/nonfunctional.md
     doneArtifacts:
