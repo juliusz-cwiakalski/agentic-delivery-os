@@ -879,3 +879,25 @@ notes:
       prompts clean."
     type: info
     date: "2026-11-28"
+  - text: "Plan phase 6 complete at commit
+      6be0af53b6eddec17c6bf5452fd7bfef7f1e0ced (`behind` on the three
+      operator surfaces). packages/core/src/domain/dispatch-operator-behind.ts
+      holds the one comparison rule: one bounded lane-sync family read per
+      answer, taken only when at least one listed lane has a worktree path, the
+      recorded fetched head preferred and the recorded baseRef head as the
+      fallback, at most two bounded local read-only git invocations per lane,
+      and absence when neither stands. `dispatch status` carries the fact
+      through the operator view and renders one additive line; `lanes` joins it
+      per lane and renders one additive cell; `board` joins it through the same
+      ref-keyed shape and renders one additive cell. The production and edge
+      seams supply the resolver over the lane's own worktree; absent renders
+      byte-identically on every surface. Tests run, all green: pnpm typecheck;
+      dispatch-status-behind, dispatch-operator-behind-posture,
+      dispatch-operator-status, dispatch-operator-posture, lanes, board-lanes
+      (present arm), dispatch-additive-stability, the four status/lanes/board
+      goldens plus dispatch-text and status-digest, the park/lane-push/board
+      read-only controls, the new status-behind golden captured deliberately,
+      pnpm check:no-shell, no-shell-dispatch, content-inventory and inventory;
+      git diff --check. I-23 untouched."
+    type: info
+    date: "2026-11-28"
