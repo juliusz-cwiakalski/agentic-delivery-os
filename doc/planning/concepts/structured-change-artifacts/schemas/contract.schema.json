@@ -990,7 +990,7 @@
     },
     "newEventKind": {
       "enum": ["step.done", "review.finding", "gate.run", "round.decision", "change.classified", "contract.written", "cost.record"],
-      "description": "The kinds the event log gains. Six enter the change capsule (envelope change.capsule.v1) by a version bump, beside the capsule's existing capsule.opened, commit.landed and phase.transition; the cost record is one row of the repository's measurement log, outside the capsule (../03-schemas.md)."
+      "description": "The kinds the event log gains. Six enter the change capsule (envelope delivery.capsule.event.v3) by a version bump, beside the capsule's existing capsule.opened, commit.landed and phase.transition; the cost record is one row of the repository's measurement log, outside the capsule (../03-schemas.md)."
     },
     "finding": {
       "type": "object",

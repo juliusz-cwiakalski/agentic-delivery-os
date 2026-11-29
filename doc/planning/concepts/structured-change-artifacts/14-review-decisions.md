@@ -537,7 +537,7 @@ obligation. Intake has an explicit diagnosis step: the PM traces the code until 
 is established, or verifies a diagnosis the ticket carries, and records the verified facts.
 Every reader's bundle carries the ticket and the non-goals.
 
-### 36. Cost comes from the telemetry the product already captures
+### 36. Cost comes from the telemetry Jaiship already captures
 
 **Decision of the CEO, 2026-11-28 (CG-13, CG-14). One point is the owner's to confirm.** The
 tool does not build a second telemetry. It reads the state-layer telemetry (ticket,
@@ -766,7 +766,7 @@ into `contract set`. The second reviewer seat in round one stays only for `secur
 ### 57. The evidence vault
 
 **Decision of the CEO, 2026-11-29, under delegated authority; open in Q65.** Host-level, under
-the product's state directory, keyed by repository, change and content hash. `evidence put`
+Jaiship's state directory, keyed by repository, change and content hash. `evidence put`
 (the tool only), `show`, `get`, `list`, `keep`. A time to live after closeout and size caps
 apply; their numbers are proposals. Archive and unpack, export and video are a later ticket
 (T8).

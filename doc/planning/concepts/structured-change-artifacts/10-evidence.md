@@ -126,7 +126,7 @@ deleted.
 
 - That a bundle will reduce tokens by a specific amount. The mechanism is sound; the number is
   a hypothesis until the pilot.
-- That the miss rate will be low. That is the main risk, and it is measured in the pilot.
+- That the bundle fetch rate will be low. That is the main risk, and it is measured in the pilot.
 - That the plan's affected paths will be accurate. The audit and the retro measure it.
 - That the harness can deny path reads. That is an implementation question (open point 15).
 - That the lifecycle change will not increase authoring cost. The pilot measures both sides.
@@ -138,7 +138,7 @@ deleted.
 | Input tokens per 1k changed lines | about 397k | 250k or less | session store |
 | Read amplification | about 35x | 5x or less | read tool counts |
 | Artifact bytes per 1k changed lines | about 47KB | 25KB or less | change folder |
-| Bundle miss rate | not measured | 10 percent or less | context fetch events |
+| Bundle fetch rate | not measured | 10 percent or less | context fetch events |
 | Reopens per ticket | 2 in this lane | 1 or less | phase registry |
 | Edits after review per 10k lines | about 373 | 150 or less | session store |
 | Hand-edit incidents | 1 in this lane | 0 after the pilot | lint and CI |

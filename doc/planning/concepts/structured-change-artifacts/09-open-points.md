@@ -1213,7 +1213,7 @@ Why it matters: the pack said a host-local store and not where; inside the workt
 
 Options:
 
-- A: a host-level vault under the product's state directory, keyed by repository, change and content hash; T5 ships `put`, `show`, `get`, `list` and `keep`; proposals: a default time to live of 90 days after closeout, a cap of 10 MB per body and of 200 MB per change; archive and unpack, export, and video are a later ticket (T8)
+- A: a host-level vault under Jaiship's state directory, keyed by repository, change and content hash; T5 ships `put`, `show`, `get`, `list` and `keep`; proposals: a default time to live of 90 days after closeout, a cap of 10 MB per body and of 200 MB per change; archive and unpack, export, and video are a later ticket (T8)
 - B: the same design with other numbers
 - C: the vault inside the repository's main checkout
 
@@ -1302,7 +1302,7 @@ Answer:
 
 Priority: ****P2****.
 
-Why it matters: the product's locked `phase` family manages the lifecycle phases, and a rename of a locked name needs a superseding decision record and a code change (ODR-0003 C-6). The pack calls the lifecycle levels states and the Work-section units phases (`PH-`), and had the `phase` family take a state. The primitive catalogue's rule is one word per thing.
+Why it matters: the locked `phase` family manages the lifecycle phases, and a rename of a locked name needs a superseding decision record and a code change (ODR-0003 C-6). The pack calls the lifecycle levels states and the Work-section units phases (`PH-`), and had the `phase` family take a state. The primitive catalogue's rule is one word per thing.
 
 Options:
 

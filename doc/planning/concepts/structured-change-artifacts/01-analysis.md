@@ -92,7 +92,7 @@ reading the whole plan. The tool can only serve what the plan and specification 
 the links are wrong, the bundle is wrong. "Just in time" can become "just too late".
 
 **Mitigation:** a context contract per role and phase, written down and tested; a `missing`
-list in every bundle; an on-demand `context get --section` escape hatch; a measured miss rate
+list in every bundle; an on-demand `context get --section` escape hatch; a measured bundle fetch rate
 (the share of bundles after which the agent fetches more). Start with generous bundles and
 tighten from evidence. Keep a small global invariants section in every bundle so JIT does not
 become local optimization.
@@ -237,7 +237,7 @@ big-bang pull request. Slice 0 and slice 1 first, then slices 2 to 5 tightly seq
 
 Stop or reassess if, after a three-ticket pilot:
 
-- the bundle miss rate stays above 25 percent after two bundle iterations;
+- the bundle fetch rate stays above 25 percent after two bundle iterations;
 - input tokens per ticket do not fall by at least 20 percent;
 - hand-edit prevention requires harness changes that block legitimate work;
 - the plan's affected paths are wrong more than 20 percent of the time, measured by the
@@ -251,7 +251,7 @@ Stop or reassess if, after a three-ticket pilot:
 | Input tokens per 1k changed lines | about 397k | 250k or less |
 | Read amplification (bytes read / artifact bytes) | about 35x | 5x or less |
 | Artifact bytes per 1k changed lines | about 47KB | 25KB or less |
-| Bundle miss rate | not measured | 10 percent or less |
+| Bundle fetch rate | not measured | 10 percent or less |
 | Reopens per ticket | 2 in this lane | 1 or less |
 | Edits after review per 10k lines | about 373 | 150 or less |
 | Hand-edit incidents | 1 in this lane | 0 after the pilot |

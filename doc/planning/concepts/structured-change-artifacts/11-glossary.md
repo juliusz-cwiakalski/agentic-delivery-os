@@ -39,7 +39,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 | **Untyped edit** | A hand edit of an artifact outside the CLI. Detected by lint and CI; not an accusation, a defect to correct. |
 | **Generated field** | A field the tool computes and overwrites, such as the revision and the provenance header. The tool also mints the identifiers on the author's write. |
 | **Milestone contract** | Deferred. The shared goals, scope, architecture, dependency graph, test strategy, and definition of done for a milestone. The example is in `schemas/deferred/milestone.yaml`. |
-| **Note** (an extension note) | A declared free-text field in the contract, with the roles that read it (`readBy`) or `archived: true`, and a word guide. At most three per contract. |
+| **Note** | A declared free-text field in the contract, with the roles that read it (`readBy`) or `archived: true`, and a word guide. At most three per contract. |
 | **`contextFor`** | Deferred (decision 56): the per-phase, per-role map that declares what a bundle includes and excludes. It returns when the bundle fetch rate shows a need. The tool's mandatory set can never be excluded. |
 | **Workflow template** | The shape, seen as the state machine it parameterizes: the shape fixes the shipped states and their guards, and the PM may add a state and never removes one (decision 3). See **Shape**. |
 | **Exception budget** | The rule that a deterministic path with more than three exception cases is a judgment task, not a rule. |
