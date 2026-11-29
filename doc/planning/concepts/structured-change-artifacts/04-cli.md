@@ -5,108 +5,142 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 04. The command surface
 
-Status: **Proposal** (2026-11-28). Governed by part 5 of `14-review-decisions.md` (decisions 11
-to 42) and by sections 15 to 18; where this file and they disagree, they win.
+Status: **Proposal** (2026-11-28). Governed by `14-review-decisions.md` and by sections 15 to
+18; where this file and they disagree, they win.
 
 ## Commands
 
-Agents read through bundles and write through typed commands. The contract has one family, and
-it is the only way the contract is written.
+Agents read through bundles and write through typed commands. Two rules hold for every command
+(decision 51): no command is interactive, and every write prints the state and the next allowed
+command.
 
 | Command | Run by | Writes | What it does |
 |---|---|---|---|
-| `contract set <ref>` | author | nothing | prints the form for the first write: the schema as a template, with the tool's proposals filled in |
-| `contract set <ref> --from-file <form> [--section <id>]` | author | the contract | the first write, or a whole section |
-| `contract add <ref> --section <id> --from-file <item>`, or flags | author | the contract | appends one item to a list of the section |
+| `contract set <ref> [--from-file <file>] [--section <id>]` | author | the contract, or nothing | with a file, the first write or a whole section; without one, prints the form: the schema as a template, with the tool's proposals and the next free number for every new item |
+| `contract add <ref> --section <id> --from-file <item or list>`, or flags | author | the contract | appends one item, or a list, to a list of the section |
 | `contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form>` | author | the contract | a new revision with a recorded reason; identifiers are kept; an item that stops applying is marked superseded |
-| `pm next add`, `pm next done`, `pm blocker add`, `pm blocker clear`, `pm decision add`, `pm decision close` | PM | open items | the typed working state |
-| `blockers publish`, `blockers answer`, `blockers list` | PM, owner | open items | a question with its default, and its answer |
-| `pm brief` | PM, CEO | nothing | state plus the typed open items |
-| `step handover <ref> --phase <PH->` | coder | nothing | prints the tool's draft, built from the events of the phase |
-| `step done <ref> PH-02-S03 [--handover <file>]`, `step reopen <ref> PH-02-S03 --reason <text>` | coder, PM | handovers; events | progress and a reopen are events over a stable identifier; the contract is not edited |
-| `preflight <ref>` | any | events | the checks that run before any reader |
-| `lint change <ref>` | any | events | the steps and codes in `03-schemas.md` |
-| `review finding add`, `review finding withdraw`, `review finding list` | a reader; the PM and the CEO for `list` | events | typed findings |
-| `review finding resolve <ref> --id RFIND-<nn>` | the coder, after its fix (`06-workflows.md`, E) | events | the fix closes the finding; the next round checks it |
+| `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7 | the flags from the paths against the surface map read from the merge base, the kind, the shape and the tripwire |
+| `contract show <ref> [--since-revision <n>]` | any | nothing | renders the contract, and what changed since a revision, for a person and for pull-request mode; the tool-written files are `-diff` and `linguist-generated` in `.gitattributes` (decision 52) |
+| `contract ids <ref>` | any | nothing | the identifier index: every identifier with its kind, status, home and the revision that minted it |
+| `contract conflicts <ref> <ref>` | the tool; the queue; any | nothing | the conflict verdict on the declared paths of two contracts: at admission to delivery, again before the pull request, and pairwise for every ready change in the queue (decision 53) |
+| `state apply <ref> --from-file ops.yaml` | a role the policy admits | what its operations write | an ordered list of existing operations, validated as a whole and applied as one write transaction: one commit, one event per operation |
+| `state repair <ref> --file <path>` | a person or an agent | that file | the repair path, from a failing lint |
+| `state migrate <ref> [--dry-run]` | PM | the contract, open items | moves a change in flight; never drops content |
+| `spend change <ref> [--phase <PH->] [--by role\|phase\|gate]` | any | nothing | the cost per role, phase and gate, live and after the merge |
+| `workflow status <ref>` | any | nothing | the resolved change and its folded state |
+| `workflow next` | PM | nothing | the state, its guards and the next step; the gated state machine (`12-deterministic-core.md`) |
+| `workflow reopen <ref> <state> --reason RFIND-<nn>` | PM | events | reopens a state; a reopened step keeps its identifier |
+| `step done <ref> PH-02-S03 [--handover <file>]` | the executor of the phase | handovers; events | records who completed the step, when and with what evidence; progress is an event over a stable identifier |
+| `step reopen <ref> PH-02-S03 --reason <text>` | coder, PM | events | reopens a step with a reason; the contract is not edited |
+| `step handover <ref> --phase <PH->` | the executor of the phase | nothing | prints the tool's draft of the handover, built from the events of the phase |
+| `brief change <ref>` | PM, CEO | nothing | state plus the typed open items and the conflict verdict |
+| `blockers publish` | PM | open items | a question with its default, or an owner gate with none; both carry a takeover packet |
+| `blockers answer` | owner, PM | open items | the answer to a question, or the signature of an owner gate |
+| `blockers list` | PM, CEO | nothing | the open asks |
+| `blockers add` | PM | open items | a blocker, with its owner and the phase it is due |
+| `blockers clear` | PM | open items | clears a blocker |
+| `decisions add` | PM | open items | a decision to take |
+| `decisions close` | PM | open items | closes a decision with the choice |
+| `review finding add <ref> [--from-file <item or list>]` | a reader | events | a typed finding from its fields, or one item or a list from a file |
+| `review finding resolve <ref> --id RFIND-<nn> [--step <id>]` | the coder, after its fix | events | the fixer's claim; the next verdict, or a recorded run, closes the finding |
+| `review finding accept <ref> --id RFIND-<nn> --reason <text> --expires <date>` | PM; the CEO for a material finding | events | lets a finding stand, with a reason and an expiry |
+| `review finding withdraw <ref> --id RFIND-<nn>` | whoever raised it | events | withdraws a finding |
+| `review finding list <ref>` | a reader; the PM and the CEO | nothing | the findings of the change, by status |
 | `review rounds allowed <ref> [--allow --reason <text>]` | reader, PM, CEO | an event with `--allow` | whether a further round is allowed |
 | `review verdict <ref> --round <n> --verdict pass\|fail` | reviewer | events | closes a round |
 | `obligation run <ref> --leg base\|candidate [--id PROOF-<nn>] [--scope acceptance]` | gates, reviewer | events | the two legs |
-| `obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>]` | reviewer | an event | a mutation in a copy of the tree |
-| `change current` | any | nothing | the resolved change |
-| `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7 | the flags, the kind, the shape and the tripwire |
-| `spend change <ref> [--phase <PH->] [--by role\|phase\|gate]` | any | nothing | the cost per role, phase and gate |
-| `state repair <ref> --file <path>` | a person or an agent | that file | the repair path, from a failing lint |
-| `state migrate <ref> [--dry-run]` | PM | the contract, open items | moves a change in flight; never drops content |
-| `context bundle`, `context get` | any | nothing | the only read path for agents (`05-context-bundles.md`) |
-| `workflow next`, `workflow status` | PM | nothing | the gated state machine (`12-deterministic-core.md`) |
-| `phase`, `commit`, `verify` | as today | state | unchanged |
+| `obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>]` | reviewer | an event | copies the tree, applies a fault set and records the result; the reviewer requests it and reads it, and the source stays read-only |
+| `evidence put` | the tool only | the vault | stores a body under its content hash, which is what makes the body trusted (decision 63) |
+| `evidence show`, `evidence get`, `evidence list` | any | nothing | the metadata of a body; a body itself, which the independent collector of `../retrospectives.md` reads; the bodies of a change |
+| `evidence keep` | PM, CEO | the vault | freezes a reference, past the time to live |
+| `context bundle --for <role> [--ref <ref>] [--phase <PH->] [--findings <ids>]` | any | nothing | the bundle of a role (`05-context-bundles.md`); `--ref` serves a reviewer outside a lane |
+| `context get --section <id>` | any | nothing | one section on demand |
+| `preflight <ref>` | any; the tool again at admission to delivery | events | the checks that run before any reader |
+| `lint change <ref>` | any | events | the steps and codes in `03-schemas.md` |
+| `retro conflicts <ref> --base <base>` | retrospective | nothing | the declared paths against the diff of a landed change: a learning signal (`07-parallelism.md`) |
 
-Every command is `jaiship <command>`. The change is resolved from the worktree registry;
-`--change <ref>` serves CI, the main checkout and a cross-change operation. One lane, one
-change. Every write carries `--role`, `--expect-revision` and `--idempotency-key`. An agent
-reads with `context bundle --for <role> [--phase <PH->] [--step <PH-nn-Snn>] [--findings
-RFIND-...]` and fetches one section on demand with `context get --section <id>`.
+Every command is `jaiship <command>`, is a primitive, and is mirrored to MCP as today: there
+is no second API. The change is resolved from the worktree registry; `--change <ref>` serves
+CI, the main checkout and a cross-change operation. One lane, one change. Every write carries
+`--role`, `--expect-revision` and `--idempotency-key`.
+
+Today's commands: `verify change` runs beside `lint change`, and the `phase` family
+(`phase list`, `phase complete`, `phase reopen`) is today's lifecycle family. The design does
+not use it: T3 supersedes it with `workflow` (decision 60), and the tool records a transition
+when its guard passes, never typed.
 
 ## The contract family
 
 - Seven sections, seven values of `--section`: `goal`, `criteria`, `facts`, `decisions`,
   `proofs`, `work`, `flags`.
-- An option is for one field and a form is for many. A form is a view generated from the
-  schema, prefilled, carrying the revision it is based on. It is edited in a scratch location,
-  never in the change folder.
-- An identifier is minted only by a write to the contract. `contract add` takes the `--id`
-  the author names, when it is free and registered, and otherwise allocates the next number.
+- An option is for one field and a form is for many. The form is a view generated from the
+  schema, prefilled, carrying the revision it is based on. It is filled in
+  `.ai/local/<agent>/`, never in the change folder.
+- The tool allocates every change-local identifier (`15-classification-and-rounds.md`,
+  section 10). The author may propose a number, never a prefix; the tool validates it
+  (registered prefix, grammar, unique across all revisions of the change, never reused), fills
+  a missing number with the next free one and normalizes the padding. The tool alone allocates
+  `RFIND-`. A change-local number has two digits (`AC-01`, `PH-01`, `RFIND-01`). A step is
+  scoped to its phase, `PH-01-S02`, cited in full; the parent and the group are fields, and
+  code never parses it.
+- `contract ids` is a projection, not a file: the home of a space is the allocator the
+  catalog names, a section of the contract, the event log for `RFIND-`, the register for `INVAR-`.
 - The proofs section is the author's. From another role the write is refused with
   `change.role.forbidden` and recorded as a finding of the category `contract`.
+- `contract classify`: `--confirm` writes section 7; `--remove` records a removed proposal
+  with its reason. At validation, at review and before merge the tool computes the flags again:
+  a new flag is a recorded change the PM confirms, and an unflagged surface escalates.
 
-## Steps and handovers
+## Steps, handovers and the workflow
 
-- `step done` records who completed the step, when, and with what evidence (a reference). A
-  reopened step keeps its identifier.
-- At the last step of a phase the handover is the argument of `step done`: the coder edits the
-  draft from `handover draft` in a scratch location and passes it with `--handover`. The
+- At the last step of a phase the handover is the argument of `step done`: the coder edits
+  the draft of `step handover` in `.ai/local/<agent>/` and passes it with `--handover`. The
   handover and the event land in one transaction.
+- The pull request's URL is recorded on the delivery request (the catalogue's
+  `DeliveryRequest`), not in an artifact.
 
 ## Checks, findings and proofs
 
-- `preflight`: every cited path, anchor and version exists; every cited command runs once,
-  under the command policy, and is checked for a pattern that matches itself; every changed
-  literal is searched across the repository, its tests, its CI and its documentation; every
-  named gate exists; every criterion has a `proofs` entry; every check in a typed block of the
-  ticket has an obligation. Exit 1 on a miss.
-- `review finding add` takes `--category`, `--materiality`, `--path`, `--round` and
-  `--summary`, plus `--non-material-reason` when the category is design, contract, security or
-  data and the finding is not material. The tool allocates `RFIND-`.
+- `preflight` runs the checks of `15-classification-and-rounds.md`, section 5, and exits 1 on
+  a miss. It runs again at admission to delivery, because the base may have moved while the
+  change waited (decision 54): a tool step that writes nothing on a pass.
+- `review finding add` takes the finding's fields: `--category`, `--materiality`, `--path`,
+  `--round` and `--summary`, plus `--non-material-reason` when the category is design,
+  contract, security or data and the finding is not material; or `--from-file` with one item
+  or a list. The tool allocates `RFIND-`.
+- A finding's life cycle (decision 50): `review finding resolve` is the fixer's claim, with
+  `--step` or a note; the next verdict, or a recorded run for a mechanical finding, closes it.
+  `review finding withdraw` is for whoever raised it. The definition of done requires every
+  finding to be `closed`, `withdrawn` or `accepted`.
 - `review rounds allowed` prints the reader, the rounds run and whether each was substantial,
-  whether the change is large, the ceiling, and `allowed` with the rule that decided. `--allow`
-  records a ceiling raised by the PM or the CEO. The rule is in
-  `15-classification-and-rounds.md`, part 6.
+  whether the change is large, the ceiling, and `allowed` with the rule that decided; `--allow`
+  records a ceiling raised by the PM or the CEO (`15-classification-and-rounds.md`, part 6).
 - `obligation run --leg base --scope acceptance` runs the acceptance obligations once per
   change, on the merge-base tree taken by digest with the change's test files added. Only a
   failed assertion is a red. `--leg candidate` runs the required obligations on the merge
-  candidate; a result is `STALE` when the candidate, the obligation or its watchlist changes.
-- `obligation mutate` copies the tree, applies a fault set, runs the obligation and records the
-  result. The reviewer requests it and reads the result; the source stays read-only.
+  candidate; a result is `STALE` when the candidate, the obligation, its watchlist or its
+  environment changes, which the `environment` fingerprint of a run tells (`03-schemas.md`).
+- Every verify command names the CI job it mirrors (`mirrors`), and the lint checks it.
 
-## The change as a unit
+## State, cost and evidence
 
-- `change classify` prints the proposal: the flags from the paths matched against the surface
-  map read from the merge base, the kind, the shape and the tripwire. `--confirm` writes
-  section 7. `--remove` records a proposal the PM removed, and is refused without a reason.
-  When the contract is validated, at review and before merge the tool computes the flags again:
-  a new flag is a recorded change the PM confirms, and a path on a surface the contract does
-  not flag escalates automatically.
-- `change cost` prints, per role and per phase, the sessions, the tokens and the minutes, and
-  per gate the rounds and the findings by category and materiality. It reads the host-local
-  store live, and it answers for a change after its merge.
-- `change repair` is accepted only on a file that `lint change` rejects, and only if the
-  repaired file passes. It commits with a `Repaired-By` trailer and records the session and the
-  role. The metric is the tool-written share of artifact changes, 95 percent or more after the
-  pilot.
-- `change migrate` reads the files a change in flight carries and writes the contract and the
-  open items in one commit. Content with no note is named, and the migration refuses
-  (`change.migrate.loss`). `--dry-run` prints the mapping. The earlier files stay until the
-  change lands.
+- `state apply` (decision 51): `ops.yaml` is an ordered list of operations that exist as
+  commands; the list is validated as a whole before anything is written. Ten findings and a
+  remediation step are one command and one commit.
+- `state repair` is accepted only on a file that `lint change` rejects, and only if the
+  repaired file passes. It commits with a `Repaired-By` trailer. The metric is the tool-written
+  share of artifact changes, 95 percent or more after the pilot.
+- `state migrate` reads the files a change in flight carries and writes the contract and the
+  open items in one commit. It refuses to drop content (`change.migrate.loss`); `--dry-run`
+  prints the mapping (`08-migration.md`).
+- `spend change` prints, per role and per phase, the sessions, the tokens and the minutes, and
+  per gate the rounds and the findings by category and materiality. Live cost is a join of the
+  harness telemetry by `runId` to the phase and the gate; one row per change reaches
+  `measurement-baseline.yaml` at closeout (`03-schemas.md`). It answers after the merge.
+- The evidence vault (decision 57): host-level, under Jaiship's state directory, keyed by
+  repository, change and content hash; it outlives the worktree. `evidence put` is the tool's
+  only. A time to live after closeout and size caps apply; their numbers are the owner's
+  (Q65).
 
 ## The write transaction
 
@@ -119,7 +153,9 @@ Every write runs the same steps, in order:
 4. Compare the file with its committed version. A difference is a hand edit: refuse with
    `change.file.diverges`.
 5. Check the expected revision. Anything else is `change.revision.stale`.
-6. Check the role. A command the role may not run is `change.role.forbidden`.
+6. Check the role. The check is the policy layer of `../agent-primitive-surface.md`, enforced
+   at the port with a token bound to the agent, the change and the action family. A command
+   the role may not run is `change.role.forbidden`.
 7. Validate against the schema, the references, the command policy and the secret scan. A
    refusal writes nothing.
 8. Emit the canonical bytes. Write them to a temporary file in the same directory and rename
@@ -144,10 +180,12 @@ Change-Ref: GH-77
 Artifact-Revision: 4
 Session: 018G2E7635NQKQA268RYJJDZ43
 Role: pm
+Harness-Instance: opencode 1.7.0
 Idempotency-Key: ef0c971b-be32-4cf8-8900-3801bca0168c
 ```
 
-A repair carries `Repaired-By` instead of `Role`.
+A repair carries `Repaired-By` instead of `Role`. The harness instance is the configured
+harness, its kind and its observed version.
 
 | The trailer proves | The trailer does not prove |
 |---|---|
@@ -166,20 +204,26 @@ emission. They do not make it impossible.
 The tool runs a command that a contract or a ticket cites only under this policy. The
 preflight, `obligation run` and `obligation mutate` run under it.
 
-1. **Allowlist.** The argument vector must match a prefix on the repository's allowlist.
+1. **Allowlist.** The argument vector must match a prefix on the repository's allowlist. The
+   allowlist is read from the merge base, like the surface map: a change must not widen its
+   own allowlist.
 2. **No shell.** The command is an argument vector. The tool never hands it to a shell, so
    there is no pipe, redirection or substitution.
 3. **Working directory.** `cwd` is resolved and must lie inside the worktree.
 4. **Environment.** A minimal environment without credentials: no tracker token, no git
    credential, no secret from the host.
-5. **Ticket hints.** A command whose origin is the tracker must name a known gate or an
+5. **Egress.** Denied by default, with an allowlist per contract.
+6. **No raw API.** A subcommand that takes an arbitrary endpoint and verb is blocked.
+7. **Payload cap.** The size of what a command sends and returns is capped.
+8. **Ticket hints.** A command whose origin is the tracker must name a known gate or an
    existing test path. It is never a free argument vector.
-6. **Origin.** Every command carries it: `tracker`, `author` or `tool`.
-7. **Shown to the reviewer.** Every command the tool runs, with its origin and its result, is
-   in the reviewer's bundle.
+9. **Origin.** Every command carries it: `tracker`, `author` or `tool`.
+10. **Shown to the reviewer.** Every command the tool runs, with its origin and its result, is
+    in the reviewer's bundle.
 
-A command that fails the policy is refused with `change.command.not-allowed`, and nothing runs.
-An allowlist is declared per repository, in `.jaiship/config.yaml`; everything else is refused:
+A command that fails the policy is refused with `change.command.not-allowed`, nothing runs, and
+the denial is an event that carries the policy decision id (decision 64). An allowlist is
+declared per repository, in `.jaiship/config.yaml`; everything else is refused:
 
 ```yaml
 commandPolicy:
@@ -189,6 +233,16 @@ commandPolicy:
     - [node, bin/export.js]
     - [git, grep]
 ```
+
+## Open items, sign-offs and waivers
+
+- `blockers publish` and every sign-off carry a takeover packet (decision 64): why the item
+  escalated, the current state, the attempts, their results, the remaining options, the risk,
+  the safe action and the links (`../software-delivery-autonomy.md`). An owner gate carries no
+  default: it blocks until the owner signs, and the signature is recorded as an event.
+- A waiver follows the policy object of `../policy-as-code.md`: an exception with a reason, an
+  expiry and a provenance. A result it covers is `WAIVED`, never `PASS`
+  (`16-testing-in-a-change.md`).
 
 ## The error model
 
@@ -217,7 +271,7 @@ transaction and the other commands add:
 |---|---|
 | `change.revision.stale` | the expected revision is not the file's revision |
 | `change.lock.busy` | another write holds the change; retryable |
-| `change.file.diverges` | the file differs from its committed version: a hand edit, which goes through `change repair` |
+| `change.file.diverges` | the file differs from its committed version: a hand edit, which goes through `state repair` |
 | `change.role.forbidden` | the role may not run this command |
 | `change.resolve.ambiguous` | two candidates for the current change; the command never guesses |
 | `change.branch.behind` | the branch is behind its base; the PM syncs first. A write never rewrites history |
@@ -231,11 +285,15 @@ their role; run `lint change`, `preflight` and the gates.
 
 May not: edit or write a stored file; run `git add` or `git commit` for one; read a whole
 artifact when a bundle exists; run a command outside the policy through the tool; write the
-proofs section unless they are the author.
+proofs section unless they are the author. A reviewer outside a lane never edits the contract:
+it reads with `context bundle --for reviewer --ref <ref>` and runs `obligation run`,
+`obligation mutate` and `review finding add` (decision 52). How a plain pull-request comment
+becomes a finding is open (Q61).
 
 The envelope never contains the change folder or an artifact path. `context get --raw` is for
-debugging. Reads are behavior, not a security boundary; a deny on writes is added if the pilot
-shows accidental edits.
+debugging. Reads are behavior, not a security boundary. The write deny comes after the pilot
+shows accidental edits, and it is a per-harness capability: where a harness cannot deny, the
+tool reports the degradation visibly.
 
 ## Examples
 
@@ -243,7 +301,7 @@ One neutral change: `GH-77`, a `--json` output for an export command. Every writ
 `--expect-revision` and `--idempotency-key`; the examples show them on the first only.
 
 ```bash
-# A criterion and its obligation. AC-01 and PROOF-01 are minted by these two writes.
+# A criterion and its obligation. The author proposes AC-01 and PROOF-01; the tool validates them.
 jaiship contract add GH-77 --section criteria --role pm --type example --id AC-01 \
   --statement "Given a finished export, when --json is passed, stdout is one JSON document that parses." \
   --expect-revision 3 --idempotency-key ef0c971b-be32-4cf8-8900-3801bca0168c
@@ -262,11 +320,4 @@ jaiship review finding add GH-77 --role reviewer --round 1 --category coverage \
   --materiality material --path tests/cli/export-json.test.ts --cites PROOF-01 \
   --summary "The test stays green with the JSON branch removed."
 jaiship review rounds allowed GH-77
-```
-
-```bash
-# The two legs, then a mutation the reviewer asks for.
-jaiship obligation run GH-77 --leg base --scope acceptance
-jaiship obligation run GH-77 --leg candidate
-jaiship obligation mutate GH-77 --id PROOF-01 --role reviewer
 ```

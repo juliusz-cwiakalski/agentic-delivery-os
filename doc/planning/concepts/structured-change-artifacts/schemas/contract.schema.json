@@ -102,7 +102,7 @@
     "generatedBy": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "description": "The command and the tool version that wrote the file. The tool writes it."
+      "description": "The command and the tool version that wrote the file. The tool writes it. The command is one the tool ships: contract add@0.1.0, step done@0.1.0, decisions add@0.1.0."
     },
     "repositoryPath": {
       "type": "string",
@@ -190,9 +190,25 @@
       "type": "string",
       "pattern": "^RSK-[0-9]{2}$"
     },
-    "idTest": {
+    "idTestLocal": {
       "type": "string",
-      "pattern": "^TC-[0-9]{2}$|^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$"
+      "pattern": "^TC-[0-9]{2}$",
+      "description": "A change-local test identifier. The tool mints it only for a test whose suite gives it none."
+    },
+    "idTestSuite": {
+      "type": "string",
+      "pattern": "^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$",
+      "description": "A suite's own test identifier (a grouping word, then the number), cited verbatim and never minted."
+    },
+    "idTest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/idTestLocal"
+        },
+        {
+          "$ref": "#/$defs/idTestSuite"
+        }
+      ]
     },
     "idPhase": {
       "type": "string",
@@ -247,6 +263,10 @@
         },
         "origin": {
           "$ref": "#/$defs/origin"
+        },
+        "mirrors": {
+          "$ref": "#/$defs/line",
+          "description": "The CI job the command mirrors, by its name in the CI configuration. Optional on a command; every verify command names it, and the lint checks it (../03-schemas.md)."
         }
       }
     },
@@ -679,7 +699,7 @@
       "properties": {
         "id": {
           "$ref": "#/$defs/idTest",
-          "description": "The identifier of the test in its suite, cited verbatim, when the test has one; otherwise a change-local TC-<nn> that the tool allocates."
+          "description": "The identifier of the test in its suite, cited verbatim, when the test has one; otherwise a change-local TC-<nn> that the tool allocates. A test minted change-local takes its suite's name when it lands (suiteId); a test that already has one is never minted again."
         },
         "path": {
           "$ref": "#/$defs/repositoryPath",
@@ -688,8 +708,26 @@
         "case": {
           "$ref": "#/$defs/line",
           "description": "The name or the selector of the case inside the file."
+        },
+        "suiteId": {
+          "$ref": "#/$defs/idTestSuite",
+          "description": "The name the test took in its suite when it landed. Present only beside a change-local id: the contract records the mapping."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["suiteId"]
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/idTestLocal"
+              }
+            }
+          }
+        }
+      ]
     },
     "proofs": {
       "type": "object",
@@ -951,8 +989,8 @@
       ]
     },
     "newEventKind": {
-      "enum": ["step.done", "review.finding", "gate.run", "round.decision", "cost.record"],
-      "description": "The kinds the event log gains. Four enter the change capsule by a version bump of its envelope; the cost record is stored outside the capsule (../03-schemas.md)."
+      "enum": ["step.done", "review.finding", "gate.run", "round.decision", "change.classified", "contract.written", "cost.record"],
+      "description": "The kinds the event log gains. Six enter the change capsule (envelope change.capsule.v1) by a version bump, beside the capsule's existing capsule.opened, commit.landed and phase.transition; the cost record is one row of the repository's measurement log, outside the capsule (../03-schemas.md)."
     },
     "finding": {
       "type": "object",

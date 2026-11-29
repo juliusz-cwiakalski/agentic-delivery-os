@@ -5,18 +5,19 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 03. Schemas and invariants
 
-Status: **Proposal** (2026-11-28). Governed by part 5 of `14-review-decisions.md` (decisions 11
-to 42) and by sections 15 to 18; where this file and they disagree, they win.
+Status: **Proposal** (2026-11-28). Governed by `14-review-decisions.md` and by sections 15 to
+18; where this file and they disagree, they win.
 
 ## The rules for every stored file
 
 - The header is `schemaVersion`, `changeRef`, `revision` and `generatedBy`, with the versions
   `change.contract.v1`, `change.open-items.v1` and `change.handover.v1`. The tool writes the
-  last two fields. No file has a status field: a write that succeeds is committed.
+  last two fields, and `generatedBy` names a command the tool ships (`contract add@0.1.0`).
+  No file has a status field: a write that succeeds is committed.
 - A typed field holds one statement on one line. Prose lives only in a declared note.
-- Identifiers come from the register in `02-artifact-model.md`; a reference that resolves to
-  nothing fails the lint. Coverage, state, the add-ons of a flag and the proposed flags are
-  derived and stored nowhere.
+- Identifiers come from the register in `02-artifact-model.md`, and the tool allocates every
+  change-local one (`04-cli.md`); a reference that resolves to nothing fails the lint.
+  Coverage, state, the add-ons of a flag and the proposed flags are derived and stored nowhere.
 - `schemas/contract.schema.json` is the machine-readable schema of the contract (JSON Schema,
   draft 2020-12): required fields, closed enumerations, and no property left undeclared. The
   examples beside it are `contract.yaml`, `open-items.yaml` and `handover.yaml`.
@@ -45,7 +46,7 @@ goal graph.
 | `id`, `type` | `AC-<nn>`; `example`, `property`, `table` | |
 | `statement` | one line | an example states its given, when and then, and the expected outcome |
 | `vectors` | list of `input`, `expected` | when `type` is `table`, and only then |
-| `asserts` | list of `INVAR-` refs | optional |
+| `asserts` | list of `INVAR-` refs | optional; each resolves in the repository's invariants register. Where the repository has none, a criterion asserts none |
 | `supersededBy` | an `AC-` ref | written by a revision |
 
 ### Section 3: `facts`
@@ -81,10 +82,10 @@ An obligation links a criterion to its proof. A test reference alone is not a pr
 | `.method` | `test`, `command`, `battery`, `rehearsal`, `rendered` | a native test by its `TC-` reference; a command with its expected output; a listed set of inputs or faults with one recorded result per item (the CI job battery, a mutation battery); a scripted scenario run to a command (a hostile run, a concurrency rehearsal, a consumer check, a check of the integration branch); a rendered artifact compared with an expected form |
 | `.notProven` | one line | what the proof leaves out |
 | `.test` | a `TC-` ref | with `method: test` |
-| `.command` | `argv`, `cwd`, `expect` (`exit`, optional `output`), `origin` (`tracker`, `author`, `tool`) | with every other method; run under the command policy (`04-cli.md`) |
+| `.command` | `argv`, `cwd`, `expect` (`exit`, optional `output`), `origin` (`tracker`, `author`, `tool`), `mirrors` (optional) | with every other method; run under the command policy (`04-cli.md`). `mirrors` is the CI job the command mirrors, and every verify command names it |
 | `.expectedOnBase`, `.requiredForMerge` | `red`, `green`; boolean | what is expected on the base: `green` marks a guard, which needs an added case |
 | `.addedBy` | a flag | optional; set when the obligation is the add-on of a flag |
-| `tests[].id`, `.path`, `.case` | the identifier of the test in its suite, cited verbatim (`TC-<FEATURE>-<nnn>`), or else a change-local `TC-<nn>` the tool allocates; a test file; one line | the file is existing or planned; `case` is the name or the selector of the case |
+| `tests[].id`, `.path`, `.case`, `.suiteId` | the identifier of the test in its suite, cited verbatim (`TC-<FEATURE>-<nnn>`), or else a change-local `TC-<nn>` the tool allocates; a test file; one line; a suite identifier, optional | the file is existing or planned; `case` is the name or the selector of the case. A test that already has an identifier is never minted again. A test minted change-local takes its suite's name when it lands, and `suiteId` records the mapping (decision 47) |
 
 ### Section 6: `work`
 
@@ -97,7 +98,7 @@ An obligation links a criterion to its proof. A test reference alone is not a pr
 | `.verify` | commands, at least one | |
 | `.dependsOn` | `PH-` refs | the graph is acyclic |
 | `.handover.required`, `.handover.nextInputs` | boolean; a list | required when the next phase runs in a fresh session |
-| `.contextFor` | by role: `include`, `exclude` | optional; the tool's mandatory set for a role cannot be excluded (`05-context-bundles.md`) |
+| `.contextFor` | by role: `include`, `exclude` | optional, and outside the first slices (decision 56); the tool's mandatory set for a role cannot be excluded (`05-context-bundles.md`) |
 | `.executor` | `coder`, `doc-syncer`, `acceptance-author` | optional; `coder` when absent, the default. Only a role with a bundle contract (`05-context-bundles.md`) |
 
 ### Section 7: `flags`, and the notes
@@ -105,7 +106,7 @@ An obligation links a criterion to its proof. A test reference alone is not a pr
 | Field | Kind | Rules |
 |---|---|---|
 | `flags.active` | the eight flags (`15-classification-and-rounds.md`, part 2) | proposed by the tool, confirmed by the PM |
-| `flags.removed` | `flag`, `reason` | a proposal the PM removed |
+| `flags.removed` | `flag`, `reason` | a proposal removed at intake: by the PM with a verified fact, or by the owner for four flags (`15-classification-and-rounds.md`, part 2) |
 | `flags.risks` | `id` (`RSK-<nn>`), `statement`, `mitigation` | |
 | `notes` | `name`, `readBy` (roles) or `archived: true`, `text` | at most three; one of `readBy` and `archived`; about 120 words is a guide that warns |
 
@@ -121,19 +122,28 @@ Invariants, which the lint enforces:
 
 ## Typed open items (`change.open-items.v1`)
 
+Each list composes one primitive of `../primitive-catalogue.md`: a blocker is an
+`AttentionState` (`blocked`), a decision to take is a `DecisionItem`, and a question and an
+owner gate are an `Ask`, in its two kinds.
+
 | List | Fields | Written by |
 |---|---|---|
-| `blockers` | `ref`, `text`, `owner`, `due` (a `PH-` ref), `raisedAt` | `pm blocker add`, `pm blocker clear` |
-| `questions` | `ref`, `text`, `default`, `owner`, `oq` (optional), `askedAt`, `answer`, `answeredAt` | `blockers publish`, `blockers answer` |
-| `decisions` | `ref`, `text`, `owner`, `cites` (optional), `due`, `raisedAt` | `pm decision add`, `pm decision close` |
-| `nextActions` | `ref`, `text`, `owner`, `blocking`, `due`, `raisedAt` | `pm next add`, `pm next done` |
+| `blockers` | `ref`, `text`, `owner`, `due` (a `PH-` ref), `raisedAt` | `blockers add`, `blockers clear` |
+| `questions` | `ref`, `text`, `owner`, `oq` (optional), `askedAt`, `expires`, `answer`, `answeredAt`; a question carries `default`, an owner gate carries none | `blockers publish`, `blockers answer` |
+| `decisions` | `ref`, `text`, `owner`, `cites` (optional), `due`, `raisedAt` | `decisions add`, `decisions close` |
 
 Invariants:
 
+- A question carries a default, and the default applies when the question expires. An owner
+  gate carries none: it blocks until the owner signs, and the signature is recorded as an
+  event. A secret, a deletion, or a CI workflow or a test configuration on the watchlist of an
+  obligation is an owner gate (decision 61).
+- There is no list of next actions: what to do next is `workflow next`, and a note to act on
+  is a decision or a question.
 - The tool numbers `ref` inside the file; it is not a catalog identifier. The file holds open
   items only: a closed item leaves it, and the commit that removed it is the record. `cites`
   and `oq` resolve in the contract.
-- State is never written here: the tool folds it from the event log for the PM brief.
+- State is never written here: the tool folds it from the event log for `brief change`.
 
 ## Handovers (`change.handover.v1`)
 
@@ -154,22 +164,35 @@ Invariants:
 
 ## Event kinds
 
-The event log is the capsule's `events.jsonl`. Nothing is added inside a version: a new kind
-is a version bump of the envelope. Four of the five kinds below enter it that way; the cost
-record has its own store. Gating and privacy: `15-classification-and-rounds.md`, part 7.
+The event log is the capsule's `events.jsonl`, in the envelope `change.capsule.v1`. Every event
+carries a `runId`, which joins it to the command run that wrote it. Nothing is added inside a
+version: a new kind is a version bump of the envelope. The fold reads the ten kinds below
+(Q51, default A); the cost record has its own store. Gating and privacy:
+`15-classification-and-rounds.md`, part 7.
 
 | Kind | Store | Appended through | Payload |
 |---|---|---|---|
+| `capsule.opened` | the event log | the tool, as the first event | `contractVersion`, `workItemRef` |
+| `commit.landed` | the event log | the `commit` primitive | `commitSha`, `parentSha`, `messageSource`, `changeRef` |
+| `change.classified` | the event log | `contract classify` | `proposed`, `confirmed`, `removed` (flags), `kind`, `shape`, `tripwire` |
+| `contract.written` | the event log | `contract set`, `contract add`, `contract revise`, `contract classify`, and each operation of `state apply` | `revision`, `sections`, `reason`, `through` (the command) |
+| `phase.transition` | the event log | the tool, when a guard passes; `workflow reopen` | `phaseId` (the state), `operation` (`complete`, `reopen`), `outcome`; `reason` (a `RFIND-` ref) on a reopen |
 | `step.done` | the event log | `step done` | `step`, `phase`, `role`, `session`, `evidence` (references), `handover` |
-| `review.finding` | the event log | `review finding add`, `resolve`, `withdraw`; the lint and the preflight | the finding record, below |
-| `gate.run` | the event log | `obligation run`, `obligation mutate`, `preflight`, `lint change`, the gates | `subject`, `leg` (`base`, `candidate`, `mutant`), `tree`, `command`, `status`, `counts`, `redKind`, `durationMs`, `evidence` (a reference), `waiver` (`reason`, `expiresAt`, `approvedBy`) |
-| `round.decision` | the event log | `review verdict`; `review rounds allowed --allow` | `reader`, `round`, `materialFindings`, `largeChange`, `ceiling`, `allowed`, `escalation`; for a raised ceiling `raisedBy`, `reason` |
-| `cost.record` | the repository's measurement log, once per change at closeout; never the capsule | `closeout` | per role and per phase: `sessions`, `inputTokens`, `outputTokens`, `cacheTokens`, `minutes`; per gate: `rounds`, `findings` by category and materiality. Aggregates only |
+| `review.finding` | the event log | `review finding add`, `resolve`, `accept`, `withdraw`; the lint and the preflight | the finding record, below |
+| `gate.run` | the event log | `obligation run`, `obligation mutate`, `preflight`, `lint change`, the gates | `subject`, `leg` (`base`, `candidate`, `mutant`), `tree`, `command`, `status`, `counts`, `redKind`, `durationMs`, `environment`, `evidence` (a reference), `waiver` (`reason`, `expiresAt`, `approvedBy`) |
+| `round.decision` | the event log | `review verdict`; `review rounds allowed --allow` | `reader`, `round`, `materialFindings`, `largeChange`, `ceiling`, `allowed`, `escalation`, `verdict` (`pass`, `fail`, from `review verdict`); for a raised ceiling `allowedBy`, `reason` |
+| `cost.record` | the repository's `measurement-baseline.yaml`, one row per change; never the capsule | `closeout` | the four figures (tokens per phase, tokens per gate, catches per gate, rounds per gate) as `MET-` rows with `INS-` slices; per role and per phase: `sessions`, `inputTokens`, `outputTokens`, `cacheTokens`, `minutes`; per seat: the harness instance and the model class; per gate: `rounds`, `findings` by category and materiality. Aggregates only |
 
-- An append that carries state (`step.done`, `review.finding`, `round.decision`) is gating: if
-  it fails, the command fails and nothing is written. Any other append is recorded as refused.
-- Token figures never enter the capsule. The cost of each boundary is host-local telemetry,
-  read live by `change cost`. One aggregate per change reaches the measurement log at closeout.
+- `environment` is a fingerprint of the image and the toolchain: a run recorded for another
+  environment is `STALE`. The role that raised a ceiling is `allowedBy`; `raisedBy` is the
+  raiser of a finding and of nothing else.
+- An append that carries state (`step.done`, `review.finding`, `round.decision`,
+  `phase.transition`, `contract.written`, `change.classified`) is gating: if it fails, the
+  command fails and nothing is written. Any other append is recorded as refused.
+- Token figures never enter the capsule. Live cost is a join of the harness telemetry by
+  `runId` to the phase and the gate (`../harness-telemetry.md`), read by `spend change`; a
+  telemetry field is added only where the join cannot answer. One row per change reaches the
+  measurement log at closeout.
 - `status` and `redKind` follow `16-testing-in-a-change.md`, section 3: only a failed assertion
   is a red. A missing symbol, an unresolved import and a harness error are recorded as their kind.
 - A payload carries identifiers, references, counts, verdicts and one-line summaries: no
@@ -179,7 +202,7 @@ The finding record:
 
 | Field | Kind | Rules |
 |---|---|---|
-| `id` | `RFIND-<nn>` | the tool allocates it in the event log; a reader never does |
+| `id` | `RFIND-<nn>` | the tool alone allocates it, in the event log |
 | `category` | `design`, `contract`, `security`, `data`, `code`, `coverage`, `fact`, `environment`, `format`, `process` | |
 | `materiality` | `material`, `useful`, `cosmetic` | the judgment of the role that raised it; a material finding earns a round and a finding without a materiality never does |
 | `nonMaterialReason` | one line | required when the category is `design`, `contract`, `security` or `data` and the materiality is not `material`: what would have to be true for it to be material |
@@ -188,13 +211,13 @@ The finding record:
 | `raisedBy` | `pre-code-reader`, `reviewer`, `coder`, `lint`, `preflight` | the coder reads first in the light shape |
 | `summary` | one line | |
 | `cites`, `ticket` | contract identifiers; a locator in the ticket | optional |
-| `status` | `raised`, `resolved`, `closed`, `withdrawn`, `accepted` | a later event with the same `id` |
-| `addressed` | `by` (a role, required), `step` (a step identifier), `note` (one line) | present when the status is `resolved` or `closed`: the fixer's claim of what addresses the finding |
-| `acceptance` | `by` (`pm` or `ceo`, required), `reason` (one line, required), `expires` (a date) | present when the status is `accepted` |
+| `status` | `raised`, `resolved`, `closed`, `withdrawn`, `accepted` | a later event with the same `id`; the life cycle is in `15-classification-and-rounds.md`, part 6 |
+| `addressed` | `by` (a role, required), `step` (a step identifier), `note` (one line) | present when the status is `resolved` or `closed`: the fixer's claim of what addresses the finding. `review finding resolve --step` names the step; without one, a note says it |
+| `acceptance` | `by` (`pm` or `ceo`, required), `reason` (one line, required), `expires` (a date) | present when the status is `accepted`; a material finding is accepted only by the CEO |
 | `checkableBy` | `lint`, `reader` | who can confirm the fix: the lint for a mechanical finding, a reader for any other |
 
-A finding the lint or the preflight mints is mechanical: it has no materiality and no round, so
-it never earns one, and the tool resolves it after the fix.
+A finding the lint or the preflight mints is mechanical: it has no materiality and no round,
+so it never earns one. It blocks until closed, and a recorded run after the fix closes it.
 
 ## Persisted content
 
@@ -218,7 +241,7 @@ it never earns one, and the tool resolves it after the fix.
 | Comments | None |
 
 The tool parses a stored file and emits it again. Equal bytes: the file is as the tool wrote
-it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repair`.
+it. Different bytes: a hand edit (`change.canonical.diverges`), for `state repair`.
 
 ## Lint steps and error codes
 
@@ -226,15 +249,17 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repa
 
 1. Parse and schema: YAML 1.2 core, duplicate keys, the byte cap, the pinned parser, then
    `contract.schema.json` and the tables above for the two other files.
-2. Identifiers: registered prefixes, each minted once, every reference resolved.
+2. Identifiers: a registered prefix and the grammar of the catalog, two digits in every
+   change-local space, each minted once and never reused, every reference resolved
+   (`15-classification-and-rounds.md`, section 10).
 3. The proof join: every criterion has an obligation; every obligation names its observable and
    its predicate and resolves to a test or an allowed command; every phase title is a verb
    phrase with an object; at most three notes, each with a reader or archived.
 4. Paths: every declared path exists or is declared `add`; none is outside the scope or
    protected. The map and the protected list are read from the merge base.
 5. Commands: every cited command is on the allowlist, has a working directory inside the
-   worktree and carries its origin. A command from the tracker names a known gate or an
-   existing test path.
+   worktree and carries its origin. A verify command names the CI job it mirrors. A command
+   from the tracker names a known gate or an existing test path.
 6. Secrets: every persisted string.
 7. Shape: the flags and the tripwire are recomputed from the contract's paths. A new flag or a
    crossed tripwire is an escalation the tool records and the PM confirms. It is not an error.
@@ -246,7 +271,7 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repa
 |---|---|
 | `change.schema.invalid` | a file does not parse, misses a required field, or carries an undeclared field |
 | `change.ref.unresolved` | a reference resolves to nothing |
-| `change.id.duplicate` | an identifier is minted twice |
+| `change.id.duplicate` | an identifier is minted twice, or a number is reused |
 | `change.coverage.missing` | a criterion has no obligation; a phase or a step has no path or no verify command |
 | `change.obligation.unpinned` | a criterion's obligation names no observable or no predicate |
 | `change.phase.title.invalid` | a phase title is not a verb phrase with an object |
@@ -256,7 +281,7 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repa
 | `change.map.narrowed` | the diff narrows a pattern of the surface map |
 | `change.command.not-allowed` | a cited command is not on the allowlist, or comes from the tracker and names no known gate or existing test path |
 | `change.secret.detected` | a persisted string holds a secret; the error names the field |
-| `change.provenance.missing` | a commit touched a stored file without the tool trailer, or `generatedBy` is absent |
+| `change.provenance.missing` | a commit touched a stored file without the tool trailer, or `generatedBy` is absent or names no command |
 | `change.canonical.diverges` | a stored file does not re-emit byte for byte: it was edited by hand |
 | `change.budget.exceeded` | a file is over its byte cap, or a handover entry is over 1 KB |
 

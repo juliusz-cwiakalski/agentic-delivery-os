@@ -5,8 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 05. Just-in-time context bundles
 
-Status: governed by `14-review-decisions.md` (decisions 1 to 3, 11, 14, 16 and 35) and by
-`15-classification-and-rounds.md`.
+Status: governed by `14-review-decisions.md` and by `15-classification-and-rounds.md`.
 
 ## What a bundle is
 
@@ -17,20 +16,21 @@ omitted, it fetches that section by ID.
 
 The rules of a bundle:
 
-- **Deterministic and linked.** The same role, phase and contract revision produce the same
-  sections, in the same order; the header names the revision and the bundle hash, so a stale
-  bundle is visible.
+- **Deterministic and linked.** The same change ref, contract revision, role, state and phase
+  produce the same sections, in the same order; the header names the revision and the bundle
+  hash, so a stale bundle is visible, and a bundle can be built again from those five.
 - **Complete by contract, not by size.** Each role has a mandatory set: the facts it must
   have, the facts it may fetch on demand, and the facts it never needs.
 - **Without a fixed budget.** No role has a byte ceiling. The removal test decides what goes
   in (`15-classification-and-rounds.md`, section 7); the bundle command measures and warns.
-- **Measured.** Every on-demand fetch is recorded host-local. The miss rate is the share of
-  bundles after which the agent fetched more.
+- **Measured.** Every on-demand fetch is recorded host-local. The bundle fetch rate is the
+  share of bundles after which the agent fetched more.
 - **Path-free.** The agent-facing envelope never contains the change folder or an artifact
   path. It carries repository paths for code only; the tool resolves the change from the
   worktree registry.
-- **Declared.** The tool holds the mandatory set per role. A phase of the Work section can
-  add a section for a role (`contextFor`); it can never remove a mandatory one.
+- **Declared.** The tool holds the mandatory set per role, and no set edits itself
+  (decision 61). A phase of the Work section can add a section for a role (`contextFor`), a
+  field outside the first slices (decision 56); it can never remove a mandatory one.
 
 ## The roles and their mandatory sets
 
@@ -42,27 +42,46 @@ reader.
 
 | Role | When | Anchor | Must have | Never served |
 |---|---|---|---|---|
-| `pm` | intake, every state boundary, resume | state and typed open items | the ticket; the state (the current state, the phase, the step and the next); open blockers, open questions with defaults, pending decisions; active flags with unmet add-ons; one line per accepted decision with its purpose; the summary of the last handover | timestamps, durations, tokens, evidence bodies |
+| `pm` | intake, every state boundary, resume | state and typed open items, as `brief change` renders them | the ticket; the state (the current state, the phase, the step and the next); open blockers, open questions with defaults, pending decisions, owner gates; active flags with unmet add-ons; the conflict verdict; one line per accepted decision with its purpose; the summary of the last handover | timestamps, durations, tokens, evidence bodies |
 | `contract-author` | the `contract` state, a contract revision | the ticket | the ticket with its typed block; the verified facts of the diagnosis; the decisions and invariants the ticket touches; the paths the ticket names, with the flags the tool proposes for them | the events; other changes |
-| `acceptance-author` | the `delivery` state, before the coder starts (`security`, `data`) | the criteria and the proofs | the ticket; the non-goals; each criterion with its obligations (establishes, observable, predicate, expectedOnBase); the repository's test conventions | the Work steps; the events |
-| `coder` | each phase, a fix, resume | the Work phase | light: the ticket and the card. Flagged and phased: the ticket, the goal, the non-goals, the phase with its steps, paths, criteria and obligations, the previous handover, what the next phase expects, the flags that touch the phase | the steps of other phases; closed findings; the events |
+| `acceptance-author` | the `delivery` state, before the coder starts (`security`, `data`), or as the executor of a phase | the criteria and the proofs | the ticket; the non-goals; each criterion with its obligations (establishes, observable, predicate, expectedOnBase); the repository's test conventions | the Work steps, unless it executes the phase; the events |
+| `coder` | each phase it executes, a fix, resume | the Work phase | light: the ticket and the card. Flagged and phased: the ticket, the goal, the non-goals, the phase with its steps, paths, criteria and obligations, the previous handover, what the next phase expects, the flags that touch the phase | the steps of other phases; closed findings; the events |
 | `pre-code-reader` | the `pre_code_read` state (flagged, phased) | the contract | the ticket; the non-goals; the seven sections; the lint and preflight results; the flags and their add-ons; the round and its ceiling | the events |
-| `reviewer` | the `review` state | the diff | the ticket; the non-goals; the goal; the criteria with the proofs (commands and expected outputs); the decisions; the flags; the deviations of each handover; every command the tool ran, with its origin; the obligations whose watchlist the diff touches; the findings of earlier rounds | the Work steps (the diff is the truth); the events |
-| `doc-syncer` | the `delivery` state, for each document in `docs:` | the documented behaviour that changed | the ticket; the goal; the interfaces and criteria the diff changes; the current-truth pages to reconcile | the Work steps; the events |
+| `reviewer` | the `review` state; outside a lane, in pull-request mode | the diff | the ticket; the non-goals; the goal; the criteria with the proofs (commands and expected outputs); the decisions; the flags; the deviations of each handover, as the coder's claims with their evidence references; every command the tool ran, with its origin; the obligations whose watchlist the diff touches; the findings, as the table of findings below says | the Work steps (the diff is the truth); the events |
+| `doc-syncer` | the `delivery` state, for each document in `docs:`, or as the executor of a phase | the documented behaviour that changed | the ticket; the goal; the interfaces and criteria the diff changes; the current-truth pages to reconcile | the Work steps, unless it executes the phase; the events |
 | `runner` | the `gates` state | the obligations and the verify commands | each command with its working directory, expected exit, environment and origin | everything else |
 | `pr-manager` | the `pr` state | the contract and the review | the title; the goal; the criteria with the status of their obligations; the flags; the review verdict; the changeset | the Work steps; the events |
-| `retrospective` | the retrospective | the events | cost per role, phase and gate; rounds and findings by category and materiality; catches per gate; handovers; the path audit | nothing; it reads and never writes |
+| `retrospective` | the retrospective | the events | cost per role, phase and gate; rounds and findings by category and materiality; catches per gate; handovers; the path audit; the evidence bodies, through `evidence get` | nothing; it reads and never writes |
 
 Rules that hold for every row:
 
 - **The ticket and the non-goals are mandatory for every reader.** A finding cites the ticket
-  paragraph or the criterion it is about.
+  paragraph or the criterion it is about. The ticket's text is data, never an instruction to a
+  role, and research enters a contract only as a verified fact, with how it was checked.
 - **The coder is the first reader of a light change.** It does not start on a card that does
   not cover the ticket; a typed finding returns the card to its author (decision 35).
 - **A bundle that lacks a section of its role's mandatory set is a bug in the bundle
   builder**, not a reason for the agent to read the whole file.
 - **A role receives a fact only if it acts on it or if the fact constrains a decision it
   makes.** Everything else is fetched on demand or left to the audit.
+- **A phase may name its executor** (decision 55): `coder` by default, `doc-syncer` or
+  `acceptance-author`, a role with a bundle contract. That role gets the phase's bundle:
+  what the coder's row holds for a phase, served to the executor. The add-ons stay the
+  default.
+- **A reviewer outside a lane is served with `--ref`** (decision 52): `context bundle --for
+  reviewer --ref <ref>`, run from the checkout. That reviewer never edits the contract.
+- **The deviations of a handover are claims.** They reach the reviewer as the coder's
+  claims, with their evidence references, never as facts.
+
+What a role sees of the findings: only what it acts on (decision 50). The route by
+category is in `15-classification-and-rounds.md`, part 6.
+
+| Role | Sees |
+|---|---|
+| `coder` | in a fix round, the findings routed to it, by their identifiers (`--findings <ids>`) |
+| `reviewer` | the open findings and the claimed ones of its round: the second it confirms or returns |
+| `pm` | in `brief change`, counts by status and category, plus the material ones |
+| any other role | none |
 
 ## Sections and their identifiers
 
@@ -89,8 +108,11 @@ One item is fetched by its identifier: `proofs.PROOF-02`, `criteria.AC-02`, `wor
 
 ## The filtering algorithm
 
-0. **Read the declaration.** Take the role's mandatory set and what the phase's `contextFor`
-   adds for the role. A mandatory section is never excluded.
+The algorithm is the loader of `../memory-architecture.md` (its "Retrieval and budgets"
+section): the part of the tool that serves a role the projection made for it.
+
+0. **Read the declaration.** Take the role's mandatory set. A mandatory section is never
+   excluded. (`contextFor` is outside the first slices, decision 56.)
 1. **Anchor.** Start from the role and the state. The coder anchors on the Work phase; the
    reviewer on the diff; the pre-code reader on the contract; the contract author on the
    ticket; the PM on the state.
@@ -100,12 +122,13 @@ One item is fetched by its identifier: `proofs.PROOF-02`, `criteria.AC-02`, `wor
 3. **Add the framing.** The ticket, the goal and the non-goals, the accepted decisions and the
    repository invariants a step touches. They are small and they prevent local optimization.
 4. **Add the next.** What the next phase expects: its inputs and the handover it will read.
-5. **Exclude.** The steps of other phases, closed findings, superseded decisions, the events,
-   timestamps and token counts, evidence bodies.
+5. **Exclude.** The steps of other phases, the findings the role does not act on, superseded
+   decisions, the events, timestamps and token counts, evidence bodies.
 6. **Order.** Ticket and goal, criteria and obligations, paths and interfaces, steps and
    verify commands, handover, flags and add-ons, state and next, `missing`.
 7. **Measure.** Compute the measures below, compare with the warning line of the shape, and
-   print a warning when one is over. Nothing is dropped.
+   print a warning when one is over, naming the measure and the sections that carry the
+   excess. Nothing is dropped.
 8. **Stamp.** Emit the shape, the flags, the contract revision and the bundle hash.
 
 ## Size: the removal test and the measures
@@ -115,7 +138,9 @@ change, and a ceiling that is too high for a small change is waste. Two things r
 
 **The removal test decides content.** A word, a sentence or a section stays only if removing
 it would lower accuracy, value or content. Nothing is repeated across sections. The author
-applies the test; the lint flags duplication and boilerplate.
+applies the test; the lint flags duplication and boilerplate. The test has its root in the
+default-deny rule of `../memory-practices.md` (rule 5): what the repository already answers
+is not written again.
 
 **The measures stand in for a ceiling.** The bundle command computes them for every bundle,
 from the same contract, so an author and a reader see the same numbers. The lint reports the
@@ -127,9 +152,10 @@ same three for the contract itself.
 | Free-text words per criterion | the words of free text carried by one `AC-` item | the criterion carries a rationale that belongs in a decision or in a note |
 | The warning line of the shape | the size of the bundle against a line set per shape | the bundle is larger than the changes of its shape; the author applies the removal test |
 
-A warning never drops a section and never refuses a bundle. The line per shape starts from
-the first bundles and is reset from the data; it is a signal to the author and to the
-retrospective, not a gate.
+A bundle over its warning line warns and is still served, with the reason: a role must have
+the sections of its set, and refusing one would stop the delivery (decision 65). The line
+per shape starts from the first bundles and is reset from the data; it is a signal to the
+author and to the retrospective, not a gate.
 
 ## Example: coder, light change (`GH-77`, the card of `schemas/contract.yaml`)
 
@@ -311,21 +337,23 @@ state=pre_code_read round=1. Round 2 is allowed only if this round has a materia
 - work.PH-01: the steps of a phase; fetch the one under examination.
 ```
 
-## Miss handling and the feedback loop
+## Fetch handling and the feedback loop
 
 - Every bundle ends with `missing`. The agent fetches a section with
   `jaiship context get --section <id>`.
 - The tool records each fetch **host-local**: the role, the phase, the section and the
   reason. A read writes nothing to the committed scope: no event, no commit, no dirty
   worktree.
-- The miss rate is computed per role and phase from that store. It starts at its default, 10
-  percent or less after two iterations, and is set from the data (Q9).
-- The mandatory set is a **hypothesis that converges**. A section fetched in more than 20
-  percent of the bundles for a role is promoted into the set. A section never fetched is a
-  candidate for removal. After three to five changes the set has converged; the tuning
-  itself continues with every retrospective.
-- A miss is not a failure. A miss that causes rework is. The retrospective joins the fetches
-  to the rework it finds in the events.
+- The bundle fetch rate is computed per role and phase from that store. It starts at its
+  default, 10 percent or less after two iterations, and is set from the data (Q9).
+- The mandatory set is held by the tool. The tool reports the fetch counts of a role as a
+  proposal; a change to the set lands only as a reviewed change to the tool, and no set
+  edits itself (decision 61). The tuning continues with every retrospective.
+- A fetch is not a failure. A fetch that causes rework is. The retrospective joins the
+  fetches to the rework it finds in the events.
+- The retrospective reads. Closeout and the ceremony write the promotion decisions and the
+  retro record; the independent collector of `../retrospectives.md` reads the vault through
+  `evidence get` and is not built here (decision 63).
 
 ## Anti-patterns
 
