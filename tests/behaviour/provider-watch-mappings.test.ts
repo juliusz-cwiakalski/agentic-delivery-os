@@ -54,9 +54,9 @@ describe("TC-PROFILE-016 coding-plan weekly and rolling windows", () => {
   });
 });
 
-describe("TC-PROFILE-017 DeepSeek balance against a configured floor", () => {
+describe("TC-PROFILE-017 DeepSeek live balance against a configured floor", () => {
   test("above and at the floor are clear", () => {
-    for (const file of ["deepseek/above.json", "deepseek/at.json"]) {
+    for (const file of ["deepseek/live-clear.json", "deepseek/live-at-floor.json"]) {
       const result = normalizeDeepseekBalance({
         status: 200,
         bodyText: readFixture(file),
@@ -69,7 +69,7 @@ describe("TC-PROFILE-017 DeepSeek balance against a configured floor", () => {
   test("below the floor is the exhaustion class with an honest recovery condition", () => {
     const result = normalizeDeepseekBalance({
       status: 200,
-      bodyText: readFixture("deepseek/below.json"),
+      bodyText: readFixture("deepseek/live-below-floor.json"),
       floor: 5,
     });
     expect(result.status).toBe("failed");
@@ -206,7 +206,7 @@ describe("TC-PROFILE-019 malformed vendor classes are never clear", () => {
       });
       normalizeDeepseekBalance({
         status: 200,
-        bodyText: readFixture("deepseek/above.json"),
+        bodyText: readFixture("deepseek/live-clear.json"),
         floor: 5,
       });
       expect(reached).toBe(false);

@@ -408,6 +408,7 @@ export const createProviderWatchStatus = (
         ...(target.thresholdPercent === undefined
           ? {}
           : { thresholdPercent: target.thresholdPercent }),
+        ...(target.currency === undefined ? {} : { currency: target.currency }),
       });
       providers.push({
         name,

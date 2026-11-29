@@ -396,6 +396,7 @@
     "src/legacy/provider-migrate-table.ts",
     "src/provider-quota/coding-plan.ts",
     "src/provider-quota/deepseek.ts",
+    "src/provider-quota/evidence.ts",
     "src/provider-quota/index.ts",
     "src/provider-quota/openai.ts",
     "src/registry/index.ts",

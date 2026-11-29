@@ -256,3 +256,26 @@ notes:
       the host, and its absence is recorded honestly rather than simulated."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 1 complete (additive contract surface, watch-target
+      `currency`, and the lockstep changeset): commit d220757f. Files: the new
+      changeset `.changeset/gh-419-provider-watch-live-response-shapes-minor.md`
+      (five fixed-group packages at minor), the additive optional members in
+      `packages/core/src/contracts/provider-profile.ts`
+      (`ProviderWatchTarget.currency`, the port input `currency`, the failed
+      `observedFields`, and the view `limits`/`observedFields`), the catalog
+      `currency` key, the `parseWatchTarget` exact-key allowlist and 3-letter
+      uppercase grammar, and the new
+      `tests/behaviour/provider-watch-currency-config.test.ts` grammar/absence
+      arms. `packages/core/src/contracts/index.ts` needed no edit (no new export
+      name). Tests: `bun test
+      tests/behaviour/provider-watch-currency-config.test.ts` 6 pass / 0 fail;
+      `bun test tests/behaviour/provider-profile-config.test.ts
+      tests/structure/config-contract.test.ts
+      tests/structure/provider-profile-contract.test.ts` 37 pass / 0 fail;
+      `bun test tests/checks/privacy-release.test.ts
+      tests/structure/changeset-additivity.test.ts` 19 pass / 0 fail (the
+      changeset is present and additive); `pnpm typecheck` exit 0. Evidences
+      AC-F4-1, AC-F4-2 (configuration half) and the contract basis of
+      AC-F1-2..AC-F1-5, AC-F5-1..AC-F5-4, AC-F6-1/2, AC-F7-1/2 and AC-F8-3."
+    type: info
+    date: "2026-11-29"
