@@ -8,7 +8,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
-  delivery: { started: null, completed: 2026-11-29T22:24:48.441Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -405,4 +405,39 @@ notes:
       a twelfth type) each break a named case while the unmutated run stays
       green."
     type: info
+    date: "2026-11-29"
+  - text: "Delivery lifecycle phase completed at commit
+      a46201b7357969728c53299eb7281c9063b664f (phase state plus the rewrapped
+      pm-notes), after plan phase 1 (8f7abe977) and plan phase 2 (de3f326a6).
+      All plan Verify lines are green. Deviations recorded by @coder, all
+      accepted: (1) decideLandingSubject takes {changeRef, sourceRef, title}
+      because the byte-exact fallback needs sourceRef (the plan's signature
+      omitted it); (2) TC-REFUSE-001 does not force a refusal for a
+      one-character description, because the spec's description-unfittable means
+      'no non-empty word-bounded description fits' and a one-character
+      description is non-empty; (3) a 101-code-unit header with no whitespace
+      refuses description-unfittable rather than normalizing, which AC-F1-2
+      permits; (4) the corpus has 36 cases, above the >= 25 floor."
+    type: info
+    date: "2026-11-29"
+  - text: "Blocker published by @coder: q-921cceb1-23e2-47ad-b0ef-35b1893dd6f4
+      (decision-needed). The phase-2 dependency addition makes ts-license-audit
+      fail closed with four missing-registry findings for @commitlint/lint and
+      @commitlint/load, and doc/legal/dependency-licenses.yaml is outside every
+      declared plan scope. This is a real delivery gap: the aggregate pnpm check
+      (lifecycle phase 9) would be red. The coder did not edit the registry, to
+      avoid scope drift. Remediation: reopen delivery, amend the plan with a
+      scoped remediation phase whose exact scope is
+      doc/legal/dependency-licenses.yaml, register the two MIT packages (and any
+      new transitive closure the audit names) at 21.2.4, re-run the license
+      audit, commit, and re-complete delivery."
+    type: blocker
+    date: "2026-11-29"
+  - text: "retro: the plan's dependency phase added two devDependencies but omitted
+      the license registry and the license audit from its scope and Verify line.
+      The DoR and plan validation did not catch it because the license audit is
+      a gate input, not a plan cell. Lesson: any phase that adds a dependency
+      must name the license registry and run the license audit in the same
+      scope."
+    type: retro
     date: "2026-11-29"

@@ -2,6 +2,19 @@
 # GH-445: Normalize the merge landing subject to the repository commitlint
 # contract (A1: the first lane, and nothing merges before it).
 #
+# Revision v1.3 (2026-11-29): license-registry remediation after phases 1 and
+# 2 landed. The two new commitlint dev dependencies
+# (`@commitlint/lint@21.2.4` and `@commitlint/load@21.2.4`) were added to
+# `package.json` without their registry rows, so
+# `bun run scripts/checks/license-audit.ts` fails with four findings. The
+# registry `doc/legal/dependency-licenses.yaml` was outside every declared
+# phase scope, and the blocker
+# `q-921cceb1-23e2-47ad-b0ef-35b1893dd6f4` was answered
+# `extend-scope-to-license-registry`. Phase 5 adds the two direct MIT rows
+# only; the audit's dev-only traversal exempts the `@commitlint/*` transitive
+# closure, so no transitive rows are needed. Phases 1-4, the tier, the ten
+# escalation triggers, and the phase ids/order are unchanged.
+#
 # Revision v1.2 (2026-11-29): DoR iteration-2 remediation, against spec v1.4
 # and test plan v1.4. (1) B1 (critical): F-1 step 4 is rewritten to the five
 # conditions measured on the ASSERTED line — no `\r`/`\n`, trim-clean, its own
@@ -939,3 +952,53 @@ phases:
     doneArtifacts:
       mergeRequestUrl: "the GH-445 pull request against main-tools, open for owner review and carrying the release note with the declared fallback residual"
       pipelineId: "the CI pipeline of the GH-445 pull request (the aggregate pnpm check green with every suite executed)"
+
+  - id: 5
+    title: "Remediation: register the two new commitlint dev dependencies"
+    kind: delivery
+    summary: "register the two commitlint dev dependencies"
+    # AC: none. The license audit is a gate input, not an acceptance criterion;
+    # no spec AC, DM, NFR, or DoD item is changed.
+    # TC: none. The license audit is the evidence; no test case is owned or
+    # amended.
+    #
+    # Why this phase exists: phases 1 and 2 added `@commitlint/lint@21.2.4` and
+    # `@commitlint/load@21.2.4` to the root `devDependencies`, but the matching
+    # registry rows were outside every declared phase scope, so
+    # `bun run scripts/checks/license-audit.ts` now fails with four findings
+    # (two packages, each with no registry row). The blocker
+    # `q-921cceb1-23e2-47ad-b0ef-35b1893dd6f4` was answered
+    # `extend-scope-to-license-registry`. The audit's `traverseTooling` exempts
+    # the dev-only `@commitlint/*` transitive graph, so only the two direct rows
+    # are needed; no transitive row is added.
+    #
+    # The exact edit, in `doc/legal/dependency-licenses.yaml`, alphabetically
+    # after the `@commitlint/config-conventional` row (between it and the
+    # `@types/bun` row):
+    #   - package: "@commitlint/lint"
+    #     version: "21.2.4"
+    #     license: "MIT"
+    #     uses: [{owner: package.json, field: devDependencies, version: "21.2.4"}]
+    #     verdict: approved
+    #   - package: "@commitlint/load"
+    #     version: "21.2.4"
+    #     license: "MIT"
+    #     uses: [{owner: package.json, field: devDependencies, version: "21.2.4"}]
+    #     verdict: approved
+    # No other row, field, schema version, or policy list changes.
+    #
+    # Verify: bun run scripts/checks/license-audit.ts (must print its OK line and exit 0)
+    # Verify: bun test tests/checks/license-audit.test.ts tests/checks/license-audit-exit.test.ts
+    # Verify: jaiship plan validate GH-445
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - the license audit prints its OK line and exits 0;
+    #   - both license-audit suites pass;
+    #   - only `doc/legal/dependency-licenses.yaml` changed in this phase;
+    #   - no transitive row, no schema or policy change, and no `package.json`
+    #     or lockfile edit;
+    #   - the plan remains valid and the reopened lifecycle delivery phase can
+    #     be re-completed.
+    scope:
+      files:
+        - doc/legal/dependency-licenses.yaml
