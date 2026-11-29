@@ -1436,3 +1436,35 @@ notes:
       pr_creation. No scope change; the multi-repository amendment stays settled."
     type: info
     date: "2026-11-29"
+  - text: "Review iteration 3 remediation (R59-R61), plan phases 1, 4, 5, 6
+      and 8 declarations, code commit 51efb94b0. F-1: the board behind join
+      receives each listed project's own store; `board --project beta` and
+      `board --all` are pinned through the real `createBoardCommandRuntime`
+      over two checkouts, with one family read per project store and none on
+      the invoking store for another project's lane. F-2: the three closures
+      live behind `createBehindClosures`; the counted arms run that factory,
+      the `dispatch status` arm fails when the production worktree guard is
+      removed, and three records for one lane cost two local git
+      invocations. F-3: handler arms pin the check-run truncation guard, the
+      10 s poll interval (10000, 10000, 5000 over a 25 s bound) and the
+      `up-to-date` append failure. F-4: the four multi-repository arms plant
+      absent, unreadable, unparseable and member-less plans, and the
+      production plan detection is exercised for two members and one. F-5
+      and F-8: both `up-to-date` paths fail closed, and conflicted `paths`
+      are sorted and bounded to MERGE_MAX_CONFLICT_PATHS. F-12: an
+      unreadable HEAD yields the declared absent `headBefore` record form
+      (spec v1.8), never an empty string. Minors: TDR-0080 cites spec v1.8,
+      plan v1.6 and test plan v1.6; the four `lane.ci-wait` fallbacks derive
+      from `LANE_DEFAULTS.ciWaitMs`; the stale 512-byte test title reads
+      1024. Evidence: the touched suites (board, behind posture, head mode,
+      multi-repository, sync, lane-sync record) 77 pass; the wider affected
+      set 899 pass, 1 skip; pnpm typecheck exit 0; check:no-shell clean;
+      check:boundaries clean; biome check on every changed file clean; git
+      diff --check clean. Full `bun test`: 13,362 pass, 4 skip, 1 fail -
+      TC-DAEMON-121 (foreground stop latency) exceeded 250 ms under the full
+      run and passes alone at 232-235 ms over five samples, a host-load
+      timing cell unrelated to this change. The four F-6 files in no
+      phase's scope at the review head remain a report-only item; the plan
+      v1.6 declarations are the PM's, not edited here."
+    type: info
+    date: "2026-11-29"
