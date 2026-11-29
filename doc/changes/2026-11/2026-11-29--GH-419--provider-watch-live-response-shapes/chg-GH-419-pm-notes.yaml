@@ -11,7 +11,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:35:48.465Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
   dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-29T23:13:06.138Z }
   system_spec_update: { started: null, completed: 2026-11-29T22:14:35.686Z }
   review_fix: { started: null, completed: 2026-11-29T22:25:19.659Z }
   quality_gates: { started: null, completed: null }
@@ -333,6 +333,31 @@ notes:
       because the privacy literal rule covers pm-notes as well as code."
     type: retro
     date: "2026-11-29"
+  - text: "Plan phase 6 complete (documentation reconciliation and release
+      handover), delivered by lifecycle phase 7 rather than the coder: commit
+      a0190ff17 reconciled the five documentation pages and added the
+      doc-conformance rows; 385831f9c aligned spec v1.4, plan v1.2 and test plan
+      v1.3; 57a9c82f re-pinned the two gate suites. Evidence: doc-conformance 63
+      pass, doc-distribution clean, doc-syncer reported no residual gaps, and
+      the aggregate battery is green at quality-gates iteration 2. No coder
+      commit exists for this phase; its declared scope exists so the phase-7
+      completion commit stages the pages."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates iteration 2: `TMPDIR=$PWD/tmp/tmpdir pnpm check` PASS —
+      13542 pass, 4 skip, 0 fail across 1606 files, with every aggregate step
+      green (lint, format, typecheck, tests, boundaries, memory, forbidden
+      literals, namespace tree, prompt-conformance, help-guide coverage, exports
+      parity). Redistributable-doc drift guard PASS (96 in-scope docs).
+      Commit-range gate PASS at origin/main-tools: 21 commits in range, 0
+      offending, no remediation mode. Remediation that made iteration 2 green:
+      the absolute worktree path removed from this pm-notes (artifact-only
+      privacy fix); the provider-policy-adoption stubs updated to the live
+      DeepSeek and coding-plan shapes; and the legacy-parity TC-ZAI-038
+      mixed-reset cell re-pinned from parked to failed under AC-F8-3 (commit
+      57a9c82f)."
+    type: info
+    date: "2026-11-30"
   - text: "Verification boundary carried into test planning: the existing suite is
       hermetic (zero live network, zero live credential reads), so every new
       behaviour is proven over committed fixtures. Acceptance criterion 5 (a
