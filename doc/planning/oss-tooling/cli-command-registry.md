@@ -394,3 +394,46 @@ The `ados status` row records the lanes-or-queue section as a declared
 digest is not wired to it, and its expected-story literal remains the digest's
 own reconciliation item. The registry rows change no digest behaviour. See
 [feature-scheduling-engine.md](../../spec/features/feature-scheduling-engine.md).
+
+---
+
+## Planned families: structured change artifacts (epic #440)
+
+Planned, not shipped: none of the commands below exists, and no row above
+changes. The [structured change artifacts](../concepts/structured-change-artifacts/04-cli.md)
+design pack names them (decisions 59 and 60 of its `14-review-decisions.md`,
+open in Q69 and Q70 of its `09-open-points.md`). The names are provisional in
+this planning document, as the M1 additions are, and the ticket that ships a
+family records its name through the lock's superseding-note path.
+
+| Family | Planned commands | Surface |
+|---|---|---|
+| `contract` | `set <ref> [--from-file <file>]`, `add`, `revise`, `classify`, `show <ref> [--since-revision <n>]`, `ids <ref>`, `conflicts <ref> <ref>` | new |
+| `state` | gains `repair <ref> --file`, `migrate <ref>`, `apply <ref> --from-file ops.yaml` | existing (`ados state`, M1-S2) |
+| `spend` | gains `change <ref>` | existing (`ados spend`, M1-S19) |
+| `workflow` | `status <ref>`, `next`, `reopen <ref> <state> --reason RFIND-<nn>` | new; takes the lifecycle commands from `phase` (C-6 below) |
+| `step` | `done`, `reopen`, `handover <ref> --phase <PH->` | new |
+| `brief` | gains `change <ref>` | existing (`ados brief`, M1-S6) |
+| `blockers` | gains `add`, `clear` | existing (`ados blockers`, M1-S16) |
+| `decisions` | `add`, `close` | new |
+| `review` | `finding add [--from-file]`, `finding resolve [--step <id>]`, `finding accept`, `finding withdraw`, `finding list`, `rounds allowed`, `verdict` | new |
+| `obligation` | `run <ref>`, `mutate` | new |
+| `evidence` | `put`, `show`, `get`, `list`, `keep` | new |
+| `context` | `bundle --for <role> [--ref <ref>] [--phase <PH->] [--findings <ids>]`, `get --section <id>` | new |
+| `retro` | gains `conflicts` | existing (`ados retro`, M1-S8) |
+
+The naming audit (ODR-0003, C-1 to C-4) over these names:
+
+| Constraint | Check |
+|---|---|
+| C-1 | One meaning per name: `handover` keeps `dispatch handover <repo>` and the handover of a phase is `step handover`; one brief family (`brief change`), one spend family (`spend change`), one blockers family. `workflow status` reports what is happening; `state` keeps its TERMINOLOGY meaning, the persisted stores and their administration |
+| C-2 | Eight commands join five existing families (`state`, `spend`, `brief`, `blockers`, `retro`), and `workflow` takes the lifecycle commands from `phase` (C-6 below). A new family stands only where none fits: `contract`, `decisions`, `step`, `review`, `obligation`, `evidence`, `context`, `workflow` |
+| C-3 | `change` is not a command name: the word names the domain concept and stays in the error namespace (`change.revision.stale`). Each new family names the thing its commands administer |
+| C-4 | `workflow` against `state` and `step`; `contract conflicts` against `retro conflicts`, a verdict before delivery against a learning signal after it; `obligation run` against `obligation mutate`; `lint change` against `verify change`, document conformance against evidence. Each help line states the one meaning of its family |
+
+The `phase` family is a locked name (the `ados phase` row of M0). T3 of epic
+#440 supersedes it with `workflow`: `workflow status`, `workflow next` and
+`workflow reopen <ref> <state> --reason RFIND-<nn>` take the lifecycle commands,
+and a completion is derived by the tool, never typed. ODR-0003 C-6 requires a
+superseding decision record plus a code change for that; until both exist the
+`ados phase` row stands as written.

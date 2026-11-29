@@ -127,8 +127,8 @@ The bash delivery stack provides behavior prototypes, not contracts.
 |---|---|---|---|
 | WorkItemRef | context | Provider-qualified delivery identity; never predicted; resolves to tracker instance and project; the qualification survives tracker migration via a federation mapping (concepts/tracker-federation.md, parked) | M0 |
 | RepoRef | context | Canonical repo identity by resolved remote, not folder; two clones are one lease domain | M0 |
-| ChangeWorkspace | state | Per-change artifact set (spec, test plan, plan, notes); traceability anchor | M0 |
-| DeliveryPhase | state | One of the 11 lifecycle phases; ordinal plus evidence, never a self-reported timestamp | M0 |
+| ChangeWorkspace | state | Per-change artifact set (spec, test plan, plan, notes); traceability anchor. Extended by the structured change artifacts: the set is the contract, the typed open items and the handovers ([21-relations.md](structured-change-artifacts/21-relations.md), decisions 11, 34 and 40) | M0 |
+| DeliveryPhase | state | One of the 11 lifecycle phases; ordinal plus evidence, never a self-reported timestamp. Superseded by the structured change artifacts: the lifecycle levels are states, fixed per shape, and a phase is an item of the contract ([21-relations.md](structured-change-artifacts/21-relations.md), decision 60) | M0 |
 | ConfigLayer | policy | Layered configuration chain; secrets environment-only | M0 |
 | SessionMapping | context | Ticket to session mapping, safe across branch switches | M3 |
 | Intent | context | Durable statement of a desired outcome with acceptance verifiers; every change references the intent it serves; intents close on verified outcomes, not on activity; the autonomy-track linkage (software-delivery-autonomy.md) and the change-spec goal line consume it | parked (autonomy track) |
@@ -172,7 +172,7 @@ The bash delivery stack provides behavior prototypes, not contracts.
 | QueueEntry | state | Work item with deps, priority, tier, repo, notes | M2 |
 | DependencyEdge | state | Blocks and blocked-by, provider-normalized | M2 |
 | ReadySet | projection | Deps satisfied AND repo free AND gates pass AND provider available AND CI healthy; reproducible from source data | M0 read-only, M2 full |
-| DeliveryTier | policy | Delivery tier default with escalation triggers, recorded at intake | M2 |
+| DeliveryTier | policy | Delivery tier default with escalation triggers, recorded at intake. Superseded in the process by the shapes of the structured change artifacts; stays a designed scheduler input with LaneLease ([21-relations.md](structured-change-artifacts/21-relations.md), decisions 13 and 42, their Q52) | M2 |
 | ParkState | state | Named, scoped, self-expiring park with a blocking condition | M0 |
 | QuotaWindow | policy | Provider peak and reset window as scheduler input; pause, never substitute peak-priced | M0 |
 | SchedulePolicy | policy | When to dispatch: peaks, resets, deadlines, CI budgets | M2 |
@@ -324,6 +324,30 @@ failure (COMPOSE).
 Add a provider: ExternalSystemInstance + AdapterContract + WorkItem +
 WorkflowMap + WorkItemRelation + DeliveryRequest + PipelineRun = normalized provider
 surface (EXTEND; the adapter declares capability gaps, never fake parity).
+
+The structured change artifacts ([pack](structured-change-artifacts/README.md);
+their relations to this catalogue are in
+[21-relations.md](structured-change-artifacts/21-relations.md)) classify
+their new concepts by the same rule:
+
+- The contract = ChangeWorkspace, with the artifact set it names, each write
+  under an IdempotencyKey (EXTEND).
+- The typed open items = AttentionState + DecisionItem + Ask (COMPOSE).
+- The bundle of the PM = Brief, rendered from the state and the open items
+  (EXTEND); the bundle of a delivery role (INTRODUCE).
+- The finding, with its life cycle: not `Finding`, the ranked status anomaly
+  (INTRODUCE).
+- The handover (INTRODUCE).
+- The shape and its flags (INTRODUCE; DeliveryTier stays the scheduler's
+  input).
+- The evidence store (INTRODUCE).
+- The cost record = SpendRecord + DeliveryMetric (COMPOSE).
+- The command families = IdempotencyKey + DurableRun + AuditEvent +
+  DeliveryRequest: keyed writes, the state fold, recorded waivers and
+  sign-offs, the URL of the pull request (COMPOSE).
+
+Each INTRODUCE is a candidate: its four answers belong to the ticket that
+would type it.
 
 ## Non-primitives
 
