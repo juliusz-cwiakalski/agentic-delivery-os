@@ -8,7 +8,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-29T23:52:05.549Z }
   system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -552,3 +552,24 @@ notes:
       meta-tests and a pnpm check in its Verify line."
     type: retro
     date: "2026-11-29"
+  - text: "Plan phase 7 complete (remediation of review iteration 1, FAIL): aligned
+      the aggregate structural pins and the review fixes in commit
+      241a2ae21f1be0497f6866bb5e0b51780ab0b7cc. F-1 additivity baseline gains
+      @commitlint/lint/@commitlint/load 21.2.4 and lockfileSha256
+      4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951; F-2
+      queue-additivity expected root devDependencies; F-3
+      merge-landing-subject.ts registered in NON_TAXONOMY_GROUPS (kindValues
+      [refused]); F-4 f1.new-refusal-site-covered declared in DEFECT_SUITES; F-5
+      glossary declaration recorded (edit already landed, no re-edit); F-8
+      error-table-sync test name +143; F-10 privacy wording four flows; F-11
+      determinism covers the refusal outcome over 20 runs. Verify: pnpm check
+      exit 0 on retry (first run had one transient
+      credential-composition-proof.test.ts 5s timeout; it passed alone and on
+      the retry) with 13,444 pass / 4 skip / 0 fail over 13,448 tests in 1,599
+      files; commit-range gate PASS (25 commits, 0 offending); plan validate
+      valid/readyForDevelopment; git diff --check clean. The glossary edit and
+      the untracked code-review folder were already present from the reviewer
+      and the doc-syncer; the phase-7 commit carries them as declared scope /
+      capsule evidence."
+    type: info
+    date: "2026-11-30"
