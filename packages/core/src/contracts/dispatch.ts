@@ -1024,6 +1024,8 @@ export type SyncLaneSyncFact = {
   readonly headBefore?: string;
   readonly headAfter?: string;
   readonly paths?: readonly string[];
+  /** The total conflicted path count, when the record carries a fitted prefix. */
+  readonly pathsTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
   readonly consumed: boolean;

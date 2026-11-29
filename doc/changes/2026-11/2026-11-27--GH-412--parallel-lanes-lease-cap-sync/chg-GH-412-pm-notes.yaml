@@ -601,6 +601,35 @@ decisions:
       the stale test title and the broken `plan diff` are recorded as a follow-up
       note, not fixed here."
     date: "2026-11-29"
+  - text: "Ruling R62 (review-4 F-1, high), accepted: the CI-only head mode resolves
+      the repository target before its first check-run read (call
+      `runtime.readRepository()`, or resolve lazily in the edge). Add an arm
+      through the real `createVerifyGatesCommandRuntime` with an injected
+      transport asserting the check-runs URL is requested and a green page
+      answers pass; the injected-read arms alone are what hid the defect."
+    date: "2026-11-29"
+  - text: "Ruling R63 (review-4 F-2), accepted: the composed-runtime
+      `lane.ci-wait` arm declared by test plan 1.7 step 14 and plan v1.6 phase 5
+      is delivered, not only the source-text pin."
+    date: "2026-11-29"
+  - text: "Ruling R64 (review-4 F-3), accepted: append-failure semantics are
+      aligned: `synced` and both `up-to-date` answers fail closed with
+      `state.write.failed` at exit 2; `conflicted` and `failed` keep their own
+      outcome with `recorded: false` at exit 1, because the sync cause is the more
+      useful report and exit 2 would mask it. The spec, test plan and plan state
+      that split."
+    date: "2026-11-29"
+  - text: "Ruling R65 (review-4 F-4), accepted: conflicted `paths` are sorted and
+      bounded to the largest prefix that fits the 1024-byte record, and the answer
+      names the total path count; the record carries no partial path. The eight
+      entries remain the declared maximum, not a sufficient bound by themselves."
+    date: "2026-11-29"
+  - text: "Ruling R66 (review-4 I-33), accepted: a `conflicted` record carries the
+      additive integer `pathsTotal` (present exactly when conflicted) beside the
+      cut `paths` prefix, and the sync answer echoes it; any `--check` echo names
+      the total from the record without inventing a field. The spec, test plan,
+      plan and code state that one shape."
+    date: "2026-11-29"
   - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
       `verify gates --head` is not invocable through the parser and its human
       renderer throws; B2 `sync --check` is ignored because the handler reads
@@ -1475,5 +1504,33 @@ notes:
       spec v1.8 and plan v1.6 stay unchanged. Evidence:
       `bun test tests/checks/decision-record.test.ts` 12 pass, 0 fail; git
       diff --check clean."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 4 remediation (R62-R65), plan phase 5 (and the
+      phase-6 arms it names), the code commit that carries this note. R62/F-1:
+      the CI-only head handler resolves the repository target with one bounded
+      `runtime.readRepository()` before its first check-run read; an arm
+      through the real `createVerifyGatesCommandRuntime` with an injected
+      transport asserts the `/repos/owner/repo/commits/<sha>/check-runs?per_page=100`
+      request and a green page answering `pass`, a no-resolution control on the
+      same runtime answers `address-unresolved` with zero transport calls, and
+      the non-head handler remains the resolving control. R63/F-2: the
+      source-text pin is replaced by composed production runs
+      (`createProductionComposer`) with `lane.ci-wait: 25` (two pending reads,
+      `boundMs: 25`) and `lane.ci-wait: 0` (one read, `boundMs: 0`). R64/F-3:
+      `synced` and both `up-to-date` answers stay fail-closed with
+      `state.write.failed`; `conflicted` and `failed` append failures keep their
+      own outcome with `recorded: false`, with new arms for both. R65/F-4:
+      conflicted `paths` are sorted and cut to the largest whole-path prefix
+      that fits the 1024-byte record (never a partial path), the answer carries
+      the additive `pathsTotal`, and an eight-long-path arm asserts the record
+      validates, fits, and reports the total. F-5: the head handler's doc block
+      sits above the handler, below `VERIFY_GATES_CI_POLL_MS`. Evidence: the
+      43 affected files 494 pass, 1 skip, 0 fail; pnpm typecheck exit 0;
+      check:no-shell clean (52 surface files); git diff --check clean. Full
+      `bun test`: 13,369 pass, 4 skip, 1 fail - TC-PRIVACY-020's live-tree
+      snapshot caught the PM's concurrent test-plan write during the run and
+      passes alone (39 pass, 0 fail); no code cell failed. The spec v1.9 and
+      test plan v1.8 R62-R65 declarations are the PM's, not edited here."
     type: info
     date: "2026-11-29"

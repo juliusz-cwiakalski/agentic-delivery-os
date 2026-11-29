@@ -7,13 +7,26 @@
  * any read.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { nodeRepositoryIo } from "../../packages/adapters/src/repo/index";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
 import {
+  createVerifyGatesHandler,
   createVerifyGatesHeadHandler,
   VERIFY_GATES_CI_POLL_MS,
 } from "../../packages/cli/src/commands/verify-gates";
+import { createVerifyGatesCommandRuntime } from "../../packages/cli/src/edge";
 import type { CommandInvocation } from "../../packages/cli/src/index";
+import type {
+  ExternalSystemInstance,
+  StateStorePort,
+} from "../../packages/core/src/contracts/index";
 import { VERIFY_GATES_CI_RUN_LIMIT } from "../../packages/core/src/contracts/index";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
+import { createRepository, git, removeDirectory } from "../fixtures/projects/temp-repos";
+import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
+import { createVerifyGatesProductionHarness } from "../fixtures/verify-gates/production-composition";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -416,14 +429,72 @@ describe("GH-412 R55 the human head report carries the bound and remedy", () => 
   });
 });
 
-describe("GH-412 R57 the ci-wait bound is threaded from configuration", () => {
-  test("the production composition passes configuredCiWaitMs into the gates runtime", () => {
-    const source = require("node:fs").readFileSync(
-      require("node:path").join(process.cwd(), "packages/cli/src/production.ts"),
-      "utf8",
-    ) as string;
-    expect(source).toContain("ciWaitMs: configuredCiWaitMs");
-    expect(source).toContain("lane.value.ciWaitMs");
+describe("GH-412 R63 the composed lane.ci-wait bound", () => {
+  const pendingReply = (url: string) =>
+    url.includes("/check-runs")
+      ? {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 1, name: "CI / test", status: "in_progress", conclusion: null },
+              { id: 2, name: "CI / lint", status: "in_progress", conclusion: null },
+            ],
+          },
+        }
+      : { status: 404, body: {} };
+
+  const headRun = async (configYaml: string) => {
+    const harness = createVerifyGatesProductionHarness({
+      label: `gh412-ciwait-${configYaml.includes("25") ? "nondefault" : "zero"}`,
+      configYaml,
+      reply: pendingReply,
+    });
+    try {
+      const run = await harness.run([
+        "verify",
+        "gates",
+        harness.ref,
+        "--head",
+        harness.headSha,
+        "--json",
+      ]);
+      const data = (run.envelope?.data ?? {}) as Record<string, unknown>;
+      const checkRunRequests = harness.transportRequests.filter((request) =>
+        request.url.includes("/check-runs"),
+      );
+      return { run, data, checkRunRequests };
+    } finally {
+      harness.dispose();
+    }
+  };
+
+  test("a non-default lane.ci-wait reaches the head window", async () => {
+    // R63/F-2: the composed production program, not a source-text pin.
+    const { run, data, checkRunRequests } = await headRun("lane:\n  ci-wait: 25\n");
+    expect(run.exitCode).toBe(0);
+    expect(data).toMatchObject({
+      target: "gates",
+      mode: "head",
+      verdict: "unknown",
+      reason: "ci-pending",
+      boundMs: 25,
+    });
+    // 25 ms: one pending read, one 25 ms wait, one read at the bound.
+    expect(checkRunRequests).toHaveLength(2);
+    expect(checkRunRequests[0]?.url).toContain("/check-runs?per_page=100");
+  });
+
+  test("lane.ci-wait 0 performs exactly one read and reports the zero bound", async () => {
+    const { run, data, checkRunRequests } = await headRun("lane:\n  ci-wait: 0\n");
+    expect(run.exitCode).toBe(0);
+    expect(data).toMatchObject({
+      target: "gates",
+      mode: "head",
+      verdict: "unknown",
+      reason: "ci-pending",
+      boundMs: 0,
+    });
+    expect(checkRunRequests).toHaveLength(1);
   });
 });
 
@@ -435,6 +506,7 @@ describe("GH-412 F-3 the head handler wires the truncation guard and the poll in
     readonly clock: { now: number };
     readonly sleeps?: number[];
   }) => ({
+    readRepository: () => ({ binding: "resolved" as const, head: { detached: false } }),
     readWorkflow: () => ({ outcome: "read" as const, names: [] }),
     readCheckRuns: async () => ({
       ok: true as const,
@@ -503,5 +575,165 @@ describe("GH-412 F-3 the head handler wires the truncation guard and the poll in
       reason: "ci-pending",
       boundMs: 25_000,
     });
+  });
+});
+
+describe("GH-412 R62 the head mode resolves the repository target", () => {
+  const instance: ExternalSystemInstance = {
+    instanceName: "vcs-github",
+    systemKind: "vcs",
+    baseUrl: "https://api.github.example.com",
+    authMethod: {
+      mechanism: "credential-reference",
+      reference: { referenceName: "read", sourceKey: { style: "literal", name: "TOKEN" } },
+    },
+  };
+
+  const fixture = () => {
+    const base = mkdtempSync(join(APPROVED_BASE, "gh412-head-edge-"));
+    const root = createRepository(base, "checkout");
+    git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    const headSha = git(root, ["rev-parse", "HEAD"]).trim();
+    const storeFixture = makeAuditStore("gh412-head-edge");
+    const requests: string[] = [];
+    const reply = (url: string) => {
+      if (url.includes("/check-runs")) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [{ id: 1, name: "CI / test", status: "completed", conclusion: "success" }],
+          },
+        };
+      }
+      if (url.includes("/pulls?")) {
+        return {
+          status: 200,
+          body: [
+            {
+              number: 412,
+              state: "open",
+              head: { ref: "main", sha: headSha },
+              base: { ref: "main-tools" },
+              commits: 1,
+              changed_files: 1,
+            },
+          ],
+        };
+      }
+      if (url.includes("/pulls/412")) {
+        return {
+          status: 200,
+          body: {
+            number: 412,
+            state: "open",
+            draft: false,
+            head: { ref: "main", sha: headSha },
+            base: { ref: "main-tools" },
+            commits: 1,
+            changed_files: 1,
+            mergeable: true,
+            mergeable_state: "clean",
+          },
+        };
+      }
+      if (url.includes("/issues/412")) {
+        return {
+          status: 200,
+          body: {
+            number: 412,
+            title: "GH-412",
+            state: "open",
+            labels: [],
+            updated_at: "2026-11-29T08:00:00Z",
+          },
+        };
+      }
+      return { status: 404, body: {} };
+    };
+    const runtimeFor = () =>
+      createVerifyGatesCommandRuntime({
+        store: storeFixture.store as StateStorePort,
+        changesDirectory: "/absent",
+        fs: { exists: () => false, readText: () => "", listDirectory: () => [] },
+        repository: { cwd: root, io: nodeRepositoryIo() },
+        workflow: {
+          baseDirectory: root,
+          fs: { exists: () => false, readText: () => "" },
+        },
+        github: {
+          instance,
+          credentials: { resolve: () => ({ ok: true, material: { value: "fixture-token" } }) },
+          transport: {
+            send: async (request) => {
+              requests.push(request.url);
+              return reply(request.url);
+            },
+          },
+        },
+      });
+    return {
+      headSha,
+      requests,
+      runtime: runtimeFor,
+      dispose: () => {
+        removeRoot(storeFixture.root);
+        removeDirectory(base);
+      },
+    };
+  };
+
+  test("the real edge runtime resolves the target and a green page answers pass", async () => {
+    const f = fixture();
+    try {
+      const handler = createVerifyGatesHeadHandler(f.runtime());
+      const result = (await handler(invocation({ "--head": f.headSha }))) as {
+        data?: Record<string, unknown>;
+        error?: Record<string, unknown>;
+      };
+      expect(result.error).toBeUndefined();
+      expect(result.data).toMatchObject({ mode: "head", verdict: "pass", reason: "ci-green" });
+      expect(
+        f.requests.some((url) =>
+          url.includes(`/repos/owner/repo/commits/${f.headSha}/check-runs?per_page=100`),
+        ),
+      ).toBe(true);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  test("without the resolution the read is address-unresolved with zero transport calls", async () => {
+    // The defect's arm: the same real runtime invoked before readRepository().
+    const f = fixture();
+    try {
+      const runtime = f.runtime();
+      const before = await runtime.readCheckRuns(f.headSha, VERIFY_GATES_CI_RUN_LIMIT);
+      expect(before).toMatchObject({ ok: false, reason: "address-unresolved" });
+      expect(f.requests).toHaveLength(0);
+      expect(runtime.readRepository().binding).toBe("resolved");
+      const after = await runtime.readCheckRuns(f.headSha, VERIFY_GATES_CI_RUN_LIMIT);
+      expect(after.ok).toBe(true);
+      expect(f.requests.some((url) => url.includes("/check-runs?per_page=100"))).toBe(true);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  test("the non-head handler remains the control that resolves the target", async () => {
+    const f = fixture();
+    try {
+      const handler = createVerifyGatesHandler(f.runtime());
+      await handler({
+        command: "verify",
+        positionals: ["gates", "GH-412"],
+        flags: {},
+        argv: [],
+        brand: SYNTHETIC_BRAND,
+      });
+      expect(f.requests.some((url) => url.includes("/pulls?"))).toBe(true);
+      expect(f.requests.some((url) => url.includes("/check-runs"))).toBe(true);
+    } finally {
+      f.dispose();
+    }
   });
 });

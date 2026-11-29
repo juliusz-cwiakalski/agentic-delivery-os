@@ -6,7 +6,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import { type LaneSyncPorts, runLaneSync } from "../../packages/core/src/app/dispatch-lane-sync";
-import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
+import { isDispatchLaneSyncRecord } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
+  type DispatchLaneSyncRecord,
+} from "../../packages/core/src/contracts/index";
 
 const REF = "GH-412";
 const BASE = "main-tools";
@@ -347,6 +351,33 @@ describe("GH-412 F-5 the two up-to-date paths fail closed on a failed append", (
   });
 });
 
+describe("GH-412 R64 the append-failure split", () => {
+  test("a conflicted record that cannot land keeps its outcome with recorded false", async () => {
+    const { ports: p } = ports({ contained: false, merge: "conflicted", appendFails: true });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "conflicted",
+      recorded: false,
+      behind: true,
+    });
+    expect(result.data.laneSync.paths?.length).toBeGreaterThan(0);
+  });
+
+  test("a failed record that cannot land keeps its cause with recorded false", async () => {
+    const { ports: p } = ports({ fetch: "refused", appendFails: true });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      cause: "remote-unavailable",
+      recorded: false,
+    });
+  });
+});
+
 describe("GH-412 F-8 the conflicted path list is bounded and sorted", () => {
   test("a wide conflict records and answers at most MERGE_MAX_CONFLICT_PATHS", async () => {
     const wide = Array.from(
@@ -366,6 +397,36 @@ describe("GH-412 F-8 the conflicted path list is bounded and sorted", () => {
     expect([...paths]).toEqual([...paths].sort());
     expect(paths).toEqual([...wide].sort().slice(0, 8));
     expect(calls.records[0]?.paths).toEqual(paths);
+    expect(result.data.laneSync.pathsTotal).toBe(24);
+  });
+
+  test("eight long paths fit the 1024-byte record as the largest complete prefix", async () => {
+    const longPaths = Array.from(
+      { length: 8 },
+      (_, index) => `src/${"x".repeat(110)}-${String(index)}.ts`,
+    );
+    const { ports: p, calls } = ports({
+      contained: false,
+      merge: "conflicted",
+      conflictPaths: longPaths,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const record = calls.records[0];
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(isDispatchLaneSyncRecord(record)).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(record)).length).toBeLessThanOrEqual(
+      DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
+    );
+    const paths = result.data.laneSync.paths ?? [];
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.length).toBeLessThan(longPaths.length);
+    expect(record.paths).toEqual(paths);
+    for (const path of paths) expect(longPaths).toContain(path);
+    expect(result.data.laneSync.pathsTotal).toBe(longPaths.length);
+    expect(result.data.laneSync.recorded).toBe(true);
   });
 });
 

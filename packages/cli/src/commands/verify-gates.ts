@@ -590,16 +590,17 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
   };
 };
 
-/**
- * The CI-only head mode (GH-412 F-5, AC-F5-5, R12/R35/R40): one bounded
- * check-run read for the named pushed head, with no pull-request resolution,
- * no lifecycle or pull-request gate evaluation, and no append. It answers the
- * delivered verdict with one delivered `ci-*` reason; the tail derives its own
- * decision label from that answer.
- */
 /** The bounded minimum interval between check-run reads in the head window. */
 export const VERIFY_GATES_CI_POLL_MS = 10_000 as const;
 
+/**
+ * The CI-only head mode (GH-412 F-5, AC-F5-5, R12/R35/R40/R62): one bounded
+ * local repository read, then one bounded check-run read for the named pushed
+ * head, with no pull-request resolution, no lifecycle or pull-request gate
+ * evaluation, and no append. It answers the delivered verdict with one
+ * delivered `ci-*` reason; the tail derives its own decision label from that
+ * answer.
+ */
 export const createVerifyGatesHeadHandler = (
   runtime: VerifyGatesCommandRuntime,
 ): CommandHandler => {
@@ -614,6 +615,11 @@ export const createVerifyGatesHeadHandler = (
         },
       };
     }
+    // R62: the edge's repository target is assigned only by this bounded local
+    // read; without it every check-run read answers address-unresolved. It is
+    // one local read, resolved before the first provider read, and matches the
+    // non-head handler's order.
+    runtime.readRepository();
     // R45: the lane.ci-wait window over the injected clock. `0` means one read
     // and report the observed verdict; a definitive verdict returns at once.
     const boundMs = runtime.ciWaitMs?.() ?? LANE_DEFAULTS.ciWaitMs;

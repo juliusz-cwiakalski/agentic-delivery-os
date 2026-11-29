@@ -15,6 +15,7 @@ import {
   DISPATCH_LANE_MERGE_FAILED,
   DISPATCH_LANE_MERGE_MERGED,
   DISPATCH_LANE_SYNC_ANSWER_OUTCOMES,
+  DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
   DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
   type DispatchLaneFetchActOutcome,
   type DispatchLaneMergeOutcome,
@@ -104,6 +105,7 @@ const laneSyncFact = (input: {
   readonly headBefore?: string | undefined;
   readonly headAfter?: string;
   readonly paths?: readonly string[];
+  readonly pathsTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
   readonly consumed: boolean;
@@ -118,6 +120,7 @@ const laneSyncFact = (input: {
   ...(input.headBefore === undefined ? {} : { headBefore: input.headBefore }),
   ...(input.headAfter === undefined ? {} : { headAfter: input.headAfter }),
   ...(input.paths === undefined ? {} : { paths: [...input.paths] }),
+  ...(input.pathsTotal === undefined ? {} : { pathsTotal: input.pathsTotal }),
   ...(input.cause === undefined ? {} : { cause: input.cause }),
   ...(input.iteration === undefined ? {} : { iteration: input.iteration }),
   consumed: input.consumed,
@@ -126,12 +129,23 @@ const laneSyncFact = (input: {
 });
 
 /**
- * The conflicted path list is sorted and bounded for both the record and the
- * answer (F-5/F-8): an unbounded list could exceed the 1024-byte payload bound,
- * making the record impossible to land.
+ * The conflicted path list (F-8/R65): sorted, deduplicated, capped at the
+ * declared maximum, and cut to the largest prefix whose serialized record fits
+ * the 1024-byte payload bound. Each kept entry is a complete path; the answer
+ * carries the total count separately.
  */
-const boundedConflictPaths = (paths: readonly string[]): readonly string[] =>
-  [...paths].sort().slice(0, MERGE_MAX_CONFLICT_PATHS);
+const conflictedPathsFor = (
+  record: Omit<DispatchLaneSyncRecord, "paths">,
+  raw: readonly string[],
+): { readonly paths: readonly string[]; readonly total: number } => {
+  const sorted = [...new Set(raw)].sort();
+  let paths: readonly string[] = sorted.slice(0, MERGE_MAX_CONFLICT_PATHS);
+  const fits = (candidate: readonly string[]): boolean =>
+    new TextEncoder().encode(JSON.stringify({ ...record, paths: candidate })).length <=
+    DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES;
+  while (paths.length > 0 && !fits(paths)) paths = paths.slice(0, -1);
+  return { paths, total: sorted.length };
+};
 
 /**
  * Run one `sync <ref> [--check]` invocation.
@@ -388,17 +402,18 @@ export const runLaneSync = async (
     };
   }
   if (merged.outcome === SYNC_CONFLICTED) {
-    const record: DispatchLaneSyncRecord = {
+    const conflictedBase: Omit<DispatchLaneSyncRecord, "paths"> = {
       ...recordBase,
       baseRef,
       baseHead,
       ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_CONFLICTED,
-      paths: boundedConflictPaths(merged.paths),
       recordedAt: ports.nowIso(),
       ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
       ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
     };
+    const conflict = conflictedPathsFor(conflictedBase, merged.paths);
+    const record: DispatchLaneSyncRecord = { ...conflictedBase, paths: conflict.paths };
     const appended = ports.appendRecord(record);
     return {
       ok: true,
@@ -412,7 +427,8 @@ export const runLaneSync = async (
           baseRef,
           baseHead,
           headBefore,
-          paths: boundedConflictPaths(merged.paths),
+          paths: conflict.paths,
+          pathsTotal: conflict.total,
           consumed,
           recorded: appended.recorded,
           ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),

@@ -2,6 +2,113 @@
 # GH-412: M4-S41: Parallel lanes: a lease per lane, a cap per repository,
 # admission, sync before the pull request (M4)
 #
+# Plan revision v1.7 (2026-11-29): the review iteration 4 remediation, under
+# the binding rulings R62 to R65 of the change's pm-notes, re-derived from
+# spec v1.9 and test plan v1.8 (each passage the spec's v1.9 revision row
+# and the test plan's v1.8 revision row name re-read there, then every
+# plan passage that states a ruled value re-read against them). Review
+# iteration 4 (2026-11-29, code-review/review-iter-4.yaml) ran on head
+# a3bef44ea, the remediation of iteration 3 on top of 373a727b0, and
+# returned FAIL on ONE new high finding (F-1: the CI-only head mode never
+# reached the provider through the shipped composition, because the edge
+# runtime's `readCheckRuns` reads a repository target that only
+# `readRepository()` assigns and the head handler never called it, so
+# every production invocation answered `verify.gates.unavailable` with
+# zero transport calls and every head-mode arm injected the reads that hid
+# it), one medium (F-2: the composed-runtime `lane.ci-wait` arm v1.6
+# declared was not delivered, which is why F-1 was invisible to the
+# suites), two low (F-3: the three artifacts overstated the fail-closed
+# append rule as holding for every record outcome; F-4: the 8-entry `paths`
+# bound is necessary but not sufficient for the 1024-byte record), and
+# three info (F-5 to F-7). The iteration 3 blocker and its three medium
+# findings are closed and stay closed. The PM settled them as R62 to R65;
+# this revision declares what they change here. It moves COMMENTS ONLY:
+# with every comment line removed, the document is byte-identical to v1.6,
+# so no scope entry, phase id, phase order, phase kind, title, summary, AC
+# or TC ownership, escalation trigger, tier, default lease, weight class,
+# or schema field moves. The phase count and order are unchanged (nine
+# phases, ids 1 to 9).
+#
+# Changelog against v1.6 (the ruling in brackets):
+#   - phase 5, the head mode's repository target [R62; review-4 F-1, the
+#     one high finding]: the CI-only head mode resolves the repository
+#     target BEFORE its first check-run read, by one
+#     `runtime.readRepository()` at the top of the head handler or by a
+#     lazy resolution inside the edge's `readCheckRuns`: one bounded local
+#     read of the checkout's own remote, no provider call, and no
+#     pull-request resolution. At a3bef44ea the head handler never called
+#     it, so every production invocation of `verify gates <ref> --head
+#     <sha>` answered `verify.gates.unavailable` with zero transport calls
+#     and F-5's central flow stopped at its CI read for every lane that
+#     synced: AC-F5-5 was unmet in production. The proof is a
+#     REAL-COMPOSITION arm, the real `createVerifyGatesCommandRuntime`
+#     over a temporary checkout with an `origin` remote and an injected
+#     transport, asserting the transport receives
+#     `/commits/<sha>/check-runs?per_page=100` and a green page answers
+#     `pass`, beside a control whose repository resolution is removed and
+#     which answers `verify.gates.unavailable` with zero transport calls
+#     (TC-SYNCTAIL-013 step 15). The injected-read arms alone are no
+#     evidence for it. Spec v1.9 moves no text for R62: it pins delivered
+#     behaviour, so the pm-notes ruling and phase 5's comment are its
+#     declaration.
+#   - phase 5, the `lane.ci-wait` threading proof [R63; review-4 F-2]: the
+#     composed-runtime arm v1.6 declared is DELIVERED, never only the
+#     source-text pin. Through `createProductionComposer` plus
+#     `runEntrypoint` with a real config directory, a non-default
+#     `lane.ci-wait` reaches the handler and the pending answer's `boundMs`
+#     equals it; `0` is exactly one read with no sleep; and the same
+#     composed path names a missing expected job `unknown`/`ci-missing-jobs`.
+#     The behavioural arm REPLACES the source-text pin on production.ts, as
+#     test plan step 14 reads it: v1.6's "beside its source-text pin, which
+#     stays a pin" disagreed with the test plan and is withdrawn
+#     (TC-SYNCTAIL-013 step 14). Spec v1.9 moves no text for R63 either.
+#   - phase 5, the record append [R64; review-4 F-3]: v1.6's "EVERY record
+#     outcome fails closed" overstated the rule. One declared split: the
+#     `synced` record and BOTH `up-to-date` answers (the contained path's
+#     and the merge port's) fail closed with the delivered
+#     `state.write.failed` identity at exit 2 and no successful answer; a
+#     `conflicted` or `failed` record whose append fails KEEPS ITS OWN
+#     OUTCOME at exit 1 with `recorded: false`, because the sync cause and
+#     the conflicted paths are the more useful report and exit 2 would mask
+#     them. That is what the code did at a3bef44ea. Spec v1.9 (F-4, section
+#     8.1 `sync` exits, section 8.2, DM-4, Appendix D) and test plan v1.8
+#     (TC-SYNCFACT-001 step 6, arms m and n; TC-SYNCFACT-004 step 7;
+#     TC-SYNCTAIL-008 steps 5 and 12) state the same split. The fence, phase
+#     5's steps 4 and 6, its exit criteria, the reference page's exits, the
+#     phase-9 input, and the two older changelog rows that carry the v1.6
+#     wording follow.
+#   - phases 1, 4, and 5, the conflicted `paths` [R65; review-4 F-4; spec
+#     v1.9 F-5, section 8.1 answer contract, DM-4, NFR-8, Appendix D]: the
+#     list is sorted, cut to at most the delivered MERGE_MAX_CONFLICT_PATHS
+#     maximum of 8 entries, and THEN cut to the largest whole-path prefix
+#     that fits the 1024-byte record; the record never carries a partial
+#     path, and the answer names the total path count in the additive
+#     `pathsTotal` member, present exactly when `conflicted`. The 8 entries
+#     remain the declared maximum, not a sufficient bound by themselves: at
+#     a3bef44ea eight production-length paths of 70 characters made a
+#     1050-byte record that the validator refused, so v1.6's "a wide
+#     conflict still lands its record" was true of a wide conflict and false
+#     of a long-path one. The byte-fit cut is the use case's, where the
+#     whole record is assembled (phase 5); the 8-entry maximum may also be
+#     the seam's (phase 4); phase 1's record declaration and both phases'
+#     comments follow (TC-SYNCTAIL-003 arm G and step 10, TC-SYNCTAIL-007
+#     step 8, TC-SYNCTAIL-008 steps 3 and 12, TC-SYNCFACT-001 steps 3 and
+#     6).
+#   - phase 8, the record's citations: the artifacts moved once more (spec
+#     v1.9, plan v1.7, test plan v1.8), so the three citation sites of
+#     TDR-0080 carry that set when the remediation commits, by the rule the
+#     phase already states.
+#   - no escalation trigger moves: none states a value R62 to R65 moved.
+#     The head-mode trigger's "resolves a pull request" is untouched by the
+#     local repository read, which is no pull-request resolution.
+#   - finding I-29 is settled: test plan v1.7 named each R59 to R61 arm by
+#     step and v1.8 re-derives from spec v1.9. Findings I-31 (the plan and
+#     test plan disagreement on the threading pin, settled by R63), I-32
+#     (three info residues of review iteration 4 that no ruling moves: F-5,
+#     F-6, and F-7), and I-33 (the `--check` echo cannot name a total the
+#     landed record does not carry; route: PM) are recorded in the
+#     findings block.
+#
 # Plan revision v1.6 (2026-11-29): the review iteration 3 remediation, under
 # the binding rulings R59 to R61 of the change's pm-notes, re-derived from
 # spec v1.8 and test plan v1.6 (each passage the spec's v1.8 revision row
@@ -79,33 +186,44 @@
 #     board arm runs over two checkouts and pins `board --project beta`
 #     and `board --all` (TC-BEHIND-003 step 7, TC-LOCKSTEP-003 step 7).
 #   - phase 5, the record append [R61; review F-5]: a failed append fails
-#     closed for EVERY record outcome, the merge port's `up-to-date`
-#     exactly as `synced` and as the contained path's `up-to-date`: the
-#     delivered `state.write.failed` identity at exit 2 and no successful
-#     answer. The "ONE exception" wording of v1.5 is gone and finding
-#     I-25(b) is settled by spec v1.8.
+#     closed for EVERY record outcome (narrowed from v1.7, R64: the
+#     `synced` record and both `up-to-date` answers; a `conflicted` or
+#     `failed` record keeps its own outcome at exit 1 with
+#     `recorded: false`), the merge port's `up-to-date` exactly as `synced`
+#     and as the contained path's `up-to-date`: the delivered
+#     `state.write.failed` identity at exit 2 and no successful answer.
+#     The "ONE exception" wording of v1.5 is gone and finding I-25(b) is
+#     settled by spec v1.8.
 #   - phases 1, 4, and 5, the record's members [R61; review F-8 and
 #     F-12; spec v1.8 F-4, F-5, DM-4, NFR-8, Appendix D]: `headBefore` is
 #     present exactly when the lane's HEAD could be read and absent
 #     otherwise, a valid record (never an empty string, never a
 #     fabricated SHA); the conflicted `paths` are sorted AND bounded to
 #     the delivered MERGE_MAX_CONFLICT_PATHS bound of 8 entries, in the
-#     record and the answer, so a wide conflict still lands its record.
+#     record and the answer, so a wide conflict still lands its record
+#     (narrowed from v1.7, R65: cut to the largest prefix that fits the
+#     1024-byte record, the 8 entries a maximum and not a sufficient
+#     bound; the answer names the total path count).
 #   - phase 5, the `lane.ci-wait` default [R61; review F-9]:
 #     single-sourced at the fallback sites too: the four fallback literals
 #     the review found derive from `LANE_DEFAULTS.ciWaitMs`, and the
 #     threading proof gains a composed-runtime arm over a non-default
-#     value beside the source-text pin.
+#     value beside the source-text pin (from v1.7, R63: the composed arm
+#     is delivered and REPLACES the source-text pin, as test plan step 14
+#     reads it; the "beside" wording is withdrawn).
 #   - phase 5, the wiring points [R61; review F-3]: handler-level arms
 #     cover the truncation guard, the poll interval, and the `up-to-date`
 #     append failure, so the pure evaluator's green is no longer the only
-#     proof.
+#     proof (from v1.7, R62: a real-composition arm beside them, because
+#     handler-level arms over injected reads still hid the composition
+#     defect).
 #   - phase 3, the multi-repository arms [R61; review F-4]: the four
 #     unchanged-path arms are made genuinely distinct, each behind its own
 #     planted plan state, and the production detection is exercised.
 #   - phase 8, the record's citations [R57, completed by R61; review
 #     F-7]: the governance block, the Implementation Plan line of the
-#     body, and the References section cite the same current artifacts.
+#     body, and the References section cite the same current artifacts
+#     (from v1.7: spec v1.9, plan v1.7, and test plan v1.8).
 #   - three escalation-trigger literals move and no trigger is added,
 #     removed, or reordered. The operator-surface trigger reads the family
 #     read per lane-sync store, `board --all` taking one per project
@@ -122,7 +240,8 @@
 #     [R61].
 #   - findings I-28 (the seven undeclared paths, settled by R59 to R61),
 #     I-29 (test plan v1.6's wording where spec v1.8 moved, routed to the
-#     test-plan writer), and I-30 (the follow-up note R61 records) are
+#     test-plan writer; settled by test plan v1.7, which named each arm
+#     by step), and I-30 (the follow-up note R61 records) are
 #     recorded in the findings block.
 #
 # Plan revision v1.5 (2026-11-28): the review iteration 1 remediation, under
@@ -198,8 +317,11 @@
 #     use production-length identifiers; and a `synced` outcome whose
 #     append fails is a named failure with no successful answer, never a
 #     silent `recorded: false` (EVERY record outcome from v1.6, R61, the
-#     merge port's `up-to-date` included). Phase 1's record declaration
-#     carries the same bound.
+#     merge port's `up-to-date` included; narrowed from v1.7, R64, to the
+#     `synced` record and both `up-to-date` answers: a `conflicted` or
+#     `failed` record keeps its own answer at exit 1 with
+#     `recorded: false`). Phase 1's record declaration carries the same
+#     bound.
 #   - phase 5, the CI window [R45; review B4]: the `lane.ci-wait` window is
 #     implemented in the head handler against the injected clock, the
 #     delivered check-run read repeated within the bound (`0` is exactly
@@ -525,17 +647,22 @@
 #     phase moved.
 #
 # Sources, the single source of truth for every phase, case, and path below:
-#   chg-GH-412-spec.md (v1.8: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
+#   chg-GH-412-spec.md (v1.9: DEC-1..DEC-14, F-1..F-9, DM-1..DM-12,
 #   NFR-1..NFR-12, RSK-1..RSK-15, NG-1..NG-13, AC-F1-1..AC-F9-3, nineteen
-#   acceptance criteria, Appendices A to H; its v1.8 revision row carries
-#   R59 and R61, and R60 has no specification surface), this folder;
-#   chg-GH-412-test-plan.md (v1.6: 16 families, 55 cases, readings TP-R1..R17,
+#   acceptance criteria, Appendices A to H; its v1.9 revision row carries
+#   R64 and R65, and R62 and R63 pin delivered behaviour and test wiring,
+#   so they have no specification surface), this folder;
+#   chg-GH-412-test-plan.md (v1.8: 16 families, 55 cases, readings TP-R1..R17,
 #   residuals R-1, R-3, R-4 with R-2 closed by the worktree guard, boundary
-#   CB-1), this folder; where its wording has not followed spec v1.8 the
-#   spec governs and finding I-29 records the gap;
+#   CB-1), this folder; where its wording has not followed spec v1.9 the
+#   spec governs (finding I-29, the v1.6 gap, is settled: v1.7 named each
+#   R59 to R61 arm by step and v1.8 names each R62 to R65 arm);
 #   chg-GH-412-pm-notes.yaml, whose decisions bind this plan (the intake
-#   decisions, the rulings R1..R61, and the notes that record the review
-#   iteration 1 verdict and each remediation round's recorded deviations);
+#   decisions, the rulings R1..R65, and the notes that record the review
+#   iteration 1 to 4 verdicts and each remediation round's recorded
+#   deviations);
+#   code-review/review-iter-4.yaml, the code review iteration 4 record the
+#   v1.7 revision answered (on head a3bef44ea), this folder;
 #   code-review/review-iter-3.yaml, the code review iteration 3 record the
 #   v1.6 revision answered (on head 373a727b0), this folder;
 #   readiness-review/readiness-iter-3.md, the Definition of Ready iteration 3
@@ -922,6 +1049,37 @@
 #     closures behind one factory), tests/fixtures/board/selection.ts (the
 #     board harness's `behindByLane` option), and
 #     packages/core/src/config/index.ts (the `LANE_DEFAULTS` export).
+#   - The delivered code the R62 to R65 comments rest on, each location
+#     read at a3bef44ea, the head review iteration 4 audited (plan v1.7):
+#     packages/cli/src/edge.ts:1372 createVerifyGatesCommandRuntime holds
+#     the repository target as a closure variable (:1378) that ONLY
+#     readRepository (:1388-1402) assigns, from one local
+#     readRepositoryFacts read of the checkout's own remote: no provider
+#     call; readCheckRuns (:1451-1458) answers the delivered
+#     `address-unresolved` refusal while the target is undefined (:1453).
+#     packages/cli/src/commands/verify-gates.ts: only the
+#     cross-repository evaluation (:401) and the non-head handler (:509)
+#     call runtime.readRepository(); createVerifyGatesHeadHandler (:603)
+#     reaches runtime.readCheckRuns at :625 with no readRepository before
+#     it, so the shipped composition answered `verify.gates.unavailable`
+#     with zero transport calls on every head-mode invocation; the
+#     handler's doc block (:593-599) sits above VERIFY_GATES_CI_POLL_MS
+#     (:601), so the handler has no doc of its own.
+#     tests/behaviour/verify-gates-head-mode.test.ts: every arm injects
+#     readCheckRuns and a readRepository stub the head path never calls
+#     (:36, :171, :363); :326-345 assert the expected-job set through the
+#     pure evaluateHeadCi only; :425-426 are the source-text pin
+#     (`expect(source).toContain(...)`) that stood as the threading proof.
+#     packages/core/src/app/dispatch-lane-sync.ts:133-134
+#     boundedConflictPaths sorts and slices to MERGE_MAX_CONFLICT_PATHS and
+#     fits no byte bound; :233, :267, and :304 (three `failed` arms) and
+#     :417 (`conflicted`) answer `recorded: appended.recorded`, the
+#     lifecycle answer at exit 1 with `recorded: false` on a failed append;
+#     :328 (the contained `up-to-date`), :443 (the merge port's
+#     `up-to-date`), and :487 (`synced`) answer the delivered
+#     `state.write.failed` named failure.
+#     packages/core/src/contracts/merge.ts:406
+#     MERGE_MAX_CONFLICT_PATHS is 8, the delivered maximum.
 #
 # Phase order, and why
 #   1 contracts, configuration, the three refusal rows, the branch-point
@@ -991,10 +1149,22 @@
 # TC-LOCKSTEP-001 step 8, TC-LOCKSTEP-003 step 7, TC-BEHIND-003 step 7,
 # TC-LANECAP-006 step 7, TC-LANECAP-007 step 7, and TC-SYNCFACT-004 step
 # 7, and TC-SYNCTAIL-006 gained its arm G; and the case set is still 55).
-# Review iteration 3 moved no step and test plan v1.6 is unchanged since,
-# so the arms R59 to R61 order are cited by content under the cases that
-# already own their subject; finding I-29 records that v1.6 names none of
-# them by step.
+# Test plan v1.7 then appended after each case's last and moved none:
+# TC-BEHIND-003 step 8 (the two-checkout board arm, R59), TC-SYNCTAIL-003
+# step 10 (the wide-conflict bound), TC-SYNCTAIL-007 step 8 (the echoed
+# `paths`), and TC-SYNCTAIL-013 steps 12 to 14 (the wiring-point and
+# composed-runtime arms, R61), with TC-SYNCFACT-001 step 6 gaining its
+# refusals (i) to (l) in place. Test plan v1.8 (each cited step re-read
+# there) appended TC-SYNCTAIL-013 step 15 (the real-runtime transport arm,
+# R62), reworded its step 14 (the composed arm REPLACES the source-text
+# pin, R63), added TC-SYNCFACT-001 step 6 arms (m) and (n) and the
+# exit-1 half of TC-SYNCTAIL-008 step 5 (the append-failure split, R64),
+# and added arm G, the eight-long-path conflict, to TC-SYNCTAIL-003
+# (step 10), TC-SYNCTAIL-007 (step 8), and TC-SYNCTAIL-008 (steps 3 and
+# 12), beside TC-SYNCFACT-001 steps 3 and 6 (the prefix cut, R65). No
+# step moved and the case set is still 55, so the arms R59 to R65 are
+# cited by step under the cases that own their subject; finding I-29 is
+# settled.
 #
 # AC ownership: each of the nineteen acceptance criteria is owned by exactly
 # one phase, the phase that completes it. The phases in brackets carry a
@@ -1135,10 +1305,16 @@
 #     disclosures already include the push parity reference, the lane-push
 #     references make the delivered maximum seven, and at most two sync
 #     references are added (NFR-8).
-#     A failed record append is never a silent `recorded: false`: every
-#     record outcome fails closed with the delivered `state.write.failed`
-#     identity at exit 2, the merge port's `up-to-date` included (R44,
-#     R52, R61; spec v1.8 section 8.1).
+#     A failed record append follows ONE declared split (R64; spec v1.9
+#     section 8.1 `sync` exits, section 8.2, DM-4, Appendix D): the
+#     `synced` record and BOTH `up-to-date` answers, the contained path's
+#     and the merge port's, fail closed with the delivered
+#     `state.write.failed` identity at exit 2 and no successful answer,
+#     never a silent `recorded: false` (R44, R52, R57, R61); a
+#     `conflicted` or `failed` record whose append fails keeps its own
+#     answer at exit 1 with `recorded: false`, because the sync cause and
+#     the conflicted paths are the more useful report and exit 2 would
+#     mask them.
 #   - The budget bounds merges, not fetches or answers (DEC-11, NFR-5): a
 #     spent lane still fetches and tests, answers `up-to-date` when its
 #     branch contains the base, and answers `sync-budget-exhausted` only
@@ -1161,9 +1337,11 @@
 #     phase 4 declares, R61), and the fetch seam is the seam that joins
 #     the static no-shell surface (R27).
 #   - The CI read is the CI-only head mode `verify gates <ref> --head <sha>`
-#     (R12, NG-13, R25, R35): no pull-request resolution, the lifecycle and
-#     pull-request gates skipped, and no verification record and no capsule
-#     event appended (a CI-only evaluation must not feed `merge`'s
+#     (R12, NG-13, R25, R35, R62): the repository target is resolved by
+#     one bounded local read BEFORE the first check-run read (no provider
+#     call, no pull-request resolution); the lifecycle and pull-request
+#     gates are skipped, and no verification record and no capsule event
+#     is appended (a CI-only evaluation must not feed `merge`'s
 #     freshness envelope); the mode returns the delivered verdict
 #     (`pass | fail | unknown`) with the delivered `ci-*` outcome and
 #     reason tokens, and the TAIL derives exactly one of green, red,
@@ -1176,7 +1354,7 @@
 #     rejection before any read. The flag is value-taking and is read as
 #     `--head` (R42), the window is the head handler's, over the injected
 #     clock (R45), and `--check` is read as `--check` (R43); phase 5's
-#     comments carry all three.
+#     comments carry all four.
 #   - The sync merge is an append-only merge behind three preconditions
 #     (R21, R34): an attached HEAD on the lane's change branch, a clean
 #     working tree (no tracked or staged modification and no merge or
@@ -1226,7 +1404,9 @@
 # v1.6 raises I-28 to I-30 (I-28 is settled by R59 to R61, I-29 is routed
 # to the test-plan writer, I-30 is the follow-up note R61 records), settles
 # I-25(b) by spec v1.8 (R61), and carries R59 to R61 into the phase
-# comments.
+# comments; v1.7 raises I-31 to I-33 (I-31 is settled by R63, I-32 and
+# I-33 are routed to the PM), settles I-29 (test plan v1.7 and v1.8), and
+# carries R62 to R65 into the phase comments.
 #   I-1 (owned by phase 1; open) The three refusal rows move a wider pinned
 #      family than TC-ERRTABLE-001 names. The tree pins the table's total
 #      (173) and the dispatch kind's size (5) in eight suites and one strict
@@ -1520,7 +1700,10 @@
 #      8.1's `sync` exits, section 8.2, DM-4, and Appendix D now name
 #      EVERY record outcome, the merge port's `up-to-date` included
 #      (review-3 F-5 found that path answering `recorded: false`), and
-#      phase 5's step 4 declares it. The gap it closed: spec v1.7 F-4 read
+#      phase 5's step 4 declares it; from v1.7, R64 and spec v1.9 narrow
+#      the rule to the `synced` record and both `up-to-date` answers, a
+#      `conflicted` or `failed` record keeping its own answer at exit 1
+#      with `recorded: false`. The gap it closed: spec v1.7 F-4 read
 #      "a record append that fails after an act otherwise succeeded is a
 #      named failure" in general, while its `sync` exits bullet, DM-4,
 #      ruling R44, and test plan v1.6 (TC-SYNCFACT-001 step 6, arm h) named
@@ -1614,13 +1797,13 @@
 #      in flux while the remediation runs: the audit is repeated before
 #      each remediation commit, and a path a later edit adds is declared
 #      there, before that commit.
-#   I-29 (route: test-plan-writer) Test plan v1.6's wording where spec
-#      v1.8 moved. (a) The posture: TC-BEHIND-003 step 5, TC-LOCKSTEP-003
-#      steps 3 and 7, and the DM-7, NFR-6, and AC-F6-1 rows read "at most
-#      one bounded lane-sync family read per answer" for all three
-#      surfaces, where spec v1.8 (R59) reads it per lane-sync store and
-#      `board --all` takes one per project store; v1.6 names the R59
-#      board arm by no step (two checkouts; `board --project beta`;
+#   I-29 (settled by test plan v1.7 and v1.8) Test plan v1.6's wording
+#      where spec v1.8 moved. (a) The posture: TC-BEHIND-003 step 5,
+#      TC-LOCKSTEP-003 steps 3 and 7, and the DM-7, NFR-6, and AC-F6-1
+#      rows read "at most one bounded lane-sync family read per answer" for
+#      all three surfaces, where spec v1.8 (R59) reads it per lane-sync
+#      store and `board --all` takes one per project store; v1.6 names the
+#      R59 board arm by no step (two checkouts; `board --project beta`;
 #      `board --all`). (b) The record: no step asserts the merge-port
 #      `up-to-date` append failure (review F-5), the absent `headBefore`
 #      record form (F-12), or the 8-entry `paths` bound (F-8), all three
@@ -1631,8 +1814,10 @@
 #      (F-9) are named by no step; TC-SYNCTAIL-013's threading cell is a
 #      source-text pin on production.ts. The plan declares the spec's
 #      reading and the arms R59 to R61 order; each lands inside a case
-#      v1.6 already owns, so no case, AC mapping, or owner is expected to
-#      move.
+#      v1.6 already owns, so no case, AC mapping, or owner moved. Settled:
+#      test plan v1.7 named each arm by step (a: TC-BEHIND-003 step 8; b:
+#      TC-SYNCFACT-001 step 6, arms j, k, and l; c: TC-SYNCTAIL-013 steps
+#      12 to 14), and v1.8 re-derives from spec v1.9.
 #   I-30 (route: PM; the follow-up note R61 records, not fixed here) Two
 #      residues review iteration 3 named as info. (a) At 373a727b0 one
 #      test title read "a payload over 512 bytes is refused" while its
@@ -1651,6 +1836,42 @@
 #      does not name; F-13, the fetch seam resolves the remote by reading
 #      `.git/config` directly, capped at 64 KiB, and follows no
 #      `include`. Both are recorded here for the PM.
+#   I-31 (settled by R63) Plan v1.6 phase 5 and test plan step 14
+#      disagreed on the `lane.ci-wait` threading proof: the plan read
+#      "beside its source-text pin, which stays a pin" and the test plan
+#      "in place of the source-text pin". Review iteration 4 (F-2) found
+#      only the pin delivered. Settled: the composed-runtime arm is
+#      delivered and REPLACES the pin; the plan now reads as the test plan
+#      does (phase 5's default-source bullet).
+#   I-32 (route: PM; recorded, declared nowhere) Three info residues of
+#      review iteration 4 that no ruling moves. (a) F-5: at a3bef44ea the
+#      head handler's doc block sits above VERIFY_GATES_CI_POLL_MS in
+#      packages/cli/src/commands/verify-gates.ts, so the handler has no
+#      doc of its own; its remedy is a move inside that file, already in
+#      phase 5's scope, and it moves no plan passage. (b) F-6: the
+#      full-run failure of TC-DAEMON-121, a delivered suite outside this
+#      change's diff
+#      (tests/behaviour/daemon-foreground-stop-latency.test.ts:131), is a
+#      load flake, not a defect of this change: the arm's 250 ms bound
+#      equals the delivered clock's poll period, and the remedy is a
+#      follow-up work item that gives the arm slack, never an edit here.
+#      (c) F-7: three remediation commits carry `docs(GH-412)` subjects
+#      while 51efb94b0 holds production code, the mismatch R50 already
+#      accepted under the squash merge; recorded for audit. None blocks,
+#      and the quality-gates evidence records any rerun.
+#   I-33 (route: PM; a spec and test-plan alignment, declared by neither
+#      ruling) The `--check` echo of a long-path conflict. Spec v1.9
+#      Appendix D gives the RECORD only the cut `paths` prefix and puts
+#      the total in the ANSWER member `pathsTotal`; TC-SYNCTAIL-007 step 8
+#      of test plan v1.8 expects the `--check` echo of an eight-long-path
+#      record to "name the total 8" and to invent no field. The echo reads
+#      the landed record, so it can name only what that record carries:
+#      either the record carries the total (a record-layout change in the
+#      spec, its validator, and TC-SYNCFACT-001) or the echo cannot name
+#      it (a test-plan step change). Meanwhile this plan declares the
+#      spec's reading: the invocation that computes the cut names the
+#      total, the record carries the prefix only, and `--check` echoes
+#      exactly what the record carries (phase 5's step 5).
 #
 schemaVersion: delivery.plan.v1
 workItemRef: GH-412
@@ -1748,9 +1969,12 @@ phases:
     #     (keyed per work item), the payload of Appendix D in its declaration
     #     order (schema, ref, repository, branch, baseRef, baseHead, headBefore,
     #     outcome, recordedAt; headAfter exactly when synced, paths exactly
-    #     when conflicted, sorted and bounded to the delivered
-    #     MERGE_MAX_CONFLICT_PATHS bound of 8 entries (R61; spec v1.8 DM-4,
-    #     NFR-8, Appendix D; review-3 F-8), cause exactly when failed,
+    #     when conflicted, sorted, cut to at most the delivered
+    #     MERGE_MAX_CONFLICT_PATHS maximum of 8 entries and then to the
+    #     largest whole-path prefix that fits the 1024-byte record, never a
+    #     partial path (R61, R65; spec v1.9 DM-4, NFR-8, Appendix D;
+    #     review-3 F-8, review-4 F-4; the cut is phase 5's step 3),
+    #     cause exactly when failed,
     #     iteration exactly when the invocation that wrote the record
     #     completed a merge (R26), attemptId and sessionId exactly when
     #     a lane record was readable), identifiers and full-hex SHAs only,
@@ -1827,6 +2051,16 @@ phases:
     #     one tail rule is keyed on (the phase-5 tail comment): the lane
     #     reads it from the answer and never from `iteration`. It moves no
     #     outcome token; the answer set stays five values.
+    #   - The additive `pathsTotal` member on the `laneSync` answer object
+    #     (spec v1.9 section 8.1 and Appendix D; R65): present exactly when
+    #     the answer is `conflicted`, the total number of conflicted paths
+    #     detected before the list was cut to its 8-entry and byte-fit
+    #     prefix, so the answer names how many paths `paths` does not
+    #     list. The RECORD carries no such member and no partial path: its
+    #     `paths` are the prefix alone. Phase 5's use case computes both;
+    #     the validator in this phase's scope refuses a record past the
+    #     8-entry maximum and accepts the cut list (TC-SYNCFACT-001 steps 3
+    #     and 6).
     #   - The fetch act's outcome contract (finding I-21): the bounded
     #     outcome union the `sync` use case consumes through its injected
     #     fetch port, the shape the phase-4 seam returns, in the pattern of
@@ -2838,16 +3072,25 @@ phases:
     #     discipline), the merge is aborted, and nothing is left behind: no
     #     commit, no conflicted index entry, the head unchanged. The path
     #     list is SORTED and BOUNDED to the delivered
-    #     MERGE_MAX_CONFLICT_PATHS bound of 8 entries
+    #     MERGE_MAX_CONFLICT_PATHS maximum of 8 entries
     #     (packages/core/src/contracts/merge.ts:406, this phase's scope;
-    #     R61; review-3 F-8; spec v1.8 F-5, DM-4, NFR-8), in the
+    #     R61; review-3 F-8; spec v1.9 F-5, DM-4, NFR-8), in the
     #     operation's outcome and therefore in both the record and the
-    #     answer (phase 5's step 3), so a wide conflict still lands its
-    #     record inside the 1024-byte bound. The bound is applied at the
+    #     answer (phase 5's step 3). Eight entries are the declared
+    #     MAXIMUM and not a sufficient bound by themselves (R65; review-4
+    #     F-4): at a3bef44ea eight production-length paths of 70
+    #     characters serialized to 1050 bytes, the validator refused the
+    #     record, and the family stayed empty. The use case therefore cuts
+    #     the sorted list to the LARGEST WHOLE-PATH PREFIX whose serialized
+    #     record fits the 1024-byte bound (trailing paths drop until it
+    #     fits), never past the 8 entries; the record carries whole paths
+    #     only, never a partial path, and the answer names the total path
+    #     count (phase 5's step 3). The 8-entry maximum is applied at the
     #     latest in the use case, packages/core/src/app/dispatch-lane-sync.ts
-    #     (phase 5's scope), and may be applied in the seam, this phase's
-    #     scope; at 373a727b0 neither bounded it (the use case sorted the
-    #     list at :387 and :405 and capped it nowhere);
+    #     (phase 5's scope; at a3bef44ea its :133-134 slices to the
+    #     maximum and fits no byte bound), and may be applied in the seam,
+    #     this phase's scope; at 373a727b0 neither bounded it (the use
+    #     case sorted the list at :387 and :405 and capped it nowhere);
     #   - the outcome shapes carry identifiers, refs, and full-hex SHAs only:
     #     no stderr, no remote URL, no diff. The operation's argument surface
     #     cannot name a ref other than the branch, the base, and the fetched
@@ -3043,7 +3286,8 @@ phases:
     #   - the conflict arm returns the conflicted path, aborts, and leaves
     #     the head unchanged with a clean status and no merge in progress;
     #     its path list is sorted and holds at most the delivered 8
-    #     entries (R61);
+    #     entries (R61; the maximum only: the byte-fit prefix cut is the
+    #     use case's, phase 5's step 3, R65);
     #     the dirty-tree arm (a modified tracked file; untracked files are
     #     permitted, R34) and the detached-HEAD arm refuse before any merge
     #     starts;
@@ -3212,12 +3456,23 @@ phases:
     #    the delivered `merge.transaction-aborted` refusal at exit 1 naming
     #    the unmet one, with no merge started, no `laneSync` outcome, no
     #    record, no iteration consumed, and no pull request (TC-SYNCTAIL-003
-    #    arms B to D). A conflict is `conflicted` with its paths SORTED and
-    #    BOUNDED to the delivered MERGE_MAX_CONFLICT_PATHS bound of 8
-    #    entries, in the record and in the answer (R61; review-3 F-8; spec
-    #    v1.8 F-5, DM-4, NFR-8; the bound's home is phase 4's comment), so
-    #    a wide conflict still lands its record inside the 1024-byte
-    #    bound; the merge is
+    #    arms B to D). A conflict is `conflicted` with its paths SORTED,
+    #    cut to at most the delivered MERGE_MAX_CONFLICT_PATHS maximum of
+    #    8 entries, and then cut to the LARGEST WHOLE-PATH PREFIX whose
+    #    serialized record fits the 1024-byte bound, the same list in the
+    #    record and in the answer, the record never carrying a partial
+    #    path, and the answer naming the total path count in `pathsTotal`
+    #    (R61, R65; review-3 F-8, review-4 F-4; spec v1.9 F-5, section 8.1
+    #    answer contract, DM-4, NFR-8, Appendix D; the maximum's home is
+    #    phase 4's comment, the cut is made HERE, where the whole record
+    #    is assembled). Eight entries are a maximum, not a sufficient
+    #    bound: at a3bef44ea eight production-length paths of 70
+    #    characters made a 1050-byte record the validator refused, so a
+    #    long-path conflict landed no record while a merely wide one did.
+    #    Now a wide conflict (TC-SYNCTAIL-003 arm F) and an eight-long-path
+    #    conflict (arm G, the answer naming the total 8) both land a
+    #    complete record (TC-SYNCTAIL-003 step 10, TC-SYNCTAIL-008 steps 3
+    #    and 12, TC-SYNCFACT-001 steps 3 and 6); the merge is
     #    aborted, and nothing left behind; it consumes no
     #    iteration either. A refused fetch is `failed` with its closed
     #    cause and starts no merge; its one `failed` record carries the
@@ -3227,13 +3482,14 @@ phases:
     #    store fence after the act, bound to the attempt and session identity
     #    of the newest readable lane record (absent, never null, when none is
     #    readable). A fence or append that fails in one bounded attempt is
-    #    a NAMED FAILURE for EVERY record outcome (R44, R48, R52, and R61;
-    #    spec v1.8 section 8.1 `sync` exits, F-4, section 8.2, DM-4; test
-    #    plan v1.6 TC-SYNCFACT-001 step 6, arm h, TC-SYNCTAIL-008 step 12;
+    #    a NAMED FAILURE for the `synced` record and for BOTH `up-to-date`
+    #    answers, the contained path's and the merge port's (R44, R48,
+    #    R52, R57, R61; spec v1.9 section 8.1 `sync` exits, F-4, section
+    #    8.2, DM-4, Appendix D; test plan v1.8 TC-SYNCFACT-001 step 6, arms
+    #    h and l, TC-SYNCTAIL-008 step 12, TC-SYNCTAIL-012 step 3;
     #    review-3 F-5): no successful answer, the delivered
     #    `state.write.failed` identity at the delivered state-failure exit,
-    #    2 (never a forced exit 1), never a silent `recorded: false`. No
-    #    exception remains; v1.5's "ONE exception" wording is gone. The
+    #    2 (never a forced exit 1), never a silent `recorded: false`. The
     #    ruled and tested cell is `synced`: the merge completed, no record
     #    carrying `iteration` is in the family, and the command fails
     #    closed rather than answering success. The contained path's
@@ -3241,12 +3497,25 @@ phases:
     #    `up-to-date` the MERGE PORT reaches (R61): at 373a727b0 that one
     #    path (packages/core/src/app/dispatch-lane-sync.ts:413-445) still
     #    answered `ok: true` with `recorded: false` while the contained
-    #    path (:311-321) failed closed. `conflicted` and `failed` records
-    #    follow the same rule: a record that cannot land is never disclosed
-    #    as a success. `recorded: false` remains the disclosure of an
-    #    answer that ATTEMPTS no append: the answer-only
-    #    `sync-budget-exhausted` and every `--check` answer. The act is
-    #    neither retried nor repeated and no partial record exists. The
+    #    path (:311-321) failed closed. A `conflicted` or `failed` record
+    #    whose append fails KEEPS ITS OWN OUTCOME (R64; review-4 F-3): the
+    #    answer is the data-bearing `conflicted` or `failed` answer at
+    #    exit 1 with `recorded: false` and no `recordedAt`, its `cause` and
+    #    its conflicted `paths` intact, because the sync cause is the more
+    #    useful report and the `state.write.failed` identity at exit 2
+    #    would mask them; nothing folds, because the fold draws only from
+    #    a landed record (TC-SYNCFACT-001 step 6, arms m and n,
+    #    TC-SYNCFACT-004 step 7, TC-SYNCTAIL-008 step 5). That is what the
+    #    code did at a3bef44ea (:233, :267, :304, and :417); v1.6 of this
+    #    plan, spec v1.8, and test plan v1.7 overstated the rule as
+    #    holding for every record outcome. It is not the silent
+    #    `recorded: false` SUCCESS this step forbids: no success is
+    #    claimed. `recorded: false` is therefore the disclosure of an
+    #    answer that ATTEMPTS no append (the answer-only
+    #    `sync-budget-exhausted` and every `--check` answer) and of a
+    #    `conflicted` or `failed` answer whose record could not land. The
+    #    act is neither retried nor repeated and no partial record exists.
+    #    The
     #    validator enforces the
     #    phase-1 presence rules in both directions (R39): the
     #    unresolved-base `failed` record, with neither `baseRef` nor
@@ -3265,7 +3534,11 @@ phases:
     #    merge, and no record. It reports the
     #    newest record's outcome plus the additive `behind` boolean (DM-12,
     #    DEC-14, R17) and the additive `consumed` boolean (R38), and invents
-    #    no outcome; it echoes no `iteration` member, because it completed
+    #    no outcome; a `conflicted` newest record is echoed with its
+    #    `paths` exactly as they landed, the sorted cut prefix, and no
+    #    invented field (R65; TC-SYNCTAIL-007 step 8, which also expects
+    #    the echo to name the total: finding I-33); it echoes no
+    #    `iteration` member, because it completed
     #    no merge, even when the newest record carries one (R50; spec v1.7
     #    DM-12; TC-SYNCTAIL-007); the answer set stays five values. With
     #    no recorded base head it answers `failed` with the delivered
@@ -3289,8 +3562,10 @@ phases:
     #    fetched, so never on a `failed` answer (R39); `headBefore`
     #    exactly when the lane's head could be read before the act and
     #    absent otherwise, never an empty string (R61); `headAfter` exactly
-    #    when `synced`, `paths` exactly when `conflicted`, sorted and at
-    #    most the delivered 8 entries (R61), `cause` exactly
+    #    when `synced`, `paths` exactly when `conflicted`, sorted, at most
+    #    the delivered 8 entries, and cut to the largest whole-path prefix
+    #    that fits the record, and `pathsTotal` exactly when `conflicted`,
+    #    the total path count before the cut (R61, R65), `cause` exactly
     #    when `failed`, `iteration` exactly when THIS invocation completed a
     #    merge and never merely because the lane's iteration is spent (R26);
     #    `consumed` present on EVERY form, `true` and `false` both present
@@ -3304,8 +3579,10 @@ phases:
     #    line when absent. Exit 0 exactly for `up-to-date` and `synced`; exit
     #    1 for `conflicted`, `failed`, and `sync-budget-exhausted`, each a
     #    data-bearing answer with no top-level error identity; a record
-    #    append that fails is the named failure of step 4 at exit 2,
-    #    whatever the outcome. Redaction
+    #    append that fails is the named failure of step 4 at exit 2 on the
+    #    `synced` record and on either `up-to-date` answer, and leaves the
+    #    data-bearing exit 1 answer in place with `recorded: false` on
+    #    `conflicted` and `failed` (R64; step 4). Redaction
     #    rides the delivered serialization chokepoint unchanged.
     # The command runs no gate, pushes nothing, and reads no CI. Those are
     # the tail's next acts, and the lane runs them in the instructed order.
@@ -3323,11 +3600,25 @@ phases:
     # request (TP-R3: the record stays `synced`). An absent commitlint
     # configuration is SKIP, never the ERROR fixture (TP-R17).
     # The CI read is the declared CI-only head mode of `verify gates`
-    # (R12, R25; finding I-5), in four parts:
+    # (R12, R25; finding I-5), in these parts:
     #   - the mode: `verify gates <ref> --head <sha>`
     #     (AC-F5-5, TC-SYNCTAIL-013).
     #     It reads the required checks of the named pushed head through the
-    #     delivered workflow and check-run reads, resolves NO pull request
+    #     delivered workflow and check-run reads, and resolves the
+    #     REPOSITORY TARGET before its first check-run read (R62): one
+    #     `runtime.readRepository()` at the top of the head handler, as the
+    #     non-head handler does, or a lazy resolution inside the edge's
+    #     `readCheckRuns`; either way one bounded local read of the
+    #     checkout's own remote, no provider call, and no pull-request
+    #     resolution. Without it the edge's `readCheckRuns` answers
+    #     `address-unresolved` while its target is undefined, and at
+    #     a3bef44ea that was every production invocation: the handler
+    #     (packages/cli/src/commands/verify-gates.ts:603-626) reached
+    #     `runtime.readCheckRuns` (:625) with no `readRepository()` before
+    #     it, so `verify gates <ref> --head <sha>` answered
+    #     `verify.gates.unavailable` with zero transport calls and the
+    #     `pr_creation` tail could never pass its CI read after a sync
+    #     (review-4 F-1). The mode resolves NO pull request
     #     (the open-PR read records zero invocations), skips the lifecycle
     #     and pull-request gates (zero evaluations of lifecycle-finalization,
     #     push-parity, owner-gate, and squash-preflight), and appends
@@ -3395,10 +3686,17 @@ phases:
     #     phase's scope for its `LANE_DEFAULTS` export (the package root,
     #     packages/core/src/index.ts, already in scope, re-exports it). The
     #     threading proof is a COMPOSED-runtime arm over a non-default
-    #     `lane.ci-wait` value, in
-    #     tests/behaviour/verify-gates-head-mode.test.ts, beside its
-    #     source-text pin on production.ts, which stays a pin
-    #     and is no longer the only proof;
+    #     `lane.ci-wait` value (R63; review-4 F-2; TC-SYNCTAIL-013 step
+    #     14), in tests/behaviour/verify-gates-head-mode.test.ts: through
+    #     `createProductionComposer` plus `runEntrypoint` with a real
+    #     config directory, the read reaches the transport, the pending
+    #     answer's `boundMs` equals the configured value, and `0` is
+    #     exactly one read with no sleep. The arm REPLACES the source-text
+    #     pin on production.ts (`expect(source).toContain(...)`, :425-426 at
+    #     a3bef44ea, which v1.6 of this plan kept beside it and which was
+    #     the only proof delivered): no source-text pin remains as the
+    #     threading proof, and the plan and the test plan now read the same
+    #     (finding I-31);
     #   - the wiring points (R61; review-3 F-3): three fixes of iteration 2
     #     are proven where they are WIRED, through the head handler and
     #     not only through the pure `evaluateHeadCi` or by inspection: a
@@ -3409,7 +3707,34 @@ phases:
     #     answer whose record append fails returns the delivered
     #     `state.write.failed` identity at exit 2 (step 4; in
     #     tests/behaviour/dispatch-sync-command.test.ts, this phase's
-    #     scope);
+    #     scope; a `conflicted` or `failed` answer whose append fails
+    #     keeps exit 1 with `recorded: false` there too, R64). The first
+    #     two run through the handler AND the composed runtime
+    #     (TC-SYNCTAIL-013 steps 12 and 13), and the expected-job set is
+    #     honoured on that same path, never only through the pure
+    #     evaluator;
+    #   - the real-composition arm (R62; review-4 F-1; TC-SYNCTAIL-013
+    #     step 15): the REAL `createVerifyGatesCommandRuntime`, in its
+    #     production instance shape over a temporary checkout with an
+    #     `origin` remote and an injected provider transport (the
+    #     repository resolution not stubbed away and the check-run read not
+    #     injected as a function), is invoked as `verify gates <ref> --head
+    #     <sha>`: the transport receives
+    #     `/commits/<sha>/check-runs?per_page=100`, a green page answers
+    #     the delivered `pass` with `ci-green`, and no pull request is
+    #     resolved. Its CONTROL is a runtime with the repository resolution
+    #     removed (the pre-fix shape): the same invocation answers
+    #     `verify.gates.unavailable` on `address-unresolved` with ZERO
+    #     transport calls, so the arm discriminates. At a3bef44ea every
+    #     arm of tests/behaviour/verify-gates-head-mode.test.ts injected
+    #     `readCheckRuns` and a `readRepository` stub the head path never
+    #     called, which is how the production defect stayed invisible
+    #     through three review iterations: the injected-read arms alone are
+    #     no evidence for the composition. Both arms land in that suite,
+    #     already in this phase's scope. A checkout fixture the arms need
+    #     lands under one of this phase's two declared fixture folders
+    #     (`tests/fixtures/dispatch` or `tests/fixtures/verify-gates`), so
+    #     no scope entry moves;
     #   - the grammar: `--head` takes exactly one full-hex SHA; a missing,
     #     short, or non-hex value is refused before any read, and the mode
     #     adds no error identity (R52; test plan v1.6 TC-SYNCTAIL-013 step
@@ -3615,8 +3940,9 @@ phases:
     # declarations, so it cannot silently shrink: the four keys, the record
     # kind, schema, and prefix, every record member, the two evidence
     # references, the three refusal rows, `baseRef`, `behind`, `laneSync`,
-    # the command `sync`, `--check`, `--head`, and the help and reference
-    # text of `sync`, `lanes`, `board`, `dispatch status`, and `verify
+    # `pathsTotal` (R65), the command `sync`, `--check`, `--head`, and the
+    # help and reference text of `sync`, `lanes`, `board`, `dispatch
+    # status`, and `verify
     # gates`. The last of those identifiers are coined in this phase, so
     # the case completes here; phase 1 coined the keys, the rows, and the
     # record vocabulary.
@@ -3691,8 +4017,10 @@ phases:
     #   - doc/planning/oss-tooling/milestones/m4/commands/sync.md: the
     #     reference page at the current milestone's command-page root,
     #     carrying `--help` and `--version`, and stating the tail, the exits
-    #     (a failed record append among them, for every record outcome:
-    #     R61), and the answer tokens as TC-SYNCTAIL-008 asserts them;
+    #     (a failed record append among them, for the `synced` record and
+    #     both `up-to-date` answers at exit 2, and for a `conflicted` or
+    #     `failed` record as its own exit 1 answer with `recorded: false`:
+    #     R61, R64), and the answer tokens as TC-SYNCTAIL-008 asserts them;
     #   - tests/fixtures/help-guide/coverage.json: the command and its page;
     #   - scripts/checks/help-guide-coverage.ts and
     #     tests/checks/reference-page-parity.test.ts: the `sync` arm of each
@@ -3881,14 +4209,21 @@ phases:
     #     pushes, reads CI on the pushed head, and reaches the pull-request
     #     step; the behind spent lane answers `sync-budget-exhausted` after
     #     its one fetch, with no merge and no record (AC-F5-4);
-    #   - `verify gates <ref> --head <sha>` resolves no pull request,
+    #   - `verify gates <ref> --head <sha>` resolves the repository target
+    #     before its first check-run read and so reaches the provider
+    #     through the shipped composition (the real-runtime arm requests
+    #     the check-runs URL and answers `pass` on a green page; its
+    #     no-resolution control answers `verify.gates.unavailable` with
+    #     zero transport calls; R62), resolves no pull request,
     #     evaluates no lifecycle or pull-request gate, appends nothing,
     #     answers a pushed head with no pull request with exactly one
     #     delivered verdict
     #     (`pass | fail | unknown`) and the delivered `ci-*` tokens, from
     #     which the tail derives exactly one of its four labels, adds no
     #     four-value contract constant and no verdict, reason, or failure
-    #     class, and leaves the full workflow byte-identical (AC-F5-5);
+    #     class, and leaves the full workflow byte-identical (AC-F5-5),
+    #     with a non-default `lane.ci-wait` reaching the handler through
+    #     the composed runtime and never proven by a source-text pin (R63);
     #   - `--head` is refused on the sibling forms: `verify change <ref>
     #     --head <sha>` and `verify deploy <ref> --head <sha>` answer the
     #     delivered unknown-flag/input rejection at exit 1 before any read,
@@ -3909,16 +4244,25 @@ phases:
     #     `failed` record carrying `baseHead` is refused
     #     `state.write.failed` (R39, TC-SYNCFACT-001 steps 1, 2, and 6);
     #   - a record append that fails is a named failure with no successful
-    #     answer for EVERY record outcome, `synced` and the `up-to-date` of
-    #     both paths included, the delivered `state.write.failed` identity
-    #     at exit 2, never a `recorded: false` success and never a silent
-    #     drop (R44, R48, R52, R61; TC-SYNCFACT-001 step 6, arm h;
-    #     TC-SYNCTAIL-008 step 12); an ancestry-read failure answers
+    #     answer for the `synced` record and for the `up-to-date` of both
+    #     paths, the delivered `state.write.failed` identity at exit 2,
+    #     never a `recorded: false` success and never a silent drop (R44,
+    #     R48, R52, R61; TC-SYNCFACT-001 step 6, arms h and l;
+    #     TC-SYNCTAIL-008 step 12), while a `conflicted` or `failed` record
+    #     whose append fails keeps its own answer at exit 1 with
+    #     `recorded: false`, its `cause` and `paths` intact, and folds
+    #     nothing (R64; TC-SYNCFACT-001 step 6, arms m and n,
+    #     TC-SYNCFACT-004 step 7, TC-SYNCTAIL-008 step 5); an
+    #     ancestry-read failure answers
     #     `failed` with the `unclassified` cause and starts no merge, and
     #     a merge reported up-to-date is recorded `up-to-date` with no
     #     iteration (R48; TC-SYNCFACT-004 step 7); a record whose
-    #     `headBefore` is absent is valid and a conflicted record's
-    #     `paths` hold at most the delivered 8 sorted entries (R61);
+    #     `headBefore` is absent is valid, and a conflicted record's
+    #     `paths` are the sorted list cut to at most the delivered 8
+    #     entries and then to the largest whole-path prefix whose record
+    #     fits the 1024-byte bound, with no partial path and the answer
+    #     naming the total path count (R61, R65: the wide-conflict and the
+    #     eight-long-path arms both land their records);
     #   - the answer obeys its bounds and its exits, and the human form is at
     #     most 16 lines and 2 KiB;
     #   - one tail invocation performs at most one fetch, one merge, one
@@ -4598,14 +4942,16 @@ phases:
     # v1.5, test plan v1.6): the governance block still cited test plan
     # v1.5 and plan v1.4, and the body line specification v1.6 and plan
     # v1.4. R61 aligns the two lagging sites with the References section,
-    # and "current" means current at the commit: because this revision
-    # and spec v1.8 move the artifacts once more, the one set the three
-    # sites carry when the record is committed is spec v1.8, plan v1.6,
-    # and test plan v1.6, and a later revision of any of the three
-    # artifacts moves the citation with it. No other byte of the record
-    # moves in this remediation: it stays Proposed with a null decision
-    # date, exactly one record exists, and neither amended record is
-    # edited.
+    # and "current" means current at the commit: at a3bef44ea the three
+    # sites carried spec v1.8, plan v1.6, and test plan v1.7 (review-4
+    # prior finding F-7, closed), and because review iteration 4 moves the
+    # artifacts once more (plan v1.7, spec v1.9, test plan v1.8), the one
+    # set the three sites carry when the remediation commits is spec
+    # v1.9, plan v1.7, and test plan v1.8, and a later revision of any of
+    # the three artifacts moves the citation with it. No other byte of the
+    # record moves in this remediation: it stays Proposed with a null
+    # decision date, exactly one record exists, and neither amended record
+    # is edited.
     # The record amends, in the spec's DEC-9 wording: TDR-0050 (DC-1 to DC-3:
     # the lease scope, the same-ref and other-ref verdicts, and the
     # never-renew rule, as they now apply to a lane lease) and TDR-0078 (the
@@ -4712,9 +5058,11 @@ phases:
     #     `verify gates <ref> --head <sha>`, the one rule keyed on the
     #     `sync` answer's `consumed` member (R38), the re-entry rule (the
     #     gate re-run over the corrected range before the push, R26), no
-    #     pull request on any refusal, a record append that fails, for
-    #     every record outcome, as the delivered `state.write.failed`
-    #     identity at exit 2 (R61), and the PR workflow's own pre-PR push
+    #     pull request on any refusal, a record append that fails on the
+    #     `synced` record or either `up-to-date` answer as the delivered
+    #     `state.write.failed` identity at exit 2 and on a `conflicted` or
+    #     `failed` record as its own exit 1 answer with `recorded: false`
+    #     (R61, R64), and the PR workflow's own pre-PR push
     #     unchanged and FOLLOWING the synced-head push when a sync ran,
     #     never the first remote write of a synced tail (R32,
     #     TC-DOCCHECK-001 step 4);
