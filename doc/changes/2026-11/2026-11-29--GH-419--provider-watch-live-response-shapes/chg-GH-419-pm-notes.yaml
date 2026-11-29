@@ -7,9 +7,9 @@ delivery_mode: autonomous
 
 phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:49:58.634Z }
-  specification: { started: null, completed: 2026-11-29T21:22:45.923Z }
-  test_planning: { started: null, completed: 2026-11-29T21:12:30.279Z }
-  delivery_planning: { started: null, completed: 2026-11-29T21:20:15.105Z }
+  specification: { started: null, completed: 2026-11-29T21:32:07.679Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -166,6 +166,44 @@ notes:
       must include the DoD appendix (or a DoD section) as a required artifact,
       the same way the milestone and the branch declaration are required. Both
       spec gaps this lane found were checklist omissions, not reasoning errors."
+    type: retro
+    date: "2026-11-29"
+  - text: "DoR iteration 1 (readiness-review/readiness-iter-1.md): NOT_READY with
+      one blocking major finding and nine non-blocking findings. Blocking #1
+      (plan_doc_update_coverage): the spec's §22 and Appendix E bullet 11 and
+      plan phase 6 omit feature-provider-engine.md from the reconciliation set,
+      although this change reclassifies a present non-null non-numeric
+      nextResetTime on the delivered provider quota path to
+      provider.quota.malformed (DEC-4, §8.5, AC-F8-3, RSK-10); that page's
+      malformed list (L145) and its 'no valid reset -> reset_missing' rule
+      (L143) would ship contradicting the change. Minor #2: the
+      provider-profiles page's opening summary (L34, 'weekly and rolling') and
+      its watch-target key list (L46, no currency) are outside §22's named
+      edits. Minor #3: tests/checks/doc-conformance.test.ts holds a required
+      phrase over the sentence phase 6 rewrites and is undeclared. Minor #4:
+      AC-F5-1 must be qualified to a JSON object response, since observedFields
+      is absent for a non-object body. Minor #5: test plan §2 says 'four
+      required behaviours' and RSK-1..RSK-9. Minor #6: TC-WHERM-001's fetch-spy
+      arms cannot live in a tests/behaviour/provider-* file because
+      providerTestFiles() forbids the literal fetch(. Nits #7 phase-6 staging
+      wording; #8 plan header cites spec v1.1/Appendices A..D; #9 AC-F9-2 has
+      two Given clauses; #10 the new malformed failure classes are absent from
+      announcementCodeForCondition's list (no live gap, unstated). Reopened
+      specification, test_planning and delivery_planning. The reviewer also
+      observed (not a finding) that the branch had six commits at gate time, not
+      the twelve the hand-off stated; the brief was wrong and no artifact
+      depends on it."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the DoR caught a second consequence of DEC-4 that the change's own
+      artifacts missed: the system-spec page that owns the delivered provider
+      quota path was not in the phase-7 reconciliation set even after §8.5 and
+      AC-F8-3 recorded the behavior change. Improvement: when a spec records a
+      behavior change to a delivered path, the same edit must name the
+      current-truth page that states that behavior, in §22 and in the DoD, so
+      the doc set cannot lag the behaviour. This is the second spec-side
+      omission of the same root cause (an incomplete consequence list for one
+      decision), and both were caught by reviewers rather than by PM."
     type: retro
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is
