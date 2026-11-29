@@ -5,19 +5,27 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 07. Affected paths and parallelism
 
-`../parallel-delivery.md` already names the mechanism as strategy 3, "structured plan
-locations": the contract's Work section lists the exact locations each phase will modify, and the
-scheduler computes overlap mechanically. This file makes that concrete and adds the audit
-that keeps the declaration honest.
+`../parallel-delivery.md` names four strategies for deciding overlap. This pack keeps one:
+strategy 3, structured plan locations. The Work section of the contract lists the exact
+locations each phase will modify, and the scheduler computes overlap mechanically. Its
+strategy 4, the hybrid default, is not adopted here: neither declared areas nor a
+coordinator's judgment enters the verdict, and an undeclared scope serializes. The concept's
+open question 3, where the declaration lives, is answered by the paths of the Work section;
+the ticket's typed block carries advisory hints. This file makes the computation concrete
+and adds the audit that keeps the declaration honest.
 
-## Why paths live in the plan
+**The word lane.** Here, and in the typed engine, a lane is the execution of one change in
+one worktree. The long-lived virtual team that `../parallel-delivery.md` calls a lane is
+another thing, and this pack does not use the word for it.
 
-- The plan is the only artifact that knows **when** a path is touched (the phase) and
-  **why** (the step). The specification knows the components; the diff knows the aftermath.
+## Why paths live in the Work section
+
+- The Work section is the only place that knows **when** a path is touched (the phase) and
+  **why** (the step). The scope knows the components; the diff knows the aftermath.
 - The scheduler needs the declaration **before any code exists**. A prediction from the ticket
-  is coarse; a declaration from the plan is precise.
+  is coarse; a declaration from the Work section is precise.
 - The audit needs a baseline. A declared path that is not modified, or a modified path that
-  was not declared, is evidence about the plan's quality.
+  was not declared, is evidence about the declaration's quality.
 
 ## Granularity
 
@@ -28,11 +36,14 @@ that keeps the declaration honest.
   is read or written for that interface: a write may change its shape, a read uses it. Two lanes
   that only read the same interface can run in parallel; a lane that writes it and a lane
   that reads it cannot, unless the reader is updated in the same lane.
-- **Kind.** `add`, `modify`, `delete`. A delete is a write for conflict purposes.
-- **Globs are conservative.** A glob expands to the files it matches at plan time; an
-  unmatched glob is a lint warning. A glob that matches a large tree serializes the change;
-  the contract author is encouraged to enumerate.
+- **Edit.** `add`, `modify`, `delete`. A delete is a write for conflict purposes.
+- **Globs are conservative.** A glob expands to the files it matches when the contract is
+  validated; an unmatched glob is a lint warning. A glob that matches a large tree serializes
+  the change; the contract author is encouraged to enumerate.
 - **Generated files and lockfiles** are declared as `generated` and serialize by default.
+- **Scheduler fields.** A phase carries scheduler fields, unchanged in name and meaning from
+  the plan of today (`leases`, `weightClass`, `doneArtifacts`): designed inputs of
+  `DeliveryTier` and `LaneLease` in `../primitive-catalogue.md` (Q52).
 
 ## Conflict classes
 
@@ -43,7 +54,7 @@ that keeps the declaration honest.
 | `write-overlap` | both write the same path | serialize |
 | `interface-overlap` | one changes an interface the other reads | order by dependency; the reader waits |
 | `test-overlap` | both modify the same test file or fixture | serialize |
-| `order-dependency` | the plan declares `dependsOn` a change that is not merged | wait |
+| `order-dependency` | the Work section declares `dependsOn` a change that is not merged | wait |
 | `generated-or-lockfile` | a lockfile, a generated inventory, or a snapshot | serialize |
 
 Conservative default: an undeclared or fuzzy scope serializes. The cost of a false serial is
@@ -68,17 +79,29 @@ conflicts(A, B):
 The comparison is computed on the declared path sets, not on the diff. The diff is the audit's
 job.
 
+`jaiship contract conflicts <ref> <ref>` gives the verdict. It runs at admission to delivery
+and again before the pull request, because either contract may have been revised in between.
+The queue runs it pairwise for every ready change, and the brief shows each verdict that
+concerns the change (decision 53).
+
 ## Scheduler decision
 
 - `parallel`: both lanes may run; the queue grants both leases if the per-repository cap
   allows it.
-- `serialize`: the second lane waits for the first to land, then re-plans its phase bundle
-  with a rebase note.
-- `order`: the reader waits for the writer; the dependency is explicit in both plans.
+- `serialize`: the second change waits for the first to land. It is parked before `delivery`,
+  the queue admits it when the first has landed, and its bundle then carries a rebase note.
+- `order`: the reader waits for the writer; the dependency is explicit in both contracts.
 - `read-only-overlap`: parallel; the reader's bundle carries a note that the path may move,
   and the reader re-syncs at its next phase boundary.
 
-The decision is recorded with the plan revisions that produced it, so a later conflict is
+**Admission is the guard of `delivery`.** A change that waits is parked. The queue admits it
+when three facts hold: the preflight is green on the current base, the conflict verdict is
+computed, and the per-repository cap allows the lane. The preflight runs again there because
+the base may have moved while the change waited (decisions 53 and 54). A park is a state of
+the lane in the typed engine, not a state of the change (`ParkState` in
+`../primitive-catalogue.md`; `12-deterministic-core.md`).
+
+The decision is recorded with the contract revisions that produced it, so a later conflict is
 evidence about the declaration, not a mystery.
 
 ## The drift audit at the pull request
@@ -87,24 +110,24 @@ evidence about the declaration, not a mystery.
 jaiship retro conflicts GH-416 --base origin/main-tools
 ```
 
-The audit compares the declared `affectedPaths` with the diff. It is a **learning signal**,
-not a gate for an ordinary miss:
+The audit compares the declared paths of the Work section with the diff. It is a **learning
+signal**, not a gate for an ordinary miss:
 
 - A modified path that was not declared: `change.paths.undeclared`. Recorded as drift. The
   merge authority resolves any conflict, and the retro compares the planned manifest with the
   actual diff.
-- A declared `modify` path that is unchanged: `change.paths.unmodified`. Usually a stale plan;
-  the contract author updates it.
+- A declared `modify` path that is unchanged: `change.paths.unmodified`. Usually a stale
+  declaration; the contract author updates it.
 - A declared `add` path that exists: a duplicate or a rename; the contract author resolves it.
 - A path outside the change's scope: `change.paths.out-of-scope`. This one fails the audit,
   because it is a scope breach, not a planning miss.
 - A path in a protected area (a security-sensitive file, a merge policy, a permission file):
   fails the audit.
 
-The audit result is appended to the retrospective log with the plan revision, the actual diff,
-and the conflict class. The misprediction rate is the share of audits with an undeclared path
-or a false parallel. The rate is the learning loop: it improves the plan templates, the
-path-suggestion tooling, and the conflict strategy.
+The audit result is appended to the retrospective log with the contract revision, the actual
+diff, and the conflict class. The misprediction rate is the share of audits with an undeclared
+path or a false parallel. The rate is the learning loop: it improves the templates of the Work
+section, the path-suggestion tooling, and the conflict strategy.
 
 ## Example
 
@@ -115,7 +138,7 @@ Change A (`GH-416`) and change B (`GH-417`) both declare the path
 jaiship contract conflicts GH-416 GH-417
 verdict: serialize
 reason: write-overlap on packages/cli/src/production.ts
-order: GH-416 first (older plan revision); GH-417 rebases after it lands
+order: GH-416 first (older contract revision); GH-417 rebases after it lands
 ```
 
 The second lane's coder bundle includes:
@@ -129,8 +152,8 @@ rebase; do not assume the registration block is unchanged.
 
 ## Integration with the existing work
 
-- #405 (scope locks): the plan's `affectedPaths` is the input to the lock; the lock is the
-  enforcement, the plan is the declaration.
+- #405 (scope locks): the declared paths are the input to the lock; the lock is the
+  enforcement, the declaration is the contract.
 - #412 (parallel lanes): the lease and the cap consume the conflict verdict; the lane's
   worktree isolates the write.
 - #367 (queue readiness): the queue stores the verdict and the order; the PM brief shows it.
@@ -139,8 +162,8 @@ rebase; do not assume the registration block is unchanged.
 
 ## Limitations
 
-- A plan cannot declare what it does not know. A refactor that touches fifty files through a
-  codemod is better declared as a glob with a serial default.
+- A contract cannot declare what its author does not know. A refactor that touches fifty
+  files through a codemod is better declared as a glob with a serial default.
 - A rename can hide a write overlap; the audit catches it after the fact.
 - A test fixture shared by two changes is a write overlap even if the tests are different.
 - The declaration is a prediction until the code exists. The audit is the truth; the retro is
