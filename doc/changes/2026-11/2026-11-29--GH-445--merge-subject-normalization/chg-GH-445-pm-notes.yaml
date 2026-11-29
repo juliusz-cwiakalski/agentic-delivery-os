@@ -385,3 +385,22 @@ notes:
       although the byte-exact fallback form requires it."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 2 complete (delivery): the behaviour, refusal, privacy and
+      rule-engine conformance suites plus the corpus landed in commit
+      de3f326a622c07f0eb0bdf40bb0c8579a05b3e29 — tests/behaviour/
+      merge-landing-subject.test.ts, merge-landing-subject-refusal.test.ts, the
+      extended merge-landing-metadata.test.ts and merge-privacy.test.ts,
+      tests/checks/merge-landing-contract.test.ts, and
+      tests/fixtures/merge/landing-subject-corpus.ts (40 cases, floor >= 25);
+      @commitlint/lint@21.2.4 and @commitlint/load@21.2.4 are root
+      devDependencies with pnpm-lock.yaml updated offline. Verify: pnpm typecheck
+      green, the contract suite 17/17, subject+refusal 49/49, metadata+privacy
+      23/23, the delivered merge/control suites 71/71, the error-table/
+      doc-conformance regression line 325/325, pnpm install --frozen-lockfile
+      green, jaiship plan validate verdict=valid, git diff --check clean. Evidence:
+      the exact 121-code-unit subject normalizes at the port to the 97-code-unit
+      value and lints clean with the loaded parserOpts; the corpus mutation
+      controls (header-max-length 72, subject-case dropped, a twelfth type) each
+      break a named case while the unmutated run stays green."
+    type: info
+    date: "2026-11-29"
