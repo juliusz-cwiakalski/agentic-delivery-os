@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isolateGitConfiguration } from "./temp-repo";
 
 const FIXTURE_DATE = "2026-11-27T00:00:00.000Z";
 
@@ -48,6 +49,9 @@ export const createFetchLandscape = (input: {
   readonly branch?: string;
   readonly baseRef?: string;
 }): FetchLandscape => {
+  // The seam's `git merge` inherits the process environment; the isolated
+  // period supplies the deterministic identity a headless CI host lacks.
+  const isolation = isolateGitConfiguration();
   const root = mkdtempSync(join(tmpdir(), `gh412-fetch-${input.label}-`));
   const runIn = (directory: string, args: readonly string[]): string =>
     execFileSync("git", [...args], {
@@ -93,6 +97,9 @@ export const createFetchLandscape = (input: {
     baseHead: () => runIn(bareRemote, ["rev-parse", `refs/heads/${baseRef}`]),
     cloneHead: () => runIn(clone, ["rev-parse", "HEAD"]),
     runIn,
-    dispose: () => rmSync(root, { recursive: true, force: true }),
+    dispose: () => {
+      rmSync(root, { recursive: true, force: true });
+      isolation.restore();
+    },
   };
 };

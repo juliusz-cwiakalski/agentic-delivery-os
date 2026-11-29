@@ -22,6 +22,21 @@ import { join } from "node:path";
 /** The deterministic identity and instants every fixture commit carries. */
 const FIXTURE_DATE = "2026-11-27T00:00:00.000Z";
 
+/**
+ * The deterministic git identity the isolated period carries, so a production
+ * seam that spawns `git` with the inherited environment (the sync merge is the
+ * one) commits with an identity even on a host that has none.
+ */
+export const FIXTURE_GIT_IDENTITY = {
+  GIT_AUTHOR_NAME: "Fixture",
+  GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+  GIT_COMMITTER_NAME: "Fixture",
+  GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  GIT_AUTHOR_DATE: FIXTURE_DATE,
+  GIT_COMMITTER_DATE: FIXTURE_DATE,
+  GIT_TERMINAL_PROMPT: "0",
+} as const;
+
 export type GitEnvironmentIsolation = {
   readonly restore: () => void;
 };
@@ -103,27 +118,30 @@ const gitArgumentsOf = (args: readonly string[]): readonly string[] => [...args]
  * outcome. The values are restored and the empty configuration removed when the
  * returned handle is disposed.
  */
+const ISOLATED_ENVIRONMENT_KEYS = [
+  "GIT_CONFIG_GLOBAL",
+  "GIT_CONFIG_SYSTEM",
+  "GIT_CONFIG_NOSYSTEM",
+  ...(Object.keys(FIXTURE_GIT_IDENTITY) as (keyof typeof FIXTURE_GIT_IDENTITY)[]),
+] as const;
+
 export const isolateGitConfiguration = (): GitEnvironmentIsolation => {
   const directory = mkdtempSync(join(tmpdir(), "gh416-gitenv-"));
   const empty = join(directory, "empty-gitconfig");
   writeFileSync(empty, "");
-  const previous = {
-    global: process.env.GIT_CONFIG_GLOBAL,
-    system: process.env.GIT_CONFIG_SYSTEM,
-    noSystem: process.env.GIT_CONFIG_NOSYSTEM,
-  };
+  const previous = new Map<string, string | undefined>();
+  for (const key of ISOLATED_ENVIRONMENT_KEYS) previous.set(key, process.env[key]);
   process.env.GIT_CONFIG_GLOBAL = empty;
   process.env.GIT_CONFIG_SYSTEM = empty;
   process.env.GIT_CONFIG_NOSYSTEM = "1";
+  Object.assign(process.env, FIXTURE_GIT_IDENTITY);
   return {
     restore: () => {
-      const restoreKey = (key: keyof typeof previous, value: string | undefined): void => {
+      for (const key of ISOLATED_ENVIRONMENT_KEYS) {
+        const value = previous.get(key);
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
-      };
-      restoreKey("GIT_CONFIG_GLOBAL", previous.global);
-      restoreKey("GIT_CONFIG_SYSTEM", previous.system);
-      restoreKey("GIT_CONFIG_NOSYSTEM", previous.noSystem);
+      }
       rmSync(directory, { recursive: true, force: true });
     },
   };

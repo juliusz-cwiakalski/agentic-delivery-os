@@ -1602,3 +1602,25 @@ notes:
       edited here."
     type: info
     date: "2026-11-29"
+  - text: "CI-only red tests (2026-11-29): root cause confirmed. The sync-merge
+      seam's `git merge` inherits the test process environment, and the parity
+      landscape scrubbed the git configuration (empty home, `/dev/null`
+      global/system config) while supplying the deterministic identity only to
+      its own fixture subprocesses. A headless CI host has no committer
+      identity, so the seam's merge failed and mapped to `failed`; a local
+      global identity masked it. Reproduction on the pre-fix tree with
+      `HOME=$PWD/tmp/tmpdir/fakehome GIT_CONFIG_NOSYSTEM=1
+      GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null`:
+      tests/behaviour/dispatch-sync-real-git.test.ts -> 3 pass, 3 fail. Fix
+      (tests only; production and the merge seam untouched):
+      `isolateGitConfiguration` now sets `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
+      `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`, `GIT_AUTHOR_DATE`,
+      `GIT_COMMITTER_DATE` and `GIT_TERMINAL_PROMPT=0` for the whole isolated
+      period and restores every previous value on dispose;
+      `createFetchLandscape` holds that isolation for its lifetime. Proof under
+      the same scrubbed environment: dispatch-sync-real-git 6 pass, 0 fail. The
+      affected neighbourhood (dispatch-sync-real-git, git-fetch-seam-real-git,
+      dispatch-sync-command, dispatch-lane-push-real-git) 47 pass, 0 fail;
+      pnpm typecheck exit 0; git diff --check clean. The PM tail owns the push."
+    type: info
+    date: "2026-11-29"
