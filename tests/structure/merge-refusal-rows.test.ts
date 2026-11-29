@@ -14,6 +14,7 @@ import {
   ERROR_TABLE,
   ERROR_TABLE_FAMILIES,
   type ErrorTableEntry,
+  MERGE_LANDING_SUBJECT_REFUSAL_REASONS,
   MERGE_REFUSAL_ATTRIBUTIONS,
   MERGE_SYNC_REQUIRED_REASONS,
 } from "../../packages/core/src/contracts/index";
@@ -126,6 +127,35 @@ describe("TC-F2-007 the two additive rows carry their declared facts", () => {
       expect(added.remediationHint, code).toContain("re-run");
     }
   });
+
+  test("the landing-subject refusal row carries the DEC-8 values and the closed reason vocabulary", () => {
+    const row = rowOf("merge.landing-subject-unusable");
+    expect(row.domainKind).toBe("merge");
+    expect(row.category).toBe("user");
+    expect(row.retryable).toBe(false);
+    expect(row.consequence).toBe("not_landed");
+    expect(row.projectionClass).toBe("user-validation");
+    expect(projectExitCode(row.projectionClass)).toBe(1);
+    expect(row.summary).toBe(
+      "The landing subject cannot be reduced to a conforming commit header.",
+    );
+    expect(row.remediationHint).toBe(
+      "Shorten the delivery request's title or its scope so the landing subject fits the 100-character Conventional Commits header, then re-run; nothing landed.",
+    );
+    expect(MERGE_LANDING_SUBJECT_REFUSAL_REASONS).toEqual([
+      "prefix-over-budget",
+      "description-unfittable",
+      "residual-non-conforming",
+    ]);
+    expect(MERGE_LANDING_SUBJECT_REFUSAL_REASONS).toHaveLength(3);
+    const documented = readFileSync(
+      join(ROOT, "doc/spec/features/feature-result-contract.md"),
+      "utf8",
+    );
+    expect(documented).toContain(
+      `| merge.landing-subject-unusable | merge | user | false | not_landed | ${row.remediationHint} | user-validation | ${row.summary ?? ""} |`,
+    );
+  });
 });
 
 describe("TC-MRG-026 the abort row's retryability is honest over every cause it reaches", () => {
@@ -225,7 +255,7 @@ describe("TC-F2-007 the reserved identity stays declared and unreachable", () =>
     expect(MERGE_COMPOSITION_EMITTABLE_CODES as readonly string[]).toContain(
       "merge.rebase-conflict",
     );
-    expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(12);
+    expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(13);
   });
 
   test("no delivered code path emits the reserved identity", () => {

@@ -311,6 +311,17 @@ describe("F1 defect-f1-merge-refusal-containment: a declared refusal never reach
     }
   });
 
+  // assertion: f1.new-refusal-site-covered
+  test("the landing-subject refusal site is declared and covered", () => {
+    const code = "merge.landing-subject-unusable";
+    expect(emittedCodes()).toContain(code);
+    expect(productionDeclaration().codes).toContain(code);
+    const row = rowOf(code);
+    expect(row.domainKind).toBe("merge");
+    expect(projectExitCode(row.projectionClass)).toBe(1);
+    expect(classifyThrown({ kind: "merge", code }).code).toBe(code);
+  });
+
   // assertion: f1.members-resolve-to-their-own-kind
   test("no declared member resolves to a row of a different kind", () => {
     for (const code of MERGE_COMPOSITION_EMITTABLE_CODES) {

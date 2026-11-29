@@ -41,6 +41,7 @@ import {
   type MergeGateSetIdentity,
   type MergeGateVerdictRecord,
   type MergeGateVerificationRecord,
+  type MergeLandingSubjectRefusalReason,
   type MergePostLandingStatus,
   type MergePostLandingStep,
   type MergeRefreshEvidence,
@@ -66,6 +67,11 @@ import { branchConvention } from "./closeout.js";
 import { evaluateMergeFreshness } from "./merge-freshness.js";
 import type { MergeEffectiveGateSet } from "./merge-gate-set.js";
 import { resolveMergeGateSet } from "./merge-gate-set.js";
+import {
+  assertLandingSubjectReason,
+  decideLandingSubject,
+  type LandingSubjectDecision,
+} from "./merge-landing-subject.js";
 import {
   classifyTrackerTransition,
   evaluateRequiredJobGate,
@@ -372,6 +378,13 @@ export type MergeFailureEvidence = {
   readonly overridePath?: string;
   readonly requestState?: string;
   readonly detail?: string;
+  /**
+   * The chosen closed reason of a `merge.landing-subject-unusable` refusal
+   * (GH-445 DM-3): one token from `MERGE_LANDING_SUBJECT_REFUSAL_REASONS`,
+   * rendered as the dedicated `subject-reason=` line and validated at the
+   * rendering site. It carries no title byte and no title-derived count.
+   */
+  readonly landingSubjectReason?: MergeLandingSubjectRefusalReason;
 };
 
 /** One classified merge failure. */
@@ -671,19 +684,6 @@ export const mergeBaseRef = (request: DeliveryRequest | undefined): string =>
  * whitespace, and no interpolated ref, request identity, or provider prose.
  */
 const MERGE_LANDING_COMMIT_MESSAGE = "Landed by the delivery lifecycle merge primitive.";
-
-/**
- * The crafted landing subject (AC-F1-6, DM-1).
- *
- * The provider-asserted request title is transmitted verbatim. Only when that
- * signal is absent — or empty, which the provider did not assert as a subject —
- * does the declared deterministic fallback apply: the change ref, then the
- * request's source ref. Nothing is ever derived from the other signal.
- */
-const landingTitleFor = (changeRef: string, request: DeliveryRequest): string =>
-  request.title !== undefined && request.title.length > 0
-    ? request.title
-    : `merge(${changeRef}): squash ${request.sourceRef}`;
 
 /**
  * The base-containment answer for one identity (DM-3, Appendix G-9).
@@ -1724,11 +1724,54 @@ export const runMergeTransaction = async (input: {
   // verified. The retained refresh capability is not composed here.
   const refresh: MergeRefreshEvidence = { attempts: 0, outcome: "not-attempted" };
 
-  const landingInputOf = (request: DeliveryRequest): MergeDeliveryRequestInput => ({
+  // The landing-subject decision is computed once per invocation, lazily, at
+  // the first landing-decision site, and memoized (GH-445 F-1, DEC-8): it runs
+  // after every delivered pre-landing refusal and before the landing call. A
+  // refused subject starts zero landing calls and appends no transaction record;
+  // on a waived run the declared waiver record already exists by design.
+  let landingSubjectDecision: LandingSubjectDecision | undefined;
+  const landingSubjectOf = (request: DeliveryRequest): LandingSubjectDecision => {
+    if (landingSubjectDecision === undefined) {
+      landingSubjectDecision = decideLandingSubject({
+        changeRef,
+        sourceRef: request.sourceRef,
+        ...(request.title === undefined ? {} : { title: request.title }),
+      });
+    }
+    return landingSubjectDecision;
+  };
+
+  const landingSubjectOrRefusal = (
+    request: DeliveryRequest,
+  ):
+    | { readonly ok: true; readonly subject: string }
+    | { readonly ok: false; readonly outcome: MergeTransactionOutcome } => {
+    const decision = landingSubjectOf(request);
+    if (decision.kind === "refused") {
+      return {
+        ok: false,
+        outcome: refused(changeRef, {
+          code: "merge.landing-subject-unusable",
+          domainKind: "merge",
+          exit: 1,
+          evidence: {
+            landingSubjectReason: decision.reason,
+            operation: "github-merge-delivery-request",
+          },
+        }),
+      };
+    }
+    return { ok: true, subject: decision.subject };
+  };
+
+  const landingInputOf = (
+    request: DeliveryRequest,
+    commitTitle: string,
+  ): MergeDeliveryRequestInput => ({
     deliveryRequest: request.identity,
     strategy: "squash",
     expectedHeadSha: head,
-    commitTitle: landingTitleFor(changeRef, request),
+    commitTitle,
     commitMessage: MERGE_LANDING_COMMIT_MESSAGE,
   });
 
@@ -1832,7 +1875,9 @@ export const runMergeTransaction = async (input: {
 
   // One guarded landing at the verified head, then the provider's own truth.
   const landAtVerifiedHead = async (request: DeliveryRequest): Promise<MergeTransactionOutcome> => {
-    const landed = await ports.land(landingInputOf(request));
+    const subject = landingSubjectOrRefusal(request);
+    if (!subject.ok) return subject.outcome;
+    const landed = await ports.land(landingInputOf(request, subject.subject));
     if (!landed.ok) {
       // A refused landing maps through the closed, total landing-fault mapping:
       // it is never converted into a local commit, a fallback landing, a
@@ -1848,7 +1893,9 @@ export const runMergeTransaction = async (input: {
   const classifyNotMergeable = async (
     request: DeliveryRequest,
   ): Promise<MergeTransactionOutcome> => {
-    const landed = await ports.land(landingInputOf(request));
+    const subject = landingSubjectOrRefusal(request);
+    if (!subject.ok) return subject.outcome;
+    const landed = await ports.land(landingInputOf(request, subject.subject));
     if (landed.ok) {
       return landed.requestState === "merged" ? mergedFrom(landed) : unverifiedFrom(landed);
     }
@@ -2055,6 +2102,7 @@ export const renderMergeFailure = (
 ): string => {
   const evidence = failure.evidence;
   const operation = assertMergeRefusalOperation(evidence.operation);
+  const subjectReason = assertLandingSubjectReason(evidence.landingSubjectReason);
   const lines: string[] = [];
   if (failure.code === "merge.landing-unverified") {
     lines.push("result=unverified; landing=unverified");
@@ -2064,6 +2112,7 @@ export const renderMergeFailure = (
   lines.push(`command=${context.command}`);
   lines.push(`ref=${context.ref}`);
   lines.push(`operation=${operation}`);
+  if (subjectReason !== undefined) lines.push(`subject-reason=${subjectReason}`);
   if (evidence.gateId !== undefined) lines.push(`gate=${evidence.gateId}`);
   if (evidence.stateReason !== undefined) lines.push(`state=${evidence.stateReason}`);
   if (evidence.ageMs !== undefined || evidence.boundMs !== undefined) {

@@ -513,6 +513,23 @@ export const MERGE_REQUEST_REFUSAL_REASONS = [
 ] as const;
 export type MergeRequestRefusalReason = (typeof MERGE_REQUEST_REFUSAL_REASONS)[number];
 
+/**
+ * The closed three-reason vocabulary of the one `merge.landing-subject-unusable`
+ * refusal (GH-445 DM-3, DEC-8): `prefix-over-budget` when the `type(scope)!: `
+ * prefix alone occupies 100 or more code units, `description-unfittable` when no
+ * non-empty word-bounded description fits, and `residual-non-conforming` when
+ * the normalized result still violates a rule the normalization does not repair
+ * (a single trailing full stop, an emptied description). No title bytes and no
+ * title-derived count ride with it.
+ */
+export const MERGE_LANDING_SUBJECT_REFUSAL_REASONS = [
+  "prefix-over-budget",
+  "description-unfittable",
+  "residual-non-conforming",
+] as const;
+export type MergeLandingSubjectRefusalReason =
+  (typeof MERGE_LANDING_SUBJECT_REFUSAL_REASONS)[number];
+
 /** The one declared resolution source (F-1 step 5). */
 export const MERGE_RESOLUTION_SOURCES = ["declared-at-head"] as const;
 export type MergeResolutionSource = (typeof MERGE_RESOLUTION_SOURCES)[number];

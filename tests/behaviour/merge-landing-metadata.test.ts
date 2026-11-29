@@ -78,15 +78,15 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
     }
   });
 
-  test("a title carrying a leading space is transmitted verbatim, never trimmed", async () => {
+  test("a title carrying a leading space is trimmed, then evaluated", async () => {
     const harness = createMergeHarness({
       request: baseRequest({ title: " feat(GH-349): leading space" }),
     });
     try {
       harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
       await harness.run();
-      expect(harness.landings[0]?.commitTitle).toBe(" feat(GH-349): leading space");
-      expect(harness.landings[0]?.commitTitle).not.toBe("feat(GH-349): leading space");
+      expect(harness.landings[0]?.commitTitle).toBe("feat(GH-349): leading space");
+      expect(harness.landings[0]?.commitTitle).not.toBe(" feat(GH-349): leading space");
     } finally {
       harness.cleanup();
     }
