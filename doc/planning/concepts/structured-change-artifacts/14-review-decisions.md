@@ -225,6 +225,9 @@ modifying multiple changes in one shot.
 commands default to the current change; `--change` is available for cross-change operations
 (a reviewer comparing two changes, the CEO). One lane, one change.
 
+**Name (2026-11-29):** the explicit reference is the flag `--ref <ref>` in every command of the design
+(`04-cli.md`; Q69); `--change` is no longer used.
+
 **Design changes:** `12-deterministic-core.md` and `13-context-delivery.md` rephrase "hidden"
 to "implicit"; `04-cli.md` documents the default.
 

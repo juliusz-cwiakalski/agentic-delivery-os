@@ -181,7 +181,7 @@ the compact form of the stored contract (decision 43). The questions Q50 to Q73 
 | `04-cli.md` | Command surface, the write transaction, the command policy, provenance, error model, examples |
 | `05-context-bundles.md` | Roles and their mandatory sets, filtering, measures, example bundles, fetch handling |
 | `06-workflows.md` | Experiments A to H with exact commands and failure paths |
-| `07-parallelism.md` | Affected paths, conflict classes, scheduler decision, drift audit |
+| `07-parallelism.md` | Affected paths, conflict classes, scheduler decision, the audit after landing |
 | `08-migration.md` | The roadmap's tickets, the pilot, metrics, compatibility, recorded departures, rollback |
 | `09-open-points.md` | Numbered questions with the owner's answers, and the corrections after the critique |
 | `10-evidence.md` | Measurements from GH-416 and GH-413, method, caveats, success metrics |
@@ -204,7 +204,7 @@ the compact form of the stored contract (decision 43). The questions Q50 to Q73 
 ## Related concepts and work items
 
 - `../parallel-delivery.md`, strategy 3 (structured plan locations): this pack makes it
-   concrete and adds the drift audit.
+   concrete and adds the audit after landing.
 - `../inter-agent-communication.md`: artifacts over messages; the handover and the PM
    context are artifacts, not chat.
 - `../memory-architecture.md`: change capsules and the read gate; the PM context is working

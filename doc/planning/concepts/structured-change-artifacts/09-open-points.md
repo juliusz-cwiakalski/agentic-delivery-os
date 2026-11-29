@@ -935,6 +935,10 @@ five kinds; on those five alone a fold cannot move from `contract` to `preflight
 that the contract was revised. The worked examples needed more, and the two examples name a
 verdict and a contract write by different kinds.
 
+**Noted (2026-11-29):** a classification (`contract classify`, an owner's answer that removes a flag, a
+flag the review adds) records `change.classified` and rewrites the `flags` section, a projection of those
+events; it raises no revision (`03-schemas.md`). Both worked examples follow it.
+
 Options:
 
 - A: the five of `03-schemas.md`, plus the kinds the capsule already has and the fold needs:
@@ -1287,7 +1291,7 @@ Answer:
 
 Priority: ****P1** (it blocks T2)**.
 
-Why it matters: the naming audit (ODR-0003, C-1 to C-4, not negotiable) gives each command one meaning, joins new commands to an existing family where one fits, and never reuses a domain noun as a narrower command. The pack had a `change` family, a `pm` family, a `handover` command beside `dispatch handover`, and `pm brief` beside the `brief` family.
+Why it matters: the naming audit (ODR-0003, C-1 to C-4, not negotiable) gives each command one meaning, joins new commands to an existing family where one fits, and never reuses a domain noun as a narrower command. The pack had a `change` family, a `pm` family, a `handover` command beside `dispatch handover`, and `pm brief` beside the `brief` family. The same audit names the explicit reference `--ref`, where decision 2.2 wrote `--change`.
 
 Options:
 
