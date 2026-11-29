@@ -483,19 +483,25 @@ the engine's use of it is stated here:
 | `schema`, `ref`, `repository` | `delivery.dispatch.lane-sync.v1`, the work-item reference, and the normalized `host/owner/name` repository identity. |
 | `branch`, `baseRef` | The change branch and the base branch; `baseRef` is present exactly when a base resolved. |
 | `baseHead` | The full-hex base head the one bounded fetch recorded; absent exactly on a `failed` record. |
-| `headBefore`, `headAfter` | The lane head before the act, and after a merge; `headAfter` is present exactly when the outcome is `synced`. |
+| `headBefore`, `headAfter` | The lane head before the act, and after a merge; `headBefore` is present exactly when the lane's HEAD could be read before the act (absent, never an empty string or a fabricated SHA, when it could not), and `headAfter` is present exactly when the outcome is `synced`. |
 | `outcome` | `up-to-date`, `synced`, `conflicted`, or `failed`. |
-| `paths` | The conflicted paths, present exactly when the outcome is `conflicted`; the merge is aborted. |
+| `paths`, `pathsTotal` | The conflicted paths, present exactly when the outcome is `conflicted`, sorted and truncated to the largest whole-path prefix that fits the 1024-byte record and to at most the delivered `MERGE_MAX_CONFLICT_PATHS` bound of 8 entries, so no partial path is ever carried; `pathsTotal` is the additive integer total of conflicted paths detected before truncation, present exactly when the outcome is `conflicted`, so a wide conflict keeps its total beside the cut prefix. The merge is aborted. |
 | `cause` | One closed cause token, present exactly when the outcome is `failed`. |
 | `iteration` | `1`, present exactly when the invocation that wrote the record completed a merge. |
 | `attemptId`, `sessionId` | The newest readable `dispatch.lane` record's identities; present exactly when a lane record was readable. |
 | `recordedAt` | The recorded instant. |
 
 The payload carries identifiers, refs, and full-hex SHAs only and is bounded at
-512 UTF-8 bytes; no stderr, remote URL, diff, prompt, transcript, credential, or
-provider payload enters it, and git's failure text is classified inside the fetch
-and merge seams and discarded. The read is one bounded verified read of the
-retained window, prefix-scoped to the ref; an unreadable family fails closed with
+1024 UTF-8 bytes, a bound that keeps production-length `attemptId`/`sessionId`
+values when a lane record is readable; no stderr, remote URL, diff, prompt,
+transcript, credential, or provider payload enters it, and git's failure text is
+classified inside the fetch and merge seams and discarded. A record-append failure
+follows one declared split: a `synced` outcome and both `up-to-date` answers (the
+command's and the merge port's) fail closed with the delivered
+`state.write.failed` identity at exit `2`, while a `conflicted` or `failed` outcome
+keeps its own data-bearing answer at exit `1` with `recorded: false`, so the
+conflicted paths or the failure `cause` stay visible. The read is one bounded
+verified read of the retained window, prefix-scoped to the ref; an unreadable family fails closed with
 the delivered `state.*` identity and is never read as "no consumption".
 
 Consumption and current state are distinct. The lane's **current sync state** is

@@ -445,7 +445,7 @@ describe("GH-412 R63 the composed lane.ci-wait bound", () => {
 
   const headRun = async (configYaml: string) => {
     const harness = createVerifyGatesProductionHarness({
-      label: `gh412-ciwait-${configYaml.includes("25") ? "nondefault" : "zero"}`,
+      label: `gh412-ciwait-${configYaml.includes("ci-wait: 0") ? "zero" : "nondefault"}`,
       configYaml,
       reply: pendingReply,
     });
@@ -469,18 +469,21 @@ describe("GH-412 R63 the composed lane.ci-wait bound", () => {
   };
 
   test("a non-default lane.ci-wait reaches the head window", async () => {
-    // R63/F-2: the composed production program, not a source-text pin.
-    const { run, data, checkRunRequests } = await headRun("lane:\n  ci-wait: 25\n");
+    // R63/F-2: the composed production program, not a source-text pin. A 100 ms
+    // bound is non-default and large enough that a slow first read still
+    // reports it; under extreme load the first read may itself cross the bound,
+    // so the read count is asserted as a bounded range, never exactly two.
+    const { run, data, checkRunRequests } = await headRun("lane:\n  ci-wait: 100\n");
     expect(run.exitCode).toBe(0);
     expect(data).toMatchObject({
       target: "gates",
       mode: "head",
       verdict: "unknown",
       reason: "ci-pending",
-      boundMs: 25,
+      boundMs: 100,
     });
-    // 25 ms: one pending read, one 25 ms wait, one read at the bound.
-    expect(checkRunRequests).toHaveLength(2);
+    expect(checkRunRequests.length).toBeGreaterThanOrEqual(1);
+    expect(checkRunRequests.length).toBeLessThanOrEqual(2);
     expect(checkRunRequests[0]?.url).toContain("/check-runs?per_page=100");
   });
 

@@ -5,9 +5,9 @@
  * family, and the fetch/merge outcomes are all injected. No test in this family
  * starts a child process; the real-git arms live in the seam suites.
  */
-import {
-  type LaneSyncPorts,
-  type LaneSyncMergeOutcome,
+import type {
+  LaneSyncMergeOutcome,
+  LaneSyncPorts,
 } from "../../../packages/core/src/app/dispatch-lane-sync";
 import type {
   DispatchLaneFetchActOutcome,
@@ -55,6 +55,8 @@ export const makeSyncPorts = (options: {
     ? C
     : never;
   readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition" | "failed";
+  /** The conflicted paths the merge port reports (R65/R66 arms). */
+  readonly conflictPaths?: readonly string[];
   readonly unreadableFamily?: boolean;
 }): { ports: LaneSyncPorts; calls: SyncCalls } => {
   const calls: SyncCalls = { fetch: 0, merge: 0, records: [] };
@@ -85,7 +87,10 @@ export const makeSyncPorts = (options: {
         calls.merge += 1;
         switch (options.merge) {
           case "conflicted":
-            return { outcome: "conflicted", paths: ["src/b.ts", "src/a.ts"] };
+            return {
+              outcome: "conflicted",
+              paths: options.conflictPaths ?? ["src/b.ts", "src/a.ts"],
+            };
           case "precondition":
             return { outcome: "precondition-unmet", precondition: "dirty-tree" };
           case "failed":

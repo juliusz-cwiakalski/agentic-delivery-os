@@ -28,10 +28,10 @@ governance:
   decider: "Juliusz Ćwiąkalski: human acceptance at the GH-412 pull-request review; AI does not accept this R2 record"
   contributors:
     - "@pm (GH-412 intake and the binding rulings R1 to R41)"
-    - "@spec-writer (GH-412 specification v1.8: DEC-1 to DEC-14, F-1 to F-9, DM-1 to DM-12, NFR-1 to NFR-12, AC-F1-1..AC-F9-3)"
+    - "@spec-writer (GH-412 specification v1.9: DEC-1 to DEC-14, F-1 to F-9, DM-1 to DM-12, NFR-1 to NFR-12, AC-F1-1..AC-F9-3)"
     - "@readiness-reviewer (GH-412 Definition-of-Ready iterations 1 to 4)"
-    - "@test-plan-writer (GH-412 test plan v1.7)"
-    - "@plan-writer (GH-412 plan v1.6)"
+    - "@test-plan-writer (GH-412 test plan v1.8)"
+    - "@plan-writer (GH-412 plan v1.7)"
     - "@decision-advisor (consulted on the decision; its alternate draft was not adopted)"
   reviewers:
     - "@reviewer"
@@ -182,7 +182,7 @@ None blocking. The single-iteration budget is a declared policy a later change m
 
 ## Implementation Plan
 
-The change specification (v1.8), plan (v1.6) and test plan (v1.7) carry DEC-1..DEC-14 and the nine delivery phases; the work lands in this change's branch, with cap 1 proven byte-identical and every growth pinned by a test. Documentation reconciliation and the owner's post-landing measurements follow the lifecycle.
+The change specification (v1.9), plan (v1.7) and test plan (v1.8) carry DEC-1..DEC-14 and the nine delivery phases; the work lands in this change's branch, with cap 1 proven byte-identical and every growth pinned by a test. Documentation reconciliation and the owner's post-landing measurements follow the lifecycle.
 
 ## Verification Criteria
 
@@ -207,6 +207,6 @@ This record was drafted in the GH-412 delivery session after the delegated `@dec
 
 ## References
 
-- GH-412 specification v1.8 (`doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-spec.md`), DEC-1..DEC-14 and Appendices A–G.
-- GH-412 plan v1.6 and test plan v1.7.
+- GH-412 specification v1.9 (`doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-spec.md`), DEC-1..DEC-14 and Appendices A–G.
+- GH-412 plan v1.7 and test plan v1.8.
 - TDR-0050 (atomic dispatch admission), TDR-0078 (lease heartbeat), TDR-0079 (the lane's own push), TDR-0049 (the lane record), ODR-0006 (vocabulary).

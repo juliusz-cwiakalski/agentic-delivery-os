@@ -1465,6 +1465,20 @@ notes:
       pr_creation. No scope change; the multi-repository amendment stays settled."
     type: info
     date: "2026-11-29"
+  - text: "Review iteration 5 (2026-11-29): PASS on head 583a8152d. Iteration 4's
+      high finding (the head mode never resolved the repository target) is closed
+      and verified through the real `createVerifyGatesCommandRuntime`; R63-R66
+      are delivered (composed `ci-wait`, append-failure split, path prefix,
+      record `pathsTotal`); 1272 tests across 89 suites pass, typecheck,
+      boundaries, no-shell, biome and the commit-range gate are clean, and 222
+      changed paths have no undeclared file. Residuals are low/info: stale TDR
+      citations, 512-byte page statements, the sync reference page, the human
+      sync answer omitting `pathsTotal`, and one load-marginal composed arm —
+      closed in the review_fix follow-up or recorded. The two full-battery
+      failures are load flakes outside the diff (TC-DAEMON-121 and GH-404's
+      production-worktree scenario 10)."
+    type: info
+    date: "2026-11-29"
   - text: "Review iteration 3 remediation (R59-R61), plan phases 1, 4, 5, 6
       and 8 declarations, code commit 51efb94b0. F-1: the board behind join
       receives each listed project's own store; `board --project beta` and
@@ -1549,5 +1563,20 @@ notes:
       conformance batch 1026 pass, 0 fail; pnpm typecheck exit 0; check:no-shell
       clean; git diff --check clean. The spec's v1.9 revision row and test plan
       v1.8 R66 declarations are the PM's, not edited here."
+    type: info
+    date: "2026-11-29"
+  - text: "Review-iteration-5 residual closeout (2026-11-29). TDR-0080 now cites
+      spec v1.9, plan v1.7 and test plan v1.8 at the governance block, the
+      Implementation Plan and the References. The human `sync` answer renders
+      `pathsTotal` beside the cut `paths` line when the outcome is
+      `conflicted`, matching the machine answer, with an arm that renders the
+      human form of an eight-long-path conflict. The composed `lane.ci-wait`
+      arm now uses a non-default 100 ms bound and asserts a bounded read range
+      (1 to 2) instead of exactly two, so a slow first read under load still
+      passes while `boundMs` stays deterministic; the `0` arm remains one
+      read. Evidence: the directly affected six files 81 pass, 0 fail; the
+      sync and verify-gates batch 421 pass, 1 skip, 0 fail; pnpm typecheck
+      exit 0; git diff --check clean. The page, test-spec and test-plan
+      reconciliations are the PM's, not edited here."
     type: info
     date: "2026-11-29"

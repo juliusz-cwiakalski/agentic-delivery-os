@@ -50,6 +50,9 @@ export const renderSyncText = (data: unknown): string | undefined => {
     ...(Array.isArray(laneSync.paths)
       ? [`paths=${singleLine(laneSync.paths.map(String).join(","))}`]
       : []),
+    ...(typeof laneSync.pathsTotal === "number"
+      ? [`pathsTotal=${String(laneSync.pathsTotal)}`]
+      : []),
     ...(typeof laneSync.cause === "string" ? [`cause=${singleLine(laneSync.cause)}`] : []),
     ...(typeof laneSync.iteration === "number" ? [`iteration=${String(laneSync.iteration)}`] : []),
     `consumed=${String(laneSync.consumed)}`,
