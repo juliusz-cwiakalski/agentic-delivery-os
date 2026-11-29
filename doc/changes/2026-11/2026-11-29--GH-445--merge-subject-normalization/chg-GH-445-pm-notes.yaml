@@ -8,7 +8,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-29T22:48:37.929Z }
   system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -490,4 +490,19 @@ notes:
       first license gap repeats one level down: a remediation that changes a
       pinned data file must also name the suite that pins it."
     type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 6 complete (remediation): updated the committed registry
+      snapshot tests/fixtures/license/registry-preserved.json with the two
+      @commitlint entries phase 5 registered — @commitlint/lint 21.2.4 and
+      @commitlint/load 21.2.4, both MIT, uses [{field: devDependencies, owner:
+      package.json, version: 21.2.4}], verdict approved — alphabetically after
+      @commitlint/config-conventional. Only entries grew (18 rows); _comment,
+      allow_list, scope, c2_determination and schema_version_preserved are
+      byte-unchanged, and license-policy.test.ts needed no edit (TC-LICREG-003
+      reads the snapshot). Commit e40ae555fed844788e6abdfe479fa1c4521bb9fe.
+      Verify: bun test license-policy + license-audit + license-audit-exit = 39
+      pass / 0 fail (TC-LICREG-003 included); bun run
+      scripts/checks/license-audit.ts prints the OK line and exits 0; git diff
+      --check clean."
+    type: info
     date: "2026-11-29"
