@@ -245,6 +245,10 @@ const PROVIDER_WATCH_TARGET = {
     credentialRef: { type: "string", required: true },
     floor: { type: "number" },
     thresholdPercent: { type: "number" },
+    // The declared balance basis for a DeepSeek target. The grammar (three
+    // uppercase letters) belongs to the watch-target validator; the catalog
+    // owns the shape only, so no default and no enum is declared here.
+    currency: { type: "string" },
     // The observation-freshness bound (GH-350 F-7). The effective default (900)
     // is applied policy-side; this declaration is shape metadata, so an omitted
     // bound carries no defaults-layer origin. Positivity is refused by the
