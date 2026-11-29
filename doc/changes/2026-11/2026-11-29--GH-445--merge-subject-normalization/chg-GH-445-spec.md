@@ -175,7 +175,7 @@ The four flows partition the space: every request either lands with a subject th
 - The byte-identical compliant path (F-2), preserving the delivered clean cell.
 - The normalization algorithm (F-3) and its determinism.
 - The no-header fallback selection (F-4), unchanged in form.
-- The pre-landing refusal path (F-5): the new error identity, its documented row, its reason set, and its declared emittable membership.
+- The pre-landing refusal path (F-5): the new error identity, its documented row, its reason set, its declared emittable membership, and its exact membership in the closed two-segment allowlist (75 → 76).
 - The privacy boundary (F-6) and the unchanged answer shape.
 - The one changeset that `packages/` changes require (DEC-9).
 - The phase-7 reconciliation of the pages named in §16.2.
@@ -214,7 +214,7 @@ N/A — no new event, record kind, or message type. A refusal surfaces through t
 | DM-1 | Landing subject | The single-line string transmitted as `commit_title`: a compliant provider title, a normalized provider title, or the delivered fallback. At most 100 code units, contract-conforming, on every transmitted value except the declared fallback residual. |
 | DM-2 | Landing-subject decision | The deterministic result of evaluating one request title: one of `unchanged` (the asserted title), `normalized` (the repaired subject), `fallback` (the delivered form), or `refused` (with DM-3). Carries the subject only in memory; never in the answer or a record. |
 | DM-3 | Refusal reason | A closed three-token vocabulary carried in the refusal evidence: `prefix-over-budget`, `description-unfittable`, `residual-non-conforming`. No title bytes, no counts derived from the title. |
-| DM-4 | Refusal error row | `merge.landing-subject-unusable`, declared once in the error table with `domainKind: merge`, `category: user`, `retryable: false`, `consequence: not_landed`, `projectionClass: user-validation` (exit 1), a summary, and a remediation naming the repair. |
+| DM-4 | Refusal error row | `merge.landing-subject-unusable`, declared once in the error table with `domainKind: merge`, `category: user`, `retryable: false`, `consequence: not_landed`, `projectionClass: user-validation` (exit 1), a summary, and a remediation naming the repair. It carries exactly one dot, so it is a kind-first two-segment code and is also one exact member of the closed two-segment allowlist (an additive member, no widening). |
 
 No state schema, record schema, or envelope key is added or removed.
 
@@ -227,7 +227,7 @@ The GitHub squash-merge call (`mergeDeliveryRequest`, `packages/adapters/src/git
 - **Behavioural change, deliberately narrow**: a non-compliant provider title that used to be transmitted verbatim is now normalized, or refused when it cannot be. A compliant title is byte-identical, so the common path shows no change at all.
 - **The leading-space case changes**: `" feat(...)"` no longer lands with its leading space; it is trimmed and lands clean. `TC-F1-006`'s third case is revised by the test plan (DEC-6).
 - **A title with no contract header keeps its delivered bytes**: the fallback form, the fixed message, the closed strategy union, the flag set, the exit codes of the delivered refusals, the answer shape, and every recorded field are unchanged.
-- **The error table grows by one row**: merge gains its thirteenth concrete identity. Its documented page and the pinned totals move with it (AC-DM-4-1); no delivered code is renamed, reworded, or removed.
+- **The error table grows by one row, and one exact allowlist grows with it**: merge gains its thirteenth concrete identity, and because `merge.landing-subject-unusable` is a kind-first two-segment code (exactly one dot) it joins the closed exact two-segment allowlist, which moves 75 → 76 with `merge` 12 → 13. The documented page and the pinned totals move with it (AC-DM-4-1): 176 → 177 machine entries and documented rows, and the delivered-rows metric 175 → 176. The allowlist is an exact-member set with no wildcard, so the change is an additive member, never a pattern or family widening, and the three-segment minimum for every other code is unchanged. No delivered code is renamed, reworded, or removed.
 - **Release impact**: `packages/` changes, so exactly one changeset is required, at minor (DEC-9) — additive capability plus a behaviour fix, no breaking contract.
 
 ## 9. NON-FUNCTIONAL REQUIREMENTS (NFRs)
@@ -238,7 +238,7 @@ The GitHub squash-merge call (`mergeDeliveryRequest`, `packages/adapters/src/git
 | NFR-2 | Bounded work: one decision per invocation, one linear pass over the title, no regex backtracking pathology, no repeated passes | ≤ 1 decision per merge invocation; O(n) over the title, n ≤ the provider limit; independent of gate count |
 | NFR-3 | No added provider traffic: the decision uses values the invocation already resolved | 0 added provider reads; ≤ 1 landing call (the delivered bound); exactly 0 landing calls on a refusal |
 | NFR-4 | The transmitted subject derived from a provider title is inside the bound | ≤ 100 code units on every subject derived from a provider-asserted title, measured as the rule engine measures it (UTF-16 code units); the delivered fallback is measured the same way and its non-conformance is the one declared residual (DEC-7) |
-| NFR-5 | Privacy: no title bytes in any output, record, citation, or log | 0 occurrences in the envelope, the transaction record, the human render, and the logs; the delivered privacy scan stays green with no allowlist change |
+| NFR-5 | Privacy: no title bytes in any output, record, citation, or log | 0 occurrences in the envelope, the transaction record, the human render, and the logs; the delivered privacy scan stays green with no privacy-allowlist change (a set distinct from the error-table two-segment allowlist, which this change does grow) |
 | NFR-6 | Contract fidelity: the decision agrees with the repository's rule engine | 0 disagreements over a corpus of ≥ 20 headers, including the exact `2e00eb268` subject, exactly-100 and 101-code-unit headers, a digit-leading description, quoted content, and the leading-space case |
 | NFR-7 | Failure identity stability: the new refusal has exactly one identity and one closed reason set | 1 identity, 3 reason tokens, no widening; exit 1 for every reason |
 | NFR-8 | Traceability of the contract values: a future change to a rule value is detected by the suite, never by a red integration branch | the conformance proof reads the repository's declared rules rather than a private copy, so an edited rule value or a bumped config package fails a test |
@@ -275,6 +275,7 @@ The GitHub squash-merge call (`mergeDeliveryRequest`, `packages/adapters/src/git
 - **AS-7**: The repository's own writing keeps the eleven types; no new type is introduced by this change.
 - **AS-8**: The rule engine is reachable from the test suite through the declared root devDependencies (`package.json:34-35`); if it is not reachable as a declared dependency, the delivery plan adds the dependency rather than reimplementing the rules.
 - **AS-9**: The two red tests named in the ticket body are green at the base and are out of scope (owner comment, 2026-11-29).
+- **AS-10**: The code grammar requires at least three dot-separated segments except for the exact two-segment allowlist (`CODE_PATTERN` in the structural suite; the allowlist is `RESERVED_TWO_SEGMENT_CODES`, 75 members with 12 under `merge` at authoring time). A two-segment identity is therefore admissible only as an exact allowlist member, and adding one is an additive set-member edit, never a pattern or family widening. Verified at authoring time.
 
 ## 13. DEPENDENCIES
 
@@ -288,7 +289,7 @@ The GitHub squash-merge call (`mergeDeliveryRequest`, `packages/adapters/src/git
 
 ## 14. OPEN QUESTIONS
 
-None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC-1..DEC-10).
+None. Every reading is recorded as an assumption (AS-1..AS-10) or a decision (DEC-1..DEC-10).
 
 ## 15. DECISION LOG
 
@@ -301,7 +302,7 @@ None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC
 | DEC-5 | The 100-character bound is measured on the whole header, including `type(scope): `, in UTF-16 code units. Truncation searches the first 101 code units for the last whitespace and cuts there, never inside the prefix and never inside a surrogate pair (a whitespace cut cannot split a pair). An exactly-100 header is not truncated; a 101-code-unit header is. | This is how the engine measures, so the two agree by construction; the 101-code-unit window admits a boundary exactly at position 100. | 2026-11-29 |
 | DEC-6 | Compliance is evaluated on the title exactly as asserted, so a leading or trailing space is non-compliant and is normalized (trimmed), not transmitted. The delivered `TC-F1-006` leading-space cell is therefore revised from "verbatim, never trimmed" to "trimmed, then evaluated". | A leading space cannot be a Conventional Commit header at all (the parser yields no type and no subject, and `header-trim` fails), so transmitting it is a red landing by construction; the delivered cell pinned the defect. | 2026-11-29 |
 | DEC-7 | The delivered fallback is preserved byte-for-byte, is not normalized, and is not gated by the new contract evaluation. Its type `merge` is outside the eleven-value `type-enum`, so a fallback landing is a **declared residual** that stays red until the owner decides the fallback's type. | The owner's rule 4 says the fallback "applies unchanged" and the non-goals forbid changing its form; picking a new type would be a delivery decision about the commit vocabulary, which is the owner's. The residual is named here, in RSK-6, and in the delivery report rather than hidden. | 2026-11-29 |
-| DEC-8 | The refusal identity is `merge.landing-subject-unusable`: `domainKind: merge`, `category: user`, `retryable: false`, `consequence: not_landed`, `projectionClass: user-validation` (exit 1), with the closed reason set of DM-3. It is emitted before the landing call, after the delivered landing-gap refusal, with zero landing calls and no appended record. | A refused landing must not become `merge.transaction-aborted`: that row's documented contract names exactly three pre-mutation causes (`doc/spec/features/feature-result-contract.md:61`). The cause is user-repairable (the request title), so `user`/`user-validation`/exit 1 is the honest projection, and a re-run cannot change a deterministic input, so `retryable` is false. Four segments keep it out of the reserved two-segment allowlist. | 2026-11-29 |
+| DEC-8 | The refusal identity is `merge.landing-subject-unusable`: `domainKind: merge`, `category: user`, `retryable: false`, `consequence: not_landed`, `projectionClass: user-validation` (exit 1), with the closed reason set of DM-3. It is emitted before the landing call, after the delivered landing-gap refusal, with zero landing calls and no appended record. | A refused landing must not become `merge.transaction-aborted`: that row's documented contract names exactly three pre-mutation causes (`doc/spec/features/feature-result-contract.md:61`). The cause is user-repairable (the request title), so `user`/`user-validation`/exit 1 is the honest projection, and a re-run cannot change a deterministic input, so `retryable` is false. It is a kind-first two-segment code (exactly one dot), so it joins `RESERVED_TWO_SEGMENT_CODES`: the allowlist moves 75 → 76 with `merge` 12 → 13, as an additive exact member, never a pattern or family widening. | 2026-11-29 |
 | DEC-9 | Exactly one changeset is added, at minor, for the five fixed packages. | `packages/` changes require a changeset; the change is an additive capability plus a behaviour fix with no breaking contract (`version_impact: minor`). `.changeset/config.json` fixes the five packages in lockstep and `updateInternalDependencies: patch`. | 2026-11-29 |
 | DEC-10 | `change.milestone` is `none`, as the declared A1 exemption. | The ticket has no milestone; `doc/planning/oss-tooling/delivery-master-plan.md:62` declares A1 = #445 with milestone `none`, and the owner-authored delivery comment confirms A1 ("the first lane, and nothing merges before it"). This is a declared exemption, not an ad-hoc choice, and no milestone is invented or attached. | 2026-11-29 |
 
@@ -312,12 +313,12 @@ None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC
 | Component | Impact |
 |-----------|--------|
 | Landing-metadata composition (merge transaction) | Updated: the current verbatim-or-fallback rule (`packages/core/src/domain/merge-transaction.ts:683-686`) becomes evaluate-then-normalize-or-refuse, and the pre-landing refusal joins the delivered pre-mutation refusals (`:1947-1955`) |
-| Merge error table | Updated: one new row (DEC-8), taking the merge kind from twelve concrete identities to thirteen |
+| Merge error table | Updated: one new row (DEC-8), taking the merge kind from twelve concrete identities to thirteen, and adding one exact member to the closed two-segment allowlist (75 → 76; `merge` 12 → 13) |
 | Merge composition declaration | Updated: the new identity joins the declared emittable set (`packages/cli/src/production.ts:498-521`), so the totality proof stays exhaustive |
 | GitHub landing adapter | Unchanged: it keeps transmitting the crafted title verbatim (`packages/adapters/src/github/client.ts:785-793`); only the value it receives differs |
 | Landing port contract | Unchanged shape (`packages/core/src/contracts/ports.ts:271-277`); the doc comment's "transmitted verbatim when supplied" remains true at the port and is re-read in phase 7 |
 | Merge landing tests | Updated: the verbatim cells of `TC-F1-006`/`TC-F1-007` (`tests/behaviour/merge-landing-metadata.test.ts:36-130`) are revised to the contract cells, and a conformance cell is added |
-| Error-table structure and sync tests | Updated: the pinned totals and the merge row list move by one |
+| Error-table structure and sync tests | Updated: both copies of `RESERVED_TWO_SEGMENT_CODES` (the sync check at `scripts/checks/error-table-sync.ts:147`, and the structural suite's duplicate at `tests/structure/error-table.test.ts:67`), the suite's allowlist-length pins (`toHaveLength(75)` at `:1486`, `:2465`, `:2764`, `:2791`, `:2890`), its entry pins (`toHaveLength(176)` at `:902`, `:978`, `:1212`, `:1870`, `:2445`, `:2784`, `:2876`, `:2989`, and the sync counts at `:3059-3060`), and the operator contract baseline's `errorRowCount` (`tests/fixtures/dispatch/operator/contract-baseline.ts:103`) all move together |
 | Release metadata | Updated: one minor changeset (DEC-9) |
 
 ### 16.2 Current-truth documents to reconcile in phase 7
@@ -326,7 +327,7 @@ None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC
 |---|---|---|
 | `doc/spec/features/feature-merge-verify-deploy.md` | §"One landing mechanism", the crafted-metadata paragraph at `:78-84` | **Must change.** "The title is the delivery request's provider-asserted title, verbatim" becomes: compliant titles are transmitted unchanged; non-compliant titles are normalized by the declared algorithm; the fallback applies when the provider asserts no title or no contract header; an unusable subject refuses `merge.landing-subject-unusable` with zero landing calls. The fixed message sentence and the fallback form stay. |
 | `doc/spec/features/feature-adapter-ports.md` | `DeliveryRequest.title` entry at `:127` | **Must change.** "the lifecycle merge uses it as the landing subject and falls back ... only when the provider asserts none" must also state that the merge evaluates and, when needed, normalizes it before it becomes a landing subject. |
-| `doc/spec/features/feature-result-contract.md` | The `merge` kind sentence in the machine-table paragraph at `:61`, and the documented rows table around `:231` | **Must change.** Twelve concrete identities becomes thirteen; the new row is added with its declared values and remediation; the pinned totals move by one row. |
+| `doc/spec/features/feature-result-contract.md` | The `merge` kind sentence in the machine-table paragraph at `:61`; the two-segment allowlist paragraph at `:119`; the totals paragraph at `:324`; the kind-reference paragraph at `:522` | **Must change.** Twelve concrete `merge` rows becomes thirteen in all four sites; the new row is added with its declared values and remediation; the allowlist sentence moves 75 → 76 with `merge` 12 → 13; the totals sentence moves 176 → 177 for both machine and documented counts and 175 → 176 for the delivered-rows metric, with its `BASELINE_ROWS.length + N` arithmetic updated to the tree's derivation; the family rows stay declared once. |
 | `doc/quality/test-specs/test-spec-merge-verify-deploy.md` | The "Landing mechanism" row at `:32` (and its "Error-identity stability" row) | **Must change.** The landing row states the crafted title's contract rule, its normalization, its refusal, and the conformance corpus; the identity row states thirteen merge rows. The privacy row at `:38` stays true and untouched. |
 | `doc/spec/features/feature-adapter-reference-behavior.md` | `merge-delivery-request` row at `:73` | **Reviewed, expected unchanged.** The adapter still transmits the crafted title verbatim; the crafting changed, not the transmission. |
 | `doc/spec/features/feature-provider-client-seeds.md` | GitHub landing-writes paragraph at `:125` | **Reviewed, expected unchanged.** Same reason as above. |
@@ -356,7 +357,7 @@ None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC
 | AC-F6-1 | **Given** any of the four flows, **when** the run completes, **then** no title byte appears in the machine data, the human render, the transaction record, the citation, or the logs, and every delivered answer key is present with the same shape. | F-6, NFR-5 |
 | AC-NFR-1-1 | **Given** the same title and change ref, **when** the decision runs 20 times, **then** every run emits the same subject or the same refusal byte-for-byte, and a changed title produces a different result. | NFR-1, F-3 |
 | AC-NFR-6-1 | **Given** a corpus of at least 20 headers including the exact `2e00eb268` subject, the 100/101-code-unit boundary pair, a digit-leading description, quoted content, the leading-space case, and a trailing full stop, **when** the primitive's evaluation runs beside the repository's loaded commitlint rules, **then** the two agree on every case, and editing a rule value fails the case. | NFR-6, NFR-8, F-1 |
-| AC-DM-4-1 | **Given** the new refusal, **when** the error table is inspected, **then** `merge.landing-subject-unusable` is declared once with the values of DEC-8, it appears in the documented rows table, it is a member of the declared emittable composition set, the merge kind reads thirteen concrete identities, and the sync check is green in both directions with the pinned totals moved by exactly one row and the two-segment allowlist unchanged. | DM-4, NFR-7 |
+| AC-DM-4-1 | **Given** the new refusal, **when** the error table is inspected, **then** `merge.landing-subject-unusable` is declared once with the values of DEC-8, it appears in the documented rows table, it is a member of the declared emittable composition set, the merge kind reads thirteen concrete identities, it is an exact member of the closed two-segment allowlist, which moves by exactly one (75 → 76) with `merge` 12 → 13 and is not widened, and the sync check is green in both directions with every pinned total moved consistently: machine entries 176 → 177, documented rows 176 → 177, and the delivered-rows metric 175 → 176. | DM-4, NFR-7 |
 
 ### 17.2 AC traceability
 
@@ -377,10 +378,10 @@ None. Every reading is recorded as an assumption (AS-1..AS-9) or a decision (DEC
 1. Every acceptance criterion in §17.1 is evidenced by a named test in `chg-GH-445-test-plan.md`, and the evidence is recorded per plan phase.
 2. The exact failing subject of `2e00eb268` is a test case, and the emitted subject is asserted byte-exactly and accepted by the repository's own rule engine.
 3. The refusal cell asserts exit 1, one closed reason token, zero landing calls, and zero appended records, on both the harness and the production composition.
-4. The new row is declared once, documented in the rows table, a member of the declared emittable set, and the error-table sync check is green in both directions with the totals moved by exactly one.
+4. The new row is declared once, documented in the rows table, a member of the declared emittable set, an exact member of the closed two-segment allowlist (75 → 76, `merge` 12 → 13, not widened), and the error-table sync check is green in both directions with every pinned total moved consistently (machine entries and documented rows 176 → 177, delivered rows 175 → 176).
 5. Exactly one changeset is present, at minor, covering the five fixed packages (DEC-9).
 6. `pnpm check` is green, including the commitlint job over the change branch's commit range, and the pre-PR commit-range gate reports `PASS`.
-7. The delivered behaviour that must not move is proven unchanged: the fixed message, the fallback form, the closed strategy union, the flag set, the exit codes of the delivered refusals, the answer shape, and the privacy allowlist.
+7. The delivered behaviour that must not move is proven unchanged: the fixed message, the fallback form, the closed strategy union, the flag set, the exit codes of the delivered refusals, the answer shape, and the privacy allowlist (a different set from the error-table two-segment allowlist, which moves by one member).
 8. Phase 7 reconciles the four documents named in §16.2 that must change, and records the review of the two expected-unchanged pages.
 9. Review returns PASS, and the residual of RSK-6 (the fallback's type) is reported to the owner with its evidence and a recommended decision.
 
@@ -467,6 +468,7 @@ Derived from the installed `@commitlint/config-conventional` (version `21.2.4`),
 |---------|------|--------|---------|
 | 1.0 | 2026-11-29 | `@spec-writer` | Initial specification from the ticket body and the owner-authored decision of 2026-11-29, grounded in the current merge implementation, the installed commitlint contract, and the observed failure at `2e00eb268`. |
 | 1.1 | 2026-11-29 | `@spec-writer` | PM validation correction: G-1, the §4.1 contract metric, NFR-4, the §6 flow conclusion, and the goal wording in DEC-1 and RSK-8 are scoped to landing subjects derived from a provider-asserted title, and the delivered fallback is named as the single declared residual everywhere the claim is made. DEC-7, RSK-6, NG-3, and DoD item 9 are unchanged; no decision, criterion, or scope item changed. |
+| 1.2 | 2026-11-29 | `@spec-writer` | Code-truth correction: `merge.landing-subject-unusable` is a kind-first two-segment code (one dot), so it joins the closed exact two-segment allowlist rather than sitting outside it. DEC-8, AC-DM-4-1, §7.1, §8.3 DM-4, §8.5, §12 (AS-10), §16.1, §16.2 and §17.3 item 4 now state the allowlist move 75 → 76 (`merge` 12 → 13), the totals 176 → 177 with the delivered-rows metric 175 → 176, and the mirror sites the plan must move. The algorithm, every other acceptance criterion, DEC-7, RSK-6, and the fallback residual are unchanged. |
 
 ---
 
@@ -485,7 +487,7 @@ Derived from the installed `@commitlint/config-conventional` (version `21.2.4`),
 - [x] `owners` has at least one entry (`[engineering]`)
 - [x] `status` is `Proposed`
 - [x] All sections present in order (1–25 + authoring guidelines + checklist)
-- [x] ID prefixes consistent and unique: F-1..F-6, AC-*, DM-1..DM-4, NFR-1..NFR-8, RSK-1..RSK-9, DEC-1..DEC-10, G-1..G-5, NG-1..NG-6, AS-1..AS-9
+- [x] ID prefixes consistent and unique: F-1..F-6, AC-*, DM-1..DM-4, NFR-1..NFR-8, RSK-1..RSK-9, DEC-1..DEC-10, G-1..G-5, NG-1..NG-6, AS-1..AS-10
 - [x] Every acceptance criterion references at least one F-/DM-/NFR- ID and is written Given/When/Then
 - [x] NFRs carry measurable values (code units, run counts, call counts, corpus size)
 - [x] Risks carry Impact and Probability plus mitigation and residual risk

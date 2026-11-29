@@ -4,7 +4,7 @@ branch: fix/GH-445/merge-subject-normalization
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:47:59.683Z }
-  specification: { started: null, completed: 2026-11-29T20:57:11.597Z }
+  specification: { started: null, completed: 2026-11-29T21:01:14.714Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -114,4 +114,26 @@ notes:
       recommended decision rather than silently rewriting the commit vocabulary.
       This is a recorded PM decision, not a scope omission."
     type: decision
+    date: "2026-11-29"
+  - text: "Specification reopened after PM validation found a code-truth error:
+      DEC-8 and AC-DM-4-1 claimed that merge.landing-subject-unusable stays out
+      of the reserved two-segment allowlist. The code is kind-first two-segment
+      (one dot), so it must join RESERVED_TWO_SEGMENT_CODES in
+      scripts/checks/error-table-sync.ts and in the structural suite's duplicate
+      set, moving that allowlist 75 -> 76 (merge 12 -> 13) and the machine and
+      documented identity totals 176 -> 177. The phase was reopened with that
+      reason, the spec is being corrected to v1.2, and the phase will be
+      re-completed before test planning resumes."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: a spec that restated an error-register count (the two-segment
+      allowlist stays unchanged) was wrong in the same way this repository has
+      been bitten before: the count was reasoned from the code's shape rather
+      than read from the two pinned sets and the structural suite's length
+      assertions. It was caught before the plan because the PM re-read the exact
+      pins, but after the specification phase had already completed, so it cost
+      a reopen and a re-complete. Lesson: any spec sentence of the form 'count X
+      stays unchanged' must cite the file and length assertion that measures X,
+      and a new error row must state whether it is two- or three-segment."
+    type: retro
     date: "2026-11-29"
