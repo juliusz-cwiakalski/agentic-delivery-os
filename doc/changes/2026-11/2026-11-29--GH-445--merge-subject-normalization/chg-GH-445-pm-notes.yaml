@@ -4,9 +4,9 @@ branch: fix/GH-445/merge-subject-normalization
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:47:59.683Z }
-  specification: { started: null, completed: 2026-11-29T21:40:51.040Z }
-  test_planning: { started: null, completed: 2026-11-29T21:41:21.669Z }
-  delivery_planning: { started: null, completed: 2026-11-29T21:41:51.844Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -290,4 +290,43 @@ notes:
       events additive sets, merge-privacy via harness.landings, and the
       @commitlint/lint + @commitlint/load 21.2.4 offline dependency."
     type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      1 critical, 2 major, 7 minor). Iteration-1 C2 (conformance corpus) and C3
+      (second positional baseline scope) are closed; C1 is partially closed (the
+      leading-space half is fixed, the newline half remains). New B1 critical:
+      F-1 step 4 applies header-max-length to the candidate, so a title 101 code
+      units as asserted but 100 as a candidate (a double/tab run) is judged
+      compliant and the 101-byte asserted form lands red. B2 major: step 4 has
+      no one-line condition, so a lowercase internal-newline title (engine
+      accepts it as multi-line) can be transmitted byte-for-byte. B3 major:
+      TC-CONTRACT-005 asserts the type-enum order equals COMMIT_TYPES; the
+      orders differ, so the requirement is set equality. Advisories: corpus
+      precondition 24, events delivered population 150 vs 153, out-of-vocabulary
+      reason token reachability/render-time validation, header-trim exercise,
+      determinism locale wording, plan test-plan version references."
+    type: decision
+    date: "2026-11-29"
+  - text: "DoR iteration-2 remediation plan: reopen specification, test_planning,
+      delivery_planning. Spec v1.4: F-1 step 4 evaluates compliance on the
+      asserted title's own header (single line, equals its trimmed form, matches
+      the contract header, its own length <= 100, its own description rules) and
+      uses the candidate only for detection/normalization; add the raw-101/
+      candidate-100 and lowercase-newline cells/ACs; state header-trim is
+      exercised on the asserted line. Test plan v1.4: add the raw/candidate
+      length-split and lowercase-newline cells, compare the type-enum as sorted
+      sets, and close the five test-plan advisories. Plan v1.2: the asserted-
+      compliance wording, the new cell ownership, and a render-time
+      landingSubjectReason validator against the closed reason set; update the
+      test-plan version reference. Re-run dor_check (iteration 3)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: iteration 2 found a subtler version of the same class of error as
+      iteration 1: the spec named the right two lines but applied the length
+      rule to the wrong one. The lesson is narrower than 'check the engine':
+      every rule must name the line it is measured on, and a cell that exercises
+      a rule must be constructed to fail if the rule is applied to the other
+      line. The reviewer's raw-101/candidate-100 and lowercase-newline cells are
+      the right shape."
+    type: retro
     date: "2026-11-29"
