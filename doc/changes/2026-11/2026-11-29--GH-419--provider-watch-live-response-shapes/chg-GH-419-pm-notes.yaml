@@ -16,7 +16,7 @@ phases:
   review_fix: { started: null, completed: 2026-11-29T22:25:19.659Z }
   quality_gates: { started: null, completed: 2026-11-29T23:13:31.409Z }
   dod_check: { started: null, completed: 2026-11-29T23:15:18.669Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-11-29T23:18:24.683Z }
 
 decisions:
   - text: "Milestone confirmed at intake: GH-419 is attached to M4: Jaiship-native
@@ -356,6 +356,21 @@ notes:
       DeepSeek and coding-plan shapes; and the legacy-parity TC-ZAI-038
       mixed-reset cell re-pinned from parked to failed under AC-F8-3 (commit
       57a9c82f)."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/446 (base
+      main-tools, head feat/GH-419/provider-watch-live-response-shapes, 24
+      commits, 86 files, title 'feat(GH-419): read the live provider watch
+      shapes and evidence them (M4-S48)'). The phase-11 sync answered
+      'up-to-date' with behind false and consumed false, so the no-work arm
+      applied: no post-sync commit-range gate re-run, no synced-head push, and
+      no CI read before the pull request. The PR body records the manual AC-F9-2
+      check as NOT executed on this host because both ZAI_API_KEY and
+      DEEPSEEK_API_KEY are unset, with the command, the reason, the
+      credentialed-host follow-up, no account figures, and no simulated clear.
+      Merge authority stays with the human owner; the PR is left open for
+      review."
     type: info
     date: "2026-11-30"
   - text: "Verification boundary carried into test planning: the existing suite is
