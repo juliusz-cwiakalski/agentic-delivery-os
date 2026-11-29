@@ -702,7 +702,16 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
   }
   if (value.outcome === LANE_SYNC_CONFLICTED) {
     if (!isSortedPathList(value.paths)) return false;
-  } else if (value.paths !== undefined) {
+    // R66: the total conflicted count travels with the record, so a `--check`
+    // echo can name it without inventing a field.
+    if (
+      typeof value.pathsTotal !== "number" ||
+      !Number.isInteger(value.pathsTotal) ||
+      value.pathsTotal < value.paths.length
+    ) {
+      return false;
+    }
+  } else if (value.paths !== undefined || value.pathsTotal !== undefined) {
     return false;
   }
   if (value.outcome === LANE_SYNC_FAILED) {

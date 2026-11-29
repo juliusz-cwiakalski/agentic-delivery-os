@@ -65,7 +65,7 @@ const syncRecord = (
     ...(outcome === "synced"
       ? { headAfter: "3333333333333333333333333333333333333333", iteration: 1 }
       : {}),
-    ...(outcome === "conflicted" ? { paths: ["src/a.ts"] } : {}),
+    ...(outcome === "conflicted" ? { paths: ["src/a.ts"], pathsTotal: 1 } : {}),
   };
   const appended = appendDispatchLaneSync(store, `seed-sync-${outcome}`, record);
   expect(appended.ok).toBe(true);

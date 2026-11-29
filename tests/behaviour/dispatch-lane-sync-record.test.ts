@@ -53,6 +53,14 @@ describe("TC-SYNCFACT-001 the lane-sync record is validated in both directions",
     expect(isDispatchLaneSyncRecord(record)).toBe(false);
   });
 
+  test("the conflicted total is present exactly when conflicted (R66)", () => {
+    expect(isDispatchLaneSyncRecord(conflictedRecord())).toBe(true);
+    const { pathsTotal: _omitted, ...withoutTotal } = conflictedRecord();
+    expect(isDispatchLaneSyncRecord(withoutTotal)).toBe(false);
+    expect(isDispatchLaneSyncRecord({ ...conflictedRecord(), pathsTotal: 1 })).toBe(false);
+    expect(isDispatchLaneSyncRecord({ ...upToDateRecord(), pathsTotal: 2 })).toBe(false);
+  });
+
   test("a fifth record outcome is refused", () => {
     const record = { ...upToDateRecord(), outcome: "sync-budget-exhausted" };
     expect(isDispatchLaneSyncRecord(record)).toBe(false);

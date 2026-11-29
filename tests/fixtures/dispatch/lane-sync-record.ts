@@ -50,6 +50,8 @@ export const syncedRecord = (overrides: LaneSyncRecordOverrides = {}): DispatchL
 export const conflictedRecord = (overrides: LaneSyncRecordOverrides = {}): DispatchLaneSyncRecord =>
   base("conflicted", {
     paths: ["src/b.ts", "src/c.ts"],
+    // R66: the record carries the total count beside the cut prefix.
+    pathsTotal: overrides.paths?.length ?? 2,
     ...overrides,
   });
 

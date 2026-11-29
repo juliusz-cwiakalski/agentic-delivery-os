@@ -99,7 +99,7 @@ describe("TC-LANELEASE-003 one claim costs one snapshot read and at most one syn
         baseHead: "1111111111111111111111111111111111111111",
         headBefore: "2222222222222222222222222222222222222222",
         outcome,
-        ...(outcome === "conflicted" ? { paths: ["src/a.ts"] } : {}),
+        ...(outcome === "conflicted" ? { paths: ["src/a.ts"], pathsTotal: 1 } : {}),
         recordedAt: NOW_ISO,
       });
       expect(appended.ok).toBe(true);

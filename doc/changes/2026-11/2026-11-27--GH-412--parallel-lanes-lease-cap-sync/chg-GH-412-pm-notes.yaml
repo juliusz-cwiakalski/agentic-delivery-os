@@ -1534,3 +1534,20 @@ notes:
       test plan v1.8 R62-R65 declarations are the PM's, not edited here."
     type: info
     date: "2026-11-29"
+  - text: "R66 follow-up (2026-11-29): a `conflicted` `dispatch.lane-sync`
+      record now carries the additive integer `pathsTotal` beside the cut
+      `paths` prefix. The contract declares it present exactly when
+      `conflicted`; the validator requires a positive integer at least the
+      kept-prefix length and refuses it on every other outcome; the use case
+      includes it in the 1024-byte byte fit and appends it with the record; and
+      `--check` echoes it from the newest record rather than from the act. Arms:
+      the record validates with `pathsTotal`, the wide-conflict record carries
+      24, the eight-long-path record carries 8, and a `--check` echo of a
+      conflicted family names 8. The two seed builders in the admission and
+      read-cost suites carry the member so their conflicted records still land.
+      Evidence: the 9 directly affected files 67 pass, 0 fail; the dispatch and
+      conformance batch 1026 pass, 0 fail; pnpm typecheck exit 0; check:no-shell
+      clean; git diff --check clean. The spec's v1.9 revision row and test plan
+      v1.8 R66 declarations are the PM's, not edited here."
+    type: info
+    date: "2026-11-29"

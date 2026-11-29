@@ -974,8 +974,8 @@ export const dispatchLaneSyncRecordKey = (ref: string): string =>
  * exactly when a base head was fetched, so never on a `failed` record;
  * `headBefore` exactly when the lane HEAD could be read before the act (absent
  * is a valid record form, never an empty string or a fabricated SHA);
- * `headAfter` exactly when `synced`; `paths` exactly when `conflicted`;
- * `cause` exactly when `failed`; `iteration` exactly when the invocation that
+ * `headAfter` exactly when `synced`; `paths` and `pathsTotal` exactly when
+ * `conflicted`; `cause` exactly when `failed`; `iteration` exactly when the invocation that
  * wrote the record completed a merge; `attemptId`/`sessionId` exactly when a
  * lane record was readable.
  */
@@ -991,6 +991,8 @@ export type DispatchLaneSyncRecord = {
   readonly recordedAt: string;
   readonly headAfter?: string;
   readonly paths?: readonly string[];
+  /** The total conflicted path count, present exactly when `conflicted` (R66). */
+  readonly pathsTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
   readonly attemptId?: string;

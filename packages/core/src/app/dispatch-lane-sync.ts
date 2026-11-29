@@ -135,16 +135,19 @@ const laneSyncFact = (input: {
  * carries the total count separately.
  */
 const conflictedPathsFor = (
-  record: Omit<DispatchLaneSyncRecord, "paths">,
+  record: Omit<DispatchLaneSyncRecord, "paths" | "pathsTotal">,
   raw: readonly string[],
 ): { readonly paths: readonly string[]; readonly total: number } => {
   const sorted = [...new Set(raw)].sort();
+  const total = sorted.length;
+  // `pathsTotal` is part of the record, so it joins the byte fit (R66).
+  const base = { ...record, pathsTotal: total };
   let paths: readonly string[] = sorted.slice(0, MERGE_MAX_CONFLICT_PATHS);
   const fits = (candidate: readonly string[]): boolean =>
-    new TextEncoder().encode(JSON.stringify({ ...record, paths: candidate })).length <=
+    new TextEncoder().encode(JSON.stringify({ ...base, paths: candidate })).length <=
     DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES;
   while (paths.length > 0 && !fits(paths)) paths = paths.slice(0, -1);
-  return { paths, total: sorted.length };
+  return { paths, total };
 };
 
 /**
@@ -204,6 +207,7 @@ export const runLaneSync = async (
           ...(newest.headBefore === undefined ? {} : { headBefore: newest.headBefore }),
           ...(newest.headAfter === undefined ? {} : { headAfter: newest.headAfter }),
           ...(newest.paths === undefined ? {} : { paths: newest.paths }),
+          ...(newest.pathsTotal === undefined ? {} : { pathsTotal: newest.pathsTotal }),
           ...(newest.cause === undefined ? {} : { cause: newest.cause }),
           // R50: `--check` never merges, so it echoes no `iteration` member.
           consumed,
@@ -402,7 +406,7 @@ export const runLaneSync = async (
     };
   }
   if (merged.outcome === SYNC_CONFLICTED) {
-    const conflictedBase: Omit<DispatchLaneSyncRecord, "paths"> = {
+    const conflictedBase: Omit<DispatchLaneSyncRecord, "paths" | "pathsTotal"> = {
       ...recordBase,
       baseRef,
       baseHead,
@@ -413,7 +417,11 @@ export const runLaneSync = async (
       ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
     };
     const conflict = conflictedPathsFor(conflictedBase, merged.paths);
-    const record: DispatchLaneSyncRecord = { ...conflictedBase, paths: conflict.paths };
+    const record: DispatchLaneSyncRecord = {
+      ...conflictedBase,
+      paths: conflict.paths,
+      pathsTotal: conflict.total,
+    };
     const appended = ports.appendRecord(record);
     return {
       ok: true,

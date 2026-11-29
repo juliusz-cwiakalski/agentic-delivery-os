@@ -397,6 +397,7 @@ describe("GH-412 F-8 the conflicted path list is bounded and sorted", () => {
     expect([...paths]).toEqual([...paths].sort());
     expect(paths).toEqual([...wide].sort().slice(0, 8));
     expect(calls.records[0]?.paths).toEqual(paths);
+    expect(calls.records[0]?.pathsTotal).toBe(24);
     expect(result.data.laneSync.pathsTotal).toBe(24);
   });
 
@@ -424,6 +425,7 @@ describe("GH-412 F-8 the conflicted path list is bounded and sorted", () => {
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.length).toBeLessThan(longPaths.length);
     expect(record.paths).toEqual(paths);
+    expect(record.pathsTotal).toBe(longPaths.length);
     for (const path of paths) expect(longPaths).toContain(path);
     expect(result.data.laneSync.pathsTotal).toBe(longPaths.length);
     expect(result.data.laneSync.recorded).toBe(true);
@@ -459,5 +461,27 @@ describe("GH-412 F-12 an unreadable HEAD yields the declared absent headBefore",
     expect(calls.records).toHaveLength(1);
     expect(Object.hasOwn(calls.records[0] ?? {}, "headBefore")).toBe(false);
     expect(calls.fetch).toBe(0);
+  });
+});
+
+describe("GH-412 R66 the conflicted record carries pathsTotal", () => {
+  test("--check echoes the total from the record", async () => {
+    const { ports: p } = ports({
+      family: [
+        familyRecord("conflicted", {
+          paths: ["src/a.ts", "src/b.ts"],
+          pathsTotal: 8,
+        }),
+      ],
+    });
+    const result = await runLaneSync(p, { ref: REF, check: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "conflicted",
+      paths: ["src/a.ts", "src/b.ts"],
+      pathsTotal: 8,
+      recorded: false,
+    });
   });
 });
