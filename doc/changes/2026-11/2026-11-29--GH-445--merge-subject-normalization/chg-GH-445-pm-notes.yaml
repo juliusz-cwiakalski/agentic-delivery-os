@@ -8,7 +8,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-29T22:31:32.058Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -440,4 +440,19 @@ notes:
       must name the license registry and run the license audit in the same
       scope."
     type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 5 complete (remediation): registered the two missing direct
+      devDependency rows in doc/legal/dependency-licenses.yaml —
+      @commitlint/lint 21.2.4 and @commitlint/load 21.2.4, both MIT, uses
+      [{owner: package.json, field: devDependencies, version: 21.2.4}], verdict
+      approved — alphabetically after @commitlint/config-conventional. Only that
+      file changed in the phase; no transitive row, schema, policy list,
+      package.json, or lockfile edit. Commit
+      1006e397628a6a1f6f0b51a35edaefed8b88b57f. Verify: bun run
+      scripts/checks/license-audit.ts prints 'OK license-audit: direct
+      development/runtime dependencies and locked runtime closure registered and
+      allow-listed' and exits 0; the two license-audit suites are 27 pass / 0
+      fail; jaiship plan validate GH-445 verdict=valid readyForDevelopment=true;
+      git diff --check clean."
+    type: info
     date: "2026-11-29"
