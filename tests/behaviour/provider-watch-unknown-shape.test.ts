@@ -24,10 +24,7 @@ const fixture = (relative: string): string =>
 
 const body = (value: unknown): string => JSON.stringify(value);
 
-const normalize = (
-  bodyText: string,
-  mapping: ProviderWatchMappingKind = "deepseek-balance",
-) =>
+const normalize = (bodyText: string, mapping: ProviderWatchMappingKind = "deepseek-balance") =>
   createProviderWatchMappings().normalize({
     mapping,
     bodyText,

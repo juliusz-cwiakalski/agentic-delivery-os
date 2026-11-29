@@ -42,7 +42,11 @@ type Row = {
 };
 
 const rows: readonly Row[] = [
-  { name: "empty crossed set", bodyText: fixture("coding-plan/live-clear.json"), expected: "clear" },
+  {
+    name: "empty crossed set",
+    bodyText: fixture("coding-plan/live-clear.json"),
+    expected: "clear",
+  },
   {
     name: "one crossed with one future reset",
     bodyText: fixture("coding-plan/live-crossed-single.json"),
@@ -91,9 +95,7 @@ describe("TC-WPARK-001 the Appendix B truth table", () => {
       const result = watch(row.bodyText);
       if (result.status !== "parked") continue;
       expect(result.expiresAtMs, row.name).toBeGreaterThan(NOW);
-      expect(result.waitSeconds, row.name).toBe(
-        Math.ceil((result.expiresAtMs - NOW) / 1_000),
-      );
+      expect(result.waitSeconds, row.name).toBe(Math.ceil((result.expiresAtMs - NOW) / 1_000));
       expect(result.expiresAtMs, row.name).toBe(row.expiresAtMs as number);
     }
   });

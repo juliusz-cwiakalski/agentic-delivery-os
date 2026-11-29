@@ -252,9 +252,11 @@ describe("TC-WSHAPE-008 granted and topped-up balances are tolerated, never gati
 
 describe("TC-WSHAPE-009 an empty balance list with is_available true is malformed", () => {
   test("the empty list is a shape failure, not the unknown shape", () => {
-    const empty = failure(normalize(body({ is_available: true, balance_infos: [] }), {
-      inline: true,
-    }));
+    const empty = failure(
+      normalize(body({ is_available: true, balance_infos: [] }), {
+        inline: true,
+      }),
+    );
     expect(empty.announcementCode).toBe("provider.quota.malformed");
     expect(empty.failureClass).not.toBe("unknown_shape");
     expect(empty.observedFields).toEqual(["balance_infos", "is_available"]);
@@ -298,10 +300,9 @@ describe("TC-WSHAPE-021 is_available absent or non-boolean is the unknown shape"
 
   test("the met list names is_available only when it is present but mistyped", () => {
     const absent = failure(
-      normalize(
-        body({ balance_infos: [{ currency: "USD", total_balance: "12.50" }] }),
-        { inline: true },
-      ),
+      normalize(body({ balance_infos: [{ currency: "USD", total_balance: "12.50" }] }), {
+        inline: true,
+      }),
     );
     expect(absent.observedFields ?? []).not.toContain("is_available");
     const mistyped = failure(

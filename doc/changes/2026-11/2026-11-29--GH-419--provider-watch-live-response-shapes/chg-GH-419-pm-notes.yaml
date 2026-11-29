@@ -389,3 +389,31 @@ notes:
       format check would otherwise fail."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 5 complete (closed sets, read-only posture, hermetic proof):
+      commit 1f2cd76. Files: `tests/structure/provider-watch-contract.test.ts`
+      now scans every watch mapping module including the new `evidence.ts` for
+      the forbidden runtime tokens, the ambient clock, and any credential-source
+      read; it pins the three mapping kinds, keeps the six watch conditions, and
+      proves the new failure classes (`unknown_shape`, `currency-absent`,
+      `duplicate-currency`, `account-unavailable:top-up`) are members of no
+      closed vocabulary and of no error-table identity. `tests/checks/
+      provider-hermetic.test.ts` asserts every new `tests/behaviour/provider-
+      watch-*.test.ts` suite joins the provider-tier scan, keeps the throwing
+      `fetch` spy and timer spy, adds a throwing-fetch arm over the mappings and
+      the reader, and refuses an ambient environment or credential-name read in
+      the watch modules. The new `tests/checks/provider-watch-evidence-privacy
+      .test.ts` places a canary in credential material, a body value, a `msg`, and
+      an authorization-shaped field and scans the normalization, snapshot, view,
+      sources, observed fields, both goldens, and every committed watch fixture
+      for its absence; it also asserts every observed-field name is allowlisted
+      and that a malformed read cannot leak the body it failed to parse. Tests:
+      `bun test tests/structure/provider-watch-contract.test.ts
+      tests/checks/provider-hermetic.test.ts
+      tests/checks/provider-watch-evidence-privacy.test.ts` 31 pass / 0 fail;
+      `bun test tests/checks/privacy-release.test.ts` 7 pass / 0 fail; the whole
+      `tests/checks/provider-*.test.ts` + `tests/structure/provider-*.test.ts`
+      set 286 pass / 0 fail across 30 files; `pnpm typecheck` exit 0. Evidences
+      AC-F9-3, NFR-1/2/3/6/7/10, NFR-5's allowlist-only rule, TC-WSTRUCT-001/002
+      and TC-WHERM-001..004."
+    type: info
+    date: "2026-11-29"

@@ -112,9 +112,7 @@ describe("TC-WCURR-001 the currency grammar is refused by name with no partial t
   });
 
   test("the catalog declares currency on the watch target and nowhere else", () => {
-    expect(currencyPaths(PRODUCTION_CATALOG)).toEqual([
-      "provider.profiles.watch.<name>.currency",
-    ]);
+    expect(currencyPaths(PRODUCTION_CATALOG)).toEqual(["provider.profiles.watch.<name>.currency"]);
   });
 });
 

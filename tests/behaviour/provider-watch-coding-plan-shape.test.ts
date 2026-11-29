@@ -48,7 +48,8 @@ const limit = (overrides: Readonly<Record<string, unknown>> = {}) => ({
   ...overrides,
 });
 
-const envelopeOf = (limits: unknown[]) => body({ code: 200, msg: "ok", success: true, data: { limits } });
+const envelopeOf = (limits: unknown[]) =>
+  body({ code: 200, msg: "ok", success: true, data: { limits } });
 
 describe("TC-WSHAPE-010 the live clear shape carries every limit", () => {
   test("the snapshot limits are the declared entries with integer percentages", () => {

@@ -67,7 +67,10 @@ describe("TC-WSHAPE-020 the bounding helper enforces the defensive maxima", () =
   });
 
   test("a planted over-bound allowlist is capped and still sorted", () => {
-    const planted = Array.from({ length: 20 }, (_value, index) => `field_${String(index).padStart(2, "0")}`);
+    const planted = Array.from(
+      { length: 20 },
+      (_value, index) => `field_${String(index).padStart(2, "0")}`,
+    );
     planted.push("x".repeat(100));
     const result = boundObservedFields(
       Object.fromEntries(planted.map((name) => [name, true])),
@@ -90,7 +93,10 @@ describe("TC-WSHAPE-020 the bounding helper enforces the defensive maxima", () =
   });
 
   test("exactly sixteen legal names are returned whole", () => {
-    const planted = Array.from({ length: 16 }, (_value, index) => `f${String(index).padStart(2, "0")}`);
+    const planted = Array.from(
+      { length: 16 },
+      (_value, index) => `f${String(index).padStart(2, "0")}`,
+    );
     const result = boundObservedFields(
       Object.fromEntries(planted.map((name) => [name, true])),
       planted,
