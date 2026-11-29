@@ -366,3 +366,22 @@ notes:
       is cleared and delivery may start."
     type: decision
     date: "2026-11-29"
+  - text: "Plan phase 1 complete (delivery): the pure landing-subject decision
+      (packages/core/src/domain/merge-landing-subject.ts with the five exported
+      names LANDING_SUBJECT_CONTRACT, parseLandingHeader, evaluateLandingSubject,
+      decideLandingSubject, assertLandingSubjectReason), the merge-transaction
+      wiring and the pre-landing refusal, the error-register row and every pinned
+      total/allowlist/positional-baseline site (177/177/176, allowlist 76, merge
+      13, +143; both positional fixtures byte-unchanged with the three additive
+      exclusion sets), the five doc-conformance pages and both phrase sets, the
+      one minor changeset, and the delivered TC-F1-006 cell-3 revision landed in
+      commit 8f7abe97756aa4ebb09884f5035c4a1e2a1374bb. Verify: packages and
+      tests typecheck green, the phase-1 bun suites 501 pass / 0 fail,
+      pnpm check:boundaries green, jaiship plan validate GH-445 verdict=valid,
+      git diff --check clean. The exact 2e00eb268 subject evaluates non-compliant
+      with exactly {header-max-length, subject-case} and normalizes to the
+      declared 97-code-unit value. Deviation recorded: decideLandingSubject takes
+      {changeRef, sourceRef, title}; the plan's signature omitted sourceRef
+      although the byte-exact fallback form requires it."
+    type: info
+    date: "2026-11-29"

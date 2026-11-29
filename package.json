@@ -33,6 +33,8 @@
     "@changesets/cli": "3.0.3",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/lint": "21.2.4",
+    "@commitlint/load": "21.2.4",
     "@delivery-os/adapters": "workspace:*",
     "@delivery-os/cli": "workspace:*",
     "@delivery-os/core": "workspace:*",

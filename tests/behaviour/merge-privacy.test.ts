@@ -26,6 +26,7 @@ import {
   MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
+import { ASSERTED_FAILING_SUBJECT } from "../fixtures/merge/landing-subject-corpus";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
 import {
   baseFacts,
@@ -178,6 +179,101 @@ describe("TC-MERGE-034 privacy on success and refusal paths", () => {
       "packages/core/src/state/driver/runtime-edge.ts",
       "packages/mcp/src/serve.ts",
     ]);
+  });
+});
+
+describe("TC-PRIVACY-001/002 title canaries across the five flows", () => {
+  const PREFIX_100_TITLE = `feat(${"s".repeat(92)}): x`;
+  const TITLE_CANARIES = [
+    "gh445-canary-compliant",
+    "gh445-canary-normalized",
+    "gh445-canary-refused",
+  ];
+
+  const scan = (text: string, label: string): void => {
+    for (const canary of TITLE_CANARIES) {
+      expect(text, `${label}:${canary}`).not.toContain(canary);
+    }
+  };
+
+  const refusalTitle = (canary: string): string => `feat(GH-1): ${"x".repeat(100)}-${canary}`;
+
+  test("no title byte reaches data, the human render, records, audit or logs", async () => {
+    const flows = [
+      { id: "compliant", title: "feat(GH-349): crafted gh445-canary-compliant" },
+      {
+        id: "normalized",
+        title: `${ASSERTED_FAILING_SUBJECT} gh445-canary-normalized`,
+      },
+      { id: "fallback", title: undefined },
+      { id: "refused", title: refusalTitle("gh445-canary-refused") },
+    ];
+    for (const flow of flows) {
+      const harness = createMergeHarness({
+        request: baseRequest(flow.title === undefined ? {} : { title: flow.title }),
+      });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const machine = await harness.run();
+        const human = await harness.run([], { json: false });
+        const text = `${allText(machine)}\n${allText(human)}\n${JSON.stringify({
+          transactions: harness.transactions(),
+          waivers: harness.waivers(),
+          audit: harness.auditRecords,
+        })}`;
+        scan(text, flow.id);
+        // The subject is observable only on the landing call, never in the answer.
+        const landed = harness.landings[0]?.commitTitle;
+        if (landed !== undefined) {
+          expect(JSON.stringify(machine.envelope ?? {})).not.toContain(landed);
+        }
+      } finally {
+        harness.cleanup();
+      }
+    }
+  });
+
+  test("the refusal carries exactly one reason token and no title-derived count", async () => {
+    for (const [title, token] of [
+      [refusalTitle("gh445-canary-refused"), "description-unfittable"],
+      ["feat(GH-1): gh445-canary-refused ends with a full stop.", "residual-non-conforming"],
+      [PREFIX_100_TITLE, "prefix-over-budget"],
+    ] as const) {
+      const harness = createMergeHarness({ request: baseRequest({ title }) });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const machine = await harness.run();
+        const human = await harness.run([], { json: false });
+        const summary = String(
+          (machine.envelope?.error as Record<string, unknown> | undefined)?.summary ?? "",
+        );
+        const reasonLines = summary
+          .split("\n")
+          .filter((line) => line.startsWith("subject-reason="));
+        expect(reasonLines, title.slice(0, 20)).toEqual([`subject-reason=${token}`]);
+        const text = `${allText(machine)}\n${allText(human)}`;
+        scan(text, "refusal");
+        expect(summary).not.toContain(String(title.length));
+        expect(JSON.stringify(machine.envelope ?? {})).not.toContain("evidence");
+      } finally {
+        harness.cleanup();
+      }
+    }
+  });
+
+  test("the secret-read allowlist is unchanged and holds no merge entry", () => {
+    expect(SECRET_READ_ALLOWLIST.map((entry) => entry.path).sort()).toEqual([
+      "packages/adapters/src/credentials",
+      "packages/adapters/src/file/yaml-parser.ts",
+      "packages/adapters/src/legacy/index.ts",
+      "packages/core/src/state/driver/runtime-edge.ts",
+      "packages/mcp/src/serve.ts",
+    ]);
+  });
+
+  test("the planted leak control stays live", () => {
+    const leaked = `condition=merge.landing-subject-unusable detail=gh445-canary-refused`;
+    expect(TITLE_CANARIES.some((canary) => leaked.includes(canary))).toBe(true);
   });
 });
 

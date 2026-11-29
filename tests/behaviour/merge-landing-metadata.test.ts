@@ -8,6 +8,8 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import lint from "@commitlint/lint";
+import load from "@commitlint/load";
 import { createMergeCommandDefinition } from "../../packages/cli/src/commands/merge";
 import {
   baseRequest,
@@ -17,6 +19,11 @@ import {
   MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
+import {
+  ASSERTED_FAILING_SUBJECT,
+  NORMALIZED_SUBJECT,
+  PRODUCTION_FALLBACK_SUBJECT,
+} from "../fixtures/merge/landing-subject-corpus";
 import {
   createMergeProductionHarness,
   MERGE_PROD_BRANCH,
@@ -89,6 +96,22 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
       expect(harness.landings[0]?.commitTitle).not.toBe(" feat(GH-349): leading space");
     } finally {
       harness.cleanup();
+    }
+  });
+
+  test("a compliant double space and a compliant uppercase scope keep their exact bytes", async () => {
+    for (const title of [
+      "feat(GH-349): crafted  subject",
+      "feat(GH-349): keep GH-349 upper case",
+    ]) {
+      const harness = createMergeHarness({ request: baseRequest({ title }) });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        expect((await harness.run()).exitCode).toBe(0);
+        expect(harness.landings[0]?.commitTitle, title).toBe(title);
+      } finally {
+        harness.cleanup();
+      }
     }
   });
 
@@ -278,6 +301,67 @@ describe("TC-F1-006/007 the production composition transmits the same crafted by
       expect(body.commit_title).toBe(`merge(${MERGE_PROD_REF}): squash ${MERGE_PROD_BRANCH}`);
       expect(body.commit_message).toBe(EXPECTED_MESSAGE);
       expect(MERGE_HEAD).not.toBe(harness.headSha);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("TC-LANDBYTES-005 the production composition transmits the normalized subject", async () => {
+    const harness = createMergeProductionHarness({ label: "gh445-metadata-normalized" });
+    plantCiWorkflow(harness.checkout);
+    try {
+      harness.setReply((url) => landingReply(url, harness.headSha, ASSERTED_FAILING_SUBJECT));
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      const result = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(result.exitCode, result.stderr).toBe(0);
+      const merge = harness.transportRequests.find(
+        (request) => request.method === "PUT" && request.url.endsWith("/pulls/301/merge"),
+      );
+      expect(merge).toBeDefined();
+      const body = JSON.parse(merge?.body ?? "{}") as Record<string, unknown>;
+      expect(body.commit_title).toBe(NORMALIZED_SUBJECT);
+      expect(body.commit_message).toBe(EXPECTED_MESSAGE);
+      expect(body.merge_method).toBe("squash");
+      expect(body.sha).toBe(harness.headSha);
+      expect(Object.keys(body).sort()).toEqual([
+        "commit_message",
+        "commit_title",
+        "merge_method",
+        "sha",
+      ]);
+      // The binding acceptance: the subject the shipped composition would land
+      // passes the repository's own engine, loaded with the preset parserOpts.
+      const loaded = await load({}, { cwd: process.cwd() });
+      const parserOpts = loaded.parserPreset?.parserOpts;
+      const linted = await lint(
+        String(body.commit_title),
+        loaded.rules,
+        parserOpts === undefined ? {} : { parserOpts },
+      );
+      expect(linted.valid).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("TC-LANDBYTES-005 the production composition's fallback is byte-unchanged and not asserted clean", async () => {
+    const harness = createMergeProductionHarness({ label: "gh445-metadata-fallback" });
+    plantCiWorkflow(harness.checkout);
+    try {
+      harness.setReply((url) => landingReply(url, harness.headSha, undefined));
+      const dry = await harness.run(["merge", MERGE_PROD_REF, "--dry-run", "--json"]);
+      expect(dry.exitCode, dry.stderr).toBe(0);
+      const result = await harness.run(["merge", MERGE_PROD_REF, "--json"]);
+      expect(result.exitCode, result.stderr).toBe(0);
+      const merge = harness.transportRequests.find(
+        (request) => request.method === "PUT" && request.url.endsWith("/pulls/301/merge"),
+      );
+      const body = JSON.parse(merge?.body ?? "{}") as Record<string, unknown>;
+      // The declared residual (DEC-7, RSK-6): the fallback's `merge` type is
+      // outside the eleven-value type-enum, so this cell asserts the bytes only
+      // and deliberately does not assert that the value lints clean.
+      expect(body.commit_title).toBe(PRODUCTION_FALLBACK_SUBJECT);
     } finally {
       harness.dispose();
     }

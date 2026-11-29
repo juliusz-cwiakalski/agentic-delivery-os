@@ -23,6 +23,12 @@ importers:
       '@commitlint/config-conventional':
         specifier: 21.2.4
         version: 21.2.4
+      '@commitlint/lint':
+        specifier: 21.2.4
+        version: 21.2.4
+      '@commitlint/load':
+        specifier: 21.2.4
+        version: 21.2.4(typescript@6.0.3)
       '@delivery-os/adapters':
         specifier: workspace:*
         version: link:packages/adapters
