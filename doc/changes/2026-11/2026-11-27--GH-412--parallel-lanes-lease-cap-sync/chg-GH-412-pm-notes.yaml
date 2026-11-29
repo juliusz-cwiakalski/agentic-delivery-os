@@ -1468,3 +1468,12 @@ notes:
       v1.6 declarations are the PM's, not edited here."
     type: info
     date: "2026-11-29"
+  - text: "Follow-up (2026-11-29): the test plan is revision 1.7. TDR-0080's
+      three citation sites now read test plan v1.7 - the governance block
+      contributor line, the Implementation Plan paragraph (which names the
+      spec, plan and test plan together) and the References bullet - while
+      spec v1.8 and plan v1.6 stay unchanged. Evidence:
+      `bun test tests/checks/decision-record.test.ts` 12 pass, 0 fail; git
+      diff --check clean."
+    type: info
+    date: "2026-11-29"
