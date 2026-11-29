@@ -60,9 +60,10 @@ narrow one (decision 38).
 **The owner column** (decision 61). The tool proposes a flag; the PM confirms or removes.
 
 - The PM removes `contract`, `environment-bound`, `first-of-a-kind` and `thin-coverage` only
-  with a verified fact (`VFACT-`) that the surface is not touched, and the removal cites it.
-  `security`, `data`, `irreversible` and `protected-path` are removed only by the owner: the
-  PM opens an owner gate and removes nothing.
+  with a verified fact (`VFACT-`), recorded before the removal, that the surface is not
+  touched, and the removal cites it. `security`, `data`, `irreversible` and `protected-path`
+  are removed only by the owner: the PM opens an owner gate and types no `--remove`; when the
+  owner answers, the tool records the removal, and its reason cites a `VFACT-` as well.
 - `irreversible` is derived by rule from the R4 list: the tool proposes it from paths and
   literals, and the owner signs it. The signer of every sign-off is the owner.
 - A de-escalation on a flagged surface is the owner's. For the shape: a change that carries
@@ -291,7 +292,7 @@ matrix names the store of each, and what a refused write costs.
 | Content: the contract | Committed, in the change folder | The tool, on the author's typed commands; validated before it is written | Fails the command | A schema version in the file; a revision that every write expects | The byte cap per file; the measures below warn | Public with the repository; the secret scan refuses, naming the field |
 | State: typed open items (blockers, owner gates, questions, decisions) | Committed, in the change folder | The tool, on the PM's typed commands | Fails the command | As the contract | As the contract | As the contract |
 | State: the current phase and step, the next step, the flags with unmet add-ons | A fold over the event log; stored nowhere else | The tool | Follows the event log | The event log's | None of its own | Follows the event log |
-| History: the change's event log, the capsule | Committed, append-only | The tool only: its existing closed kinds, plus the new kinds step done, finding, gate run and round decision | An append that carries state fails the command; any other append keeps the capsule's rule and is recorded as refused | A version bump introduces the new kinds | The existing size cap | No token figures and no evidence bodies; a summary is built from status, counts and durations; the detail of a security finding stays in the evidence vault |
+| History: the change's event log, the capsule | Committed, append-only | The tool only: its existing closed kinds, plus the six new kinds `step.done`, `review.finding`, `gate.run`, `round.decision`, `change.classified` and `contract.written` | An append that carries state fails the command; any other append keeps the capsule's rule and is recorded as refused | A version bump introduces the new kinds | The existing size cap | No token figures and no evidence bodies; a summary is built from status, counts and durations; the detail of a security finding stays in the evidence vault |
 | Cross-phase facts: the handovers | Committed, in the change folder | The tool drafts; the coder confirms | Fails the command | A revision under the write transaction | 1KB | As the contract |
 | Cost: one row per change | Committed, in `measurement-baseline.yaml`, at closeout | `closeout` | A refused write fails closeout; a missing source is recorded as unavailable and does not block | The measurement log's | One row per change | Aggregates only; no figure per session |
 | Live cost: the state-layer telemetry with token figures (ticket, repository, lane, agent role, model) | Host-local, under the mounted delivery state directory (`../containerized-delivery.md`), never committed | The tool, from a join of the harness telemetry by `runId`, captured at the state boundaries | Recorded as refused; it never gates delivery | The state layer's | The state layer's retention | Never committed |
@@ -423,7 +424,7 @@ monotonic, references by identifier. The tool allocates every change-local ident
 | `RSK-` | A risk statement with its mitigation | change-local | The contract |
 | `RFIND-` | A finding, raised by a reader, the lint or the preflight | change-local | The tool, in the change's event log |
 | `TC-` | A test without an identifier of its own in its suite; a test that has one is cited by it | change-local | The contract |
-| `DEC-`, `OQ-`, `NG-`, `API-`, `ALT-`, `EVT-`, `DM-` | A decision, an open question, a non-goal, an interface item, a rejected alternative, an event item, a data-model item | change-local | The contract |
+| `DEC-`, `OQ-`, `NG-`, `API-`, `ALT-`, `EVT-`, `DM-` | A decision, an open question, a non-goal, an interface item, a rejected alternative, an event item, a data-model item. An interface item and an event item are cited by a code-native name (`API-<NAME>`, `EVT-<NAME>`), never by a number; `DM-` keeps two digits | change-local | The contract |
 | `INVAR-` | A repository invariant a criterion asserts | repo-local | The repository's invariants register |
 
 - **Allocation** (decision 44). The author may propose a number, never a prefix. The tool

@@ -180,8 +180,10 @@ sequenceDiagram
     Note over tracker,PM: intake: the PM reads the ticket and its hints, traces the code, records the diagnosis
     PM->>tool: contract classify GH-77
     Note right of tool: the proposal: flags, kind, shape, tripwire
-    PM->>tool: contract classify GH-77 --remove contract --reason no service consumes stdout
     PM->>tool: contract add GH-77 --section facts --id VFACT-01
+    PM->>tool: contract add GH-77 --section facts --statement nothing in the repository consumes the stdout of the export command
+    Note right of tool: VFACT-02, the next free number: the fact is recorded before the removal that cites it
+    PM->>tool: contract classify GH-77 --remove contract --reason VFACT-02, no service consumes stdout
     PM->>tool: contract set GH-77
     Note right of tool: no file, so the form: the schema as a template, with the next free number filled in
     PM->>tool: contract set GH-77 --from-file .ai/local/pm/form-GH-77.yaml
@@ -248,9 +250,10 @@ sequenceDiagram
 
 ## Sequence: a flagged or phased change
 
-GH-416, a phased change with the `data` flag, written by the contract author. The acceptance
-author runs only with `security` or `data`; the pre-code reader runs for every flagged or
-phased change; `security` is removed only by the owner.
+GH-416, a phased change of three phases, written by the contract author: `data`, `contract`,
+`first-of-a-kind` and `protected-path` are confirmed at intake, `security` is removed by the
+owner, and the review adds `thin-coverage`. The acceptance author runs only with `security`
+or `data`; the pre-code reader runs for every flagged or phased change.
 
 ```mermaid
 sequenceDiagram
@@ -271,13 +274,13 @@ sequenceDiagram
     Note over tracker,PM: intake: the PM reads the ticket, diagnoses, records the verified facts
     PM->>tool: contract classify GH-416
     Note right of tool: the proposal: data, contract, first-of-a-kind, protected-path, security
-    PM->>tool: contract classify GH-416 --confirm data
+    PM->>tool: contract add GH-416 --section facts --id VFACT-05
+    Note right of tool: the verified fact behind the removal of security, recorded before the gate is published
+    PM->>tool: contract classify GH-416 --confirm data,contract,first-of-a-kind,protected-path
     PM->>tool: blockers publish GH-416
     Note right of PM: an owner gate with no default, carrying a takeover packet: security, which only the owner removes
-    owner->>tool: blockers answer
-    Note right of owner: the signature is an event
-    PM->>tool: contract classify GH-416 --remove security --reason the owner signed the gate
-    PM->>tool: contract add GH-416 --section facts --id VFACT-01
+    owner->>tool: blockers answer GH-416
+    Note right of owner: the signature is an event, and the tool records the removal of security, its reason citing VFACT-05
     contract-author->>tool: context bundle --for contract-author
     contract-author->>tool: contract set GH-416
     contract-author->>tool: contract set GH-416 --from-file .ai/local/contract-author/form-GH-416.yaml
@@ -315,8 +318,8 @@ sequenceDiagram
     Note right of coder: the handover and the event land in one transaction
     coder->>tool: context bundle --for coder --phase PH-02
     Note right of coder: a fresh session, and the bundle carries the PH-01 handover
-    doc-syncer->>tool: context bundle --for doc-syncer --phase PH-04
-    Note right of doc-syncer: PH-04 names the doc-syncer its executor: it reconciles each document in docs:, with no command in 04-cli.md for the edit
+    doc-syncer->>tool: context bundle --for doc-syncer
+    Note right of doc-syncer: after the last phase, PH-03, it reconciles each document in docs:, with no command in 04-cli.md for the edit, and no phase of GH-416 names an executor
     reviewer->>tool: context bundle --for reviewer
     reviewer->>tool: obligation run GH-416 --leg candidate
     reviewer->>tool: obligation mutate GH-416 --id PROOF-01 --fault-set push-twice
@@ -326,7 +329,7 @@ sequenceDiagram
     reviewer->>tool: review verdict GH-416 --round 1 --verdict fail
     PM->>tool: workflow reopen GH-416 delivery --reason RFIND-05
     coder->>tool: context bundle --for coder --findings RFIND-05
-    coder->>tool: review finding resolve GH-416 --id RFIND-05 --step PH-02-S02
+    coder->>tool: review finding resolve GH-416 --id RFIND-05 --step PH-02-S01
     reviewer->>tool: context bundle --for reviewer
     reviewer->>tool: review verdict GH-416 --round 2 --verdict pass
     Note right of reviewer: the verdict closes RFIND-04 and RFIND-05
@@ -339,7 +342,7 @@ sequenceDiagram
     reviewer->>tool: contract show GH-416 --since-revision 5
     Note right of reviewer: pull-request mode: a reviewer outside a lane, from a checkout, reads the rendered contract and what changed since revision 5
     reviewer->>tool: context bundle --for reviewer --ref GH-416
-    reviewer->>tool: review finding add GH-416 --category coverage --materiality useful --cites PROOF-04 --summary The cause token is not asserted on a refused push
+    reviewer->>tool: review finding add GH-416 --round 2 --category coverage --materiality useful --cites PROOF-04 --summary The cause token is not asserted on a refused push
     Note right of reviewer: RFIND-06, raised and not material. This reviewer never edits the contract
     PM->>tool: review finding accept GH-416 --id RFIND-06 --reason useful and declared separate work --expires 2026-12-27
     Note over CEO: merges, one squash commit. No command in 04-cli.md
@@ -413,7 +416,7 @@ flowchart LR
 
 | Artifact or projection | Who writes it | Who reads it | When it comes into being | Store |
 |---|---|---|---|---|
-| The contract | The tool, on the commands of the PM (a card) or the contract author | Every role through its bundle; the lint, the preflight, the scheduler; a person through `contract show` | At `contract`; a finding, a decision or an earned flag makes a new revision | Committed, in the change folder |
+| The contract | The tool, on the commands of the PM (the flags and the facts sections at intake, a card) or the contract author | Every role through its bundle; the lint, the preflight, the scheduler; a person through `contract show` | From `intake`, with its flags and facts sections; the author's sections at `contract`; a finding, a decision or an earned flag makes a new revision | Committed, in the change folder |
 | Typed open items | The tool, on the PM's `blockers` and `decisions` commands; the owner's `blockers answer` | The PM and the CEO, in the PM brief | From `intake`, whenever the PM adds or closes an item | Committed, in the change folder |
 | Handovers | The tool drafts (`step handover`), the coder confirms (`step done --handover`) | The next coder's bundle; the PM brief (a summary); the reviewer (the deviations, as the coder's claims) | At the last `step done` of a phase | Committed, in the change folder |
 | The event log | The tool alone | No role during delivery; the tool folds it; the retrospective and an audit | From `intake` to closeout | Committed, append-only; trusted for the state and a replay, not as independent evidence |
@@ -430,7 +433,7 @@ flowchart LR
 | The finding list | The tool (`review finding list`) | The readers, the PM and the CEO | On demand | A view of the event log |
 | The identifier index | The tool (`contract ids`) | Any role | On demand | A projection, never a file |
 | Coverage | The lint derives it | The author and the readers, as `change.coverage.missing` | At `lint change` | Stored nowhere |
-| The form and the draft of a handover | The tool prints them (`contract set` with no file; `step handover`); the author or the coder fills them in | The tool, on `contract set --from-file`, `contract revise` or `step done --handover` | At a first write and at the end of a phase | `.ai/local/<agent>/`, a scratch location, never the change folder |
+| The form and the draft of a handover | The tool prints them (`contract set` with no file; `step handover`); the author or the coder fills them in | The tool, on `contract set --from-file`, `contract revise` or `step done --handover` | At the author's first write and at the end of a phase | `.ai/local/<agent>/`, a scratch location, never the change folder |
 
 ## What differs from today's lifecycle
 
@@ -460,17 +463,17 @@ flowchart LR
   carries a session and a role; continuity between phases is a handover that the tool drafts
   (`step handover`) and the coder confirms.
 - Every command sits in a family (`contract`, `state`, `spend`, `workflow`, `step`, `brief`,
-  `blockers`, `decisions`, `review`, `obligation`, `evidence`, `context`, `retro`); the
-  lifecycle levels are states, and `workflow` takes the lifecycle commands from the `phase`
-  family in T3; a phase may name its executor; gate evidence lives in a host-level vault, and
-  `closeout` writes one cost row per change to the measurement log.
+  `blockers`, `decisions`, `review`, `obligation`, `evidence`, `context`, `lint`, `preflight`,
+  `retro`); the lifecycle levels are states, and `workflow` takes the lifecycle commands from
+  the `phase` family in T3; a phase may name its executor; gate evidence lives in a host-level
+  vault, and `closeout` writes one cost row per change to the measurement log.
 
 ## Where the files disagree, and what this guide follows
 
 | One file says | Another says | This guide follows |
 |---|---|---|
 | `04-cli.md` names no command to open the pull request, to merge, to record the definition-of-done verdict or to record the reconciliation of the doc-syncer | `12-deterministic-core.md` lists `closeout` and `queue` in its inventory; the worked example records the verdict as an event (`examples/large-GH-416/dod.md`) | A note that names the action and its section; no command is drawn, and `closeout` is named as today's |
-| `12-deterministic-core.md` names two returns of the machine: `contract` on a material finding that changes the contract, `delivery` on a failure of `review` or `gates` | `06-workflows.md` (B and C) and `15-classification-and-rounds.md` s. 5 return to `contract` on a failed preflight and on the findings of the pre-code reader and of the coder as first reader, material or not | All of them, drawn as dashed edges |
+| `12-deterministic-core.md` names three returns of the machine: `contract` on a failed preflight, `contract` on a material finding of category contract, design or fact, and `delivery` on a failed gate or a code finding | `06-workflows.md` (B and C) and `15-classification-and-rounds.md` s. 5 return to `contract` also on a finding of the pre-code reader or of the coder as first reader that is not material | Both, drawn as dashed edges: the three returns of the machine, and the return of a card on any finding of its first reader |
 | `15-classification-and-rounds.md` s. 5 and `08-migration.md`: until T4 lands, the readiness gate keeps running on every shape | The state tables describe the design after T4 | The design after T4; the interim gate is not drawn |
 
 Two points are open questions with a default, not disagreements, and this guide draws the default

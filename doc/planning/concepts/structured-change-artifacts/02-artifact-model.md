@@ -74,7 +74,7 @@ and the home of a space is the allocator the catalog names for it. The register
 | `RSK-` | A risk statement with its mitigation | change-local | The contract |
 | `RFIND-` | A finding, raised by a reader, the lint or the preflight | change-local | The tool, in the change's event log |
 | `TC-` | A test without an identifier of its own in its suite; a test that has one is cited by it | change-local | The contract |
-| `DEC-`, `OQ-`, `NG-`, `API-`, `ALT-`, `EVT-`, `DM-` | A decision, an open question, a non-goal, an interface item, a rejected alternative, an event item, a data-model item | change-local | The contract |
+| `DEC-`, `OQ-`, `NG-`, `API-`, `ALT-`, `EVT-`, `DM-` | A decision, an open question, a non-goal, an interface item, a rejected alternative, an event item, a data-model item. An interface item and an event item are cited by a code-native name (`API-<NAME>`, `EVT-<NAME>`), never by a number; `DM-` keeps two digits | change-local | The contract |
 | `INVAR-` | A repository invariant a criterion asserts | repo-local | The repository's register |
 
 Rules:
@@ -123,7 +123,7 @@ in `15-classification-and-rounds.md`, section 7.
 
 | Stage | What happens |
 |---|---|
-| Written | The tool writes it on the author's commands: `contract set` for the first write, `contract add` and `contract set` for an edit, `contract revise` for a new revision, `state apply` for a list of operations as one transaction. Every write is one transaction and one commit (`04-cli.md`). |
+| Written | The contract exists from intake: `contract classify` writes its flags section and `contract add --section facts` its facts section. The tool writes the rest on the author's commands: `contract set --from-file` for the author's first write, `contract add` and `contract set` for an edit, `contract revise` for a new revision, `state apply` for a list of operations as one transaction. Every write is one transaction and one commit (`04-cli.md`). |
 | Validated | `lint change` and `preflight` pass on a revision. The fact is in the event log; a reader's round closes on it. |
 | Shown | `contract show <ref> [--since-revision <n>]` renders the contract, and what changed since a revision, for humans and for pull-request mode. |
 | Superseded | A change to what must be true is a new revision with a recorded reason: a finding, a decision, a changed expectation. Identifiers are kept. |

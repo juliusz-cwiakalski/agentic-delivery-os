@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 13. Context delivery: formats, forms, and deltas
 
-Status: governed by `14-review-decisions.md` (decisions 1, 5 to 7, 14, 16, 20, 23, 31, 35 to
+Status: governed by `14-review-decisions.md` (decisions 2.1, 2.5 to 2.7, 14, 16, 20, 23, 31, 35 to
 40, 44, 49, 50, 52, 59 and 60) and by `15-classification-and-rounds.md`.
 
 ## The question
@@ -18,8 +18,8 @@ reduces tokens or merely moves them:
 2. **What the tool accepts.** CLI flags are precise but unwieldy for a whole contract; a form
    is comfortable but is another file to keep in sync.
 
-The answer is a **projection envelope** for output, and for input **a form for the first write
-of a contract and commands for every later edit**.
+The answer is a **projection envelope** for output, and for input **a form for the author's
+first write of a contract and commands for every other write**.
 
 ## Output: the projection envelope
 
@@ -72,12 +72,12 @@ The PM brief is state plus typed open items.
 
 ```markdown
 # PM brief / GH-416
-change=GH-416 shape=phased flags=data state=delivery role=pm
+change=GH-416 shape=phased flags=data,contract,first-of-a-kind,protected-path state=delivery role=pm
 revision=contract:5 bundle=sha256:5d02...
 
 ## State (tool)
 phase=PH-03 step=PH-03-S01 done=PH-01, PH-02
-next=PH-03-S02 (coder), then the handover of PH-03
+next=PH-03-S01 (coder), the last step of the last phase; then the documents in docs:, then review
 rounds: pre-code 1, closed with no material finding; review 0
 parked=no
 
@@ -85,7 +85,7 @@ parked=no
 | Ref | Kind | Statement | Owner | Due | Blocking |
 |---|---|---|---|---|---|
 | 1 | question | OQ-01: is the record written when the act fails? Default: yes, with the cause. | contract author | | no |
-| 2 | decision | Does the dispatch feature page need a section for the record kind? | PM | PH-04-S02 | no |
+| 2 | decision | Does the dispatch feature page need a section for the record kind? | PM | PH-03-S01 | no |
 | 3 | owner gate | The diff edits the CI workflow that runs TC-LFOLD-001 (the watchlist of PROOF-04). Sign before the gates. | owner | the gates | yes |
 
 Blockers: none.
@@ -100,7 +100,7 @@ DEC-01: the lane owns the push act, so that the outcome is recorded once. Record
 DEC-02: a closed cause vocabulary, so that a refusal is data and never prose.
 
 ## Last handover (tool drafts, coder confirms), summary
-PH-02: resolve, act, append, answer over injected ports. The append follows a failed act.
+PH-02: the record is folded into the reserved evidence, and the status answer carries the fact.
 
 ## Missing (fetch on demand)
 - decisions.DEC-01: the alternatives, if a new decision must be taken.
@@ -147,7 +147,7 @@ on the same phase, and measures tokens, task accuracy, and the number of on-dema
 The target is a 2 to 4 times reduction in tokens for the same facts, with no increase in
 errors.
 
-## Input: a form for the first write, commands for later edits
+## Input: a form for the author's first write, commands for every other write
 
 ### The two surfaces
 
@@ -159,21 +159,24 @@ jaiship contract add GH-77 --section criteria --id AC-03 --type example \
 jaiship contract add GH-77 --section proofs --id PROOF-03 --criterion AC-03 --method command \
   --observable "The stdout and stderr of export --help." \
   --predicate "The output contains --json." --argv node bin/export.js --help --expected-on-base red
+jaiship contract add GH-77 --section facts --statement "Nothing in the repository consumes the stdout of the export command." \
+  --check command --argv git grep -n bin/export --observed "Two hits, a package script and a guide; neither parses the output."
 jaiship contract classify GH-77 --remove contract \
-  --reason "The export command is used by a person at a terminal; no service or client consumes its stdout."
+  --reason "VFACT-02: a person at a terminal reads the stdout; no service or client consumes it."
 jaiship review finding add GH-77 --round 1 --category coverage --materiality material --cites PROOF-01 \
   --summary "The test stays green with the JSON branch removed."
 ```
 
-**A form for the first write of a contract.** The write spans seven sections. `contract set
-<ref>` with no file prints the form: the schema as a template, with the next free number
+**A form for the author's first write of a contract.** The contract exists from intake, with
+its `flags` and `facts` sections; the author's write spans the other five sections. `contract
+set <ref>` with no file prints the form: the schema as a template, with the next free number
 filled in for every new item (decision 44). The agent fills it in; the tool validates it as
 one write and writes the contract (Q36). The form is filled in `.ai/local/<agent>/`, never in
 the change folder.
 
 ```bash
 jaiship contract set GH-77 > .ai/local/pm/form-GH-77.yaml
-# fill the sections: goal, criteria, facts, decisions, proofs, work, flags
+# fill the sections: goal, criteria, proofs, work, decisions
 jaiship contract set GH-77 --from-file .ai/local/pm/form-GH-77.yaml
 ```
 
@@ -304,7 +307,7 @@ tell the second agent what changed, at the read point, without a chat system.
 - The tool can answer a direct question:
 
 ```bash
-jaiship context changes --change GH-416 --since sha256:7f3a...
+jaiship context changes --ref GH-416 --since sha256:7f3a...
 ```
 
 ```text
@@ -392,6 +395,9 @@ Answer:
 
 **Answered (2026-11-27):** The worktree registry is primary; the branch name is a legacy fallback. One lane, one change.
 
+**Recorded (2026-11-29):** the explicit reference is `--ref <ref>`, for every command and
+for `context bundle` in particular (`04-cli.md`).
+
 ### Q32. Should the agent be allowed to pass `--change` explicitly?
 
 Priority: **normal**.
@@ -402,6 +408,8 @@ Answer:
 
 **Answered (2026-11-27):** Yes, explicit `--change` for CI and cross-change operations; the default is the current change.
 
+**Recorded (2026-11-29):** the flag is named `--ref` (Q31, above).
+
 ### Q33. Should `workflow next` be the PM's only navigation command?
 
 Priority: **high**.
@@ -411,8 +419,8 @@ states.
 
 Answer:
 
-**Answered (2026-11-27; the states are the shipped nine, and the PM may add one, decision 3):** Yes for the happy path.
-The shape fixes the states, the PM adds none, and the PM uses `brief change` for exceptions.
+**Answered (2026-11-27; the states are the shipped nine, and the PM may add one, decision 2.3):** Yes for the happy path.
+The shape fixes the states, and the PM uses `brief change` for exceptions.
 
 ### Q34. Should commit messages be fully deterministic or model-assisted?
 
@@ -447,6 +455,11 @@ every later edit.
 Answer:
 
 **Explained and proposed (2026-11-28):** a form is the input counterpart of a bundle. For a complex write (a whole contract with its sections) the tool serves a template of the fields to fill, the agent fills it in, and the tool validates it as one write; a single field stays a command flag. Accepted (2026-11-28): yes for the first write of a contract, commands for later edits.
+
+**Recorded (2026-11-29):** the first write is the author's. The contract exists from intake,
+with its `flags` and `facts` sections (`contract classify`, `contract add --section facts`);
+the form is for the author's five sections, written in one pass by `contract set --from-file`
+(decision 31; `04-cli.md`).
 
 ### Q37. Should deltas be stateless (`--since`) or stateful (a seen-state store)?
 

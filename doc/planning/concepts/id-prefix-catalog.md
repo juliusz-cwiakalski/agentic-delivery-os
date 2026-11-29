@@ -113,7 +113,7 @@ extend this list; they do not edit it.
 | `RSK-` | Risk statement with its mitigation | change-local | the change folder; the contract's `flags` section under the structured change artifacts | numeric x2 |
 | `RFIND-` | A reader's finding, with its category and materiality | change-local | the change's event log; only the tool allocates | numeric x2 |
 | tracker keys (`GH-123`, project keys) | Work items | project-global | the tracker | tracker-assigned (exempt from R5/R11) |
-| `M<n>-S<n>` | Backlog story codes | repo-local | the backlog document | allocated by the backlog |
+| `M<n>-S<n>` | Backlog story codes | repo-local | the backlog document | allocated by the backlog; its prefix carries a digit, outside the grammar above, and it is kept as registered |
 | `RTC-` | Regression test scenarios graduated from change-local `TC-` | repo-local | the repository's quality index | numeric x3 |
 
 **Test-case graduation rule:** when a change's `TC-` proves durable, it
@@ -132,7 +132,7 @@ number, never a prefix (D44). The tool validates, fills and normalizes it
 (registered prefix, grammar, unique across all revisions of the change, never
 reused). Numbers are two digits in every change-local space; a durable
 register keeps the width of its row (D45). The index of a change's identifiers
-is a projection, `change ids <ref>`, never a stored file (D48). The registry
+is a projection, `contract ids <ref>`, never a stored file (D48). The registry
 rows are mirrored in a machine-readable register that the tool reads, with a
 lint for R5, R11 and the grammar (D47). The design is section 10 of
 [`structured-change-artifacts/15-classification-and-rounds.md`](structured-change-artifacts/15-classification-and-rounds.md);

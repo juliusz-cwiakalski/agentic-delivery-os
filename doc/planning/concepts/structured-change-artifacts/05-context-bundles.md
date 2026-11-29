@@ -34,11 +34,12 @@ The rules of a bundle:
 
 ## The roles and their mandatory sets
 
-Ten roles read a bundle. The shape decides which ones run. The PM writes the card of a light
-change at intake, or delegates it to the contract author, who writes the contract of a flagged
-or phased change. The acceptance author is invoked only by the `security` and `data` flags. The
-pre-code reader runs for a flagged or phased change; in a light change the coder is the first
-reader.
+Eleven roles: ten read a bundle, and the eleventh, the CEO, reads the brief and the open asks
+(`brief change`, `blockers list`). The shape decides which ones run. The PM writes the card of
+a light change at intake, or delegates it to the contract author, who writes the contract of a
+flagged or phased change. The acceptance author is invoked only by the `security` and `data`
+flags. The pre-code reader runs for a flagged or phased change; in a light change the coder is
+the first reader.
 
 | Role | When | Anchor | Must have | Never served |
 |---|---|---|---|---|
@@ -97,10 +98,10 @@ section name is also the identifier of an on-demand fetch. Every fact carries it
 | `criteria` | the `AC-` items | author |
 | `decisions` | the `DEC-` items, and the open questions (`OQ-`) with their defaults | author |
 | `proofs` | the `PROOF-` obligations (establishes, observable, predicate, method, notProven, test or command, expectedOnBase) and the `TC-` tests | author; the runs are the tool's |
-| `work` | the `PH-` phases and their `PH-nn-Snn` steps, with paths and verify commands | author |
+| `work` | the `PH-` phases and their `PH-<nn>-S<nn>` steps, with paths and verify commands | author |
 | `flags` | the active flags and their add-ons; the flags removed at intake, with the reason; the risks (`RSK-`) | tool proposes; the PM confirms or removes |
 | `notes` | at most three free-text notes, each naming its reader | author |
-| `handover.PH-nn` | one handover | tool drafts, the coder confirms |
+| `handover.PH-<nn>` | one handover | tool drafts, the coder confirms |
 | `state` | the state, phase, step and next, with the typed open items | tool; the PM for the open items |
 
 One item is fetched by its identifier: `proofs.PROOF-02`, `criteria.AC-02`, `work.PH-03`,
@@ -176,8 +177,8 @@ The import command has the same problem and should get the same flag.
 Goal: the export command prints one JSON document when `--json` is passed, so a script can
 use a finished export without parsing progress lines.
 Scope in: a `--json` flag on the export command; a JSON renderer for the export summary.
-API-01 (`export --json`, added): stdout carries one JSON document with a jobs array; the
-exit codes are unchanged.
+API-EXPORT_JSON (`export --json`, added): stdout carries one JSON document with a jobs array;
+the exit codes are unchanged.
 NG-01: this change does not alter the text output or any exit code.
 Docs to reconcile: doc/guides/export.md.
 DEC-01: stdout, with every progress line moved to stderr while `--json` is passed; a script
@@ -190,7 +191,8 @@ stream changes only while `--json` is passed.
 | ID | Fact | How checked |
 |---|---|---|
 | VFACT-01 | The export command prints its progress through the shared logger, which writes to stdout. | read `src/cli/export.ts#run`: three `log.progress` calls; `log` writes to `process.stdout` |
-| VFACT-02 | No JSON renderer for the export summary exists in `src/cli`. | `git grep -n render-json src/cli`: no match |
+| VFACT-02 | Nothing in the repository consumes the stdout of the export command. | `git grep -n bin/export`: two hits, a package script and a guide; neither parses the output |
+| VFACT-03 | No JSON renderer for the export summary exists in `src/cli`. | `git grep -n render-json src/cli`: no match |
 
 ## Criteria and proofs (author; the runs are the tool's)
 | ID | Statement | Proof: observable, predicate | Expected on base |
@@ -209,8 +211,8 @@ The phase also reads `src/cli/logger.ts`. Every command has the origin author an
 the command policy.
 
 ## Flags (tool proposed, PM confirmed)
-None active. Removed at intake: `contract`, because the export command is used by a person at
-a terminal and no service or client consumes its stdout.
+None active. Removed at intake: `contract`, on VFACT-02: a person at a terminal reads the
+stdout, and no service or client consumes it.
 
 ## Note for the coder (author)
 renderer-note: the renderer reads the summary object that the text output already builds.
@@ -231,7 +233,7 @@ PH-01 is the last phase, so there is no handover. The doc-syncer reconciles the 
 
 ```markdown
 # Bundle: reviewer / GH-416 / round 1
-shape=phased flags=data role=reviewer round=1 ceiling=3
+shape=phased flags=data,contract,first-of-a-kind,protected-path role=reviewer round=1 ceiling=3
 revision=contract:5 bundle=sha256:b480...
 diff=12 files, +940 -120 candidate=<commit digest>
 
@@ -253,8 +255,11 @@ NG-01: no change to branch protection or the merge path.
 DEC-01: the lane owns the push act; the engine's ensure-push is the backstop.
 DEC-02: a refused transport is recorded with a closed cause token; no free-text reason.
 
-## Flags and add-ons (tool proposed, PM confirmed)
+## Flags and add-ons (tool proposed, PM confirmed; four confirmed at intake)
 `data`: the pre-code reader closed with no material finding; the concurrency rehearsal ran.
+`contract`: the pre-code reader; the consumer check is due with the gates.
+`first-of-a-kind`: the pre-code reader. `protected-path`: the deep review, this round.
+Removed by the owner: `security`, with a reason that cites a verified fact.
 
 ## Watchlist hits (tool)
 | Obligation | Touched by the diff | What to check |
@@ -276,9 +281,13 @@ None: this is round 1.
 
 ## Example: pre-code reader
 
+The identifiers in this bundle are the section's own, and its facts are three of the example's five: the
+contract of `examples/large-GH-416/` numbers the credential fact `VFACT-05`. The example's complete bundles
+are in its `bundles/` folder.
+
 ```markdown
 # Bundle: pre-code reader / GH-416 / round 1
-shape=phased flags=data role=pre-code-reader round=1 ceiling=3
+shape=phased flags=data,contract,first-of-a-kind,protected-path role=pre-code-reader round=1 ceiling=3
 revision=contract:4 bundle=sha256:9c21...
 size=6.1KB line=9KB duplicate_lines=2% words_per_criterion=6
 
@@ -298,6 +307,7 @@ NG-01: no change to branch protection or the merge path.
 |---|---|---|
 | VFACT-01 | The engine's ensure-push runs on the merge path and not at the lane's stop. | read the merge path and its test |
 | VFACT-02 | A parked lane can stop with its evidence commit unpushed. | one parked lane's local head against the remote |
+| VFACT-03 | The act reuses the checkout's ambient credential chain; no authentication, authorization or secret handling is altered. | read the seam and its only caller |
 
 ## Criteria and proofs (author)
 | ID | Statement | Proof: observable, predicate | Expected on base |
@@ -314,16 +324,18 @@ OQ-01: is the record written when the act fails? Default: yes, with the cause.
 ## Work (author)
 | Phase | Title | Steps | Writes | Verify |
 |---|---|---|---|---|
-| PH-01 | Declare the contracts and the changeset | 3 | contracts, changeset | `pnpm typecheck` |
-| PH-02 | Implement the push use case and the record append | 2 | use case, domain rules, ledger | `pnpm typecheck`, the behaviour suite |
-| PH-03 | Add the push command and wire it into the composed program | 2 | command, renderer, composed program, help | `pnpm typecheck`, the behaviour suite |
-| PH-04 | Update the surfaces, prompts, and docs | 2 | PM definition, feature page, decision record | the doc-conformance suite |
+| PH-01 | Declare the lane-push contracts, correct the push seam and add the push command | 2 | contracts, the push seam, the push command, the behaviour tests | `pnpm typecheck` |
+| PH-02 | Read the lane's push at classification and on dispatch status | 1 | the dispatch app, the lane view, the fold test, the status goldens | `pnpm test tests/golden/dispatch-status-worktree.test.ts` |
+| PH-03 | Instruct the push on the two agent surfaces and record the decision | 1 | the agent step, the built prompt, the surfaces test, the decision record | `pnpm check:prompt` |
 
 ## Flags (tool proposed, PM confirmed)
 | Flag | Proposed from | Confirmed | Add-ons |
 |---|---|---|---|
-| `data` | `packages/core/src/app/dispatch-ledger.ts` (write) | yes | this reader, a concurrency rehearsal |
-| `contract` | `packages/cli/src/commands/` | removed: the command is new and has no consumer | none |
+| `data` | `packages/core/src/app/dispatch.ts` (write) | yes | this reader, a concurrency rehearsal, acceptance tests written first |
+| `contract` | `packages/cli/src/commands/` | yes | this reader, a consumer check |
+| `first-of-a-kind` | the first session-side remote write | yes | this reader |
+| `protected-path` | `.opencode/agent/pm.md`, on the protected list | yes | a deep review |
+| `security` | `packages/adapters/src/git/push.ts`, under the checkout's credentials | removed by the owner, citing VFACT-03 | none |
 
 ## Lint and preflight (tool)
 lint: pass. preflight: 14 paths exist; 4 commands ran; 0 literals outside the declared paths;

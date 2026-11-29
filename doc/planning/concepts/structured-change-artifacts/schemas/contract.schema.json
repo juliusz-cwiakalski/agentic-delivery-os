@@ -102,7 +102,7 @@
     "generatedBy": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*@[0-9]+\\.[0-9]+\\.[0-9]+$",
-      "description": "The command and the tool version that wrote the file. The tool writes it. The command is one the tool ships: contract add@0.1.0, step done@0.1.0, decisions add@0.1.0."
+      "description": "The family and the command that wrote the file, then the tool version: <family> <command>@<version>. The tool writes it, and the command is one it ships: contract add@0.1.0, review finding add@0.1.0, step done@0.1.0. No tool name comes before the family."
     },
     "repositoryPath": {
       "type": "string",
@@ -111,6 +111,10 @@
         "pattern": "(^/)|(//)|(^|/)\\.\\.(/|$)|[\\r\\n]"
       },
       "description": "A path relative to the worktree root. It may name a file, a folder or a glob. It is never absolute and never climbs."
+    },
+    "generated": {
+      "type": "boolean",
+      "description": "True on a path that is a generated file or a lockfile. Such a path serializes the change by default (../07-parallelism.md)."
     },
     "changeKind": {
       "enum": ["fix", "feature", "refactor", "behavior-change", "docs", "infra"]
@@ -126,8 +130,10 @@
         "doc-syncer",
         "runner",
         "pr-manager",
+        "retrospective",
         "ceo"
-      ]
+      ],
+      "description": "The eleven roles: ten read a bundle, and the CEO reads the brief and the open asks (../05-context-bundles.md, ../04-cli.md)."
     },
     "executor": {
       "enum": ["coder", "doc-syncer", "acceptance-author"],
@@ -182,9 +188,33 @@
       "type": "string",
       "pattern": "^NG-[0-9]{2}$"
     },
-    "idInterface": {
+    "idApi": {
       "type": "string",
-      "pattern": "^(API|EVT|DM)-[0-9]{2}$"
+      "pattern": "^API-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*$",
+      "description": "An interface item, cited by its code-native name: a word, never a number (the identifier catalog)."
+    },
+    "idEvt": {
+      "type": "string",
+      "pattern": "^EVT-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*$",
+      "description": "An event item, cited by its code-native name: a word, never a number (the identifier catalog)."
+    },
+    "idDm": {
+      "type": "string",
+      "pattern": "^DM-[0-9]{2}$",
+      "description": "A data-model item, with a two-digit change-local number."
+    },
+    "idInterface": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/idApi"
+        },
+        {
+          "$ref": "#/$defs/idEvt"
+        },
+        {
+          "$ref": "#/$defs/idDm"
+        }
+      ]
     },
     "idRisk": {
       "type": "string",
@@ -224,7 +254,8 @@
     },
     "citation": {
       "type": "string",
-      "pattern": "^(AC|PROOF|VFACT|DEC|ALT|OQ|NG|API|EVT|DM|RSK)-[0-9]{2}$|^INVAR-[0-9]{3}$|^PH-[0-9]{2}(-S[0-9]{2})?$|^TC-[0-9]{2}$|^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$"
+      "pattern": "^(AC|PROOF|VFACT|DEC|ALT|OQ|NG|RSK|RFIND)-[0-9]{2}$|^DM-[0-9]{2}$|^INVAR-[0-9]{3}$|^PH-[0-9]{2}(-S[0-9]{2})?$|^TC-[0-9]{2}$|^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$|^(API|EVT)-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*$",
+      "description": "An identifier a field cites: a change-local item by its two digits, an interface or an event item by its name, an invariant by its register number, a phase, a step or a test. A finding (RFIND-) may be cited by a step that remediates it."
     },
     "expectation": {
       "type": "object",
@@ -282,6 +313,9 @@
             },
             "access": {
               "const": "read"
+            },
+            "generated": {
+              "$ref": "#/$defs/generated"
             }
           }
         },
@@ -298,6 +332,9 @@
             },
             "edit": {
               "enum": ["add", "modify", "delete"]
+            },
+            "generated": {
+              "$ref": "#/$defs/generated"
             }
           }
         }
@@ -781,6 +818,14 @@
           "$ref": "#/$defs/line",
           "description": "Imperative, one line."
         },
+        "cites": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/citation"
+          },
+          "description": "The identifiers a step cites. A remediation step cites the findings it resolves (RFIND-), so planned is derived and never stored."
+        },
         "paths": {
           "type": "array",
           "minItems": 1,
@@ -854,6 +899,38 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/idPhase"
+          }
+        },
+        "leases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/line"
+          },
+          "description": "A scheduler field of a phase, unchanged in name and meaning from the plan of today: the leases the phase takes. A designed input of the queue and of the lease (../03-schemas.md, section 6)."
+        },
+        "weightClass": {
+          "$ref": "#/$defs/line",
+          "description": "A scheduler field of a phase: standard, heavy, or a declared class of the repository. standard when absent. A designed input of the queue."
+        },
+        "doneArtifacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "A scheduler field of a phase: the typed artifacts the phase must produce. The lint echoes them and verifies none of them.",
+          "properties": {
+            "mergeRequestUrl": {
+              "$ref": "#/$defs/line"
+            },
+            "pipelineId": {
+              "$ref": "#/$defs/line"
+            },
+            "deployedEnvironment": {
+              "$ref": "#/$defs/line"
+            },
+            "trackerTransition": {
+              "$ref": "#/$defs/line"
+            }
           }
         },
         "handover": {
@@ -995,7 +1072,7 @@
     "finding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "raisedBy", "category", "path", "summary", "status"],
+      "required": ["id", "raisedBy", "category", "summary", "status"],
       "properties": {
         "id": {
           "type": "string",
@@ -1034,7 +1111,8 @@
           "description": "Required when the category is design, contract, security or data and the finding is not material: what would have to be true for it to be material."
         },
         "path": {
-          "$ref": "#/$defs/repositoryPath"
+          "$ref": "#/$defs/repositoryPath",
+          "description": "Optional: a finding on the contract may name no path."
         },
         "line": {
           "type": "integer",

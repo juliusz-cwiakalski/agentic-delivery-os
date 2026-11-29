@@ -3,8 +3,9 @@
 # It obeys every rule in ../03-schemas.md and in contract.schema.json beside
 # it: registered identifiers only; phase titles that are verb phrases with an
 # object; every criterion with an obligation that names its observable and its
-# predicate; commands as argument vectors with an origin; free text only in a
-# declared note.
+# predicate; commands as argument vectors with an origin; a removed proposal
+# whose reason cites the verified fact recorded before it; free text only in a
+# declared note. An interface item is cited by its name.
 #
 # Lines that start with # are documentation for this example. A file the tool
 # emits carries no comment and follows the canonical emission rule.
@@ -13,7 +14,7 @@
 schemaVersion: change.contract.v1
 changeRef: GH-77
 revision: 3
-generatedBy: jaiship contract set@0.1.0
+generatedBy: contract set@0.1.0
 title: Add a JSON output to the export command
 kind: feature
 goal:
@@ -25,7 +26,7 @@ goal:
       - A --json flag on the export command.
       - A JSON renderer for the export summary.
     interfaces:
-      - id: API-01
+      - id: API-EXPORT_JSON
         surface: export --json
         impact: added
         contract: Stdout carries one JSON document with a jobs array; the exit codes are unchanged.
@@ -50,6 +51,16 @@ facts:
       target: src/cli/export.ts#run
       observed: run calls log.progress three times, and log writes to process.stdout.
   - id: VFACT-02
+    statement: Nothing in the repository consumes the stdout of the export command.
+    check:
+      kind: command
+      target:
+        - git
+        - grep
+        - -n
+        - bin/export
+      observed: Two hits, a package script and a guide; neither parses the output.
+  - id: VFACT-03
     statement: No JSON renderer for the export summary exists in src/cli.
     check:
       kind: command
@@ -188,18 +199,11 @@ work:
       handover:
         required: false
         nextInputs: []
-      contextFor:
-        coder:
-          include:
-            - phase.goal
-            - proofs.obligations
-          exclude:
-            - work.otherPhases
 flags:
   active: []
   removed:
     - flag: contract
-      reason: The export command is used by a person at a terminal; no service or client consumes its stdout.
+      reason: VFACT-02; a person at a terminal reads the stdout, and no service or client consumes it.
   risks:
     - id: RSK-01
       statement: A script that parses the text output breaks when progress lines change stream.

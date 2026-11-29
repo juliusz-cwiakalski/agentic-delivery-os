@@ -10,12 +10,14 @@ to 55, 59 and 60) and by `15-classification-and-rounds.md`.
 
 Each experiment lists the actors, the commands, what each agent sees, and the failure paths.
 Two changes run through them: `GH-77`, the `--json` output of the export command, a light
-change (`schemas/contract.yaml`), and `GH-416`, the `push <ref>` command, a phased change
-with the `data` flag. Commands are those of `04-cli.md`; the `--role`, `--expect-revision`
-and `--idempotency-key` that every write carries are left out. A form, the draft of a
-handover and an operations file are filled in `.ai/local/<agent>/`, never in the change
-folder. Every write prints the state and the next allowed command (decision 51); a comment
-under a command shows what it printed.
+change (`schemas/contract.yaml`), and `GH-416`, the `push <ref>` command, a phased change of
+three phases (`examples/large-GH-416/`): `data`, `contract`, `first-of-a-kind` and
+`protected-path` are confirmed at intake, `security` is removed by the owner on a verified
+fact, and the review adds `thin-coverage`. Commands are those of `04-cli.md`; the `--role`,
+`--expect-revision` and `--idempotency-key` that every write carries are left out. A form, the
+draft of a handover and an operations file are filled in `.ai/local/<agent>/`, never in the
+change folder. Every write prints the state and the next allowed command (decision 51); a
+comment under a command shows what it printed.
 
 ## A. Intake to preflight, light change
 
@@ -132,7 +134,7 @@ jaiship lint change GH-416
 jaiship preflight GH-416
 # pass. state: pre_code_read, agent: pre-code-reader
 jaiship review rounds allowed GH-416
-# allowed: true. Round 1 was substantial. Ceiling 3: the change has four phases.
+# allowed: true. Round 1 was substantial. Ceiling 3: the change has three phases.
 
 # pre-code reader, round 2: the contract at its new revision, and what changed since round 1
 jaiship contract show GH-416 --since-revision 7
@@ -162,35 +164,39 @@ decision that changed in between.
 
 ## D. A phased change: delivery per phase
 
-**Actors:** coder (PH-02), coder (PH-03, a fresh session), doc-syncer, PM.
+**Actors:** coder (PH-01), coder (PH-02, a fresh session), coder (PH-03, a fresh session),
+doc-syncer, PM.
 
 ```bash
-# coder, PH-02
-jaiship context bundle --for coder --phase PH-02
-jaiship step done GH-416 PH-02-S01
-# state: delivery, phase PH-02, step PH-02-S02. next: step done GH-416 PH-02-S02
-jaiship step handover GH-416 --phase PH-02 > .ai/local/coder/handover-PH-02.yaml
+# coder, PH-01
+jaiship context bundle --for coder --phase PH-01
+jaiship step done GH-416 PH-01-S01
+# state: delivery, phase PH-01, step PH-01-S02. next: step done GH-416 PH-01-S02
+jaiship step handover GH-416 --phase PH-01 > .ai/local/coder/handover-PH-01.yaml
 # the tool drafts from the events: steps done, files changed, gate results
-# the coder keeps what PH-03 needs and what the contract does not yet state
-jaiship step done GH-416 PH-02-S02 --handover .ai/local/coder/handover-PH-02.yaml
+# the coder keeps what PH-02 needs and what the contract does not yet state
+jaiship step done GH-416 PH-01-S02 --handover .ai/local/coder/handover-PH-01.yaml
 # the last step of the phase takes the handover; the handover and the event land together
 
-# coder, PH-03, a fresh session
+# coder, PH-02, a fresh session
 jaiship workflow next
-# state: delivery, phase PH-03, step PH-03-S01, agent coder. next: context bundle, coder, PH-03
-jaiship context bundle --for coder --phase PH-03
-# the bundle carries the PH-02 handover, not the PH-02 transcript
-# doc-syncer: PH-04 names it as its executor (decision 55), for the feature page under docs:
-jaiship context bundle --for doc-syncer --phase PH-04
+# state: delivery, phase PH-02, step PH-02-S01, agent coder. next: context bundle, coder, PH-02
+jaiship context bundle --for coder --phase PH-02
+# the bundle carries the PH-01 handover, not the PH-01 transcript
+jaiship step done GH-416 PH-02-S01 --handover .ai/local/coder/handover-PH-02.yaml
+# PH-03, a fresh session, runs the same way: it instructs the push on the two agent surfaces
+# and records the decision, and its one step is the last of the change. No phase names an executor
+# doc-syncer: after the last phase, for each document in docs:, inside delivery (decision 55)
+jaiship context bundle --for doc-syncer
 # PM
 jaiship brief change
 jaiship workflow next
 # state: review, agent reviewer. next: context bundle, reviewer
 ```
 
-**What each agent sees.** The PH-02 coder sees its phase, the criteria and obligations of the
-phase and what PH-03 expects. The PH-03 coder sees the PH-02 handover and its own phase. The
-doc-syncer sees the documented behaviour that changed and the page to reconcile. The PM sees
+**What each agent sees.** The PH-01 coder sees its phase, the criteria and obligations of the
+phase and what PH-02 expects. The PH-02 coder sees the PH-01 handover and its own phase. The
+doc-syncer sees the documented behaviour that changed and the pages to reconcile. The PM sees
 the handover's summary and the state, never a transcript.
 
 **Failure paths.** A handover is refused while a step of the phase is open. A handover line
@@ -215,15 +221,15 @@ jaiship obligation mutate GH-416 --id PROOF-01 --fault-set push-twice
 # the contract author appends one remediation step that cites them all (decision 50), and
 # the PM applies the file (decision 51).
 jaiship state apply GH-416 --from-file .ai/local/pm/ops-GH-416-round-1.yaml
-# applied: 11 operations, 1 commit, 11 events, contract revision 8. state: review, agent reviewer
+# applied: 11 operations, 1 commit, 11 events, contract revision 9. state: review, agent reviewer
 jaiship review rounds allowed GH-416
 # allowed: true. Round 1 was substantial.
 jaiship review verdict GH-416 --round 1 --verdict fail
 # state: review, agent pm. next: workflow reopen GH-416 delivery --reason RFIND-01
 # PM: the review returns to delivery on the material finding
 jaiship workflow reopen GH-416 delivery --reason RFIND-01
-# state: delivery, phase PH-03, step PH-03-S03, agent coder. next: context bundle, coder, PH-03
-# coder: the fix under PH-03-S03, then ten review finding resolve operations in one batch
+# state: delivery, phase PH-03, step PH-03-S02, agent coder. next: context bundle, coder, PH-03
+# coder: the fix under PH-03-S02, then ten review finding resolve operations in one batch
 
 # reviewer, round 2: the fixes and what they touch
 jaiship context bundle --for reviewer
@@ -236,11 +242,12 @@ jaiship review verdict GH-416 --round 2 --verdict pass
 
 # after the pull request is open: a person, from a checkout of the branch
 jaiship contract show GH-416 --since-revision 7
-# criteria.AC-03: added. proofs.PROOF-04: added. work.PH-03-S03: added, cites RFIND-01 to RFIND-10
+# decisions.DEC-03: added. proofs.PROOF-04: added (revision 8, the obligation RFIND-04 cites).
+# work.PH-03-S02: added, cites RFIND-01 to RFIND-10
 
 # a reviewer outside a lane, in pull-request mode (decision 52)
 jaiship context bundle --for reviewer --ref GH-416
-jaiship review finding add GH-416 --category coverage --materiality useful --cites PROOF-04 \
+jaiship review finding add GH-416 --round 2 --category coverage --materiality useful --cites PROOF-04 \
   --summary "The cause token is not asserted on a refused push."
 # RFIND-12: not material; the PM has it fixed or accepts it before the merge
 ```
@@ -272,9 +279,18 @@ operations:
       summary: "The changeset name does not follow the package pattern." }
   - { command: review finding add, role: reviewer, round: 1, category: process, materiality: cosmetic, cites: [AC-05],
       summary: "The pull request title omits the flag that earned the add-on." }
-  - { command: contract add, role: contract-author, section: work, phase: PH-03, id: PH-03-S03,
-      title: "Resolve the findings of review round 1 across PH-01 to PH-03",
-      cites: [RFIND-01, RFIND-02, RFIND-03, RFIND-04, RFIND-05, RFIND-06, RFIND-07, RFIND-08, RFIND-09, RFIND-10] }
+  - { command: contract add, role: contract-author, section: work, phase: PH-03, id: PH-03-S02,
+      action: "Resolve the findings of review round 1 across PH-01 to PH-03",
+      cites: [RFIND-01, RFIND-02, RFIND-03, RFIND-04, RFIND-05, RFIND-06, RFIND-07, RFIND-08, RFIND-09, RFIND-10],
+      paths: [{ path: tests/behaviour/dispatch-lane-push-command.test.ts, access: write, edit: add },
+        { path: packages/core/src/app/dispatch.ts, access: write, edit: modify },
+        { path: packages/core/src/app/dispatch-lane-view.ts, access: write, edit: modify },
+        { path: tests/behaviour/dispatch-lane-push-fold.test.ts, access: write, edit: add },
+        { path: packages/adapters/src/git/push.ts, access: write, edit: modify },
+        { path: packages/adapters/src/git/push-remote.ts, access: write, edit: add },
+        { path: tests/checks/lane-push-surfaces.test.ts, access: write, edit: add },
+        { path: packages/cli/src/commands/push.ts, access: write, edit: add }],
+      verify: [{ argv: [pnpm, test, tests/behaviour], cwd: ., expect: { exit: 0 }, origin: author }] }
 ```
 
 One commit, with a subject and a body derived without a model call
@@ -284,7 +300,7 @@ One commit, with a subject and a body derived without a model call
 docs(GH-416): apply 11 operations
 
 RFIND-01 to RFIND-10: raised by reviewer, round 1
-PH-03-S03: added to work by contract-author; cites RFIND-01 to RFIND-10
+PH-03-S02: added to work by contract-author; cites RFIND-01 to RFIND-10
 
 Jaiship-Tool: state apply@0.1.0
 Role: pm
@@ -305,7 +321,7 @@ twice goes to the PM; the lane does not attempt a third fix. A mutation is refus
 the command policy: an allowlisted prefix, no shell, a working directory inside the worktree,
 an environment without credentials. A refused round is raised by the PM or the CEO with
 `jaiship review rounds allowed GH-416 --allow --reason "..."`. The coder resolves the ten
-under PH-03-S03 in one batch of its own; `resolved` is its claim, and only the verdict
+under PH-03-S02 in one batch of its own; `resolved` is its claim, and only the verdict
 closes them. A useful finding that is not worth its fix is accepted by the PM with a reason
 and an expiry (`review finding accept`), a material one only by the CEO (Q59). A batch is
 refused as a whole: an operation that fails the schema, a citation, the expected revision or
@@ -370,15 +386,15 @@ owner's sign-off; an agent-delivered change may widen a pattern and never narrow
 **Actors:** PM, coder.
 
 ```bash
-# before the peak window: the coder closes the step it finished and stops at the boundary
-jaiship step done GH-416 PH-03-S01
-# state: delivery, phase PH-03, step PH-03-S02, agent coder, parked: yes
+# before the peak window: the coder closes PH-02 with its handover and stops at the boundary
+jaiship step done GH-416 PH-02-S01 --handover .ai/local/coder/handover-PH-02.yaml
+# state: delivery, phase PH-03, step PH-03-S01, agent coder, parked: yes
 jaiship brief change
-# parked: yes; next: PH-03-S02 after the window. No note carries this over
+# parked: yes; next: PH-03-S01 after the window. No note carries this over
 
 # after the window, a fresh session: the change state first, then the bundle
 jaiship workflow next
-# state: delivery, phase PH-03, step PH-03-S02, agent coder, parked: no. next: context bundle, coder, PH-03
+# state: delivery, phase PH-03, step PH-03-S01, agent coder, parked: no. next: context bundle, coder, PH-03
 jaiship context bundle --for coder --phase PH-03
 # the bundle carries the PH-02 handover and the state folded from the events
 ```
@@ -418,7 +434,7 @@ jaiship context bundle --for coder --phase PH-03
 jaiship contract conflicts GH-503 GH-504
 # verdict: serialize. reason: both write doc/guides/export.md
 jaiship lint change GH-503
-# 2 undeclared paths, recorded; 1 path outside the scope fails with `change.paths.undeclared`
+# 2 undeclared paths, recorded as warnings; 1 path outside the scope fails with `change.paths.out-of-scope`
 ```
 
 **What each agent sees.** The scheduler sees the path sets and the conflict class. The

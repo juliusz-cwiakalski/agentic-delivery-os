@@ -36,7 +36,7 @@ goal graph.
 | `goal.statement` | one line | what is true after the change and was not before it |
 | `goal.docs` | `none`, or a list of paths | the current-truth documents the change reconciles |
 | `goal.scope.in` | list | what the change includes |
-| `goal.scope.interfaces` | `id` (`API-`, `EVT-`, `DM-`), `surface`, `impact` (`added`, `modified`, `removed`), `contract` | |
+| `goal.scope.interfaces` | `id` (`API-<NAME>` or `EVT-<NAME>`, a code-native name; `DM-<nn>`), `surface`, `impact` (`added`, `modified`, `removed`), `contract` | the catalog's case policy: an interface item and an event item are cited by a name, never by a number |
 | `goal.nonGoals` | `id` (`NG-`), `statement` | binds like the scope |
 
 ### Section 2: `criteria`
@@ -93,10 +93,11 @@ An obligation links a criterion to its proof. A test reference alone is not a pr
 |---|---|---|
 | `phases[].id`, `.title` | `PH-<nn>`; a verb phrase with an object | the title is also the commit subject; a noun phrase fails the lint |
 | `.goal`, `.criteria` | one line; `AC-` refs, at least one | what the phase is for, and what it makes true |
-| `.paths` | `path`, `access` (`read`, `write`), and for a write `edit` (`add`, `modify`, `delete`) | a file, a folder or a glob; at least one write |
-| `.steps` | `id` (`PH-<nn>-S<nn>`), `action` (imperative, one line), `paths`, `verify` | each step has its paths and its verify command |
+| `.paths` | `path`, `access` (`read`, `write`), and for a write `edit` (`add`, `modify`, `delete`); `generated` (boolean, optional) | a file, a folder or a glob; at least one write. A generated file or a lockfile is declared `generated: true` and serializes by default (`07-parallelism.md`) |
+| `.steps` | `id` (`PH-<nn>-S<nn>`), `action` (imperative, one line), `paths`, `verify`, `cites` (optional) | each step has its paths and its verify command; a remediation step cites the findings it resolves, `RFIND-<nn>` among its identifiers |
 | `.verify` | commands, at least one | |
 | `.dependsOn` | `PH-` refs | the graph is acyclic |
+| `.leases`, `.weightClass`, `.doneArtifacts` | a list; `standard`, `heavy` or a declared class; the typed artifacts a phase must produce | optional scheduler fields, unchanged in name and meaning from the plan of today (Q52): designed inputs of `DeliveryTier` and `LaneLease` (`../primitive-catalogue.md`) |
 | `.handover.required`, `.handover.nextInputs` | boolean; a list | required when the next phase runs in a fresh session |
 | `.contextFor` | by role: `include`, `exclude` | optional, and outside the first slices (decision 56); the tool's mandatory set for a role cannot be excluded (`05-context-bundles.md`) |
 | `.executor` | `coder`, `doc-syncer`, `acceptance-author` | optional; `coder` when absent, the default. Only a role with a bundle contract (`05-context-bundles.md`) |
@@ -165,7 +166,8 @@ Invariants:
 ## Event kinds
 
 The event log is the capsule's `events.jsonl`, in the envelope `delivery.capsule.event.v3`. Every event
-carries a `runId`, which joins it to the command run that wrote it. Nothing is added inside a
+carries a `runId`, which joins it to the command run that wrote it, and an `eventKey`,
+`<changeRef>/<kind>/<n>`, where `n` is the event's sequence in the log. Nothing is added inside a
 version: a new kind is a version bump of the envelope. The fold reads the ten kinds below
 (Q51, default A); the cost record has its own store. Gating and privacy:
 `15-classification-and-rounds.md`, part 7.
@@ -174,14 +176,19 @@ version: a new kind is a version bump of the envelope. The fold reads the ten ki
 |---|---|---|---|
 | `capsule.opened` | the event log | the tool, as the first event | `contractVersion`, `workItemRef` |
 | `commit.landed` | the event log | the `commit` primitive | `commitSha`, `parentSha`, `messageSource`, `changeRef` |
-| `change.classified` | the event log | `contract classify` | `proposed`, `confirmed`, `removed` (flags), `kind`, `shape`, `tripwire` |
-| `contract.written` | the event log | `contract set`, `contract add`, `contract revise`, `contract classify`, and each operation of `state apply` | `revision`, `sections`, `reason`, `through` (the command) |
+| `change.classified` | the event log | `contract classify`: a flag confirmed at intake, removed by the owner's answer, or added by the review | `proposed`, `confirmed`, `removed` (flags), the reason with its `VFACT-`, `kind`, `shape`, `tripwire` |
+| `contract.written` | the event log | `contract set`, `contract add`, `contract revise`, and each operation of `state apply` | `revision`, `sections`, `reason`, `through` (the command) |
 | `phase.transition` | the event log | the tool, when a guard passes; `workflow reopen` | `phaseId` (the state), `operation` (`complete`, `reopen`), `outcome`; `reason` (a `RFIND-` ref) on a reopen |
 | `step.done` | the event log | `step done` | `step`, `phase`, `role`, `session`, `evidence` (references), `handover` |
 | `review.finding` | the event log | `review finding add`, `resolve`, `accept`, `withdraw`; the lint and the preflight | the finding record, below |
 | `gate.run` | the event log | `obligation run`, `obligation mutate`, `preflight`, `lint change`, the gates | `subject`, `leg` (`base`, `candidate`, `mutant`), `tree`, `command`, `status`, `counts`, `redKind`, `durationMs`, `environment`, `evidence` (a reference), `waiver` (`reason`, `expiresAt`, `approvedBy`) |
 | `round.decision` | the event log | `review verdict`; `review rounds allowed --allow` | `reader`, `round`, `materialFindings`, `largeChange`, `ceiling`, `allowed`, `escalation`, `verdict` (`pass`, `fail`, from `review verdict`); for a raised ceiling `allowedBy`, `reason` |
 | `cost.record` | the repository's `measurement-baseline.yaml`, one row per change; never the capsule | `closeout` | the four figures (tokens per phase, tokens per gate, catches per gate, rounds per gate) as `MET-` rows with `INS-` slices; per role and per phase: `sessions`, `inputTokens`, `outputTokens`, `cacheTokens`, `minutes`; per seat: the harness instance and the model class; per gate: `rounds`, `findings` by category and materiality. Aggregates only |
+
+A classification raises no revision. `contract classify` writes the `flags` section, a projection of the
+`change.classified` events as the identifier index is a projection of the identifiers (decision 48); the
+revision counts the writes of the other sections. `contract show --since-revision <n>` lists the sections
+written since that revision and the classifications recorded after it (Q51, default A).
 
 - `environment` is a fingerprint of the image and the toolchain: a run recorded for another
   environment is `STALE`. The role that raised a ceiling is `allowedBy`; `raisedBy` is the
@@ -206,11 +213,11 @@ The finding record:
 | `category` | `design`, `contract`, `security`, `data`, `code`, `coverage`, `fact`, `environment`, `format`, `process` | |
 | `materiality` | `material`, `useful`, `cosmetic` | the judgment of the role that raised it; a material finding earns a round and a finding without a materiality never does |
 | `nonMaterialReason` | one line | required when the category is `design`, `contract`, `security` or `data` and the materiality is not `material`: what would have to be true for it to be material |
-| `path`, `line` | a repository path; a line, optional | |
-| `round` | integer from 1 | the round of the role that raised it |
+| `path`, `line` | a repository path, optional: a finding on the contract may have none; a line, optional | |
+| `round` | integer from 1 | the round of the role that raised it; required for a reader (`pre-code-reader`, `reviewer`, `coder`), absent on a mechanical finding |
 | `raisedBy` | `pre-code-reader`, `reviewer`, `coder`, `lint`, `preflight` | the coder reads first in the light shape |
 | `summary` | one line | |
-| `cites`, `ticket` | contract identifiers; a locator in the ticket | optional |
+| `cites`, `ticket` | identifiers, `RFIND-<nn>` among them; a locator in the ticket | optional |
 | `status` | `raised`, `resolved`, `closed`, `withdrawn`, `accepted` | a later event with the same `id`; the life cycle is in `15-classification-and-rounds.md`, part 6 |
 | `addressed` | `by` (a role, required), `step` (a step identifier), `note` (one line) | present when the status is `resolved` or `closed`: the fixer's claim of what addresses the finding. `review finding resolve --step` names the step; without one, a note says it |
 | `acceptance` | `by` (`pm` or `ceo`, required), `reason` (one line, required), `expires` (a date) | present when the status is `accepted`; a material finding is accepted only by the CEO |
@@ -256,7 +263,9 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `state repai
    its predicate and resolves to a test or an allowed command; every phase title is a verb
    phrase with an object; at most three notes, each with a reader or archived.
 4. Paths: every declared path exists or is declared `add`; none is outside the scope or
-   protected. The map and the protected list are read from the merge base.
+   protected. A path in the diff that the work section did not declare is recorded as
+   `change.paths.undeclared`, a warning and a learning signal, never a gate (decision 6 of
+   part 4). The map and the protected list are read from the merge base.
 5. Commands: every cited command is on the allowlist, has a working directory inside the
    worktree and carries its origin. A verify command names the CI job it mirrors. A command
    from the tracker names a known gate or an existing test path.
@@ -275,7 +284,7 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `state repai
 | `change.coverage.missing` | a criterion has no obligation; a phase or a step has no path or no verify command |
 | `change.obligation.unpinned` | a criterion's obligation names no observable or no predicate |
 | `change.phase.title.invalid` | a phase title is not a verb phrase with an object |
-| `change.paths.undeclared` | the diff touches a path the work section did not declare |
+| `change.paths.out-of-scope` | the diff touches a path outside the change's scope. (`change.paths.undeclared` is a warning, step 4.) |
 | `change.paths.unmodified` | a declared write path is unchanged |
 | `change.map.protected` | the diff touches the surface map or another protected path, and the change lacks the `protected-path` flag or the owner's sign-off |
 | `change.map.narrowed` | the diff narrows a pattern of the surface map |

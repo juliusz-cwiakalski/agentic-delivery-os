@@ -40,7 +40,8 @@ another thing, and this pack does not use the word for it.
 - **Globs are conservative.** A glob expands to the files it matches when the contract is
   validated; an unmatched glob is a lint warning. A glob that matches a large tree serializes
   the change; the contract author is encouraged to enumerate.
-- **Generated files and lockfiles** are declared as `generated` and serialize by default.
+- **Generated files and lockfiles** carry `generated: true` on their path entry
+  (`03-schemas.md`) and serialize by default.
 - **Scheduler fields.** A phase carries scheduler fields, unchanged in name and meaning from
   the plan of today (`leases`, `weightClass`, `doneArtifacts`): designed inputs of
   `DeliveryTier` and `LaneLease` in `../primitive-catalogue.md` (Q52).
@@ -104,30 +105,32 @@ the lane in the typed engine, not a state of the change (`ParkState` in
 The decision is recorded with the contract revisions that produced it, so a later conflict is
 evidence about the declaration, not a mystery.
 
-## The drift audit at the pull request
+## The audit after landing
 
 ```bash
 jaiship retro conflicts GH-416 --base origin/main-tools
 ```
 
-The audit compares the declared paths of the Work section with the diff. It is a **learning
-signal**, not a gate for an ordinary miss:
+`retro conflicts` runs after a change has landed, over the diff of the landed change, and
+writes nothing (`04-cli.md`): its output is the retrospective's input. The audit compares the
+declared paths of the Work section with the diff. It is a **learning signal**, not a gate for
+an ordinary miss:
 
-- A modified path that was not declared: `change.paths.undeclared`. Recorded as drift. The
-  merge authority resolves any conflict, and the retro compares the planned manifest with the
-  actual diff.
+- A modified path that was not declared: `change.paths.undeclared`. Recorded as drift, and a
+  warning of the lint, never an error. The merge authority resolves any conflict, and the
+  retro compares the planned manifest with the actual diff.
 - A declared `modify` path that is unchanged: `change.paths.unmodified`. Usually a stale
   declaration; the contract author updates it.
 - A declared `add` path that exists: a duplicate or a rename; the contract author resolves it.
-- A path outside the change's scope: `change.paths.out-of-scope`. This one fails the audit,
-  because it is a scope breach, not a planning miss.
+- A path outside the change's scope: `change.paths.out-of-scope`. The lint fails on it before
+  the pull request, because it is a scope breach, not a planning miss; the audit names it.
 - A path in a protected area (a security-sensitive file, a merge policy, a permission file):
-  fails the audit.
+  the same. The lint fails on it, and the audit names it.
 
-The audit result is appended to the retrospective log with the contract revision, the actual
-diff, and the conflict class. The misprediction rate is the share of audits with an undeclared
-path or a false parallel. The rate is the learning loop: it improves the templates of the Work
-section, the path-suggestion tooling, and the conflict strategy.
+The retrospective reads the output with the contract revision, the actual diff and the
+conflict class. The misprediction rate is the share of audits with an undeclared path or a
+false parallel. The rate is the learning loop: it improves the templates of the Work section,
+the path-suggestion tooling, and the conflict strategy.
 
 ## Example
 

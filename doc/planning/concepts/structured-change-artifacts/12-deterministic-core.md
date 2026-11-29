@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 12. The deterministic core: what the tool should own
 
-Status: governed by `14-review-decisions.md` (decisions 3, 4, 12 to 15, 18, 19 and 35 to 65 as
+Status: governed by `14-review-decisions.md` (decisions 2.3, 2.4, 12 to 15, 18, 19 and 35 to 65 as
 they touch this file) and by `15-classification-and-rounds.md`.
 
 ## The principle
@@ -60,7 +60,8 @@ the code, the review, and risk.
 | Findings and their materiality | no | pre-code reader, reviewer, the coder as first reader | `review finding add` |
 | What the next phase needs, in the handover | no | coder | `step done <id> --handover <file>` |
 | Reopen a state | judgment | PM | `workflow reopen <ref> <state> --reason RFIND-<nn>` |
-| Waive a gate; raise a ceiling | judgment | CEO; PM or CEO | `blockers answer` |
+| Waive a gate | judgment | CEO | `blockers answer` |
+| Raise a ceiling | judgment | PM or CEO | `review rounds allowed <ref> --allow --reason` |
 | Priority | judgment | PM, CEO | `queue` |
 | An owner gate: the four flags the PM may not remove, a change that touches the surface map, a secret, a deletion, a CI workflow or test configuration on the watchlist of an obligation, a de-escalation on a flagged surface | judgment | owner | no default; it blocks until signed, and the signature is an event |
 
@@ -77,7 +78,7 @@ the change from the environment.
 
 ### Resolution order
 
-1. **Explicit `--change <ref>`.** Highest priority. Required in CI, in the main checkout, and
+1. **Explicit `--ref <ref>`.** Highest priority. Required in CI, in the main checkout, and
    whenever the caller is not inside a registered lane.
 2. **The worktree registry (primary).** The dispatch record knows the ref, the worktree path,
    and the branch. If the agent's working directory is a registered lane worktree, the ref is
@@ -116,7 +117,8 @@ jaiship workflow status
 change: GH-416
 title: A lane pushes its own last evidence commit before it stops
 shape: phased
-flags: data
+flags: data, contract, first-of-a-kind, protected-path
+removed by the owner: security
 state: delivery
 branch: feat/GH-416/lane-pushes-own-evidence-commit
 next: PH-03-S01 (coder)
@@ -125,13 +127,13 @@ next: PH-03-S01 (coder)
 The agent never searches for the folder. It says "the current change", "the next phase", "the
 acceptance criteria". The ID is in the envelope, so the agent can name it when it reports a
 problem, but it does not need it to navigate. The ID is **implicit by default, explicit when
-needed**: the commands default to the current change, and `--change` is available for a
+needed**: the commands default to the current change, and `--ref` is available for a
 cross-change operation. The envelope carries no change folder and no artifact path.
 
 ### What stays explicit
 
-- In CI, the main checkout, and a human terminal, `--change` is required.
-- A lane that is not registered (a manual worktree) must pass `--change` or be registered
+- In CI, the main checkout, and a human terminal, `--ref` is required.
+- A lane that is not registered (a manual worktree) must pass `--ref` or be registered
   first.
 - A rename of the branch convention does not break discovery because the registry is the first
   signal; the branch is the fallback.
@@ -154,7 +156,7 @@ tripwire can move a change to a heavier shape. Any gate can add a flag or move a
 the heavier shape. A de-escalation on a flagged surface is the owner's; any other is a
 recorded decision of the PM.
 
-**The state set is the shipped nine, parameterized by a template (decision 3).** The table below names the nine states and which shape
+**The state set is the shipped nine, parameterized by a template (decision 2.3).** The table below names the nine states and which shape
 runs each. The PM may add a state for a change and never removes one, and never removes a gate. An
 added state is mapped like a shipped one: it has its row in the table of this section. An exception is recorded on a state,
 never added to the graph: an owner gate, a waiver, a raised ceiling, a reopen.
@@ -205,8 +207,9 @@ How to read the table:
   typed by an agent. `workflow next` prints the folded state. The events are the tool's own
   record: trusted for the state and for a replay, and not as independent evidence. Every
   record carries its trust level (`15-classification-and-rounds.md`, section 7; decision 63).
-- Two returns belong to the machine: `contract`, from any state, on a material finding that
-  changes the contract; and `delivery`, from `review` or `gates`, on a failure. Each return is
+- Three returns belong to the machine: `contract` on a failed preflight; `contract`, from
+  any state, on a material finding of category contract, design or fact; and `delivery`, from
+  `review` or `gates`, on a failed gate or a code finding. Each return is
   `jaiship workflow reopen <ref> <state> --reason RFIND-<nn>`, and a reopened step keeps its
   identifier.
 - Four guards are judgments: the review verdict (the reviewer), the definition of done (the
@@ -254,9 +257,8 @@ guards:
   - the base leg of PROOF-01 to PROOF-03 is recorded
   - the branch is not behind the base
 next:
-  - PH-03-S02 after PH-03-S01 is done
-  - PH-04 in a fresh session, after the handover of PH-03 is confirmed
-  - review after the documents in docs: are reconciled
+  - the documents in docs: after PH-03-S01, the last step of the last phase, is done
+  - review after they are reconciled
 judgment: none
 ```
 
@@ -319,7 +321,8 @@ stays measurable.
 | `contract add <ref> --section criteria --id AC-03` | `docs(<ref>): add AC-03 <first 60 characters>` | the statement and its obligations |
 | `contract add <ref> --section decisions --id DEC-03` | `docs(<ref>): record DEC-03` | the question and the choice |
 | `contract revise <ref> --reason <text>` | `docs(<ref>): revise the contract: <reason>` | the sections that changed |
-| `step done <ref> PH-02-S02 --handover <file>` | `chore(<ref>): PH-02 handover` | what changed and what the next phase must adjust to |
+| `state apply <ref> --from-file ops.yaml` | `docs(<ref>): apply <n> operations` | per operation: what it added or changed, by identifier |
+| `step done <ref> PH-02-S01 --handover <file>` | `chore(<ref>): PH-02 handover` | what changed and what the next phase must adjust to |
 | the code commit of a fix, `commit --resolve RFIND-01` | `fix(<ref>): resolve RFIND-01` | the finding and the evidence |
 | `commit --from-phase PH-02` | `feat(<ref>): PH-02 <phase title>` | the criteria of the phase, then the handover's `done` and `deviations` |
 | the transition the tool records when a guard passes | `chore(<ref>): <state> complete` | the state's summary and the gate verdict |
@@ -328,11 +331,12 @@ stays measurable.
 A phase commit, as the tool writes it:
 
 ```text
-feat(GH-416): PH-02 implement the push use case and the record append
+feat(GH-416): PH-02 read the lane's push at classification and on dispatch status
 
 AC-02: A refused transport is a data-bearing answer, exit 1, no new
 error identity.
-Done: resolve, act, append and answer over injected ports.
+Done: the record is folded into the reserved evidence, and the status
+answer carries the fact.
 Deviations: the append follows a failed act, so the record carries the
 refusal.
 
@@ -346,8 +350,8 @@ Role: coder
 
 ### The rules
 
-- The tool never invents a summary. If the phase has no title, the subject is the command and
-  the ref: `chore(GH-416): PH-02 complete`.
+- The tool never invents a summary. Every phase has a title, which the schema requires, and
+  the subject is built from it.
 - The body is the phase's acceptance criteria, then the handover's `done` and `deviations`. It
   is capped at 72 characters per line and at ten lines. It is a summary, not an essay.
 - The phase title is a verb phrase with an object and a goal; a noun phrase fails lint with
@@ -357,7 +361,7 @@ Role: coder
   contract, the events, the bundles and the trailers (decisions 41 and 46).
 - A fix commit names the finding and the phase; a revert names the reason the PM recorded.
 - A phase that spans several commits names the step:
-  `feat(GH-416): PH-03-S02 register the command in the composed program`.
+  `feat(GH-416): PH-01-S02 add the command over injected ports`.
 - A squash merge derives its subject from the change title and its body from the list of
   phases and the handovers. The pull-request description can still be model-written, because it
   is a human-facing narrative; the commit is not.

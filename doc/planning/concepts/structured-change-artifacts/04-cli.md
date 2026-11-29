@@ -16,10 +16,10 @@ command.
 
 | Command | Run by | Writes | What it does |
 |---|---|---|---|
-| `contract set <ref> [--from-file <file>] [--section <id>]` | author | the contract, or nothing | with a file, the first write or a whole section; without one, prints the form: the schema as a template, with the tool's proposals and the next free number for every new item |
-| `contract add <ref> --section <id> --from-file <item or list>`, or flags | author | the contract | appends one item, or a list, to a list of the section |
+| `contract set <ref> [--from-file <file>] [--section <id>]` | author | the contract, or nothing | with a file, the author's first write (the sections the author owns, in one pass) or a whole section; without one, prints the form: the schema as a template, with the tool's proposals and the next free number for every new item |
+| `contract add <ref> --section <id> --from-file <item or list>`, or flags | author | the contract | appends one item, or a list, to a list of the section; at intake, `--section facts` writes the facts section |
 | `contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form>` | author | the contract | a new revision with a recorded reason; identifiers are kept; an item that stops applying is marked superseded |
-| `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7 | the flags from the paths against the surface map read from the merge base, the kind, the shape and the tripwire |
+| `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7: the contract exists from intake | the flags from the paths against the surface map read from the merge base, the kind, the shape and the tripwire. `--remove` is the PM's for four flags only; the other four are removed by the owner's answer to a gate |
 | `contract show <ref> [--since-revision <n>]` | any | nothing | renders the contract, and what changed since a revision, for a person and for pull-request mode; the tool-written files are `-diff` and `linguist-generated` in `.gitattributes` (decision 52) |
 | `contract ids <ref>` | any | nothing | the identifier index: every identifier with its kind, status, home and the revision that minted it |
 | `contract conflicts <ref> <ref>` | the tool; the queue; any | nothing | the conflict verdict on the declared paths of two contracts: at admission to delivery, again before the pull request, and pairwise for every ready change in the queue (decision 53) |
@@ -35,7 +35,7 @@ command.
 | `step handover <ref> --phase <PH->` | the executor of the phase | nothing | prints the tool's draft of the handover, built from the events of the phase |
 | `brief change <ref>` | PM, CEO | nothing | state plus the typed open items and the conflict verdict |
 | `blockers publish` | PM | open items | a question with its default, or an owner gate with none; both carry a takeover packet |
-| `blockers answer` | owner, PM | open items | the answer to a question, or the signature of an owner gate |
+| `blockers answer` | owner, CEO, PM | open items | the answer to a question (the PM), a waiver with its reason and its expiry (the CEO), or the signature of an owner gate (the owner, decision 61); on that signature the tool records the removal of an owner-only flag, with its reason |
 | `blockers list` | PM, CEO | nothing | the open asks |
 | `blockers add` | PM | open items | a blocker, with its owner and the phase it is due |
 | `blockers clear` | PM | open items | clears a blocker |
@@ -60,7 +60,7 @@ command.
 | `retro conflicts <ref> --base <base>` | retrospective | nothing | the declared paths against the diff of a landed change: a learning signal (`07-parallelism.md`) |
 
 Every command is `jaiship <command>`, is a primitive, and is mirrored to MCP as today: there
-is no second API. The change is resolved from the worktree registry; `--change <ref>` serves
+is no second API. The change is resolved from the worktree registry; `--ref <ref>` serves
 CI, the main checkout and a cross-change operation. One lane, one change. Every write carries
 `--role`, `--expect-revision` and `--idempotency-key`.
 
@@ -73,6 +73,10 @@ when its guard passes, never typed.
 
 - Seven sections, seven values of `--section`: `goal`, `criteria`, `facts`, `decisions`,
   `proofs`, `work`, `flags`.
+- The contract exists from intake: `contract classify` writes its `flags` section and
+  `contract add --section facts` its `facts` section. The author's sections (goal, criteria,
+  proofs, work, decisions) are written in one pass by `contract set --from-file`, and the form
+  is for that write.
 - An option is for one field and a form is for many. The form is a view generated from the
   schema, prefilled, carrying the revision it is based on. It is filled in
   `.ai/local/<agent>/`, never in the change folder.
@@ -88,7 +92,11 @@ when its guard passes, never typed.
 - The proofs section is the author's. From another role the write is refused with
   `change.role.forbidden` and recorded as a finding of the category `contract`.
 - `contract classify`: `--confirm` writes section 7; `--remove` records a removed proposal
-  with its reason. At validation, at review and before merge the tool computes the flags again:
+  with its reason, and the PM types it for `contract`, `environment-bound`,
+  `first-of-a-kind` and `thin-coverage` only, each reason citing a `VFACT-` recorded before
+  the removal. For `security`, `data`, `irreversible` and `protected-path` the PM opens an
+  owner gate (`blockers publish`); when the owner answers, the tool records the removal
+  (decision 61). At validation, at review and before merge the tool computes the flags again:
   a new flag is a recorded change the PM confirms, and an unflagged surface escalates.
 
 ## Steps, handovers and the workflow
@@ -104,8 +112,9 @@ when its guard passes, never typed.
 - `preflight` runs the checks of `15-classification-and-rounds.md`, section 5, and exits 1 on
   a miss. It runs again at admission to delivery, because the base may have moved while the
   change waited (decision 54): a tool step that writes nothing on a pass.
-- `review finding add` takes the finding's fields: `--category`, `--materiality`, `--path`,
-  `--round` and `--summary`, plus `--non-material-reason` when the category is design,
+- `review finding add` takes the finding's fields: `--category`, `--materiality`, `--path`
+  (optional: a finding on the contract may have none), `--round` (every reader's finding
+  carries one) and `--summary`, plus `--non-material-reason` when the category is design,
   contract, security or data and the finding is not material; or `--from-file` with one item
   or a list. The tool allocates `RFIND-`.
 - A finding's life cycle (decision 50): `review finding resolve` is the fixer's claim, with
