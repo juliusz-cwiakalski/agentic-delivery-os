@@ -70,6 +70,32 @@
     },
     {
       "license": "MIT",
+      "package": "@commitlint/lint",
+      "uses": [
+        {
+          "field": "devDependencies",
+          "owner": "package.json",
+          "version": "21.2.4"
+        }
+      ],
+      "verdict": "approved",
+      "version": "21.2.4"
+    },
+    {
+      "license": "MIT",
+      "package": "@commitlint/load",
+      "uses": [
+        {
+          "field": "devDependencies",
+          "owner": "package.json",
+          "version": "21.2.4"
+        }
+      ],
+      "verdict": "approved",
+      "version": "21.2.4"
+    },
+    {
+      "license": "MIT",
       "package": "@types/bun",
       "uses": [
         {
