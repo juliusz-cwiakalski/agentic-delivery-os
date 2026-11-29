@@ -11,7 +11,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:35:48.465Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
   dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
-  delivery: { started: null, completed: 2026-11-29T22:05:25.676Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: 2026-11-29T22:14:35.686Z }
   review_fix: { started: null, completed: 2026-11-29T22:25:19.659Z }
   quality_gates: { started: null, completed: null }
@@ -70,11 +70,11 @@ notes:
       attempt-GH-419-1795985110672-20c71700-fa18-4bb5-ad91-7c3053058f5d,
       sessionId ses_dd6f1fcefffeVgPOmCpocDDtsf, recordedAt
       2026-11-29T20:45:10.672Z, and worktreePath equal to this session's own
-      working directory /home/juliusz/git/jaiship/jaiship-GH-419; behind=false.
-      No GH-419 branch exists locally or on origin, no pull request exists, no
-      change folder existed, and the worktree is clean at the main-tools tip
-      c6de507. That is this session's own record, so the run continues the
-      recorded lane rather than starting a second one."
+      working directory (this lane's own worktree); behind=false. No GH-419
+      branch exists locally or on origin, no pull request exists, no change
+      folder existed, and the worktree is clean at the main-tools tip c6de507.
+      That is this session's own record, so the run continues the recorded lane
+      rather than starting a second one."
     type: info
     date: "2026-11-29"
   - text: "System-spec cross-check for clarify_scope. feature-provider-profiles.md
@@ -301,6 +301,37 @@ notes:
       is corrected before this phase closes. No critical, high, or medium
       finding. AC-F9-2 remains the correctly deferred manual PR obligation."
     type: info
+    date: "2026-11-29"
+  - text: "Quality gates iteration 1 (TMPDIR=$PWD/tmp/tmpdir pnpm check): FAIL after
+      20m19s at the test step with 13536 pass / 4 skip / 6 fail. Two clusters.
+      Cluster A (privacy): the pm-notes state-detection note carried an absolute
+      worktree path, which tripped tests/checks/privacy-literals.test.ts
+      TC-PRIVACY-020 and cascaded into two privacy-ci-wiring tests; fixed by
+      replacing the path with 'this lane's own worktree' (PM-owned artifact
+      edit, no code change). Cluster B (change blast radius): three delivered
+      expectations still assumed the retired wire shapes — tests/behaviour/
+      provider-policy-adoption.test.ts stubbed the old DeepSeek body
+      ('{\"balance\":10}', '{\"balance\":0.5}') and the old coding-plan constant
+      (weekly/rolling) and so read provider-outage, and
+      tests/behaviour/provider-legacy-parity.test.ts TC-ZAI-038 expected
+      mixed-reset.json to park, although the new core rule classifies a present
+      non-numeric reset as provider.quota.malformed. The test plan's
+      blast-radius list missed those two suites. Remediation: reopen delivery,
+      update the two suites to the live shapes and the new classification,
+      re-run the full battery. The doc-distribution guard PASSED and the
+      commit-range gate PASSED at this iteration (20 commits, 0 offending, no
+      remediation mode)."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the aggregate gate caught a blast-radius miss. Replacing the wire
+      shapes had two more consumers (the policy-adoption stubs and the
+      legacy-parity mixed-reset cell) than the plan's inventory found, and a
+      PM-authored artifact carried an absolute path the privacy scan rejects.
+      Improvements: when replacing fixtures or wire literals, grep the whole
+      tests/ tree for the retired literals and fixture names, not only the files
+      the plan names; and keep absolute paths out of every change artifact,
+      because the privacy literal rule covers pm-notes as well as code."
+    type: retro
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is
       hermetic (zero live network, zero live credential reads), so every new

@@ -292,6 +292,8 @@ describe("TC-PROV-056 group B' — opt-out and missing credential", () => {
 });
 
 describe("TC-PROV-057 groups C/D — quota math and the reset divergence", () => {
+  // AC-F8-3: a present non-null non-numeric reset is `provider.quota.malformed`
+  // on the core path, so a mixed reset never parks at the other limit's valid reset.
   const cases: Array<[string, string, "clear" | "parked" | "failed", number?]> = [
     ["TC-ZAI-029", "clear-no-tokens.json", "clear"],
     ["TC-ZAI-030", "clear-below-threshold.json", "clear"],
@@ -302,7 +304,7 @@ describe("TC-PROV-057 groups C/D — quota math and the reset divergence", () =>
     ["TC-ZAI-035", "pct-100.json", "parked", 3600],
     ["TC-ZAI-036", "pct-105.json", "parked", 3600],
     ["TC-ZAI-037", "past-reset.json", "clear"],
-    ["TC-ZAI-038", "mixed-reset.json", "parked", 3600],
+    ["TC-ZAI-038", "mixed-reset.json", "failed"],
     ["TC-ZAI-039", "non-exhausted-earlier.json", "parked", 7200],
     ["TC-ZAI-041", "clear-below-threshold.json", "clear"],
     ["TC-ZAI-042", "exhausted-valid-reset.json", "parked", 3600],
