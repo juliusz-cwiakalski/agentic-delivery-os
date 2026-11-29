@@ -28,18 +28,18 @@ comment under a command shows what it printed.
 jaiship contract classify GH-77
 # proposal: contract, from src/cli/export.ts against the surface map; kind feature; shape light
 # PM: the diagnosis, recorded before the card
-jaiship contract add GH-77 --section facts --id VFACT-01 --statement "The export command prints its progress through the shared logger, which writes to stdout." \
+jaiship contract add GH-77 --section facts --statement "The export command prints its progress through the shared logger, which writes to stdout." \
   --check read --target src/cli/export.ts#run --observed "three log.progress calls"
 jaiship contract add GH-77 --section facts --statement "Nothing in the repository consumes the stdout of the export command." \
   --check command --argv git grep -n bin/export --observed "Two hits, a package script and a guide; neither parses the output."
-# VFACT-02: the tool filled the next free number. state: intake, agent: pm
+# VFACT-01 and then VFACT-02: the tool allocated each identifier and returned it. state: intake, agent: pm
 # PM: the flags, one by one. A removed proposal cites the verified fact behind it (decision 61).
 jaiship contract classify GH-77 --remove contract \
   --reason "VFACT-02: a person at a terminal reads the stdout; no service or client consumes it."
 # state: contract, agent: pm. The PM fills the goal, the criteria, the proofs, the work and
 # the note in the form, then writes the card
 jaiship contract set GH-77 > .ai/local/pm/form-GH-77.yaml
-# the form comes with the next free number filled in for every new item (decision 44)
+# the form carries the schema and the tool's proposals, and no identifier (decision 66)
 jaiship contract set GH-77 --from-file .ai/local/pm/form-GH-77.yaml
 jaiship lint change GH-77
 # pass: every criterion has an obligation. state: preflight, agent: tool
@@ -125,7 +125,7 @@ jaiship review finding add GH-416 --round 1 --category coverage --materiality us
 
 # contract author: the contract returns with the findings
 jaiship context bundle --for contract-author --findings RFIND-01,RFIND-02,RFIND-03
-jaiship contract add GH-416 --section decisions --id DEC-03 --question "When is the record appended?" \
+jaiship contract add GH-416 --section decisions --question "When is the record appended?" \
   --choice "Only after the fence accepts the ref; a refusal records the cause and nothing else."
 jaiship contract revise GH-416 --reason "RFIND-01 to RFIND-03" --finding RFIND-01 --from-file .ai/local/contract-author/form-GH-416.yaml
 # revision 8. RFIND-01 to RFIND-03 are resolved, addressed by the revision. state: preflight
@@ -327,7 +327,8 @@ and an expiry (`review finding accept`), a material one only by the CEO (Q59). A
 refused as a whole: an operation that fails the schema, a citation, the expected revision or
 the role check (`change.role.forbidden`) writes nothing, so ten findings never land as six.
 The reviewer outside a lane never edits the contract. A plain comment on the pull request is
-not a finding; how it becomes one is open (Q61).
+not a finding by itself: the PM records it with `review finding add`, so the definition of done
+sees it (decision 76, Q61).
 
 ## F. A flag earned after coding started
 
@@ -352,7 +353,7 @@ jaiship contract classify GH-77 --confirm contract
 # recorded: the change takes the flagged shape. Nothing of the light shape is removed.
 # state: contract, agent: contract-author. next: context bundle, contract-author, RFIND-01
 # contract author: the card passes to the author, who grows it where the add-ons need it
-jaiship contract add GH-77 --section proofs --id PROOF-04 --criterion AC-02 --method rehearsal \
+jaiship contract add GH-77 --section proofs --criterion AC-02 --method rehearsal \
   --observable "The stdout of two other commands while --json is not passed." \
   --predicate "Every progress line still reaches stdout."
 jaiship contract revise GH-77 --reason "RFIND-01" --finding RFIND-01 --from-file .ai/local/contract-author/form-GH-77.yaml

@@ -10,6 +10,18 @@ first slice; a question marked **P2** has a default that is safe to build on and
 changed later. If you disagree with a default, write the new rule; the design will be updated
 before the slice starts.
 
+**Status, 2026-11-29: nothing here is open.** Every question carries an answer. Each answer names
+its authority, because they are not the same thing:
+
+- **Owner** means the owner answered it himself on 2026-11-29.
+- **Owner direction** means he set the direction and delegated the mechanism to the CEO.
+- **CEO under delegated authority** means the owner delegated the remaining choices and this is
+  the recorded default, not an owner statement in his words.
+
+The dispositions are decisions 66 to 76 of `14-review-decisions.md`; the older decisions 44 to 65
+stand as written and are amended only by a line that names the amending decision. A later change
+to an answer is one superseding decision, never an edit of the dated answer.
+
 ## Scope and tiers
 
 ### Q1. What are the S, M, and L thresholds?
@@ -105,6 +117,8 @@ If wrong: a prefix collision or a rename later.
 Answer:
 
 **Answered (2026-11-28):** Use the catalog (`../id-prefix-catalog.md`), and register before minting. Reused as they are: `TC-`, `DEC-`, `OQ-`, `NG-`, `F-`, `API-`, `ALT-`, `EVT-`, `DM-`, and the repo-local `INVAR-` when a criterion asserts a repository invariant. To register, all change-local with the contract as the allocator: `AC-` (a criterion: an example, a property or a vector table), `PROOF-` (an obligation; the catalog's own vetted form), `FACT-` (a verified fact of the diagnosis), `PH-` (a phase; a step is `PH-02_S03`), `FIND-` (a reader's finding) and `RSK-` (a risk statement). Not registered: `PRE-` (a precondition is the given of a criterion), `ACT-` (confusable with `AC-` under rule R5, and next actions need no durable reference), and the milestone goals (deferred). Rule R11 is the catalog owner's check; `PH-` is the one to confirm. See `15-classification-and-rounds.md`, section 10.
+
+**Corrected (2026-11-29):** `FACT-` and `FIND-` are not the rows. The registered prefixes are `VFACT-` and `RFIND-` (decision 41), and a step is scoped with a hyphen, `PH-02-S02`, under rule R12 (decision 46).
 
 **Corrected after the critique (2026-11-28):** the verified-fact prefix and the finding prefix are proposed as `VFACT-` and `RFIND-`, so that neither is confusable with an existing prefix under rule R5; the names are the catalog owner's (decision 41). The contract allocates `AC-`, `PROOF-`, `VFACT-`, `PH-` and `RSK-`; the tool allocates `RFIND-` in the change's event log.
 
@@ -804,6 +818,8 @@ Answer:
 
 **Corrected after the critique (2026-11-28):** token figures never enter the committed capsule. They stay in the host-local telemetry; at closeout one aggregate cost record per change goes to the repository's measurement log, which is the owner's to confirm (decision 36).
 
+**Settled (2026-11-29):** accepted as recorded, and the measurement log's spine becomes one row per change folder (decision 75).
+
 ### Q46. May the study's figures be cited in this public pack?
 
 Priority: **P2**.
@@ -924,7 +940,10 @@ If wrong: under A a gate fix costs a review of the delta; under B a change can m
 the reviewer never saw.
 
 Answer:
-**Open (2026-11-29).** The default is drawn in `20-lifecycle-guide.md`; it lands with T3.
+**Answered (2026-11-29, CEO under delegated authority):** A. A fix after a failed `gates` returns to
+`delivery` and then through `review` on the delta of the fix, because the verdict must stand on the
+merge candidate; a gap at `dod` reopens the state that owns it: `delivery`, `gates`, `review` or
+`contract`. Landed as decision 72; it lands in the tool with T3.
 
 ### Q51. Which event kinds does the fold read?
 
@@ -954,8 +973,14 @@ If wrong: under A the log carries events nobody reads; under B a transition is a
 payloads, and a replay can disagree with what the tool showed.
 
 Answer:
-**Open (2026-11-29).** The examples are emitted again with the settled list in T2.
-**Noted (2026-11-29):** `03-schemas.md` lists the ten kinds of default A.
+**Answered (2026-11-29, CEO under delegated authority):** A, with a versioned envelope. The fold
+reads ten kinds: the five of `03-schemas.md` plus `capsule.opened`, `commit.landed`,
+`change.classified`, `contract.written` and `phase.transition`; `review.verdict` in the examples
+is `round.decision`. A classification has its own event and rewrites `flags` as a projection, so
+it raises no content revision; every state-affecting write, classification included, therefore
+carries the state generation as well as the content revision, under the lock and the idempotency
+key. No new taxonomy: a new kind is an envelope version bump, and the schema grows additively
+with no destructive migration. Decision 71; the examples are emitted again with this list in T2.
 
 ### Q52. Where do the plan's scheduler fields live?
 
@@ -982,15 +1007,21 @@ If wrong: under A the contract holds fields no reader uses; under B the queue re
 that no bundle can show.
 
 Answer:
-**Open (2026-11-29).**
+**Answered (2026-11-29, CEO under delegated authority):** A. `leases`, `weightClass` and
+`doneArtifacts` stay scheduler fields of a phase in the Work section, with their names and their
+meanings, and T2 moves them with the rest of the plan. The landed plan files carry them under
+those names (the check after the merge of #412), and they are the designed inputs of
+`DeliveryTier` and `LaneLease`. Decision 72.
 
 
 ## Questions opened by review 1 (2026-11-29)
 
 Q53 to Q68 come from the owner's remarks, assessed in `tmp/review-1-assesment.md` (local);
-Q69 to Q73 come from the skim of the other concept documents, recorded in the same assessment. The remarks are assessed in `tmp/review-1-assesment.md` (local). Each
-question below is applied in the pack as its default, as decisions 44 to 64 of
-`14-review-decisions.md`. An answer other than the default reverses it.
+Q69 to Q73 come from the skim of the other concept documents, recorded in the same assessment.
+Each question was applied in the pack as its default until the owner reviewed it on 2026-11-29.
+That review closed all of them: eight he answered himself, three he answered in direction with
+the mechanism delegated, and the rest are the recorded defaults accepted under delegated
+authority (decisions 66 to 76). Each `Answer:` below names which of the three it is.
 
 ### Q53. Who mints a change-local identifier?
 
@@ -1009,7 +1040,20 @@ Default: A.
 If wrong: under A an author proposes a number that collides and writes a second time; under B every revision needs the mapping at hand; under C duplicates and reused numbers reach the lint.
 
 Answer:
-**Open (2026-11-29).** Decision 44 applies A.
+**Answered (2026-11-29, owner direction, mechanism chosen by the CEO under delegated authority):**
+none of the three. The owner questioned the value of an author-proposed number and asked for
+creation without an identifier and update with one. Creation carries no durable identifier: the
+tool allocates in the same write and returns the identifier. Where two new items of one form or
+batch must reference each other before either exists, the author writes one temporary alias,
+valid only inside that write, and the tool returns the alias to identifier mapping after
+validating the whole write atomically. Update names an existing identifier and never renumbers
+it; an unknown or stale identifier fails clearly with the identifiers that exist and the next
+allowed command; a retried command with the same idempotency key returns the same allocation. The
+prefix and the catalog row derive the kind. A test that already carries its suite's identifier,
+and an interface or event item with a code-native name, keep that name: citing an external
+identifier is not minting a local one. No alias syntax beyond that one local form. The stored
+examples keep their final identifiers, because a stored contract is not a creation input.
+Decision 66 supersedes decision 44 in part.
 
 ### Q54. Are change-local numbers zero-padded?
 
@@ -1027,7 +1071,9 @@ Default: A.
 If wrong: under A an identifier carries a leading zero nobody needed; under B a plain string sort puts `PH-10` before `PH-2` in every log and diff, and two conventions exist.
 
 Answer:
-**Open (2026-11-29).** Decision 45 applies A. The owner's remark is recorded: padding looks like complexity without much benefit. Its benefit is sort order and one convention; its cost is nil when the tool writes the numbers.
+**Answered (2026-11-29, owner):** A, accepted. Decision 45 stands. The owner's reservation is
+recorded above and does not change the rule: padding is a convention for sort order, and its cost
+is nil when the tool writes the numbers.
 
 ### Q55. How is a nested item identified?
 
@@ -1046,7 +1092,8 @@ Default: A.
 If wrong: under A every reader learns one rule for every nested identifier; under B two separators carry a nesting-like meaning; under C the step prefix differs from `PH-` by one character or is long.
 
 Answer:
-**Open (2026-11-29).** Decision 46 applies A; the catalog is extended in this round.
+**Answered (2026-11-29, owner):** the catalog rules, A. Scoped identifiers with hyphens under rule
+R12, as the catalog now states; the catalog is extended in this round. Decision 46.
 
 ### Q56. Are the catalog's changes accepted?
 
@@ -1064,7 +1111,8 @@ Default: A.
 If wrong: under A the grammar generalizes what practice already does; under B the catalog keeps contradicting its own rows.
 
 Answer:
-**Open (2026-11-29).** Decision 47.
+**Answered (2026-11-29, owner):** A, extend the catalog and the grammar as this round does: six
+rows, rule R12, the width statement, the test rule, and the two legacy rows of Q68. Decision 47.
 
 ### Q57. Is the index of a change's identifiers a projection or a file?
 
@@ -1082,7 +1130,8 @@ Default: A.
 If wrong: under A a reader without the tool reads the contract itself; under B the index can drift from the sections.
 
 Answer:
-**Open (2026-11-29).** Decision 48.
+**Answered (2026-11-29, owner):** A, the projection. `contract ids <ref>` prints the identifiers;
+nothing is stored twice. Decision 48.
 
 ### Q58. Are the renamed fields accepted?
 
@@ -1100,7 +1149,8 @@ Default: A.
 If wrong: under A a name the owner dislikes stays until he names it; under B a reverted name returns the ambiguity the table lists.
 
 Answer:
-**Open (2026-11-29).** Decision 49.
+**Answered (2026-11-29, owner):** A, every rename of decision 49 accepted. Decision 49 stands as
+the table above records it.
 
 ### Q59. Who may accept a material finding?
 
@@ -1119,7 +1169,13 @@ Default: A.
 If wrong: under A the CEO is asked for each accepted material finding; under B a change can merge with a material finding waived by the agent that runs it; under C a disputed finding has no exit but a stop.
 
 Answer:
-**Open (2026-11-29).** Decision 50 applies the life cycle; who accepts a material finding is the point it leaves open.
+**Answered (2026-11-29, owner, conditional on the CEO agent advancing delivery autonomously):**
+A, with the authority named. The PM accepts a useful or cosmetic finding; the CEO may accept a
+material one with a reason, an expiry and an auditable record of the authority exercised; never
+the agent that raised it and never the agent that should fix it. No human wait is added because
+the decider is the CEO agent. An acceptance is not a pass: it turns no check green, closes no
+gate, and does not reach the owner-only gates of Q71 or waive reviewer independence. Decision 70
+completes decision 50.
 
 ### Q60. Does the batch transaction ship in T3?
 
@@ -1138,7 +1194,9 @@ Default: A.
 If wrong: under A the write transaction carries a list, which is a little more tool; under B a multi-artifact operation is never atomic.
 
 Answer:
-**Open (2026-11-29).** Decision 51 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A. List inputs in T2 and T3, and
+`state apply` in T3; ten findings and a remediation step are one transaction, one commit and one
+event per operation. Decision 51.
 
 ### Q61. How does a plain pull-request comment become a finding?
 
@@ -1157,7 +1215,9 @@ Default: A.
 If wrong: under A a comment the PM does not read is lost to the definition of done; under B the tool parses prose on a platform; under C a human remark carries no weight.
 
 Answer:
-**Open (2026-11-29).** The pack is silent on it until this is answered.
+**Answered (2026-11-29, CEO under delegated authority):** A. The PM records the comment as a
+finding with `review finding add`, so the definition of done sees it; the tool never parses prose
+on a platform. Decision 76 records it; decision 52 said the pack was silent.
 
 ### Q62. What is the conflict command called?
 
@@ -1176,7 +1236,8 @@ Default: A.
 If wrong: a name only; both are one word away in the command table.
 
 Answer:
-**Open (2026-11-29).** Decision 53 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A, `contract conflicts <ref> <ref>`, in
+the family that owns the object it compares. Decision 53.
 
 ### Q63. May a phase name its executor?
 
@@ -1195,7 +1256,8 @@ Default: A.
 If wrong: under A one optional field needs a bundle contract per allowed role; under B a big documentation update is a coder step that delegates; under C every phase carries a field that is `coder` most of the time.
 
 Answer:
-**Open (2026-11-29).** Decision 55 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A, an optional `executor` on a phase, for
+a role that already has a bundle contract. Decision 55.
 
 ### Q64. Are the deferrals accepted?
 
@@ -1214,7 +1276,8 @@ Default: A.
 If wrong: under A a bundle may serve a section a role never needed, which the bundle fetch rate will show; under B the author maintains a map before any measurement asks for it.
 
 Answer:
-**Open (2026-11-29).** Decision 56 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A, the three deferrals accepted.
+Decision 56.
 
 ### Q65. The evidence vault: where, for how long, and what ships in T5?
 
@@ -1233,7 +1296,11 @@ Default: A.
 If wrong: under A evidence outlives a clone the owner removes, at the price of a host-level directory; under C a lane writes into a checkout it does not own and the evidence dies with the clone.
 
 Answer:
-**Open (2026-11-29).** Decision 57 applies A. The numbers are the owner's to state.
+**Answered (2026-11-29, owner):** A, and the numbers accepted: a body is kept 90 days after
+closeout by default, at most 10 MB per body and 200 MB per change, and `evidence keep` pins a
+reference past the time to live. The limits never fail silently: a body over a cap is refused with
+its size and the cap, a body past its time to live is reported absent, and an obligation whose
+body is unavailable is never shown green. Decision 68 completes decision 57.
 
 ### Q66. What does the pilot gate after T4 measure, and when does it stop?
 
@@ -1252,7 +1319,12 @@ Default: A.
 If wrong: under A a wrong design is caught after three changes per shape; under C it is caught when the cost shows in the measurement log, after the structure is built.
 
 Answer:
-**Open (2026-11-29).** Decision 58 applies A. The numbers are the owner's to state.
+**Answered (2026-11-29, owner):** A, accepted. Three real changes per shape after T4, measured on
+tokens per change, turns per change and the bundle fetch rate against the medians of the delivery
+study. The stop rule: simplify before T5 when a light change needs more turns than today's lite
+path, or when tokens per change do not fall by a third. A failed gate triggers a bounded
+simplification or fix inside the pack, never a waived check and never another broad design review.
+Decision 69 completes decision 58.
 
 ### Q67. How is a test that already has a name cited?
 
@@ -1270,7 +1342,8 @@ Default: A.
 If wrong: under A one test has one name; under B every cited test carries two identifiers and the reader learns which one to use where.
 
 Answer:
-**Open (2026-11-29).** Decision 47 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A, cited by its own identifier, verbatim;
+a change-local `TC-<nn>` is minted only for a test without one. Decision 47.
 
 ### Q68. Catalog housekeeping: prefixes in live use without a row
 
@@ -1288,7 +1361,15 @@ Default: A.
 If wrong: under A the catalog documents practice as it is; under B every live `F-` and `C-` identifier is rewritten.
 
 Answer:
-**Open (2026-11-29).** The meanings of `C-` and `NFR-` are the owner's to state.
+**Answered (2026-11-29, CEO under delegated authority, from live evidence):** A, on evidence and
+without a guessed meaning. `C-` is a constraint: `chg-GH-47-plan.md` writes `C-1` to `C-3`, and a
+decision record writes `C-6`. `NFR-` is a non-functional requirement: `chg-GH-26-spec.md` writes
+`NFR-1` to `NFR-5`, and the anchors in `doc/spec/nonfunctional.md` (`NFR-TOOL-001`) are scoped
+identifiers under rule R12, cited and never minted. Both are registered as change-local rows. A
+one-letter prefix stays for live identifiers only and no new space takes one; no live identifier
+is renumbered. `CEO-D-` reads as the prefix `CEO-` with the scope segment `D`. T0 carries the
+discovery as an acceptance task: for every prefix in live use, the evidence that establishes its
+meaning, and where none exists, the prefix is grandfathered with no semantics assigned. Decision 73.
 
 ### Q69. Do the command names follow the mapping of decision 59?
 
@@ -1307,7 +1388,14 @@ Default: A.
 If wrong: under A a name the owner dislikes stays until he names it; under C two families carry the PM's working state.
 
 Answer:
-**Open (2026-11-29).** Decision 59 applies A.
+**Answered (2026-11-29, owner direction, names chosen by the CEO under delegated authority):** A,
+with two narrow corrections recorded in decision 74. The mapping stands; names favour the families
+that already exist; one vocabulary; no synonym alias; no redesign for taste. Verbs, flags and
+output conventions match the family a command joins; a reviewer outside a lane names its change
+with `--ref`; every failure is typed with an executable next action. `step done`, `step reopen` and
+`step handover` are the three verbs of the `step` family, and `workflow reopen <ref> <state>
+--reason <ref>` accepts a `RFIND-` or a `VFACT-` reference, because a gap at `dod` can be a missing
+fact rather than a finding.
 
 ### Q70. What is the lifecycle level called, and which family manages it?
 
@@ -1326,7 +1414,11 @@ Default: A.
 If wrong: under A one ticket carries a rename with its decision record; under B the identifier prefix of the Work section changes after it was just registered; under C one word names two things.
 
 Answer:
-**Open (2026-11-29).** Decision 60 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A. The lifecycle levels are states, the
+Work section keeps phases and `PH-`, and the `workflow` family takes `status`, `next` and `reopen`
+in T3. `phase` is a locked name, so T3 carries the superseding decision record and the code change
+that ODR-0003 C-6 requires; until both land, no document claims the current family was renamed.
+Decision 60.
 
 ### Q71. Which flags may the PM remove, and what needs the owner?
 
@@ -1345,7 +1437,10 @@ Default: A.
 If wrong: under A the owner is asked for four flags and for R4 surfaces; under B an agent lowers its own verifiers; under C the owner is asked for every false positive.
 
 Answer:
-**Open (2026-11-29).** Decision 61 applies A.
+**Answered (2026-11-29, owner):** A, accepted. Four flags the PM may remove with a verified fact,
+four that only the owner removes, a de-escalation on a flagged surface is the owner's,
+`irreversible` is derived by rule and signed, a watchlist hit is an owner gate with no default,
+and a mandatory set changes only as a reviewed change. Decision 61.
 
 ### Q72. Is the evidence vault written under an independent collector identity?
 
@@ -1363,7 +1458,18 @@ Default: A.
 If wrong: under A a retrospective trusts the delivery tool's own record until the collector exists; under B T5 grows by a collector identity.
 
 Answer:
-**Open (2026-11-29).** Decision 63 applies A.
+**Answered (2026-11-29, owner direction, mechanism chosen by the CEO under delegated authority):**
+A, with the identity made stronger than "the change folder". The store is a host-level directory
+under the configured state root, beside the harness telemetry, never inside a worktree or a
+checkout. A record is keyed by a stable repository identity, a qualified change identity
+(repository identity plus change reference), an attempt or run identity, and the content hash of
+its body; a re-run is a new attempt beside the earlier one, never an overwrite. The branch and the
+ref are metadata, never primary identity, so the record survives a rename, a rebase, a deleted
+worktree and a repeated attempt. Every record names its producer, the commit and tree it ran
+against and an environment fingerprint. The hash proves the bytes and their integrity, never that
+an observation is correct or a test is right. A record carries one of three trust levels: claimed,
+tool-observed, independently verified. The independent collector stays deferred; T5 ships without
+it. Decision 67 amends decisions 57 and 63.
 
 ### Q73. May the pack annotate the other concept documents?
 
@@ -1381,5 +1487,7 @@ Default: A.
 If wrong: under A a reader of the other concepts meets a stale statement until its owner annotates it; under B this round edits seven documents outside its brief.
 
 Answer:
-**Open (2026-11-29).** Decision 64 applies A.
+**Answered (2026-11-29, CEO under delegated authority):** A. The pack lists every superseded
+statement in its relations table and leaves the other documents to their owners, and this round
+updates the three registries that go stale. Decision 64.
 

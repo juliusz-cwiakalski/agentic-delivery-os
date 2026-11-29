@@ -297,7 +297,7 @@ matrix names the store of each, and what a refused write costs.
 | Cost: one row per change | Committed, in `measurement-baseline.yaml`, at closeout | `closeout` | A refused write fails closeout; a missing source is recorded as unavailable and does not block | The measurement log's | One row per change | Aggregates only; no figure per session |
 | Live cost: the state-layer telemetry with token figures (ticket, repository, lane, agent role, model) | Host-local, under the mounted delivery state directory (`../containerized-delivery.md`), never committed | The tool, from a join of the harness telemetry by `runId`, captured at the state boundaries | Recorded as refused; it never gates delivery | The state layer's | The state layer's retention | Never committed |
 | Read telemetry | Host-local, under the mounted delivery state directory, never committed | The tool, through the redaction chokepoint of `../telemetry-and-events.md` | Recorded as refused | The state layer's | The state layer's retention | Never committed |
-| Evidence bodies: gate outputs, logs, screenshots | The evidence vault: host-level, under the mounted delivery state directory, keyed by repository, change and content hash; it outlives the worktree | The tool, with `evidence put`; `evidence keep` freezes a reference | The event keeps the reference and a one-line summary | None: the content hash identifies the body | A default time to live after closeout and size caps; their numbers are the owner's (Q65) | Never committed |
+| Evidence bodies: gate outputs, logs, screenshots | The evidence vault: host-level, under the configured state root and beside the telemetry, keyed by stable repository identity, qualified change identity, attempt identity and content hash; it outlives the worktree and survives a rename, a rebase and a deleted worktree | The tool, with `evidence put`; `evidence keep` freezes a reference | The event keeps the reference and a one-line summary | None: the content hash identifies the body | 90 days after closeout by default, 10 MB per body and 200 MB per change; `evidence keep` pins; a missing body is reported, never shown green (decision 68) | Never committed |
 | Learning: memory candidates | Committed, in the change folder | The agents, at event time; one decision per candidate at closeout | Not written through the tool | The memory record schema | The memory rules | As the contract |
 
 **Trust levels** (decision 63). Every record carries its trust level. The capsule's events
@@ -427,11 +427,15 @@ monotonic, references by identifier. The tool allocates every change-local ident
 | `DEC-`, `OQ-`, `NG-`, `API-`, `ALT-`, `EVT-`, `DM-` | A decision, an open question, a non-goal, an interface item, a rejected alternative, an event item, a data-model item. An interface item and an event item are cited by a code-native name (`API-<NAME>`, `EVT-<NAME>`), never by a number; `DM-` keeps two digits | change-local | The contract |
 | `INVAR-` | A repository invariant a criterion asserts | repo-local | The repository's invariants register |
 
-- **Allocation** (decision 44). The author may propose a number, never a prefix. The tool
-  validates it against the register (a registered prefix, the grammar, unique across all
-  revisions of the change, never reused), fills a missing number with the next free one and
-  normalizes the padding. `contract set <ref>` called without a file prints the form with the
-  next free number filled in for every new item. The tool alone allocates `RFIND-`.
+- **Allocation** (decisions 44 and 66). A creation carries no durable identifier: the tool
+  allocates one in the same write and returns it. Where two new items of one form or batch must
+  reference each other before either exists, the author writes one temporary alias, valid only
+  inside that write, and the tool returns the mapping after the whole write validates atomically.
+  An update names an existing identifier and is never renumbered; an unknown or stale identifier
+  fails with the identifiers that exist and the next allowed command; a retried command with the
+  same idempotency key returns the same allocation. The prefix and the catalog row derive the kind.
+  `contract set <ref>` called without a file prints the form, which carries no identifier. The tool
+  alone allocates `RFIND-`.
 - **Widths** (decision 45). A change-local number is two digits: `AC-01`, `PH-01`,
   `RFIND-01`, `DEC-01`. A durable register keeps the width of its catalog row: `ADR-0001`,
   `RTC-017`, `INVAR-001`. The tool writes and normalizes the numbers.
@@ -455,11 +459,11 @@ monotonic, references by identifier. The tool allocates every change-local ident
 Traceability is the join `AC-` to `PROOF-` to the test, cited by its suite's identifier or by
 its `TC-<nn>`. Flags are enumerated names, not identifiers, and event names are code-native
 and never numbered. The six rows, R12 and the width statement are the catalog's revision of
-2026-11-29, mirrored in a machine-readable register with a lint (T0); the owner confirms
+2026-11-29, mirrored in a machine-readable register with a lint (T0); the owner accepted
 them (decision 47).
 
 ## Open points
 
-Its questions are in `09-open-points.md`: Q1 and Q43 to Q49 are answered; Q53 to Q59, Q62
-to Q66, Q71 and Q72 are open, each applied as its default. Testing is in
-`16-testing-in-a-change.md`; the figures are in `18-delivery-study.md`.
+None. Its questions are in `09-open-points.md`: Q1 and Q43 to Q49 were answered in 2026-11-28,
+and Q53 to Q59, Q62 to Q66, Q71 and Q72 were closed on 2026-11-29 by decisions 66 to 76. Testing
+is in `16-testing-in-a-change.md`; the figures are in `18-delivery-study.md`.

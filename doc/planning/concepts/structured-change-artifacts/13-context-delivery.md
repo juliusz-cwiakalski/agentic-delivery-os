@@ -154,9 +154,9 @@ errors.
 **Commands for a single fact.** Precise, validated, no YAML for the agent to write:
 
 ```bash
-jaiship contract add GH-77 --section criteria --id AC-03 --type example \
+jaiship contract add GH-77 --section criteria --type example \
   --statement "When --help is passed, the help text lists --json."
-jaiship contract add GH-77 --section proofs --id PROOF-03 --criterion AC-03 --method command \
+jaiship contract add GH-77 --section proofs --criterion AC-03 --method command \
   --observable "The stdout and stderr of export --help." \
   --predicate "The output contains --json." --argv node bin/export.js --help --expected-on-base red
 jaiship contract add GH-77 --section facts --statement "Nothing in the repository consumes the stdout of the export command." \
@@ -169,10 +169,10 @@ jaiship review finding add GH-77 --round 1 --category coverage --materiality mat
 
 **A form for the author's first write of a contract.** The contract exists from intake, with
 its `flags` and `facts` sections; the author's write spans the other five sections. `contract
-set <ref>` with no file prints the form: the schema as a template, with the next free number
-filled in for every new item (decision 44). The agent fills it in; the tool validates it as
-one write and writes the contract (Q36). The form is filled in `.ai/local/<agent>/`, never in
-the change folder.
+set <ref>` with no file prints the form: the schema as a template with the tool's proposals and
+no identifier (decision 66). The agent fills it in; the tool validates it as one write and
+writes the contract, returning the identifiers it allocated (Q36). The form is filled in
+`.ai/local/<agent>/`, never in the change folder.
 
 ```bash
 jaiship contract set GH-77 > .ai/local/pm/form-GH-77.yaml

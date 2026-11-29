@@ -21,11 +21,11 @@ prefixes, catalogued tracker/story/`RTC-` allocations, and `MET-` with the
 measurement baseline log as allocator — is recorded in ODR-0002 §Decision.
 The Draft history above is retained.
 
-**Revision of 2026-11-29.** Rule R12, the scoped grammar and the rows for `AC-`, `PROOF-`,
-`VFACT-`, `PH-`, `RSK-` and `RFIND-` come from the
-[structured change artifacts](structured-change-artifacts/README.md)
-(`14-review-decisions.md`, decisions 45 to 47). They stand outside what ODR-0002 adopts
-until that record is revised.
+**Revision of 2026-11-29.** Rule R12, the scoped grammar, the rows for `AC-`, `PROOF-`,
+`VFACT-`, `PH-`, `RSK-` and `RFIND-`, and the `C-` and `NFR-` rows registered from live use come
+from the [structured change artifacts](structured-change-artifacts/README.md)
+(`14-review-decisions.md`, decisions 45 to 47 and 66 to 76). They stand outside what ODR-0002
+adopts until that record is revised.
 
 ## Why this exists
 
@@ -112,6 +112,7 @@ extend this list; they do not edit it.
 | `PH-` | Phase of a change's work; a step is scoped to it, `PH-01-S02` (R12) | change-local | the change folder; the contract's `work` section under the structured change artifacts | numeric x2 |
 | `RSK-` | Risk statement with its mitigation | change-local | the change folder; the contract's `flags` section under the structured change artifacts | numeric x2 |
 | `RFIND-` | A reader's finding, with its category and materiality | change-local | the change's event log; only the tool allocates | numeric x2 |
+| `C-` / `NFR-` | A constraint (`C-`), a non-functional requirement (`NFR-`); registered on 2026-11-29 from live use, not opened as new spaces | change-local, and a decision record for `C-` | the change folder or the decision record; a document anchor adds an area segment (`NFR-TOOL-001`, R12) | numeric x2; a live identifier keeps its number and is never renumbered, and a one-letter prefix is live-only |
 | tracker keys (`GH-123`, project keys) | Work items | project-global | the tracker | tracker-assigned (exempt from R5/R11) |
 | `M<n>-S<n>` | Backlog story codes | repo-local | the backlog document | allocated by the backlog; its prefix carries a digit, outside the grammar above, and it is kept as registered |
 | `RTC-` | Regression test scenarios graduated from change-local `TC-` | repo-local | the repository's quality index | numeric x3 |
@@ -120,23 +121,30 @@ extend this list; they do not edit it.
 is allocated the next `RTC-` number in the repo's quality index and the
 change folder records `TC-03 -> RTC-017`. One-way, never renumbered.
 
-**In live use without a row:** `C-` and `NFR-` are in live use in change
-folders and have no row; [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md)
-records the fact, and registering them is the catalog owner's act. A one-letter
-prefix (`F-`, `C-`) is kept for live identifiers only; no new space takes one.
+**Registered from live use (2026-11-29):** `C-` and `NFR-` were in change folders and decision
+records with no row, and [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md)
+records the fact. Both now have rows, with the meanings live use shows: `C-1` to `C-3` are the
+constraints of a change plan, `C-6` a constraint of a decision record, and `NFR-1` to `NFR-5` the
+non-functional requirements of a change. No meaning is inferred beyond the evidence. A one-letter
+prefix (`F-`, `C-`) is kept for live identifiers only; no new space takes one, and no live
+identifier is renumbered. `CEO-D-` is the prefix `CEO-` with the scope segment `D` (R12). T0 of
+epic #440 carries the discovery as an acceptance task: for every prefix in live use, the evidence
+that establishes its meaning, and a grandfather entry where none exists.
 
 ### Change-local identifiers under the structured change artifacts
 
-The tool allocates every change-local identifier; an author may propose a
-number, never a prefix (D44). The tool validates, fills and normalizes it
-(registered prefix, grammar, unique across all revisions of the change, never
-reused). Numbers are two digits in every change-local space; a durable
-register keeps the width of its row (D45). The index of a change's identifiers
-is a projection, `contract ids <ref>`, never a stored file (D48). The registry
-rows are mirrored in a machine-readable register that the tool reads, with a
+The tool allocates every change-local identifier. A creation carries no durable identifier: the
+tool allocates one in the same write and returns it, and a temporary alias local to that one
+write serves references between new items before either exists (D66). An update names an existing
+identifier and is never renumbered; an unknown or stale identifier fails with the identifiers that
+exist and the next allowed command. The tool derives the kind from the prefix and the row. Numbers
+are two digits in every change-local space; a durable register keeps the width of its row (D45).
+The index of a change's identifiers is a projection, `contract ids <ref>`, never a stored file
+(D48). The registry rows are mirrored in a machine-readable register that the tool reads, with a
 lint for R5, R11 and the grammar (D47). The design is section 10 of
 [`structured-change-artifacts/15-classification-and-rounds.md`](structured-change-artifacts/15-classification-and-rounds.md);
-D44 to D48 are decisions 44 to 48 of `14-review-decisions.md`, beside it.
+D44 to D48 are decisions 44 to 48 of `14-review-decisions.md`, beside it; D66 is decision 66,
+which supersedes D44's proposal of a number by the author.
 
 ## Customization model (the nuance that varies per project)
 

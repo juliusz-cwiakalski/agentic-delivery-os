@@ -41,19 +41,20 @@ Six placements matter to a repository that adopts the tickets one by one:
 | The form | `contract set <ref>` with no file prints it; there is no separate form command (decision 56) |
 | `contextFor` | No slice. It returns when the bundle fetch rate shows a need (decision 56) |
 | The `phase` family, which is today's | T3 supersedes it with a decision record and a code change that hand its lifecycle commands to the `workflow` family (decision 60; ODR-0003, C-6) |
-| The evidence vault | T5; archive, export and video are T8 (decision 57) |
+| The evidence vault | T5, beside the telemetry under the configured state root, with the retention of decision 68; archive, export and video are T8 (decisions 57, 67, 68) |
 | The generated plugin and the tool inventory | Regenerated and updated by T2 and by T4, in the commit that changes an agent definition |
 
 ## The pilot
 
-Two stages (decision 17; Q27 and Q28), behind a gate after T4 (decision 58; Q66).
+Two stages (decision 17; Q27 and Q28), behind a gate after T4 (decision 69; Q66).
 
 1. **Three real changes of each shape, after T4.** Three light, three flagged and three
    phased changes, none of them a foundation ticket, delivered through T1 to T4. Before the
    surface map is frozen, past diffs are replayed against draft maps and the flagged share is
    reported. The gate measures them against the medians of the delivery study on tokens per
-   change, turns per change and the bundle fetch rate, and applies the stop rule the owner
-   states.
+   change, turns per change and the bundle fetch rate, and applies the settled stop rule: a
+   bounded simplification when a light change needs more turns than today's lite path, or when
+   tokens per change do not fall by a third.
 2. **The next ten to twenty changes of different shapes.** After each one: a retrospective,
    then a tuning pass. Tuning does not end with the pilot. Retrospectives across the
    repositories delivered with Jaiship continue it.

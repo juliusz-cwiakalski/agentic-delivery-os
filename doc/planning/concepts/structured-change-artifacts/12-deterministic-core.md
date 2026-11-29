@@ -318,8 +318,8 @@ stays measurable.
 | Command | Subject | Body |
 |---|---|---|
 | `contract set <ref> --from-file <form>` | `docs(<ref>): write the contract` | the sections written, by identifier |
-| `contract add <ref> --section criteria --id AC-03` | `docs(<ref>): add AC-03 <first 60 characters>` | the statement and its obligations |
-| `contract add <ref> --section decisions --id DEC-03` | `docs(<ref>): record DEC-03` | the question and the choice |
+| `contract add <ref> --section criteria` | `docs(<ref>): add AC-03 <first 60 characters>` | the statement and its obligations |
+| `contract add <ref> --section decisions` | `docs(<ref>): record DEC-03` | the question and the choice |
 | `contract revise <ref> --reason <text>` | `docs(<ref>): revise the contract: <reason>` | the sections that changed |
 | `state apply <ref> --from-file ops.yaml` | `docs(<ref>): apply <n> operations` | per operation: what it added or changed, by identifier |
 | `step done <ref> PH-02-S01 --handover <file>` | `chore(<ref>): PH-02 handover` | what changed and what the next phase must adjust to |

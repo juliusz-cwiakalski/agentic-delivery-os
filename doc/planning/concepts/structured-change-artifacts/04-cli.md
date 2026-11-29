@@ -16,8 +16,8 @@ command.
 
 | Command | Run by | Writes | What it does |
 |---|---|---|---|
-| `contract set <ref> [--from-file <file>] [--section <id>]` | author | the contract, or nothing | with a file, the author's first write (the sections the author owns, in one pass) or a whole section; without one, prints the form: the schema as a template, with the tool's proposals and the next free number for every new item |
-| `contract add <ref> --section <id> --from-file <item or list>`, or flags | author | the contract | appends one item, or a list, to a list of the section; at intake, `--section facts` writes the facts section |
+| `contract set <ref> [--from-file <file>] [--section <id>]` | author | the contract, or nothing | with a file, the author's first write (the sections the author owns, in one pass) or a whole section; without one, prints the form: the schema as a template with the tool's proposals, carrying no identifier |
+| `contract add <ref> --section <id> --from-file <item or list>`, or flags | author | the contract | appends one item, or a list, to a list of the section; at intake, `--section facts` writes the facts section. A creation carries no `--id`: the tool allocates one in the same write and returns it, and a reference between two new items of one batch uses a temporary alias (decision 66). `--id` names an item that already exists and is an update |
 | `contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form>` | author | the contract | a new revision with a recorded reason; identifiers are kept; an item that stops applying is marked superseded |
 | `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7: the contract exists from intake | the flags from the paths against the surface map read from the merge base, the kind, the shape and the tripwire. `--remove` is the PM's for four flags only; the other four are removed by the owner's answer to a gate |
 | `contract show <ref> [--since-revision <n>]` | any | nothing | renders the contract, and what changed since a revision, for a person and for pull-request mode; the tool-written files are `-diff` and `linguist-generated` in `.gitattributes` (decision 52) |
@@ -81,12 +81,13 @@ when its guard passes, never typed.
   schema, prefilled, carrying the revision it is based on. It is filled in
   `.ai/local/<agent>/`, never in the change folder.
 - The tool allocates every change-local identifier (`15-classification-and-rounds.md`,
-  section 10). The author may propose a number, never a prefix; the tool validates it
-  (registered prefix, grammar, unique across all revisions of the change, never reused), fills
-  a missing number with the next free one and normalizes the padding. The tool alone allocates
-  `RFIND-`. A change-local number has two digits (`AC-01`, `PH-01`, `RFIND-01`). A step is
-  scoped to its phase, `PH-01-S02`, cited in full; the parent and the group are fields, and
-  code never parses it.
+  section 10). A creation carries no durable identifier and returns one mapping after the whole
+  write validates atomically; an update names an existing identifier and is never renumbered; an
+  unknown or stale identifier fails with the identifiers that exist and the next allowed command;
+  a retried command with the same idempotency key returns the same allocation (decision 66). The
+  prefix and the catalog row derive the kind. The tool alone allocates `RFIND-`. A change-local
+  number has two digits (`AC-01`, `PH-01`, `RFIND-01`). A step is scoped to its phase,
+  `PH-01-S02`, cited in full; the parent and the group are fields, and code never parses it.
 - `contract ids` is a projection, not a file: the home of a space is the allocator the
   catalog names, a section of the contract, the event log for `RFIND-`, the register for `INVAR-`.
 - The proofs section is the author's. From another role the write is refused with
@@ -146,10 +147,14 @@ when its guard passes, never typed.
   per gate the rounds and the findings by category and materiality. Live cost is a join of the
   harness telemetry by `runId` to the phase and the gate; one row per change reaches
   `measurement-baseline.yaml` at closeout (`03-schemas.md`). It answers after the merge.
-- The evidence vault (decision 57): host-level, under Jaiship's state directory, keyed by
-  repository, change and content hash; it outlives the worktree. `evidence put` is the tool's
-  only. A time to live after closeout and size caps apply; their numbers are the owner's
-  (Q65).
+- The evidence vault (decisions 57, 67 and 68): host-level, under the configured state root and
+  beside the telemetry, identified by a stable repository identity, a qualified change identity,
+  an attempt identity and the content hash; it outlives the worktree, and the branch is metadata
+  rather than identity. Every record names its producer, the commit and tree, and an environment
+  fingerprint, and says whether it is claimed, tool-observed or independently verified. `evidence
+  put` is the tool's only. A body is kept 90 days after closeout by default, at most 10 MB per
+  body and 200 MB per change, and `evidence keep` pins a reference past its time to live; a body
+  that is refused or absent is reported, and an obligation without a body is never shown green.
 
 ## The write transaction
 
@@ -296,8 +301,9 @@ May not: edit or write a stored file; run `git add` or `git commit` for one; rea
 artifact when a bundle exists; run a command outside the policy through the tool; write the
 proofs section unless they are the author. A reviewer outside a lane never edits the contract:
 it reads with `context bundle --for reviewer --ref <ref>` and runs `obligation run`,
-`obligation mutate` and `review finding add` (decision 52). How a plain pull-request comment
-becomes a finding is open (Q61).
+`obligation mutate` and `review finding add` (decision 52). A plain pull-request comment becomes
+a finding when the PM records it with `review finding add`, so the definition of done sees it
+(decision 76, Q61).
 
 The envelope never contains the change folder or an artifact path. `context get --raw` is for
 debugging. Reads are behavior, not a security boundary. The write deny comes after the pilot
@@ -310,16 +316,19 @@ One neutral change: `GH-77`, a `--json` output for an export command. Every writ
 `--expect-revision` and `--idempotency-key`; the examples show them on the first only.
 
 ```bash
-# A criterion and its obligation. The author proposes AC-01 and PROOF-01; the tool validates them.
-jaiship contract add GH-77 --section criteria --role pm --type example --id AC-01 \
+# A criterion and its obligation, in two writes. The tool allocates each identifier and returns
+# it; the second write cites the first's.
+jaiship contract add GH-77 --section criteria --role pm --type example \
   --statement "Given a finished export, when --json is passed, stdout is one JSON document that parses." \
   --expect-revision 3 --idempotency-key ef0c971b-be32-4cf8-8900-3801bca0168c
-jaiship contract add GH-77 --section proofs --role pm --id PROOF-01 --criterion AC-01 \
+# answer: AC-01
+jaiship contract add GH-77 --section proofs --role pm --criterion AC-01 \
   --establishes "The JSON branch produces a document a script can parse." \
   --observable "The stdout of export --json, captured as one string." \
   --predicate "The string parses as one JSON object whose jobs array is not empty." \
   --method test --test TC-EXPORT-001 --not-proven "Not a failed export." \
   --expected-on-base red --required-for-merge
+# answer: PROOF-01
 ```
 
 ```bash

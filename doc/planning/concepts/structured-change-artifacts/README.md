@@ -5,10 +5,13 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Concept pack: structured change artifacts and just-in-time context
 
-Status: **Draft**, revised after the critique of 2026-11-28 and after the owner's review of
-2026-11-29; twenty-nine points are the owner's to confirm or veto ("What is settled, what is
-open"). The authority is `14-review-decisions.md`. This is a design pack, not a specification
-and not a commitment to build everything at once.
+Status: **Settled for delivery**, revised after the critique of 2026-11-28 and the owner's
+reviews of 2026-11-29. The owner approved the concept, delegated the remaining choices to the
+CEO, and asked for delivery to be planned now, with reversible refinements tuned after observed
+use. Nothing in the pack awaits an owner answer. The authority is `14-review-decisions.md`,
+whose part 6 (decisions 66 to 76) closes the questions Q50 to Q73 and the five confirmations of
+2026-11-28. This is a design pack, not a specification; the tickets in section 17 are the
+delivery baseline.
 
 ## Why this pack exists
 
@@ -60,15 +63,17 @@ The pack does fourteen things:
 Read in this order. The state of the review is in this file and in `14-review-decisions.md`;
 `HANDOVER-2026-11-28.md` is superseded. The critique of 2026-11-28 and the CEO's disposition
 of it are `REVIEW-2026-11-28-critique-grid.md` and `REVIEW-2026-11-28-ceo-disposition.md`;
-decisions 34 to 42 come from them, decision 43 from the worked examples, and decisions 44 to 65 from
-the owner's review of 2026-11-29 and from the skim of the other concept documents.
+decisions 34 to 42 come from them, decision 43 from the worked examples, decisions 44 to 65 from
+the owner's review of 2026-11-29 and from the skim of the other concept documents, and decisions
+66 to 76 from the same review's closure of the remaining questions.
 
 1. `01-analysis.md` for the verdict and the challenges. If you disagree with the challenges,
    the rest of the pack changes.
 2. `19-vocabulary.md` for the names: each new name with a plain definition, and the
    name or the practice it replaces. Come back to it when a term is new.
-3. `14-review-decisions.md` for the owner's decisions, 2.1 to 2.8 and 1 to 10, and for decisions
-   11 to 65. Where any other file and this file disagree, the decisions file wins.
+3. `14-review-decisions.md` for the owner's decisions, 2.1 to 2.8 and 1 to 10, for decisions
+   11 to 65, and for part 6 (66 to 76), which closes the questions on 2026-11-29. Where any other
+   file and this file disagree, the decisions file wins.
 4. `02-artifact-model.md` for the model: the stored artifacts, their identifiers, and the
    rules that decide their content.
 5. `03-schemas.md` and the examples in `schemas/` (plus the deferred milestone example) for
@@ -77,10 +82,9 @@ the owner's review of 2026-11-29 and from the skim of the other concept document
    command policy), the bundles, and the filtering rules.
 7. `06-workflows.md` and `07-parallelism.md` for the mental experiments.
 8. `08-migration.md` for how to get there in slices.
-9. `09-open-points.md` for the questions and the owner's answers; five carry a note that
-   corrects them after the critique.
-   Q50 to Q52 were opened by the lifecycle guide and Q53 to Q73 by review 1; each carries the default
-   the pack applies.
+9. `09-open-points.md` for the questions and their answers. Every question is answered: Q50 to
+   Q52 were opened by the lifecycle guide, Q53 to Q73 by the reviews, and each answer names its
+   authority (owner, owner direction, or the CEO under delegated authority).
 10. `10-evidence.md` for the measurements behind the claims and their caveats.
 11. `12-deterministic-core.md` for what the tool should own: change resolution, the state
     machine, and deterministic commit messages.
@@ -101,10 +105,10 @@ the owner's review of 2026-11-29 and from the skim of the other concept document
     folder's `README.md` first.
 20. `11-glossary.md` for the terms, last.
 
-The five points that await your confirmation are under "What is settled, what is open".
-Answer them in `09-open-points.md`, under the question each one belongs to, or as a comment
-on the pull request. The pack is on the branch `docs/concepts/structured-change-artifacts`;
-the draft PR is opened on request.
+Nothing awaits confirmation. "What is settled" below is the whole list as of 2026-11-29; an
+objection is recorded as one superseding decision, and a refinement is expected after the pilot
+observes real changes. The pack is on the branch `docs/concepts/structured-change-artifacts`;
+the draft PR is #433.
 
 ## The proposal in one page
 
@@ -136,9 +140,11 @@ not an escape hatch.
   they do not, is deferred: it returns when the bundle fetch rate shows a need (decision 56).
   The milestone contract is deferred.
 
-## What is settled, what is open
+## What is settled
 
-Settled in this pack, subject to your veto:
+Settled in this pack on 2026-11-29, after the owner's review: nothing here awaits his veto,
+because the remaining choices were delegated and every question is answered with the authority
+recorded. A reversal is one superseding decision.
 
 - The artifact set and the single-writer rule.
 - The read-by-bundle rule and the role/phase matrix.
@@ -154,16 +160,18 @@ Settled in this pack, subject to your veto:
   the contract author, and its readers; rounds earned by a material finding; low risk by
   default with flags on the surface; state separate from history; and cost read from the
   telemetry Jaiship already captures.
+- The closure of 2026-11-29, decisions 66 to 76: creation without a durable identifier and an
+  update by identifier; the evidence vault beside telemetry, identified by provenance, with
+  accepted retention numbers and three trust levels; the accepted pilot gate; acceptance as an
+  authority that is never a pass; the versioned event fold with classification as its own event;
+  the lifecycle returns and the scheduler fields; the legacy `C-` and `NFR-` rows; the naming map
+  without aliases; the five confirmations; and the remaining defaults.
 
-Open:
-
-Every numbered question in `09-open-points.md` and `13-context-delivery.md` has an answer
-or a confirmed default. Five points are the owner's to confirm or veto: the coder as first
-reader in the light shape (decision 35), one base leg per change (decision 37), where the
-committed token figures live (decision 36), the names `VFACT-` and `RFIND-` (decision 41), and
-the compact form of the stored contract (decision 43). The questions Q50 to Q73 in
-`09-open-points.md` each carry the default the pack applies until he answers. Sections 02 to
-13 and the schemas are rewritten to this model in this revision.
+Every numbered question in `09-open-points.md` and `13-context-delivery.md` has an answer, and
+none of the answers is waiting on the owner. Sections 02 to 13 and the schemas are rewritten to
+this model in this revision. The delivery baseline is `17-roadmap.md`: nine tickets, their
+order and dependencies, the pilot and its gate, and the handoff the delivery conversation
+starts from.
 
 ## File index
 
@@ -183,12 +191,12 @@ the compact form of the stored contract (decision 43). The questions Q50 to Q73 
 | `06-workflows.md` | Experiments A to H with exact commands and failure paths |
 | `07-parallelism.md` | Affected paths, conflict classes, scheduler decision, the audit after landing |
 | `08-migration.md` | The roadmap's tickets, the pilot, metrics, compatibility, recorded departures, rollback |
-| `09-open-points.md` | Numbered questions with the owner's answers, and the corrections after the critique |
+| `09-open-points.md` | Numbered questions, each answered with its authority named, and the corrections after the critique |
 | `10-evidence.md` | Measurements from GH-416 and GH-413, method, caveats, success metrics |
 | `11-glossary.md` | Terms used consistently across the pack |
 | `12-deterministic-core.md` | The deterministic inventory, change auto-discovery, the state machine per shape, commit messages without a model call |
 | `13-context-delivery.md` | The projection envelope with origins, forms, the deferred delta protocol and push model, the research plan, Q31 to Q40 |
-| `14-review-decisions.md` | The owner's decisions, 2.1 to 2.8 and 1 to 10, and decisions 11 to 65; the design changes they imply; the points that await the owner's confirmation |
+| `14-review-decisions.md` | The owner's decisions, 2.1 to 2.8 and 1 to 10, decisions 11 to 65, and the closure of 2026-11-29 in 66 to 76; the design changes they imply |
 | `15-classification-and-rounds.md` | The shape of a change: the risk flags, the shapes with their states, gates, agents and writers, the rounds, the stores and the write rules, the identifiers |
 | `16-testing-in-a-change.md` | Testing inside a change: obligations, two legs, red kinds, the watchlist, mutation by the tool |
 | `17-roadmap.md` | Nine tickets that each deliver value alone, in dependency order, with a check matrix for every prefix |

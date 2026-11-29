@@ -403,17 +403,17 @@ own reconciliation item. The registry rows change no digest behaviour. See
 
 Planned, not shipped: none of the commands below exists, and no row above
 changes. The [structured change artifacts](../concepts/structured-change-artifacts/04-cli.md)
-design pack names them (decisions 59 and 60 of its `14-review-decisions.md`,
-open in Q69 and Q70 of its `09-open-points.md`). The names are provisional in
-this planning document, as the M1 additions are, and the ticket that ships a
-family records its name through the lock's superseding-note path.
+design pack names them (decisions 59, 60 and 74 of its `14-review-decisions.md`; Q69 and Q70
+answered on 2026-11-29 in its `09-open-points.md`). The names are provisional in this planning
+document, as the M1 additions are, and the ticket that ships a family records its name through
+the lock's superseding-note path.
 
 | Family | Planned commands | Surface |
 |---|---|---|
 | `contract` | `set <ref> [--from-file <file>]`, `add`, `revise`, `classify`, `show <ref> [--since-revision <n>]`, `ids <ref>`, `conflicts <ref> <ref>` | new |
 | `state` | gains `repair <ref> --file`, `migrate <ref>`, `apply <ref> --from-file ops.yaml` | existing (`ados state`, M1-S2) |
 | `spend` | gains `change <ref>` | existing (`ados spend`, M1-S19) |
-| `workflow` | `status <ref>`, `next`, `reopen <ref> <state> --reason RFIND-<nn>` | new; takes the lifecycle commands from `phase` (C-6 below) |
+| `workflow` | `status <ref>`, `next`, `reopen <ref> <state> --reason <ref>` (a `RFIND-` or a `VFACT-` reference) | new; takes the lifecycle commands from `phase` (C-6 below) |
 | `step` | `done`, `reopen`, `handover <ref> --phase <PH->` | new |
 | `brief` | gains `change <ref>` | existing (`ados brief`, M1-S6) |
 | `blockers` | gains `add`, `clear` | existing (`ados blockers`, M1-S16) |

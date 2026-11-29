@@ -169,7 +169,7 @@ The event log is the capsule's `events.jsonl`, in the envelope `delivery.capsule
 carries a `runId`, which joins it to the command run that wrote it, and an `eventKey`,
 `<changeRef>/<kind>/<n>`, where `n` is the event's sequence in the log. Nothing is added inside a
 version: a new kind is a version bump of the envelope. The fold reads the ten kinds below
-(Q51, default A); the cost record has its own store. Gating and privacy:
+(Q51, answered: decision 71); the cost record has its own store. Gating and privacy:
 `15-classification-and-rounds.md`, part 7.
 
 | Kind | Store | Appended through | Payload |
@@ -188,7 +188,13 @@ version: a new kind is a version bump of the envelope. The fold reads the ten ki
 A classification raises no revision. `contract classify` writes the `flags` section, a projection of the
 `change.classified` events as the identifier index is a projection of the identifiers (decision 48); the
 revision counts the writes of the other sections. `contract show --since-revision <n>` lists the sections
-written since that revision and the classifications recorded after it (Q51, default A).
+written since that revision and the classifications recorded after it (Q51, answered: decision 71).
+
+A content revision alone cannot see a concurrent flag change, because a classification raises none.
+Every write that affects state, classification included, therefore carries the state generation beside
+the content revision, under the per-change lock and the idempotency key (`04-cli.md`, the write
+transaction). A verdict names the state generation and the content hash it read; evidence older than
+either is `STALE`, never read as fresh.
 
 - `environment` is a fingerprint of the image and the toolchain: a run recorded for another
   environment is `STALE`. The role that raised a ceiling is `allowedBy`; `raisedBy` is the

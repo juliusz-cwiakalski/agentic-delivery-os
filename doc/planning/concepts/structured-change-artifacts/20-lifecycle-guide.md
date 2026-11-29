@@ -180,12 +180,12 @@ sequenceDiagram
     Note over tracker,PM: intake: the PM reads the ticket and its hints, traces the code, records the diagnosis
     PM->>tool: contract classify GH-77
     Note right of tool: the proposal: flags, kind, shape, tripwire
-    PM->>tool: contract add GH-77 --section facts --id VFACT-01
+    PM->>tool: contract add GH-77 --section facts --statement the export command prints progress through the shared logger
     PM->>tool: contract add GH-77 --section facts --statement nothing in the repository consumes the stdout of the export command
-    Note right of tool: VFACT-02, the next free number: the fact is recorded before the removal that cites it
+    Note right of tool: VFACT-01 is returned for the first fact and VFACT-02 for the second: the fact is recorded before the removal that cites it
     PM->>tool: contract classify GH-77 --remove contract --reason VFACT-02, no service consumes stdout
     PM->>tool: contract set GH-77
-    Note right of tool: no file, so the form: the schema as a template, with the next free number filled in
+    Note right of tool: no file, so the form: the schema as a template with the tool's proposals and no identifier
     PM->>tool: contract set GH-77 --from-file .ai/local/pm/form-GH-77.yaml
     Note right of tool: the card, chg-GH-77-contract.yaml: one commit with the tool trailer
     PM->>tool: lint change GH-77
@@ -274,8 +274,8 @@ sequenceDiagram
     Note over tracker,PM: intake: the PM reads the ticket, diagnoses, records the verified facts
     PM->>tool: contract classify GH-416
     Note right of tool: the proposal: data, contract, first-of-a-kind, protected-path, security
-    PM->>tool: contract add GH-416 --section facts --id VFACT-05
-    Note right of tool: the verified fact behind the removal of security, recorded before the gate is published
+    PM->>tool: contract add GH-416 --section facts
+    Note right of tool: VFACT-05 allocated and returned: the verified fact behind the removal of security, recorded before the gate is published
     PM->>tool: contract classify GH-416 --confirm data,contract,first-of-a-kind,protected-path
     PM->>tool: blockers publish GH-416
     Note right of PM: an owner gate with no default, carrying a takeover packet: security, which only the owner removes
@@ -369,7 +369,7 @@ flowchart LR
     subgraph HL["Host-local, never committed"]
         TM["telemetry with token figures<br/>live cost, joined by runId"]
         RT["read telemetry"]
-        VT["the evidence vault<br/>host-level, under Jaiship's state directory, outliving the worktree<br/>keyed by repository, change and content hash"]
+        VT["the evidence vault<br/>beside the telemetry, outliving the worktree<br/>identified by repository, change, attempt and content hash"]
     end
     subgraph PJ["Projections: stored nowhere"]
         ST["the state<br/>a fold over the event log"]
@@ -422,7 +422,7 @@ flowchart LR
 | The event log | The tool alone | No role during delivery; the tool folds it; the retrospective and an audit | From `intake` to closeout | Committed, append-only; trusted for the state and a replay, not as independent evidence |
 | Memory candidates | The agents, at event time | The retrospective; promoted at closeout | During the change | Committed, in the change folder |
 | The cost record | `closeout`, today's command | `spend change`; the retrospective | At closeout | One row per change in `measurement-baseline.yaml`, the repository's measurement log, committed |
-| Evidence bodies | The tool, with `evidence put`; `evidence keep` freezes a reference | The reviewer and an audit, through the reference (`evidence show`, `evidence get`, `evidence list`) | At each run | The evidence vault, host-level under Jaiship's state directory, never committed; trusted through its content hash |
+| Evidence bodies | The tool, with `evidence put`; `evidence keep` freezes a reference | The reviewer and an audit, through the reference (`evidence show`, `evidence get`, `evidence list`) | At each run | The evidence vault, host-level beside the telemetry under the configured state root, never committed; trusted through its content hash, and every record says whether it is claimed, tool-observed or independently verified |
 | Live cost (telemetry) | The host's telemetry; the tool joins it by `runId` to the phase and the gate | `spend change` | At every state boundary | Host-local, never committed |
 | Read telemetry | The tool | The retrospective (the bundle fetch rate) | At every bundle and every fetch | Host-local, never committed |
 | The bundle | The tool | One role | On `context bundle` | A projection, stored nowhere |
@@ -476,7 +476,7 @@ flowchart LR
 | `12-deterministic-core.md` names three returns of the machine: `contract` on a failed preflight, `contract` on a material finding of category contract, design or fact, and `delivery` on a failed gate or a code finding | `06-workflows.md` (B and C) and `15-classification-and-rounds.md` s. 5 return to `contract` also on a finding of the pre-code reader or of the coder as first reader that is not material | Both, drawn as dashed edges: the three returns of the machine, and the return of a card on any finding of its first reader |
 | `15-classification-and-rounds.md` s. 5 and `08-migration.md`: until T4 lands, the readiness gate keeps running on every shape | The state tables describe the design after T4 | The design after T4; the interim gate is not drawn |
 
-Two points are open questions with a default, not disagreements, and this guide draws the default
-of each: Q50 in `09-open-points.md` (a fix after a failed gate goes through `review` on the
-delta, and a gap at `dod` reopens the state that owns it) and Q51 (the ten event kinds the fold
-reads).
+Two points were open questions with a default when this guide was drawn, and this guide draws
+the default of each; both are settled on 2026-11-29 (decision 72): Q50 in `09-open-points.md` (a
+fix after a failed gate goes through `review` on the delta, and a gap at `dod` reopens the state
+that owns it) and Q51 (the ten event kinds the fold reads).

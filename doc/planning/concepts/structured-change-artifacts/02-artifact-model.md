@@ -80,11 +80,15 @@ and the home of a space is the allocator the catalog names for it. The register
 Rules:
 
 - References use identifiers, never names. A reference that resolves to nothing fails lint.
-- **Allocation.** The author may propose a number, never a prefix. The tool validates it (a
-  registered prefix, the grammar, unique across all revisions of the change, never reused),
-  fills a missing number with the next free one and normalizes the padding. `contract set <ref>`
-  without a file prints the form with the next free number filled in for every new item. The
-  tool alone allocates `RFIND-`.
+- **Allocation.** A creation carries no durable identifier: the tool allocates one in the same
+  write and returns it (decision 66). Where two new items of one form or batch must reference each
+  other before either exists, the author writes one temporary alias, valid only inside that write,
+  and the tool returns the mapping after the whole write validates atomically. An update names an
+  existing identifier, and the tool never renumbers it; an unknown or stale identifier fails with
+  the identifiers that exist and the next allowed command. A retried command with the same
+  idempotency key returns the same allocation. The prefix and the catalog row derive the kind.
+  `contract set <ref>` without a file prints the form, which carries no identifier. The tool alone
+  allocates `RFIND-`.
 - **Widths.** A change-local number is two digits (`AC-01`, `PH-01`, `DEC-01`). A durable
   register keeps the width of its row (`ADR-0001`, `INVAR-001`).
 - **Scope.** The segments after the prefix narrow the scope from outer to inner (rule R12). A
