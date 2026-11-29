@@ -1,0 +1,507 @@
+# ---------------------------------------------------------------------------
+# GH-419: M4-S48: The provider watches cannot read the live quota and balance
+# APIs (M4)
+#
+# Plan revision v1.0 (2026-11-29), derived from change spec v1.1 (28 acceptance
+# criteria, DEC-1..DEC-8, DM-1..DM-7, NFR-1..NFR-12, RSK-1..RSK-10, Appendices
+# A..D) and test plan v1.1 (45 cases, the 31-file fixture inventory, the gate
+# battery, and the section 7 automation mapping). Six delivery phases, ids 1
+# to 6. All phases are `kind: delivery`; the tier is `full`.
+#
+# Declaration discipline (the commit primitive stages the declared scope, so a
+# path a phase changes and no phase declares is unstaged drift):
+#   - every file this change creates or modifies is declared by exactly one
+#     phase, except five files whose arms land in more than one phase and that
+#     are listed in each such phase with the arm it adds:
+#     `packages/core/src/provider/quota.ts` (2: currency pass-through, 3: the
+#     malformed-reset classification, 4: the view projection),
+#     `tests/behaviour/provider-watch-mappings.test.ts` and
+#     `tests/behaviour/provider-watch-status.test.ts` (each mapping's arms
+#     follow its mapping), `tests/behaviour/provider-watch-unknown-shape.test.ts`
+#     (DeepSeek arms, then coding-plan arms), and
+#     `tests/behaviour/provider-watch-currency-config.test.ts` (the grammar and
+#     absence arms in phase 1, the threading arm in phase 2);
+#   - the change-folder artifacts (spec, test plan, pm-notes) are NOT declared:
+#     the phase-completion commit adds the change folder itself;
+#   - no OpenAI mapping, fixture, or assertion is declared; no state, transport,
+#     timer, or park policy module is declared; no document outside the three
+#     named feature pages is declared.
+#
+# The one new source module is `packages/adapters/src/provider-quota/evidence.ts`
+# (the two documented-field allowlists of Appendix A and one pure bounding
+# helper, NFR-5), so `tests/structure/inventory.json` and the executable
+# allowances of `tests/structure/content-inventory.test.ts` move in the same
+# phase (TC-WSTRUCT-003).
+#
+# Gate convention: narrow `bun test` runs and `pnpm typecheck` while working;
+# `TMPDIR=$PWD/tmp/tmpdir pnpm check` runs once at lifecycle phase 9, never
+# inside a plan phase; `./scripts/lint-commit-range.sh --base origin/main-tools`
+# is PM-run at lifecycle phase 9 and is not part of `pnpm check`. The last
+# delivery phase must leave the tree gate-ready. Fixtures stay neutral: no real
+# balances, percentages, account identifiers, or credentials.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-419
+tier:
+  name: full
+  phases: [1, 2, 3, 4, 5, 6]
+  escalationTriggers:
+    - "A response that does not satisfy a documented envelope or lacks a required read field resolves to `clear`, or `is_available: false` is reported as `provider-outage` or as the malformed class (F-5, F-6, AC-F5-1, AC-F6-1): stop; the silent or mis-classified verdict is the defect this change closes."
+    - "A parked result carries `expiresAtMs <= nowMs`, a reset exactly equal to `nowMs` is treated as future, a past reset parks, or `waitSeconds` is not `ceil((expiresAtMs - nowMs) / 1000)` (F-3, NFR-8, Appendix B): stop and report."
+    - "A declared `currency` falls back to the sum or a first/last match, a duplicate declared currency resolves instead of failing `provider.quota.malformed`, or the sum fallback disappears when no currency is declared (F-4, AC-F1-2..AC-F1-5, DEC-1): stop and report."
+    - "`observedFields` carries a value, an arbitrary vendor key, a duplicate path name, or more than 16 entries, 64 characters per entry, or 256 bytes total; or the bound is enforced by inlining a second helper instead of the one pure helper (F-5, DM-3, NFR-5, RSK-7): stop and report."
+    - "A new watch mapping kind, watch condition, announcement code, provider error identity, state record kind, transport, timer, cache, state write, or CLI flag appears; the `provider quota` output shape or CLI surface moves; or the watch reader accepts a store (DM-7, NG-2, NG-4, NG-6, DEC-8, NFR-6, NFR-7): stop and report."
+    - "The automated suite opens a socket, reads a live credential, sleeps, or reads an ambient clock; a fixture carries an account figure or a credential-shaped value outside a declared canary (NFR-1, NFR-2, NFR-3, AC-F9-3): stop and report."
+    - "A golden or inventory pin moves for anything but the declared additive `limits` member, the per-limit human lines, the two regenerated watch-status golden files, and the new source module; a delivered assertion outside the four named re-pin files changes (RSK-1, RSK-10, TC-WVIEW-004, TC-WSTRUCT-003): stop; regenerating a pin to go green is never the remedy."
+    - "One of the two invalidated core cells (`reset-malformed.json`, the mixed-reset cell of `tests/behaviour/provider-quota-evaluation.test.ts`) is deleted or loosened instead of re-pinned to `provider.quota.malformed` with neither path parking nor reporting `reset_missing` (RSK-10, TC-WPARITY-003): stop and report."
+    - "`TMPDIR=$PWD/tmp/tmpdir pnpm check` is started inside a plan phase, started before the changeset exists, or a gate is reported green while a check was skipped or made vacuous (test plan 1.3 item 6, 7.1): stop; the battery runs once, at lifecycle phase 9."
+    - "A file this change edits is declared by no phase, or a declared path is a sibling name of the file the phase actually writes, so a local commit is green and a fresh checkout red: stop and declare it before committing, never after."
+    - "The manual live check (AC-F9-2) is recorded as executed without both credentials resolving, or a simulated `clear` or an account figure reaches the pull-request record (AC-F9-2, NFR-12, RSK-3): stop and record the honest non-execution instead."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "The additive contract surface, the watch-target `currency` key, and the changeset"
+    kind: delivery
+    summary: "land the contracts, the currency key, and the changeset first"
+    # AC: owns AC-F4-1 (a value outside the 3-letter uppercase grammar is
+    # refused with a classified error naming `watch.<name>.currency`, no
+    # partial target) and the configuration half of AC-F4-2 (a target without
+    # `currency` validates and loads unchanged). Carries the contract basis of
+    # AC-F1-2, AC-F1-3, AC-F1-4, AC-F1-5 (DM-1, DM-2), AC-F5-1, AC-F5-2,
+    # AC-F5-3, AC-F5-4 (DM-3, DM-5),
+    # AC-F6-1/AC-F6-2, AC-F7-1/AC-F7-2 (DM-4), and AC-F8-3 (the malformed-reset
+    # classification the shared envelope contract states).
+    # TC ownership: TC-WCURR-001 and TC-WCURR-002 (their configuration arms; the
+    # threading arm of TC-WCURR-003 lands with the port in phase 2) and
+    # TC-WGATE-001 (the changeset half; its `pnpm check` result is read at
+    # lifecycle phase 9). NFR-7 and NFR-11 have no case id of their own;
+    # their proof is TC-WCURR-001/002 plus TC-WSTRUCT-001 in phase 5.
+    # Scope: spec 8.3 DM-1..DM-6, 8.5 configuration compatibility, 9 NFR-7,
+    # 9 NFR-11, 15 DEC-1, 15 DEC-8, 18; test plan 3.2, 5.2 TC-WCURR-001/002,
+    # 6.1, 7.
+    #
+    # The changeset lands FIRST, before any gate run and before the first
+    # package edit: exactly one new lockstep changeset naming the five
+    # fixed-group packages at `minor` (`@delivery-os/core`,
+    # `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp`,
+    # `@delivery-os/opencode`). No `package.json` version and no lockfile is
+    # hand-edited, and no pre-existing changeset is touched (TC-WGATE-001,
+    # spec 18).
+    #
+    # The contract growth is additive and optional only, declared in
+    # `packages/core/src/contracts/provider-profile.ts` (DM-1..DM-5):
+    #   - `ProviderWatchTarget.currency?: string`: a 3-letter uppercase
+    #     ISO-4217-style code; absent means the sum basis; no default and no
+    #     new configuration branch;
+    #   - `ProviderWatchMappingPort.normalize` input gains the optional
+    #     `currency`, so existing callers compile and behave unchanged;
+    #   - `ProviderWatchNormalization.failed.observedFields?: readonly string[]`:
+    #     documented field-path names only, sorted, bounded; present (possibly
+    #     empty) when a parsed object fails the documented shape, absent for a
+    #     non-JSON or non-object body;
+    #   - `ProviderWatchConditionView.limits?: readonly QuotaLimit[]` and
+    #     `ProviderWatchConditionView.observedFields?: readonly string[]`.
+    # Every optional member is built with a conditional spread so an absent key
+    # stays absent (`exactOptionalPropertyTypes`). `QuotaLimit` and
+    # `QuotaSnapshot` do not move (DM-7).
+    #
+    # The configuration key (DM-6):
+    #   - `packages/core/src/config/catalog.ts`: `PROVIDER_WATCH_TARGET` gains
+    #     `currency: { type: "string" }` beside `maxAgeSeconds`; no default, no
+    #     enum in the catalog, because the grammar is the validator's;
+    #   - `packages/core/src/provider/validate.ts`: the `parseWatchTarget`
+    #     exact-key allowlist gains `currency`, and the grammar is refused with
+    #     a classified configuration error naming
+    #     `watch.<name>.currency` and producing no partial target (NFR-11);
+    #     unknown keys stay refused.
+    # `packages/core/src/contracts/index.ts` is declared conditionally: it moves
+    # only if the barrel must re-export a new member name, and its export set is
+    # otherwise unchanged.
+    #
+    # Verify: `pnpm typecheck`; `bun test tests/behaviour/provider-watch-currency-config.test.ts`
+    # (the grammar and absence arms); `bun test tests/behaviour/provider-profile-config.test.ts tests/structure/config-contract.test.ts tests/structure/provider-profile-contract.test.ts`;
+    # `bun test tests/checks/privacy-release.test.ts tests/structure/changeset-additivity.test.ts`
+    # (the changeset is present and additive before the first gate run).
+    scope:
+      files:
+        - .changeset/gh-419-provider-watch-live-response-shapes-minor.md
+        - packages/core/src/config/catalog.ts
+        - packages/core/src/contracts/index.ts
+        - packages/core/src/contracts/provider-profile.ts
+        - packages/core/src/provider/validate.ts
+        - tests/behaviour/provider-watch-currency-config.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/provider-profile.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/config/catalog.ts
+        role: producer
+
+  - id: 2
+    title: "The DeepSeek live balance: the live envelope, the currency basis, the account-unavailable refusal, and the bounded observed-field evidence"
+    kind: delivery
+    summary: "read the DeepSeek live shape, refuse an unavailable account, bound the evidence"
+    weightClass: heavy
+    # AC: owns AC-F1-1, AC-F1-2, AC-F1-3, AC-F1-4, AC-F1-5, AC-F6-1, AC-F6-2,
+    # and the mapping half of AC-F4-2 (with no declared currency the mapping
+    # receives no currency and sums). Carries the DeepSeek arms of
+    # AC-F5-1, AC-F5-2, AC-F5-3, AC-F5-4 and AC-F9-1 (the DeepSeek contract
+    # fixture pin).
+    # TC ownership: TC-WSHAPE-001, TC-WSHAPE-002, TC-WSHAPE-003, TC-WSHAPE-004,
+    # TC-WSHAPE-005, TC-WSHAPE-006, TC-WSHAPE-007, TC-WSHAPE-008,
+    # TC-WSHAPE-009, TC-WSHAPE-015, TC-WSHAPE-016,
+    # TC-WSHAPE-017, TC-WSHAPE-018, TC-WSHAPE-019, TC-WSHAPE-020,
+    # TC-WSHAPE-021, TC-WREFUSE-001, TC-WREFUSE-002, TC-WCURR-002 (the absence
+    # arm) and TC-WCURR-003. TC-WSHAPE-013 and TC-WSHAPE-014 are coding-plan
+    # cases and belong to phase 3.
+    # Scope: spec 5.1 F-1, F-4, F-5, F-6, F-9, 6 flows 3 and 4, 7.1, 8.1, 8.2,
+    # 8.3 DM-1..DM-5, 8.5, 9 NFR-2, NFR-3, NFR-5, NFR-7; test plan 3.1, 3.2,
+    # 5.2 TC-WSHAPE-001..009/015..021, TC-WREFUSE-001/002, TC-WCURR-002/003,
+    # 6.1 (the `deepseek/**` and `malformed/**` groups), 7.
+    #
+    # `packages/adapters/src/provider-quota/deepseek.ts` reads only the
+    # documented live shape:
+    #   - `is_available` is evaluated BEFORE any balance parsing; `false`
+    #     returns the delivered `provider.quota.exceeded` identity, the
+    #     `quota-exhausted` condition, the `provider.quota.reset_missing`
+    #     announcement, and the distinct `account-unavailable:top-up` failure
+    #     class, never `provider.outage`; absent or non-boolean is the malformed
+    #     unknown shape (DEC-3, F-6);
+    #   - `balance_infos[]` must be a non-empty array of entries carrying a
+    #     string `currency` and a string `total_balance`; a decimal string is
+    #     parsed for the comparison, display rounds to two fractional digits,
+    #     and the comparison never uses the rounded value; `granted_balance`
+    #     and `topped_up_balance` are tolerated, never read for a verdict;
+    #   - the declared `currency` selects the single exactly matching entry
+    #     (case-sensitive); no match is the malformed `currency-absent` class
+    #     naming the declared code and the met codes, never a sum; duplicate
+    #     entries for the declared currency are the malformed
+    #     `duplicate-currency` class, never a first match; no declaration sums
+    #     every `total_balance` and the source summary says
+    #     `sum of N currencies` (DEC-1, F-1, F-4);
+    #   - the floor keeps the delivered semantics: at or above clears, strictly
+    #     below is the delivered `below-floor:top-up` exhaustion refusal; the
+    #     top-level numeric `balance` and a top-level `currency` are never read;
+    #     a clear source summary names the resolved amount, the basis (the
+    #     declared currency or the sum), and the floor.
+    #
+    # `packages/adapters/src/provider-quota/evidence.ts` (NEW) is the single
+    # declared home of the Appendix A documented-field allowlists (6 DeepSeek
+    # paths, 10 coding-plan paths) and of ONE pure bounding helper that sorts,
+    # de-duplicates to one entry per documented path name (an array-element
+    # path counts once if any element carries it; an intermediate path such as
+    # `data` counts when the object is present), keeps names only from the
+    # allowlist, and enforces the defensive maxima of 16 entries, 64 characters
+    # per entry, and 256 bytes total (NFR-5). It reads no value, no clock, no
+    # environment, and no I/O. It is exported through
+    # `packages/adapters/src/provider-quota/index.ts` so
+    # `tests/structure/provider-watch-shape-contract.test.ts` can plant an
+    # over-bound synthetic allowlist.
+    #
+    # `packages/adapters/src/provider-quota/index.ts` threads the optional
+    # `currency` from the port input to the DeepSeek normalizer (conditional
+    # spread, so an absent key stays absent) and exports the evidence helper.
+    # `packages/core/src/provider/quota.ts` gains only the matching
+    # pass-through of `target.currency` at the `mappings.normalize` call.
+    #
+    # Fixtures (folder-scoped): the `deepseek/**` live-shape bodies replace the
+    # old numeric-balance files, and the `malformed/**` bodies pin unknown,
+    # partial, renamed, non-JSON, and non-object shapes. Neutral values only.
+    # `tests/structure/inventory.json` registers the new source module and
+    # `tests/structure/content-inventory.test.ts` carries its executable
+    # allowance, because a new source file moves that pin by design
+    # (TC-WSTRUCT-003).
+    #
+    # `tests/behaviour/provider-watch-status.test.ts`,
+    # `tests/behaviour/provider-watch-mappings.test.ts`, and
+    # `tests/behaviour/provider-watch-unknown-shape.test.ts` are touched here
+    # for their DeepSeek arms only; their coding-plan arms and the additive
+    # view assertions land in phases 3 and 4. `provider-profile-edge-wiring.test.ts`
+    # is re-pointed here because its transport stub still returns the old
+    # DeepSeek body and is the one delivered suite that encodes the defect.
+    #
+    # Verify: `bun test tests/behaviour/provider-watch-deepseek-shape.test.ts tests/behaviour/provider-watch-refusal.test.ts tests/behaviour/provider-watch-unknown-shape.test.ts tests/behaviour/provider-watch-currency-config.test.ts tests/behaviour/provider-watch-mappings.test.ts tests/behaviour/provider-profile-edge-wiring.test.ts`;
+    # `bun test tests/structure/provider-watch-shape-contract.test.ts tests/structure/content-inventory.test.ts`;
+    # `pnpm typecheck`.
+    scope:
+      files:
+        - packages/adapters/src/provider-quota/deepseek.ts
+        - packages/adapters/src/provider-quota/evidence.ts
+        - packages/adapters/src/provider-quota/index.ts
+        - packages/core/src/provider/quota.ts
+        - tests/behaviour/provider-profile-edge-wiring.test.ts
+        - tests/behaviour/provider-watch-currency-config.test.ts
+        - tests/behaviour/provider-watch-deepseek-shape.test.ts
+        - tests/behaviour/provider-watch-mappings.test.ts
+        - tests/behaviour/provider-watch-refusal.test.ts
+        - tests/behaviour/provider-watch-status.test.ts
+        - tests/behaviour/provider-watch-unknown-shape.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/provider-watch-shape-contract.test.ts
+      folders:
+        - tests/fixtures/provider/watch/deepseek
+        - tests/fixtures/provider/watch/malformed
+    interactions:
+      - kind: contract-file
+        target: packages/adapters/src/provider-quota/evidence.ts
+        role: producer
+
+  - id: 3
+    title: "The coding-plan live envelope, the shared `TOKENS_LIMIT` rule, the malformed-reset alignment, and cross-path parity"
+    kind: delivery
+    summary: "read the Z.AI live shape, share the token rule, align the malformed reset, prove parity"
+    weightClass: heavy
+    # AC: owns AC-F2-1, AC-F2-2, AC-F3-1, AC-F3-2, AC-F3-3, AC-F3-4, AC-F3-5,
+    # AC-F8-1, AC-F8-2, AC-F8-3; completes the coding-plan arms of
+    # AC-F5-1, AC-F5-2, AC-F5-3, AC-F5-4 and the Z.AI half of AC-F9-1's
+    # contract pin.
+    # TC ownership: TC-WSHAPE-010, TC-WSHAPE-011, TC-WSHAPE-012,
+    # TC-WSHAPE-013, TC-WSHAPE-014, TC-WPARK-001, TC-WPARK-002,
+    # TC-WPARITY-001, TC-WPARITY-002, TC-WPARITY-003, plus the coding-plan arms
+    # of TC-WSHAPE-015, TC-WSHAPE-016, and TC-WSHAPE-018.
+    # Scope: spec 5.1 F-2, F-3, F-8, 6 flow 2, 7.1, 8.1, 8.2, 8.3 DM-7, 8.5
+    # (the core-path behavior row), 9 NFR-8, NFR-9, 11 RSK-5, RSK-10,
+    # 15 DEC-4, DEC-6, 17 AC-F8-3, Appendix B; test plan 3.1, 3.2, 3.3,
+    # 5.2 TC-WSHAPE-010..014, TC-WPARK-001/002, TC-WPARITY-001..003, 6.1 (the
+    # `coding-plan/**` group), 7.
+    #
+    # `packages/adapters/src/provider-quota/coding-plan.ts` adopts the delivered
+    # `provider quota` envelope contract and token rule (DEC-4, F-8):
+    #   - the envelope requires `code === 200` and `success === true`; an
+    #     absent or non-array `data.limits` is malformed; an empty
+    #     `data.limits[]` is a valid empty snapshot and clear with zero limits;
+    #   - every entry carries a string `type` and a non-negative integer
+    #     `percentage`; `nextResetTime` absent or `null` means no reset, and a
+    #     present non-null non-finite value is malformed regardless of the
+    #     threshold; `unit` and `number` are tolerated, never gating;
+    #   - every limit is carried in the snapshot (`TIME_LIMIT` included, as
+    #     count evidence that never parks); only `TOKENS_LIMIT` at or above the
+    #     threshold is crossed; a clear source summary names the token and count
+    #     limit counts (AC-F2-1);
+    #   - the crossed set with no member is clear; with a strictly future reset
+    #     the park is the earliest such reset and `waitSeconds` is
+    #     `ceil((expiresAtMs - nowMs) / 1000)`; with no future reset it is clear
+    #     only when every crossed limit carries a valid reset, otherwise the
+    #     delivered `provider.quota.exceeded` / `provider.quota.reset_missing`
+    #     failure; a reset exactly equal to `nowMs` is past (DEC-6,
+    #     Appendix B);
+    #   - a malformed body reports the evidence class from `evidence.ts`.
+    #
+    # `packages/core/src/provider/quota.ts` moves here for ONE rule: a present
+    # non-null non-finite `nextResetTime` is `provider.quota.malformed` on the
+    # delivered `provider quota` path too, not an absent reset. The output
+    # shape, the CLI surface, and the view vocabulary do not move (NG-2).
+    # The two delivered assertions this invalidates are re-pinned deliberately,
+    # never deleted or loosened: `reset-malformed.json` and the mixed-reset
+    # cell of `tests/behaviour/provider-quota-evaluation.test.ts` assert
+    # `provider.quota.malformed`, that neither path parks, and that neither
+    # reports `reset_missing` (RSK-10, TC-WPARITY-003).
+    #
+    # `tests/behaviour/provider-watch-parity.test.ts` runs the watch mapping and
+    # `normalizeQuotaEnvelopeResult` + `evaluateQuotaSnapshot` over the same
+    # committed fixtures at the same `thresholdPercent` and `nowMs`, and
+    # requires identical token verdicts and park expiries; the watch snapshot
+    # additionally carries the count limit as evidence (NFR-9).
+    #
+    # Fixtures: the `coding-plan/**` live-shape bodies replace the old
+    # `weekly`/`rolling` files, and the coding-plan bodies under `malformed/**`
+    # pin the envelope and limit-entry variants (empty list, non-array,
+    # partial, renamed, non-numeric reset, wrong types). Neutral values only.
+    #
+    # `tests/behaviour/provider-watch-freshness.test.ts` and
+    # `tests/behaviour/provider-profile-legacy-decision-table.test.ts` follow
+    # the replaced `coding-plan` fixture paths only; no assertion of either
+    # moves beyond the path and the old-shape expectation that the replacement
+    # invalidates. `provider-watch-mappings.test.ts`,
+    # `provider-watch-status.test.ts`, and
+    # `provider-watch-unknown-shape.test.ts` are touched for their coding-plan
+    # arms (the files were opened in phase 2 for the DeepSeek arms).
+    #
+    # Verify: `bun test tests/behaviour/provider-watch-coding-plan-shape.test.ts tests/behaviour/provider-watch-park-table.test.ts tests/behaviour/provider-watch-parity.test.ts tests/behaviour/provider-quota-evaluation.test.ts tests/behaviour/provider-watch-mappings.test.ts tests/behaviour/provider-profile-legacy-decision-table.test.ts tests/behaviour/provider-watch-freshness.test.ts tests/behaviour/provider-watch-unknown-shape.test.ts`;
+    # `pnpm typecheck`; `bun test tests/checks/error-table-sync.test.ts tests/checks/error-table.test.ts`
+    # (no new identity).
+    scope:
+      files:
+        - packages/adapters/src/provider-quota/coding-plan.ts
+        - packages/core/src/provider/quota.ts
+        - tests/behaviour/provider-profile-legacy-decision-table.test.ts
+        - tests/behaviour/provider-quota-evaluation.test.ts
+        - tests/behaviour/provider-watch-coding-plan-shape.test.ts
+        - tests/behaviour/provider-watch-freshness.test.ts
+        - tests/behaviour/provider-watch-mappings.test.ts
+        - tests/behaviour/provider-watch-park-table.test.ts
+        - tests/behaviour/provider-watch-parity.test.ts
+        - tests/behaviour/provider-watch-status.test.ts
+        - tests/behaviour/provider-watch-unknown-shape.test.ts
+      folders:
+        - tests/fixtures/provider/watch/coding-plan
+        - tests/fixtures/provider/watch/malformed
+
+  - id: 4
+    title: "The watch view and the human surface: per-limit evidence, `observedFields`, and the deliberate golden"
+    kind: delivery
+    summary: "project per-limit and observed-field evidence, render it, regenerate the golden"
+    # AC: owns AC-F7-1 and AC-F7-2.
+    # TC ownership: TC-WVIEW-001, TC-WVIEW-002, TC-WVIEW-003, TC-WVIEW-004,
+    # TC-WVIEW-005.
+    # Scope: spec 5.1 F-7, 6 flow 1, 8.3 DM-4, DM-5, 8.5 (the golden and
+    # inventory rows), 9 NFR-4, NFR-7, 10, 15 DEC-5; test plan 3.1, 3.2,
+    # 3.3, 5.2 TC-WVIEW-001..005, 6 (the golden statement), 7.
+    #
+    # `packages/core/src/provider/quota.ts` projects the additive members from
+    # the snapshot, never by parsing a summary string:
+    #   - `limits` is present for `clear` and `parked` results, projected from
+    #     the normalized `QuotaLimit` entries (an empty array for DeepSeek,
+    #     which carries none) and absent for `failed` results, whose failure
+    #     class is their evidence;
+    #   - `observedFields` is projected from the failure when present, and
+    #     absent for a non-object body;
+    #   - the source for the unknown-shape class renders `malformed:
+    #     unknown_shape` while the condition stays the delivered
+    #     `provider-outage`; the six-value condition set is not widened
+    #     (DEC-2);
+    #   - the stale branch keeps exactly its seven keys.
+    #
+    # `packages/cli/src/commands/provider.ts` carries the human projection at
+    # the `isWatchStatusData` branch (the renderer this command reaches): the
+    # head line stays `name: condition (source)`, one indented line per limit
+    # prints type, percentage, and reset as UTC ISO-8601 (reusing `formatUtcIso`
+    # from `packages/core/src/provider/parks.ts`) or `none`, and a malformed
+    # view appends the documented met fields or `observed: none`. The JSON
+    # envelope carries the additive members unchanged.
+    #
+    # The golden is regenerated deliberately and only where the contract grew:
+    # `tests/golden/provider-watch-status.test.ts` over
+    # `tests/fixtures/provider/profile/golden/watch-status.json`,
+    # `watch-status.txt`, and the hand-authored `watchProviders` of `data.ts`.
+    # No other golden in `tests/golden/**` may move (TC-WVIEW-004).
+    # `tests/checks/provider-profile-evidence-bounds.test.ts` keeps its
+    # exact seven-key stale view: it moves only if a shared projection leaks a
+    # new member onto the stale branch, and then the leak is the defect.
+    # `tests/behaviour/provider-watch-status.test.ts` gains the additive
+    # `limits` assertions (its fixture paths and summaries moved in phases 2
+    # and 3).
+    #
+    # Verify: `bun test tests/behaviour/provider-watch-view.test.ts tests/behaviour/provider-watch-status.test.ts`;
+    # `bun test tests/golden/provider-watch-status.test.ts`;
+    # `bun test tests/checks/provider-profile-evidence-bounds.test.ts`.
+    scope:
+      files:
+        - packages/cli/src/commands/provider.ts
+        - packages/core/src/provider/quota.ts
+        - tests/behaviour/provider-watch-status.test.ts
+        - tests/behaviour/provider-watch-view.test.ts
+        - tests/checks/provider-profile-evidence-bounds.test.ts
+        - tests/fixtures/provider/profile/golden/data.ts
+        - tests/fixtures/provider/profile/golden/watch-status.json
+        - tests/fixtures/provider/profile/golden/watch-status.txt
+        - tests/golden/provider-watch-status.test.ts
+
+  - id: 5
+    title: "The closed sets, the read-only posture, and the hermetic proof"
+    kind: delivery
+    summary: "pin the closed sets, the read-only reader, and the hermetic scan"
+    # AC: owns AC-F9-3 (zero live network, zero live credential reads, zero
+    # real sleeps, committed fixtures and injected `nowMs` only).
+    # TC ownership: TC-WHERM-001, TC-WHERM-002, TC-WHERM-003, TC-WHERM-004,
+    # TC-WSTRUCT-001, TC-WSTRUCT-002, TC-WSTRUCT-003.
+    # Scope: spec 8.2 (the closed sets), 9 NFR-1, NFR-2, NFR-3, NFR-4, NFR-6,
+    # NFR-7, NFR-10, 10, 11 RSK-1, RSK-5, 20, 21; test plan 3.2, 3.3, 5.2
+    # TC-WHERM-001..004 and TC-WSTRUCT-001..003, 6.1, 7.
+    #
+    # This phase lands after every behaviour suite exists, so the scans cover
+    # the whole change:
+    #   - `tests/structure/provider-watch-contract.test.ts` keeps the six
+    #     watch conditions, the three mapping kinds, the forbidden-token scan
+    #     (no `new Map(`, `fetch(`, `node:`, `readFile`/`writeFile`, timers) on
+    #     the watch modules including the new `evidence.ts`, and the runtime
+    #     block; no new announcement code, error identity, record kind,
+    #     transport, or timer is declared;
+    #   - `tests/checks/provider-hermetic.test.ts` asserts that every new
+    #     `tests/behaviour/provider-watch-*.test.ts` suite joins its scan, and
+    #     keeps the throwing `fetch` spy and the timer spy;
+    #   - `tests/checks/provider-watch-evidence-privacy.test.ts` (NEW) places a
+    #     canary in credential material, a balance value, and a header shape
+    #     and scans snapshots, sources, views, observed fields, and the two
+    #     regenerated goldens for its absence (NFR-3);
+    #   - TC-WSTRUCT-002 pins the read posture: the reader accepts no store,
+    #     performs zero writes, and issues exactly one transport call per
+    #     declared target with no retry;
+    #   - TC-WSTRUCT-003 asserts the measured inventory rule: the source
+    #     inventory moved only for the new module, no fixture path is pinned,
+    #     and no contract export name moved.
+    #
+    # Verify: `bun test tests/structure/provider-watch-contract.test.ts tests/checks/provider-hermetic.test.ts tests/checks/provider-watch-evidence-privacy.test.ts`;
+    # `bun test tests/checks/privacy-release.test.ts`;
+    # `pnpm typecheck`. This phase leaves the working tree gate-ready; the
+    # battery itself runs at lifecycle phase 9.
+    scope:
+      files:
+        - tests/checks/provider-hermetic.test.ts
+        - tests/checks/provider-watch-evidence-privacy.test.ts
+        - tests/structure/provider-watch-contract.test.ts
+
+  - id: 6
+    title: "The documentation reconciliation and the release handover"
+    kind: delivery
+    summary: "reconcile the two feature pages, run the gate, record the manual live check"
+    # AC: owns AC-F9-2 (the manual credentialed-host live check, or its honest
+    # non-execution record with the reason) and the final gate evidence read.
+    # TC ownership: TC-WLIVE-001; TC-WGATE-001's `pnpm check` result and the
+    # changeset-presence check are read here (the changeset itself is phase 1's),
+    # and the aggregate battery is lifecycle phase 9's, not a plan-phase task.
+    # Scope: spec 7.1 (the documentation row), 18 (rollout), 19, 20, 21, 22,
+    # 9 NFR-12, 11 RSK-3; test plan 1.3 items 2..8, 5.2 TC-WLIVE-001, 7.1,
+    # 8.3 M-1, M-2, M-3.
+    #
+    # Ownership: the documentation pages are reconciled at lifecycle phase 7 by
+    # `@doc-syncer`, NOT by the coder. This phase declares them so the phase
+    # commit stages them; the coder edits none of the three pages. The release
+    # acts (gate, pull request, manual check) belong to lifecycle phases 9 to
+    # 11 and are declared as done artifacts, not as tasks.
+    #
+    # The reconciliation, one reason per page:
+    #   - `doc/spec/features/feature-provider-profiles.md`: the Watching table
+    #     (the DeepSeek row's "numeric balance" statement and the coding-plan
+    #     row) states the two live envelopes; the source-summary description
+    #     carries the amount/basis/floor and limit-count forms and the
+    #     `sum of N currencies` basis; the `provider watch status` member list
+    #     gains `limits` and `observedFields`; a malformed response stays an
+    #     outage condition while the source names `malformed: unknown_shape`;
+    #   - `doc/spec/features/feature-config-layer.md`: the watch-target key list
+    #     gains the optional `currency` (3 uppercase letters), its
+    #     `watch.<name>.currency` refusal, and the sum-versus-declared trade-off
+    #     (RSK-4, RSK-9);
+    #   - `doc/spec/features/feature-provider-engine.md`: the live Z.AI shape it
+    #     already documents is the canonical description and is linked from the
+    #     profiles page, never duplicated; the page moves only if that
+    #     cross-reference must name the watch as a second reader.
+    # No other document is edited, and `tests/checks/doc-conformance.test.ts`
+    # runs over these edits inside the gate.
+    #
+    # The manual live check: on a host where both `ZAI_API_KEY` and
+    # `DEEPSEEK_API_KEY` resolve, `<binary> provider watch status --json` must
+    # report both targets `clear` with evidence, and the pull request records the
+    # command, the exit code, and the two conditions with no account figure, no
+    # percentage, no balance, no credential value, and no raw body. On this lane
+    # neither credential is set (pm-notes), so the honest non-execution and its
+    # reason are recorded and no simulated `clear` is claimed (NFR-12, RSK-3).
+    #
+    # Gate (lifecycle phase 9, once): `TMPDIR=$PWD/tmp/tmpdir pnpm check` with
+    # every suite executed; the supplementary PM-run
+    # `./scripts/lint-commit-range.sh --base origin/main-tools` returns PASS or
+    # SKIP with its reason, and an unresolved ERROR is never recorded as a pass.
+    # Evidence goes to `chg-GH-419-pm-notes.yaml` as `notes:` entries; a check
+    # that did not run is never reported as passing.
+    scope:
+      files:
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/features/feature-provider-engine.md
+        - doc/spec/features/feature-provider-profiles.md
+    doneArtifacts:
+      mergeRequestUrl: "the GH-419 pull request against main-tools, open for review and carrying the manual live-check record or its honest non-execution"
+      pipelineId: "the CI pipeline of the GH-419 pull request (the aggregate pnpm check green with every suite executed)"
