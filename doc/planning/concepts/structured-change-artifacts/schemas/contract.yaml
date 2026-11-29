@@ -1,0 +1,218 @@
+# Example contract: short and neutral.
+#
+# It obeys every rule in ../03-schemas.md and in contract.schema.json beside
+# it: registered identifiers only; phase titles that are verb phrases with an
+# object; every criterion with an obligation that names its observable and its
+# predicate; commands as argument vectors with an origin; a removed proposal
+# whose reason cites the verified fact recorded before it; free text only in a
+# declared note. An interface item is cited by its name.
+#
+# Lines that start with # are documentation for this example. A file the tool
+# emits carries no comment and follows the canonical emission rule.
+#
+# Worked examples of real changes are under examples/.
+schemaVersion: change.contract.v1
+changeRef: GH-77
+revision: 3
+generatedBy: contract set@0.1.0
+title: Add a JSON output to the export command
+kind: feature
+goal:
+  statement: The export command prints one JSON document when --json is passed, so a script can use a finished export without parsing progress lines.
+  docs:
+    - doc/guides/export.md
+  scope:
+    in:
+      - A --json flag on the export command.
+      - A JSON renderer for the export summary.
+    interfaces:
+      - id: API-EXPORT_JSON
+        surface: export --json
+        impact: added
+        contract: Stdout carries one JSON document with a jobs array; the exit codes are unchanged.
+  nonGoals:
+    - id: NG-01
+      statement: This change does not alter the text output or any exit code.
+criteria:
+  - id: AC-01
+    type: example
+    statement: Given a finished export, when --json is passed, stdout is one JSON document that parses.
+  - id: AC-02
+    type: property
+    statement: With --json, no progress line reaches stdout, whatever the export writes to the terminal.
+  - id: AC-03
+    type: example
+    statement: When --help is passed, the help text lists --json.
+facts:
+  - id: VFACT-01
+    statement: The export command prints its progress through the shared logger, which writes to stdout.
+    check:
+      kind: read
+      target: src/cli/export.ts#run
+      observed: run calls log.progress three times, and log writes to process.stdout.
+  - id: VFACT-02
+    statement: Nothing in the repository consumes the stdout of the export command.
+    check:
+      kind: command
+      target:
+        - git
+        - grep
+        - -n
+        - bin/export
+      observed: Two hits, a package script and a guide; neither parses the output.
+  - id: VFACT-03
+    statement: No JSON renderer for the export summary exists in src/cli.
+    check:
+      kind: command
+      target:
+        - git
+        - grep
+        - -n
+        - render-json
+        - src/cli
+      observed: No match.
+decisions:
+  taken:
+    - id: DEC-01
+      question: Where does the JSON document go?
+      choice: Stdout, with every progress line moved to stderr while --json is passed.
+      why: A script reads stdout and nothing else.
+      consequences:
+        - Progress lines change stream only while --json is passed.
+      status: accepted
+  openQuestions:
+    - id: OQ-01
+      question: Does the JSON document carry a version field?
+      default: No. A later change adds it when a consumer asks for it.
+proofs:
+  obligations:
+    - id: PROOF-01
+      criterion: AC-01
+      establishes: The JSON branch produces a document that a script can parse.
+      observable: The stdout of export --json, captured as one string.
+      predicate: The string parses as one JSON object whose jobs array is not empty.
+      method: test
+      notProven: It does not cover a failed export; that case belongs to a later change.
+      test: TC-EXPORT-001
+      expectedOnBase: red
+      requiredForMerge: true
+    - id: PROOF-02
+      criterion: AC-02
+      establishes: Progress stays off stdout while --json is passed.
+      observable: The stdout of export --json for an export of three jobs.
+      predicate: The stdout holds no line that starts with the progress prefix.
+      method: test
+      notProven: It does not check stderr.
+      test: TC-EXPORT-002
+      expectedOnBase: red
+      requiredForMerge: true
+    - id: PROOF-03
+      criterion: AC-03
+      establishes: The help text names the flag.
+      observable: The stdout and stderr of export --help, captured as one string.
+      predicate: The string contains the text --json.
+      method: command
+      notProven: It does not check the position of the flag in the help text.
+      command:
+        argv:
+          - node
+          - bin/export.js
+          - --help
+        cwd: .
+        expect:
+          exit: 0
+          output: --json
+        origin: author
+      expectedOnBase: red
+      requiredForMerge: true
+  tests:
+    - id: TC-EXPORT-001
+      path: tests/cli/export-json.test.ts
+      case: prints one JSON document for a finished export
+    - id: TC-EXPORT-002
+      path: tests/cli/export-json.test.ts
+      case: keeps progress lines off stdout
+work:
+  phases:
+    - id: PH-01
+      title: Add the JSON output to the export command
+      goal: Ship the flag, the renderer and the tests in one phase.
+      criteria:
+        - AC-01
+        - AC-02
+        - AC-03
+      paths:
+        - path: src/cli/export.ts
+          access: write
+          edit: modify
+        - path: src/cli/render-json.ts
+          access: write
+          edit: add
+        - path: src/cli/logger.ts
+          access: read
+        - path: tests/cli/export-json.test.ts
+          access: write
+          edit: add
+      steps:
+        - id: PH-01-S01
+          action: Write the acceptance tests for the JSON output.
+          paths:
+            - path: tests/cli/export-json.test.ts
+              access: write
+              edit: add
+          verify:
+            - argv:
+                - pnpm
+                - typecheck
+              cwd: .
+              expect:
+                exit: 0
+              origin: author
+        - id: PH-01-S02
+          action: Add the JSON renderer and the --json flag.
+          paths:
+            - path: src/cli/render-json.ts
+              access: write
+              edit: add
+            - path: src/cli/export.ts
+              access: write
+              edit: modify
+          verify:
+            - argv:
+                - pnpm
+                - test
+                - tests/cli/export-json.test.ts
+              cwd: .
+              expect:
+                exit: 0
+              origin: author
+      verify:
+        - argv:
+            - pnpm
+            - test
+            - tests/cli/export-json.test.ts
+          cwd: .
+          expect:
+            exit: 0
+          origin: author
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed:
+    - flag: contract
+      reason: VFACT-02; a person at a terminal reads the stdout, and no service or client consumes it.
+  risks:
+    - id: RSK-01
+      statement: A script that parses the text output breaks when progress lines change stream.
+      mitigation: The stream changes only while --json is passed; the text output stays as it is.
+notes:
+  - name: renderer-note
+    readBy:
+      - coder
+    text: |-
+      The renderer reads the summary object that the text output already builds.
+      Do not add a second shape: a field added later to the summary then appears
+      in both outputs without another change here.

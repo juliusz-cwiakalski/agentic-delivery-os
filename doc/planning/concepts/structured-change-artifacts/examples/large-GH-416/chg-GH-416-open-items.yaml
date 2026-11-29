@@ -1,0 +1,48 @@
+# The PM's open items at one difficult moment: the verdict of the second round
+# of the pre-code reader (contract revision 3). The tool writes the file on the
+# PM's typed commands, and it holds open items only: an item that closes leaves
+# the file. The state is a fold over the event log. The times keep the order of
+# the real change and are placeholders.
+schemaVersion: change.open-items.v1
+changeRef: GH-416
+revision: 6
+generatedBy: blockers add@0.1.0
+blockers:
+  - ref: 4
+    text: "The author adds the alias-baseline suite and the count-bearing pages to the paths of the command's phase (RFIND-20)."
+    owner: contract-author
+    due: PH-01-S02
+    raisedAt: 2026-11-27T08:05:00Z
+questions:
+  - ref: 1
+    text: "Does `dispatch status` answer whether the branch head is on the remote, or report the lane's recorded push?"
+    default: "It reports the recorded push, because the read posture forbids a network call and a process start."
+    owner: owner
+    oq: OQ-01
+    askedAt: 2026-11-27T07:20:00Z
+    expires: "2026-12-04"
+    answer: null
+    answeredAt: null
+  - ref: 2
+    text: "May `push <ref>` refuse a checkout that is not on the resolved branch, so that the lane-worktree rule is enforced and not documented?"
+    default: "No. Until the owner answers, the rule stays an instruction and RSK-09 carries the residual."
+    owner: owner
+    oq: OQ-02
+    askedAt: 2026-11-27T07:20:00Z
+    expires: "2026-12-04"
+    answer: null
+    answeredAt: null
+decisions:
+  - ref: 3
+    text: "Rule where the safe-ref predicate lives, after two placements failed: the dispatch contract module admits functions, and the closeout contract module stays as delivered."
+    owner: pm
+    cites:
+      - DEC-04
+      - AC-02
+    due: PH-01-S01
+    raisedAt: 2026-11-27T08:05:00Z
+  - ref: 5
+    text: "Carry the reading of requirement 4 into the pull request description (RFIND-13)."
+    owner: pm
+    due: PH-03-S01
+    raisedAt: 2026-11-27T07:20:00Z

@@ -25,6 +25,7 @@ name-derived comes from the single branding constant.
 | [measurement-baseline.yaml](measurement-baseline.yaml) | Committed bash-era measurement baseline log: the canonical data for M2-S6 comparison (schema version 1; four `MET-` metric IDs) |
 | [user-journeys.md](user-journeys.md) | How the CEO agent and other agents use the commands: the change lifecycle and multi-repository coordination |
 | [status.md](status.md) | Milestone status snapshots: story delivery state, exit-criteria progress, recorded amendments |
+| [delivery-master-plan.md](delivery-master-plan.md) | The order of record for every pending ticket of M3 to M6 (2026-11-29): two lines, dependencies, what the structured change epic sets in other tickets, the pilot, and the kickoff and resume prompt |
 
 Design-level intentions that mature into decision records and stories are
 collected separately in [../concepts/README.md](../concepts/README.md):
