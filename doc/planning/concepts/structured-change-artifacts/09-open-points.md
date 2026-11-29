@@ -975,6 +975,9 @@ Options:
 
 Default: A.
 
+**Checked after the merge of #412 (2026-11-29):** the landed plan files carry the scheduler fields under
+the names `leases`, `weightClass` and `doneArtifacts`. Default A stands until the owner answers.
+
 If wrong: under A the contract holds fields no reader uses; under B the queue reads a store
 that no bundle can show.
 
