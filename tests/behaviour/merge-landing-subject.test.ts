@@ -449,6 +449,24 @@ describe("TC-DETERMINISM-001 twenty runs are byte-identical and a changed title 
     expect(changed).not.toBe(NORMALIZED_SUBJECT);
   });
 
+  test("the refusal identity and reason are stable over 20 runs", () => {
+    const refusedTitle = "feat(GH-1): " + "x".repeat(120);
+    const outcomes = new Set<string>();
+    for (let run = 0; run < 20; run += 1) {
+      const decision = decideLandingSubject({
+        changeRef: "GH-1",
+        sourceRef: "feat/GH-1/x",
+        title: refusedTitle,
+      });
+      if (decision.kind !== "refused") {
+        throw new Error(`expected a refusal, got ${decision.kind}`);
+      }
+      outcomes.add(`merge.landing-subject-unusable:${decision.reason}`);
+    }
+    expect(outcomes.size).toBe(1);
+    expect([...outcomes][0]).toBe("merge.landing-subject-unusable:description-unfittable");
+  });
+
   test("the first description character is U+0069 over 20 runs, never U+0131", () => {
     for (let run = 0; run < 20; run += 1) {
       const subject = normalizedFrom("feat(GH-1): Istanbul lanes");

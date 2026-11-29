@@ -182,7 +182,7 @@ describe("TC-MERGE-034 privacy on success and refusal paths", () => {
   });
 });
 
-describe("TC-PRIVACY-001/002 title canaries across the five flows", () => {
+describe("TC-PRIVACY-001/002 title canaries across the four flows", () => {
   const PREFIX_100_TITLE = `feat(${"s".repeat(92)}): x`;
   const TITLE_CANARIES = [
     "gh445-canary-compliant",

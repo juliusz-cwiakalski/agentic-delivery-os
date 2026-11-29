@@ -8,7 +8,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
-  delivery: { started: null, completed: 2026-11-29T22:48:37.929Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -505,4 +505,50 @@ notes:
       scripts/checks/license-audit.ts prints the OK line and exits 0; git diff
       --check clean."
     type: info
+    date: "2026-11-29"
+  - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml; 7 blocking, 4
+      non-blocking). The decision/refusal/register logic is sound and all ACs
+      are evidenced, but the aggregate pnpm check is red on four structural
+      tests, plus scope gaps. B-F1:
+      tests/fixtures/events/additivity-baseline.json lacks the two new root
+      devDependencies and the new lockfile hash (event-additivity-inventory
+      TC-EVT-074). B-F2: queue-additivity.test.ts expected root devDependencies
+      list is stale. B-F3: merge-landing-subject.ts kind 'refused' is flagged by
+      event-taxonomy-single-source; register the module in NON_TAXONOMY_GROUPS
+      with kindValues ['refused'] and its allowlist. B-F4: the new
+      'f1.new-refusal-site-covered' assertion tag is undeclared in DEFECT_SUITES
+      (defect-suite-presence). B-F5: the doc-syncer changed
+      doc/overview/glossary.md outside every plan phase scope. B-F6: the four
+      files plus the additivity fixture are in no phase scope. B-F7: the phase
+      Verify lines are targeted suites only, never pnpm check. Non-blocking:
+      error-table-sync test name still says +142; contracts index export
+      reordering churn; TC-PRIVACY-001 says five flows but exercises four
+      canaries; the determinism cell does not run 'refused' 20 times."
+    type: decision
+    date: "2026-11-29"
+  - text: "Review iteration-1 remediation: reopen delivery; append plan phase 7
+      (kind delivery) scoped to tests/fixtures/events/additivity-baseline.json,
+      tests/structure/queue-additivity.test.ts,
+      tests/structure/event-taxonomy-single-source.test.ts,
+      tests/structure/defect-f1-merge-refusal-containment.test.ts,
+      tests/structure/defect-suite-presence.test.ts, and
+      doc/overview/glossary.md; add the two dependency rows and the lockfile
+      hash to the additivity baseline, insert the two packages in the sorted
+      queue-additivity list, register the landing-subject module in
+      NON_TAXONOMY_GROUPS, declare the F1 assertion, and declare the glossary in
+      scope. The phase Verify must include the aggregate pnpm check (not only
+      targeted suites), the license audit, and git diff --check. Fix the
+      low-cost non-blocking F-8 (test name +143), F-10 (five flows wording), and
+      F-11 (refused 20 runs) if they are in the same suites. Re-run the review
+      (iteration 2)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: the delivery plan's Verify lines were targeted suites, so four
+      aggregate structural pins (dependency additivity, queue additivity, event
+      taxonomy single-source, defect-suite presence) stayed red until the
+      reviewer ran pnpm check. The DoR and plan validation did not require the
+      aggregate gate in a delivery phase. Lesson: any phase that adds a
+      dependency or a domain module must include the additivity/taxonomy/defect
+      meta-tests and a pnpm check in its Verify line."
+    type: retro
     date: "2026-11-29"

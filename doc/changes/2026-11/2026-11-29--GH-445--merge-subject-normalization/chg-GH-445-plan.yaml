@@ -2,6 +2,17 @@
 # GH-445: Normalize the merge landing subject to the repository commitlint
 # contract (A1: the first lane, and nothing merges before it).
 #
+# Revision v1.5 (2026-11-30): review-iteration-1 remediation. Code review
+# `code-review/review-iter-1.yaml` returned FAIL: the decision, refusal and
+# register logic is sound and the targeted suites pass, but `pnpm check` is red
+# on four structural pins (F-1 event additivity baseline, F-2 queue additivity
+# devDependencies, F-3 event-taxonomy single source, F-4 defect-suite presence)
+# and two scope gaps (F-5 glossary outside every phase; F-6/F-7 remediation
+# Verify omitted the aggregate). Phase 7 declares the nine files and applies
+# those fixes plus the low-cost F-8/F-10/F-11 test-hygiene corrections. Phases
+# 1-6, the tier, the ten escalation triggers, and the phase ids/order are
+# unchanged.
+#
 # Revision v1.4 (2026-11-29): preserved-snapshot remediation after phase 5.
 # Phase 5 registered the two new `@commitlint` rows in
 # `doc/legal/dependency-licenses.yaml`, but `tests/checks/license-policy.test.ts`
@@ -1063,3 +1074,96 @@ phases:
       files:
         - tests/checks/license-policy.test.ts
         - tests/fixtures/license/registry-preserved.json
+
+  - id: 7
+    title: "Remediation: align the aggregate structural pins and review fixes"
+    kind: delivery
+    summary: "align the aggregate structural pins and review fixes"
+    # AC: none beyond the existing evidence. No spec AC, DM, NFR, or DoD item
+    # changes; the review findings are gate inputs, not new acceptance.
+    # TC ownership: TC-EVT-074 (event additivity baseline), TC-QLC-085 (queue
+    # additivity root devDependencies), TC-EVT-006 (event-taxonomy single
+    # source), and TC-F7-005 (defect-suite presence). The low-cost F-8/F-10/F-11
+    # fixes stay within their existing cases (TC-ERRTABLE-004, TC-PRIVACY-001,
+    # TC-DETERMINISM-001) and re-own none of them.
+    #
+    # Why this phase exists: `code-review/review-iter-1.yaml` returned FAIL.
+    # The decision/refusal/register logic and the targeted suites pass, but the
+    # aggregate `pnpm check` is red on four structural tests, and two scope
+    # gaps remain. F-9 was not raised; the applicable findings are F-1..F-8,
+    # F-10, and F-11.
+    #
+    # F-1 tests/fixtures/events/additivity-baseline.json: in
+    #   `dependencies["delivery-os"]`, add `"@commitlint/lint": "21.2.4"` and
+    #   `"@commitlint/load": "21.2.4"` in sorted position (after
+    #   `"@commitlint/config-conventional"`), and replace `lockfileSha256` with
+    #   `4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951`.
+    #   No other baseline key changes. TC-EVT-074 compares `manifests()` and the
+    #   lockfile digest exactly.
+    # F-2 tests/structure/queue-additivity.test.ts: insert
+    #   `"@commitlint/lint"` and `"@commitlint/load"` into the expected sorted
+    #   root `devDependencies` array, after
+    #   `"@commitlint/config-conventional"`. TC-QLC-085 then passes.
+    # F-3 tests/structure/event-taxonomy-single-source.test.ts: add
+    #   `"packages/core/src/domain/merge-landing-subject.ts"` to
+    #   `NON_TAXONOMY_GROUPS` with
+    #   `{ reason: "landing-subject decision discriminant, not an event kind",
+    #   kindValues: ["refused"] }`, mirroring the
+    #   `"packages/core/src/domain/merge-transaction.ts"` entry. The exact
+    #   allowance comparison and the module's `kind: "refused"` discriminant
+    #   must agree; update the test's allowlist/expectations if they enumerate
+    #   the modules.
+    # F-4 tests/structure/defect-f1-merge-refusal-containment.test.ts and
+    #   tests/structure/defect-suite-presence.test.ts: the new tag
+    #   `// assertion: f1.new-refusal-site-covered` is not declared. Prefer
+    #   declaring `f1.new-refusal-site-covered` in `DEFECT_SUITES`' F1
+    #   `assertions` list, so the tag is a declared F1 regression; drop the tag
+    #   instead only if review shows it is not an F1 regression. Either way the
+    #   two files agree and every declared assertion is present exactly once.
+    # F-5 doc/overview/glossary.md: declare the doc-syncer's already-landed
+    #   glossary edit (the "Crafted squash metadata" row at :471 describes the
+    #   asserted-line evaluation, candidate normalization, fallback and the
+    #   refusal). Keep that edit; re-edit only if the reconciliation requires
+    #   it, and record the declaration so it is inside the plan.
+    # F-6/F-7: the Verify line below runs the full aggregate `pnpm check` (not
+    #   only the targeted suites) and the commit-range gate.
+    # F-8 tests/checks/error-table-sync.test.ts: the test name at :1874 says
+    #   "the arithmetic +142" while its body asserts `BASELINE_ROWS.length +
+    #   143`; change the name to "+143". No assertion changes.
+    # F-10 tests/behaviour/merge-privacy.test.ts: the describe at :185 says
+    #   "five flows" but the array exercises four flows (compliant, normalized,
+    #   fallback, refused) and three title canaries (the fallback has no title).
+    #   Correct the wording to four flows. No canary changes.
+    # F-11 tests/behaviour/merge-landing-subject.test.ts: TC-DETERMINISM-001
+    #   currently runs only the normalized subject 20 times. Add a refused
+    #   fixture (for example `feat(GH-1): ` + one unbroken 120-code-unit word),
+    #   collect the refusal identity and reason over 20 runs, and assert one
+    #   distinct pair, so both the subject and the refusal outcomes are covered
+    #   as the test plan requires.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir ./scripts/lint-commit-range.sh --base origin/main-tools
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-445
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - `pnpm check` is green and exits 0; the four structural suites
+    #     (event-additivity-inventory, queue-additivity,
+    #     event-taxonomy-single-source, defect-suite-presence) pass;
+    #   - the commit-range gate returns PASS (a recorded, reasoned SKIP/ERROR
+    #     is never reported as a pass);
+    #   - only the nine declared files changed; the glossary declaration is
+    #     recorded and no undeclared doc-syncer edit remains;
+    #   - no product behaviour, registry row, schema, or policy list changes;
+    #   - the plan remains valid and the reopened lifecycle delivery phase can
+    #     be re-completed.
+    scope:
+      files:
+        - doc/overview/glossary.md
+        - tests/behaviour/merge-landing-subject.test.ts
+        - tests/behaviour/merge-privacy.test.ts
+        - tests/checks/error-table-sync.test.ts
+        - tests/fixtures/events/additivity-baseline.json
+        - tests/structure/defect-f1-merge-refusal-containment.test.ts
+        - tests/structure/defect-suite-presence.test.ts
+        - tests/structure/event-taxonomy-single-source.test.ts
+        - tests/structure/queue-additivity.test.ts

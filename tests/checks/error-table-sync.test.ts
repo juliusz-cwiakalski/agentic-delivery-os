@@ -1871,7 +1871,7 @@ describe("GH-350 the provider register moves as one edit-set", () => {
     }
   });
 
-  test("both counts hold 177, the delivered-rows metric 176, the arithmetic +142 and the allowlist 76", async () => {
+  test("both counts hold 177, the delivered-rows metric 176, the arithmetic +143 and the allowlist 76", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
     expect(result.counts.sourceEntries).toBe(177);
