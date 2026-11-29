@@ -420,6 +420,8 @@ family records its name through the lock's superseding-note path.
 | `obligation` | `run <ref>`, `mutate` | new |
 | `evidence` | `put`, `show`, `get`, `list`, `keep` | new |
 | `context` | `bundle --for <role> [--ref <ref>] [--phase <PH->] [--findings <ids>]`, `get --section <id>` | new |
+| `lint` | gains `change <ref>` | existing (`ados lint`, M0-S10) |
+| `preflight` | `<ref>` | new |
 | `retro` | gains `conflicts` | existing (`ados retro`, M1-S8) |
 
 The naming audit (ODR-0003, C-1 to C-4) over these names:
@@ -427,7 +429,7 @@ The naming audit (ODR-0003, C-1 to C-4) over these names:
 | Constraint | Check |
 |---|---|
 | C-1 | One meaning per name: `handover` keeps `dispatch handover <repo>` and the handover of a phase is `step handover`; one brief family (`brief change`), one spend family (`spend change`), one blockers family. `workflow status` reports what is happening; `state` keeps its TERMINOLOGY meaning, the persisted stores and their administration |
-| C-2 | Eight commands join five existing families (`state`, `spend`, `brief`, `blockers`, `retro`), and `workflow` takes the lifecycle commands from `phase` (C-6 below). A new family stands only where none fits: `contract`, `decisions`, `step`, `review`, `obligation`, `evidence`, `context`, `workflow` |
+| C-2 | Nine commands join six existing families (`state`, `spend`, `brief`, `blockers`, `lint`, `retro`), and `workflow` takes the lifecycle commands from `phase` (C-6 below). A new family stands only where none fits: `contract`, `decisions`, `step`, `review`, `obligation`, `evidence`, `context`, `preflight`, `workflow` |
 | C-3 | `change` is not a command name: the word names the domain concept and stays in the error namespace (`change.revision.stale`). Each new family names the thing its commands administer |
 | C-4 | `workflow` against `state` and `step`; `contract conflicts` against `retro conflicts`, a verdict before delivery against a learning signal after it; `obligation run` against `obligation mutate`; `lint change` against `verify change`, document conformance against evidence. Each help line states the one meaning of its family |
 

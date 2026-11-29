@@ -66,8 +66,8 @@ confounded by the selection (see Reconciliation).
 
 ## Population
 
-- Kinds of 538 ticketed changes: fix 200, feature 172, docs 84, chore 34, test, performance and
-  refactor 28, CI and build 18.
+- Kinds of 536 of the 538 ticketed changes: fix 200, feature 172, docs 84, chore 34, test,
+  performance and refactor 28, CI and build 18. The study does not say where the other two go.
 - A third of the changes are at or below 300 product lines; half at or below 1k.
 - In five of the eight repositories, 19 to 59 percent of commits carry no ticket.
 - Fixes failed readiness most often (69 percent). Features failed review most often (34

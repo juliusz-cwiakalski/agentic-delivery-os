@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 17. Roadmap: tickets that each deliver value alone
 
-Status: **Confirmed** (2026-11-28, Q30), revised after the critique and after review 1; decisions 34 to 42 and 44 to 58 in
+Status: **Confirmed** (2026-11-28, Q30), revised after the critique and after review 1; decisions 34 to 42 and 44 to 62 in
 `14-review-decisions.md` govern it. Nine tickets, T0 and T1 to T8, delivered from the top;
 epic #440 in the tracker. Every ticket below is worth merging on its own: if the work stops after any of
 them, nothing is left half-built. The order follows value and dependency, and each ticket has
@@ -56,7 +56,7 @@ Each cell says whether a check of today's lifecycle is present or replaced, and 
 |---|---|---|---|---|---|---|
 | Scope clarification | Present | Present; the intake records the diagnosis as verified facts | Same | Same; the tool proposes the flags and the PM confirms | Same | Same |
 | Specification | Present | Replaced by: the contract's goal, criteria, verified facts and decisions, written by the contract author | Same | Same | Same | Same |
-| Test planning | Present | Replaced by: the contract's proofs section, written by the contract author | Same | Same (the proofs section); the flags exist from T4, and the acceptance author they invoke arrives with T5 | Replaced by: the oracle section, plus acceptance tests written first by the acceptance author for `security` and `data` | Same |
+| Test planning | Present | Replaced by: the contract's proofs section, written by the contract author | Same | Same (the proofs section); the flags exist from T4, and the acceptance author they invoke arrives with T5 | Replaced by: the proofs section, plus acceptance tests written first by the acceptance author for `security` and `data` | Same |
 | Delivery planning | Present | Replaced by: the contract's Work section (phases, steps, paths, verify commands), written by the contract author | Same | Same | Same | Same |
 | The readiness gate | Present | Present, on the contract, after the preflight | Present, reading a bundle | Replaced by: the preflight and the coder as first reader for a light change; the pre-code reader for a flagged or phased change | Same | Same |
 | The independent review | Present | Present, against the contract | Same; every finding has a status and a route by category | Same; a further round is earned only by a material finding | Same; mutation through the tool command | Same |
@@ -75,7 +75,9 @@ change at T4; the preflight and the coder as first reader replace it (decision 3
 ## The size of the levers
 
 The classification lever is small: reclassifying small changes is worth about five percent of
-total delivery minutes on the study's medians. The levers in artifact volume, the read path
+total delivery minutes. The figure is derived in the critique record
+(`REVIEW-2026-11-28-critique-grid.md`, CG-16) from the medians of `18-delivery-study.md`,
+which holds no such figure of its own. The levers in artifact volume, the read path
 and rounds are larger, and none of the three is sized: the study recorded tokens in no ledger,
 and the add-ons of the flags were never measured. T1 measures. Once it has measured ten
 changes, T2 to T5 are re-sized from what it shows.

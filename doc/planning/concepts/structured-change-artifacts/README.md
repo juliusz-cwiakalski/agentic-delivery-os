@@ -5,9 +5,10 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Concept pack: structured change artifacts and just-in-time context
 
-Status: **Draft**, revised after the critique of 2026-11-28; owner review requested. The
-authority is `14-review-decisions.md`. This is a design pack, not a specification and not a
-commitment to build everything at once.
+Status: **Draft**, revised after the critique of 2026-11-28 and after the owner's review of
+2026-11-29; twenty-nine points are the owner's to confirm or veto ("What is settled, what is
+open"). The authority is `14-review-decisions.md`. This is a design pack, not a specification
+and not a commitment to build everything at once.
 
 ## Why this pack exists
 
@@ -25,7 +26,7 @@ The pack does fourteen things:
 1. It **challenges** the vision where it is over-optimistic, with measurements from real
    changes (section 01).
 2. It proposes an **artifact model** and **YAML schemas** for the stored artifacts: one
-   contract (goal, criteria, verified facts, decisions, oracle, work, flags), the typed open
+   contract (goal, criteria, verified facts, decisions, proofs, work, flags), the typed open
    items and the handovers. The milestone contract is deferred (sections 02 and 03, plus the
    `schemas/` examples).
 3. It specifies a **CLI surface** for typed reads and writes, with the write transaction,
@@ -35,11 +36,12 @@ The pack does fourteen things:
    resume, two lanes that touch the same file, and milestone-level goal verification
    (sections 06 and 07).
 5. **Part 2** draws the line between the deterministic tool and the judgment of an agent:
-   change auto-discovery from the worktree, a lifecycle state machine with a `next` command,
-   and commit messages derived from the artifacts without a model call (section 12).
+   change auto-discovery from the worktree, a lifecycle state machine with a `workflow next`
+   command, and commit messages derived from the artifacts without a model call (section 12).
 6. **Part 2** designs the delivery of context: a projection envelope instead of raw YAML,
-   flags for facts and generated forms for facets, and a `--since` delta protocol. The delta
-   protocol and the push model are deferred (section 13, decisions in section 14).
+   flags for facts and generated forms for sections of the contract, and a `--since` delta
+   protocol. The delta protocol and the push model are deferred (section 13, decisions in
+   section 14).
 7. It **decides the shape of a change**: what classifies it, the risk flags, who classifies, when another review round is earned, the single contract, and the split of state, content and history (section 15, decisions in part 5 of section 14).
 8. It designs **how a change manages its tests**: criteria and obligations in the contract,
    native tests, and red and green runs recorded by the tool on two legs (section 16,
@@ -65,8 +67,8 @@ the owner's review of 2026-11-29 and from the skim of the other concept document
    the rest of the pack changes.
 2. `19-vocabulary.md` for the names: each new name with a plain definition, and the
    name or the practice it replaces. Come back to it when a term is new.
-3. `14-review-decisions.md` for the owner's decisions, 1 to 10, and for decisions 11 to 65.
-   Where any other file and this file disagree, the decisions file wins.
+3. `14-review-decisions.md` for the owner's decisions, 2.1 to 2.8 and 1 to 10, and for decisions
+   11 to 65. Where any other file and this file disagree, the decisions file wins.
 4. `02-artifact-model.md` for the model: the stored artifacts, their identifiers, and the
    rules that decide their content.
 5. `03-schemas.md` and the examples in `schemas/` (plus the deferred milestone example) for
@@ -99,7 +101,7 @@ the owner's review of 2026-11-29 and from the skim of the other concept document
     folder's `README.md` first.
 20. `11-glossary.md` for the terms, last.
 
-The three points that await your confirmation are under "What is settled, what is open".
+The five points that await your confirmation are under "What is settled, what is open".
 Answer them in `09-open-points.md`, under the question each one belongs to, or as a comment
 on the pull request. The pack is on the branch `docs/concepts/structured-change-artifacts`;
 the draft PR is opened on request.
@@ -107,19 +109,19 @@ the draft PR is opened on request.
 ## The proposal in one page
 
 - **One contract, one context, handovers.** One change owns a contract (goal, criteria,
-   verified facts, decisions, oracle, work, flags), typed open items and handovers. Each kind
+   verified facts, decisions, proofs, work, flags), typed open items and handovers. Each kind
    of fact is written once and referenced by ID: the same acceptance criterion is written
-   once, and its oracle, phases and tests reference it. The milestone contract is deferred
+   once, and its proofs, phases and tests reference it. The milestone contract is deferred
    (section 14); the contract's shape is in section 15.
 - **Machine first, prose bounded.** The machine fields are typed and validated (acceptance
    criteria, obligations, decisions, affected paths, phases and steps, verify commands,
-   handovers). The prose sits in at most three declared slots and is never used for control
+   handovers). The prose sits in at most three declared notes and is never used for control
    flow.
 - **One writer.** Agents never edit the artifacts with `edit` or `write`. They use typed
    commands that validate, write atomically under the write transaction, commit only that
    file, and stamp provenance. A hand edit is detectable by lint and CI, and ideally
    impossible by harness permission.
-- **Read by bundle.** An agent asks for `context bundle --for <role> --change <ref> --phase
+- **Read by bundle.** An agent asks for `context bundle --for <role> --ref <ref> --phase
   <id>` and receives a bounded, ordered set of sections with a `missing` list. It never reads
   a whole artifact. On-demand `context get --section <id>` fetches one section; it is a primitive like the others,
 not an escape hatch.
@@ -129,9 +131,10 @@ not an escape hatch.
 - **Shape follows the change, not its size.** Low risk is the default; risk flags keyed on
   the surface touched add verification; the contract grows with decisions. The current
   25-section specification template is an option for a phased change only (section 15).
-- **Context is declared, not guessed.** Each plan phase carries a `contextFor` map: what the
-  coder and the reviewer need, and what they do not. The tool has a mandatory set per role;
-  the plan can add, never remove. The milestone contract is deferred.
+- **Context is declared, not guessed.** The tool has a mandatory set per role, and no phase
+  removes from it. A `contextFor` map per phase, what the coder and the reviewer need and what
+  they do not, is deferred: it returns when the bundle fetch rate shows a need (decision 56).
+  The milestone contract is deferred.
 
 ## What is settled, what is open
 
@@ -155,12 +158,12 @@ Settled in this pack, subject to your veto:
 Open:
 
 Every numbered question in `09-open-points.md` and `13-context-delivery.md` has an answer
-or a confirmed default. After the critique of 2026-11-28 three points await the owner's
-confirmation: the light shape's pre-code check (decision 35), one base leg per change
-(decision 37), and where the committed token figures live (decision 36). The two renamed
-prefixes are his to name (decision 41). The compact form of the stored contract awaits his
-confirmation (decision 43). Sections 02 to 13 and the schemas are rewritten to
-this model in this revision.
+or a confirmed default. Five points are the owner's to confirm or veto: the coder as first
+reader in the light shape (decision 35), one base leg per change (decision 37), where the
+committed token figures live (decision 36), the names `VFACT-` and `RFIND-` (decision 41), and
+the compact form of the stored contract (decision 43). The questions Q50 to Q73 in
+`09-open-points.md` each carry the default the pack applies until he answers. Sections 02 to
+13 and the schemas are rewritten to this model in this revision.
 
 ## File index
 
@@ -176,7 +179,7 @@ this model in this revision.
 | `schemas/handover.yaml` | Example phase handover |
 | `schemas/deferred/milestone.yaml` | Deferred example of a milestone contract |
 | `04-cli.md` | Command surface, the write transaction, the command policy, provenance, error model, examples |
-| `05-context-bundles.md` | Roles and their mandatory sets, filtering, measures, example bundles, miss handling |
+| `05-context-bundles.md` | Roles and their mandatory sets, filtering, measures, example bundles, fetch handling |
 | `06-workflows.md` | Experiments A to H with exact commands and failure paths |
 | `07-parallelism.md` | Affected paths, conflict classes, scheduler decision, drift audit |
 | `08-migration.md` | The roadmap's tickets, the pilot, metrics, compatibility, recorded departures, rollback |
@@ -185,10 +188,10 @@ this model in this revision.
 | `11-glossary.md` | Terms used consistently across the pack |
 | `12-deterministic-core.md` | The deterministic inventory, change auto-discovery, the state machine per shape, commit messages without a model call |
 | `13-context-delivery.md` | The projection envelope with origins, forms, the deferred delta protocol and push model, the research plan, Q31 to Q40 |
-| `14-review-decisions.md` | The owner's decisions, 1 to 10, and decisions 11 to 42; the design changes they imply; the points that await the owner's confirmation |
+| `14-review-decisions.md` | The owner's decisions, 2.1 to 2.8 and 1 to 10, and decisions 11 to 65; the design changes they imply; the points that await the owner's confirmation |
 | `15-classification-and-rounds.md` | The shape of a change: the risk flags, the shapes with their states, gates, agents and writers, the rounds, the stores and the write rules, the identifiers |
 | `16-testing-in-a-change.md` | Testing inside a change: obligations, two legs, red kinds, the watchlist, mutation by the tool |
-| `17-roadmap.md` | Six tickets that each deliver value alone, in dependency order, with a check matrix for every prefix |
+| `17-roadmap.md` | Nine tickets that each deliver value alone, in dependency order, with a check matrix for every prefix |
 | `18-delivery-study.md` | The figures of the delivery study behind sections 15 to 17 and their reconciliation, without names or ticket references |
 | `REVIEW-2026-11-28-critique-grid.md` | The independent critique of 2026-11-28: its findings, what is good and must not be lost, and the questions for the owner |
 | `REVIEW-2026-11-28-ceo-disposition.md` | The disposition of each finding, finding by finding, and the decisions it produced (34 to 42) |

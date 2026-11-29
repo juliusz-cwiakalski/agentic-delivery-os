@@ -79,10 +79,11 @@ token bill does not change. The read path is a behavior, not a file format. Thre
 change together: the tool serves bundles, the agent definitions instruct bundle-first, and
 the harness makes whole-file reads of artifacts inconvenient or impossible.
 
-**Mitigation:** a path-scoped permission that denies `edit`, `write`, and `read` on
-`doc/changes/**` for agents, with the CLI as the only door. If the harness cannot scope reads,
-deny writes and rely on instructions plus measurement for reads. Add a lint that flags a
-`read` of an artifact in a session trace (telemetry), and report it per role.
+**Mitigation:** a path-scoped permission that denies `edit` and `write` on `doc/changes/**` for
+agents, with the CLI as the only door, added after the pilot shows accidental edits. Reads are
+behavior, not a security boundary: a hard read deny breaks legitimate work and is easy to
+bypass, so reads rely on instructions plus measurement. A lint and a CI check detect hand
+edits, and telemetry counts `read` calls on artifact paths, reported per role.
 
 ### 3. A filtered bundle can be incomplete, and a missing fact costs more than a whole read
 
@@ -123,11 +124,11 @@ If every note writes a commit, the branch becomes noisy, a rebase can conflict, 
 half-written artifact can be committed before its author intended. On the other hand, a
 commit per write is the provenance the owner wants.
 
-**Mitigation:** tool commits are atomic, pathspec-only, and typed (`chore(change): ...`),
-never mix code and artifacts, and are squashed at merge. A write either validates and commits
-or changes nothing. The agent never runs `git commit` for an artifact. Code commits keep the
-commit primitive and the one-commit-per-change rule. If a write must span several fields, the
-command accepts a file or a batch and commits once.
+**Mitigation:** tool commits are atomic, pathspec-only, and typed (`docs(<ref>): write the
+contract`), never mix code and artifacts, and are squashed at merge. A write either validates
+and commits or changes nothing. The agent never runs `git commit` for an artifact. Code commits
+keep the commit primitive and the one-commit-per-change rule. If a write must span several
+fields, the command accepts a file or a batch and commits once.
 
 **Owner decision (2026-11-27):** many tool commits on the change branch, one squash commit on
 the integration branch. The one-commit-per-change rule applies to the merge, not to the
@@ -140,11 +141,11 @@ overlaps silently; a plan that over-declares serializes everything. The same app
 acceptance links and verify commands. The tool cannot invent the plan's intent; it can only
 check consistency and derive suggestions.
 
-**Mitigation:** a `plan audit` at the pull request that compares the declared paths with the
-actual diff and fails or records the drift; tool-assisted path suggestions from imports, grep,
-and test coverage at plan time; a lint that every phase has at least one path, one acceptance
-criterion, and one verify command; retro evidence on misprediction rates. Conservative
-default: undeclared scope serializes.
+**Mitigation:** `retro conflicts`, after the change lands, compares the declared paths with the
+actual diff and records the drift; tool-assisted path suggestions from imports, grep, and test
+coverage at plan time; a lint that every phase has at least one path, one acceptance criterion,
+and one verify command; retro evidence on misprediction rates. Conservative default: undeclared
+scope serializes.
 
 **Owner decision (2026-11-27):** the audit is a learning signal, not a gate for an ordinary
 miss. It records the drift, the merge authority resolves an ordinary conflict, and the retro
@@ -221,8 +222,8 @@ big-bang pull request. Slice 0 and slice 1 first, then slices 2 to 5 tightly seq
 6. **Shape follows the change.** The artifact volume scales with the surface and the
    decisions, never with lines.
 7. **Milestone memory.** Shared context once, per-ticket deltas.
-8. **Measure the read path, not the schema.** Tokens per ticket, read amplification, miss
-   rate, reopens, review edits, cycle time.
+8. **Measure the read path, not the schema.** Tokens per ticket, read amplification, the bundle
+   fetch rate, reopens, review edits, cycle time.
 
 ## Non-goals
 

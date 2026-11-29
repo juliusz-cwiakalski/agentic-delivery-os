@@ -3,7 +3,9 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/planning/concepts/structured-change-artifacts/14-review-decisions.md
 ---
-# 14. Review decisions (parts 3 and 4)
+# 14. Review decisions (parts 2 to 5)
+
+Part 2 holds decisions 2.1 to 2.8, parts 3 and 4 hold decisions 1 to 10, and part 5 holds 11 to 65.
 
 This file records the owner's answers to the challenges and the resulting design changes. It is
 the authoritative delta to the pack; where a core file and this file disagree, this file wins
@@ -102,6 +104,8 @@ is an untyped edit, not an accusation.
 softens challenge 4; `09-open-points.md` Q14 is answered as "detect first, deny writes after
 the pilot".
 
+**Renamed by decision 59:** the repair command is `state repair <ref> --file <path>`.
+
 ### 5. One commit per change means one squash merge
 
 **Owner:** the one-commit rule means one merge to the integration branch. A change has many
@@ -131,6 +135,8 @@ serializes) stays.
 **Design changes:** `07-parallelism.md` changes the audit policy; `09-open-points.md` Q23 is
 answered as "record and learn, fail only out of scope"; `01-analysis.md` challenge 6 is
 updated.
+
+**Renamed by decision 59:** `plan audit` is `retro conflicts`, run after a change lands.
 
 ### 7. The handover is the essence
 
@@ -194,7 +200,7 @@ is answered as "one epic, multiple PRs, one milestone".
 
 ## Part 2: the eight challenges
 
-### 1. Auto-discovery from the worktree registry
+### 2.1. Auto-discovery from the worktree registry
 
 **Owner:** no need to use the branch name; if the delivery start is managed by Jaiship, it
 creates a worktree for the change and records that the worktree is for this change. The change
@@ -209,7 +215,7 @@ change from a lane worktree unless explicitly authorized.
 **Design changes:** `12-deterministic-core.md` changes the resolution order; `05-context-bundles.md`
 notes that the envelope carries no artifact path.
 
-### 2. The ID is implicit by default, not hidden
+### 2.2. The ID is implicit by default, not hidden
 
 **Owner:** no need to hide the ID; the point is the agent does not have to specify "modify
 change 1234" because the context is clear; one workstream, one lifecycle, one change; avoid
@@ -222,7 +228,7 @@ commands default to the current change; `--change` is available for cross-change
 **Design changes:** `12-deterministic-core.md` and `13-context-delivery.md` rephrase "hidden"
 to "implicit"; `04-cli.md` documents the default.
 
-### 3. A gated state machine with workflow templates
+### 2.3. A gated state machine with workflow templates
 
 **Owner:** a state machine with gated transitions; the PM initially evaluates the change type
 and chooses the workflow or reduces states for small changes; later an agent can add a review.
@@ -237,7 +243,7 @@ The machine handles the gated transitions; the PM handles the exceptions.
 `02-artifact-model.md` links the tier to the template; `08-migration.md` sequences the
 template work.
 
-### 4. Deterministic commits from the phase story
+### 2.4. Deterministic commits from the phase story
 
 **Owner:** the delivery plan's goal is also used for commits; each phase is named to tell the
 story (what the phase is about, its goal); the phase name is the first line and the acceptance
@@ -250,7 +256,7 @@ title is linted for a verb phrase with an object and a goal. The tool never inve
 **Design changes:** `12-deterministic-core.md` strengthens the derivation; `03-schemas.md`
 lints the phase title; the plan example is updated.
 
-### 5. Keys that carry meaning stay
+### 2.5. Keys that carry meaning stay
 
 **Owner:** does not mind keys; if they help communication and understanding, keep them.
 
@@ -261,7 +267,7 @@ carry the meaning; the syntax noise goes.
 **Design changes:** `13-context-delivery.md` states the rule; the envelope examples already
 use tables with semantic keys.
 
-### 6. Deltas are parked; focus on slicing
+### 2.6. Deltas are parked; focus on slicing
 
 **Owner:** park versioning; focus on slicing what is provided in the context, for example a
 phase with the handoff message instead of the full plan.
@@ -272,7 +278,7 @@ per role and phase; the `--since` idea stays as a future option, not a slice.
 **Design changes:** `13-context-delivery.md` marks the delta section deferred; `08-migration.md`
 removes the delta slice.
 
-### 7. The push model is out for now
+### 2.7. The push model is out for now
 
 **Owner:** keep it out; the messaging system is another concept for loosely coupled
 coordination, not the strict single-change lifecycle.
@@ -283,7 +289,7 @@ coordination, not the strict single-change lifecycle.
 **Design changes:** `13-context-delivery.md` marks the push section deferred and links the
 related concept; `README.md` removes it from the proposal summary.
 
-### 8. The total-function boundary and the exception budget
+### 2.8. The total-function boundary and the exception budget
 
 **Owner:** agree; do not over-program; use scripting and algorithms where they fit; AI for
 judgment and decisions; do not push program everywhere and end up with dozens of exceptions.
@@ -296,6 +302,8 @@ deterministic 80 percent; the agent does the judgment 20 percent.
 references it.
 
 ## Part 5: classification, rounds and the contract
+
+Decisions 32 and 33 are not reused.
 
 Owner review on 2026-11-28, after a study of real deliveries in product repositories. The
 evidence note is kept outside this pack; the design is in `15-classification-and-rounds.md`.
@@ -376,6 +384,8 @@ value or content? If not, it goes.
 **Decision:** no fixed budget per role. Content follows the removal test. A ceiling scales with
 the contract and warns rather than refuses. The lint flags duplication and boilerplate. The
 miss rate starts at its default and is set from data.
+
+**Name (2026-11-29):** the measure is the bundle fetch rate since decision 59; the rule stands.
 
 **Design changes:** `02-artifact-model.md` (budgets), `05-context-bundles.md`,
 `13-context-delivery.md`; Q8 and Q9.
@@ -468,6 +478,8 @@ introducing it.
 `PH-`, `FIND-` and `RSK-`, all change-local with the contract as the allocator. Do not
 register `PRE-`, `ACT-` or the milestone goals. Section 15, part 10.
 
+**Refined by decision 41:** the verified-fact and finding prefixes are `VFACT-` and `RFIND-`.
+
 ### 26. The roadmap is confirmed
 
 **Owner:** six tickets, each deliverable alone from the top, and any prefix must leave a
@@ -475,6 +487,9 @@ consistent solution. The CEO is responsible for delivery and optimizes for a fas
 because this work improves every later delivery.
 
 **Decision:** `17-roadmap.md`, six tickets in order, with the prefix statement.
+
+**Revised after review 1 (2026-11-29):** nine tickets, T0 and T1 to T8 (`17-roadmap.md`); T0
+(decision 47), T6 and T7 (decision 53) and T8 (decision 57) complete the six.
 
 ### 27. No emergency shape
 
@@ -517,6 +532,8 @@ pilot compares the two prompt policies. Q22 and Q24.
 A form is the default for the first write of a contract (Q36). A hand repair goes through
 `change repair`, so Q17 is superseded by Q14. No external researcher while every point has a
 conclusion (Q40). Ticket hints are a typed block, with labels still allowed (Q49).
+
+**Renamed by decision 59:** the repair command is `state repair <ref> --file <path>`.
 
 ### 34. Who writes the contract
 
@@ -596,12 +613,16 @@ verified-fact and finding prefixes are proposed as `VFACT-` and `RFIND-`. The co
 allocates `AC-`, `PROOF-`, `VFACT-`, `PH-` and `RSK-`; the tool allocates findings in the
 change's event log.
 
+**Superseded in part by decision 46 (2026-11-29):** a step is `PH-01-S02`, under catalog rule R12.
+
 ### 42. Entry documents, levers and evidence
 
 **Decision of the CEO, 2026-11-28 (CG-01 to CG-04, CG-12, CG-16 to CG-18).** Decisions 8 and
 22 carry inline supersession notes. The README and the handover are corrected. Section 17
 states the size of each lever honestly, adds a check matrix for every prefix and one numeric
 criterion per ticket, and makes T5 depend on T4. Section 18 reconciles its counts.
+
+**Numbering (2026-11-29):** decision 8 here is the one of part 4; part 2's decisions are numbered 2.1 to 2.8.
 
 ### 43. A compact form for the stored contract
 
@@ -621,6 +642,10 @@ the coder and 61 for the reviewer. The stored file should still match the intent
 
 The card of the small example should come to about 100 lines. The schema change lands in T2,
 and the examples are emitted again then.
+
+**Measured after review 1 (2026-11-29):** the stored card of the small example is 222 lines,
+and its bundles are 63 lines for the coder and 62 for the reviewer. The compact form is not
+applied before T2.
 
 ### 44. The tool allocates every change-local identifier
 
@@ -668,6 +693,8 @@ adopted by reference in ODR-0002, so the owner confirms these changes.
 prints every identifier of the change with its kind, status, home and the revision that minted
 it. The home of a space is the allocator the catalog names: a section of the contract, the
 event log for `RFIND-`, the repository's register for `INVAR-`. Nothing is stored twice.
+
+**Renamed by decision 59:** `contract ids <ref>`.
 
 
 ### 49. Names that explain themselves
@@ -722,6 +749,8 @@ existing operations, validated as a whole and applied as one write transaction, 
 one event per operation. (c) No command is interactive, and every write prints the state and
 the next allowed command. Planning a remediation from findings automatically is parked.
 
+**Renamed by decision 59:** `state apply <ref> --from-file ops.yaml`.
+
 
 ### 52. Pull-request mode reads through the tool
 
@@ -732,6 +761,8 @@ outside a lane runs `context bundle --for reviewer --ref <ref>`. The reviewer ne
 contract and uses three commands: `obligation run`, `obligation mutate`, `review finding add`.
 How a plain pull-request comment becomes a finding is open.
 
+**Renamed by decision 59:** `contract show <ref> [--since-revision <n>]`.
+
 
 ### 53. The conflict verdict is `change conflicts <ref> <ref>`
 
@@ -739,6 +770,8 @@ How a plain pull-request comment becomes a finding is open.
 declared paths of two contracts, runs at admission to delivery and again before the pull
 request, and the queue runs it pairwise for every ready change. It is ticket T6 on its own,
 after T2; the audit of its predictions is T7.
+
+**Renamed by decision 59:** `contract conflicts <ref> <ref>`.
 
 
 ### 54. The preflight runs again at admission to delivery
@@ -759,7 +792,7 @@ carries one.
 ### 56. Deferred and cut
 
 **Decision of the CEO, 2026-11-29, under delegated authority; open in Q64.** `contextFor`
-leaves the first slices and returns when the miss rate shows a need. `contract form` folds
+leaves the first slices and returns when the bundle fetch rate shows a need. `contract form` folds
 into `contract set`. The second reviewer seat in round one stays only for `security`.
 
 
@@ -776,7 +809,7 @@ apply; their numbers are proposals. Archive and unpack, export and video are a l
 
 **Decision of the CEO, 2026-11-29, under delegated authority; open in Q66.** Three real
 changes per shape, measured against the medians of the delivery study on tokens per change,
-turns per change and the miss rate, with a stop rule the owner states.
+turns per change and the bundle fetch rate, with a stop rule the owner states.
 
 ### 59. Command names follow the naming audit
 
@@ -883,14 +916,14 @@ warns and drops nothing. The removal test and the bundle fetch rate are what kee
 | Area | Change |
 |---|---|
 | Facets | Three stored artifacts: the contract, the typed open items and the handovers; the milestone contract is deferred |
-| Specification | Typed contract plus declared extension slots and progressive depth |
-| Delivery plan | `contextFor` per phase and role; the phase title is the commit subject |
+| Specification | Typed contract plus declared notes; a fact has one statement and there is no depth parameter (decisions 16, 23, 49) |
+| Delivery plan | The phase title is the commit subject; `contextFor` is deferred and returns when the bundle fetch rate shows a need (decision 56) |
 | Handover | Tool-drafted, coder-confirmed, five fields, 1KB |
 | Visibility | Invisible by default; detect; deny writes after the pilot; reads are behavior |
 | Attribution | Tool trailer or an untyped edit; a repair path; tool-written share metric |
 | Commits | Many branch commits, one squash merge; deterministic subjects and bodies |
 | Audit | Learning signal, not a gate; fail only out of scope |
-| Tiers | Slimmer artifacts, never slimmer safety checks; a tier review table |
+| Small changes | Each shape slims the artifact volume and never a safety check; there is no tier review table (decisions 13 and 42) |
 | Delivery | One epic, multiple pull requests, one milestone |
 | Discovery | Worktree registry primary; branch fallback; one lane, one change |
 | ID | Implicit by default, explicit when needed |
@@ -907,7 +940,7 @@ warns and drops nothing. The removal test and the bundle fetch rate are what kee
 | Budgets | No fixed budget per role; the removal test decides content |
 | Storage | Written by the tool: YAML; served to an agent: the Markdown envelope |
 | Author | A new contract author; the specification writer and the plan-writer retire; the test-plan-writer becomes the acceptance author |
-| Roadmap | Six tickets that each deliver value alone, in dependency order |
+| Roadmap | Nine tickets that each deliver value alone, in dependency order |
 | Identifiers | From the catalog: `AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`; findings `RFIND-` |
 | Evidence | Audit facts stay with the change; evidence bodies live in the tool's store; cost comes from the existing telemetry |
 | Proof | An obligation names the observable and the predicate; a base leg and a candidate leg; mutation by the tool |
@@ -918,15 +951,15 @@ warns and drops nothing. The removal test and the bundle fetch rate are what kee
 | Padding | Two digits in every change-local space (decision 45, Q54) |
 | Scoped identifiers | `PH-01-S02`, catalog rule R12 (decision 46, Q55) |
 | Catalog | Six rows, R12, tests cited by name, a register and a lint (decision 47, Q56, Q67, Q68) |
-| Index | `change ids`, a projection (decision 48, Q57) |
+| Index | `contract ids`, a projection (decision 48, Q57) |
 | Names | `notes`, `proofs`, `edit`, `impact` and the rest of decision 49 (Q58) |
 | Findings | Five statuses, a route by category, and the definition of done checks them (decision 50, Q59) |
-| Batch | List inputs; `change apply`; no interactive command (decision 51, Q60) |
-| Pull-request mode | `.gitattributes`, `change show`, a bundle outside a lane (decision 52, Q61) |
-| Conflicts | `change conflicts`, ticket T6 on its own (decision 53, Q62) |
+| Batch | List inputs; `state apply`; no interactive command (decision 51, Q60) |
+| Pull-request mode | `.gitattributes`, `contract show`, a bundle outside a lane (decision 52, Q61) |
+| Conflicts | `contract conflicts`, ticket T6 on its own (decision 53, Q62) |
 | Admission | The preflight again at admission (decision 54) |
 | Executor | An optional executor on a phase (decision 55, Q63) |
-| Deferred | `contextFor`, `contract form`, the second seat (decision 56, Q64) |
+| Deferred | `contextFor` until the bundle fetch rate shows a need; the second seat only for `security`; `contract form` is `contract set` with no file (decision 56, Q64) |
 | Evidence vault | Host-level; five commands in T5 (decision 57, Q65) |
 | Pilot gate | After T4, with a stop rule (decision 58, Q66) |
 | Command names | The `change` and `pm` families dissolve into existing families (decision 59, Q69) |

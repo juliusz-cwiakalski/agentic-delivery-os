@@ -188,22 +188,22 @@ Options:
 
 - A: as proposed, adjust after the pilot.
 - B: smaller, with more on-demand fetches.
-- C: larger, with fewer misses.
+- C: larger, with fewer fetches.
 
 Default: A.
 
-If wrong: token waste or a high miss rate.
+If wrong: token waste or a high bundle fetch rate.
 
 Answer: to be honest I'm not sure if having strict budgets is proper way to go - the budget would strongly depend on the size of the change. We cannot make it fixed (and this issue works both ways - for small change having a context budget too high would be a poetential waste). What I really think is that we should encode ruels that we put there only things that are really relevant for effective dleivery, we avoid fluff, filler words, we avoid repeating same information in multiple context etc. I really like this test: "would removing this word/phrase/sentence reduce accuracy/value/content of the artifact? if no then it can be removed". In other words we should aim for as small artifacts as possible but not smaller. And this applies to everything we store: ticket content/descriptions/comments, to the specs docs, architectures etc. I'm open to re-discuss it and you can try to convince me we should have strict limits but then also explain how to addres a huge change that would just loose if we set strict limit on artifact.
 
 **Recorded (2026-11-28):** No fixed budget per role. Content follows the removal test: if removing a word, a sentence or a section would not lower accuracy, value or content, it goes. Nothing is repeated across sections. A ceiling scales with the contract (per criterion, decision and phase) and warns rather than refuses.
 
-### Q9. What is the acceptable bundle miss rate?
+### Q9. What is the acceptable bundle fetch rate?
 
 Priority: **P1**.
 
-Why it matters: the miss rate is the main evidence that the context contract is right. A miss
-that causes rework is worse than a whole-file read.
+Why it matters: the bundle fetch rate is the main evidence that the context contract is right. A
+fetch that causes rework is worse than a whole-file read.
 
 Options:
 
@@ -386,6 +386,7 @@ If wrong: either friction or a silent edit.
 Answer:
 
 **Explained and proposed (2026-11-28):** the import is the migration case: bringing a file into the managed form outside the typed commands, for example a hand repair of a broken artifact or a draft written elsewhere. Q14 already answers it: such an edit goes through `change repair`, which validates, commits and records who repaired it, so no separate waiver is needed. The owner accepted this on 2026-11-28: Q17 is closed as superseded by Q14.
+**Renamed (2026-11-29, decision 59):** the command is `state repair <ref> --file <path>`.
 
 ## Workflow
 
@@ -619,7 +620,7 @@ Options:
 
 - A: 20 percent to continue, 30 to 40 percent to scale.
 - B: 30 percent to continue.
-- C: any reduction, as long as the miss rate is low.
+- C: any reduction, as long as the bundle fetch rate is low.
 
 Default: A.
 
@@ -673,6 +674,8 @@ Answer: To naswer I'd need to understand what is included in each slice -> could
 **Roadmap proposed (2026-11-28):** `17-roadmap.md`: six tickets, each worth merging on its own, in dependency order, collapsing to three. Confirm the count and the order.
 
 **Confirmed (2026-11-28):** six tickets, delivered from the top. Each depends only on the tickets above it, and any prefix leaves Jaiship in a consistent state. The CEO is responsible for delivery and optimizes for speed.
+
+**Revised after review 1 (2026-11-29):** nine tickets, T0 and T1 to T8, each worth merging alone and delivered from the top (`17-roadmap.md`).
 
 ## Part 3 and 4 additions
 
@@ -948,6 +951,7 @@ payloads, and a replay can disagree with what the tool showed.
 
 Answer:
 **Open (2026-11-29).** The examples are emitted again with the settled list in T2.
+**Noted (2026-11-29):** `03-schemas.md` lists the ten kinds of default A.
 
 ### Q52. Where do the plan's scheduler fields live?
 
@@ -978,7 +982,7 @@ Answer:
 
 Q53 to Q68 come from the owner's remarks, assessed in `tmp/review-1-assesment.md` (local);
 Q69 to Q73 come from the skim of the other concept documents, recorded in the same assessment. The remarks are assessed in `tmp/review-1-assesment.md` (local). Each
-question below is applied in the pack as its default, as decision 44 to 58 of
+question below is applied in the pack as its default, as decisions 44 to 64 of
 `14-review-decisions.md`. An answer other than the default reverses it.
 
 ### Q53. Who mints a change-local identifier?
@@ -1063,7 +1067,7 @@ Why it matters: the owner asked for an index of the identifiers that are local t
 
 Options:
 
-- A: a projection: `change ids <ref>` prints every identifier with its kind, status, home and the revision that minted it; the home is the allocator the catalog names
+- A: a projection: `contract ids <ref>` prints every identifier with its kind, status, home and the revision that minted it; the home is the allocator the catalog names
 - B: a stored index in the change folder, rewritten by every write
 
 Default: A.
@@ -1118,8 +1122,8 @@ Why it matters: ten findings and a remediation step are otherwise eleven command
 
 Options:
 
-- A: list inputs in T2 and T3, and `change apply` in T3
-- B: list inputs only; `change apply` is parked
+- A: list inputs in T2 and T3, and `state apply` in T3
+- B: list inputs only; `state apply` is parked
 - C: both parked; agents chain independent commands in one shell call
 
 Default: A.
@@ -1152,11 +1156,11 @@ Answer:
 
 Priority: ****P2****.
 
-Why it matters: the owner's first wording was `changes-overlap-report`; the experiments wrote `plan conflicts`; the `change` family holds `current`, `classify`, `cost`, `repair` and `migrate`.
+Why it matters: the owner's first wording was `changes-overlap-report`; the experiments wrote `plan conflicts`; the naming audit admits no `change` family, so the command takes the family that owns its object.
 
 Options:
 
-- A: `change conflicts <ref> <ref>`
+- A: `contract conflicts <ref> <ref>`
 - B: `changes overlap <ref> <ref>`
 - C: another name
 
@@ -1190,7 +1194,7 @@ Answer:
 
 Priority: ****P2****.
 
-Why it matters: the owner asked whether the design is over-engineered. Three things leave the first slices: `contextFor`, the per-role include and exclude map of a phase, which returns when the miss rate shows a need; the separate `contract form` command, folded into `contract set`; and the second reviewer seat in round one, kept only for `security`.
+Why it matters: the owner asked whether the design is over-engineered. Three things leave the first slices: `contextFor`, the per-role include and exclude map of a phase, which returns when the bundle fetch rate shows a need; the separate `contract form` command, folded into `contract set`; and the second reviewer seat in round one, kept only for `security`.
 
 Options:
 
@@ -1200,7 +1204,7 @@ Options:
 
 Default: A.
 
-If wrong: under A a bundle may serve a section a role never needed, which the miss rate will show; under B the author maintains a map before any measurement asks for it.
+If wrong: under A a bundle may serve a section a role never needed, which the bundle fetch rate will show; under B the author maintains a map before any measurement asks for it.
 
 Answer:
 **Open (2026-11-29).** Decision 56 applies A.
@@ -1232,7 +1236,7 @@ Why it matters: no change has run under the design; the examples show sizes, not
 
 Options:
 
-- A: three real changes per shape after T4; measured against the medians of the delivery study: tokens per change, turns per change and the miss rate; proposed stop rule: simplify before T5 if a light change needs more turns than today's lite path, or tokens per change do not fall by a third
+- A: three real changes per shape after T4; measured against the medians of the delivery study: tokens per change, turns per change and the bundle fetch rate; proposed stop rule: simplify before T5 if a light change needs more turns than today's lite path, or tokens per change do not fall by a third
 - B: other numbers
 - C: no gate
 

@@ -83,8 +83,9 @@ The specification was completed at 05:54, reopened at 11:48 and 12:26 after test
 findings, and re-completed at 13:30. The test plan completed at 14:16, the delivery plan at
 14:02, and DoR at 14:17. The loop cost about 2.5 hours and added sections to the artifacts.
 It is structural: the test plan is authored after the specification is declared complete, so a
-gap can only be found after a "complete" state. A gap bundle and a cheap completeness check
-before test planning are the design response.
+gap can only be found after a "complete" state. The design response is in
+`15-classification-and-rounds.md`, section 5: one contract, written in one pass, with the proofs
+beside the criteria, and a preflight that runs before any reader.
 
 ## Review churn
 
@@ -128,7 +129,7 @@ deleted.
   a hypothesis until the pilot.
 - That the bundle fetch rate will be low. That is the main risk, and it is measured in the pilot.
 - That the plan's affected paths will be accurate. The audit and the retro measure it.
-- That the harness can deny path reads. That is an implementation question (open point 15).
+- That the harness can deny path writes. That is an implementation question (open point 15).
 - That the lifecycle change will not increase authoring cost. The pilot measures both sides.
 
 ## How the concept's success is measured
@@ -138,7 +139,7 @@ deleted.
 | Input tokens per 1k changed lines | about 397k | 250k or less | session store |
 | Read amplification | about 35x | 5x or less | read tool counts |
 | Artifact bytes per 1k changed lines | about 47KB | 25KB or less | change folder |
-| Bundle fetch rate | not measured | 10 percent or less | context fetch events |
+| Bundle fetch rate | not measured | 10 percent or less | the host-local fetch store |
 | Reopens per ticket | 2 in this lane | 1 or less | phase registry |
 | Edits after review per 10k lines | about 373 | 150 or less | session store |
 | Hand-edit incidents | 1 in this lane | 0 after the pilot | lint and CI |

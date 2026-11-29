@@ -5,8 +5,8 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 08. Migration: tickets, pilot, metrics
 
-Status: governed by `14-review-decisions.md` (decisions 4, 5, 10, 16, 17, 21, 26, 29, 31, 36,
-40, 47, 52, 53, 56 to 60 and 62) and by `17-roadmap.md`.
+Status: governed by `14-review-decisions.md` (decisions 4, 5 and 10 of part 4, 16, 17, 21, 26,
+29, 31, 36, 40, 47, 52, 53 and 56 to 63) and by `17-roadmap.md`.
 
 ## Principles
 
@@ -49,7 +49,7 @@ Six placements matter to a repository that adopts the tickets one by one:
 Two stages (decision 17; Q27 and Q28), behind a gate after T4 (decision 58; Q66).
 
 1. **Three real changes of each shape, after T4.** Three light, three flagged and three
-   phased changes, none of them a foundation ticket, delivered through T1 to T5. Before the
+   phased changes, none of them a foundation ticket, delivered through T1 to T4. Before the
    surface map is frozen, past diffs are replayed against draft maps and the flagged share is
    reported. The gate measures them against the medians of the delivery study on tokens per
    change, turns per change and the bundle fetch rate, and applies the stop rule the owner
