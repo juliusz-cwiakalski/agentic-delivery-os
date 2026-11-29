@@ -1,0 +1,124 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-419
+branch: feat/GH-419/provider-watch-live-response-shapes
+status: PASS
+summary: >
+  The change reads the two live provider shapes correctly and keeps every
+  contract additive. The coding-plan mapping implements Appendix B exactly
+  (future reset wins, all-past-and-valid clears, mixed past/absent fails
+  provider.quota.reset_missing, reset == nowMs is past, every park has
+  expiresAtMs > nowMs and waitSeconds = ceil((expiresAtMs - nowMs)/1000)). The
+  DeepSeek mapping evaluates is_available before any balance parse, maps false
+  to the delivered provider.quota.exceeded / quota-exhausted /
+  provider.quota.reset_missing account-unavailable:top-up refusal (never an
+  outage), matches the declared currency exactly and case-sensitively, never
+  sums on a declared-but-absent or duplicate currency, and uses exact decimal
+  comparison with separate two-digit display. Unknown shapes are always failed
+  with provider.quota.malformed and a sorted, de-duplicated, allowlisted,
+  16/64/256-bounded observedFields (names only; absent for non-object bodies),
+  never clear. The view and human output are additive (limits/observedFields,
+  per-limit UTC line, malformed: <class> source, stale view unchanged), the
+  cross-path parity test pins watch-vs-provider-quota agreement, and the two
+  RSK-10 delivered cells are re-pinned to provider.quota.malformed with no
+  weakening. Verified green locally: 377 targeted tests across the watch,
+  parity, park-table, unknown-shape, view, golden, structure and check suites;
+  pnpm typecheck; doc-distribution guard. Findings are minor plan/artifact
+  consistency nits; no code, security, or spec defect was found.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 3
+spec_compliance: PASS
+plan_compliance: PASS
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-419--provider-watch-live-response-shapes/chg-GH-419-plan.yaml:511
+    message: >
+      Plan phase 6 declares only the three feature pages plus
+      tests/checks/doc-conformance.test.ts and states "No other document is
+      edited", but the delivered docs commit (a0190ff17) also edits
+      doc/guides/provider-conditions-and-parks.md and
+      doc/planning/oss-tooling/milestones/m1/commands/provider.md. The guide was
+      sanctioned by DoR iteration-2 disposition #1 as a @doc-syncer tracked-doc
+      reconciliation and the M1 reference was closed in the doc-syncer second
+      pass, so the content is correct and doc-conformance pins it; the plan and
+      spec text still understate the delivered set, which contradicts the plan's
+      own declaration discipline and its SCOPE_DEVIATION trigger.
+    suggestion: >
+      Add both paths to phase 6 scope in a plan revision (or add an explicit note
+      that the tracked operator guide and M1 command reference are reconciled by
+      @doc-syncer), and align spec §22/§7.1 with the executed set.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-419--provider-watch-live-response-shapes/chg-GH-419-pm-notes.yaml:250
+    message: >
+      The phase-6 / system_spec_update completion note describes the reconciliation
+      but names neither the docs commit hash (a0190ff17) nor a test result, while
+      the plan's completion-evidence rule asks each completed plan phase to name
+      the commit and its verification. The commit exists and doc-conformance
+      ran green, so this is an evidence-recording gap only (the note was written
+      in the same commit it would cite).
+    suggestion: >
+      Append one pm-notes entry naming a0190ff17 and the doc-conformance run
+      result (or record the commit in the phase-7 completion evidence).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-419--provider-watch-live-response-shapes/chg-GH-419-spec.md:204
+    message: >
+      Spec §7.1 (In Scope) still says the phase-7 reconciliation covers the
+      provider-profiles and config-layer pages (two), while §16, §22, Appendix E
+      bullet 11 and plan phase 6 name three (adding feature-provider-engine.md).
+      The engine page was in fact reconciled, and readiness iteration 2 recorded
+      this as a non-blocking disposition.
+    suggestion: >
+      Correct §7.1 at the next specification touch so the in-scope list matches
+      the three-page reconciliation set.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: info
+    confidence: medium
+    category: testing
+    location: tests/structure/provider-watch-shape-contract.test.ts:21
+    message: >
+      AC-F9-1 / test-plan CB-1 describe a contract test that pins "the exact
+      documented keys and types" of each committed live fixture. The committed
+      fixtures do carry every documented key with the correct type, and the
+      gating keys are enforced behaviourally plus through the allowlist-constant
+      test, but no test reads the fixture JSON and asserts its exact key set, so
+      dropping a non-gating documented field (granted_balance,
+      topped_up_balance, msg, unit, number) from a fixture would stay green.
+    suggestion: >
+      Optional: add one assertion per live fixture that its parsed key set (and
+      the documented value types) equals the Appendix A documented keys, so the
+      non-gating pins are executable rather than declarative.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-11-29T23:30:00Z
+next_step: PROCEED

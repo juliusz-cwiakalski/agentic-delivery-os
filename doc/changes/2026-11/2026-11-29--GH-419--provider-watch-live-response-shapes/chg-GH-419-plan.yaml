@@ -2,9 +2,9 @@
 # GH-419: M4-S48: The provider watches cannot read the live quota and balance
 # APIs (M4)
 #
-# Plan revision v1.1 (2026-11-29), derived from change spec v1.3 (28 acceptance
+# Plan revision v1.2 (2026-11-29), derived from change spec v1.4 (28 acceptance
 # criteria, DEC-1..DEC-8, DM-1..DM-7, NFR-1..NFR-12, RSK-1..RSK-10, Appendices
-# A..E) and test plan v1.2 (45 cases, the 31-file fixture inventory, the gate
+# A..E) and test plan v1.3 (45 cases, the 31-file fixture inventory, the gate
 # battery, and the section 7 automation mapping). Six delivery phases, ids 1
 # to 6. All phases are `kind: delivery`; the tier is `full`.
 #
@@ -14,6 +14,10 @@
 # corrected; the header re-points to spec v1.3 and test plan v1.2; phase 5
 # records the announcementCodeForCondition decision. No phase id, kind, order,
 # scope removal, AC/TC ownership, or tier change.
+# v1.2 — review iteration 1 finding F-1: phase 6 declares the two additional
+# documentation pages phase 7 reconciled (the conditions-and-parks guide and the
+# M1 provider command reference), and the header derives from spec v1.4. No
+# phase id, kind, order, scope removal, AC/TC ownership, or tier change.
 #
 # Declaration discipline (the commit primitive stages the declared scope, so a
 # path a phase changes and no phase declares is unstaged drift):
@@ -31,8 +35,8 @@
 #   - the change-folder artifacts (spec, test plan, pm-notes) are NOT declared:
 #     the phase-completion commit adds the change folder itself;
 #   - no OpenAI mapping, fixture, or assertion is declared; no state, transport,
-#     timer, or park policy module is declared; no document outside the three
-#     named feature pages is declared.
+#     timer, or park policy module is declared; no document outside the five
+#     named documentation pages is declared.
 #
 # The one new source module is `packages/adapters/src/provider-quota/evidence.ts`
 # (the two documented-field allowlists of Appendix A and one pure bounding
@@ -507,8 +511,22 @@ phases:
     #     states that `provider.quota.reset_missing` applies to an absent or
     #     `null` reset only, while a present non-numeric reset is
     #     `provider.quota.malformed` on both paths; its live Z.AI shape stays
-    #     canonical and is linked from the profiles page, never duplicated.
-    # No other document is edited.
+    #     canonical and is linked from the profiles page, never duplicated;
+    #   - `doc/guides/provider-conditions-and-parks.md`: the guide narrows
+    #     `reset_missing` to an absent or `null` reset, states that a present
+    #     non-numeric reset is `provider.quota.malformed` on both paths, and
+    #     records that both DeepSeek top-up refusals reuse
+    #     `provider.quota.reset_missing` under
+    #     `provider.quota.exceeded`/`quota-exhausted`;
+    #   - `doc/planning/oss-tooling/milestones/m1/commands/provider.md`: the M1
+    #     command reference carries the additive `limits`/`observedFields` view
+    #     members, the `malformed: unknown_shape` source, the per-limit human
+    #     line, and corrected examples.
+    # These are the five documentation pages this change reconciles; no other
+    # document is edited. The two tracked-doc pages beyond the three feature
+    # pages are `@doc-syncer` reconciliations at lifecycle phase 7 as well: the
+    # phase-7 completion commit carried them and the tool disclosed them as
+    # scope drift before this revision declared them.
     #
     # `tests/checks/doc-conformance.test.ts` is declared and updated in this
     # phase (the declaration GH-350/GH-416 use): the existing required phrase
@@ -534,6 +552,8 @@ phases:
     # that did not run is never reported as passing.
     scope:
       files:
+        - doc/guides/provider-conditions-and-parks.md
+        - doc/planning/oss-tooling/milestones/m1/commands/provider.md
         - doc/spec/features/feature-config-layer.md
         - doc/spec/features/feature-provider-engine.md
         - doc/spec/features/feature-provider-profiles.md

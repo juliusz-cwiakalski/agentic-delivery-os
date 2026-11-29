@@ -13,7 +13,7 @@ phases:
   dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
   delivery: { started: null, completed: 2026-11-29T22:05:25.676Z }
   system_spec_update: { started: null, completed: 2026-11-29T22:14:35.686Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-11-29T22:25:19.659Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -267,6 +267,39 @@ notes:
       table gained GH-419 rows for the profiles, config-layer and
       command-reference statements. The closed vocabularies and the six watch
       conditions are unchanged; no decision record was required."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 1 (code-review/review-iter-1.yaml): PASS with four
+      minor/nit findings and no critical, high, or medium finding; all 28 ACs
+      covered, the Appendix B truth table exact, the unknown-shape evidence
+      bounded and names-only, the currency basis fail-closed, cross-path parity
+      proven, the two RSK-10 re-pins corrected rather than weakened, and the
+      docs consistent. Dispositions: F-1 (minor) the plan and spec understated
+      the delivered doc set because phase 7 also reconciled
+      provider-conditions-and-parks.md and the M1 provider command reference;
+      corrected in spec v1.4 and plan v1.2. F-2 (nit) a phase-7 evidence note
+      now names commit a0190ff17 and the doc-conformance run (this note set).
+      F-3 (nit) spec §7.1 said two phase-7 pages; corrected in v1.4. F-4 (minor,
+      AC-F9-1) no test pinned the canonical fixtures' exact key sets, so a
+      non-gating documented field could vanish; closed by test commit 580310d93
+      adding exact top-level and entry key/type assertions for
+      deepseek/live-clear.json and coding-plan/live-clear.json (13 pass,
+      typecheck clean). The commit primitive composed a docs(GH-419) subject for
+      that test edit; the subject is disclosed here and was not rewritten. The
+      reviewer re-runs as iteration 2 on the final tree before review_fix is
+      completed."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 2 (code-review/review-iter-2.yaml): PASS. All four
+      iteration-1 findings are closed and verified: F-1 by spec v1.4 and plan
+      v1.2 (the delivered five-page documentation set, with both extra pages
+      declared in phase 6 and the plan still valid/readyForDevelopment); F-2 by
+      the pm-notes evidence naming commit a0190ff17 and the doc-conformance run;
+      F-3 by spec §7.1; F-4 by test commit 580310d93 (exact fixture key/type
+      pins; 13 pass, typecheck clean, no existing assertion weakened). One new
+      nit, a plan header citation of test plan v1.2 where the test plan is v1.3,
+      is corrected before this phase closes. No critical, high, or medium
+      finding. AC-F9-2 remains the correctly deferred manual PR obligation."
     type: info
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is
