@@ -20,7 +20,7 @@ it was made by the tool. Phase handovers would let a fresh coder continue withou
 the whole change. Affected paths in the plan would let the scheduler decide parallel versus
 serial before any code exists.
 
-The pack does thirteen things:
+The pack does fourteen things:
 
 1. It **challenges** the vision where it is over-optimistic, with measurements from real
    changes (section 01).
@@ -50,19 +50,22 @@ The pack does thirteen things:
     artifacts as they were against the artifacts as the design produces them (`examples/`).
 12. It maps every new name to the name or the practice it replaces (section 19).
 13. It shows the lifecycle in diagrams, with the commands per agent (section 20).
+14. It states what it takes from, composes, extends or supersedes in each of the other concept
+    documents (section 21).
 
 ## How to review it
 
 Read in this order. The state of the review is in this file and in `14-review-decisions.md`;
 `HANDOVER-2026-11-28.md` is superseded. The critique of 2026-11-28 and the CEO's disposition
 of it are `REVIEW-2026-11-28-critique-grid.md` and `REVIEW-2026-11-28-ceo-disposition.md`;
-decisions 34 to 42 come from them, and decision 43 from the worked examples.
+decisions 34 to 42 come from them, decision 43 from the worked examples, and decisions 44 to 65 from
+the owner's review of 2026-11-29 and from the skim of the other concept documents.
 
 1. `01-analysis.md` for the verdict and the challenges. If you disagree with the challenges,
    the rest of the pack changes.
 2. `19-vocabulary.md` for the names: each new name with a plain definition, and the
    name or the practice it replaces. Come back to it when a term is new.
-3. `14-review-decisions.md` for the owner's decisions, 1 to 10, and for decisions 11 to 43.
+3. `14-review-decisions.md` for the owner's decisions, 1 to 10, and for decisions 11 to 65.
    Where any other file and this file disagree, the decisions file wins.
 4. `02-artifact-model.md` for the model: the stored artifacts, their identifiers, and the
    rules that decide their content.
@@ -74,7 +77,8 @@ decisions 34 to 42 come from them, and decision 43 from the worked examples.
 8. `08-migration.md` for how to get there in slices.
 9. `09-open-points.md` for the questions and the owner's answers; five carry a note that
    corrects them after the critique.
-   Q50 to Q52 were opened by the lifecycle guide; each carries a default.
+   Q50 to Q52 were opened by the lifecycle guide and Q53 to Q73 by review 1; each carries the default
+   the pack applies.
 10. `10-evidence.md` for the measurements behind the claims and their caveats.
 11. `12-deterministic-core.md` for what the tool should own: change resolution, the state
     machine, and deterministic commit messages.
@@ -89,9 +93,11 @@ decisions 34 to 42 come from them, and decision 43 from the worked examples.
 17. `20-lifecycle-guide.md` for the whole lifecycle in diagrams: one flowchart per shape,
    the commands per agent in two sequence diagrams, the stores, and two tables. Read it
    after sections 04, 12 and 15, and before the examples.
-18. `examples/small-GH-389/` and `examples/large-GH-416/` for the two worked examples; read each
+18. `21-relations.md` for what the pack takes from each of the other concept documents and what it
+   changes there; read it when a section cites another concept.
+19. `examples/small-GH-389/` and `examples/large-GH-416/` for the two worked examples; read each
     folder's `README.md` first.
-19. `11-glossary.md` for the terms, last.
+20. `11-glossary.md` for the terms, last.
 
 The three points that await your confirmation are under "What is settled, what is open".
 Answer them in `09-open-points.md`, under the question each one belongs to, or as a comment
@@ -115,7 +121,8 @@ the draft PR is opened on request.
    impossible by harness permission.
 - **Read by bundle.** An agent asks for `context bundle --for <role> --change <ref> --phase
   <id>` and receives a bounded, ordered set of sections with a `missing` list. It never reads
-  a whole artifact. On-demand `context get --section <id>` is the escape hatch.
+  a whole artifact. On-demand `context get --section <id>` fetches one section; it is a primitive like the others,
+not an escape hatch.
 - **Plan is the scheduler's input.** Each phase declares its affected paths, its acceptance
   criteria, its tests, and its verify commands. Overlap between two changes is computed, not
   predicted. Drift between declared and actual paths is audited at the pull request.
@@ -189,6 +196,7 @@ this model in this revision.
 | `examples/large-GH-416/` | A real change of about 12.6k lines under the design: the full contract, the handover, three briefs, three bundles, the findings of the pre-code reader and the reviewer, the cost view, the definition of done, and the side-by-side |
 | `19-vocabulary.md` | Review aid: the new names with plain definitions, the old name or practice each replaces, the eleven phases against the nine states, the names that were dropped |
 | `20-lifecycle-guide.md` | Review aid: a flowchart per shape, the commands per agent in two sequence diagrams, the stores, two tables, and where the files still disagree |
+| `21-relations.md` | Review aid: what the pack takes or composes, extends or supersedes, follows and does not preclude in the other concept documents, with a locator per row, and the registries it updates |
 
 ## Related concepts and work items
 
