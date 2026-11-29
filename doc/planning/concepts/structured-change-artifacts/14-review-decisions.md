@@ -772,8 +772,10 @@ marks the tool-written files `-diff` and `linguist-generated`. `change show <ref
 [--since-revision <n>]` renders the contract and what changed since a revision. A reviewer
 outside a lane runs `context bundle --for reviewer --ref <ref>`. The reviewer never edits the
 contract and uses three commands: `obligation run`, `obligation mutate`, `review finding add`.
-A plain pull-request comment becomes a finding when the PM records it with `review finding add`
-(decision 76).
+How a plain pull-request comment becomes a finding is open.
+
+**Completed by decision 76 (2026-11-29):** the PM records a plain pull-request comment as a finding
+with `review finding add`, so the definition of done sees it.
 
 **Renamed by decision 59:** `contract show <ref> [--since-revision <n>]`.
 
@@ -951,11 +953,11 @@ The authority of each answer is recorded, because the two are not the same thing
 | Q51 | delegated: the CEO chooses the scope that fits current and planned work |
 | Q50, Q52, Q68, the five confirmations of 2026-11-28, and the remaining questions | the recorded default, accepted under delegated authority |
 
-"CEO under delegated authority" below names a recorded default, never an owner statement in the
-owner's words. Each decision here is additive: it names the decision it amends and rewrites
+"CEO under delegated authority" below means the CEO-agent, authorized under user-delegated
+autonomous authority: it names a recorded default, never an owner statement in the owner's words. Each decision here is additive: it names the decision it amends and rewrites
 none of decisions 1 to 65.
 
-### 66. A change is created without a durable identifier
+### 66. A new contract item is created without a durable identifier
 
 **Owner direction, 2026-11-29 (Q53); recorded by the CEO under delegated authority; supersedes
 decision 44 in part.** The owner questioned the value of a number proposed by the author before
@@ -985,10 +987,12 @@ second write, and a proposal that cannot collide is the tool's allocation in dis
 
 ### 67. The vault sits beside telemetry and is identified by provenance
 
-**Owner direction, 2026-11-29 (Q72); recorded by the CEO under delegated authority; amends
-decisions 57 and 63.** The owner asked for evidence stored beside the telemetry, scoped to the
-repository and the ticket, and possibly to the branch, and for the difference between what the
-tool observed and what is independently true to survive.
+**Owner direction, 2026-11-29 (Q72); the mechanism chosen by the CEO, authorized under
+user-delegated autonomous authority; amends decisions 57 and 63.** The owner asked where the
+evidence should live: beside the telemetry, scoped to the repository and the ticket, possibly to
+the branch. Items 1 to 3 below answer that question. Items 4 to 7 (the provenance of a record,
+the three trust levels and the deferred collector) are the CEO's refinement, not an owner
+statement: they keep the difference between what the tool observed and what is independently true.
 
 1. **Location.** The store is a host-level directory under the configured state root, in the tree
    beside the harness telemetry, never inside a worktree or a checkout. The root is configured;
@@ -1129,8 +1133,10 @@ it:
 
 ### 76. The remaining defaults stand
 
-**Delegated by the owner, 2026-11-29; recorded by the CEO under delegated authority.** These
-defaults are accepted as written. None of them is an owner statement in his words.
+**Closed on 2026-11-29.** The first five rows and the row of Q71 are the owner's explicit answers,
+given on that date: Q54, Q55, Q56, Q57, Q58 and Q71. The other rows are the recorded defaults,
+decided by the CEO-agent authorized under user-delegated autonomous authority; none of those is an
+owner statement in his words.
 
 | Question | Answer as recorded | Decision |
 |---|---|---|

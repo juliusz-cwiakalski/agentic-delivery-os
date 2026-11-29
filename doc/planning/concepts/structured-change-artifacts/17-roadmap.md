@@ -115,7 +115,8 @@ The baseline for the delivery conversation, and nothing here waits for an owner 
   This document makes no claim about their state at the time of delivery. The sequencing notes of
   #405, #407 and #391 stand as recorded; this epic is placed before #405, #407 and #367 in the
   order of record.
-- **One tracker gap is readiness, not design:** the epic and its tickets carry no milestone yet,
-  and attaching the milestone is part of that readiness check.
+- **Tracker placement is settled:** the epic and its nine tickets are in M6, Efficient change
+  delivery. The delivery conversation verifies their sequencing and readiness live before
+  starting the first lane.
 - **Refinements after observation** go through one superseding decision each. The dated answers in
   `09-open-points.md` are not rewritten.
