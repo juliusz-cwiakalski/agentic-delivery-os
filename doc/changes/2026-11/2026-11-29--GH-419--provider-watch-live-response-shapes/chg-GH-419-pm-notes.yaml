@@ -11,7 +11,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-29T21:35:48.465Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
   dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-29T22:05:25.676Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -271,8 +271,8 @@ notes:
       tests/behaviour/provider-watch-currency-config.test.ts` 6 pass / 0 fail;
       `bun test tests/behaviour/provider-profile-config.test.ts
       tests/structure/config-contract.test.ts
-      tests/structure/provider-profile-contract.test.ts` 37 pass / 0 fail;
-      `bun test tests/checks/privacy-release.test.ts
+      tests/structure/provider-profile-contract.test.ts` 37 pass / 0 fail; `bun
+      test tests/checks/privacy-release.test.ts
       tests/structure/changeset-additivity.test.ts` 19 pass / 0 fail (the
       changeset is present and additive); `pnpm typecheck` exit 0. Evidences
       AC-F4-1, AC-F4-2 (configuration half) and the contract basis of
@@ -302,16 +302,16 @@ notes:
       tests/behaviour/provider-watch-mappings.test.ts
       tests/behaviour/provider-profile-edge-wiring.test.ts` 98 pass / 0 fail;
       `bun test tests/structure/provider-watch-shape-contract.test.ts
-      tests/structure/content-inventory.test.ts` 23 pass / 0 fail;
-      `bun test tests/behaviour/provider-watch-status.test.ts
-      tests/checks/provider-hermetic.test.ts` 22 pass / 0 fail;
-      `pnpm typecheck` exit 0. Evidences AC-F1-1..AC-F1-5, the DeepSeek arms of
-      AC-F5-1..AC-F5-4, AC-F6-1/2, AC-F4-2 (mapping half), AC-F9-1 (DeepSeek
-      fixture) and NFR-5. Adaptation recorded: TC-WSHAPE-002/TC-WCURR-003 as
-      written ask a *failed* below-floor result to carry a summary naming the
-      amount and currency; the delivered failed union carries no snapshot, so
-      the amount/basis is proven on a clear arm at the same declared currency
-      and the failed arm asserts the delivered `below-floor:top-up` class."
+      tests/structure/content-inventory.test.ts` 23 pass / 0 fail; `bun test
+      tests/behaviour/provider-watch-status.test.ts
+      tests/checks/provider-hermetic.test.ts` 22 pass / 0 fail; `pnpm typecheck`
+      exit 0. Evidences AC-F1-1..AC-F1-5, the DeepSeek arms of AC-F5-1..AC-F5-4,
+      AC-F6-1/2, AC-F4-2 (mapping half), AC-F9-1 (DeepSeek fixture) and NFR-5.
+      Adaptation recorded: TC-WSHAPE-002/TC-WCURR-003 as written ask a *failed*
+      below-floor result to carry a summary naming the amount and currency; the
+      delivered failed union carries no snapshot, so the amount/basis is proven
+      on a clear arm at the same declared currency and the failed arm asserts
+      the delivered `below-floor:top-up` class."
     type: info
     date: "2026-11-29"
   - text: "Plan phase 3 complete (coding-plan live envelope, shared token rule,
@@ -323,12 +323,12 @@ notes:
       malformed-reset classification (only the reset rule; output shape
       unchanged), the replaced `coding-plan/**` live fixtures and new
       `malformed/coding-plan-*` files, the new coding-plan-shape, park-table and
-      parity suites, and the fixture-path re-pins in
-      `provider-watch-mappings`, `provider-watch-status`,
-      `provider-watch-freshness`, `provider-profile-legacy-decision-table`, plus
-      the coding-plan arms of `provider-watch-unknown-shape` and the two
-      deliberate `provider-quota-evaluation` cells (`reset-malformed.json` and
-      the mixed-reset cell re-pinned to `provider.outage` +
+      parity suites, and the fixture-path re-pins in `provider-watch-mappings`,
+      `provider-watch-status`, `provider-watch-freshness`,
+      `provider-profile-legacy-decision-table`, plus the coding-plan arms of
+      `provider-watch-unknown-shape` and the two deliberate
+      `provider-quota-evaluation` cells (`reset-malformed.json` and the
+      mixed-reset cell re-pinned to `provider.outage` +
       `provider.quota.malformed`, neither parking, neither reporting
       `reset_missing`; no assertion deleted or loosened). Tests: `bun test
       tests/behaviour/provider-watch-coding-plan-shape.test.ts
@@ -345,8 +345,8 @@ notes:
       tests/checks/provider-hermetic.test.ts
       tests/structure/provider-watch-contract.test.ts
       tests/structure/provider-profile-contract.test.ts
-      tests/structure/content-inventory.test.ts` 51 pass / 0 fail;
-      `pnpm typecheck` exit 0. Evidences AC-F2-1/2, AC-F3-1..AC-F3-5,
+      tests/structure/content-inventory.test.ts` 51 pass / 0 fail; `pnpm
+      typecheck` exit 0. Evidences AC-F2-1/2, AC-F3-1..AC-F3-5,
       AC-F8-1..AC-F8-3, the coding-plan arms of AC-F5-1..AC-F5-4, and NFR-8/9.
       Two plan-vs-code-truth corrections recorded: (a) TC-WPARITY-001 step 3
       assumes the core snapshot omits count limits, but the delivered
@@ -358,23 +358,23 @@ notes:
     type: info
     date: "2026-11-29"
   - text: "Plan phase 4 complete (watch view and human surface, golden): commit
-      38566fe. Files: `packages/core/src/provider/quota.ts` projects the additive
-      `limits` member for clear and parked results (absent for failed) and the
-      failed `observedFields` when present, and renders the source of a
+      38566fe. Files: `packages/core/src/provider/quota.ts` projects the
+      additive `limits` member for clear and parked results (absent for failed)
+      and the failed `observedFields` when present, and renders the source of a
       malformed failure as `malformed: <class>` (the unknown shape reads
       `malformed: unknown_shape`) while the condition stays `provider-outage`;
       `packages/cli/src/commands/provider.ts` keeps the `name: condition
       (source)` head line, appends one indented `<TYPE> <pct>% reset <UTC ISO or
-      none>` line per limit, and appends `observed: <fields>` (or
-      `observed: none`) for a malformed view; the new
+      none>` line per limit, and appends `observed: <fields>` (or `observed:
+      none`) for a malformed view; the new
       `tests/behaviour/provider-watch-view.test.ts`; the additive `limits`
       assertions in `tests/behaviour/provider-watch-status.test.ts`; and the
       deliberate golden update (`tests/fixtures/provider/profile/golden/
       watch-status.json`, `watch-status.txt`, and the hand-authored
       `watchProviders` in `data.ts`). No other golden moved. Tests: `bun test
       tests/behaviour/provider-watch-view.test.ts
-      tests/behaviour/provider-watch-status.test.ts` 21 pass / 0 fail; `bun
-      test tests/golden/provider-watch-status.test.ts
+      tests/behaviour/provider-watch-status.test.ts` 21 pass / 0 fail; `bun test
+      tests/golden/provider-watch-status.test.ts
       tests/checks/provider-profile-evidence-bounds.test.ts` 12 pass / 0 fail
       (the stale view keeps exactly seven keys); `bun test
       tests/checks/provider-watch-cli.test.ts
@@ -402,12 +402,12 @@ notes:
       `fetch` spy and timer spy, adds a throwing-fetch arm over the mappings and
       the reader, and refuses an ambient environment or credential-name read in
       the watch modules. The new `tests/checks/provider-watch-evidence-privacy
-      .test.ts` places a canary in credential material, a body value, a `msg`, and
-      an authorization-shaped field and scans the normalization, snapshot, view,
-      sources, observed fields, both goldens, and every committed watch fixture
-      for its absence; it also asserts every observed-field name is allowlisted
-      and that a malformed read cannot leak the body it failed to parse. Tests:
-      `bun test tests/structure/provider-watch-contract.test.ts
+      .test.ts` places a canary in credential material, a body value, a `msg`,
+      and an authorization-shaped field and scans the normalization, snapshot,
+      view, sources, observed fields, both goldens, and every committed watch
+      fixture for its absence; it also asserts every observed-field name is
+      allowlisted and that a malformed read cannot leak the body it failed to
+      parse. Tests: `bun test tests/structure/provider-watch-contract.test.ts
       tests/checks/provider-hermetic.test.ts
       tests/checks/provider-watch-evidence-privacy.test.ts` 31 pass / 0 fail;
       `bun test tests/checks/privacy-release.test.ts` 7 pass / 0 fail; the whole
@@ -415,5 +415,17 @@ notes:
       set 286 pass / 0 fail across 30 files; `pnpm typecheck` exit 0. Evidences
       AC-F9-3, NFR-1/2/3/6/7/10, NFR-5's allowlist-only rule, TC-WSTRUCT-001/002
       and TC-WHERM-001..004."
+    type: info
+    date: "2026-11-29"
+  - text: "Gate-readiness formatting commit (mechanical, no plan phase): commit
+      51c9a3c. `biome format --write` over the change's TypeScript files
+      corrected formatting only in six test files declared by phases 2-4
+      (`provider-watch-{coding-plan-shape,currency-config,deepseek-shape,
+      park-table,unknown-shape}.test.ts` and
+      `tests/structure/provider-watch-shape-contract.test.ts`): line wrapping
+      and import ordering, no assertion or behaviour change. The six affected
+      suites re-ran green (122 pass / 0 fail). This commit exists so a fresh
+      checkout's `format:check` (inside lifecycle phase 9's `pnpm check`) sees
+      the committed formatting rather than a dirty working tree."
     type: info
     date: "2026-11-29"
