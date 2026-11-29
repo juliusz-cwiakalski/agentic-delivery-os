@@ -18,6 +18,7 @@ import type {
   StateResult,
 } from "@delivery-os/core/contracts";
 import type { ProviderMigrateReport, ProviderSimulateData } from "@delivery-os/core/provider";
+import { formatUtcIso } from "@delivery-os/core/provider";
 import type { CommandDefinition } from "../index.js";
 
 export type ProviderRuntimeFailure = {
@@ -383,7 +384,22 @@ export const createProviderCommandDefinition = (
     }
     if (isWatchStatusData(data)) {
       return data.providers
-        .map((provider) => `${provider.name}: ${provider.condition} (${provider.source})`)
+        .map((provider) => {
+          const lines = [`${provider.name}: ${provider.condition} (${provider.source})`];
+          for (const limit of provider.limits ?? []) {
+            const reset =
+              limit.resetEpochMs === undefined ? "none" : formatUtcIso(limit.resetEpochMs);
+            lines.push(`  ${limit.type} ${limit.percentage}% reset ${reset}`);
+          }
+          if (
+            provider.condition === "provider-outage" &&
+            provider.source.startsWith("malformed:")
+          ) {
+            const observed = provider.observedFields ?? [];
+            lines.push(`  observed: ${observed.length === 0 ? "none" : observed.join(", ")}`);
+          }
+          return lines.join("\n");
+        })
         .join("\n");
     }
     if (isProfileResolveData(data)) {

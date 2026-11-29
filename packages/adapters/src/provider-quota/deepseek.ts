@@ -10,7 +10,7 @@
  * survives.
  */
 import type { ProviderWatchNormalization } from "@delivery-os/core/contracts";
-import { DEEPSEEK_DOCUMENTED_FIELDS, boundObservedFields } from "./evidence.js";
+import { boundObservedFields, DEEPSEEK_DOCUMENTED_FIELDS } from "./evidence.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -188,8 +188,7 @@ export const normalizeDeepseekBalance = (input: DeepseekWatchInput): ProviderWat
     resolved = entries
       .map((entry) => entry.totalBalance)
       .reduce((total, entry) => addDecimal(total, entry), { units: 0n, scale: 0 });
-    basis =
-      entries.length === 1 ? "sum of 1 currency" : `sum of ${entries.length} currencies`;
+    basis = entries.length === 1 ? "sum of 1 currency" : `sum of ${entries.length} currencies`;
   }
   const amount = formatDecimal(resolved);
   const floor = formatDecimal(decimalFromNumber(input.floor));

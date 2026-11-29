@@ -314,3 +314,46 @@ notes:
       and the failed arm asserts the delivered `below-floor:top-up` class."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 3 complete (coding-plan live envelope, shared token rule,
+      malformed-reset alignment, parity): commit 18d78fe. Files:
+      `packages/adapters/src/provider-quota/coding-plan.ts` (delivered envelope
+      gate, every limit carried, `TIME_LIMIT` inert, entry/reset typing,
+      earliest strictly future reset, all-past clear, mixed past/absent
+      `reset_missing`), the core `packages/core/src/provider/quota.ts`
+      malformed-reset classification (only the reset rule; output shape
+      unchanged), the replaced `coding-plan/**` live fixtures and new
+      `malformed/coding-plan-*` files, the new coding-plan-shape, park-table and
+      parity suites, and the fixture-path re-pins in
+      `provider-watch-mappings`, `provider-watch-status`,
+      `provider-watch-freshness`, `provider-profile-legacy-decision-table`, plus
+      the coding-plan arms of `provider-watch-unknown-shape` and the two
+      deliberate `provider-quota-evaluation` cells (`reset-malformed.json` and
+      the mixed-reset cell re-pinned to `provider.outage` +
+      `provider.quota.malformed`, neither parking, neither reporting
+      `reset_missing`; no assertion deleted or loosened). Tests: `bun test
+      tests/behaviour/provider-watch-coding-plan-shape.test.ts
+      tests/behaviour/provider-watch-park-table.test.ts
+      tests/behaviour/provider-watch-parity.test.ts
+      tests/behaviour/provider-quota-evaluation.test.ts
+      tests/behaviour/provider-watch-mappings.test.ts
+      tests/behaviour/provider-profile-legacy-decision-table.test.ts
+      tests/behaviour/provider-watch-freshness.test.ts
+      tests/behaviour/provider-watch-unknown-shape.test.ts` 156 pass / 0 fail;
+      `bun test tests/checks/error-table-sync.test.ts
+      tests/checks/error-table.test.ts` 109 pass / 0 fail (no new identity);
+      `bun test tests/behaviour/provider-watch-status.test.ts
+      tests/checks/provider-hermetic.test.ts
+      tests/structure/provider-watch-contract.test.ts
+      tests/structure/provider-profile-contract.test.ts
+      tests/structure/content-inventory.test.ts` 51 pass / 0 fail;
+      `pnpm typecheck` exit 0. Evidences AC-F2-1/2, AC-F3-1..AC-F3-5,
+      AC-F8-1..AC-F8-3, the coding-plan arms of AC-F5-1..AC-F5-4, and NFR-8/9.
+      Two plan-vs-code-truth corrections recorded: (a) TC-WPARITY-001 step 3
+      assumes the core snapshot omits count limits, but the delivered
+      `normalizeQuotaEnvelopeResult` already carries every limit type, so the
+      test asserts watch/core limit equality and documents that both carry
+      `TIME_LIMIT`, rather than inventing a superset; (b) a missing or mistyped
+      `data.limits` is classified `unknown_shape` (AC-F5-4's renamed-field
+      rule), not a separate `limits_absent` class."
+    type: info
+    date: "2026-11-29"

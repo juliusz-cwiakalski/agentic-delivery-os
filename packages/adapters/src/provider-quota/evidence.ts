@@ -46,15 +46,14 @@ type Segment = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const hasOwn = (value: Record<string, unknown>, key: string): boolean =>
-  Object.prototype.hasOwnProperty.call(value, key);
+const hasOwn = (value: Record<string, unknown>, key: string): boolean => Object.hasOwn(value, key);
 
 const parsePath = (path: string): readonly Segment[] =>
-  path.split(".").map((part) =>
-    part.endsWith("[]")
-      ? { name: part.slice(0, -2), array: true }
-      : { name: part, array: false },
-  );
+  path
+    .split(".")
+    .map((part) =>
+      part.endsWith("[]") ? { name: part.slice(0, -2), array: true } : { name: part, array: false },
+    );
 
 /**
  * True when the documented path is present. An array-element path counts once

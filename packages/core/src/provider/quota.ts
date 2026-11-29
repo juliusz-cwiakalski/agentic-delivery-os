@@ -302,7 +302,11 @@ const conditionForFailure = (normalization: ProviderWatchNormalization): string 
 };
 
 const summaryForFailure = (normalization: ProviderWatchNormalization): string => {
-  if (normalization.status === "failed") return normalization.failureClass;
+  if (normalization.status === "failed") {
+    return normalization.announcementCode === "provider.quota.malformed"
+      ? `malformed: ${normalization.failureClass}`
+      : normalization.failureClass;
+  }
   if (normalization.status === "parked") return normalization.snapshot.sourceSummary;
   return normalization.snapshot.sourceSummary;
 };
@@ -426,6 +430,13 @@ export const createProviderWatchStatus = (
         source: summaryForFailure(normalization),
         checkedAt,
         ...observation,
+        // The additive evidence: limits for a clear or parked snapshot (absent
+        // for a failed result, which carries none), and the met documented paths
+        // when the failure carries them.
+        ...(normalization.status === "failed" ? {} : { limits: normalization.snapshot.limits }),
+        ...(normalization.status === "failed" && normalization.observedFields !== undefined
+          ? { observedFields: normalization.observedFields }
+          : {}),
       });
     }
     return { ok: true, providers };

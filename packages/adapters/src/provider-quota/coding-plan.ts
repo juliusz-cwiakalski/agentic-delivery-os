@@ -12,7 +12,7 @@
  * runtime API, no credential value, and no raw body survives.
  */
 import type { ProviderWatchNormalization, QuotaLimit } from "@delivery-os/core/contracts";
-import { CODING_PLAN_DOCUMENTED_FIELDS, boundObservedFields } from "./evidence.js";
+import { boundObservedFields, CODING_PLAN_DOCUMENTED_FIELDS } from "./evidence.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,7 +54,9 @@ export type CodingPlanWatchInput = {
   readonly thresholdPercent?: number;
 };
 
-export const normalizeCodingPlanWindows = (input: CodingPlanWatchInput): ProviderWatchNormalization => {
+export const normalizeCodingPlanWindows = (
+  input: CodingPlanWatchInput,
+): ProviderWatchNormalization => {
   const http = httpFailure(input.status);
   if (http !== undefined) return http;
   let parsed: unknown;
@@ -115,7 +117,8 @@ export const normalizeCodingPlanWindows = (input: CodingPlanWatchInput): Provide
   const futureResets = crossed
     .map((limit) => limit.resetEpochMs)
     .filter(
-      (reset): reset is number => reset !== undefined && Number.isFinite(reset) && reset > input.nowMs,
+      (reset): reset is number =>
+        reset !== undefined && Number.isFinite(reset) && reset > input.nowMs,
     );
   if (futureResets.length > 0) {
     const reset = Math.min(...futureResets);
@@ -139,4 +142,3 @@ export const normalizeCodingPlanWindows = (input: CodingPlanWatchInput): Provide
     input.status,
   );
 };
-
