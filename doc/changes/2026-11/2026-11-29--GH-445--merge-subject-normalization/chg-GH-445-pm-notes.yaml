@@ -392,12 +392,12 @@ notes:
       merge-landing-subject.test.ts, merge-landing-subject-refusal.test.ts, the
       extended merge-landing-metadata.test.ts and merge-privacy.test.ts,
       tests/checks/merge-landing-contract.test.ts, and
-      tests/fixtures/merge/landing-subject-corpus.ts (40 cases, floor >= 25);
+      tests/fixtures/merge/landing-subject-corpus.ts (36 cases, floor >= 25);
       @commitlint/lint@21.2.4 and @commitlint/load@21.2.4 are root
       devDependencies with pnpm-lock.yaml updated offline. Verify: pnpm
-      typecheck green, the contract suite 17/17, subject+refusal 49/49,
-      metadata+privacy 23/23, the delivered merge/control suites 71/71, the
-      error-table/ doc-conformance regression line 325/325, pnpm install
+      typecheck green, the contract suite 17/17, subject 32/32, refusal 12/12,
+      metadata 11/11, privacy 12/12, the delivered merge/control suites 71/71,
+      the combined phase-2 regression line 472/472, pnpm install
       --frozen-lockfile green, jaiship plan validate verdict=valid, git diff
       --check clean. Evidence: the exact 121-code-unit subject normalizes at the
       port to the 97-code-unit value and lints clean with the loaded parserOpts;
