@@ -93,6 +93,7 @@ export {
   type DispatchTruthReads,
   type DispatchWorktreeProvisioning,
   dispatchRenewalCadenceMs,
+  lanePushEvidenceRefsForAttempt,
   runDispatch,
 } from "./dispatch.js";
 export {
@@ -116,6 +117,20 @@ export {
   type DispatchLaneResolutionInput,
   resolveDispatchLane,
 } from "./dispatch-lane.js";
+/**
+ * The lane's own evidence push (GH-416 F-1..F-4): resolve, act, append, answer
+ * over injected ports; one fast-forward act, one durable record, nothing
+ * authored.
+ */
+export {
+  type DispatchLanePushAnswered,
+  type DispatchLanePushPorts,
+  type DispatchLanePushRefusal,
+  type DispatchLanePushResult,
+  type LanePushBranchFact,
+  type LanePushIdentity,
+  runDispatchLanePush,
+} from "./dispatch-lane-push.js";
 export {
   newestDispatchLaneWorktreePaths,
   type OperatorDeliveringRead,
@@ -131,19 +146,30 @@ export {
   readDispatchLastMessage,
 } from "./dispatch-last-message.js";
 export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./dispatch-lane-sync.js";
+export {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchHandover,
   appendDispatchLane,
+  appendDispatchLanePush,
+  appendDispatchLaneSync,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
   isDispatchLaneRecord,
+  isDispatchLaneSyncRecord,
   isEvidenceClass,
   latestDispatchLaneFor,
   readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
+  readDispatchLanePushes,
+  readDispatchLaneSyncs,
   readDispatchLanes,
   resolveDispatchDivergence,
   writeDispatchAuthority,
@@ -327,6 +353,7 @@ export {
   queueEntryRecordKey,
   queueGraphDocumentPath,
   queueIncidentRecordKey,
+  queueLaneLeaseRecordKey,
   queueLeaseRecordKey,
   queueParkRecordKey,
   queueRemovalForCloseout,

@@ -21,12 +21,17 @@ import type { StateJsonValue } from "./state.js";
 
 /* ------------------------------- leases ---------------------------------- */
 
-/** The closed lease-scope set: one implemented value and one declared-only. */
+/** The closed lease-scope set: both values are implemented as of GH-412. */
 export const QUEUE_LEASE_SCOPES = ["repo-exclusive", "worktree"] as const;
 export type QueueLeaseScope = (typeof QUEUE_LEASE_SCOPES)[number];
 
-/** The single scope any delivered path may acquire (F-3, DEC-1). */
-export const QUEUE_IMPLEMENTED_LEASE_SCOPES = ["repo-exclusive"] as const;
+/**
+ * The implemented scopes (GH-412 DEC-1, DM-1): the dispatch family's lane
+ * claim acquires `worktree` under a per-lane key, while the operator
+ * `queue claim` and the daemon keep `repo-exclusive` and their delivered
+ * one-lane-per-repository behaviour.
+ */
+export const QUEUE_IMPLEMENTED_LEASE_SCOPES = ["repo-exclusive", "worktree"] as const;
 export type QueueImplementedLeaseScope = (typeof QUEUE_IMPLEMENTED_LEASE_SCOPES)[number];
 
 /** The closed lease lifecycle operations (EVT-3). */
@@ -547,6 +552,10 @@ export const QUEUE_ERROR_CODES = [
   "queue.precondition.unmet",
   "queue.reason-missing",
   "queue.single-flight",
+  // GH-412 DM-11: the two admission refusals the declared budget and the
+  // lane-sync iteration add, each a closed row of its own.
+  "queue.budget-unmet",
+  "queue.sync-budget-exhausted",
 ] as const;
 export type QueueErrorCode = (typeof QUEUE_ERROR_CODES)[number];
 
@@ -924,6 +933,13 @@ export type QueueLane = {
    * contributes to existing rows only and never mints one.
    */
   readonly worktreePath?: string;
+  /**
+   * The lane's branch is behind its comparison base (GH-412 DM-7): an additive
+   * optional boolean present exactly when the fact is computable from the
+   * lane's recorded worktree and a recorded base. Absent renders exactly as
+   * today.
+   */
+  readonly behind?: boolean;
   readonly weightClass: QueueWeightClass;
 };
 

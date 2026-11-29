@@ -71,6 +71,7 @@ import {
 } from "@delivery-os/adapters/file";
 import {
   createGitBranchSeam,
+  createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
   type GitChildRunner,
@@ -123,6 +124,8 @@ import type {
 import {
   type AuthorityEvidence,
   aggregateProjectMemberOutcomes,
+  appendDispatchLanePush,
+  appendDispatchLaneSync,
   artifactAdvancedSince,
   assembleHarnessLiveness,
   bindingEnvironmentRecords,
@@ -164,6 +167,7 @@ import {
   type HarnessSettings,
   type HostIndexRootProbe,
   harnessAgentIdentityViolation,
+  LANE_DEFAULTS,
   LANE_LOG_SWEEP_BYTE_CAP,
   LANE_PROVISIONING_STDERR_TAIL_CHARS,
   LANE_PROVISIONING_STEPS,
@@ -213,6 +217,7 @@ import {
   readDaemonLanes,
   readDispatchGate,
   readDispatchHandover,
+  readDispatchLaneSyncs,
   readDispatchLanes,
   readQueueEntries,
   readQueueParks,
@@ -236,7 +241,9 @@ import {
   resolveProjectScope,
   resolveQueueSettings,
   reversibilityOf,
+  runDispatchLanePush,
   runDispatchTrackerLadder,
+  runLaneSync,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
   selectDaemonReachability,
@@ -327,6 +334,7 @@ import {
   type MilestoneReadObservation,
   type OwnerHoldFact,
   type PipelineRun,
+  type PlanMemberDeclaration,
   PROJECTS_COMMAND_FAMILY,
   type PriorIdentityNotice,
   type ProjectConfigInvalidReason,
@@ -397,7 +405,9 @@ import type {
   ProjectGroupWorkRead,
   ProjectsRuntimeRead,
 } from "./commands/projects.js";
+import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
@@ -435,6 +445,7 @@ import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
+import { createBehindClosures } from "./production-behind.js";
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -2194,6 +2205,51 @@ export const createLaneLogSweep = (deps: {
   };
 };
 
+/** The bounded local plan-member read the queue and dispatch compositions share. */
+export type PlanMemberRead = (ref: string) => readonly PlanMemberDeclaration[] | undefined;
+
+/**
+ * The production plan-member read (GH-412 F-8, DM-9): one bounded local plan
+ * read, a YAML parse, and the declared `members[]`. An absent, unreadable, or
+ * unparseable plan, or a member-less one, yields `undefined`.
+ */
+export const planMemberReader = (
+  plan: ReturnType<typeof createPlanCommandRuntime>,
+): PlanMemberRead => {
+  return (ref) => {
+    const read = plan.readPlan(ref);
+    if (!read.ok) return undefined;
+    const parsed = plan.parseYaml(read.text);
+    if (!parsed.ok) return undefined;
+    const document = parsed.value;
+    if (typeof document !== "object" || document === null || Array.isArray(document)) {
+      return undefined;
+    }
+    const raw = (document as { readonly members?: unknown }).members;
+    if (raw === undefined) return undefined;
+    return parsePlanMembers(raw, ref).members;
+  };
+};
+
+/**
+ * The production pre-claim multi-repository detection (GH-412 F-8, DM-9): a
+ * parsed plan with two or more distinct member repository keys refuses by name.
+ * Every other plan state keeps the delivered path.
+ */
+export const dispatchMultiRepositoryRefusalFrom = (
+  readPlanMembers: PlanMemberRead,
+  ref: string,
+): { readonly code: string; readonly summary: string } | undefined => {
+  const members = readPlanMembers(ref);
+  if (members === undefined) return undefined;
+  const keys = [...new Set(members.map((member) => member.repoKey))];
+  if (keys.length < 2) return undefined;
+  return {
+    code: "dispatch.multi-repository-unsupported",
+    summary: `work item ${ref} declares member repositories: ${keys.join(", ")}`,
+  };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -2980,19 +3036,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * read; an absent, unreadable, unparseable, member-less, or invalid plan
      * leaves the delivered single-ref queue path untouched.
      */
-    const readPlanMembers: NonNullable<QueueComposition["readPlanMembers"]> = (ref) => {
-      const read = plan.readPlan(ref);
-      if (!read.ok) return undefined;
-      const parsed = plan.parseYaml(read.text);
-      if (!parsed.ok) return undefined;
-      const document = parsed.value;
-      if (typeof document !== "object" || document === null || Array.isArray(document)) {
-        return undefined;
-      }
-      const raw = (document as { readonly members?: unknown }).members;
-      if (raw === undefined) return undefined;
-      return parsePlanMembers(raw, ref).members;
-    };
+    const readPlanMembers: NonNullable<QueueComposition["readPlanMembers"]> =
+      planMemberReader(plan);
     /**
      * The durable reachability marker (DM-4, AC-F5-1..AC-F5-8), folded from the
      * one production predicate over the composed staleness bound. It performs no
@@ -3035,10 +3080,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return harnessFor(kind).terminate !== undefined;
     };
 
+    // R47/R59/R60: the one production `behind` closure factory. Both the queue
+    // (`lanes`) and operator (`dispatch status`) surfaces read the invoking
+    // store; the board passes each listed project's own store.
+    const behindClosures = createBehindClosures({ store });
     const queueComposition = withRepositoryBinding(
       {
         store,
         facts: queueFacts,
+        behindByLane: behindClosures.lanes,
         nowIso,
         nowMs,
         newFenceToken,
@@ -3112,7 +3162,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return suiteMapReadOfDocument(committedSuiteMapRead);
     };
 
+    // R45: `lane.ci-wait` is resolved once at composition (the shipped default
+    // applies when the key is absent), and the head mode's window uses it.
+    const configuredCiWaitMs = (): number => {
+      const gitRoot = gitRootForConfig();
+      const acquired = acquireProjectConfiguration(gitRoot);
+      if (!acquired.ok) return LANE_DEFAULTS.ciWaitMs;
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) return LANE_DEFAULTS.ciWaitMs;
+      const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
+      return lane.ok ? lane.value.ciWaitMs : LANE_DEFAULTS.ciWaitMs;
+    };
     const gates = createVerifyGatesCommandRuntime({
+      ciWaitMs: configuredCiWaitMs,
+      sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       store,
       changesDirectory,
       fs: notesFs,
@@ -4949,6 +5012,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // by default, so a fresh installation refuses `provider.profile.absent`
       // until it declares its profiles (the branch's fail-closed contract).
       nominate: nominationPredicate,
+      // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
+      // queue-entry lookup. An absent or unreadable plan keeps today's
+      // `queue.entry.unobserved`; only a parsed plan with two or more distinct
+      // member repository keys refuses.
+      multiRepositoryRefusal: (ref: string) =>
+        dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
+      baseRef: dispatchBaseBranch,
       claimLease: (ref) =>
         claimDispatchLease(store, {
           ref,
@@ -4957,6 +5027,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           fenceToken: newFenceToken(),
           ownerHold: readOwnerHold(),
           delay: dispatchDelay,
+          lane: {
+            maxConcurrentLanes: lane.maxConcurrentLanes,
+            minPaidBalancePerLane: lane.minPaidBalancePerLane,
+            ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+          },
         }),
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
         renewDispatchLease(store, {
@@ -5361,6 +5436,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         store,
         resolveRepository: () => resolveProductionRepository(undefined, { persist: false }),
         probe: facts.ownerProbe ?? productionOwnerProbe,
+        // R54/R60: the addressed lane only. No worktree path means no family
+        // read and no git call; other lanes' records are never swept.
+        behind: ({ record }) => behindClosures.dispatchStatus({ record }),
         artifactRoot: dispatchLogRoot,
         artifactFs: dispatchLogFs,
         // The transcript read is the content use of the EXISTING
@@ -6880,6 +6958,114 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readDaemonConfiguration(checkoutRoot)?.restartBound ??
         PRODUCTION_DEFAULTS.lane["restart-budget"]);
 
+    // GH-416 — the lane's own evidence push. One use case over the delivered
+    // reads (pm-notes declaration, local branches, checkout head, durable lane
+    // identity) and the delivered push seam; the record is appended under the
+    // store fence. No configuration key exists on any path.
+    const lanePushSeam = createGitPushSeam({
+      cwd,
+      ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+    });
+    const readChangeBranchDeclaration = (changeRef: string): string | undefined => {
+      const read = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+      if (!read.ok) return undefined;
+      const value = read.value;
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+      const branch = (value as { readonly branch?: unknown }).branch;
+      return typeof branch === "string" && branch.length > 0 ? branch : undefined;
+    };
+    const pushRuntime: PushCommandRuntime = {
+      run: (changeRef) =>
+        runDispatchLanePush(
+          {
+            repository: resolveProductionRepository(undefined, { persist: false }) ?? "",
+            readBranchDeclaration: readChangeBranchDeclaration,
+            listBranches: (input) => gitBranches.listBranches({ workItemRef: input.workItemRef }),
+            readCheckoutHead: async (branch) => {
+              const checkout = await gitBranches.readCheckout({
+                baseRef: CLOSEOUT_INTEGRATION_BASE,
+                deliveryBranch: branch,
+              });
+              return checkout.head;
+            },
+            readLaneIdentity: (ref) => {
+              const lanes = readDispatchLanes(store);
+              if (!lanes.ok) return undefined;
+              const latest = latestDispatchLaneFor(lanes.records, ref);
+              return latest === undefined
+                ? undefined
+                : { attemptId: latest.attemptId, sessionId: latest.sessionId };
+            },
+            pushChangeBranch: (input) => lanePushSeam.pushChangeBranch({ branch: input.branch }),
+            appendRecord: (record) => {
+              const appended = appendDispatchLanePush(store, newFenceToken(), record);
+              return { ok: appended.ok };
+            },
+            nowIso,
+          },
+          { ref: changeRef },
+        ),
+    };
+
+    // GH-412 — the sync before the pull request. One use case over the delivered
+    // lane-sync family read/append, the fetch and merge seams (in the lane's own
+    // worktree), the local ancestry/head reads, and the resolved base branch.
+    const syncRuntime: SyncCommandRuntime = {
+      run: ({ ref, check }) => {
+        const lanes = readDispatchLanes(store);
+        const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, ref) : undefined;
+        // R57: one lane read and one family read per invocation.
+        const family = readDispatchLaneSyncs(store);
+        const cwdForLane = laneRecord?.worktreePath ?? cwd;
+        const fetchSeam = createGitFetchSeam({
+          cwd: cwdForLane,
+          ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+        });
+        const mergeSeam = createGitMergeSeam({ cwd: cwdForLane });
+        return runLaneSync(
+          {
+            repository:
+              resolveProductionRepository(undefined, { persist: false }) ??
+              laneRecord?.repository ??
+              "",
+            nowIso,
+            compositionBaseRef: dispatchBaseBranch,
+            readLane: (target) => {
+              if (!lanes.ok) return undefined;
+              const latest = latestDispatchLaneFor(lanes.records, target);
+              if (latest === undefined) return undefined;
+              const branch = readChangeBranchDeclaration(target);
+              return {
+                ...(latest.baseRef === undefined ? {} : { baseRef: latest.baseRef }),
+                ...(branch === undefined ? {} : { branch }),
+                attemptId: latest.attemptId,
+                sessionId: latest.sessionId,
+                ...(latest.worktreePath === undefined ? {} : { worktreePath: latest.worktreePath }),
+              };
+            },
+            readFamily: (target) => {
+              if (!family.ok) return { ok: false, code: family.code };
+              return {
+                ok: true,
+                records: family.records.filter((record) => record.ref === target),
+              };
+            },
+            fetchBase: (input) => fetchSeam.fetchBase(input),
+            mergeBase: (input) => mergeSeam.syncMerge(input),
+            isContained: (sha, refName) => mergeSeam.isContained(sha, refName),
+            readHead: () => mergeSeam.head(),
+            appendRecord: (record) => {
+              const appended = appendDispatchLaneSync(store, newFenceToken(), record);
+              return appended.ok
+                ? { recorded: true, recordedAt: record.recordedAt }
+                : { recorded: false };
+            },
+          },
+          { ref, check },
+        );
+      },
+    };
+
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -6896,6 +7082,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
       phase: committedPhaseRuntime,
       commit: commitOptions,
+      push: pushRuntime,
+      sync: syncRuntime,
       // The provider family is registered unconditionally through the delivered
       // config program (GH-350 F-8, TDR-0063): the six declared
       // `ProviderComposition` seams and the Intl-backed zone binder are supplied
@@ -7102,6 +7290,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             { driver: "jsonl", edge: createNodeStateEdge() },
           ),
         readOwnerHold,
+        // R59: the board passes each listed project's own store into the join,
+        // never the invoking store one extra time.
+        behindByLane: behindClosures.board,
       },
       // The supervise battery is composed unconditionally over the invoking
       // store and clock (GH-295 F-1, DEC-1): one read per run, no lane

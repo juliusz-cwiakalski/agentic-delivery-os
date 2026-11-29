@@ -404,7 +404,7 @@ with no schema-version bump, migration, backfill, or compatibility path.
 |---|---|---|---|---|
 | `queue.entry` | `delivery.queue.entry.v1` | `queue.entries:<REF>` | `queue add`, `queue prioritize`, under the state fence | The graph fold, precedence, claim |
 | `queue.dependency` | `delivery.queue.dependency.v1` | `queue.deps:<REF>` | `queue add --dep`, `queue dep`, under the state fence | The graph fold, readiness, deploy gating |
-| `queue.lease` | `delivery.queue.lease.v1` | `queue.leases:<repoKey>` | Claim, renewal, release, and stale takeover | Readiness `repo-free`, the claim pipeline, the lane fold |
+| `queue.lease` | `delivery.queue.lease.v1` | `queue.leases:<repoKey>` for the operator and daemon `repo-exclusive` lease; `queue.leases:<repoKey>#<ref>` for a dispatch lane's `worktree` lease | Claim, renewal, release, and stale takeover; the dispatch lane claim, renewal, and release | Readiness `repo-free` (free lane slots), the claim pipeline, the lane fold |
 | `queue.park` | `delivery.queue.park.v1` | `queue.parks:<REF>` | `queue release --park` for the five operator causes (including its compensating withdrawal), the mutating park pass and park recovery, the resident daemon's peak-window watch and resume records, the `supervise` battery's `liveness-stall` park, and removal's park withdrawal | The park pass, precedence, the lane fold, the peak-pause episode projection |
 | `queue.incident` | `delivery.queue.incident.v1` | `queue.incidents:<REF or repoKey>` | Stale takeover and park auto-recovery | Incident history evidence |
 | `queue.removal` | `delivery.queue.removal.v1` | `queue.removals:<REF>` | `queue remove`, the closeout `landed` hook, and `queue reconcile`, under the state fence | The graph fold's append-position presence rule |
@@ -417,7 +417,7 @@ and, when the lease-release append fails, appends a compensating `queue.park`
 record with `recoveryState: released` for the same ref, so the fold observes no
 active park while the lease remains held. The lease kind carries the closed
 operation set `{acquired, renewed, released, taken-over}`, the implemented scope
-`repo-exclusive`, and the always-recorded takeover evidence. The incident kind
+set `{repo-exclusive, worktree}`, and the always-recorded takeover evidence. The incident kind
 carries the closed type set `{park-auto-recovery, lease-stale-takeover}` and
 bounded `{key, value}` evidence pairs, never free-form prose. The removal kind
 carries the closed reason set `{landed, abandoned, superseded, reconciled}` and
@@ -437,6 +437,16 @@ record reads verified-empty.
 The queue ledgers are orchestrated in the app tier
 (`packages/core/src/app/queue.ts`) over the injected state port; the state tier
 remains contract-only. See [Scheduling Engine](feature-scheduling-engine.md).
+
+The dispatch lane's sync family is an append-only state record family beside the
+queue ledgers: kind `dispatch.lane-sync`, payload schema
+`delivery.dispatch.lane-sync.v1`, per-work-item key `dispatch.lane-syncs:<ref>`,
+written under the store fence by the prompt-required `sync <ref>` command and read
+by the dispatch operator surface and the admission check. It joins the append-only
+set with no schema-version bump and no derived document, carries identifiers, refs,
+and full-hex SHAs only within 1024 UTF-8 bytes, and is never rewritten; a re-entry
+adds at most one record per corrected attempt. See
+[Dispatch Engine](feature-dispatch-engine.md).
 
 ## Coordinator record kinds
 

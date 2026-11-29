@@ -54,8 +54,8 @@ const storeOf = (records: readonly StateRecord[]): StateStorePort =>
   }) as unknown as StateStorePort;
 
 describe("TC-PEAK-013 the no-park additive members are absent", () => {
-  test("dispatch status carries no park member when no park stands", () => {
-    const result = readOperatorStatus({
+  test("dispatch status carries no park member when no park stands", async () => {
+    const result = await readOperatorStatus({
       store: storeOf([laneRecord()]),
       repository: REPOSITORY,
       ref: "GH-413",

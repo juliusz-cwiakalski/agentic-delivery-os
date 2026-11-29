@@ -15,7 +15,9 @@ import {
   EvaluateVerifyChange,
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
+  evaluateHeadCi,
   isFullHexSha,
+  LANE_DEFAULTS,
   ownerAttentionLabels,
   renderSuiteMapCauseLine,
   renderVerifyGatesFailureSummary,
@@ -122,6 +124,9 @@ export type VerifyGatesCommandRuntime = {
     limit: number,
   ) => Promise<VerifyGatesReadResult<VerifyGatesCheckRunPage>>;
   readonly readWorkItem: (changeRef: string) => Promise<VerifyGatesReadResult<VerifyGatesWorkItem>>;
+  /** R45: the injected clock and the `lane.ci-wait` bound for the head mode. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly ciWaitMs?: () => number;
   /** The additive cross-repository seam; absent keeps the delivered path. */
   readonly members?: VerifyGatesMemberRuntime;
   /**
@@ -582,5 +587,94 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
     return identity === undefined
       ? failed("verify", "verify.gates.unavailable")
       : failed(identity.domainKind, identity.code);
+  };
+};
+
+/** The bounded minimum interval between check-run reads in the head window. */
+export const VERIFY_GATES_CI_POLL_MS = 10_000 as const;
+
+/**
+ * The CI-only head mode (GH-412 F-5, AC-F5-5, R12/R35/R40/R62): one bounded
+ * local repository read, then one bounded check-run read for the named pushed
+ * head, with no pull-request resolution, no lifecycle or pull-request gate
+ * evaluation, and no append. It answers the delivered verdict with one
+ * delivered `ci-*` reason; the tail derives its own decision label from that
+ * answer.
+ */
+export const createVerifyGatesHeadHandler = (
+  runtime: VerifyGatesCommandRuntime,
+): CommandHandler => {
+  return async (invocation) => {
+    const head = invocation.flags["--head"];
+    if (typeof head !== "string" || !isFullHexSha(head)) {
+      return {
+        error: {
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "--head requires exactly one full-hex SHA",
+        },
+      };
+    }
+    // R62: the edge's repository target is assigned only by this bounded local
+    // read; without it every check-run read answers address-unresolved. It is
+    // one local read, resolved before the first provider read, and matches the
+    // non-head handler's order.
+    runtime.readRepository();
+    // R45: the lane.ci-wait window over the injected clock. `0` means one read
+    // and report the observed verdict; a definitive verdict returns at once.
+    const boundMs = runtime.ciWaitMs?.() ?? LANE_DEFAULTS.ciWaitMs;
+    const nowMs = runtime.nowMs;
+    const sleep =
+      runtime.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    const startedAt = nowMs();
+    for (;;) {
+      const page = await runtime.readCheckRuns(head, VERIFY_GATES_CI_RUN_LIMIT);
+      if (!page.ok) {
+        return {
+          error: {
+            kind: "verify",
+            code: "verify.gates.unavailable",
+            summary: `the required checks of ${head} could not be read`,
+          },
+        };
+      }
+      // R50: honour the declared expected-job set, when the workflow read
+      // supplies one; an absent/unreadable workflow adds no constraint.
+      const workflow = runtime.readWorkflow();
+      const expectedJobs = workflow.outcome === "read" ? workflow.names : undefined;
+      const evaluation = evaluateHeadCi(page.value, {
+        ...(expectedJobs === undefined ? {} : { expectedJobs }),
+        // R55: the delivered truncation fact.
+        ...(page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT ? { truncated: true } : {}),
+      });
+      if (evaluation.verdict === "pass" || evaluation.verdict === "fail") {
+        return {
+          data: {
+            target: "gates",
+            mode: "head",
+            head,
+            verdict: evaluation.verdict,
+            reason: evaluation.reason,
+            runs: { total: evaluation.total },
+          },
+        };
+      }
+      const elapsed = nowMs() - startedAt;
+      if (boundMs === 0 || elapsed >= boundMs) {
+        return {
+          data: {
+            target: "gates",
+            mode: "head",
+            head,
+            verdict: evaluation.verdict,
+            reason: evaluation.reason,
+            runs: { total: evaluation.total },
+            boundMs,
+            remedy: "raise lane.ci-wait and re-run the tail; the lane is not re-synced",
+          },
+        };
+      }
+      await sleep(Math.min(VERIFY_GATES_CI_POLL_MS, boundMs - elapsed));
+    }
   };
 };

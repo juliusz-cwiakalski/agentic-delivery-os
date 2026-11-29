@@ -267,6 +267,12 @@ export type BoardLaneRow = {
    * record's own field, carried verbatim (one bound, reused).
    */
   readonly worktreePath?: string;
+  /**
+   * Whether the lane's branch is behind its comparison base (GH-412 DM-7),
+   * contributed by the same ref-keyed join shape as `worktreePath`. Present
+   * exactly when computable; absent renders exactly as today.
+   */
+  readonly behind?: boolean;
 };
 
 /** One owner-ask row with its drawn default (DM-5, DEC-4, DEC-16, DEC-19). */
@@ -425,6 +431,8 @@ export type BoardProjectionInput = {
    * delivered board byte-for-byte.
    */
   readonly dispatchWorktreePaths?: Readonly<Record<string, string>>;
+  /** The `repository|ref`-keyed behind join source (GH-412 DM-7). */
+  readonly behindByLane?: Readonly<Record<string, boolean>>;
 };
 
 /** The projection: the bounded payload plus the decisions the edge must append. */

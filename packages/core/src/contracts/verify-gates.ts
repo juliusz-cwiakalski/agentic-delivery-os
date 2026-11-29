@@ -563,3 +563,25 @@ export type OpenPrResolution = {
   readonly openCount: number;
   readonly matchCount: number;
 };
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the CI-only head mode (`verify gates <ref> --head <sha>`).        */
+/* The mode adds no verdict, reason, or failure class: it answers the         */
+/* delivered verdict with one delivered `ci-*` reason and the CI outcome.      */
+/* ------------------------------------------------------------------------- */
+
+/** The CI-only head mode's bounded answer (GH-412 F-5, AC-F5-5, R12/R35). */
+export type VerifyGatesHeadReport = {
+  readonly target: "gates";
+  readonly mode: "head";
+  readonly head: string;
+  /** The delivered `pass | fail | unknown` verdict. */
+  readonly verdict: VerifyGateVerdict;
+  /** The delivered CI reason token (`ci-green`, `ci-failed`, `ci-pending`, …). */
+  readonly reason: VerifyGateReason;
+  readonly runs: { readonly total: number };
+  /** Present when the CI read reached its bound (R45). */
+  readonly boundMs?: number;
+  /** The operator remedy when the bound was reached (R45). */
+  readonly remedy?: string;
+};

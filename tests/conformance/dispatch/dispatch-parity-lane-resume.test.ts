@@ -31,6 +31,7 @@ import { artifacts, prOpen, readOk } from "../../fixtures/dispatch/truth";
 
 const ACTIVE_KEYS = [
   "attemptId",
+  "baseRef",
   "harnessKind",
   "iterationOrdinal",
   "owner",
@@ -45,7 +46,7 @@ const ACTIVE_KEYS = [
 ].sort();
 
 const TERMINAL_KEYS = [
-  ...ACTIVE_KEYS.filter((key) => key !== "providerProfile"),
+  ...ACTIVE_KEYS.filter((key) => key !== "providerProfile" && key !== "baseRef"),
   "lastOutcome",
   "lastToken",
 ].sort();

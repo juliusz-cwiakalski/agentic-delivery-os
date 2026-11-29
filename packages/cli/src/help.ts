@@ -458,11 +458,11 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify"],
     "Verify artifact, gate, and deploy evidence",
-    ["<binary> verify <change|gates|deploy> <ref>"],
-    [],
+    ["<binary> verify <change|gates|deploy> <ref> [--head <sha>]"],
+    [["--head <sha>", "With `gates`, read the named pushed head's CI only"]],
     [
       "<binary> verify change GH-242",
-      "<binary> verify gates GH-242",
+      "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
       "<binary> verify deploy GH-242",
     ],
     "verify-change",
@@ -478,9 +478,12 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify", "gates"],
     "Verify CI gate evidence",
-    ["<binary> verify gates <ref>"],
-    [],
-    ["<binary> verify gates GH-242"],
+    ["<binary> verify gates <ref> [--head <sha>]"],
+    [["--head <sha>", "Read the named pushed head's CI only; no pull request, no lifecycle gate"]],
+    [
+      "<binary> verify gates GH-242",
+      "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
+    ],
     "verify-gates",
   ),
   entry(
@@ -1341,6 +1344,27 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> provider migrate legacy --profiles-dir ./legacy/profiles --json",
     ],
     "provider",
+  ),
+  // GH-416: the lane-push command is the twenty-ninth and last family.
+  m4PageEntry("push")(
+    ["push"],
+    "Push the change branch's head fast-forward once, record the lane's own act, and answer the verdict",
+    ["<binary> push <ref>"],
+    [],
+    ["<binary> push GH-242"],
+  ),
+  // GH-412: the lane's sync before the pull request is the thirtieth and last.
+  m4PageEntry("sync")(
+    ["sync"],
+    "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",
+    ["<binary> sync <ref> [--check]"],
+    [
+      [
+        "--check",
+        "Report the newest sync record plus behind and consumed; fetch, merge, and record nothing",
+      ],
+    ],
+    ["<binary> sync GH-242", "<binary> sync GH-242 --check"],
   ),
 ];
 

@@ -146,8 +146,8 @@ describe("TC-SCTR-003 the error table and its documented mirror are two-way sync
   test("the live sync check is green in both directions", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(173);
-    expect(result.counts.documentedRows).toBe(173);
+    expect(result.counts.sourceEntries).toBe(176);
+    expect(result.counts.documentedRows).toBe(176);
   });
 
   test("no delivered row is reworded", () => {

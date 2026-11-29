@@ -1,0 +1,8 @@
+{
+  "capturedFrom": "queueRemovalForCloseout at the GH-412 branch point, cap 1 (the shipped default)",
+  "result": {
+    "outcome": "removed",
+    "ref": "GH-183",
+    "reason": "landed"
+  }
+}

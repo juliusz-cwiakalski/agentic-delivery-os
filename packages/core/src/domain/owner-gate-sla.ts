@@ -483,6 +483,7 @@ const laneRow = (
   repository: string,
   fact: BoardLaneFact,
   dispatchWorktreePaths?: Readonly<Record<string, string>>,
+  behindByLane?: Readonly<Record<string, boolean>>,
 ): BoardLaneRow => ({
   repository,
   ref: boundedText(fact.ref, BOARD_MAX_REF_CHARS),
@@ -508,6 +509,9 @@ const laneRow = (
     : dispatchWorktreePaths[`${repository}|${fact.ref}`] === undefined
       ? {}
       : { worktreePath: dispatchWorktreePaths[`${repository}|${fact.ref}`] }),
+  ...(behindByLane === undefined || behindByLane[`${repository}|${fact.ref}`] === undefined
+    ? {}
+    : { behind: behindByLane[`${repository}|${fact.ref}`] }),
 });
 
 const compareTextBy =
@@ -626,7 +630,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
 
     const laneFacts = [...repository.lanes].sort(compareTextBy((fact) => fact.ref));
     for (const fact of laneFacts.slice(0, BOARD_MAX_LANES))
-      lanes.push(laneRow(repository.key, fact, input.dispatchWorktreePaths));
+      lanes.push(laneRow(repository.key, fact, input.dispatchWorktreePaths, input.behindByLane));
     omittedBySection.lanes +=
       (repository.omittedLanes ?? 0) + Math.max(0, laneFacts.length - BOARD_MAX_LANES);
 
@@ -763,7 +767,9 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
 
   const laneLines = data.lanes.map(
     (row) =>
-      `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}`,
+      `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
+        row.behind === undefined ? "" : `  behind=${String(row.behind)}`
+      }`,
   );
   const gateLines = data.gates.map(
     (row) =>

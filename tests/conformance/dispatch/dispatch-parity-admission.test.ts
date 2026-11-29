@@ -59,6 +59,9 @@ describe("TC-ADMIT-001 two concurrent same-ref dispatches receive their declared
     expect(rows.map((row) => row.id)).toEqual([
       "admission-same-ref-race",
       "admission-other-ref-lease",
+      "admission-cap-one-second-ref",
+      "admission-cap-two-third-ref",
+      "admission-sync-iteration-consumed",
     ]);
     for (const row of rows) expect(row.declaredSeam).toBe("claim");
   });

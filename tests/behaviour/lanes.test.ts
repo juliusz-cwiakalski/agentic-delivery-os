@@ -13,7 +13,7 @@ import {
   type DaemonLaneRecord,
   type QueueLanesData,
 } from "../../packages/core/src/contracts/index";
-import { foldLanes, selectLane } from "../../packages/core/src/domain/index";
+import { foldLanes, renderLanesHuman, selectLane } from "../../packages/core/src/domain/index";
 import { computeQueueSchedule } from "../../packages/core/src/domain/queue-precedence";
 import { createQueueEdgeHarness, trackingStore } from "../fixtures/queue/cli/harness";
 import { laneData, laneFacts } from "../fixtures/queue/lanes/harness";
@@ -236,5 +236,42 @@ describe("GH-238 daemon evidence folded into the unchanged lanes payload", () =>
     expect(Object.keys(folded).sort()).toEqual(Object.keys(baseline).sort());
     const lane = folded.lanes.find((candidate) => candidate.ref === "GH-320");
     expect(lane?.state).toBe("failed");
+  });
+});
+
+/* GH-412 TC-BEHIND-001 — the lanes row carries behind when computable. */
+describe("GH-412 the behind join on lanes", () => {
+  test("a row carries behind and the human line renders one additive cell", () => {
+    const data = foldLanes({
+      schedule: {
+        entries: [
+          {
+            ref: "GH-412",
+            repository: "github.com/acme/widgets",
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            edges: [],
+            weightClass: "standard",
+            rankClass: "new-start",
+            state: "ready",
+            blocking: [],
+            recordedAt: "2026-11-28T09:00:00.000Z",
+          } as never,
+        ],
+        leases: [],
+        parks: [],
+        findings: [],
+        nextActions: [],
+        degraded: [],
+        truncated: false,
+        counts: { entries: 1, ready: 1, delivering: 0, held: 0, notReady: 0, failed: 0 },
+      } as never,
+      economics: {},
+      degraded: [],
+      behindByLane: { "github.com/acme/widgets|GH-412": true },
+    });
+    expect(data.lanes[0]?.behind).toBe(true);
+    const human = renderLanesHuman(data);
+    expect(human).toContain("behind=true");
   });
 });

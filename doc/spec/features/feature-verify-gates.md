@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-25
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -82,13 +82,35 @@ discriminator dropped, while `member` stays on every report record.
 |---|---|
 | `verify gates GH-178` | Evaluate the declared battery (default five gates); a success prints the deterministic six-line human report; a failure prints the bounded gate summary. |
 | `verify gates GH-178 --json` | Exactly one machine envelope on stdout; on success `data` is the full `delivery.verify-gates.v1` report, on failure there is no `data` — except a negative cross-repository report, which is data-bearing at exit `1`. |
+| `verify gates GH-178 --head <sha>` | The CI-only head read: evaluate the named pushed head's required checks with no open pull request, skipping the lifecycle and pull-request gates, and append no verification record and no capsule event. See below. |
 | `verify gates` / `verify gates GH-178 extra` / unknown flag | Rejected before any read: a missing or empty ref is `input.value.rejected`; a third positional or unknown flag is `fallback.invocation`. |
 
 `verify` is one top-level command with three subcommands, `change`, `gates`,
-and `deploy`, each followed by exactly one change ref and no command-specific
-flags. `verify change` stays ledger-only and network-free; `verify gates`
+and `deploy`, each followed by exactly one change ref. `--head <sha>` is a
+`gates`-only value flag; `change` and `deploy` take no command-specific flag.
+`verify change` stays ledger-only and network-free; `verify gates`
 evaluates the declared battery; `verify deploy` reads the deploy job trace as
 specified in [Merge and Verify Deploy](feature-merge-verify-deploy.md).
+
+### The CI-only head read (`--head <sha>`)
+
+`verify gates <ref> --head <sha>` is the mode the `pr_creation` sync tail uses to
+confirm CI on a freshly pushed synced head. It resolves no delivery request and
+needs no open pull request: it reads the required checks for the named head
+directly and skips the lifecycle-finalization and pull-request gates. It answers
+the delivered verdict (`pass`, `fail`, or `unknown`) with the delivered CI outcome
+and reason tokens (`ci-green`, `ci-failed`, `ci-pending`, and the delivered
+unresolved causes) for that head. `green`, `red`, `pending`, and `unknown` are the
+tail's derived decision labels, not contract tokens (`green` from `pass`; `red`
+from `fail` with `ci-failed`; `pending` from `ci-pending` at the bound; `unknown`
+from `unknown` or an unconfirmed read at the bound). The mode adds no verdict,
+reason, or failure class.
+
+It appends **no** `merge.gate-verification` record and emits **no** capsule event.
+That is deliberate: a CI-only evaluation must not feed `merge`'s freshness
+envelope, so it can never be consumed as merge evidence. `merge` and
+`verify deploy` reject `--head`, and the delivery tail's CI window is
+`lane.ci-wait` (default 1 800 000 ms).
 
 ## Gate rules
 

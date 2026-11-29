@@ -43,7 +43,7 @@ Every change flows through 11 phases. `@pm` orchestrates; phases are gated but c
 | 8. review_fix | `@reviewer` | Audit vs spec/plan; if FAIL → `@coder` remediates → re-review |
 | 9. quality_gates | `@runner` | Build/test/lint; if failures → `@fixer` → re-run |
 | 10. dod_check | `@pm` | Verify all AC met and every declared plan phase complete (per-phase pm-notes `notes:` evidence) |
-| 11. pr_creation | `@pr-manager` | Create PR, record its URL as a pm-notes `notes:` entry, STOP |
+| 11. pr_creation | `@pr-manager`, `@pm` | Run `sync <ref>` first (one bounded base fetch, one behind test, one append-only merge when behind); when its answer reads `consumed: true` and no PR exists, re-run the commit-range gate, `push <ref>` the synced head, and read CI with `verify gates <ref> --head <sha>`, then create PR/MR, record its URL as a pm-notes `notes:` entry, land `phase complete <ref> pr_creation`, run `push <ref>` for the lane's own last evidence commit, run `sync <ref> --check`, report the PR URL, the push outcome, the sync outcome, and the CI decision, STOP |
 
 Phase 9 also runs the branch-range commit-message gate, `./scripts/lint-commit-range.sh --base <base>`, as a supplementary pre-PR check of the change branch's own commits against the repository's commitlint configuration. It reports one verdict — `PASS`, `FAIL`, `SKIP` (no commitlint configuration to mirror), or `ERROR` (cannot verify). A `FAIL` is remediated in the mode the gate names and re-run; an unresolved `ERROR` is never recorded as a pass. The verdict is recorded as a pm-notes `notes:` entry. The gate is not part of `pnpm check`, `/check`, or `/check-fix`, which keep their working-tree resolution contract, and CI `ts-commitlint` remains the authority the gate mirrors.
 
@@ -56,6 +56,8 @@ Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 ### Orchestration
 - `pm` — orchestrate changes; manage tickets via MCP; never implements code
 - `decision-advisor` — decisions of all types (architecture, product, business, technical, operating); decision record authoring (ADR/PDR/TDR/BDR/ODR)
+- `ceo` — autonomous executive for unattended delivery (Mode A): picks tickets, verifies PM finalization, merges approved PRs
+- `ceo-assistant` — low-cost executor for `@ceo`: one briefed task per run with evidence back; no decision authority
 
 ### Decision review
 - `decision-critic` — independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK)

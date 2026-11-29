@@ -135,6 +135,8 @@ export type QueueSchedulerFacts = {
   readonly close: Readonly<Record<string, QueueCloseFact>>;
   readonly deploy: QueueDeployFacts;
   readonly runner: string;
+  /** The per-repository lane cap (GH-412 DM-2); absent means the shipped 1. */
+  readonly maxConcurrentLanes?: number;
   /** The injected owner hold; absent means inactive. */
   readonly ownerHold?: OwnerHoldFact;
 };
@@ -240,15 +242,15 @@ const repoFreeCondition = (facts: QueueSchedulerFacts, ref: string): QueueReadyC
       evidence: [evidence(SOURCE.repositoryBinding, "addressing-unresolved")],
     };
   }
-  const lease = facts.leases.find((candidate) => candidate.repository === entry.repository);
-  if (lease === undefined) {
-    return {
-      id: "repo-free",
-      state: "satisfied",
-      evidence: [evidence(SOURCE.localContext, "no-active-change", `repo:${entry.repository}`)],
-    };
-  }
-  if (lease.ref === ref) {
+  // GH-412 F-9 "Readiness": free lane slots. A live `repo-exclusive` lease
+  // fills every slot at any cap; the shipped cap 1 reproduces today's outputs.
+  const cap = facts.maxConcurrentLanes ?? 1;
+  const repositoryLeases = facts.leases.filter(
+    (candidate) => candidate.repository === entry.repository,
+  );
+  const live = repositoryLeases.filter((candidate) => candidate.heartbeatAgeMs < candidate.ttlMs);
+  const own = live.find((candidate) => candidate.ref === ref);
+  if (own !== undefined) {
     return {
       id: "repo-free",
       state: "satisfied",
@@ -256,11 +258,41 @@ const repoFreeCondition = (facts: QueueSchedulerFacts, ref: string): QueueReadyC
         evidence(
           SOURCE.localContext,
           "candidate-is-active",
-          `repo:${entry.repository}; lease:${lease.leaseId}`,
+          `repo:${entry.repository}; lease:${own.leaseId}`,
         ),
       ],
     };
   }
+  const exclusive = live.find((candidate) => candidate.scope === "repo-exclusive");
+  if (exclusive !== undefined) {
+    return {
+      id: "repo-free",
+      state: "unsatisfied",
+      evidence: [
+        evidence(
+          SOURCE.localContext,
+          "other-active-change",
+          `repo:${entry.repository}; holder:${exclusive.holder}; lease:${exclusive.leaseId}`,
+        ),
+      ],
+    };
+  }
+  if (live.length < cap) {
+    return {
+      id: "repo-free",
+      state: "satisfied",
+      evidence: [
+        evidence(
+          SOURCE.localContext,
+          "no-active-change",
+          live.length === 0
+            ? `repo:${entry.repository}`
+            : `repo:${entry.repository}; free-slots:${String(cap - live.length)}`,
+        ),
+      ],
+    };
+  }
+  const holder = live[0] as QueueActiveLease;
   return {
     id: "repo-free",
     state: "unsatisfied",
@@ -268,7 +300,7 @@ const repoFreeCondition = (facts: QueueSchedulerFacts, ref: string): QueueReadyC
       evidence(
         SOURCE.localContext,
         "other-active-change",
-        `repo:${entry.repository}; holder:${lease.holder}; lease:${lease.leaseId}`,
+        `repo:${entry.repository}; holder:${holder.holder}; lease:${holder.leaseId}`,
       ),
     ],
   };

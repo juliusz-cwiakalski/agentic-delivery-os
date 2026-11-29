@@ -205,6 +205,7 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
     // when the record carries the context; a context-less lane renders
     // exactly as today (DEC-8, the byte-for-byte exception-mode basis).
     ...(data.worktreePath === undefined ? [] : [`worktreePath=${data.worktreePath}`]),
+    ...(data.behind === undefined ? [] : [`behind=${String(data.behind)}`]),
     ...(data.park === undefined
       ? []
       : [
@@ -212,6 +213,16 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
           `parkUntil=${data.park.until ?? "none"}`,
           `parkStoppedAt=${data.park.stoppedAt ?? "none"}`,
           `parkPreservation=${data.park.preservation ?? "none"}`,
+        ]),
+    // The lane's own push fact (GH-416 DM-3): additive lines only when present.
+    ...(data.lanePush === undefined
+      ? []
+      : [
+          `lanePush=${data.lanePush.verdict}`,
+          `lanePushBranch=${data.lanePush.branch}`,
+          `lanePushHead=${data.lanePush.head}`,
+          ...(data.lanePush.cause === undefined ? [] : [`lanePushCause=${data.lanePush.cause}`]),
+          `lanePushRecordedAt=${data.lanePush.recordedAt}`,
         ]),
   ];
   return `${lines.join("\n")}\n`;

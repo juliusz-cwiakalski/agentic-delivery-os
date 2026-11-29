@@ -1,0 +1,379 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-412
+branch: feat/GH-412/parallel-lanes-lease-cap-sync
+head: 583a8152d33a20236fb79ae550341c0e5bb1893b
+reviewed_commits:
+  - ae6fca77f # R62-R65 code and tests (head-mode resolution, composed ci-wait arm, append-failure split arms, path prefix fit)
+  - 583a8152d # R66: the record carries pathsTotal; validator, --check echo, arms
+status: PASS
+summary: >-
+  Review iteration 5 on head 583a8152d, the remediation of iteration 4. The
+  iteration 4 blocker (F-1) is closed and stays closed: the head handler now
+  performs one `runtime.readRepository()` before its first check-run read
+  (verify-gates.ts:622), and the CI-only head mode reaches the provider through
+  the shipped composition. Verified four independent ways: the three R62 arms
+  over the real `createVerifyGatesCommandRuntime`; the two R63 arms through the
+  real `createProductionComposer` program; the two iteration 4 probes that
+  encoded the defect now observe its absence (the composed head form answers
+  exit 0 `pass`/`ci-green` with one transport call; the handler on a fresh edge
+  runtime requests `/repos/.../commits/<sha>/check-runs?per_page=100`); and new
+  probes for read order (exactly one repository read, before the first
+  check-run read, zero store, pull-request, lifecycle and append reads), for
+  fail-closed unresolvable origins, and for a linked worktree (the lane's real
+  shape). R63 is delivered and the source-text pin is gone; R64, R65 and R66 are
+  delivered: the append-failure split holds through `runCli` (exit 2
+  `state.write.failed` for `synced` and both `up-to-date` answers, exit 1 with
+  `recorded: false` for `conflicted` and `failed`), and over the real validator
+  and store the conflicted list keeps the largest whole-path prefix that fits
+  1024 bytes in every one of twelve path-length arms with production-length
+  identities, with `pathsTotal` present exactly when `conflicted` and echoed
+  from the record. No regression: 1272 tests pass across 89 distinct
+  suites (94 suite runs), typecheck,
+  boundaries, no-shell, biome and the commit-range gate are clean, and the
+  mechanical scope audit finds 222 changed paths outside the change folder,
+  none undeclared. No finding is medium or above, so the verdict is PASS. Six
+  low advisories remain, none functional: one prior finding reopens in class
+  (TDR-0080 still cites spec v1.8, plan v1.6 and test plan v1.7, which plan v1.7
+  phase 8 says must read v1.9, v1.7 and v1.8 at this commit); two current-truth
+  pages state a 512-byte lane-sync bound where 1024 is delivered; the `sync`
+  reference page and the system spec carry none of R64 to R66; the human
+  `sync` answer omits `pathsTotal`; one composed clause of test plan step 14
+  has no arm; and the new 25 ms composed arm is load-marginal (reproduced once
+  in 160 runs at sixteen-way load). They are PM, doc-syncer and one-line coder
+  edits that need no re-review when made as described.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 6
+  info: 5
+spec_compliance: PASS
+plan_compliance: FAIL
+plan_compliance_note: >-
+  FAIL on two low documentation items only. Every code and test obligation of
+  plan v1.7 (R62 to R66) is delivered and evidenced. Two documentation items
+  the same revision declares are not in the tree: phase 8's citation rule
+  (TDR-0080's three sites) and phase 5's reference-page exits. No phase is
+  open, no completion entry lacks evidence, and no path is undeclared.
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: test-quality
+    location: tests/behaviour/verify-gates-head-mode.test.ts:483
+    message: >-
+      The new composed `lane.ci-wait: 25` arm is wall-clock dependent and
+      load-marginal. The production composition binds `Date.now()` and a real
+      `setTimeout` for the gates runtime, and the harness injects no composer
+      clock, so the arm gets two reads only when its first read cycle costs
+      under 25 ms. Measured: 12 to 15 ms in a fresh process on an idle host,
+      p50 18 ms and p90 22 ms under eight-way load, and one run in 40 already
+      answering after one read there. Running the two R63 arms 160 times at
+      sixteen-way load failed once with `Expected length: 2, Received length: 1`
+      at line 483 (log: tmp/tmpdir/iter5/loadlogs/run-3-6.log). The handler
+      behaved correctly in that run (bound honoured, `boundMs: 25`); only the
+      exact read count is timing-sensitive. The same file was green in 48 runs
+      at eight-way load. This mirrors `.ai/rules/typescript.md` section 9
+      (deterministic tests: no real clock, no sleeps) and the test plan's own
+      section 1.2 ("no case in this plan asserts a duration").
+    suggestion: >-
+      Raise the non-default bound to a value with real slack (500 to 1000 ms:
+      still exactly two reads, the second at the bound) or inject a stepped
+      clock through the composer's existing `clock` option; assert at least
+      one read reaches the transport. The `0` arm is deterministic and needs
+      no change.
+  - id: F-2
+    severity: low
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-dispatch-engine.md:494
+    message: >-
+      Two current-truth pages state a 512-byte bound for the
+      `dispatch.lane-sync` record where the delivered bound is 1024
+      (`DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES`): the Sync record section of
+      feature-dispatch-engine.md (lines 494-495) and the glossary row
+      (doc/overview/glossary.md:526). The same feature page's bounds table
+      (line 1293) and feature-state-layer.md:447 say 1024, so the system spec
+      contradicts itself. Both passages were authored by this change and were
+      missed when R50 (72ccb075f) moved the bound; this is not a regression of
+      the remediation and predates iterations 2 to 4.
+    suggestion: >-
+      Change both to 1024 UTF-8 bytes in the phase 7 reconciliation.
+  - id: F-3
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md:31
+    message: >-
+      TDR-0080's citations are stale again; this reopens review-3 F-7 in class.
+      The governance block (lines 31, 33, 34), the Implementation Plan line
+      (185) and the References (210-211) cite spec v1.8, plan v1.6 and test
+      plan v1.7. Plan v1.7 phase 8 states that because the artifacts moved once
+      more, "the one set the three sites carry when the remediation commits is
+      spec v1.9, plan v1.7, and test plan v1.8", and its exit criterion is
+      "the artifacts current at the commit". The two remediation commits carry
+      v1.9, v1.7 and v1.8 and did not touch the record (last changed at
+      a3bef44ea). The record is `Proposed` with a null decision date, as
+      required.
+    suggestion: >-
+      Move the three sites to spec v1.9, plan v1.7 and test plan v1.8. A PM or
+      doc-syncer edit; `bun test tests/checks/decision-record.test.ts` is
+      green either way because no check pins citation currency.
+  - id: F-4
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/planning/oss-tooling/milestones/m4/commands/sync.md:34
+    message: >-
+      The current-truth documentation carries none of R64 to R66. Plan v1.7
+      phase 5 declares that the `sync` reference page states "the exits (a
+      failed record append among them ...)", and the page still reads only
+      "Exit 0 for `up-to-date` and `synced`; exit 1 for `conflicted`, `failed`,
+      and `sync-budget-exhausted`", omitting the delivered exit 2
+      `state.write.failed`; its Answer paragraph names `paths` but not
+      `pathsTotal`. The command definition's header (packages/cli/src/commands/
+      sync.ts:6-9) has the same gap. The system spec's record table
+      (feature-dispatch-engine.md:488) describes `paths` without the sort,
+      the 8-entry cap, the byte fit or `pathsTotal`, and the feature pages do
+      not state the append-failure split. Lifecycle phase 7 completed on
+      2026-11-28, before these rulings.
+    suggestion: >-
+      Add the failed-append exit and `pathsTotal` to the reference page and
+      the header comment; add a `pathsTotal` row and the truncation rule to
+      the record table and the glossary row. The pages are redistributable, so
+      `bash scripts/.tests/test-doc-distribution.sh` must pass after the edit.
+  - id: F-5
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/output/sync-text.ts:50
+    message: >-
+      The human `sync` answer omits `pathsTotal`. Spec section 8.1 says the
+      human form is "one `key=value` block over the same facts", and the
+      machine answer and the `--check` echo carry the total; `renderSyncText`
+      renders only `paths=<joined list>`, cut at 240 characters. Probe: a
+      24-path conflict answers `paths` 8 and `pathsTotal` 24 in machine form,
+      and a 12-line human block whose `paths` line shows seven paths and no
+      total. Since R65 the list is truncated, so the human form now shows a
+      cut list with nothing naming how many paths conflicted. The `pm` agent's
+      tail runs `sync <workItemRef>` without `--json`, which is this form.
+    suggestion: >-
+      Render `pathsTotal=<n>` after the `paths` line. The block stays within
+      NFR-7's 16 lines (15 today at most) and 2 KiB; add one renderer arm.
+  - id: F-6
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/verify-gates-head-mode.test.ts:432
+    message: >-
+      One declared clause of test plan 1.8 TC-SYNCTAIL-013 step 14 has no
+      arm: "assert the same composed path names a missing expected job as
+      `unknown`/`ci-missing-jobs`". The R63 block holds the non-default and
+      `0` arms only; the missing-job arm is handler-level with injected reads,
+      and steps 12 and 13 still read "through the same handler and composed
+      runtime" while their arms are handler-level too. The behaviour itself
+      holds on the composed path: a probe through the production harness
+      answers `unknown`/`ci-missing-jobs` with one check-run request and no
+      pull-request read, a 100-run page answers `ci-truncated` and 99 answers
+      `ci-green` through the real client. Iteration 4 F-2 is closed as R63
+      ruled; this is the residual clause.
+    suggestion: >-
+      Add the composed missing-job arm (`ci-wait: 0`, reply missing one
+      workflow job), or have the PM relabel step 14 and steps 12 and 13 to
+      state the handler-level arms that are delivered.
+  - id: F-7
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-test-plan.md:11
+    message: >-
+      The working tree carries the PM's uncommitted three-line test-plan edit
+      (the summary, the DM-4 row and the 1.8 revision row now state that the
+      record carries `pathsTotal` and the answer echoes it). It is consistent
+      with R66 and changes no case; judged as it stands.
+    suggestion: >-
+      Commit it through the commit primitive before the gate run so the
+      artifact set on the branch is the set the PR carries.
+  - id: F-8
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-pm-notes.yaml:1509
+    message: >-
+      Commits ae6fca77f and 583a8152d carry production code and tests under
+      `docs(GH-412): update doc/changes/...` subjects, the mismatch R50
+      accepted under squash merge (review-3 F-15, unchanged).
+    suggestion: >-
+      None required; recorded for audit.
+  - id: F-9
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-lane-sync.ts:149
+    message: >-
+      Residual edge of the byte fit: when no whole path fits beside the base
+      members, the loop stops at an empty list, the validator refuses it
+      (an empty `paths` is not a sorted path list) and the answer is
+      `conflicted` with `paths: []`, `pathsTotal: <n>` and `recorded: false`
+      at exit 1. Reaching it needs an inflated base or a path of about 540
+      bytes or more; with production-length identities the base is about 480
+      bytes, so a single path fits up to about 538 bytes (probe: a
+      1000-character repository identity). Nothing is lost
+      silently. The real merge seam never answers `conflicted` with no paths.
+    suggestion: >-
+      No action; the spec's "a wide conflict still lands a complete record"
+      holds for every realistic path.
+  - id: F-10
+    severity: info
+    confidence: medium
+    category: documentation
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-spec.md:418
+    message: >-
+      The spec's `verify gates <ref> --head <sha>` contract does not name the
+      one bounded local repository read the mode now performs before its
+      first check-run read. Spec v1.9 rules that R62 "pins delivered
+      behaviour, so it moves no text here", and plan v1.7 and the handler
+      comment carry the declaration, so the posture is stated in two
+      artifacts. Measured posture: four `exists`, two `isFile` and three small
+      text reads, no git process, no network.
+    suggestion: >-
+      Optional: one clause in the head contract naming the local read.
+  - id: F-11
+    severity: info
+    confidence: high
+    category: code-quality
+    location: tests/behaviour/verify-gates-head-mode.test.ts:655
+    message: >-
+      Two nits. The R62 fixture casts `storeFixture.store as StateStorePort`
+      although `makeAuditStore` already returns a `StateStorePort`, a
+      redundant cast. The record's JSDoc at
+      packages/core/src/contracts/dispatch.ts:978 runs past the wrap of the
+      lines around it.
+    suggestion: >-
+      Drop the cast; rewrap the comment.
+prior_findings:
+  iteration_4:
+    F-1: "closed: one runtime.readRepository() at verify-gates.ts:622 precedes the first check-run read; R62 arms over the real runtime pass; both iteration 4 probes that encoded the defect now observe pass/ci-green with the check-runs URL requested; a linked worktree resolves the shared origin; an unresolvable origin fails closed with zero transport calls"
+    F-2: "closed as R63 ruled: the composed arms at a non-default value and at 0 replace the source-text pin (no pin remains; no fallback literal under packages/cli/src); the un-delivered clause of step 14 is F-6"
+    F-3: "closed: spec v1.9, plan v1.7 and test plan 1.8 state the split; synced and both up-to-date answers exit 2 with state.write.failed, conflicted and failed keep their answer at exit 1 with recorded false (runCli probe)"
+    F-4: "closed: the list is cut to the largest whole-path prefix that fits 1024 bytes; agrees with a brute-force recomputation in twelve path-length arms over the real validator and store"
+    F-5: "closed: the head handler's doc block sits above the handler, below VERIFY_GATES_CI_POLL_MS (verify-gates.ts:593-603)"
+    F-6: "unchanged (info, outside the diff): TC-DAEMON-121's bound has no slack under load; not exercised by this review's targeted runs"
+    F-7: "unchanged (info, process): see F-8"
+    F-8: "unchanged (info, outside the diff): GH-404 scenario 10's mtime ordering; not exercised by this review's targeted runs"
+  iteration_3:
+    F-1: "closed (unchanged): the board join reads each listed project's own store; board-lanes and the behind-posture conformance suite pass"
+    F-2: "closed (unchanged): the production closures behind createBehindClosures; no file of the fix is in the remediation diff"
+    F-3: "closed (unchanged): the handler arms for the truncation guard and the poll interval pass"
+    F-4: "closed (unchanged): dispatch-multi-repository passes"
+    F-5: "closed (unchanged): both up-to-date paths fail closed; R64 keeps that and adds the conflicted and failed arms"
+    F-6: "closed: 222 changed paths outside the change folder, 0 undeclared; the remediation added no path"
+    F-7: "REOPENED in class: TDR-0080 cites v1.8, v1.6 and v1.7 while the artifacts are v1.9, v1.7 and v1.8 (F-3)"
+    F-8: "closed and extended by R65: sorted, deduplicated, capped at 8 and cut to the byte fit"
+    F-9: "closed (unchanged): no 1_800_000 literal under packages/cli/src"
+    F-10: "closed (unchanged): no 512-byte test title remains"
+    F-11: "unchanged (info): a failed check-run read ends the window at once with verify.gates.unavailable"
+    F-12: "closed (unchanged): an unreadable HEAD omits headBefore; the validator accepts the absent form"
+    F-13: "unchanged (info): the fetch seam does not follow git config includes"
+    F-14: "the tree carries the PM's uncommitted test-plan edit (F-7); no other change"
+    F-15: "unchanged (info, process): see F-8"
+    B7: "closed on all three surfaces (unchanged)"
+    M4: closed
+  iteration_1_and_2:
+    B1: "closed end to end: `verify gates <ref> --head <sha>` answers the delivered verdict through the composed production program (it was usable only at the parser and renderer level at iteration 4)"
+    B2_to_B6: "closed (unchanged since iteration 3)"
+    truncation_guard: "wired, pinned at the handler and now observed through the composed path (100 runs ci-truncated, 99 ci-green)"
+    minor_10s_interval: "pinned at the handler (10000, 10000, 5000)"
+regression_checks:
+  parser_untouched: "packages/cli/src/index.ts is not in the diff; the remediation touched 14 paths, all already in the changed set"
+  claim_at_cap_1: "dispatch-lane-cap, dispatch-lane-cap-atomicity, dispatch-lane-budget and the three parity suites green"
+  record_validator: "dispatch-lane-sync-record, dispatch-lane-sync-fold, dispatch-lane-sync-admission and queue-lane-lease-read-cost green; pathsTotal present iff conflicted, refused below the kept length"
+  lanes_and_status_goldens: "lanes-list, lanes-show, dispatch-status-worktree, board-full, board-lanes, dispatch-status-behind and the behind-posture conformance suite green"
+  help_and_entrypoint_pins: "entrypoint-help-coverage, entrypoint-help, entrypoint-two-bins, entrypoint-version, entrypoint-bin, cli-edge-seam, help-guide-coverage and its mutants, prompt-conformance and its mutants, reference-page-parity, doc-conformance, decision-record green"
+  scope_audit: "222 changed paths outside the change folder, 0 undeclared, 9 phases; the path set is identical before and after the remediation"
+remediation: NONE
+advisory_routing:
+  - finding: F-1
+    owner: coder
+    note: "one bound value or one stepped clock; no re-review"
+  - finding: F-2
+    owner: doc-syncer
+    note: "two numbers"
+  - finding: F-3
+    owner: doc-syncer or PM
+    note: "three citation sites"
+  - finding: F-4
+    owner: doc-syncer
+    note: "reference page, header comment, record table, glossary row; rerun the doc-distribution test"
+  - finding: F-5
+    owner: coder
+    note: "one renderer line and one arm; no re-review when made as described"
+  - finding: F-6
+    owner: coder or PM
+    note: "one composed arm, or a ruling relabelling steps 12 to 14"
+checks_run:
+  - command: pnpm typecheck
+    result: exit 0 (six packages)
+  - command: bun test over the 5 suites the remediation touched
+    result: 69 pass, 0 fail, 249 expects
+  - command: bun test over the verify-gates and sync-tail suites (18 files)
+    result: 174 pass, 0 fail
+  - command: bun test over the cap, validator, lanes, status and board suites (21 files)
+    result: 191 pass, 0 fail
+  - command: bun test over the help, entrypoint, doc and count pins (30 files)
+    result: 611 pass, 0 fail
+  - command: bun test over 20 further importers of the changed modules (lane push, goldens, composition, no-shell parity)
+    result: 227 pass, 0 fail
+  - command: git diff --check (worktree; a3bef44ea..HEAD; merge-base..HEAD; staged)
+    result: clean
+  - command: pnpm exec biome check over the 10 changed TypeScript files
+    result: clean, no fixes needed
+  - command: pnpm check:no-shell
+    result: clean (52 surface files)
+  - command: pnpm check:boundaries
+    result: clean (537 modules, 1751 dependencies; ambient-globals, workspace-entrypoints and secret-read-boundary OK)
+  - command: bash scripts/lint-commit-range.sh --base origin/main-tools
+    result: PASS, 60 commits, 0 offending
+  - command: mechanical scope audit (tmp/tmpdir/iter4/scope-audit.ts over the plan's scope.files and scope.folders)
+    result: 222 changed paths outside the change folder, 0 undeclared
+  - command: the iteration 4 probes re-run (tmp/tmpdir/iter4/probe-head-edge.test.ts, probe-composed-head.test.ts)
+    result: >-
+      the two mechanism and control arms pass; the two arms that asserted the
+      defect now fail in its absence: the composed head form answers exit 0
+      pass/ci-green with one transport call, and the handler on a fresh edge
+      runtime requests the check-runs URL
+  - command: scratch probes under tmp/tmpdir/iter5 (no source edit; git-ignored)
+    result: >-
+      read order (5 pass): readRepository once, before readCheckRuns, then
+      readWorkflow; a throwing store and throwing pull-request, lifecycle and
+      append seams are never touched; no origin and an unsupported host both
+      answer verify.gates.unavailable with zero transport calls; the non-head
+      control resolves once. Composed head path (4 pass): a missing expected
+      job is unknown/ci-missing-jobs with one request and no pull-request read;
+      100 runs ci-truncated and 99 ci-green; pending at 25 exits 0 with boundMs
+      25. Path fit (17 pass): eight paths of 20 to 400 characters with a
+      41-character attempt and a 69-character session keep 8, 8, 8, 7, 6, 6, 5,
+      4, 4, 3, 2 and 1 paths, each equal to the brute-force largest fitting
+      prefix with one more path over 1024, each accepted by the real validator
+      and read back with pathsTotal 8; --check names the total from the store;
+      duplicates fold; synced and contained up-to-date exit 2 with
+      state.write.failed, conflicted and failed exit 1 with recorded false.
+      Linked worktree (1 pass): the shared origin resolves and one check-run
+      request is made. Margin: 600 solo rounds all two reads (first cycle 0 to
+      12 ms); 15 cold processes 12 to 15 ms; 40 runs at eight-way load 14 to
+      25 ms with one single-read run; the real file 48 runs at eight-way load
+      all green; the two R63 arms 160 runs at sixteen-way load, 1 failure
+      (F-1). Human form: a 24-path conflict renders 12 lines with no
+      pathsTotal (F-5).
+reviewed_at: 2026-11-29T08:01:56Z
+next_step: PROCEED
+next_step_note: >-
+  No finding needs a coder remediation round or a re-review. The advisories are
+  one-line edits; route F-2, F-3 and F-4 to the doc-syncer and F-1, F-5, F-6
+  to the coder inside the quality-gates pass, or record them as accepted
+  residuals. A re-review is warranted only if the head handler or the record
+  fit changes again. The full battery was not run in this review (targeted
+  suites only, by instruction); TC-DAEMON-121 and GH-404 scenario 10 were
+  therefore not exercised.

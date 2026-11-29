@@ -76,22 +76,30 @@ export const foldActiveLeases = (
   records: readonly QueueLeaseRecord[],
   nowMs: number,
 ): readonly QueueActiveLease[] | undefined => {
+  // GH-412 DM-1: the fold keeps at most one active lease per (repository, ref).
+  // The record already carries both members, so one fold reads the whole ledger
+  // whichever key shape wrote a record (the delivered repository key or the
+  // per-lane key); a pre-change store with one lease per repository folds to
+  // the same one lease.
   const latest = new Map<string, QueueLeaseRecord>();
   const acquisitions = new Set<string>();
   for (const record of records) {
     if (record.operation === "acquired" || record.operation === "taken-over") {
-      const key = `${record.repository}\u0000${record.holder}\u0000${record.acquiredAt}`;
+      // Per lane (GH-412): two valid lanes of one repository may share a holder
+      // and an instant; only a duplicate acquisition FOR THE SAME LANE is a
+      // corrupted history.
+      const key = `${record.repository}\u0000${record.ref}\u0000${record.holder}\u0000${record.acquiredAt}`;
       if (acquisitions.has(key)) return undefined;
       acquisitions.add(key);
     }
-    latest.set(record.repository, record);
+    latest.set(`${record.repository}\u0000${record.ref}`, record);
   }
   const active: QueueActiveLease[] = [];
-  for (const [repository, record] of latest) {
+  for (const record of latest.values()) {
     if (TERMINAL_OPERATIONS.has(record.operation)) continue;
     active.push({
       leaseId: record.leaseId,
-      repository,
+      repository: record.repository,
       holder: record.holder,
       ref: record.ref,
       runner: record.runner,
@@ -104,7 +112,15 @@ export const foldActiveLeases = (
       ...(record.takeover === undefined ? {} : { takeover: record.takeover }),
     });
   }
-  return active.sort((left, right) => (left.repository < right.repository ? -1 : 1));
+  return active.sort((left, right) =>
+    left.repository === right.repository
+      ? left.ref < right.ref
+        ? -1
+        : 1
+      : left.repository < right.repository
+        ? -1
+        : 1,
+  );
 };
 
 /** One live holder's conflict identity, as the refusal projects it. */
@@ -114,6 +130,66 @@ export type QueueLeaseConflict = {
   readonly acquiredAt: string;
   readonly heartbeatAgeMs: number;
   readonly earliestTakeoverAt: string;
+};
+
+/** The repository's live lane leases (GH-412 F-1/DM-1), deterministic order. */
+export const liveLaneLeases = (
+  active: readonly QueueActiveLease[],
+  repository: string,
+): readonly QueueActiveLease[] =>
+  active.filter(
+    (lease) => lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+  );
+
+/** True when a live `repo-exclusive` lease stands (it fills every lane slot). */
+export const hasRepoExclusiveLease = (live: readonly QueueActiveLease[]): boolean =>
+  live.some((lease) => lease.scope === "repo-exclusive");
+
+/**
+ * The lane count admission counts (GH-412 F-2 step 2): a live `repo-exclusive`
+ * lease fills every slot, so the count reads the full cap under it.
+ */
+export const liveLaneCount = (live: readonly QueueActiveLease[], cap: number): number =>
+  hasRepoExclusiveLease(live) ? cap : live.length;
+
+/**
+ * The declared budget predicate (GH-412 F-3, DEC-3): floor 0 always funds; a
+ * positive floor needs a declared balance of at least `floor x (live + 1)`.
+ * Nothing here reads `spend`.
+ */
+export const budgetAdmits = (
+  floorPerLane: number,
+  paidBalance: number | undefined,
+  live: number,
+): boolean => {
+  if (floorPerLane === 0) return true;
+  if (paidBalance === undefined) return false;
+  return paidBalance >= floorPerLane * (live + 1);
+};
+
+/** The required total the budget refusal names (`floor x (live + 1)`). */
+export const budgetRequiredTotal = (floorPerLane: number, live: number): number =>
+  floorPerLane * (live + 1);
+
+/**
+ * The deterministic newest other-ref live lease (GH-412 R20): the capacity
+ * refusal names it, ordered by `acquiredAt` descending, then `leaseId`.
+ */
+export const newestOtherRefLease = (
+  live: readonly QueueActiveLease[],
+  ref: string,
+): QueueActiveLease | undefined => {
+  const others = live.filter((lease) => lease.ref !== ref);
+  if (others.length === 0) return undefined;
+  return [...others].sort((left, right) =>
+    left.acquiredAt === right.acquiredAt
+      ? left.leaseId < right.leaseId
+        ? 1
+        : -1
+      : left.acquiredAt < right.acquiredAt
+        ? 1
+        : -1,
+  )[0];
 };
 
 /** Project the conflict identity for a live lease held by another holder. */

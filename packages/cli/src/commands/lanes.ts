@@ -24,7 +24,7 @@ export type LanesRuntimeRead =
 
 /** Everything the lanes handler reads, injected at the edge. */
 export type LanesCommandRuntime = {
-  readonly readLanes: () => LanesRuntimeRead;
+  readonly readLanes: () => LanesRuntimeRead | Promise<LanesRuntimeRead>;
   /** The additive live watch stream (GH-238 F-13); absent stays truthful. */
   readonly watch?: () => AsyncIterable<string>;
 };
@@ -97,10 +97,10 @@ export const createLanesCommandDefinition = (runtime: LanesCommandRuntime): Comm
       }),
   positionals: { max: 2 },
   humanText: (data: unknown): string => renderLanesHuman(data as QueueLanesData),
-  handler: (invocation) => {
+  handler: async (invocation) => {
     if (invocation.flags["--watch"] !== undefined) {
       if (runtime.watch === undefined) return watchRefusal();
-      const read = runtime.readLanes();
+      const read = await runtime.readLanes();
       if (!read.ok) return failure("status", read.code, read.summary);
       return { data: { watch: true, topic: "lanes" } };
     }
@@ -108,7 +108,7 @@ export const createLanesCommandDefinition = (runtime: LanesCommandRuntime): Comm
     if (!grammar.ok) {
       return failure("input", "input.value.rejected", "result=refused; reason=grammar");
     }
-    const read = runtime.readLanes();
+    const read = await runtime.readLanes();
     if (!read.ok) return failure("status", read.code, read.summary);
     if (read.data.schemaVersion !== QUEUE_LANES_SCHEMA_VERSION) {
       return failure(

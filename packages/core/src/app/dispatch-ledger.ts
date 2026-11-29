@@ -20,19 +20,35 @@ import {
   DISPATCH_HANDOVER_RECORD_KIND,
   DISPATCH_LANE_KEY_PREFIX,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_PUSH_KEY_PREFIX,
+  DISPATCH_LANE_PUSH_MAX_PAYLOAD_BYTES,
+  DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_PUSH_RECORD_KIND,
+  DISPATCH_LANE_PUSH_VERDICTS,
   DISPATCH_LANE_RECORD_KIND,
+  DISPATCH_LANE_SYNC_CAUSES,
+  DISPATCH_LANE_SYNC_KEY_PREFIX,
+  DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
+  DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_SYNC_RECORD_KIND,
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   DISPATCH_MAX_ATTEMPT_RECORDS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_NOTE_CHARS,
+  DISPATCH_PUSH_RECORDABLE_CAUSES,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
   type DispatchDivergenceRecord,
   type DispatchHandoverRecord,
+  type DispatchLanePushRecord,
   type DispatchLaneRecord,
+  type DispatchLaneSyncRecord,
   dispatchAttemptRecordKey,
   dispatchDivergenceRecordKey,
   dispatchHandoverRecordKey,
+  dispatchLanePushRecordKey,
   dispatchLaneRecordKey,
+  dispatchLaneSyncRecordKey,
   HARNESS_KINDS,
   type StateAppendOutcome,
   type StateFailureCode,
@@ -473,6 +489,16 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   ) {
     return false;
   }
+  // GH-412 DM-6: `baseRef` is the recorded base branch; when present it is a
+  // non-empty single-line ref, never an inferred or empty value.
+  if (
+    value.baseRef !== undefined &&
+    (typeof value.baseRef !== "string" ||
+      value.baseRef.length === 0 ||
+      /[\r\n]/u.test(value.baseRef))
+  ) {
+    return false;
+  }
   if (value.state === "active")
     return value.lastToken === undefined && value.lastOutcome === undefined;
   if (value.state !== "terminal") return false;
@@ -519,4 +545,220 @@ export const latestDispatchLaneFor = (
     if (record !== undefined && record.ref === ref) return record;
   }
   return undefined;
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-416 — the append-only lane-push record (DM-1, EVT/section 8.2).        */
+/* ------------------------------------------------------------------------- */
+
+/** The full-hex head grammar: a 40- or 64-character SHA. */
+const LANE_PUSH_HEAD_PATTERN = /^[0-9a-f]{40,64}$/u;
+
+/** The lane-push verdict that requires a cause; read from the closed pair. */
+const LANE_PUSH_FAILED_VERDICT = DISPATCH_LANE_PUSH_VERDICTS[1];
+
+const isLanePushVerdict = (value: unknown): value is DispatchLanePushRecord["verdict"] =>
+  typeof value === "string" && (DISPATCH_LANE_PUSH_VERDICTS as readonly string[]).includes(value);
+
+/**
+ * The closed lane-push record guard (DM-1): the declared member values, the
+ * `cause`-iff-`failed` rule, the optional identity pair, and the 512-byte bound.
+ * It carries identifiers and full-hex SHAs only; no git text can pass.
+ */
+const isDispatchLanePushRecord = (value: unknown): value is DispatchLanePushRecord => {
+  if (!isRecord(value)) return false;
+  if (value.schema !== DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA) return false;
+  if (typeof value.ref !== "string" || value.ref.length === 0) return false;
+  if (typeof value.repository !== "string" || value.repository.length === 0) return false;
+  if (typeof value.branch !== "string" || value.branch.length === 0) return false;
+  if (typeof value.head !== "string" || !LANE_PUSH_HEAD_PATTERN.test(value.head)) return false;
+  if (!isLanePushVerdict(value.verdict)) return false;
+  if (value.verdict === LANE_PUSH_FAILED_VERDICT) {
+    if (typeof value.cause !== "string") return false;
+    if (!(DISPATCH_PUSH_RECORDABLE_CAUSES as readonly string[]).includes(value.cause)) return false;
+  } else if (value.cause !== undefined) {
+    return false;
+  }
+  if (
+    value.attemptId !== undefined &&
+    (typeof value.attemptId !== "string" || value.attemptId.length === 0)
+  ) {
+    return false;
+  }
+  if (
+    value.sessionId !== undefined &&
+    (typeof value.sessionId !== "string" || value.sessionId.length === 0)
+  ) {
+    return false;
+  }
+  if (!isInstant(value.recordedAt)) return false;
+  return (
+    new TextEncoder().encode(JSON.stringify(value)).length <= DISPATCH_LANE_PUSH_MAX_PAYLOAD_BYTES
+  );
+};
+
+/** Read every lane-push record in append order, bounded and verified (DM-1). */
+export const readDispatchLanePushes = (
+  store: StateStorePort,
+  options: { readonly max?: number } = {},
+): DispatchLedgerRead<DispatchLanePushRecord> =>
+  readLedger(store, {
+    kind: DISPATCH_LANE_PUSH_RECORD_KIND,
+    schema: DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
+    keyPrefix: DISPATCH_LANE_PUSH_KEY_PREFIX,
+    isRecord: isDispatchLanePushRecord,
+    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+  });
+
+/**
+ * Append exactly one lane-push record under the store fence: append-only and
+ * latest-wins per reference (a second push appends a new record; nothing is
+ * rewritten). A malformed record is refused rather than written.
+ */
+export const appendDispatchLanePush = (
+  store: StateStorePort,
+  fenceToken: string,
+  record: DispatchLanePushRecord,
+): DispatchAppendResult<DispatchLanePushRecord> => {
+  const recordKey = dispatchLanePushRecordKey(record.ref);
+  if (!isDispatchLanePushRecord(record)) {
+    return { ok: false, code: "state.write.failed", path: recordKey };
+  }
+  return appendLedger(store, fenceToken, DISPATCH_LANE_PUSH_RECORD_KIND, recordKey, record, false);
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the append-only lane-sync record (DM-4, spec section 8.2).       */
+/* ------------------------------------------------------------------------- */
+
+/** The full-hex head grammar shared by the sync record's SHA members. */
+const LANE_SYNC_HEAD_PATTERN = /^[0-9a-f]{40,64}$/u;
+
+/**
+ * The four record outcomes read from the declared tuple, so this dispatch-named
+ * module carries no delivery-result token literal (TC-TOKEN-001).
+ */
+const [, LANE_SYNC_SYNCED, LANE_SYNC_CONFLICTED, LANE_SYNC_FAILED] =
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES;
+
+const isLaneSyncOutcome = (value: unknown): value is DispatchLaneSyncRecord["outcome"] =>
+  typeof value === "string" &&
+  (DISPATCH_LANE_SYNC_RECORD_OUTCOMES as readonly string[]).includes(value);
+
+const isLaneSyncCause = (value: unknown): boolean =>
+  typeof value === "string" && (DISPATCH_LANE_SYNC_CAUSES as readonly string[]).includes(value);
+
+const isOptionalNonEmptyString = (value: unknown): boolean =>
+  value === undefined || (typeof value === "string" && value.length > 0);
+
+const isSortedPathList = (value: unknown): value is readonly string[] => {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  if (!value.every((entry) => typeof entry === "string" && entry.length > 0)) return false;
+  for (let index = 1; index < value.length; index += 1) {
+    const previous = value[index - 1] as string;
+    const current = value[index] as string;
+    if (current < previous) return false;
+  }
+  return true;
+};
+
+/**
+ * The closed lane-sync record guard (DM-4, R39): the declared member values,
+ * the presence rules in both directions, identifiers and full-hex SHAs only,
+ * and the 1024-byte bound.
+ */
+export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneSyncRecord => {
+  if (!isRecord(value)) return false;
+  if (value.schema !== DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA) return false;
+  if (typeof value.ref !== "string" || value.ref.length === 0) return false;
+  if (typeof value.repository !== "string" || value.repository.length === 0) return false;
+  if (typeof value.branch !== "string" || value.branch.length === 0) return false;
+  if (!isLaneSyncOutcome(value.outcome)) return false;
+  if (!isInstant(value.recordedAt)) return false;
+  // R61: `headBefore` is absent exactly when the lane HEAD was unreadable; that
+  // is a valid record, never an empty string or a fabricated SHA.
+  if (
+    value.headBefore !== undefined &&
+    (typeof value.headBefore !== "string" || !LANE_SYNC_HEAD_PATTERN.test(value.headBefore))
+  ) {
+    return false;
+  }
+  if (!isOptionalNonEmptyString(value.baseRef)) return false;
+  if (
+    value.baseHead !== undefined &&
+    (typeof value.baseHead !== "string" || !LANE_SYNC_HEAD_PATTERN.test(value.baseHead))
+  ) {
+    return false;
+  }
+  // R39: baseHead is required of no failed record and must be absent there.
+  if (value.outcome === LANE_SYNC_FAILED && value.baseHead !== undefined) return false;
+  if (value.outcome !== LANE_SYNC_FAILED && value.baseHead === undefined) return false;
+  if (value.outcome === LANE_SYNC_SYNCED) {
+    if (typeof value.headAfter !== "string" || !LANE_SYNC_HEAD_PATTERN.test(value.headAfter)) {
+      return false;
+    }
+  } else if (value.headAfter !== undefined) {
+    return false;
+  }
+  if (value.outcome === LANE_SYNC_CONFLICTED) {
+    if (!isSortedPathList(value.paths)) return false;
+    // R66: the total conflicted count travels with the record, so a `--check`
+    // echo can name it without inventing a field.
+    if (
+      typeof value.pathsTotal !== "number" ||
+      !Number.isInteger(value.pathsTotal) ||
+      value.pathsTotal < value.paths.length
+    ) {
+      return false;
+    }
+  } else if (value.paths !== undefined || value.pathsTotal !== undefined) {
+    return false;
+  }
+  if (value.outcome === LANE_SYNC_FAILED) {
+    if (!isLaneSyncCause(value.cause)) return false;
+  } else if (value.cause !== undefined) {
+    return false;
+  }
+  if (
+    value.iteration !== undefined &&
+    (typeof value.iteration !== "number" ||
+      !Number.isInteger(value.iteration) ||
+      value.iteration < 1)
+  ) {
+    return false;
+  }
+  if (!isOptionalNonEmptyString(value.attemptId)) return false;
+  if (!isOptionalNonEmptyString(value.sessionId)) return false;
+  return (
+    new TextEncoder().encode(JSON.stringify(value)).length <= DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES
+  );
+};
+
+/** Read every lane-sync record in append order, bounded and verified (DM-4). */
+export const readDispatchLaneSyncs = (
+  store: StateStorePort,
+  options: { readonly max?: number } = {},
+): DispatchLedgerRead<DispatchLaneSyncRecord> =>
+  readLedger(store, {
+    kind: DISPATCH_LANE_SYNC_RECORD_KIND,
+    schema: DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
+    keyPrefix: DISPATCH_LANE_SYNC_KEY_PREFIX,
+    isRecord: isDispatchLaneSyncRecord,
+    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+  });
+
+/**
+ * Append exactly one lane-sync record under the store fence: append-only and
+ * latest-wins per reference. A malformed record is refused rather than written.
+ */
+export const appendDispatchLaneSync = (
+  store: StateStorePort,
+  fenceToken: string,
+  record: DispatchLaneSyncRecord,
+): DispatchAppendResult<DispatchLaneSyncRecord> => {
+  const recordKey = dispatchLaneSyncRecordKey(record.ref);
+  if (!isDispatchLaneSyncRecord(record)) {
+    return { ok: false, code: "state.write.failed", path: recordKey };
+  }
+  return appendLedger(store, fenceToken, DISPATCH_LANE_SYNC_RECORD_KIND, recordKey, record, false);
 };

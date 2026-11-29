@@ -28,7 +28,11 @@ import {
   renderDeployHuman,
   type VerifyDeployRuntime,
 } from "./verify-deploy.js";
-import { createVerifyGatesHandler, type VerifyGatesCommandRuntime } from "./verify-gates.js";
+import {
+  createVerifyGatesHandler,
+  createVerifyGatesHeadHandler,
+  type VerifyGatesCommandRuntime,
+} from "./verify-gates.js";
 
 /** A pm-notes target read at the edge: values, absence, or a safe parse failure. */
 export type VerifyPmNotesRead =
@@ -120,6 +124,43 @@ const gatesHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefi
 const deployHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefined =>
   runtime.deploy === undefined ? undefined : createVerifyDeployHandler(runtime.deploy);
 
+const isHeadReport = (
+  data: unknown,
+): data is {
+  readonly target: "gates";
+  readonly mode: "head";
+  readonly head: string;
+  readonly verdict: "pass" | "fail" | "unknown";
+  readonly reason: string;
+  readonly runs: { readonly total: number };
+  readonly boundMs?: number;
+  readonly remedy?: string;
+} =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  (data as { readonly target?: unknown }).target === "gates" &&
+  (data as { readonly mode?: unknown }).mode === "head";
+
+const renderHeadHuman = (data: {
+  readonly head: string;
+  readonly verdict: string;
+  readonly reason: string;
+  readonly runs: { readonly total: number };
+  readonly boundMs?: number;
+  readonly remedy?: string;
+}): string =>
+  [
+    `target=gates`,
+    `mode=head`,
+    `head=${data.head}`,
+    `verdict=${data.verdict}`,
+    `reason=${data.reason}`,
+    `runs=${String(data.runs.total)}`,
+    ...(data.boundMs === undefined ? [] : [`boundMs=${String(data.boundMs)}`]),
+    ...(data.remedy === undefined ? [] : [`remedy=${data.remedy}`]),
+  ].join("\n") + "\n";
+
 const isGatesReport = (data: unknown): data is VerifyGatesReport =>
   typeof data === "object" &&
   data !== null &&
@@ -129,14 +170,21 @@ const isGatesReport = (data: unknown): data is VerifyGatesReport =>
 /**
  * Build the one verify command definition. `positionals.max` is two so a third
  * positional is rejected by the parser (`fallback.invocation`) before the
- * handler; there are no command-specific flags. The first positional dispatches
+ * handler; `--head` is the one declared value-taking flag, scoped to the
+ * `gates` subcommand by the handler. The first positional dispatches
  * `change` or `gates` after grammar validation.
  */
 export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): CommandDefinition => {
   const gatesHandler = gatesHandlerFor(runtime);
+  const gatesHeadHandler =
+    runtime.gates === undefined ? undefined : createVerifyGatesHeadHandler(runtime.gates);
   const deployHandler = deployHandlerFor(runtime);
   return {
-    flags: [],
+    // GH-412 R40: `--head` is a flag of the `gates` subcommand only; the
+    // single definition parses it for the sibling forms too, which the handler
+    // refuses before any read.
+    flags: ["--head"],
+    requiresValue: ["--head"],
     positionals: { max: 2 },
     humanSuccess: true,
     /**
@@ -148,20 +196,30 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         ? "user-validation"
         : "success",
     humanText: (data, brand) =>
-      isCrossRepositoryVerifyGatesReport(data)
-        ? renderCrossRepositoryVerifyGatesHuman(data, brand)
-        : isGatesReport(data)
-          ? renderVerifyGatesHuman(data, brand)
-          : isDeployReport(data)
-            ? renderDeployHuman(data, brand)
-            : undefined,
+      isHeadReport(data)
+        ? renderHeadHuman(data)
+        : isCrossRepositoryVerifyGatesReport(data)
+          ? renderCrossRepositoryVerifyGatesHuman(data, brand)
+          : isGatesReport(data)
+            ? renderVerifyGatesHuman(data, brand)
+            : isDeployReport(data)
+              ? renderDeployHuman(data, brand)
+              : undefined,
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {
         return { error: grammar.error };
       }
       if (!("changeRef" in grammar)) return grammar;
+      if (invocation.flags["--head"] !== undefined && grammar.subcommand !== "gates") {
+        return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
+      }
       if (grammar.subcommand === "gates") {
+        if (invocation.flags["--head"] !== undefined) {
+          return gatesHeadHandler === undefined
+            ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
+            : gatesHeadHandler(invocation);
+        }
         return gatesHandler === undefined
           ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
           : gatesHandler(invocation);

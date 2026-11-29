@@ -718,6 +718,12 @@ export type DispatchLaneRecord = {
    * window-pausable.
    */
   readonly providerProfile?: string;
+  /**
+   * The base branch the lane was provisioned against (GH-412 DM-6), written on
+   * every `active` record this invocation appends. Absent on pre-change
+   * records and never inferred.
+   */
+  readonly baseRef?: string;
   readonly recordedAt: string;
 };
 
@@ -758,3 +764,294 @@ export type DispatchLaneFacts = {
   readonly prefillCost?: number | null;
   readonly uniqueProgress?: number | null;
 };
+
+/* ------------------------------------------------------------------------- */
+/* GH-416 — the lane-push record kind, its closed verdict/cause vocabulary,  */
+/* the evidence builders, the lane's push answer, and the shared safe-ref    */
+/* predicate. Data, types, and pure predicates only.                         */
+/* ------------------------------------------------------------------------- */
+
+/** The lane-push record kind and its self-describing payload schema (DM-1). */
+export const DISPATCH_LANE_PUSH_RECORD_KIND = "dispatch.lane-push" as const;
+export const DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA = "delivery.dispatch.lane-push.v1" as const;
+export const DISPATCH_LANE_PUSH_KEY_PREFIX = "dispatch.lane-pushes:" as const;
+
+/** The closed lane-push verdicts (DM-1): the lane's own act's outcome. */
+export const DISPATCH_LANE_PUSH_VERDICTS = ["pushed", "failed"] as const;
+
+export type DispatchLanePushVerdict = (typeof DISPATCH_LANE_PUSH_VERDICTS)[number];
+
+/**
+ * The closed refusal-cause vocabulary (DM-4): eight tokens split by source.
+ *
+ * `unsafe-branch` is the one guard-only token: the safe-ref predicate rejects
+ * such a name before any child, so it is always the command's pre-act refusal
+ * and no lane-push record can carry it. The other seven are recordable
+ * child-act causes; `protected-ref` is the one token with two sources, of
+ * which only a protection or hook decline git reports is recorded.
+ */
+export const DISPATCH_PUSH_CAUSES = [
+  "protected-ref",
+  "non-fast-forward",
+  "auth-rejected",
+  "remote-unavailable",
+  "spawn-failed",
+  "timed-out",
+  "unsafe-branch",
+  "unclassified",
+] as const;
+
+export type DispatchPushCause = (typeof DISPATCH_PUSH_CAUSES)[number];
+
+/** The one guard-only cause (DM-4): refused pre-act, never on a record. */
+export const DISPATCH_PUSH_GUARD_ONLY_CAUSES = ["unsafe-branch"] as const;
+
+export type DispatchPushGuardOnlyCause = (typeof DISPATCH_PUSH_GUARD_ONLY_CAUSES)[number];
+
+/** The seven recordable child-act causes a lane-push record can carry (DM-4). */
+export const DISPATCH_PUSH_RECORDABLE_CAUSES = [
+  "non-fast-forward",
+  "auth-rejected",
+  "remote-unavailable",
+  "spawn-failed",
+  "timed-out",
+  "protected-ref",
+  "unclassified",
+] as const;
+
+export type DispatchPushRecordableCause = (typeof DISPATCH_PUSH_RECORDABLE_CAUSES)[number];
+
+/** The whole lane-push payload bound (DM-1, NFR-5): 512 UTF-8 bytes. */
+export const DISPATCH_LANE_PUSH_MAX_PAYLOAD_BYTES = 512 as const;
+
+/**
+ * The `lane-push:<verdict>` evidence-reference family (DM-2): identifiers only,
+ * reserved ahead of the evidence slice, distinct from `push:<verdict>`.
+ */
+export const dispatchLanePushEvidenceRef = (verdict: DispatchLanePushVerdict): string =>
+  `lane-push:${verdict}`;
+
+/** The `lane-push-cause:<cause>` evidence reference (DM-2): identifiers only. */
+export const dispatchLanePushCauseEvidenceRef = (cause: DispatchPushRecordableCause): string =>
+  `lane-push-cause:${cause}`;
+
+/** The per-ref lane-push record key: one key per work-item reference (DM-1). */
+export const dispatchLanePushRecordKey = (ref: string): string =>
+  `${DISPATCH_LANE_PUSH_KEY_PREFIX}${ref}`;
+
+/**
+ * The durable lane-push record payload (DM-1, Appendix B), in declaration order.
+ *
+ * Identifiers and full-hex SHAs only. `head` is the invocation checkout's
+ * `HEAD` read at act time, never a transport-reported value. `cause` is present
+ * exactly when the verdict is `failed`; `attemptId`/`sessionId` are present
+ * exactly when a lane record was readable at push time.
+ */
+export type DispatchLanePushRecord = {
+  readonly schema: typeof DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA;
+  readonly ref: string;
+  readonly repository: string;
+  readonly branch: string;
+  readonly head: string;
+  readonly verdict: DispatchLanePushVerdict;
+  readonly cause?: DispatchPushRecordableCause;
+  readonly attemptId?: string;
+  readonly sessionId?: string;
+  readonly recordedAt: string;
+};
+
+/**
+ * The bounded push-seam outcome the lane-push command consumes (DM-5). The
+ * shape is the delivered seam's outcome union; the owned command maps it to the
+ * lane-push verdict and one closed cause.
+ */
+export type DispatchLanePushActOutcome =
+  | { readonly outcome: "accepted" }
+  | { readonly outcome: "rejected"; readonly detail: string }
+  | { readonly outcome: "failed"; readonly detail: string }
+  | { readonly outcome: "timed-out" };
+
+/** The lane's own push fact on the `push` answer (DM-5, §8.1). */
+export type PushLanePushFact = {
+  readonly verdict: DispatchLanePushVerdict;
+  readonly branch: string;
+  readonly head: string;
+  readonly cause?: DispatchPushRecordableCause;
+  readonly recorded: boolean;
+  readonly recordedAt?: string;
+};
+
+/** The `push <ref>` command's success data (DM-5, §8.1): three declared keys. */
+export type PushCommandData = {
+  readonly ref: string;
+  readonly repository: string;
+  readonly lanePush: PushLanePushFact;
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the lane-sync record kind, its two vocabularies, the `sync`       */
+/* answer contract, and the fetch act's outcome contract. Data and pure       */
+/* predicates only.                                                          */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The four `lane.*` keys this change declares (GH-412 DM-2, DM-3, DM-10),
+ * co-located with the delivered five. Each is read once at composition, like
+ * the delivered `lane.*` keys.
+ */
+export const DISPATCH_LANE_MAX_CONCURRENT_KEY = "lane.max-concurrent-lanes" as const;
+export const DISPATCH_LANE_MIN_PAID_BALANCE_KEY = "lane.min-paid-balance-per-lane" as const;
+export const DISPATCH_LANE_PAID_BALANCE_KEY = "lane.paid-balance" as const;
+export const DISPATCH_LANE_CI_WAIT_KEY = "lane.ci-wait" as const;
+
+/** The lane-sync record kind and its self-describing payload schema (DM-4). */
+export const DISPATCH_LANE_SYNC_RECORD_KIND = "dispatch.lane-sync" as const;
+export const DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA = "delivery.dispatch.lane-sync.v1" as const;
+export const DISPATCH_LANE_SYNC_KEY_PREFIX = "dispatch.lane-syncs:" as const;
+
+/**
+ * The closed RECORD outcome set (DM-4): the values a `dispatch.lane-sync`
+ * record may carry. `sync-budget-exhausted` is answer-only and never recorded.
+ */
+export const DISPATCH_LANE_SYNC_RECORD_OUTCOMES = [
+  "up-to-date",
+  "synced",
+  "conflicted",
+  "failed",
+] as const;
+
+export type DispatchLaneSyncRecordOutcome = (typeof DISPATCH_LANE_SYNC_RECORD_OUTCOMES)[number];
+
+/**
+ * The closed ANSWER outcome set (DM-5): the four record outcomes plus the
+ * answer-only spent-lane refusal, which merges nothing and appends no record.
+ */
+export const DISPATCH_LANE_SYNC_ANSWER_OUTCOMES = [
+  "up-to-date",
+  "synced",
+  "conflicted",
+  "failed",
+  "sync-budget-exhausted",
+] as const;
+
+export type DispatchLaneSyncAnswerOutcome = (typeof DISPATCH_LANE_SYNC_ANSWER_OUTCOMES)[number];
+
+/**
+ * The closed sync cause set (DM-4): the five causes a `failed` record or
+ * answer carries, taken from the delivered push vocabulary and never extended.
+ */
+export const DISPATCH_LANE_SYNC_CAUSES = [
+  "remote-unavailable",
+  "auth-rejected",
+  "spawn-failed",
+  "timed-out",
+  "unclassified",
+] as const;
+
+export type DispatchLaneSyncCause = (typeof DISPATCH_LANE_SYNC_CAUSES)[number];
+
+/** The whole lane-sync payload bound (DM-4, NFR-8): 1024 UTF-8 bytes. */
+export const DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES = 1024 as const;
+
+/** The `sync:<outcome>` evidence reference (DM-5): record outcomes only. */
+export const dispatchLaneSyncEvidenceRef = (outcome: DispatchLaneSyncRecordOutcome): string =>
+  `sync:${outcome}`;
+
+/** The `sync-cause:<cause>` evidence reference (DM-5): a closed cause only. */
+export const dispatchLaneSyncCauseEvidenceRef = (cause: DispatchLaneSyncCause): string =>
+  `sync-cause:${cause}`;
+
+/** The per-ref lane-sync record key: one key per work item (DM-4). */
+export const dispatchLaneSyncRecordKey = (ref: string): string =>
+  `${DISPATCH_LANE_SYNC_KEY_PREFIX}${ref}`;
+
+/**
+ * The durable lane-sync record payload (DM-4, Appendix D), in declaration
+ * order. Identifiers, refs, and full-hex SHAs only; no stderr, remote URL,
+ * diff, prompt, or credential can pass the validator.
+ *
+ * Presence rules: `baseRef` exactly when a base branch resolved; `baseHead`
+ * exactly when a base head was fetched, so never on a `failed` record;
+ * `headBefore` exactly when the lane HEAD could be read before the act (absent
+ * is a valid record form, never an empty string or a fabricated SHA);
+ * `headAfter` exactly when `synced`; `paths` and `pathsTotal` exactly when
+ * `conflicted`; `cause` exactly when `failed`; `iteration` exactly when the invocation that
+ * wrote the record completed a merge; `attemptId`/`sessionId` exactly when a
+ * lane record was readable.
+ */
+export type DispatchLaneSyncRecord = {
+  readonly schema: typeof DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA;
+  readonly ref: string;
+  readonly repository: string;
+  readonly branch: string;
+  readonly baseRef?: string;
+  readonly baseHead?: string;
+  readonly headBefore?: string;
+  readonly outcome: DispatchLaneSyncRecordOutcome;
+  readonly recordedAt: string;
+  readonly headAfter?: string;
+  readonly paths?: readonly string[];
+  /** The total conflicted path count, present exactly when `conflicted` (R66). */
+  readonly pathsTotal?: number;
+  readonly cause?: DispatchLaneSyncCause;
+  readonly iteration?: number;
+  readonly attemptId?: string;
+  readonly sessionId?: string;
+};
+
+/**
+ * The bounded fetch-act outcome the `sync` use case consumes through its
+ * injected fetch port (finding I-21), in the pattern of
+ * `DispatchLanePushActOutcome`. The adapter seam satisfies this shape; the
+ * five causes are the record/answer cause set declared once above.
+ */
+export type DispatchLaneFetchActOutcome =
+  | { readonly outcome: "fetched"; readonly head: string }
+  | { readonly outcome: "refused"; readonly cause: DispatchLaneSyncCause };
+
+/**
+ * The `sync` answer's bounded `laneSync` object (spec §8.1, DM-12).
+ *
+ * `behind` is present exactly when computable for every form; `consumed` is
+ * present on every form and true exactly when any record in the lane's
+ * `dispatch.lane-sync` family carries `iteration`. `iteration` is present
+ * exactly when THIS invocation completed a merge.
+ */
+export type SyncLaneSyncFact = {
+  readonly outcome: DispatchLaneSyncAnswerOutcome;
+  readonly behind?: boolean;
+  readonly branch: string;
+  readonly baseRef?: string;
+  readonly baseHead?: string;
+  readonly headBefore?: string;
+  readonly headAfter?: string;
+  readonly paths?: readonly string[];
+  /** The total conflicted path count, when the record carries a fitted prefix. */
+  readonly pathsTotal?: number;
+  readonly cause?: DispatchLaneSyncCause;
+  readonly iteration?: number;
+  readonly consumed: boolean;
+  readonly recorded: boolean;
+  readonly recordedAt?: string;
+};
+
+/** The `sync <ref> [--check]` command's answer data (spec §8.1). */
+export type SyncCommandData = {
+  readonly ref: string;
+  readonly repository: string;
+  readonly laneSync: SyncLaneSyncFact;
+};
+
+const SAFE_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const SAFE_REF_FORBIDDEN = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
+
+/**
+ * The one safe-ref predicate (DM-4, F-1): the alphabet plus the
+ * forbidden-character rule. It lives here, in the contracts module that
+ * already carries functions, and is imported by the push seam and the `push`
+ * command through the `@delivery-os/core/contracts` barrel. It accepts a
+ * protected name (`main`, `main-tools`, `HEAD`) — those are alphabet-legal —
+ * which is why the protected-name membership check is a separate second guard.
+ */
+export const isSafeRef = (value: string): boolean =>
+  SAFE_REF_PATTERN.test(value) && !SAFE_REF_FORBIDDEN.test(value) && !value.startsWith("-");

@@ -31,6 +31,9 @@ export const DISPATCH_FLOW_SURFACE = [
   "packages/core/src/app/dispatch-gate.ts",
   "packages/core/src/app/dispatch-ledger.ts",
   "packages/core/src/app/dispatch-lane.ts",
+  "packages/core/src/app/dispatch-lane-sync.ts",
+  // GH-416: the lane-push use case and its pure rules join the surface.
+  "packages/core/src/app/dispatch-lane-push.ts",
   "packages/core/src/app/dispatch-lane-view.ts",
   "packages/core/src/app/dispatch-log-sink.ts",
   "packages/core/src/app/dispatch-log-tail.ts",
@@ -47,12 +50,14 @@ export const DISPATCH_FLOW_SURFACE = [
   "packages/core/src/domain/dispatch-gate.ts",
   "packages/core/src/domain/dispatch-identity.ts",
   "packages/core/src/domain/dispatch-liveness.ts",
+  "packages/core/src/domain/dispatch-lane-push.ts",
   "packages/core/src/domain/dispatch-prompt.ts",
   "packages/core/src/domain/dispatch-result.ts",
   "packages/core/src/domain/dispatch-resume.ts",
   "packages/core/src/domain/dispatch-tracker.ts",
   "packages/core/src/domain/harness-spawn-env.ts",
   "packages/cli/src/commands/dispatch.ts",
+  "packages/cli/src/commands/push.ts",
   "packages/cli/src/edge.ts",
   "packages/cli/src/production.ts",
   "packages/cli/src/output/dispatch-text.ts",
@@ -77,6 +82,11 @@ export const DISPATCH_FLOW_SURFACE = [
   // first remote-write act is under the same static no-shell regime as every
   // other dispatch-flow spawn surface (NFR-3).
   "packages/adapters/src/git/push.ts",
+  "packages/cli/src/commands/sync.ts",
+  "packages/core/src/domain/dispatch-operator-behind.ts",
+  // GH-412: the fetch seam is the typed stack's first remote-read act; it spawns
+  // its child in the push seam's house style, so it joins the same surface.
+  "packages/adapters/src/git/fetch.ts",
 ] as const;
 
 /**

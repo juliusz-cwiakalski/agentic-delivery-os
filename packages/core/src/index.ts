@@ -89,6 +89,7 @@ export {
   type DispatchTruthReads,
   type DispatchWorktreeProvisioning,
   dispatchRenewalCadenceMs,
+  lanePushEvidenceRefsForAttempt,
   runDispatch,
 } from "./app/dispatch.js";
 export {
@@ -114,6 +115,22 @@ export {
   resolveDispatchLane,
 } from "./app/dispatch-lane.js";
 export {
+  type DispatchLanePushAnswered,
+  type DispatchLanePushPorts,
+  type DispatchLanePushRefusal,
+  type DispatchLanePushResult,
+  type LanePushBranchFact,
+  type LanePushIdentity,
+  runDispatchLanePush,
+} from "./app/dispatch-lane-push.js";
+// GH-416: the lane's own evidence push (use case + pure rules).
+export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./app/dispatch-lane-sync.js";
+export {
   newestDispatchLaneWorktreePaths,
   type OperatorDeliveringRead,
   type OperatorLaneReadFailure,
@@ -132,6 +149,8 @@ export {
   appendDispatchDivergence,
   appendDispatchHandover,
   appendDispatchLane,
+  appendDispatchLanePush,
+  appendDispatchLaneSync,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
@@ -141,6 +160,8 @@ export {
   readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
+  readDispatchLanePushes,
+  readDispatchLaneSyncs,
   readDispatchLanes,
   resolveDispatchDivergence,
   writeDispatchAuthority,
@@ -294,6 +315,7 @@ export {
   queueEntryRecordKey,
   queueGraphDocumentPath,
   queueIncidentRecordKey,
+  queueLaneLeaseRecordKey,
   queueLeaseRecordKey,
   queueParkRecordKey,
   queueRemovalForCloseout,
@@ -425,6 +447,7 @@ export {
   type HarnessEnvironmentSetting,
   type HarnessSettings,
   LANE_BRANCH,
+  LANE_DEFAULTS,
   type LaneSettings,
   originLabel,
   PRODUCTION_CATALOG,
@@ -742,6 +765,16 @@ export {
   spawnTitleFor,
 } from "./domain/dispatch-identity.js";
 export {
+  type LanePushActVerdict,
+  type LanePushRefusalReason,
+  type LanePushResolution,
+  lanePushEvidenceRefsOf,
+  lanePushFactOf,
+  lanePushVerdictOfAct,
+  newestLanePushForAttempt,
+  resolveLanePushBranch,
+} from "./domain/dispatch-lane-push.js";
+export {
   DISPATCH_LIVENESS_ABSENCE_REASONS,
   DISPATCH_LIVENESS_SIGNALS,
   DISPATCH_LIVENESS_UNKNOWN_REASONS,
@@ -773,6 +806,12 @@ export {
   firstMessageReason,
   flattenMessageText,
 } from "./domain/dispatch-message.js";
+export {
+  type BehindReadPorts,
+  behindLaneKey,
+  computeBehindByLane,
+  newestSyncByRef,
+} from "./domain/dispatch-operator-behind.js";
 export {
   boundDeliveringRefs,
   buildRefDeliveringData,
@@ -1021,6 +1060,7 @@ export {
   evaluateDiffSweep,
   evaluateHarnessModeAvailability,
   evaluateHarnessVersion,
+  evaluateHeadCi,
   evaluateLoopVerdict,
   evaluateMergeFreshness,
   evaluateModelExpressibility,

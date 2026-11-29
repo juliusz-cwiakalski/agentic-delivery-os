@@ -92,6 +92,7 @@ describe("TC-F1-009 zero composed callers of the local landing and refresh", () 
       // GH-366 adds the bounded change-record read at candidate heads.
       "read-change-record",
       "rebase-refresh",
+      "append-only-merge",
       "squash-land",
       "delete-branch",
     ]);

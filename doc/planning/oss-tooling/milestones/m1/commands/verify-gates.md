@@ -10,7 +10,7 @@ set to config-declared gates. Implemented contract.
 ## SYNOPSIS
 
 ```
-<binary> verify gates <ref>
+<binary> verify gates <ref> [--head <sha>]
 ```
 
 ## DESCRIPTION
@@ -60,6 +60,22 @@ Vacuous green caught (missing job):
 $ <binary> verify gates GH-305 --json | cat
 {"data":{"overall":"fail","gates":[{"id":"ci-on-pushed-sha","verdict":"failed","evidence":"head pipeline 44829 has 9/10 expected jobs; job ts-tests absent"}]}}
 ```
+
+## The CI-only head read (`--head <sha>`)
+
+`--head <sha>` is a `gates`-only flag (neither `merge` nor `verify deploy` accepts
+it). It evaluates the required checks for the named pushed head with **no open pull
+request**: it resolves no delivery request, skips the lifecycle and pull-request
+gates, and appends **no** gate-verification record and no capsule event, so a
+CI-only evaluation never feeds `merge`'s freshness envelope. It answers the
+delivered `verify gates` verdict — `pass`, `fail`, or `unknown` — with the delivered
+CI outcome and reason tokens (`ci-green`, `ci-failed`, `ci-pending`, and the
+delivered unresolved causes) for that head. The sync tail derives exactly one of
+`green`, `red`, `pending`, or `unknown` from that read (`green` from `pass`; `red`
+from `fail` with `ci-failed`; `pending` from `ci-pending` at the bound; `unknown`
+from `unknown` or an unconfirmed read at the bound), so the derived labels are the
+tail's decision vocabulary, not contract tokens. `--head` adds no verdict, reason,
+or failure class.
 
 ## ERRORS
 

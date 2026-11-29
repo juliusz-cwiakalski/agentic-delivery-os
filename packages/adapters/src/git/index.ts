@@ -612,6 +612,14 @@ export {
   type GitCommitSeamOptions,
 } from "./commit.js";
 export {
+  createGitFetchSeam,
+  FETCH_DEFAULT_TIMEOUT_MS,
+  type GitFetchChildRunner,
+  type GitFetchRunnerResult,
+  type GitFetchSeam,
+  type GitFetchSeamOptions,
+} from "./fetch.js";
+export {
   createGitMergeSeam,
   type GitMergeSeam,
   type GitMergeSeamOptions,
@@ -620,6 +628,7 @@ export {
   type MergeChildRunnerResult,
   type MergeGitLandResult,
   type MergeGitRefreshResult,
+  type MergeGitSyncResult,
 } from "./merge.js";
 export {
   createGitPushSeam,

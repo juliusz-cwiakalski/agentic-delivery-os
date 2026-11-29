@@ -60,10 +60,13 @@ supervision claim) refuses any live same-ref lease - same or different
 holder - with `queue.single-flight`, naming the holder at the envelope root
 (`detail.holder`); `queue claim` renews the caller's own holder's same-ref
 lease and refuses another holder's same-ref lease with the same identity; a
-live lease on any other ref refuses the delivered `queue.lease-conflict`. A
+filled lane cap refuses the delivered `queue.lease-conflict` (above cap `1` with
+`cap:<n>; live:<n>` in its bounded summary); an un-fundable declared budget and a
+live lane's spent sync iteration refuse `queue.budget-unmet` and
+`queue.sync-budget-exhausted`. A
 stale lease (heartbeat age at or over the TTL) is not active and keeps the
 delivered takeover. This is distinct from the scheduling engine's per-pass
-single-flight (one action per repository per pass), which is unchanged.
+capacity (at most the repository's remaining lane capacity per pass).
 
 The family is registered; the removal verb, the `dep add`/`dep remove`
 spelling, and `reconcile` are delivered by GH-292 (M2-S15). See
@@ -211,7 +214,9 @@ $ <binary> queue reconcile --json
 | `queue.single-flight` | A second dispatch, or a claim under another holder, against a ref with an active lane; names the holder at the envelope root (`detail.holder`) | 1 |
 | `queue.entry.unobserved` | The ref has no queue entry (absent, or already removed) | 1 |
 | `queue.precondition.unmet` | A removal or claim blocked by a precondition (`lease-held`, owner hold); names the holder, appends nothing | 1 |
-| `queue.lease-conflict` | A claim for another ref while a live lease is held in one repository; the lease's recorded ref is unchanged | 1 |
+| `queue.lease-conflict` | A claim for another ref while a live lease is held in one repository, or a filled lane cap; above cap `1` the bounded summary reads `cap:<n>; live:<n>` and names the newest other-ref live lease | 1 |
+| `queue.budget-unmet` | A `dispatch <ref>` admission the declared budget cannot fund; names the floor, the required total, and the declared balance or its absence | 1 |
+| `queue.sync-budget-exhausted` | A `dispatch <ref>` admission refused because a live lane already consumed its one sync iteration; names that lane | 1 |
 | `input.value.rejected` | An out-of-vocabulary `--reason` value, a non-canonical ref, or a malformed grammar token | 1 |
 | `provider.auth.rejected` | Reconcile: the tracker credential was rejected | 1 |
 | `provider.outage`, `provider.quota.exceeded` | Reconcile: the tracker is unreadable or quota-exhausted; nothing is appended and nothing is removed | 2 |

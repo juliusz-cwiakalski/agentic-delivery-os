@@ -1,3 +1,4 @@
+// TC-LOCKSTEP-002 (readiness slot arithmetic, cap 1 and cap 2).
 /**
  * TC-SCHED-003 / TC-SCHED-004 / TC-SCHED-005 (GH-237) — readiness reuses the
  * delivered six-condition contract verbatim and strengthens only the three

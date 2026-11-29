@@ -522,6 +522,11 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "merge.work-item-unresolved",
       // GH-413 adds the pre-session refusal of an un-expired standing park.
       "dispatch.resume-parked",
+      // GH-412 adds the three admission/refusal rows; the pre-change snapshot
+      // is never edited for an additive row.
+      "queue.budget-unmet",
+      "queue.sync-budget-exhausted",
+      "dispatch.multi-repository-unsupported",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

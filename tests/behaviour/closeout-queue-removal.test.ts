@@ -315,3 +315,94 @@ describe("TC-F6-008 the automatic landed removal is unchanged across the milesto
     expect(fenceCounts).toEqual([1, 1, 1]);
   });
 });
+
+/* GH-412 TC-LANECLOSE-004 — per-lane queue removal. */
+import { claimQueueLease, readActiveLeases } from "../../packages/core/src/app/index";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const seedLaneLease = (
+  harness: ReturnType<typeof createQueueRemovalHarness>,
+  ref: string,
+  offsetMs: number,
+): void => {
+  const nowMs = Date.parse("2026-11-07T10:00:00Z") + offsetMs;
+  const claimed = claimQueueLease(harness.store, {
+    ref,
+    holder: "dispatch",
+    runner: "dispatch",
+    weightClass: "standard",
+    nowIso: new Date(nowMs).toISOString(),
+    nowMs,
+    fenceToken: `lane-seed-${ref}`,
+    noRenewal: true,
+    lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+  });
+  if (!claimed.ok) throw new Error(`lane seed failed: ${JSON.stringify(claimed)}`);
+};
+
+describe("TC-LANECLOSE-004 per-lane queue removal at cap 2", () => {
+  test("A's entry is removed while B's lease is live and untouched", () => {
+    const harness = createQueueRemovalHarness({ label: "per-lane-removal", apply: true });
+    try {
+      seedQueueEntry(harness, WORK_ITEM_REF);
+      seedQueueEntry(harness, "GH-101");
+      // A's own lease is already released; the sibling's is live.
+      seedLaneLease(harness, "GH-101", 1_000);
+      const beforeB = readActiveLeases(harness.store, Date.parse("2026-11-07T10:00:01Z"));
+      const handle = harness.store.acquireFence("per-lane-removal-fence");
+      if (!handle.ok) throw new Error("fence failed");
+      const result = queueRemovalForCloseout(harness.store, {
+        mode: "apply",
+        workItemRef: WORK_ITEM_REF,
+        mergedObserved: true,
+        recordedAt: "2026-11-07T10:00:02Z",
+        nowMs: Date.parse("2026-11-07T10:00:02Z"),
+        handle: handle.value.handle,
+      });
+      expect(result).toEqual({ outcome: "removed", ref: WORK_ITEM_REF, reason: "landed" });
+      const fold = readQueueFold(harness.store);
+      expect(fold.ok).toBe(true);
+      if (fold.ok) {
+        expect(fold.value.entries.map((entry) => entry.ref)).toContain("GH-101");
+        expect(fold.value.entries.map((entry) => entry.ref)).not.toContain(WORK_ITEM_REF);
+      }
+      const afterB = readActiveLeases(harness.store, Date.parse("2026-11-07T10:00:02Z"));
+      expect(afterB.ok).toBe(true);
+      if (beforeB.ok && afterB.ok) {
+        const b = afterB.active.find((lease) => lease.ref === "GH-101");
+        const bBefore = beforeB.active.find((lease) => lease.ref === "GH-101");
+        expect(b?.leaseId).toBe(bBefore?.leaseId);
+        expect(b?.heartbeatAt).toBe(bBefore?.heartbeatAt);
+      }
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("cap 1 removal is byte-identical to its branch-point baseline", () => {
+    const harness = createQueueRemovalHarness({ label: "cap1-removal", apply: true });
+    try {
+      seedQueueEntry(harness, WORK_ITEM_REF);
+      const handle = harness.store.acquireFence("cap1-removal-fence");
+      if (!handle.ok) throw new Error("fence failed");
+      const result = queueRemovalForCloseout(harness.store, {
+        mode: "apply",
+        workItemRef: WORK_ITEM_REF,
+        mergedObserved: true,
+        recordedAt: "2026-11-07T10:00:00Z",
+        nowMs: Date.parse("2026-11-07T10:00:00Z"),
+        handle: handle.value.handle,
+      });
+      const baseline = JSON.parse(
+        readFileSync(
+          join(process.cwd(), "tests/fixtures/closeout/cap-1-removal-baseline.json"),
+          "utf8",
+        ),
+      ) as { readonly result: unknown };
+      expect(result).toEqual(baseline.result);
+    } finally {
+      harness.dispose();
+    }
+  });
+});

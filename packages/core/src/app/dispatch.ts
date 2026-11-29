@@ -28,9 +28,13 @@ import {
   type DispatchEvidenceClass,
   type DispatchHandoverState,
   type DispatchPhaseLedger,
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  type DispatchLaneSyncRecord,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
+  dispatchLaneSyncCauseEvidenceRef,
+  dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
   ERROR_TABLE,
   HARNESS_OUTCOMES,
@@ -60,6 +64,7 @@ import {
   dispatchFamilyOf,
   unreadableCorroborationSources,
 } from "../domain/dispatch-comparison.js";
+import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
 import {
   type DispatchLivenessReading,
   type DispatchLivenessVerdict,
@@ -81,6 +86,8 @@ import {
   appendDispatchLane,
   foldDispatchDivergences,
   readDispatchDivergences,
+  readDispatchLanePushes,
+  readDispatchLaneSyncs,
 } from "./dispatch-ledger.js";
 import {
   type DispatchPeakObservation,
@@ -97,6 +104,54 @@ const O_FAILED = HARNESS_OUTCOMES[2];
 
 /** A local short alias: keeps the payload field type recognizable. */
 type DispatchToken = DeliveryResultToken;
+
+/**
+ * The GH-412 sync evidence fold: at most two references from the newest
+ * `dispatch.lane-sync` record of the resolved repository and attempt
+ * (`sync:<outcome>`, plus `sync-cause:<cause>` on a failed record). Only a
+ * record folds; an unreadable store, no record, and a foreign attempt
+ * contribute nothing.
+ */
+const LANE_SYNC_FAILED_OUTCOME = DISPATCH_LANE_SYNC_RECORD_OUTCOMES[3];
+
+export const laneSyncEvidenceRefsForAttempt = (
+  store: StateStorePort,
+  repository: string,
+  attemptId: string,
+): readonly string[] => {
+  const read = readDispatchLaneSyncs(store);
+  if (!read.ok) return [];
+  let newest: DispatchLaneSyncRecord | undefined;
+  for (const record of read.records) {
+    if (record.repository !== repository || record.attemptId !== attemptId) continue;
+    newest = record;
+  }
+  if (newest === undefined) return [];
+  return [
+    dispatchLaneSyncEvidenceRef(newest.outcome),
+    ...(newest.outcome === LANE_SYNC_FAILED_OUTCOME && newest.cause !== undefined
+      ? [dispatchLaneSyncCauseEvidenceRef(newest.cause)]
+      : []),
+  ];
+};
+
+/**
+ * The lane-push reserved references for one attempt (GH-416 F-3, DM-2): one
+ * bounded read of the lane-push family per classification, filtered to the
+ * resolved repository first and matched on the exact attempt identity. An
+ * unreadable store, no record, a foreign attempt, and a record without identity
+ * each contribute nothing; the fold never fabricates a lane push.
+ */
+export const lanePushEvidenceRefsForAttempt = (
+  store: StateStorePort,
+  repository: string,
+  attemptId: string,
+): readonly string[] => {
+  const read = readDispatchLanePushes(store);
+  if (!read.ok) return [];
+  const record = newestLanePushForAttempt(read.records, repository, attemptId);
+  return record === undefined ? [] : lanePushEvidenceRefsOf(record);
+};
 
 /** One lease claim outcome through the scheduling engine. */
 export type DispatchLeaseClaim =
@@ -377,6 +432,19 @@ export type DispatchPorts = {
    * Absent keeps the delivered no-nomination behavior for pre-change suites.
    */
   readonly nominate?: DispatchNominatePort;
+  /**
+   * The multi-repository refusal (GH-412 F-8, DM-9, DEC-8): one bounded plan
+   * read that precedes the claim and its queue-entry lookup. A refusal is
+   * pre-session: no lease, spawn, resume, worktree, or record.
+   */
+  readonly multiRepositoryRefusal?: () =>
+    | { readonly code: string; readonly summary?: string }
+    | undefined;
+  /**
+   * The resolved base branch the lane was provisioned against (GH-412 DM-6):
+   * written on every `active` lane record this invocation appends.
+   */
+  readonly baseRef?: string;
   readonly newAttemptId: () => string;
   readonly newDivergenceId: () => string;
   readonly readTruth: () => Promise<DispatchTruthReads>;
@@ -887,6 +955,23 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     nomination = { profile: nominated.profile };
   }
 
+  // The multi-repository refusal (GH-412 F-8): the one bounded plan read runs
+  // before the claim (and therefore before its queue-entry lookup). A refusal
+  // is pre-session and appends nothing.
+  if (ports.multiRepositoryRefusal !== undefined) {
+    const refusal = ports.multiRepositoryRefusal();
+    if (refusal !== undefined) {
+      return {
+        ok: false,
+        error: {
+          kind: "dispatch",
+          code: refusal.code,
+          ...(refusal.summary === undefined ? {} : { summary: refusal.summary }),
+        },
+      };
+    }
+  }
+
   // Admission precondition: a refusal here is pre-session. It runs before the
   // lease claim and before any spawn, resume, attempt, or divergence record.
   if (ports.preflight !== undefined) {
@@ -1113,6 +1198,13 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(leaseRenewalFailure === undefined ? [] : ["lease:renewal-failed"]),
         ...(peakRecoveryAppendFailed ? ["park:recovery-append-failed"] : []),
         ...(input.pushRef === undefined ? [] : [input.pushRef]),
+        // GH-416: the lane's own act joins the reservation beside the five
+        // delivered disclosures; at most two references, so the block's
+        // maximum is seven of the sixteen-reference budget.
+        ...lanePushEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
+        // GH-412: the sync fact joins the reservation; at most two references,
+        // so the block's maximum is nine of the sixteen-reference budget.
+        ...laneSyncEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         ...input.evidenceRefs,
       ].slice(0, DISPATCH_MAX_EVIDENCE_REFS);
       const attempt: DispatchAttemptRecord = {
@@ -1364,6 +1456,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           state: "active",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+          ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;

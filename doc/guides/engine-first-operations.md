@@ -3,12 +3,12 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries, peak pausing, parking and the operator stop, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-413"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080"]
 ---
 
 # Engine-first delivery operations
@@ -54,7 +54,7 @@ not the primary path. Every command is daemon-free: no step needs a resident
 daemon, a scheduler tick, or a background watcher.
 
 Each dispatch runs the work item's whole lifecycle in its own linked worktree,
-provisioned detached at the base tip after the repository lease is claimed and
+provisioned detached at the base tip after the lane lease is claimed and
 before the first phase. By default the worktree is a sibling of the main checkout
 named `<checkout-basename>-<ref>`; `lane.worktree-root` declares another root. No
 lane branch is created: the lane's own intake creates the delivery branch
@@ -82,6 +82,54 @@ command — `jaiship loop start|stop|status|log|reset` over the delivered superv
 engine — and `ceo-loop.sh` remains its documented fallback
 ([Loop Supervision](../spec/features/feature-loop-supervision.md)).
 
+### Parallel lanes: raising the cap and reading a refused second lane
+
+A dispatch lane holds its own `worktree`-scope lease under
+`queue.leases:<repository>#<ref>`, so a repository admits several lanes up to
+`lane.max-concurrent-lanes`. The shipped default is `1`, which is exactly the
+single-lane behaviour; **raising the cap is an operator configuration act**, not a
+delivery act:
+
+```yaml
+lane:
+  max-concurrent-lanes: 2
+```
+
+Two lanes require worktree lanes: a cap above `1` with `lane.disable-worktrees:
+true` is refused at configuration validation with `config.value.invalid` naming
+`lane.max-concurrent-lanes`, because two lanes would share one checkout.
+
+A refused second lane is one of four identities, and each names what to fix:
+
+| Refusal | Meaning | Remedy |
+|---|---|---|
+| `queue.single-flight` (exit `1`) | The same work item already has a live lane; the envelope-root `detail.holder` names the holder. | Wait for that lane to end, or resume it instead of dispatching again. |
+| `queue.lease-conflict` (exit `1`) | The lane cap is full and this work item is not live. Above cap `1` the bounded detail reads `cap:<n>; live:<n>` and names the newest other-ref live lease. | Wait for a lane to end, raise `lane.max-concurrent-lanes` if the host can carry more, or close out a merged lane. |
+| `queue.budget-unmet` (exit `1`) | The declared budget cannot fund a further lane. The summary names the floor, the required total, and the declared balance or its absence. | Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane × (live + 1)`, or lower the floor. |
+| `queue.sync-budget-exhausted` (exit `1`) | A live lane already consumed its one sync iteration; the refusal names that lane. | Let that lane finish (its sync iteration is a whole-life fact), or correct why it needed a second one; there is no second merge per lane. |
+
+At cap `1` no capacity text appears, so the delivered refusal is unchanged. Every
+refusal appends nothing, starts no session, and leaves no partial lease or
+worktree. A live `repo-exclusive` lease — the operator `queue claim` and the
+daemon still acquire one — fills every slot, so a repository under those paths
+stays single-lane regardless of the cap.
+
+### What `behind` means
+
+`dispatch status <ref>`, `lanes`, and `board` carry an additive `behind`
+boolean. `true` means the lane's branch does not contain the base head the lane's
+newest sync record fetched; when no sync record stands, the comparison base is the
+local head of the lane record's `baseRef`. The fact is present only when it is
+computable, and it costs at most one bounded lane-sync family read per answer plus
+at most two bounded read-only local git invocations per lane — no network call, no
+fence, no append. It is **advisory**: it carries no merge authority, and a lane
+that falls behind after its sync is caught at merge time by
+`merge.sync-required`, not by this fact. A lane's own `pr_creation` tail is what
+syncs it (`sync <ref>`); a `true` reading on a running lane is expected while its
+tail has not run yet. If a CI read at the tail reaches its bound, the answer is
+`pending` or `unknown`; raise `lane.ci-wait` and re-run the tail — do not re-sync
+the lane.
+
 ### Peak windows, parking, and the operator stop
 
 A dispatch lane is watched for its whole life by the invocation that started it,
@@ -96,8 +144,8 @@ window's end, and resumed in the same invocation once the end is observed — th
 same session, branch, and worktree, and exactly one `stop`, one `parked`, and, on
 resume, one `resumed`. The invocation returns one result whose summary states that
 the lane was paused and resumed. Between the park and the resume the invocation
-keeps the lane's repository lease live at `min(lane.liveness-interval,
-queue.lease-ttl / 2)`, so a second dispatch while the lane runs is refused
+keeps the lane's own lease live at `min(lane.liveness-interval,
+queue.lease-ttl / 2)`, so a second dispatch of the same work item while the lane runs is refused
 `queue.single-flight`; while an un-expired standing park holds the ref it is
 refused `dispatch.resume-parked` at exit `2` at resume admission, not
 `queue.single-flight`. `dispatch status <ref>` explains a pause: the lane reads
@@ -185,15 +233,20 @@ dispatch last-message <ref>            # the session's final assistant message
 Each takes the global `--json`. A query that needs repository identity resolves it
 with persistence disabled, so no checkout marker is created, repaired, or
 re-persisted. All four read only typed state: no ledger append, no fence, no
-process start, no deletion, and no read of `tmp/deliver-ticket/**` or
-`.ai/local/delivery/**`.
+process start, no deletion, no network call, and no read of
+`tmp/deliver-ticket/**` or `.ai/local/delivery/**`. One `status` answer costs at
+most one bounded lane read, one bounded park-record read, one bounded
+lane-push-record read, and one bounded artifact or transcript read.
 
 **Inspect a live delivery.** `dispatch status <ref>` reports `delivering`,
 `marker` (`active`, `terminal`, or `absent`), `probe` (`live`, `dead`, `unknown`,
 or `not-applicable`), the owner `pid`, the `sessionId`, the lane facts
 (`attemptId`, `harness`, `iterationOrdinal`, `restartsConsumed`,
 `ownerStartedAt`, `lastToken`, `lastOutcome`, `recordedAt`), and — for a worktree
-lane — `worktreePath`, the directory the lane is working in. Read it as:
+lane — `worktreePath`, the directory the lane is working in. It also carries the
+lane's own push as `lanePush`, `lanePushBranch`, `lanePushHead`,
+`lanePushCause` (only on a refusal), and `lanePushRecordedAt`, rendered only when
+the lane recorded a push. Read it as:
 
 - `marker=active` with `probe=live` is a live delivery; `delivering=true`.
 - `marker=terminal` is a finished lane; `lastToken` and `lastOutcome` carry the
@@ -204,7 +257,7 @@ lane — `worktreePath`, the directory the lane is working in. Read it as:
   The lane is inspectable but **not repaired**: the read never rewrites, clears,
   or resets it, because a stale lane is still the resumable artifact. A stale
   lane does not block a new delivery; the queue lease remains the exclusion
-  mechanism.
+  mechanism for the lane itself.
 - `probe=unknown` (an unreadable process table) never asserts staleness: the
   durable state stands, and the answer says so rather than guessing.
 
@@ -337,14 +390,63 @@ The shell stack is the documented fallback, not a deprecated path:
 **Parity enforcement is typed-lane behavior (GH-386).** The typed engine
 evaluates the `pr-open` parity precondition at its derivation arm — it reads the
 local branch head against the pull request's head, pushes the change branch
-fast-forward exactly once when the heads are unequal, re-reads parity once, and
-classifies an unresolvable push as a typed failure that retains the PR URL. The
-bash fallback gains **no** parity enforcement: its five-key tail, its exits, and
-its session-side push conventions are unchanged, and a fallback `pr-open`
-summary makes no parity claim. An operator who chooses the fallback owns the
-head check the typed lane performs by construction; the divergence is declared,
+fast-forward exactly once to the push remote the seam resolves by one bounded
+local configuration read when the heads are unequal, re-reads parity once, and
+classifies an unresolvable push as a typed failure that retains the PR URL.
+
+**The session-side push is a product surface, not a wrapper convention.** The
+prompt-required `push <ref>` command runs at `pr_creation`, after the
+phase-completion commit is landed, and it is reachable from typed and shell lanes
+alike: any lane that runs the `pm` agent with the installed binary is instructed to
+run it, because the `pm` definition's `pr_creation` step and the built
+lifecycle prompt both state the rule. The evidence fold into the attempt record
+(`lane-push:<verdict>`, plus `lane-push-cause:<cause>` on a refusal) and the
+`dispatch status` `lanePush` fact are typed dispatch surfaces only — the bash
+wrappers' own bookkeeping reads neither — and the wrappers' own push behaviour,
+five-key tail, and exits are unchanged. A lane that runs no `pr_creation` step (a
+custom prompt, or a harness running no `pm` agent) performs no session-side push;
+for that lane the merge bar plus the engine's ensure-push remain the backstops. The
+bash fallback gains **no** parity enforcement and no lane-push record: a fallback
+`pr-open` summary makes no parity claim. An operator who chooses the fallback owns
+the head check the typed lane performs by construction; the divergence is declared,
 never silent, and the fallback's documented status and retirement path are
-unchanged.
+unchanged ([push reference page](../planning/oss-tooling/milestones/m4/commands/push.md)).
+
+### Where a refused push is read
+
+A refused lane push has three surfaces with one vocabulary: the lane's final
+message, the attempts digest (`lane-push:failed` beside `lane-push-cause:<cause>`),
+and `dispatch status <ref>`. Diagnosis needs no head comparison and no git command.
+The vocabulary is closed: `protected-ref`, `non-fast-forward`, `auth-rejected`,
+`remote-unavailable`, `spawn-failed`, `timed-out`, `unsafe-branch` (never recorded;
+refused before any child), and `unclassified`. A missing or ambiguous push
+destination, or a remote path that no longer resolves to a repository, is
+`remote-unavailable`; an HTTP 403 or a `Write access … not granted` rejection is
+`auth-rejected`, never `remote-unavailable` or `unclassified`.
+The remedy is unchanged in kind — fix the remote state (a protection, a permission,
+a changed remote address) and re-run or resume the push, or re-dispatch; the
+engine's ensure-push still reconciles a pushable branch by itself.
+
+An absent `lanePush` fact is one answer covering three states it does not
+distinguish: the push never ran, a pre-act resolution refusal appended no record by
+design, and the act landed while its record did not. Read the lane's final message
+for the pre-act arm, and treat the recorded instant as the fact's age: the recorded
+head is the branch head at that instant, not a live remote-equality claim.
+
+### Where a sync is read
+
+The sync's record and answer carry one closed vocabulary: `up-to-date`,
+`synced`, `conflicted`, `failed` (with `sync-cause:<cause>` from the delivered
+`remote-unavailable`, `auth-rejected`, `spawn-failed`, `timed-out`, or
+`unclassified` set), and the answer-only `sync-budget-exhausted`, which records
+nothing. The lane's final message names the sync outcome, `sync <ref> --check`
+re-reports the newest record plus `behind` without fetching, and the attempts
+digest carries `sync:<outcome>` in the reserved evidence. A conflicted sync names
+the paths and aborts the merge; an unmet merge precondition is the delivered
+`merge.transaction-aborted`; neither creates a pull request and neither consumes
+the lane's sync iteration. A lane whose tail stopped downstream re-enters at
+`sync <ref>`: a spent lane still fetches and answers `up-to-date` when its branch
+contains the base, and is refused only when a merge would be needed.
 
 ## 6. Declared residuals
 

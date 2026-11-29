@@ -6,7 +6,9 @@
     "queue.entry.unobserved",
     "queue.precondition.unmet",
     "queue.reason-missing",
-    "queue.single-flight"
+    "queue.single-flight",
+    "queue.budget-unmet",
+    "queue.sync-budget-exhausted"
   ],
   "collectorIds": ["tracker", "lanes"],
   "collectorFamily": {

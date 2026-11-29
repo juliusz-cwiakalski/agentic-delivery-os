@@ -1,4 +1,4 @@
-import { type ConfigCatalog, PRODUCTION_CATALOG } from "./catalog.js";
+import { type ConfigCatalog, LANE_DEFAULTS, PRODUCTION_CATALOG } from "./catalog.js";
 
 /** The shipped overridable provider defaults (GH-182 DEC-3, DEC-13). */
 export const PRODUCTION_DEFAULTS = {
@@ -77,6 +77,13 @@ export const PRODUCTION_DEFAULTS = {
   lane: {
     "liveness-interval": 30000,
     "restart-budget": 3,
+    // GH-412 DM-2/DM-3/DM-10: the shipped cap reproduces today;
+    // min-paid-balance-per-lane defaults to 0; paid-balance is absent by
+    // default; ci-wait is 30 minutes, above the owner's measured ~28-minute
+    // gate battery for this repository.
+    "max-concurrent-lanes": LANE_DEFAULTS.maxConcurrentLanes,
+    "min-paid-balance-per-lane": LANE_DEFAULTS.minPaidBalancePerLane,
+    "ci-wait": LANE_DEFAULTS.ciWaitMs,
   },
   queue: {
     "lease-ttl": 90000,

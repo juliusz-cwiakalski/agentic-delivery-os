@@ -61,6 +61,7 @@ export const LANE_KEYS = [
   "lastOutcome",
   "worktreePath",
   "providerProfile",
+  "baseRef",
 ] as const;
 
 /** The attempt record key set (the delivered field set; no field may be added). */
@@ -99,7 +100,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 173,
+  errorRowCount: 176,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
@@ -156,7 +157,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, and the eight per-style keys). GH-404 DM-3/DM-4: the two
   // additive lane worktree worker settings grow it by two more leaf keys.
   // GH-413 DM-6: the peak-pausing exception grows it by one more leaf key.
-  configurationKeyCount: 94,
+  configurationKeyCount: 98,
   opencode: {
     supportedOperations: [
       "spawn",

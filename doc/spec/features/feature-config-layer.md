@@ -2,13 +2,13 @@
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
-summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map), the typed metrics branch (the burn-rate threshold declaration), the typed harness branch (selected kind, declared integration mode with its origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with a variable-only optional marker), the typed lane branch (liveness interval, restart budget, the lane worktree root, and the disable-worktrees and disable-peak-pausing exceptions), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
+summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map), the typed metrics branch (the burn-rate threshold declaration), the typed harness branch (selected kind, declared integration mode with its origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with a variable-only optional marker), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap, the declared budget floor and paid balance, and the sync CI bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-413"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059"]
 ---
 
@@ -282,7 +282,7 @@ Configuration adds the proposed Ajv and YAML runtime dependencies recorded in th
 | Effective tree | The validated tree after all layers and resets, excluding bootstrap and directives. |
 | Origin | The winning source label for an effective leaf or collection. |
 | Selected file | The `--config`/environment/legacy file occupying project-committed priority. |
-| Lane branch | The typed `lane.liveness-interval`, `lane.restart-budget`, `lane.worktree-root`, `lane.disable-worktrees`, and `lane.disable-peak-pausing` policy data: two shipped defaults and the three exception keys whose effective defaults are derived at the consumption seam. |
+| Lane branch | The typed `lane.liveness-interval`, `lane.restart-budget`, `lane.worktree-root`, `lane.disable-worktrees`, `lane.disable-peak-pausing`, `lane.max-concurrent-lanes`, `lane.min-paid-balance-per-lane`, `lane.paid-balance`, and `lane.ci-wait` policy data: shipped defaults for the cadence, restart bound, cap, floor, and CI bound, an absent default for the worktree root, the pausing exception, and the paid balance, and the worktree guard that refuses a cap above `1` while worktree lanes are disabled. |
 | Queue branch | The typed `queue.lease-ttl` and `queue.park-recheck.<condition-type>` policy data with shipped defaults and existing configuration identities. |
 | Coordinator branch | The typed `coordinator.stuck-window`, `coordinator.kill-grace`, `coordinator.restart-budget`, `coordinator.resume-context-limit`, `coordinator.collection-interval`, and `coordinator.progress-bound` policy data with shipped defaults and existing configuration identities. |
 | Loop supervision profile | The `loop` family's consumption of the six coordinator keys unchanged — zero keys added, no default changed — with the shell loop's environment knobs mapping onto them. |
@@ -373,29 +373,47 @@ instead of defaulting. See [Harness Adapters](feature-harness-adapters.md).
 ## The lane configuration branch
 
 The production catalog declares a typed `lane` branch. It carries the lane
-liveness cadence, the per-delivery restart bound, and the worktree-lane settings
-as policy data.
+liveness cadence, the per-delivery restart bound, the worktree-lane settings, the
+per-repository lane cap, the declared budget, and the sync tail's CI bound as
+policy data. All nine keys are policy-as-data.
 
 | Key | Shape | Default | Semantics |
 |---|---|---|---|
 | `lane.liveness-interval` | integer milliseconds | `30000` | The lane liveness evaluation cadence. The value must be an integer greater than `0`; a non-integer, zero, or negative value is `config.value.invalid` naming the key. |
 | `lane.restart-budget` | integer restarts per delivery | `3` | The per-delivery restart bound. The value must be an integer greater than or equal to `0`; `0` is the valid admit-no-restarts policy. A non-integer or negative value is `config.value.invalid` naming the key. |
 | `lane.worktree-root` | path string | unset | The root under which lane worktrees are created. Unset means the sibling-of-main-checkout default, derived at dispatch time from the clone's physical location. An empty, blank, or non-string value is `config.value.invalid` naming the key. |
-| `lane.disable-worktrees` | boolean | unset | The worktree-lane exception. Unset or `false` keeps worktree lanes on; `true` runs every lane in the invoking checkout byte-for-byte as a composition without worktrees. A non-boolean value is `config.value.invalid` naming the key. |
+| `lane.disable-worktrees` | boolean | unset | The worktree-lane exception. Unset or `false` keeps worktree lanes on; `true` runs every lane in the invoking checkout byte-for-byte as a composition without worktrees. A non-boolean value is `config.value.invalid` naming the key. A cap above `1` with this key `true` is the worktree guard below. |
 | `lane.disable-peak-pausing` | boolean | unset | The automatic-pausing exception. Unset or `false` keeps peak pausing on; `true` composes no in-flight profile-window watch, so behavior is admission gating only, with no stop, park, or episode, and the `lanes` `peakEnforcement.mode` reads `iteration-start-gating`. The watch is composed only for a harness that declares the terminate operation, so a terminate-less harness reads `iteration-start-gating` even with the key unset or `false`. Its effective value is resolved per admitted change; it never rewrites a lane already parked and never disables `dispatch stop`. A non-boolean value is `config.value.invalid` naming the key. |
+| `lane.max-concurrent-lanes` | positive integer | `1` | The per-repository lane cap: the maximum number of concurrent lane leases a repository admits. A non-integer, zero, or negative value is `config.value.invalid` naming the key. The shipped default `1` reproduces today's single-lane behaviour; raising it is an operator act. |
+| `lane.min-paid-balance-per-lane` | non-negative integer (minor units) | `0` | The declared budget floor. `0` always funds; a positive floor admits a further lane only when a declared balance is at least `floor × (live + 1)`. A non-integer or negative value is `config.value.invalid` naming the key. |
+| `lane.paid-balance` | non-negative integer (minor units) | absent | The operator-declared paid balance the floor is checked against. Absent means no declared balance, so a positive floor refuses every further lane. A non-integer or negative value is `config.value.invalid` naming the key. |
+| `lane.ci-wait` | integer milliseconds | `1800000` | The sync tail's bounded CI read window. The value must be an integer greater than or equal to `0`; the default of 1 800 000 ms is above the owner's measured ~28-minute gate battery for this repository. A non-integer or negative value is `config.value.invalid` naming the key. |
 
-An absent `lane` branch resolves the two shipped defaults with `defaults`
+An absent `lane` branch resolves the shipped defaults with `defaults`
 origins. The three exception keys declare no shipped default: their effective
 defaults — the sibling root, worktree lanes on, and peak pausing on — are derived
 at the consumption seam, so `lane.worktree-root`, `lane.disable-worktrees`, and
-`lane.disable-peak-pausing` stay absent until an operator declares them. An
+`lane.disable-peak-pausing` stay absent until an operator declares them. The cap
+and the CI bound ship as declared defaults (`1` and `1800000`); the floor ships as
+`0` and the declared balance stays absent. An
 unknown key under `lane` fails
 `config.key.unknown`; invalid input never silently falls back to the default.
 Each default is declared once in the defaults layer. The values are policy data:
 resolving the branch starts no scheduler, and the restart gate reads the bound at
-evaluation time rather than capturing it at construction. See
+evaluation time rather than capturing it at construction.
+
+**The worktree guard.** `lane.max-concurrent-lanes` greater than `1` together with
+`lane.disable-worktrees: true` is refused at configuration validation with the
+delivered `config.value.invalid` naming `lane.max-concurrent-lanes`: two lanes
+would otherwise share one checkout. The failure is the delivered `ConfigFailure`
+shape (location, kind, code; no detail member), the same identity any other
+invalid `lane` value raises, and no lane is admitted under the refused
+configuration. The declared budget lands in this `lane` rail family rather than in
+the provider-profile configuration, so provider selection and model routing are
+unaffected ([Provider Profiles](feature-provider-profiles.md)).
+See
 [Session Lifecycle Economics](feature-session-lifecycle-economics.md),
-[Dispatch Engine](feature-dispatch-engine.md#lane-worktrees), and
+[Dispatch Engine](feature-dispatch-engine.md#lane-lease-and-admission), and
 [Provider Peak Pausing](feature-peak-pausing.md).
 
 ## Related
@@ -485,10 +503,9 @@ keys value-for-value, `CEO_LOOP_SLEEP_SECONDS` is replaced by the declared
 backoff schedule plus the collection interval, and `MAX_ITERATIONS=0` is replaced
 by an unbounded loop. See [Loop Supervision](feature-loop-supervision.md).
 
-The typed dispatch lane declares three keys in the `lane` branch and changes no
-default: `lane.worktree-root`, `lane.disable-worktrees`, and
+The typed dispatch lane declares seven keys in the `lane` branch: `lane.worktree-root`, `lane.disable-worktrees`, and
 `lane.disable-peak-pausing` are read as policy data and all three stay unset by
-default. It consumes four delivered values as policy data:
+default; `lane.max-concurrent-lanes` (default `1`), `lane.min-paid-balance-per-lane` (default `0`), `lane.paid-balance` (absent by default), and `lane.ci-wait` (default `1800000` ms) are read once at composition for the lane cap, the declared budget, and the sync CI bound. It consumes four delivered values as policy data:
 `lane.restart-budget` (default `3`) as the in-process restart bound,
 `lane.liveness-interval` (default `30000` ms) as the liveness cadence and one
 half of the lease renewal cadence, `coordinator.kill-grace` (default `20000` ms)

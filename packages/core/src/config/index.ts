@@ -13,6 +13,7 @@ export {
   configEnvironmentNames,
   DAEMON_BRANCH,
   LANE_BRANCH,
+  LANE_DEFAULTS,
   type LaneSettings,
   POLL_BRANCH,
   PRODUCTION_CATALOG,

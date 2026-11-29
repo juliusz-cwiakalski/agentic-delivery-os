@@ -163,7 +163,7 @@ describe("TC-QLC-085 the additive boundary holds", () => {
     expect(captured).toEqual(live);
   });
 
-  test("the queue error rows grew exactly 5 -> 7 in declared order, fixture equal both ways", () => {
+  test("the queue error rows grew exactly 7 -> 9 in declared order, fixture equal both ways", () => {
     const declared = [
       "queue.dependency-cycle",
       "queue.lease-conflict",
@@ -172,6 +172,8 @@ describe("TC-QLC-085 the additive boundary holds", () => {
       "queue.precondition.unmet",
       "queue.reason-missing",
       "queue.single-flight",
+      "queue.budget-unmet",
+      "queue.sync-budget-exhausted",
     ];
     expect(queueRows()).toEqual(declared);
     expect([...QUEUE_ERROR_CODES]).toEqual(declared);
