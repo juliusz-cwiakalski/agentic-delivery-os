@@ -17,6 +17,7 @@ import {
   evaluateDeclaredBattery,
   evaluateHeadCi,
   isFullHexSha,
+  LANE_DEFAULTS,
   ownerAttentionLabels,
   renderSuiteMapCauseLine,
   renderVerifyGatesFailureSummary,
@@ -596,6 +597,9 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
  * delivered verdict with one delivered `ci-*` reason; the tail derives its own
  * decision label from that answer.
  */
+/** The bounded minimum interval between check-run reads in the head window. */
+export const VERIFY_GATES_CI_POLL_MS = 10_000 as const;
+
 export const createVerifyGatesHeadHandler = (
   runtime: VerifyGatesCommandRuntime,
 ): CommandHandler => {
@@ -612,7 +616,7 @@ export const createVerifyGatesHeadHandler = (
     }
     // R45: the lane.ci-wait window over the injected clock. `0` means one read
     // and report the observed verdict; a definitive verdict returns at once.
-    const boundMs = runtime.ciWaitMs?.() ?? 1_800_000;
+    const boundMs = runtime.ciWaitMs?.() ?? LANE_DEFAULTS.ciWaitMs;
     const nowMs = runtime.nowMs;
     const sleep =
       runtime.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -664,7 +668,7 @@ export const createVerifyGatesHeadHandler = (
           },
         };
       }
-      await sleep(Math.min(10_000, boundMs - elapsed));
+      await sleep(Math.min(VERIFY_GATES_CI_POLL_MS, boundMs - elapsed));
     }
   };
 };

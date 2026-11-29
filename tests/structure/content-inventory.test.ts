@@ -2548,7 +2548,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/metrics.ts": ["createMetricsCommandDefinition"],
   "cli/src/commands/verify.ts": ["createVerifyCommandDefinition"],
   "cli/src/commands/watchdog.ts": ["createWatchdogCommandDefinition", "renderWatchdogHuman"],
-  "cli/src/commands/verify-gates.ts": ["createVerifyGatesHandler", "createVerifyGatesHeadHandler"],
+  "cli/src/commands/verify-gates.ts": [
+    "createVerifyGatesHandler",
+    "createVerifyGatesHeadHandler",
+    "VERIFY_GATES_CI_POLL_MS",
+  ],
   "cli/src/edge.ts": [
     "createLoopCommandRuntime",
     "createLoopLedgerPort",
@@ -2659,7 +2663,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "reconcileOpencodeStorePath",
     "resolveHarnessAdmissionBinding",
     "resolveProfileContextFrom",
+    "dispatchMultiRepositoryRefusalFrom",
+    "planMemberReader",
   ],
+  "cli/src/production-behind.ts": ["createBehindClosures"],
   "cli/src/output/push-text.ts": ["renderPushText"],
   "cli/src/output/sync-text.ts": ["renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],

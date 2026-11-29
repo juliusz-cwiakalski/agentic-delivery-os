@@ -577,6 +577,30 @@ decisions:
       composed positive arm. The full `bun test` result is recorded as the
       remediation evidence."
     date: "2026-11-28"
+  - text: "Ruling R59 (review-3 F-1, high), accepted: every lane surface reads
+      each lane's sync family from THAT repository's own store. The board's
+      behind join receives the per-repository store; the default and single
+      project forms take one family read, and `board --all` takes one per project
+      store it lists, never one on the invoking store. A board arm over two
+      checkouts pins `board --project beta` and `board --all`."
+    date: "2026-11-29"
+  - text: "Ruling R60 (review-3 F-2, medium), accepted: the R54 arms run the REAL
+      production closures, not test-local resolvers. Export the three closures
+      (dispatch status, lanes, board) behind a factory the counted arms can call;
+      the dispatch status arm must fail when the production worktreePath guard is
+      removed; a three-record lane costs two git invocations."
+    date: "2026-11-29"
+  - text: "Ruling R61 (review-3 F-3/F-4 and minors), accepted: wiring-point tests
+      cover the truncation guard, the poll interval and the up-to-date append
+      failure; the merge-port up-to-date append failure also fails closed; the
+      multi-repository four arms are made genuinely distinct with the production
+      detection exercised; TDR-0080's remaining old citations are updated; the
+      `lane.ci-wait` default is single-sourced at the fallback sites too;
+      conflicted paths are bounded; an unreadable HEAD yields a valid
+      `headBefore` form; the four undeclared test files join their phase scope;
+      the stale test title and the broken `plan diff` are recorded as a follow-up
+      note, not fixed here."
+    date: "2026-11-29"
   - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
       `verify gates --head` is not invocable through the parser and its human
       renderer throws; B2 `sync --check` is ignored because the handler reads
@@ -1400,3 +1424,15 @@ notes:
       tmp/run-logs-runner/quality-gates-20261128T130441Z.log."
     type: info
     date: "2026-11-28"
+  - text: "Resume (2026-11-29T05:20Z): the lane stopped at 2026-11-28T13:25Z on a
+      provider five-hour usage limit; the reviewer seat reset at 23:29:34 and the
+      subscription showed 99 per cent of the short window free at 05:06Z. State
+      on disk at resume: HEAD 373a727b0, 55 commits, clean tree, seven phases
+      complete. Review iterations 1 and 2 (FAIL) are remediated by rounds 1-3
+      under R42-R58; the quality battery is green (pnpm check exit 0, 13,351 pass
+      / 4 skip / 0 fail; commit-range PASS). Review iteration 3 was never run and
+      is run now on this head; then review_fix, quality_gates (the recorded
+      evidence stands when no later commit touches code), dod_check, and
+      pr_creation. No scope change; the multi-repository amendment stays settled."
+    type: info
+    date: "2026-11-29"

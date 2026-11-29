@@ -14,13 +14,14 @@
 import {
   DISPATCH_LANE_MERGE_FAILED,
   DISPATCH_LANE_MERGE_MERGED,
-  type DispatchLaneMergeOutcome,
   DISPATCH_LANE_SYNC_ANSWER_OUTCOMES,
   DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
   type DispatchLaneFetchActOutcome,
+  type DispatchLaneMergeOutcome,
   type DispatchLaneSyncAnswerOutcome,
   type DispatchLaneSyncCause,
   type DispatchLaneSyncRecord,
+  MERGE_MAX_CONFLICT_PATHS,
   type SyncCommandData,
 } from "#contracts";
 
@@ -100,7 +101,7 @@ const laneSyncFact = (input: {
   readonly behind?: boolean;
   readonly baseRef?: string;
   readonly baseHead?: string;
-  readonly headBefore?: string;
+  readonly headBefore?: string | undefined;
   readonly headAfter?: string;
   readonly paths?: readonly string[];
   readonly cause?: DispatchLaneSyncCause;
@@ -123,6 +124,14 @@ const laneSyncFact = (input: {
   recorded: input.recorded,
   ...(input.recordedAt === undefined ? {} : { recordedAt: input.recordedAt }),
 });
+
+/**
+ * The conflicted path list is sorted and bounded for both the record and the
+ * answer (F-5/F-8): an unbounded list could exceed the 1024-byte payload bound,
+ * making the record impossible to land.
+ */
+const boundedConflictPaths = (paths: readonly string[]): readonly string[] =>
+  [...paths].sort().slice(0, MERGE_MAX_CONFLICT_PATHS);
 
 /**
  * Run one `sync <ref> [--check]` invocation.
@@ -197,13 +206,13 @@ export const runLaneSync = async (
     repository: ports.repository,
     branch,
   } as const;
-
   if (baseRef === undefined) {
     // No base resolved: one failed record (neither baseRef nor baseHead), no
-    // fetch, no merge (R39).
+    // fetch, no merge (R39). An unreadable HEAD omits `headBefore` (F-12/R61).
+    const headBefore = await ports.readHead();
     const record: DispatchLaneSyncRecord = {
       ...recordBase,
-      headBefore: (await ports.readHead()) ?? "",
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_FAILED,
       cause: FAILED_CAUSE,
       recordedAt: ports.nowIso(),
@@ -231,12 +240,12 @@ export const runLaneSync = async (
   const fetched = await ports.fetchBase({ branch, baseRef });
   const branchAtFetch = branch;
   if (fetched.outcome === "refused") {
-    const headBefore = (await ports.readHead()) ?? "";
+    const headBefore = await ports.readHead();
     const record: DispatchLaneSyncRecord = {
       ...recordBase,
       branch: branchAtFetch,
       baseRef,
-      headBefore,
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_FAILED,
       cause: fetched.cause,
       recordedAt: ports.nowIso(),
@@ -263,7 +272,8 @@ export const runLaneSync = async (
   }
 
   const baseHead = fetched.head;
-  const headBefore = (await ports.readHead()) ?? "";
+  // `headBefore` absent is the declared unreadable-HEAD form (F-12/R61).
+  const headBefore = await ports.readHead();
   const contained = await ports.isContained(baseHead, "HEAD");
   if (contained === MERGE_FAILED) {
     // R48: an ancestry-read failure is not "behind": answer failed with the
@@ -272,7 +282,7 @@ export const runLaneSync = async (
     const record: DispatchLaneSyncRecord = {
       ...recordBase,
       baseRef,
-      headBefore,
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_FAILED,
       cause: FAILED_CAUSE,
       recordedAt: ports.nowIso(),
@@ -302,7 +312,7 @@ export const runLaneSync = async (
       ...recordBase,
       baseRef,
       baseHead,
-      headBefore,
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_UP_TO_DATE,
       recordedAt: ports.nowIso(),
       ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
@@ -382,9 +392,9 @@ export const runLaneSync = async (
       ...recordBase,
       baseRef,
       baseHead,
-      headBefore,
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_CONFLICTED,
-      paths: [...merged.paths].sort(),
+      paths: boundedConflictPaths(merged.paths),
       recordedAt: ports.nowIso(),
       ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
       ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
@@ -402,7 +412,7 @@ export const runLaneSync = async (
           baseRef,
           baseHead,
           headBefore,
-          paths: [...merged.paths].sort(),
+          paths: boundedConflictPaths(merged.paths),
           consumed,
           recorded: appended.recorded,
           ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
@@ -417,13 +427,23 @@ export const runLaneSync = async (
       ...recordBase,
       baseRef,
       baseHead,
-      headBefore,
+      ...(headBefore === undefined ? {} : { headBefore }),
       outcome: SYNC_UP_TO_DATE,
       recordedAt: ports.nowIso(),
       ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
       ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
     };
     const appended = ports.appendRecord(record);
+    if (!appended.recorded) {
+      // R57/F-5: a merge-port `up-to-date` record that cannot land fails closed
+      // exactly like the contained path above.
+      return {
+        ok: false,
+        kind: "state",
+        code: "state.write.failed",
+        summary: `the up-to-date record for ${input.ref} did not land`,
+      };
+    }
     return {
       ok: true,
       data: {
@@ -437,7 +457,7 @@ export const runLaneSync = async (
           baseHead,
           headBefore,
           consumed,
-          recorded: appended.recorded,
+          recorded: true,
           ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
         }),
       },
@@ -448,7 +468,7 @@ export const runLaneSync = async (
     ...recordBase,
     baseRef,
     baseHead,
-    headBefore,
+    ...(headBefore === undefined ? {} : { headBefore }),
     outcome: SYNC_SYNCED,
     headAfter,
     iteration: 1,

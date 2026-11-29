@@ -5,20 +5,19 @@
  * declared vocabularies (the answer-only refusal folds nothing).
  */
 import { describe, expect, test } from "bun:test";
+import { laneSyncEvidenceRefsForAttempt } from "../../packages/core/src/app/dispatch";
 import {
   appendDispatchLaneSync,
   isDispatchLaneRecord,
   isDispatchLaneSyncRecord,
   readDispatchLaneSyncs,
 } from "../../packages/core/src/app/dispatch-ledger";
-import { laneSyncEvidenceRefsForAttempt } from "../../packages/core/src/app/dispatch";
 import {
   DISPATCH_LANE_SYNC_ANSWER_OUTCOMES,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
 } from "../../packages/core/src/contracts/index";
-import { makeAuditStore } from "../fixtures/state/harness";
 import {
   conflictedRecord,
   refusedFetchRecord,
@@ -26,6 +25,7 @@ import {
   unresolvedBaseRecord,
   upToDateRecord,
 } from "../fixtures/dispatch/lane-sync-record";
+import { makeAuditStore } from "../fixtures/state/harness";
 
 describe("TC-SYNCFACT-001 the lane-sync record is validated in both directions", () => {
   test("the well-formed outcomes land and read back", () => {
@@ -58,7 +58,13 @@ describe("TC-SYNCFACT-001 the lane-sync record is validated in both directions",
     expect(isDispatchLaneSyncRecord(record)).toBe(false);
   });
 
-  test("a payload over 512 bytes is refused", () => {
+  test("an absent headBefore is valid; an empty one is refused", () => {
+    const { headBefore: _omitted, ...withoutHead } = upToDateRecord();
+    expect(isDispatchLaneSyncRecord(withoutHead)).toBe(true);
+    expect(isDispatchLaneSyncRecord({ ...upToDateRecord(), headBefore: "" })).toBe(false);
+  });
+
+  test("a payload over 1024 bytes is refused", () => {
     const record = conflictedRecord({
       paths: Array.from(
         { length: 40 },

@@ -585,6 +585,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
     expect(exported(`${CLI_DIR}/commands/verify.ts`)).toEqual(["createVerifyCommandDefinition"]);
     expect(exported(`${CLI_DIR}/commands/verify-gates.ts`)).toEqual([
       "createVerifyGatesHandler",
+      "VERIFY_GATES_CI_POLL_MS",
       "createVerifyGatesHeadHandler",
     ]);
     expect(exported(`${CLI_DIR}/commands/status.ts`)).toEqual([

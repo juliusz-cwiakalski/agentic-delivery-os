@@ -972,6 +972,8 @@ export const dispatchLaneSyncRecordKey = (ref: string): string =>
  *
  * Presence rules: `baseRef` exactly when a base branch resolved; `baseHead`
  * exactly when a base head was fetched, so never on a `failed` record;
+ * `headBefore` exactly when the lane HEAD could be read before the act (absent
+ * is a valid record form, never an empty string or a fabricated SHA);
  * `headAfter` exactly when `synced`; `paths` exactly when `conflicted`;
  * `cause` exactly when `failed`; `iteration` exactly when the invocation that
  * wrote the record completed a merge; `attemptId`/`sessionId` exactly when a
@@ -984,7 +986,7 @@ export type DispatchLaneSyncRecord = {
   readonly branch: string;
   readonly baseRef?: string;
   readonly baseHead?: string;
-  readonly headBefore: string;
+  readonly headBefore?: string;
   readonly outcome: DispatchLaneSyncRecordOutcome;
   readonly recordedAt: string;
   readonly headAfter?: string;

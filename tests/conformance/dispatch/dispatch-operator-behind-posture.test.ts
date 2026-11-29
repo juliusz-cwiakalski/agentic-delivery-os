@@ -1,12 +1,17 @@
 /** GH-412 TC-BEHIND-003 / TC-LOCKSTEP-003 — the behind read posture. */
 import { describe, expect, test } from "bun:test";
-import { computeBehindByLane } from "../../../packages/core/src/domain/dispatch-operator-behind";
+import {
+  createDispatchOperatorRuntime,
+  createLanesCommandRuntime,
+} from "../../../packages/cli/src/edge";
+import { createBehindClosures } from "../../../packages/cli/src/production-behind";
 import { readOperatorStatus } from "../../../packages/core/src/app/dispatch-lane-view";
 import {
   appendDispatchLane,
   readDispatchLaneSyncs,
 } from "../../../packages/core/src/app/dispatch-ledger";
 import type { DispatchLaneRecord } from "../../../packages/core/src/contracts/index";
+import { computeBehindByLane } from "../../../packages/core/src/domain/dispatch-operator-behind";
 import { countStore } from "../../fixtures/dispatch/attempts-harness";
 import { makeAuditStore } from "../../fixtures/state/harness";
 
@@ -146,16 +151,37 @@ describe("GH-412 R47 dispatch status reuses the already-read lane records", () =
   });
 });
 
-describe("GH-412 R47 the lanes list posture through the production closure", () => {
-  test("one family read with a worktree path; zero without one", async () => {
-    const { createLanesCommandRuntime } = await import("../../../packages/cli/src/edge");
-    const fixture = makeAuditStore("gh412-lanes-posture");
-    const counted = countStore(fixture.store);
-    const seeded = appendDispatchLane(counted.store, "seed-lanes-behind", lane());
-    expect(seeded.ok).toBe(true);
-    let behindCalls = 0;
-    const withLane = createLanesCommandRuntime({
-      store: counted.store,
+/**
+ * R54/R60: these arms run the REAL production closures (`createBehindClosures`)
+ * through the delivered `createLanesCommandRuntime` and
+ * `createDispatchOperatorRuntime`, with a counted store and a recording local
+ * git seam. No test-local resolver re-implements the read posture.
+ */
+describe("GH-412 R60 the production behind closures, counted", () => {
+  const countingSeam = (options: { readonly contained?: boolean } = {}) => {
+    const calls = { baseHead: 0, contained: 0 };
+    return {
+      calls,
+      seamFor: () => ({
+        readBaseHead: async () => {
+          calls.baseHead += 1;
+          return "aaaa";
+        },
+        isContained: async () => {
+          calls.contained += 1;
+          return options.contained ?? true;
+        },
+      }),
+    };
+  };
+
+  const lanesRuntime = (
+    store: ReturnType<typeof countStore>["store"],
+    behindByLane: (records: readonly DispatchLaneRecord[]) => Promise<Record<string, boolean>>,
+  ) => {
+    // The delivered edge factory: only the composition seams are injected.
+    return createLanesCommandRuntime({
+      store,
       facts: {
         plans: {},
         workItems: {},
@@ -166,63 +192,70 @@ describe("GH-412 R47 the lanes list posture through the production closure", () 
       },
       nowIso: () => "2026-11-28T00:00:00.000Z",
       nowMs: () => 0,
-      newFenceToken: () => "fence-lanes",
-      behindByLane: async () => {
-        behindCalls += 1;
-        return {};
-      },
+      newFenceToken: () => "fence-lanes-production",
+      behindByLane,
     } as never);
+  };
+
+  test("lanes: one family read with a worktree path, zero without one", async () => {
+    const fixture = makeAuditStore("gh412-r60-lanes");
+    const counted = countStore(fixture.store);
+    const seeded = appendDispatchLane(counted.store, "seed-r60-lanes", lane());
+    expect(seeded.ok).toBe(true);
+    let familyReads = 0;
+    const { seamFor } = countingSeam();
+    const closures = createBehindClosures({
+      store: counted.store,
+      readLaneSyncs: (store) => {
+        familyReads += 1;
+        return readDispatchLaneSyncs(store);
+      },
+      seamFor,
+    });
     const readsBefore = counted.counters.readRecords;
-    const result = await withLane.readLanes();
-    expect(result.ok).toBe(true);
-    expect(behindCalls).toBe(1);
-    // The delivered schedule reads plus the one lane read and one family read
-    // stay bounded; the family read is not one per lane.
+    const withLane = await lanesRuntime(counted.store, closures.lanes).readLanes();
+    expect(withLane.ok).toBe(true);
+    expect(familyReads).toBe(1);
     expect(counted.counters.readRecords - readsBefore).toBeLessThanOrEqual(9);
 
-    const withoutLane = makeAuditStore("gh412-lanes-posture-empty");
-    const countedEmpty = countStore(withoutLane.store);
-    let emptyCalls = 0;
-    const runtimeEmpty = createLanesCommandRuntime({
+    const empty = makeAuditStore("gh412-r60-lanes-empty");
+    const countedEmpty = countStore(empty.store);
+    appendDispatchLane(countedEmpty.store, "seed-r60-empty", lane({ worktreePath: undefined }));
+    let emptyFamily = 0;
+    const closuresEmpty = createBehindClosures({
       store: countedEmpty.store,
-      facts: {
-        plans: {},
-        workItems: {},
-        ci: {},
-        provider: { state: "unavailable", reason: "not-configured" },
-        close: {},
-        deploy: { expectations: {}, verdicts: {} },
+      readLaneSyncs: (store) => {
+        emptyFamily += 1;
+        return readDispatchLaneSyncs(store);
       },
-      nowIso: () => "2026-11-28T00:00:00.000Z",
-      nowMs: () => 0,
-      newFenceToken: () => "fence-lanes-empty",
-      behindByLane: async () => {
-        emptyCalls += 1;
-        return {};
-      },
-    } as never);
-    expect((await runtimeEmpty.readLanes()).ok).toBe(true);
-    expect(emptyCalls).toBe(0);
+      seamFor,
+    });
+    const emptyReadsBefore = countedEmpty.counters.readRecords;
+    const withoutLane = await lanesRuntime(countedEmpty.store, closuresEmpty.lanes).readLanes();
+    expect(withoutLane.ok).toBe(true);
+    expect(emptyFamily).toBe(0);
+    expect(countedEmpty.counters.readRecords - emptyReadsBefore).toBeLessThanOrEqual(8);
   });
-});
 
-describe("GH-412 R54 dispatch status through the production closure", () => {
-  test("the addressed lane only: one family read with a path, none without", async () => {
-    const { createDispatchOperatorRuntime } = await import("../../../packages/cli/src/edge");
-    const fixture = makeAuditStore("r54-status-closure");
+  test("dispatch status: the production worktree guard is load-bearing", async () => {
+    const fixture = makeAuditStore("r60-status-production");
     const counted = countStore(fixture.store);
-    appendDispatchLane(counted.store, "r54-seed", lane());
+    appendDispatchLane(counted.store, "r60-status-seed", lane());
     let familyReads = 0;
+    const { calls, seamFor } = countingSeam({ contained: false });
+    const closures = createBehindClosures({
+      store: counted.store,
+      readLaneSyncs: (store) => {
+        familyReads += 1;
+        return readDispatchLaneSyncs(store);
+      },
+      seamFor,
+    });
     const runtime = createDispatchOperatorRuntime({
       store: counted.store,
       resolveRepository: () => REPO,
       probe: () => "live",
-      behind: async ({ record }) => {
-        if (record.worktreePath === undefined) return undefined;
-        familyReads += 1;
-        readDispatchLaneSyncs(counted.store);
-        return true;
-      },
+      behind: ({ record }) => closures.dispatchStatus({ record }),
     } as never);
     const readsBefore = counted.counters.readRecords;
     const result = await runtime.status.read({ ref: "GH-412" });
@@ -230,22 +263,59 @@ describe("GH-412 R54 dispatch status through the production closure", () => {
     if (result.ok) expect(result.data.behind).toBe(true);
     expect(familyReads).toBe(1);
     expect(counted.counters.readRecords - readsBefore).toBe(4);
+    expect(calls.contained).toBe(1);
 
-    const other = makeAuditStore("r54-status-no-path");
+    // The production guard: no path, no family read. Removing the guard in
+    // `production-behind.ts` makes this arm fail with one family read.
+    const other = makeAuditStore("r60-status-no-path");
     const countedOther = countStore(other.store);
-    appendDispatchLane(countedOther.store, "r54-no-path", lane({ worktreePath: undefined }));
+    appendDispatchLane(countedOther.store, "r60-status-no-path", lane({ worktreePath: undefined }));
     let noPathFamily = 0;
+    const closuresOther = createBehindClosures({
+      store: countedOther.store,
+      readLaneSyncs: (store) => {
+        noPathFamily += 1;
+        return readDispatchLaneSyncs(store);
+      },
+      seamFor,
+    });
     const runtimeOther = createDispatchOperatorRuntime({
       store: countedOther.store,
       resolveRepository: () => REPO,
       probe: () => "live",
-      behind: async ({ record }) => {
-        if (record.worktreePath === undefined) return undefined;
-        noPathFamily += 1;
-        return true;
-      },
+      behind: ({ record }) => closuresOther.dispatchStatus({ record }),
     } as never);
+    const otherReadsBefore = countedOther.counters.readRecords;
     await runtimeOther.status.read({ ref: "GH-412" });
     expect(noPathFamily).toBe(0);
+    expect(countedOther.counters.readRecords - otherReadsBefore).toBe(3);
+  });
+
+  test("three records for one lane cost two local git invocations", async () => {
+    const fixture = makeAuditStore("r60-three-records");
+    const counted = countStore(fixture.store);
+    const records = [
+      lane({ worktreePath: "/work/old-1", recordedAt: "2026-11-28T09:00:01.000Z" }),
+      lane({ worktreePath: "/work/old-2", recordedAt: "2026-11-28T09:00:02.000Z" }),
+      lane({ worktreePath: "/work/newest", recordedAt: "2026-11-28T09:00:03.000Z" }),
+    ];
+    const { calls, seamFor } = countingSeam();
+    let familyReads = 0;
+    const closures = createBehindClosures({
+      store: counted.store,
+      readLaneSyncs: (store) => {
+        familyReads += 1;
+        return readDispatchLaneSyncs(store);
+      },
+      seamFor,
+    });
+    const behind = await closures.lanes(records);
+    expect(behind).toEqual({ [`${REPO}|GH-412`]: false });
+    // Newest-per-(repository, ref) dedupe: one base-head read plus one ancestry
+    // read, not three or six.
+    expect(calls.baseHead).toBe(1);
+    expect(calls.contained).toBe(1);
+    expect(calls.baseHead + calls.contained).toBe(2);
+    expect(familyReads).toBe(1);
   });
 });

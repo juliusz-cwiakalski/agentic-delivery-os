@@ -472,6 +472,7 @@
     "src/output/repos-text.ts",
     "src/output/serialize.ts",
     "src/output/sync-text.ts",
+    "src/production-behind.ts",
     "src/production.ts",
     "src/projection.ts"
   ],

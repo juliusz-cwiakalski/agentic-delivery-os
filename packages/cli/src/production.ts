@@ -167,6 +167,7 @@ import {
   type HarnessSettings,
   type HostIndexRootProbe,
   harnessAgentIdentityViolation,
+  LANE_DEFAULTS,
   LANE_LOG_SWEEP_BYTE_CAP,
   LANE_PROVISIONING_STDERR_TAIL_CHARS,
   LANE_PROVISIONING_STEPS,
@@ -218,9 +219,6 @@ import {
   readDispatchHandover,
   readDispatchLaneSyncs,
   readDispatchLanes,
-  computeBehindByLane,
-  newestSyncByRef,
-  runLaneSync,
   readQueueEntries,
   readQueueParks,
   recoverQueueParks,
@@ -245,6 +243,7 @@ import {
   reversibilityOf,
   runDispatchLanePush,
   runDispatchTrackerLadder,
+  runLaneSync,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
   selectDaemonReachability,
@@ -335,6 +334,7 @@ import {
   type MilestoneReadObservation,
   type OwnerHoldFact,
   type PipelineRun,
+  type PlanMemberDeclaration,
   PROJECTS_COMMAND_FAMILY,
   type PriorIdentityNotice,
   type ProjectConfigInvalidReason,
@@ -406,8 +406,8 @@ import type {
   ProjectsRuntimeRead,
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
-import type { SyncCommandRuntime } from "./commands/sync.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
@@ -445,6 +445,7 @@ import { workingNameEnvironmentVariable } from "./entrypoint.js";
 import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
+import { createBehindClosures } from "./production-behind.js";
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -2204,6 +2205,51 @@ export const createLaneLogSweep = (deps: {
   };
 };
 
+/** The bounded local plan-member read the queue and dispatch compositions share. */
+export type PlanMemberRead = (ref: string) => readonly PlanMemberDeclaration[] | undefined;
+
+/**
+ * The production plan-member read (GH-412 F-8, DM-9): one bounded local plan
+ * read, a YAML parse, and the declared `members[]`. An absent, unreadable, or
+ * unparseable plan, or a member-less one, yields `undefined`.
+ */
+export const planMemberReader = (
+  plan: ReturnType<typeof createPlanCommandRuntime>,
+): PlanMemberRead => {
+  return (ref) => {
+    const read = plan.readPlan(ref);
+    if (!read.ok) return undefined;
+    const parsed = plan.parseYaml(read.text);
+    if (!parsed.ok) return undefined;
+    const document = parsed.value;
+    if (typeof document !== "object" || document === null || Array.isArray(document)) {
+      return undefined;
+    }
+    const raw = (document as { readonly members?: unknown }).members;
+    if (raw === undefined) return undefined;
+    return parsePlanMembers(raw, ref).members;
+  };
+};
+
+/**
+ * The production pre-claim multi-repository detection (GH-412 F-8, DM-9): a
+ * parsed plan with two or more distinct member repository keys refuses by name.
+ * Every other plan state keeps the delivered path.
+ */
+export const dispatchMultiRepositoryRefusalFrom = (
+  readPlanMembers: PlanMemberRead,
+  ref: string,
+): { readonly code: string; readonly summary: string } | undefined => {
+  const members = readPlanMembers(ref);
+  if (members === undefined) return undefined;
+  const keys = [...new Set(members.map((member) => member.repoKey))];
+  if (keys.length < 2) return undefined;
+  return {
+    code: "dispatch.multi-repository-unsupported",
+    summary: `work item ${ref} declares member repositories: ${keys.join(", ")}`,
+  };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -2990,19 +3036,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * read; an absent, unreadable, unparseable, member-less, or invalid plan
      * leaves the delivered single-ref queue path untouched.
      */
-    const readPlanMembers: NonNullable<QueueComposition["readPlanMembers"]> = (ref) => {
-      const read = plan.readPlan(ref);
-      if (!read.ok) return undefined;
-      const parsed = plan.parseYaml(read.text);
-      if (!parsed.ok) return undefined;
-      const document = parsed.value;
-      if (typeof document !== "object" || document === null || Array.isArray(document)) {
-        return undefined;
-      }
-      const raw = (document as { readonly members?: unknown }).members;
-      if (raw === undefined) return undefined;
-      return parsePlanMembers(raw, ref).members;
-    };
+    const readPlanMembers: NonNullable<QueueComposition["readPlanMembers"]> =
+      planMemberReader(plan);
     /**
      * The durable reachability marker (DM-4, AC-F5-1..AC-F5-8), folded from the
      * one production predicate over the composed staleness bound. It performs no
@@ -3045,21 +3080,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return harnessFor(kind).terminate !== undefined;
     };
 
+    // R47/R59/R60: the one production `behind` closure factory. Both the queue
+    // (`lanes`) and operator (`dispatch status`) surfaces read the invoking
+    // store; the board passes each listed project's own store.
+    const behindClosures = createBehindClosures({ store });
     const queueComposition = withRepositoryBinding(
       {
         store,
         facts: queueFacts,
-        behindByLane: async (records) => {
-          const syncs = readDispatchLaneSyncs(store);
-          if (!syncs.ok) return {};
-          return computeBehindByLane(records, {
-            readNewestSync: () => newestSyncByRef(syncs.records),
-            readBaseHead: ({ worktreePath, baseRef }) =>
-              createGitMergeSeam({ cwd: worktreePath }).readBranchHead(baseRef),
-            isContained: ({ worktreePath, sha }) =>
-              createGitMergeSeam({ cwd: worktreePath }).isContained(sha, "HEAD"),
-          });
-        },
+        behindByLane: behindClosures.lanes,
         nowIso,
         nowMs,
         newFenceToken,
@@ -3138,11 +3167,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const configuredCiWaitMs = (): number => {
       const gitRoot = gitRootForConfig();
       const acquired = acquireProjectConfiguration(gitRoot);
-      if (!acquired.ok) return 1_800_000;
+      if (!acquired.ok) return LANE_DEFAULTS.ciWaitMs;
       const resolved = resolveConfig({ sources: acquired.sources });
-      if (!resolved.ok) return 1_800_000;
+      if (!resolved.ok) return LANE_DEFAULTS.ciWaitMs;
       const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
-      return lane.ok ? lane.value.ciWaitMs : 1_800_000;
+      return lane.ok ? lane.value.ciWaitMs : LANE_DEFAULTS.ciWaitMs;
     };
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
@@ -4983,20 +5012,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // by default, so a fresh installation refuses `provider.profile.absent`
       // until it declares its profiles (the branch's fail-closed contract).
       nominate: nominationPredicate,
-      multiRepositoryRefusal: (ref: string) => {
-        // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
-        // queue-entry lookup. An absent or unreadable plan keeps today's
-        // `queue.entry.unobserved`; only a parsed plan with two or more
-        // distinct member repository keys refuses.
-        const members = readPlanMembers(ref);
-        if (members === undefined) return undefined;
-        const keys = [...new Set(members.map((member) => member.repoKey))];
-        if (keys.length < 2) return undefined;
-        return {
-          code: "dispatch.multi-repository-unsupported",
-          summary: `work item ${ref} declares member repositories: ${keys.join(", ")}`,
-        };
-      },
+      // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
+      // queue-entry lookup. An absent or unreadable plan keeps today's
+      // `queue.entry.unobserved`; only a parsed plan with two or more distinct
+      // member repository keys refuses.
+      multiRepositoryRefusal: (ref: string) =>
+        dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
       claimLease: (ref) =>
         claimDispatchLease(store, {
@@ -5415,22 +5436,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         store,
         resolveRepository: () => resolveProductionRepository(undefined, { persist: false }),
         probe: facts.ownerProbe ?? productionOwnerProbe,
-        behind: async ({ record }) => {
-          // R54: the addressed lane only. No worktree path means no family read
-          // and no git call; other lanes' records are never swept.
-          if (record.worktreePath === undefined) return undefined;
-          const syncs = readDispatchLaneSyncs(store);
-          if (!syncs.ok) return undefined;
-          const map = await computeBehindByLane([record], {
-            readNewestSync: () =>
-              newestSyncByRef(syncs.records.filter((r) => r.ref === record.ref)),
-            readBaseHead: ({ worktreePath, baseRef }) =>
-              createGitMergeSeam({ cwd: worktreePath }).readBranchHead(baseRef),
-            isContained: ({ worktreePath, sha }) =>
-              createGitMergeSeam({ cwd: worktreePath }).isContained(sha, "HEAD"),
-          });
-          return map[`${record.repository}|${record.ref}`];
-        },
+        // R54/R60: the addressed lane only. No worktree path means no family
+        // read and no git call; other lanes' records are never swept.
+        behind: ({ record }) => behindClosures.dispatchStatus({ record }),
         artifactRoot: dispatchLogRoot,
         artifactFs: dispatchLogFs,
         // The transcript read is the content use of the EXISTING
@@ -7282,17 +7290,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             { driver: "jsonl", edge: createNodeStateEdge() },
           ),
         readOwnerHold,
-        behindByLane: async (records) =>
-          computeBehindByLane(records, {
-            readNewestSync: () => {
-              const syncs = readDispatchLaneSyncs(store);
-              return syncs.ok ? newestSyncByRef(syncs.records) : {};
-            },
-            readBaseHead: ({ worktreePath, baseRef }) =>
-              createGitMergeSeam({ cwd: worktreePath }).readBranchHead(baseRef),
-            isContained: ({ worktreePath, sha }) =>
-              createGitMergeSeam({ cwd: worktreePath }).isContained(sha, "HEAD"),
-          }),
+        // R59: the board passes each listed project's own store into the join,
+        // never the invoking store one extra time.
+        behindByLane: behindClosures.board,
       },
       // The supervise battery is composed unconditionally over the invoking
       // store and clock (GH-295 F-1, DEC-1): one read per run, no lane

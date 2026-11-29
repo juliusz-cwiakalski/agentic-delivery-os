@@ -8,8 +8,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
-import { createVerifyGatesHeadHandler } from "../../packages/cli/src/commands/verify-gates";
+import {
+  createVerifyGatesHeadHandler,
+  VERIFY_GATES_CI_POLL_MS,
+} from "../../packages/cli/src/commands/verify-gates";
 import type { CommandInvocation } from "../../packages/cli/src/index";
+import { VERIFY_GATES_CI_RUN_LIMIT } from "../../packages/core/src/contracts/index";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -420,5 +424,84 @@ describe("GH-412 R57 the ci-wait bound is threaded from configuration", () => {
     ) as string;
     expect(source).toContain("ciWaitMs: configuredCiWaitMs");
     expect(source).toContain("lane.value.ciWaitMs");
+  });
+});
+
+describe("GH-412 F-3 the head handler wires the truncation guard and the poll interval", () => {
+  const handlerRuntime = (options: {
+    readonly jobs: readonly string[];
+    readonly pageItemCount: number;
+    readonly ciWaitMs: number;
+    readonly clock: { now: number };
+    readonly sleeps?: number[];
+  }) => ({
+    readWorkflow: () => ({ outcome: "read" as const, names: [] }),
+    readCheckRuns: async () => ({
+      ok: true as const,
+      value: {
+        items: [
+          {
+            identity: { provider: "github", entityId: "run-1" },
+            pipelineName: "ci",
+            jobs: options.jobs.map((state, index) => ({
+              jobName: `job-${String(index)}`,
+              jobState: state as never,
+            })),
+            traceEvidence: [],
+          },
+        ],
+        pageItemCount: options.pageItemCount,
+      },
+    }),
+    nowMs: () => options.clock.now,
+    sleep: async (ms: number) => {
+      options.sleeps?.push(ms);
+      options.clock.now += ms;
+    },
+    ciWaitMs: () => options.ciWaitMs,
+  });
+
+  test("a page at the check-run limit answers unknown/ci-truncated", async () => {
+    const clock = { now: 0 };
+    const handler = createVerifyGatesHeadHandler(
+      handlerRuntime({
+        jobs: ["succeeded"],
+        pageItemCount: VERIFY_GATES_CI_RUN_LIMIT,
+        ciWaitMs: 0,
+        clock,
+      }) as never,
+    );
+    const result = (await handler(invocation({ "--head": HEAD }))) as {
+      data?: Record<string, unknown>;
+    };
+    expect(result.data).toMatchObject({
+      verdict: "unknown",
+      reason: "ci-truncated",
+      runs: { total: 1 },
+    });
+  });
+
+  test("a 25 s pending bound polls at 10000, 10000, then the 5000 remainder", async () => {
+    const clock = { now: 0 };
+    const sleeps: number[] = [];
+    const handler = createVerifyGatesHeadHandler(
+      handlerRuntime({
+        jobs: ["running"],
+        pageItemCount: 1,
+        ciWaitMs: 25_000,
+        clock,
+        sleeps,
+      }) as never,
+    );
+    const result = (await handler(invocation({ "--head": HEAD }))) as {
+      data?: Record<string, unknown>;
+    };
+    expect(VERIFY_GATES_CI_POLL_MS).toBe(10_000);
+    expect(sleeps).toEqual([10_000, 10_000, 5_000]);
+    expect(result.data).toMatchObject({
+      verdict: "unknown",
+      reason: "ci-pending",
+      boundMs: 25_000,
+    });
   });
 });

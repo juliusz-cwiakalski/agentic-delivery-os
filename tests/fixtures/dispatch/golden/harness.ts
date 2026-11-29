@@ -154,6 +154,8 @@ export type CommandScenarioOptions = {
   readonly waitForCadence?: DispatchPorts["waitForCadence"];
   /** An optional store wrapper (for targeted append failures). */
   readonly store?: (store: StateStorePort) => StateStorePort;
+  /** The pre-claim multi-repository refusal (GH-412 F-8, DM-9). */
+  readonly multiRepositoryRefusal?: DispatchCommandRuntime["multiRepositoryRefusal"];
 };
 
 export type CommandScenario = {
@@ -286,6 +288,9 @@ export const createCommandScenario = (options: CommandScenarioOptions = {}): Com
         return appended.ok;
       }),
     ...(options.nominate === undefined ? {} : { nominate: options.nominate }),
+    ...(options.multiRepositoryRefusal === undefined
+      ? {}
+      : { multiRepositoryRefusal: options.multiRepositoryRefusal }),
     claimLease: () => {
       calls.claims.push("claim");
       return options.claim ?? { ok: true, leaseId: "lease-1" };

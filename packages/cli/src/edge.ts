@@ -596,7 +596,6 @@ import {
   type ProviderCommandRuntime,
 } from "./commands/provider.js";
 import { createPushCommandDefinition, type PushCommandRuntime } from "./commands/push.js";
-import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import {
   createQueueCommandDefinition,
   createQueueReadyCommandDefinition,
@@ -621,6 +620,7 @@ import {
   createSuperviseCommandDefinition,
   type SuperviseCommandRuntime,
 } from "./commands/supervise.js";
+import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import { createVerifyCommandDefinition, type VerifyCommandRuntime } from "./commands/verify.js";
 
 export type {
@@ -3813,9 +3813,14 @@ export type BoardComposition = {
   readonly rootExists?: (root: string) => boolean;
   readonly stateLocationFor?: (projectKey: string) => string;
   readonly openStore?: (stateLocation: string) => StateStorePort;
-  /** GH-412: the bounded behind resolver over one repository's lane records. */
+  /**
+   * GH-412: the bounded behind resolver over one repository's lane records, read
+   * from THAT repository's own store (R59). The board passes the store its
+   * `loadRepositoryFacts` opened for the listed project, never the invoking one.
+   */
   readonly behindByLane?: (
     records: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+    store: StateStorePort,
   ) => Promise<Readonly<Record<string, boolean>>>;
 };
 
@@ -4103,7 +4108,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     // repository key so the row lookup in `projectBoard` hits.
     const laneRead = readDispatchLanes(store);
     if (laneRead.ok && composition.behindByLane !== undefined) {
-      const behind = await composition.behindByLane(laneRead.records);
+      const behind = await composition.behindByLane(laneRead.records, store);
       for (const [key, value] of Object.entries(behind)) {
         boardBehindByLane[`${repository}|${key.slice(key.indexOf("|") + 1)}`] = value;
       }

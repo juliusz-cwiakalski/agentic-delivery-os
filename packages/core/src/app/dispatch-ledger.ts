@@ -675,7 +675,12 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
   if (typeof value.branch !== "string" || value.branch.length === 0) return false;
   if (!isLaneSyncOutcome(value.outcome)) return false;
   if (!isInstant(value.recordedAt)) return false;
-  if (typeof value.headBefore !== "string" || !LANE_SYNC_HEAD_PATTERN.test(value.headBefore)) {
+  // R61: `headBefore` is absent exactly when the lane HEAD was unreadable; that
+  // is a valid record, never an empty string or a fabricated SHA.
+  if (
+    value.headBefore !== undefined &&
+    (typeof value.headBefore !== "string" || !LANE_SYNC_HEAD_PATTERN.test(value.headBefore))
+  ) {
     return false;
   }
   if (!isOptionalNonEmptyString(value.baseRef)) return false;

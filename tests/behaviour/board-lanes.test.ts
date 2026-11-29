@@ -3,14 +3,27 @@
  * holder and a total phase classification (AC-F1-1, DM-4, DM-9, DEC-7, DEC-15).
  */
 import { describe, expect, test } from "bun:test";
+import { createBehindClosures } from "../../packages/cli/src/production-behind";
 import { newestDispatchLaneWorktreePaths } from "../../packages/core/src/app/dispatch-lane-view";
 import {
+  appendDispatchLane,
+  appendDispatchLaneSync,
+  readDispatchLaneSyncs,
+} from "../../packages/core/src/app/dispatch-ledger";
+import { queueLeaseRecordKey } from "../../packages/core/src/app/queue";
+import {
   BOARD_LANE_PHASE_UNKNOWN_REASONS,
-  OWNER_GATE_SLA_POLICY,
   type DispatchLaneRecord,
+  OWNER_GATE_SLA_POLICY,
+  QUEUE_LEASE_RECORD_KIND,
+  QUEUE_LEASE_SCHEMA,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { boardLanes, createBoardHarness } from "../fixtures/board/harness";
 import { BOARD_REPOSITORY, deliveringLane, failedLane, idleLane } from "../fixtures/board/sections";
+import { createSelectionHarness } from "../fixtures/board/selection";
+import { upToDateRecord } from "../fixtures/dispatch/lane-sync-record";
+import { makeAuditStore } from "../fixtures/state/harness";
 
 describe("TC-BOARD-006 active lanes and phase", () => {
   test("carries repository, ref, laneId and state for the active subset", async () => {
@@ -211,6 +224,155 @@ describe("GH-412 TC-BEHIND-001 the behind join on board", () => {
       expect(humanRun.stdout).toContain("behind=true");
     } finally {
       board.cleanup();
+    }
+  });
+});
+
+/**
+ * F-1/R59: the board's behind join reads the lane-sync family from the listed
+ * project's own store. These arms run the real `createBoardCommandRuntime` over
+ * two checkouts with per-repository stores, so a join that reads the invoking
+ * store is visible as the wrong `behind` value and as an extra family read.
+ */
+const BEHIND_REF = "GH-500";
+const ALPHA_BASE = "a".repeat(40);
+const BETA_BASE = "b".repeat(40);
+
+const laneAt = (repository: string): DispatchLaneRecord => ({
+  schema: "delivery.dispatch.lane.v1",
+  ref: BEHIND_REF,
+  repository,
+  attemptId: `attempt-${repository}`,
+  sessionId: `session-${repository}`,
+  harnessKind: "opencode",
+  owner: { processId: 1, startedAt: "2026-11-06T12:00:00.000Z" },
+  iterationOrdinal: 1,
+  restartsConsumed: 0,
+  state: "active",
+  worktreePath: `/work/${repository}-${BEHIND_REF}`,
+  baseRef: "main-tools",
+  recordedAt: "2026-11-06T12:00:00.000Z",
+});
+
+const seedProject = (store: StateStorePort, repository: string, baseHead: string): void => {
+  const lane = appendDispatchLane(store, `seed-lane-${repository}`, laneAt(repository));
+  if (!lane.ok) throw new Error(`lane seed failed: ${lane.code}`);
+  const sync = appendDispatchLaneSync(
+    store,
+    `seed-sync-${repository}`,
+    upToDateRecord({ ref: BEHIND_REF, repository, baseHead }),
+  );
+  if (!sync.ok) throw new Error(`sync seed failed: ${sync.code}`);
+  const acquired = store.acquireFence(`seed-lease-${repository}`);
+  if (!acquired.ok) throw new Error("lease fence failed");
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_LEASE_RECORD_KIND,
+      recordKey: queueLeaseRecordKey(repository),
+      payload: {
+        schema: QUEUE_LEASE_SCHEMA,
+        leaseId: `${repository}#${BEHIND_REF}@2026-11-06T12:00:00.000Z`,
+        scope: "worktree",
+        repository,
+        holder: "dispatch",
+        ref: BEHIND_REF,
+        runner: "dispatch",
+        weightClass: "standard",
+        operation: "acquired",
+        acquiredAt: "2026-11-06T12:00:00.000Z",
+        heartbeatAt: "2026-11-06T12:00:00.000Z",
+        ttlMs: 90_000,
+        recordedAt: "2026-11-06T12:00:00.000Z",
+      } as never,
+    });
+    if (!appended.ok) throw new Error(`lease seed failed: ${appended.error.code}`);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+describe("GH-412 F-1 the board join reads each project's own store", () => {
+  test("`board --project beta` renders beta's own behind, not the invoking store's", async () => {
+    const unused = makeAuditStore("gh412-board-behind-closure");
+    const familyReads: StateStorePort[] = [];
+    const closures = createBehindClosures({
+      store: unused.store,
+      readLaneSyncs: (store) => {
+        familyReads.push(store);
+        return readDispatchLaneSyncs(store);
+      },
+      // Beta's own base head is contained (behind false); the invoking alpha
+      // store's base head is not (behind true), so a wrong store flips the row.
+      seamFor: () => ({
+        readBaseHead: async () => undefined,
+        isContained: async ({ sha }) => sha === BETA_BASE,
+      }),
+    });
+    const harness = createSelectionHarness({
+      label: "gh412-board-behind",
+      repositories: [{ projectKey: "alpha" }, { projectKey: "beta" }],
+      invokingKey: "alpha",
+      behindByLane: closures.board,
+    });
+    try {
+      seedProject(harness.storeFor("alpha"), "alpha", ALPHA_BASE);
+      seedProject(harness.storeFor("beta"), "beta", BETA_BASE);
+
+      familyReads.length = 0;
+      const project = await harness.run(["board", "--project", "beta"]);
+      expect(project.exitCode).toBe(0);
+      const lanes = project.data?.lanes as readonly Record<string, unknown>[] | undefined;
+      expect(lanes?.[0]?.ref).toBe(BEHIND_REF);
+      expect(lanes?.[0]?.behind).toBe(false);
+      expect(familyReads).toHaveLength(1);
+      expect(familyReads[0]).toBe(harness.storeFor("beta"));
+      expect(familyReads.includes(harness.storeFor("alpha"))).toBe(false);
+
+      familyReads.length = 0;
+      const all = await harness.run(["board", "--all"]);
+      expect(all.exitCode).toBe(0);
+      const allLanes = all.data?.lanes as readonly Record<string, unknown>[] | undefined;
+      expect(allLanes?.find((lane) => lane.repository === "alpha")?.behind).toBe(true);
+      expect(allLanes?.find((lane) => lane.repository === "beta")?.behind).toBe(false);
+      // One family read per listed project store, never an extra invoking read.
+      expect(familyReads).toHaveLength(2);
+      expect(familyReads.filter((store) => store === harness.storeFor("alpha"))).toHaveLength(1);
+      expect(familyReads.filter((store) => store === harness.storeFor("beta"))).toHaveLength(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the board takes no family read for a project whose lanes have no worktree path", async () => {
+    const unused = makeAuditStore("gh412-board-behind-no-path");
+    const familyReads: StateStorePort[] = [];
+    const closures = createBehindClosures({
+      store: unused.store,
+      readLaneSyncs: (store) => {
+        familyReads.push(store);
+        return readDispatchLaneSyncs(store);
+      },
+      seamFor: () => ({ readBaseHead: async () => undefined, isContained: async () => true }),
+    });
+    const harness = createSelectionHarness({
+      label: "gh412-board-behind-no-path",
+      repositories: [{ projectKey: "beta" }],
+      invokingKey: "beta",
+      behindByLane: closures.board,
+    });
+    try {
+      const lane = laneAt("beta");
+      const appended = appendDispatchLane(harness.storeFor("beta"), "seed-no-path", {
+        ...lane,
+        worktreePath: undefined,
+      });
+      expect(appended.ok).toBe(true);
+      familyReads.length = 0;
+      const run = await harness.run(["board"]);
+      expect(run.exitCode).toBe(0);
+      expect(familyReads).toHaveLength(0);
+    } finally {
+      harness.dispose();
     }
   });
 });

@@ -7,22 +7,91 @@
  * member ref keeps the delivered grammar refusal.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
+import { createPlanCommandRuntime } from "../../packages/cli/src/edge";
+import {
+  dispatchMultiRepositoryRefusalFrom,
+  planMemberReader,
+} from "../../packages/cli/src/production";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import {
   readDispatchAttempts,
   readDispatchLanes,
 } from "../../packages/core/src/app/dispatch-ledger";
 import { parsePlanMembers } from "../../packages/core/src/domain/plan-members";
+import { createCommandScenario, readsFrom } from "../fixtures/dispatch/golden/harness";
 import {
+  COMPLETED_EVIDENCE,
   createDispatchState,
   createScriptedHarness,
-  COMPLETED_EVIDENCE,
 } from "../fixtures/dispatch/harness";
-import { createCommandScenario, readsFrom } from "../fixtures/dispatch/golden/harness";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 
 const ROOT = process.cwd();
+
+const PLAN_MEMBERS = (keys: readonly string[]): string =>
+  [
+    "version: 1",
+    "members:",
+    ...keys.flatMap((key) => [
+      `  - repoKey: ${key}`,
+      "    slice: packages/api",
+      "    branch: feat/GH-301/api",
+      "    gates:",
+      "      - verify",
+    ]),
+    "",
+  ].join("\n");
+
+/**
+ * Plant one of the four unchanged plan states behind a real change folder and
+ * compose the PRODUCTION detection over the delivered plan runtime. The reader
+ * is `planMemberReader`, not a test-local resolver.
+ */
+const plantedPlan = (
+  state: "absent" | "unreadable" | "unparseable" | "member-less" | "one-member" | "two-member",
+): {
+  readonly refusal: (
+    ref: string,
+  ) => { readonly code: string; readonly summary: string } | undefined;
+  readonly dispose: () => void;
+} => {
+  const root = mkdtempSync(join(APPROVED_BASE, `gh412-multirepo-${state}-`));
+  const changesDirectory = join(root, "doc", "changes");
+  const folder = join(changesDirectory, "2026-11", "2026-11-27--GH-301--multi-repository");
+  mkdirSync(folder, { recursive: true });
+  const planPath = join(folder, "chg-GH-301-plan.yaml");
+  switch (state) {
+    case "absent":
+      break;
+    case "unreadable":
+      mkdirSync(planPath);
+      break;
+    case "unparseable":
+      writeFileSync(planPath, "{not: [yaml\n", "utf8");
+      break;
+    case "member-less":
+      writeFileSync(planPath, "version: 1\n", "utf8");
+      break;
+    case "one-member":
+      writeFileSync(planPath, PLAN_MEMBERS(["api-service-1a2b3c4d"]), "utf8");
+      break;
+    case "two-member":
+      writeFileSync(planPath, PLAN_MEMBERS(["api-service-1a2b3c4d", "web-ui-5e6f7a8b"]), "utf8");
+      break;
+  }
+  const plan = createPlanCommandRuntime({
+    changesDirectory,
+    fs: nodePmNotesFileSystemFacts(),
+  });
+  const readPlanMembers = planMemberReader(plan);
+  return {
+    refusal: (ref: string) => dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
+    dispose: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
 const baseline = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/dispatch/multi-repository-baseline.json"), "utf8"),
 ) as {
@@ -68,6 +137,7 @@ const portsFor = (
 describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
   test("the refusal is a dispatch identity with zero claim, spawn, and records", async () => {
     const state = createDispatchState("multirepo-refusal");
+    const plan = plantedPlan("two-member");
     try {
       const scripted = createScriptedHarness({ evidence: COMPLETED_EVIDENCE });
       let claimed = 0;
@@ -76,17 +146,17 @@ describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
           onClaim: () => {
             claimed += 1;
           },
-          multiRepositoryRefusal: () => ({
-            code: "dispatch.multi-repository-unsupported",
-            summary: "work item GH-301 declares member repositories: acme/a, acme/b",
-          }),
+          // The production detection over the delivered plan runtime, not a
+          // test-local refusal stub (F-4/R61).
+          multiRepositoryRefusal: () => plan.refusal("GH-301"),
         }),
       );
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.error.kind).toBe("dispatch");
       expect(result.error.code).toBe("dispatch.multi-repository-unsupported");
-      expect(result.error.summary).toContain("acme/a");
+      expect(result.error.summary).toContain("api-service-1a2b3c4d");
+      expect(result.error.summary).toContain("web-ui-5e6f7a8b");
       expect(claimed).toBe(0);
       expect(scripted.calls).toEqual([]);
       const attempts = readDispatchAttempts(state.store);
@@ -94,6 +164,7 @@ describe("TC-MULTIREPO-001 a two-member plan refuses before the claim", () => {
       if (attempts.ok) expect(attempts.records).toHaveLength(0);
       if (lanes.ok) expect(lanes.records).toHaveLength(0);
     } finally {
+      plan.dispose();
       state.dispose();
     }
   });
@@ -125,9 +196,13 @@ describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () 
   // arm must produce the delivered output byte for byte.
   for (const arm of ["absent", "unreadable", "unparseable", "member-less"] as const) {
     test(`arm ${arm}: the delivered dispatch text and envelope are unchanged`, async () => {
+      // Each arm plants its own plan state behind a real change folder, so the
+      // four arms are genuinely distinct rather than one scenario repeated.
+      const plan = plantedPlan(arm);
       const scenario = createCommandScenario({
         label: `multirepo-baseline-${arm}`,
         evidence: COMPLETED_EVIDENCE,
+        multiRepositoryRefusal: (ref) => plan.refusal(ref),
       });
       try {
         const json = await scenario.invoke(["dispatch", "GH-301", "--json"]);
@@ -138,8 +213,11 @@ describe("TC-MULTIREPO-002 the four unchanged-path arms are byte-identical", () 
         expect(text.exit).toBe(baseline.text.exit);
         expect(text.stdout).toBe(baseline.text.stdout);
         expect(text.stderr).toBe(baseline.text.stderr);
+        // The production detection ran over the planted plan and refused nothing.
+        expect(plan.refusal("GH-301")).toBeUndefined();
       } finally {
         scenario.dispose();
+        plan.dispose();
       }
     });
   }
@@ -180,6 +258,22 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
     expect(parsed.errors).toEqual([]);
     expect(parsed.members).toHaveLength(1);
     expect(new Set(parsed.members?.map((member) => member.repoKey)).size).toBe(1);
+  });
+
+  test("the production detection refuses a two-member plan and admits one member", () => {
+    const two = plantedPlan("two-member");
+    const one = plantedPlan("one-member");
+    try {
+      const refusal = two.refusal("GH-301");
+      expect(refusal?.code).toBe("dispatch.multi-repository-unsupported");
+      expect(refusal?.summary).toContain("GH-301");
+      expect(refusal?.summary).toContain("api-service-1a2b3c4d");
+      expect(refusal?.summary).toContain("web-ui-5e6f7a8b");
+      expect(one.refusal("GH-301")).toBeUndefined();
+    } finally {
+      two.dispose();
+      one.dispose();
+    }
   });
 
   test("a two-member plan yields two distinct keys and no errors", () => {

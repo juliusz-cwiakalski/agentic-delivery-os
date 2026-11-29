@@ -45,6 +45,9 @@ const ports = (options: {
   readonly containedResult?: boolean | "failed";
   readonly fetch?: "fetched" | "refused";
   readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition";
+  readonly conflictPaths?: readonly string[];
+  readonly appendFails?: boolean;
+  readonly headUnreadable?: boolean;
 }): { ports: LaneSyncPorts; calls: Calls } => {
   const calls: Calls = { fetch: 0, merge: 0, records: [], check: false };
   return {
@@ -65,7 +68,10 @@ const ports = (options: {
         calls.merge += 1;
         switch (options.merge) {
           case "conflicted":
-            return { outcome: "conflicted", paths: ["src/b.ts", "src/a.ts"] };
+            return {
+              outcome: "conflicted",
+              paths: options.conflictPaths ?? ["src/b.ts", "src/a.ts"],
+            };
           case "precondition":
             return { outcome: "precondition-unmet", precondition: "dirty-tree" };
           case "up-to-date":
@@ -75,10 +81,10 @@ const ports = (options: {
         }
       },
       isContained: async () => options.containedResult ?? options.contained ?? false,
-      readHead: async () => HEAD_BEFORE,
+      readHead: async () => (options.headUnreadable === true ? undefined : HEAD_BEFORE),
       appendRecord: (record) => {
         calls.records.push(record);
-        return { recorded: true, recordedAt: record.recordedAt };
+        return { recorded: options.appendFails !== true, recordedAt: record.recordedAt };
       },
     },
   };
@@ -313,5 +319,84 @@ describe("GH-412 R55 the three M1 edge arms", () => {
     expect(result.data.laneSync).toMatchObject({ outcome: "up-to-date", consumed: false });
     expect(result.data.laneSync.iteration).toBeUndefined();
     expect(calls.records[0]?.outcome).toBe("up-to-date");
+  });
+});
+
+describe("GH-412 F-5 the two up-to-date paths fail closed on a failed append", () => {
+  test("a contained up-to-date record that cannot land is state.write.failed", async () => {
+    const { ports: p } = ports({ contained: true, appendFails: true });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.kind).toBe("state");
+    expect(result.code).toBe("state.write.failed");
+  });
+
+  test("a merge-port up-to-date record that cannot land is state.write.failed", async () => {
+    const { ports: p, calls } = ports({
+      contained: false,
+      merge: "up-to-date",
+      appendFails: true,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.kind).toBe("state");
+    expect(result.code).toBe("state.write.failed");
+    expect(calls.records[0]?.outcome).toBe("up-to-date");
+  });
+});
+
+describe("GH-412 F-8 the conflicted path list is bounded and sorted", () => {
+  test("a wide conflict records and answers at most MERGE_MAX_CONFLICT_PATHS", async () => {
+    const wide = Array.from(
+      { length: 24 },
+      (_, index) => `src/z-${String(24 - index).padStart(2, "0")}.ts`,
+    );
+    const { ports: p, calls } = ports({
+      contained: false,
+      merge: "conflicted",
+      conflictPaths: wide,
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const paths = result.data.laneSync.paths ?? [];
+    expect(paths).toHaveLength(8);
+    expect([...paths]).toEqual([...paths].sort());
+    expect(paths).toEqual([...wide].sort().slice(0, 8));
+    expect(calls.records[0]?.paths).toEqual(paths);
+  });
+});
+
+describe("GH-412 F-12 an unreadable HEAD yields the declared absent headBefore", () => {
+  test("a refused fetch with an unreadable head lands a valid record without headBefore", async () => {
+    const { ports: p, calls } = ports({ fetch: "refused", headUnreadable: true });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "failed",
+      cause: "remote-unavailable",
+      recorded: true,
+    });
+    expect(result.data.laneSync.headBefore).toBeUndefined();
+    expect(calls.records).toHaveLength(1);
+    expect(Object.hasOwn(calls.records[0] ?? {}, "headBefore")).toBe(false);
+    expect(calls.merge).toBe(0);
+  });
+
+  test("a lane with no base and an unreadable head lands one record with neither base nor head", async () => {
+    const { ports: p, calls } = ports({ headUnreadable: true });
+    const result = await runLaneSync(
+      { ...p, readLane: () => ({ branch: "feat/GH-412/x" }), compositionBaseRef: undefined },
+      { ref: REF, check: false },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({ outcome: "failed", recorded: true });
+    expect(calls.records).toHaveLength(1);
+    expect(Object.hasOwn(calls.records[0] ?? {}, "headBefore")).toBe(false);
+    expect(calls.fetch).toBe(0);
   });
 });

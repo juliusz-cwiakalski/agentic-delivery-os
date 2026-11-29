@@ -114,13 +114,6 @@ export {
   type DispatchLaneResolutionInput,
   resolveDispatchLane,
 } from "./app/dispatch-lane.js";
-// GH-416: the lane's own evidence push (use case + pure rules).
-export {
-  type LaneSyncMergeOutcome,
-  type LaneSyncPorts,
-  type LaneSyncResult,
-  runLaneSync,
-} from "./app/dispatch-lane-sync.js";
 export {
   type DispatchLanePushAnswered,
   type DispatchLanePushPorts,
@@ -130,6 +123,13 @@ export {
   type LanePushIdentity,
   runDispatchLanePush,
 } from "./app/dispatch-lane-push.js";
+// GH-416: the lane's own evidence push (use case + pure rules).
+export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./app/dispatch-lane-sync.js";
 export {
   newestDispatchLaneWorktreePaths,
   type OperatorDeliveringRead,
@@ -138,12 +138,6 @@ export {
   readOperatorDelivering,
   readOperatorStatus,
 } from "./app/dispatch-lane-view.js";
-export {
-  behindLaneKey,
-  computeBehindByLane,
-  newestSyncByRef,
-  type BehindReadPorts,
-} from "./domain/dispatch-operator-behind.js";
 export {
   type DispatchLastMessageRead,
   type DispatchTranscriptRead,
@@ -453,6 +447,7 @@ export {
   type HarnessEnvironmentSetting,
   type HarnessSettings,
   LANE_BRANCH,
+  LANE_DEFAULTS,
   type LaneSettings,
   originLabel,
   PRODUCTION_CATALOG,
@@ -812,6 +807,12 @@ export {
   flattenMessageText,
 } from "./domain/dispatch-message.js";
 export {
+  type BehindReadPorts,
+  behindLaneKey,
+  computeBehindByLane,
+  newestSyncByRef,
+} from "./domain/dispatch-operator-behind.js";
+export {
   boundDeliveringRefs,
   buildRefDeliveringData,
   buildRepositoryDeliveringData,
@@ -1057,9 +1058,9 @@ export {
   evaluateDeploy,
   evaluateDeployGate,
   evaluateDiffSweep,
-  evaluateHeadCi,
   evaluateHarnessModeAvailability,
   evaluateHarnessVersion,
+  evaluateHeadCi,
   evaluateLoopVerdict,
   evaluateMergeFreshness,
   evaluateModelExpressibility,
