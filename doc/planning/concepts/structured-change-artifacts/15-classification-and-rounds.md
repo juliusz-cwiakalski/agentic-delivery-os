@@ -119,12 +119,12 @@ evidence, the PM decides.
 The contract is one file with seven typed sections: goal, scope, non-goals and the
 current-truth documents to reconcile (`docs: none` or a list); acceptance criteria, few, each
 with its kind of evidence; verified facts, each with how it was checked; decisions, and open
-questions with defaults; the oracle, per criterion what proves it, which replaces the test
+questions with defaults; the proofs, per criterion what proves it, which replaces the test
 plan; work, the phases and steps with their paths and verify commands, which replaces the
 plan; and the risk flags with the add-ons they trigger.
 
-Free text lives only in declared slots: at most three per contract, each naming its reader
-or archived, with a guide of about 120 words. A slot without a reader is never served.
+Free text lives only in declared notes: at most three per contract, each naming its reader
+or archived, with a guide of about 120 words. A note without a reader is never served.
 
 **The author.** The contract author writes the contract in one pass (decision 34): a new
 agent, built from the plan-writer's prompt (paths, steps, verify commands) and the
@@ -188,7 +188,7 @@ The preflight is a tool step that runs before any reader: every cited path, anch
 version exists; every cited command runs once, under the command policy (section 7), and is
 checked for a pattern that matches itself; every changed literal is searched across the
 repository, its tests, its CI and its documentation; every named gate exists; every
-criterion has an oracle entry.
+criterion has a `proofs` entry.
 
 ## 6. Rounds are earned, not scheduled
 
@@ -203,7 +203,7 @@ Definitions:
 
 - A **substantial round** has at least one material finding, of any category.
 - A **mechanical finding** is one the preflight or the lint can verify after the fix: a fact,
-  a format, a process point, a missing oracle entry. Mechanical says how a fix is verified,
+  a format, a process point, a missing `proofs` entry. Mechanical says how a fix is verified,
   not whether a round is earned: a mechanical finding that is material earns a round like
   any other.
 - A **large change** has three phases, or two flags, or crosses the line tripwire.
@@ -229,8 +229,8 @@ Rules for the pre-code reader:
 
 Rules for the reviewer:
 
-- One seat, one round, for every change. The reviewer runs the oracle commands, reads the
-  diff and requests mutation.
+- One seat, one round, for every change. The reviewer runs the commands of the proofs
+  section, reads the diff and requests mutation.
 - Round 2 only if round 1 was substantial. Its scope is the fixes and what they touch.
 - Round 3 only for a large change, and only if round 2 was substantial in changed code.
 - A second seat only when a flag names a competence (security, deploy safety), and only in
@@ -299,8 +299,8 @@ never refuses on it.
 
 Two levels of work with stable identifiers. The Work section always has phases, and each
 phase has steps. A light change has one phase with a few steps. Identifiers are stable
-(`PH-02`, `PH-02_S03`); a reopened step keeps its identifier. Completion is an event (`step
-done PH-02_S03`), not an edit to the contract. The tool records who completed it, when, and
+(`PH-02`, `PH-02-S03`); a reopened step keeps its identifier. Completion is an event (`step
+done PH-02-S03`), not an edit to the contract. The tool records who completed it, when, and
 with what evidence. The contract stays as written.
 
 Evidence comes in two classes. Audit facts (rounds, findings, verdict summaries) stay with
@@ -373,7 +373,7 @@ monotonic, references by ID.
 | `AC-` | A criterion: an example, a property or a table of vectors | change-local | The contract |
 | `PROOF-` | An obligation: the link from a criterion to its proof | change-local | The contract |
 | `VFACT-` | A verified fact of the diagnosis, with how it was checked | change-local | The contract |
-| `PH-` | A phase; a step is `PH-02_S03` | change-local | The contract |
+| `PH-` | A phase; a step is `PH-02-S03` | change-local | The contract |
 | `RSK-` | A risk statement with its mitigation | change-local | The contract |
 | `RFIND-` | A reader's finding, with its category and materiality | change-local | The tool, in the change's event log |
 | `TC-` | A test case, as today | change-local | The contract |

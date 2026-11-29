@@ -27,4 +27,4 @@ handovers:
         digest: sha256:c3f243ec6c5c1b6c5bb033f77f73fcd244eff50cacc09ea3a0932b3d87a0a148
         bytes: 2400
         runId: FAC6A3DC1988FCE489656E0C74
-        summary: "PH-01_S02 verify PASS; PROOF-1 PASS, 2 cases."
+        summary: "PH-01-S02 verify PASS; PROOF-01 PASS, 2 cases."

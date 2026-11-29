@@ -51,7 +51,7 @@ with its origin:
 | Origin | Means | Examples |
 |---|---|---|
 | `tracker` | written in the ticket | the title, the body, the typed block of areas, checks, stages and flags |
-| `author` | written by an agent through a typed command | the goal, the criteria, the verified facts, the decisions, the oracle, the Work section, the PM's confirmation of a flag |
+| `author` | written by an agent through a typed command | the goal, the criteria, the verified facts, the decisions, the proofs, the Work section, the PM's confirmation of a flag |
 | `tool` | derived or recorded by the tool | the proposed flags, the lint and preflight results, the state, the recorded runs, the commands the tool ran |
 
 A table of facts has an `Origin` column when its rows differ, and a section whose rows share
@@ -72,16 +72,16 @@ change=GH-416 shape=phased flags=data state=delivery role=pm
 revision=contract:5 bundle=sha256:5d02...
 
 ## State (tool)
-phase=PH-03 step=PH-03_S01 done=PH-01, PH-02
-next=PH-03_S02 (coder), then the handover of PH-03
+phase=PH-03 step=PH-03-S01 done=PH-01, PH-02
+next=PH-03-S02 (coder), then the handover of PH-03
 rounds: pre-code 1, closed with no material finding; review 0
 parked=no
 
 ## Typed open items (pm)
 | Ref | Kind | Statement | Owner | Due | Blocking |
 |---|---|---|---|---|---|
-| 1 | question | OQ-1: is the record written when the act fails? Default: yes, with the cause. | contract author | | no |
-| 2 | decision | Does the dispatch feature page need a section for the record kind? | PM | PH-04_S02 | no |
+| 1 | question | OQ-01: is the record written when the act fails? Default: yes, with the cause. | contract author | | no |
+| 2 | decision | Does the dispatch feature page need a section for the record kind? | PM | PH-04-S02 | no |
 | 3 | next action | Confirm the changeset before the full gate. | PM | the gates | no |
 | 4 | next action | Wait for the handover of PH-03, then start PH-04 in a fresh session. | coder | | yes |
 
@@ -93,20 +93,20 @@ Blockers: none.
 | `data` | concurrency rehearsal | open; due with the gates |
 
 ## Decisions (author), one line each
-DEC-1: the lane owns the push act, so that the outcome is recorded once. Record TDR-0079.
-DEC-2: a closed cause vocabulary, so that a refusal is data and never prose.
+DEC-01: the lane owns the push act, so that the outcome is recorded once. Record TDR-0079.
+DEC-02: a closed cause vocabulary, so that a refusal is data and never prose.
 
 ## Last handover (tool drafts, coder confirms), summary
 PH-02: resolve, act, append, answer over injected ports. The append follows a failed act.
 
 ## Missing (fetch on demand)
-- decisions.DEC-1: the alternatives, if a new decision must be taken.
+- decisions.DEC-01: the alternatives, if a new decision must be taken.
 ```
 
 ### Why this works
 
 - **Semantic keys stay; YAML structure keys go.** A table keeps the keys that carry meaning
-  (ID, statement, proof, path, kind) and drops the syntax (`acceptanceCriteria:`, `- id:`,
+  (ID, statement, proof, path, edit) and drops the syntax (`acceptanceCriteria:`, `- id:`,
   indentation). The agent reads meaning, not YAML.
 - **Projection, not stripping.** The envelope contains only the sections the role needs. The
   stored file contains every field of the contract; the envelope contains the facts the role
@@ -117,7 +117,7 @@ PH-02: resolve, act, append, answer over injected ports. The append follows a fa
 - **Stable order.** The agent learns where to look. The same role always gets the same
   section order, so it can cache and compare.
 - **No prose in machine sections.** Prose appears only in the handover and in a declared
-  free-text slot, where it carries judgment. The machine sections are facts.
+  free-text note, where it carries judgment. The machine sections are facts.
 - **The header carries the shape and the flags.** The reader knows which add-ons are in
   force before the first section.
 - **An origin on every fact.** A reader can weigh a statement by where it came from, and a
@@ -150,14 +150,14 @@ errors.
 **Commands for a single fact.** Precise, validated, no YAML for the agent to write:
 
 ```bash
-jaiship contract add GH-77 --section criteria --id AC-3 --form example \
+jaiship contract add GH-77 --section criteria --id AC-03 --type example \
   --statement "When --help is passed, the help text lists --json."
-jaiship contract add GH-77 --section oracle --id PROOF-3 --criterion AC-3 --method command \
+jaiship contract add GH-77 --section proofs --id PROOF-03 --criterion AC-03 --method command \
   --observable "The stdout and stderr of export --help." \
-  --predicate "The output contains --json." --argv node bin/export.js --help --baseline red
-jaiship change classify GH-77 --remove contract \
+  --predicate "The output contains --json." --argv node bin/export.js --help --expected-on-base red
+jaiship contract classify GH-77 --remove contract \
   --reason "The export command is used by a person at a terminal; no service or client consumes its stdout."
-jaiship review finding add GH-77 --round 1 --category coverage --materiality material --cites PROOF-1 \
+jaiship review finding add GH-77 --round 1 --category coverage --materiality material --cites PROOF-01 \
   --summary "The test stays green with the JSON branch removed."
 ```
 
@@ -166,8 +166,8 @@ generates a form from the schema; the agent fills it in; the tool validates it a
 and writes the contract (Q36).
 
 ```bash
-jaiship contract form GH-77 > /tmp/contract-form.yaml
-# fill the sections: goal, criteria, facts, decisions, oracle, work, flags
+jaiship contract set GH-77 > /tmp/contract-form.yaml
+# fill the sections: goal, criteria, facts, decisions, proofs, work, flags
 jaiship contract set GH-77 --from-file /tmp/contract-form.yaml
 ```
 
@@ -191,8 +191,8 @@ blindly, and a hand edit cannot ride into a tool commit.
 ```json
 {
   "code": "change.ref.unresolved",
-  "detail": "PROOF-4 cites TC-9, which the contract does not hold. Reference an existing TC- identifier, or add the test case first.",
-  "path": "oracle.obligations[3].test",
+  "detail": "PROOF-04 cites TC-09, which the contract does not hold. Reference an existing TC- identifier, or add the test case first.",
+  "path": "proofs.obligations[3].test",
   "field": "test"
 }
 ```
@@ -243,8 +243,8 @@ The response has four kinds of section:
 ```text
 # delta header
 since=sha256:7f3a... current=sha256:9c21...
-changed=work.PH-03, oracle.PROOF-3
-unchanged=criteria.AC-1, criteria.AC-2, criteria.AC-3, handover.PH-02
+changed=work.PH-03, proofs.PROOF-03
+unchanged=criteria.AC-01, criteria.AC-02, criteria.AC-03, handover.PH-02
 new=work.PH-03.verify
 removed=none
 ```
@@ -303,8 +303,8 @@ jaiship context changes --change GH-416 --since sha256:7f3a...
 
 ```text
 work.PH-03: changed at revision 5 by contract-author (a step added)
-oracle.PROOF-3: changed at revision 3 by contract-author (expected output clarified)
-criteria.AC-2: unchanged
+proofs.PROOF-03: changed at revision 3 by contract-author (expected output clarified)
+criteria.AC-02: unchanged
 ```
 
 ### The boundary

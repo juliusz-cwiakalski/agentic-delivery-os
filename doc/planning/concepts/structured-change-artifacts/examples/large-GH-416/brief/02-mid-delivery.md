@@ -9,17 +9,17 @@ Served at the boundary of PH-01 and PH-02: the handover of PH-01 is confirmed, a
 
 ```text
 state: delivery
-phase: PH-02 (2 of 3); step: PH-02_S01; contract: revision 5
-next: PH-02_S01, then PH-03 in a fresh session after the handover of PH-02 is confirmed
+phase: PH-02 (2 of 3); step: PH-02-S01; contract: revision 5
+next: PH-02-S01, then PH-03 in a fresh session after the handover of PH-02 is confirmed
 judgment: none
 open items:
-  - blockers: none; decisions to take: none (the predicate's home is ruled: DEC-4)
-  - question 1 (OQ-1): does dispatch status answer a live equality or the recorded push? Default: the recorded push
-  - question 2 (OQ-2): may push refuse a checkout that is not on the branch? Default: no
-  - next action 5: carry the reading of requirement 4 into the pull request description (pm, not blocking, due PH-03_S01)
+  - blockers: none; decisions to take: none (the predicate's home is ruled: DEC-04)
+  - question 1 (OQ-01): does dispatch status answer a live equality or the recorded push? Default: the recorded push
+  - question 2 (OQ-02): may push refuse a checkout that is not on the branch? Default: no
+  - next action 5: carry the reading of requirement 4 into the pull request description (pm, not blocking, due PH-03-S01)
 flags and their add-ons:
-  - data: the pre-code reader (3 rounds, closed); a concurrency rehearsal (PROOF-3, not run); acceptance tests written first (base leg: 2 reds, 1 guard)
-  - contract: the pre-code reader (closed); a consumer check (PROOF-7, not run)
+  - data: the pre-code reader (3 rounds, closed); a concurrency rehearsal (PROOF-03, not run); acceptance tests written first (base leg: 2 reds, 1 guard)
+  - contract: the pre-code reader (closed); a consumer check (PROOF-07, not run)
   - first-of-a-kind: the pre-code reader (closed)
   - protected-path: a deep review (not run); the owner's sign-off: not required, the diff does not touch the map
 last handover: PH-01, the seam names a cause and the lane has its push command; the seam's argv is used as delivered

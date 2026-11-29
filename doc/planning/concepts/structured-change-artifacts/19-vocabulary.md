@@ -10,7 +10,7 @@ Status: **Review aid** (2026-11-29). It defines nothing: where it disagrees with
 ## The model in one page
 
 1. A change is made of one **contract** (what must be true: goal, criteria, verified facts,
-   decisions, oracle, work, flags), one file of **typed open items** (what the PM still has to
+   decisions, proofs, work, flags), one file of **typed open items** (what the PM still has to
    settle) and a set of **handovers** (what the next phase needs).
 2. The **tool** writes every stored file: an agent sends a typed command, the command validates,
    commits only that file and records the session and the role; nobody edits a stored file by hand.
@@ -38,9 +38,9 @@ says so.
 
 | Old world (the tool today) | New name | What changed, in one line |
 |---|---|---|
-| `chg-<ref>-spec.md`, the specification in 25 sections, written by `@spec-writer` (`/write-spec`) | the contract, sections 1 to 4: goal, criteria, facts, decisions | One typed YAML file holds what the specification, the test plan and the plan held; prose sits in at most three slots |
-| `chg-<ref>-test-plan.md`, written by `@test-plan-writer` (`/write-test-plan`): scenarios and an AC coverage matrix | the oracle section of the contract: `PROOF-` obligations and `TC-` tests | A criterion's proof is a typed obligation with its observable and its predicate; there is no test-plan document |
-| `chg-<ref>-plan.yaml` (`delivery.plan.v1`), written by `@plan-writer` (`/write-plan`): `phases[]` with `scope` and `interactions` | the Work section of the contract: `PH-` phases, `PH-02_S03` steps, paths and verify commands | The plan is a section; phase and step identifiers are stable and completion is an event |
+| `chg-<ref>-spec.md`, the specification in 25 sections, written by `@spec-writer` (`/write-spec`) | the contract, sections 1 to 4: goal, criteria, facts, decisions | One typed YAML file holds what the specification, the test plan and the plan held; prose sits in at most three notes |
+| `chg-<ref>-test-plan.md`, written by `@test-plan-writer` (`/write-test-plan`): scenarios and an AC coverage matrix | the proofs section of the contract: `PROOF-` obligations and `TC-` tests | A criterion's proof is a typed obligation with its observable and its predicate; there is no test-plan document |
+| `chg-<ref>-plan.yaml` (`delivery.plan.v1`), written by `@plan-writer` (`/write-plan`): `phases[]` with `scope` and `interactions` | the Work section of the contract: `PH-` phases, `PH-02-S03` steps, paths and verify commands | The plan is a section; phase and step identifiers are stable and completion is an event |
 | `@spec-writer` | the contract author | One new agent writes the whole contract; its prompt carries the specification writer's contract sections |
 | `@plan-writer` | the contract author | The same agent, built from the plan-writer's prompt (paths, steps, verify commands) |
 | `@test-plan-writer` | the acceptance author | Writes acceptance tests before the coder starts, only for `security` and `data`; writes no document |
@@ -56,8 +56,8 @@ says so.
 | Acceptance criteria: section 17 of the specification, Given, When, Then, each linked to a capability | `AC-`: an example, a property or a table of vectors | Every criterion must have an obligation; a vague criterion fails the lint; a revised criterion keeps its identifier |
 | Test cases: scenarios in the test plan (type, impact, priority, preconditions, steps, expected outcome) | `TC-`: a test file and the case that proves an obligation | The case is native test code named by file and selector; the scenario is the criterion with its obligation |
 | Coverage: the AC coverage matrix of the test plan | coverage: traceability, derived by the lint (`change.coverage.missing`) | Stored nowhere: every criterion to an obligation, every obligation to a test that executed |
-| The plan phase (`id: 1`, `2`, ...) and the task (checkboxes of the legacy `plan.md`; the YAML plan has no `tasks` key) | `PH-` phases and `PH-02_S03` steps | No task log; `step done` records who, when and the evidence; a reopened step keeps its identifier |
-| `scope.files`, `folders`, `packages`, and `interactions` with `role: producer` or `consumer` | the paths of a phase or a step: `access` `read` or `write`, and for a write `kind` `add`, `modify`, `delete` | Read or write stands in place of producer or consumer; overlapping writes serialize |
+| The plan phase (`id: 1`, `2`, ...) and the task (checkboxes of the legacy `plan.md`; the YAML plan has no `tasks` key) | `PH-` phases and `PH-02-S03` steps | No task log; `step done` records who, when and the evidence; a reopened step keeps its identifier |
+| `scope.files`, `folders`, `packages`, and `interactions` with `role: producer` or `consumer` | the paths of a phase or a step: `access` `read` or `write`, and for a write `edit` `add`, `modify`, `delete` | Read or write stands in place of producer or consumer; overlapping writes serialize |
 | `leases`, `weightClass`, `doneArtifacts` of the plan | no name in the pack | The scheduler's input is the paths and `dependsOn` |
 | Risks: section 11 of the specification (`RSK-1` with impact and probability) and section 8 of the test plan | `RSK-`: a statement and a mitigation, in the flags section | Two fields; the add-ons of the flags are what answers a risk |
 | Assumptions: section 12 of the specification, and the assumptions and clarifications of `clarify_scope` in the ledger | `VFACT-`: a verified fact with how it was checked (`read`, `command`, `version`) | An assumption is checked or it is not recorded; the PM records it at intake and the preflight confirms it |
@@ -65,10 +65,10 @@ says so.
 | Every fresh subagent reads the four artifacts whole (about 35 times their size on one measured change) | read by bundle: `context bundle --for <role>`, the `missing` list, `context get --section <id>` | The tool serves the sections a role acts on; the miss rate and the read telemetry measure it |
 | The PM's `retro` note in the ledger at every reopen; `retro collect` and `retro report` over an evidence sidecar | no name in the pack for a per-reopen note; the retrospective reads the event log, the telemetry and the memory candidates | A reopen and its reason are events; nobody writes a note by hand |
 | Evidence in the change folder: `readiness-review/`, `code-review/`, per-phase `notes:` entries; runner logs under `./tmp/run-logs-runner/` | audit facts as events (`gate.run` with a one-line summary); bodies in the evidence store; an evidence reference | Nothing large is committed; no bundle carries a body |
-| Hand edits of the ledger with `write` and `edit`; a malformed note fails `lint.notes.malformed`; the fix is another hand edit | an untyped edit (`change.canonical.diverges`, `change.provenance.missing`) and the repair path: `change repair <ref> --file <path>` | Attribution, not prohibition; a repair starts from a file the lint rejects and commits with a `Repaired-By` trailer |
-| `phase complete <ref> <phase>` (a timestamp in the ledger and a commit), `phase list`, `phase reopen`; the PR URL as a `notes:` entry | `step done`, `step reopen`, `phase reopen <ref> <state> --reason RFIND-<n>`; the state read by `workflow next` and `workflow status` | The `phase` family stays; a transition is recorded when its guard passes, never typed by an agent; no name in the pack for where the PR URL is recorded |
+| Hand edits of the ledger with `write` and `edit`; a malformed note fails `lint.notes.malformed`; the fix is another hand edit | an untyped edit (`change.canonical.diverges`, `change.provenance.missing`) and the repair path: `state repair <ref> --file <path>` | Attribution, not prohibition; a repair starts from a file the lint rejects and commits with a `Repaired-By` trailer |
+| `phase complete <ref> <phase>` (a timestamp in the ledger and a commit), `phase list`, `phase reopen`; the PR URL as a `notes:` entry | `step done`, `step reopen`, `workflow reopen <ref> <state> --reason RFIND-<nn>`; the state read by `workflow next` and `workflow status` | The `phase` family stays; a transition is recorded when its guard passes, never typed by an agent; no name in the pack for where the PR URL is recorded |
 | Severity: `critical`, `major`, `minor`, `nit` at readiness; `critical`, `high`, `medium`, `low`, `info` at review | materiality: `material`, `useful`, `cosmetic`, and a category | A severity word never escalates; a material finding of any category earns a round |
-| `/plan-change`, `/write-spec`, `/write-test-plan`, `/write-plan` | `contract form`, `contract set`, `contract add`, `contract revise` | One family replaces four commands |
+| `/plan-change`, `/write-spec`, `/write-test-plan`, `/write-plan` | `contract set`, `contract add`, `contract revise` | One family replaces four commands |
 | `/check-readiness` | `lint change`, `preflight`, `context bundle --for pre-code-reader` | The tool checks the mechanical half first |
 | `/run-plan` | `context bundle --for coder --phase <PH->`, `step done` | Each step is an event over a stable identifier |
 | `/sync-docs` (phase 7, `system_spec_update`) | `context bundle --for doc-syncer` inside `delivery`; `goal.docs` says whether it applies | No state of its own; `docs:` reconciled is part of the gate of `delivery` |
@@ -82,7 +82,7 @@ says so.
 |---|---|---|---|
 | 1. `clarify_scope` | `intake` | PM | Reads the ticket and its hints, diagnoses, records `VFACT-`, confirms the flags; a scope question is a typed question (`blockers publish`) |
 | 2. `specification` | `contract` | the PM for a card, else the contract author | With the two phases below: one state, one pass |
-| 3. `test_planning` | `contract` | the contract author | The oracle section |
+| 3. `test_planning` | `contract` | the contract author | The proofs section |
 | 4. `delivery_planning` | `contract` | the contract author | The Work section |
 | none | `preflight` | the tool | After `lint change`, before any reader |
 | 5. `dor_check` | `pre_code_read` | the pre-code reader (flagged, phased); in the light shape the coder, inside `delivery` | One adversarial pass, in rounds that are earned |
@@ -107,18 +107,15 @@ section k; a heading in quotes is the section of a file without numbered section
 | Allowlist | The command prefixes a repository admits for a cited command, declared in `.jaiship/config.yaml`; everything else is refused | command policy | `04` "The command policy" |
 | `ALT-` | A rejected alternative that changes how the change is delivered, listed under its decision | identifier | `03` s. 4; `15` s. 10 |
 | Anchor | The section a bundle starts from: the phase for a coder, the diff for a reviewer, the contract for the pre-code reader, the ticket for the contract author, the state for the PM | bundle term | `05` "The filtering algorithm"; `11` |
-| `API-` | An interface item: a surface with its change (`added`, `modified`, `removed`) and its contract | identifier | `03` s. 1; `15` s. 10 |
+| `API-` | An interface item: a surface with its impact (`added`, `modified`, `removed`) and its contract | identifier | `03` s. 1; `15` s. 10 |
 | Base leg | The half of a run on the merge-base tree, taken by digest, with the change's test files added; it runs once per change for the acceptance obligations | obligation field | `16` s. 3; `11` |
-| Baseline | What an obligation expects on the base: `red`, or `green` for a guard, which needs an added case | obligation field | `03` s. 5 |
 | `blockers` | `publish`, `answer`, `list`: a question with its default, its answer, and the list of what stands; the PM, and the owner for an answer | command family | `04` "Commands"; `03` "Typed open items" |
-| Boundary | What an obligation's proof leaves out | obligation field | `03` s. 5 |
 | Bundle | An ordered set of sections for one role at one moment, with a source revision and a `missing` list; the only way an agent reads an artifact | projection | `05` "What a bundle is"; `11` |
 | Candidate leg | The half of a run on the candidate | obligation field | `16` s. 3 |
 | Card | The contract of a light change: one phase, one to three criteria, each with an obligation | artifact | `15` s. 5; `02` "Three shapes"; `16` s. 8 |
 | Ceiling | The most rounds a reader may run: two, three for a large change | round term | `15` s. 6 |
 | `change` | `current`, `classify`, `cost`, `repair`, `migrate`: the change as a unit | command family | `04` "Commands", "The change as a unit" |
 | Change capsule | The change folder seen as one memory episode: the event log and the memory candidates | store | `03` "Event kinds"; `15` s. 7 |
-| Claim | What an obligation establishes for its criterion | obligation field | `03` s. 5 |
 | Claimed, observed, accepted | Three levels of a result: an agent says it is done; the tool recorded a run; the policy allowed the next step on that evidence | proof term | `16` s. 3 |
 | Command, of an obligation | The argument vector, its working directory, its expected exit and output, and its origin, for an obligation whose method is not a test | obligation field | `03` s. 5 |
 | Command policy | The rules under which the tool runs a cited command: the allowlist, no shell, a working directory inside the worktree, an environment without credentials, hints limited to known gates and existing test paths, an origin on every command, every command shown to the reviewer | command policy | `04` "The command policy"; `15` s. 7 |
@@ -127,7 +124,7 @@ section k; a heading in quotes is the section of a file without numbered section
 | `context` | `bundle`, `get`: the only read path for agents | command family | `04` "Commands"; `05` |
 | Context contract | The written rule for a role: the facts it must have, the facts it may fetch on demand, and the facts it never needs | bundle term | `11` |
 | `contextFor` | The per-phase, per-role map in the Work section that adds or excludes sections for a role; a mandatory section cannot be excluded | contract field | `03` s. 6; `11` |
-| Contract | One typed YAML file per change with seven sections: goal, criteria, facts, decisions, oracle, work, flags | artifact | `02`; `03`; `11` |
+| Contract | One typed YAML file per change with seven sections: goal, criteria, facts, decisions, proofs, work, flags | artifact | `02`; `03`; `11` |
 | `contract`, the state | The author writes the contract in one pass; left when `lint change` passes | state | `12` "States and transitions"; `15` s. 5 |
 | Contract author | The agent that writes the contract in one pass: a new agent built from the plan-writer's prompt and the specification writer's contract sections | role | `15` s. 5; `11` |
 | Cosmetic | The materiality of a finding with no effect on the outcome | materiality | `15` s. 6 |
@@ -142,14 +139,16 @@ section k; a heading in quotes is the section of a file without numbered section
 | Doc-syncer | The agent that reconciles each current-truth document named in `docs:`, inside `delivery` | role | `05` "The roles and their mandatory sets"; `15` s. 5 |
 | `dod` | The PM judges that every criterion has a recorded proof and `docs:` is reconciled | state | `12` "States and transitions"; `15` s. 5 |
 | Duplicate line share | The share of a bundle's lines that occur in more than one section; it warns and never refuses | measure | `05` "Size"; `15` s. 7 |
+| `establishes` | What an obligation establishes for its criterion | obligation field | `03` s. 5 |
 | Event kinds | `cost.record`, `gate.run`, `review.finding`, `round.decision`, `step.done`: four enter the event log as a version bump of the envelope, the cost record has its own store | event kind | `03` "Event kinds" |
 | Event log | The capsule's `events.jsonl`: append-only, written by the tool alone, read by no role during delivery; the state is a fold over it | store | `02`; `03` "Event kinds"; `15` s. 7 |
 | Evidence reference | A content hash with kind, size and run identity, carried by an event or a handover with a one-line summary | store term | `15` s. 7 |
 | Evidence store | The tool-managed host-local store for evidence bodies (gate outputs, logs, screenshots), per repository and per change, with retention rules; never committed | store | `15` s. 7; `09` Q45 |
 | `EVT-` | An event item | identifier | `15` s. 10 |
 | Exception budget | A deterministic rule that needs more than three exception cases is a judgment task | design rule | `12` "The exception budget"; `11` |
+| `expectedOnBase` | What an obligation expects on the base: `red`, or `green` for a guard, which needs an added case | obligation field | `03` s. 5 |
 | Expected revision | The revision a write expects the file to have; anything else is `change.revision.stale` | write transaction | `04` "The write transaction" |
-| Extension slot (slot) | A declared free-text field with a reader (`useIn`) or `archive: true`; at most three per contract | contract field | `03` s. 7; `11` |
+| Extension note (`note`) | A declared free-text field with a reader (`readBy`) or `archived: true`; at most three per contract | contract field | `03` s. 7; `11` |
 | Finding | A reader's finding: a category, a materiality, a path, a round and a summary; the tool allocates its identifier, `RFIND-`, in the event log | finding | `15` s. 6; `03` "The finding record" |
 | Finding category: code | A defect in the diff | finding category | `15` s. 6; `examples/large-GH-416/findings.yaml` |
 | Finding category: contract | A gap, a contradiction or an ambiguity in the contract: a criterion, an obligation, a decision, a non-goal | finding category | same |
@@ -180,7 +179,7 @@ section k; a heading in quotes is the section of a file without numbered section
 | Idempotency key | The key every write carries; a key already applied to the change returns the recorded result and writes nothing | write transaction | `04` "The write transaction" |
 | `intake` | The PM reads the ticket, diagnoses, records the verified facts and confirms the flags | state | `12` "States and transitions"; `15` s. 4, s. 5 |
 | `INVAR-` | A repository invariant a criterion asserts | identifier | `15` s. 10; `03` s. 2 |
-| Kind | The contract's kind: `fix`, `feature`, `refactor`, `behavior-change`, `docs`, `infra`; proposed by the tool from the paths, it selects the expected baseline | contract field | `03` "The contract"; `16` s. 4 |
+| Kind | The contract's kind: `fix`, `feature`, `refactor`, `behavior-change`, `docs`, `infra`; proposed by the tool from the paths, it selects what is expected on the base | contract field | `03` "The contract"; `16` s. 4 |
 | Large change | A change with three phases, or two flags, or one that crosses the line tripwire | round term | `15` s. 6 |
 | Leg | One half of a run: `base`, `candidate`; a mutation records a `mutant` leg | obligation field | `11`; `16` s. 3; `03` "Event kinds" |
 | Light | The shape with no flag, one phase and few decisions: a card, the preflight, the coder as first reader, one reviewer, the gates, the definition of done, the pull request | shape | `15` s. 3 |
@@ -190,13 +189,14 @@ section k; a heading in quotes is the section of a file without numbered section
 | Material | The materiality of a finding whose skipping would have caused a defect or rework later | materiality | `15` s. 6 |
 | Material finding | A finding with the materiality `material`; it makes a round substantial and can escalate the shape | round term | `15` s. 6 |
 | Measurement log | The repository's log where the tool writes one cost record per change at closeout | store | `15` s. 7, s. 8; `11` |
-| Mechanical finding | A finding the preflight or the lint can verify after the fix: a fact, a format, a process point, a missing oracle entry; minted without a materiality and without a round | round term | `15` s. 6; `03` "The finding record" |
+| Mechanical finding | A finding the preflight or the lint can verify after the fix: a fact, a format, a process point, a missing `proofs` entry; minted without a materiality and without a round | round term | `15` s. 6; `03` "The finding record" |
 | Method | How an obligation is proved: `test`, `command`, `battery`, `rehearsal`, `rendered` | obligation field | `03` s. 5 |
 | Miss rate | The share of bundles after which the agent fetched another section | measure | `05` "Miss handling and the feedback loop"; `11` |
 | Mutant leg | The leg of a mutation run | obligation field | `03` "Event kinds" |
 | Mutation | A tool command that copies the tree, applies a fault set, runs an obligation and records the result; the reviewer requests it and stays read-only for source | proof term | `16` s. 5; `04` "Checks, findings and proofs" |
 | `NG-` | A non-goal; it binds like the scope | identifier | `03` s. 1; `15` s. 10 |
-| Obligation | The link from a criterion to its proof (`PROOF-`): claim, observable, predicate, method, boundary, test or command, baseline, required for merge | artifact | `11`; `16` s. 2 |
+| `notProven` | What an obligation's proof leaves out | obligation field | `03` s. 5 |
+| Obligation | The link from a criterion to its proof (`PROOF-`): establishes, observable, predicate, method, notProven, test or command, expectedOnBase, required for merge | artifact | `11`; `16` s. 2 |
 | `obligation` | `run` (the two legs), `mutate` (a mutation in a copy of the tree); the gates and the reviewer | command family | `04` "Commands" |
 | Observable | What an obligation watches: a return value, a file, an exit code, an output stream, a rendered page | obligation field | `03` s. 5 |
 | One lane, one change | A lane worktree is bound to exactly one change; the tool refuses a write to another from it | invariant | `12` "Context auto-discovery" |
@@ -205,8 +205,8 @@ section k; a heading in quotes is the section of a file without numbered section
 | Origin | Where a fact or a command comes from: `tracker`, `author` or `tool` | bundle term | `13` "Every fact carries its origin"; `04` "The command policy" |
 | Override, a raised ceiling | A further round past the ceiling, allowed by the PM or the CEO with a recorded reason: `review rounds allowed --allow` | round term | `15` s. 6; `04` "Checks, findings and proofs" |
 | Per-change lock | The lock every write takes before anything else; a lock not taken in bounded attempts is `change.lock.busy` | write transaction | `04` "The write transaction" |
-| `PH-` | A phase of the Work section; a step is `PH-02_S03` | identifier | `15` s. 10; `03` s. 6 |
-| `phase` | `list`, `complete`, `reopen`, as today; a return to an earlier state is `phase reopen <ref> <state> --reason RFIND-<n>` | command family | `04` "Commands"; `12` "States and transitions" |
+| `PH-` | A phase of the Work section; a step is `PH-02-S03` | identifier | `15` s. 10; `03` s. 6 |
+| `phase` | `list`, `complete`, `reopen`, as today; a return to an earlier state is `workflow reopen <ref> <state> --reason RFIND-<nn>` | command family | `04` "Commands"; `12` "States and transitions" |
 | Phased | The shape with three or more phases, or decisions that need a record: a contract with a decision log and phases, delivery per phase with a handover between phases | shape | `15` s. 3 |
 | PM | The agent of `intake` and `dod`, the confirmer of the flags, the writer of a light card, the exception handler | role | `05`; `12` "What the PM still does" |
 | PM brief | What `pm brief` serves: the state, the typed open items, the flags with unmet add-ons, one line per decision, the summary of the last handover; no timestamp, duration or token | projection | `04` "Commands"; `13` "Example: the PM brief" |
@@ -237,11 +237,11 @@ section k; a heading in quotes is the section of a file without numbered section
 | `RSK-` | A risk statement with its mitigation | identifier | `15` s. 10; `03` s. 7 |
 | Runner | The agent of the `gates` state; it receives each command with its working directory, expected exit, environment and origin | role | `05` "The roles and their mandatory sets" |
 | Second seat | A second reviewer seat when a flag names a competence (security, deploy safety), in round 1 only; its findings join the same list | round term | `15` s. 6 |
-| Section | One of the seven parts of the contract: `goal`, `criteria`, `facts`, `decisions`, `oracle`, `work`, `flags`; also the unit of a bundle and of an on-demand fetch | contract field | `04` "The contract family"; `05` "Sections and their identifiers" |
+| Section | One of the seven parts of the contract: `goal`, `criteria`, `facts`, `decisions`, `proofs`, `work`, `flags`; also the unit of a bundle and of an on-demand fetch | contract field | `04` "The contract family"; `05` "Sections and their identifiers" |
 | Shape | Light, flagged or phased; decided by the surface, the decisions and the oracle, never by lines | shape | `15` s. 1, s. 3; `11` |
 | State | Where the change is: the state, the phase, the step and the next, the flags with unmet add-ons; a fold over the event log, stored nowhere else | projection | `15` s. 7; `12` "The next command" |
 | Status, of a run | One of `PASS`, `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `NOT_APPLICABLE`, `STALE`, `WAIVED`; only `PASS` on a current candidate counts | obligation field | `16` s. 3 |
-| Step | The second level of the Work section, `PH-02_S03`; done only on a recorded event | identifier | `11`; `15` s. 7 |
+| Step | The second level of the Work section, `PH-02-S03`; done only on a recorded event | identifier | `11`; `15` s. 7 |
 | `step` | `done` (progress as an event, with the handover at the last step of a phase), `reopen`; the coder, the PM | command family | `04` "Steps and handovers" |
 | `step.done` | Event: a step completed, with the role, the session, the evidence references and the handover | event kind | `03` "Event kinds" |
 | Substantial round | A round with at least one material finding; it earns the next | round term | `15` s. 6 |

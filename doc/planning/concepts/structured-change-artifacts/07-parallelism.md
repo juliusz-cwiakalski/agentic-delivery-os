@@ -53,8 +53,8 @@ wall-clock; the cost of a false parallel is a merge conflict and a retro.
 
 ```text
 conflicts(A, B):
-  writesA = paths(A, kind in {add, modify, delete})
-  writesB = paths(B, kind in {add, modify, delete})
+  writesA = paths(A, edit in {add, modify, delete})
+  writesB = paths(B, edit in {add, modify, delete})
   if writesA ∩ writesB != {} -> write-overlap, serialize
   interfacesA = the paths of the API- items in the contract of A
   interfacesB = the paths of the API- items in the contract of B
@@ -84,7 +84,7 @@ evidence about the declaration, not a mystery.
 ## The drift audit at the pull request
 
 ```bash
-jaiship change audit GH-416 --base origin/main-tools
+jaiship retro conflicts GH-416 --base origin/main-tools
 ```
 
 The audit compares the declared `affectedPaths` with the diff. It is a **learning signal**,
@@ -109,10 +109,10 @@ path-suggestion tooling, and the conflict strategy.
 ## Example
 
 Change A (`GH-416`) and change B (`GH-417`) both declare the path
-`packages/cli/src/production.ts` with `access: write` and `kind: modify`.
+`packages/cli/src/production.ts` with `access: write` and `edit: modify`.
 
 ```text
-jaiship plan conflicts GH-416 GH-417
+jaiship contract conflicts GH-416 GH-417
 verdict: serialize
 reason: write-overlap on packages/cli/src/production.ts
 order: GH-416 first (older plan revision); GH-417 rebases after it lands

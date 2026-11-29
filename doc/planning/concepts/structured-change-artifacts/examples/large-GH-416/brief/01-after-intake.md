@@ -15,8 +15,8 @@ next: jaiship lint change GH-416, then jaiship preflight GH-416
 judgment: none
 open items: no blocker, no question, no decision to take, no next action
 flags and their add-ons (none started):
-  - data: the pre-code reader; a concurrency rehearsal (PROOF-3); acceptance tests written first
-  - contract: the pre-code reader; a consumer check (PROOF-7)
+  - data: the pre-code reader; a concurrency rehearsal (PROOF-03); acceptance tests written first
+  - contract: the pre-code reader; a consumer check (PROOF-07)
   - first-of-a-kind: the pre-code reader
   - protected-path: a deep review; the owner's sign-off only if the diff touches the map
   - security: removed by the PM; the reason is in the contract

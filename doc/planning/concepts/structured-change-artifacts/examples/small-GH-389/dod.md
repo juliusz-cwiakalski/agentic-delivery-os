@@ -10,9 +10,9 @@ contract=6 candidate=5597c6d503a8
 ## Obligations on the merge candidate (tool)
 | ID | For | Proof | Base leg | Candidate leg | Status |
 |---|---|---|---|---|---|
-| PROOF-1 | AC-1 | `bun test` on the two reference suites | red, a failed assertion | PASS: 91 selected, 91 executed, 91 passed | met |
-| PROOF-2 | AC-2 | test TC-ADOPT-001, the seat matrix | red, a failed assertion | PASS: 1 of 1 | met |
-| PROOF-3 | AC-3 | test TC-LAYER-001 | green, a guard | PASS: 3 of 3; red under the mutation that restores the digests | met |
+| PROOF-01 | AC-01 | `bun test` on the two reference suites | red, a failed assertion | PASS: 91 selected, 91 executed, 91 passed | met |
+| PROOF-02 | AC-02 | test TC-01, the seat matrix | red, a failed assertion | PASS: 1 of 1 | met |
+| PROOF-03 | AC-03 | test TC-LAYER-001 | green, a guard | PASS: 3 of 3; red under the mutation that restores the digests | met |
 
 All three are required for merge. None is WAIVED, STALE, SKIPPED or NOT_APPLICABLE, and no base
 leg is unattempted. `docs:` is none, so there is no document to reconcile.
@@ -24,12 +24,12 @@ leg is unattempted. `docs:` is none, so there is no document to reconcile.
 | `protected-path` | the sign-off of the owner, when the change touches the map | not triggered: no pattern changes |
 
 ## Findings (tool)
-| ID | Category | Materiality | Resolution |
+| ID | Category | Materiality | Status |
 |---|---|---|---|
-| RFIND-1 | contract | material | resolved, verified by the reviewer |
-| RFIND-2 | fact | useful | raised; it does not block |
+| RFIND-01 | contract | material | resolved, checkable by the reviewer |
+| RFIND-02 | fact | useful | raised; it does not block |
 
-## Cost (`jaiship change cost GH-389`)
+## Cost (`jaiship spend change GH-389`)
 The delivery of GH-389 recorded no session, no token and no minute. The tool prints the shape
 below and names the missing source; a missing source never blocks.
 

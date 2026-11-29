@@ -6,22 +6,22 @@
 schemaVersion: change.open-items.v1
 changeRef: GH-416
 revision: 6
-generatedBy: jaiship pm decision add@0.1.0
+generatedBy: jaiship decisions add@0.1.0
 blockers: []
 questions:
   - ref: 1
     text: "Does `dispatch status` answer whether the branch head is on the remote, or report the lane's recorded push?"
     default: "It reports the recorded push, because the read posture forbids a network call and a process start."
     owner: owner
-    oq: OQ-1
+    oq: OQ-01
     askedAt: 2026-11-27T07:20:00Z
     answer: null
     answeredAt: null
   - ref: 2
     text: "May `push <ref>` refuse a checkout that is not on the resolved branch, so that the lane-worktree rule is enforced and not documented?"
-    default: "No. Until the owner answers, the rule stays an instruction and RSK-9 carries the residual."
+    default: "No. Until the owner answers, the rule stays an instruction and RSK-09 carries the residual."
     owner: owner
-    oq: OQ-2
+    oq: OQ-02
     askedAt: 2026-11-27T07:20:00Z
     answer: null
     answeredAt: null
@@ -30,20 +30,20 @@ decisions:
     text: "Rule where the safe-ref predicate lives, after two placements failed: the dispatch contract module admits functions, and the closeout contract module stays as delivered."
     owner: pm
     cites:
-      - DEC-4
-      - AC-2
-    due: PH-01_S01
+      - DEC-04
+      - AC-02
+    due: PH-01-S01
     raisedAt: 2026-11-27T08:05:00Z
 nextActions:
   - ref: 4
     text: "The author adds the alias-baseline suite and the count-bearing pages to the paths of the command's phase (RFIND-20)."
     owner: contract-author
     blocking: true
-    due: PH-01_S02
+    due: PH-01-S02
     raisedAt: 2026-11-27T08:05:00Z
   - ref: 5
     text: "Carry the reading of requirement 4 into the pull request description (RFIND-13)."
     owner: pm
     blocking: false
-    due: PH-03_S01
+    due: PH-03-S01
     raisedAt: 2026-11-27T07:20:00Z

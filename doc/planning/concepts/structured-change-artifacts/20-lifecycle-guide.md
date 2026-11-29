@@ -168,54 +168,54 @@ sequenceDiagram
     participant CEO
 
     Note over tracker,PM: intake: the PM reads the ticket and its hints, traces the code, records the diagnosis
-    PM->>tool: change classify GH-77
+    PM->>tool: contract classify GH-77
     Note right of tool: the proposal: flags, kind, shape, tripwire
-    PM->>tool: change classify GH-77 --remove contract --reason no service consumes stdout
-    PM->>tool: contract add GH-77 --section facts --id VFACT-1
-    PM->>tool: contract form GH-77
+    PM->>tool: contract classify GH-77 --remove contract --reason no service consumes stdout
+    PM->>tool: contract add GH-77 --section facts --id VFACT-01
+    PM->>tool: contract set GH-77
     PM->>tool: contract set GH-77 --from-file /tmp/contract-form.yaml
     Note right of tool: the card, chg-GH-77-contract.yaml: one commit with the tool trailer
     PM->>tool: lint change GH-77
     PM->>tool: preflight GH-77
     alt a cited path, version, command or gate does not check out
-        Note right of tool: exit 1, nothing written, mechanical findings RFIND-1 to RFIND-3
+        Note right of tool: exit 1, nothing written, mechanical findings RFIND-01 to RFIND-03
         PM->>tool: contract revise GH-77 --reason preflight --from-file /tmp/contract-form.yaml
         PM->>tool: preflight GH-77
     end
     PM->>tool: workflow next
-    Note right of PM: state delivery, phase PH-01, step PH-01_S01, agent coder
+    Note right of PM: state delivery, phase PH-01, step PH-01-S01, agent coder
     coder->>tool: context bundle --for coder --phase PH-01
     Note right of coder: the ticket and the card: the coder is the first reader
     coder->>tool: context get --section decisions
     Note right of coder: a section of the missing list, fetched on demand and recorded host-local
     alt the card does not cover the ticket
         coder->>tool: review finding add GH-77 --category contract --materiality material --round 1
-        Note right of coder: RFIND-4: the card returns to its author
-        PM->>tool: contract revise GH-77 --reason RFIND-4 --finding RFIND-4 --from-file /tmp/contract-form.yaml
+        Note right of coder: RFIND-04: the card returns to its author
+        PM->>tool: contract revise GH-77 --reason RFIND-04 --finding RFIND-04 --from-file /tmp/contract-form.yaml
         PM->>tool: lint change GH-77
         PM->>tool: preflight GH-77
         coder->>tool: context bundle --for coder --phase PH-01
     end
-    coder->>tool: step done GH-77 PH-01_S01
+    coder->>tool: step done GH-77 PH-01-S01
     Note right of coder: the verify command of the step runs and its result is a gate.run event
-    coder->>tool: step done GH-77 PH-01_S02
+    coder->>tool: step done GH-77 PH-01-S02
     doc-syncer->>tool: context bundle --for doc-syncer
     Note right of doc-syncer: reconciles each document in docs:, with no command in 04-cli.md for the edit
     reviewer->>tool: context bundle --for reviewer
     reviewer->>tool: obligation run GH-77 --leg candidate
-    reviewer->>tool: obligation mutate GH-77 --id PROOF-1
+    reviewer->>tool: obligation mutate GH-77 --id PROOF-01
     reviewer->>tool: review finding add GH-77 --category coverage --materiality material --round 1
     reviewer->>tool: review rounds allowed GH-77
     Note right of reviewer: allowed: true, the round was substantial
     reviewer->>tool: review verdict GH-77 --round 1 --verdict fail
-    PM->>tool: phase reopen GH-77 delivery --reason RFIND-5
-    coder->>tool: context bundle --for coder --findings RFIND-5
-    coder->>tool: review finding resolve GH-77 --id RFIND-5
+    PM->>tool: workflow reopen GH-77 delivery --reason RFIND-05
+    coder->>tool: context bundle --for coder --findings RFIND-05
+    coder->>tool: review finding resolve GH-77 --id RFIND-05
     reviewer->>tool: review verdict GH-77 --round 2 --verdict pass
     runner->>tool: context bundle --for runner
     runner->>tool: obligation run GH-77 --leg candidate
     Note right of runner: green on the merge candidate, and a failed gate returns to delivery
-    PM->>tool: pm brief
+    PM->>tool: brief change
     Note right of PM: state dod, obligation statuses on the candidate, the add-ons, the open findings, and the verdict is an event
     pr-manager->>tool: context bundle --for pr-manager
     Note over pr-manager: opens the pull request from the contract, with the goal, the criteria and the flags. No command in 04-cli.md
@@ -245,11 +245,11 @@ sequenceDiagram
     participant CEO
 
     Note over tracker,PM: intake: the PM reads the ticket, diagnoses, records the verified facts
-    PM->>tool: change classify GH-416
-    PM->>tool: change classify GH-416 --confirm data --remove security --reason no credential handling changes
-    PM->>tool: contract add GH-416 --section facts --id VFACT-1
+    PM->>tool: contract classify GH-416
+    PM->>tool: contract classify GH-416 --confirm data --remove security --reason no credential handling changes
+    PM->>tool: contract add GH-416 --section facts --id VFACT-01
     contract-author->>tool: context bundle --for contract-author
-    contract-author->>tool: contract form GH-416
+    contract-author->>tool: contract set GH-416
     contract-author->>tool: contract set GH-416 --from-file /tmp/contract-form.yaml
     PM->>tool: lint change GH-416
     PM->>tool: preflight GH-416
@@ -259,10 +259,10 @@ sequenceDiagram
     pre-code-reader->>tool: review rounds allowed GH-416
     Note right of pre-code-reader: allowed, round 1 was substantial, ceiling three for a large change
     opt a material finding stands past the ceiling
-        PM->>tool: review rounds allowed GH-416 --allow --reason DEC-4 changed
+        PM->>tool: review rounds allowed GH-416 --allow --reason DEC-04 changed
     end
-    contract-author->>tool: context bundle --for contract-author --findings RFIND-1,RFIND-2
-    contract-author->>tool: contract revise GH-416 --reason RFIND-1 --finding RFIND-1 --from-file /tmp/contract-form.yaml
+    contract-author->>tool: context bundle --for contract-author --findings RFIND-01,RFIND-02
+    contract-author->>tool: contract revise GH-416 --reason RFIND-01 --finding RFIND-01 --from-file /tmp/contract-form.yaml
     PM->>tool: preflight GH-416
     Note right of PM: lint change passes on the new revision first
     PM->>tool: workflow next
@@ -272,25 +272,25 @@ sequenceDiagram
     runner->>tool: obligation run GH-416 --leg base --scope acceptance
     Note right of tool: once per change, on the merge-base tree, and only a failed assertion is a red
     coder->>tool: context bundle --for coder --phase PH-01
-    coder->>tool: step done GH-416 PH-01_S01
-    coder->>tool: handover draft GH-416 --phase PH-01
+    coder->>tool: step done GH-416 PH-01-S01
+    coder->>tool: step handover GH-416 --phase PH-01
     Note right of coder: the coder keeps what PH-02 needs, in a scratch location
-    coder->>tool: step done GH-416 PH-01_S02 --handover /tmp/handover-PH-01.yaml
+    coder->>tool: step done GH-416 PH-01-S02 --handover /tmp/handover-PH-01.yaml
     coder->>tool: context bundle --for coder --phase PH-02
     Note right of coder: a fresh session, and the bundle carries the PH-01 handover
     Note over doc-syncer: reconciles each document in docs: inside delivery, after context bundle --for doc-syncer
     reviewer->>tool: context bundle --for reviewer
     reviewer->>tool: obligation run GH-416 --leg candidate
-    reviewer->>tool: obligation mutate GH-416 --id PROOF-1 --fault-set push-twice
+    reviewer->>tool: obligation mutate GH-416 --id PROOF-01 --fault-set push-twice
     reviewer->>tool: review finding add GH-416 --category coverage --materiality material --round 1
     reviewer->>tool: review rounds allowed GH-416
     reviewer->>tool: review verdict GH-416 --round 1 --verdict fail
-    PM->>tool: phase reopen GH-416 delivery --reason RFIND-3
-    coder->>tool: context bundle --for coder --findings RFIND-3
-    coder->>tool: review finding resolve GH-416 --id RFIND-3
+    PM->>tool: workflow reopen GH-416 delivery --reason RFIND-03
+    coder->>tool: context bundle --for coder --findings RFIND-03
+    coder->>tool: review finding resolve GH-416 --id RFIND-03
     reviewer->>tool: review verdict GH-416 --round 2 --verdict pass
     runner->>tool: obligation run GH-416 --leg candidate
-    PM->>tool: pm brief
+    PM->>tool: brief change
     Note right of PM: state dod, obligation statuses, the add-ons, the open findings, and the verdict is an event
     pr-manager->>tool: context bundle --for pr-manager
     Note over pr-manager: opens the pull request from the contract, with the goal, the criteria and the flags. No command in 04-cli.md
@@ -350,13 +350,13 @@ flowchart LR
 | State | Agent | Commands | Artifacts written | Gate to pass | Where it loops on failure |
 |---|---|---|---|---|---|
 | `intake` | PM | `change classify`, with `--confirm` or `--remove --reason`; `contract add --section facts`; `blockers publish` for a scope question | Sections 3 and 7 of the contract | The diagnosis is recorded and the flags are confirmed | A question parks the lane until `blockers answer`; there is no earlier state |
-| `contract` | PM for a card, else the contract author | `context bundle --for contract-author`; `contract form`, `contract set`, `contract add`, `contract revise` | The contract | `lint change` passes | Stays in the state: the lint names the field and the author corrects it |
+| `contract` | PM for a card, else the contract author | `context bundle --for contract-author`; `contract set`, `contract add`, `contract revise` | The contract | `lint change` passes | Stays in the state: the lint names the field and the author corrects it |
 | `preflight` | The tool; any role runs it | `preflight <ref>` | A `gate.run` event; mechanical `review.finding` events | Every cited path, version, command and gate checks out; every criterion, and every check of the ticket's typed block, has an obligation | Back to `contract`: `contract revise --reason preflight`, then `lint change` and `preflight` again |
-| `pre_code_read` (flagged, phased) | Pre-code reader | `context bundle --for pre-code-reader`; `review finding add`; `review rounds allowed` | `review.finding` and `round.decision` events | No material finding stands, or the PM or the CEO decides past the ceiling | Back to `contract`: `contract revise --finding RFIND-<n>`, then `lint change` and `preflight`; one more round after a substantial one, inside the ceiling; past it, `review rounds allowed --allow` or a decision |
+| `pre_code_read` (flagged, phased) | Pre-code reader | `context bundle --for pre-code-reader`; `review finding add`; `review rounds allowed` | `review.finding` and `round.decision` events | No material finding stands, or the PM or the CEO decides past the ceiling | Back to `contract`: `contract revise --finding RFIND-<nn>`, then `lint change` and `preflight`; one more round after a substantial one, inside the ceiling; past it, `review rounds allowed --allow` or a decision |
 | `delivery` | Coder (the first reader in the light shape); the acceptance author first with `security` or `data`; the doc-syncer for `docs:` | `context bundle --for coder --phase <PH->`; `step done`; `step reopen`; `handover draft`; `context bundle --for acceptance-author`; `context bundle --for doc-syncer`; `obligation run --leg base --scope acceptance`; `review finding add` and `review finding resolve` (the coder); `commit` for code | Code and tests; `step.done` events; the handovers | Every step of every phase is done, each handover is confirmed, `docs:` is reconciled | A material finding of the coder as first reader returns the card to `contract`; a fix that fails twice goes to the PM; a branch behind its base fails the first write (`change.branch.behind`) |
-| `review` | Reviewer; a second seat where a flag names a competence, in round 1 | `context bundle --for reviewer`; `obligation run --leg candidate`; `obligation mutate`; `review finding add`, `resolve`, `withdraw`; `review rounds allowed`; `review verdict` | `review.finding`, `gate.run`, `round.decision` events | No material finding stands and `review rounds allowed` refuses another round | A material finding: `phase reopen <ref> delivery --reason RFIND-<n>`; a finding that changes the contract: back to `contract`; a disputed finding: `blockers publish` |
-| `gates` | Runner | `context bundle --for runner`; `obligation run --leg candidate`; the verify commands | `gate.run` events; evidence bodies in the evidence store | Green on the merge candidate | `phase reopen <ref> delivery --reason ...`: the coder fixes |
-| `dod` | PM | `pm brief` | The verdict, as an event (`04-cli.md` names no command for it) | Every criterion has a recorded proof and `docs:` is reconciled | `phase reopen <ref> <state> --reason ...` to the state that owns the gap: `delivery`, `gates`, `review` or `contract` |
+| `review` | Reviewer; a second seat where a flag names a competence, in round 1 | `context bundle --for reviewer`; `obligation run --leg candidate`; `obligation mutate`; `review finding add`, `resolve`, `withdraw`; `review rounds allowed`; `review verdict` | `review.finding`, `gate.run`, `round.decision` events | No material finding stands and `review rounds allowed` refuses another round | A material finding: `workflow reopen <ref> delivery --reason RFIND-<nn>`; a finding that changes the contract: back to `contract`; a disputed finding: `blockers publish` |
+| `gates` | Runner | `context bundle --for runner`; `obligation run --leg candidate`; the verify commands | `gate.run` events; evidence bodies in the evidence store | Green on the merge candidate | `workflow reopen <ref> delivery --reason ...`: the coder fixes |
+| `dod` | PM | `pm brief` | The verdict, as an event (`04-cli.md` names no command for it) | Every criterion has a recorded proof and `docs:` is reconciled | `workflow reopen <ref> <state> --reason ...` to the state that owns the gap: `delivery`, `gates`, `review` or `contract` |
 | `pr` | pr-manager | `context bundle --for pr-manager` | The pull request (`04-cli.md` names no command for it) | Opened, with the goal, the criteria and the flags | Nothing in the pack |
 | after `pr` | CEO, then the tool | None in `04-cli.md`; `closeout` in `12-deterministic-core.md` | One cost record in the measurement log | The merge, one squash commit | Nothing in the pack |
 
@@ -414,4 +414,3 @@ flowchart LR
 | `12-deterministic-core.md` names two returns only | The guard of `gates` is that the review verdict stands on the candidate; the PM brief at `dod` shows the open findings | Q50 in `09-open-points.md`, default A: through `review` on the delta, and `dod` reopens the state that owns the gap |
 | The event kinds of the worked examples (`change.classified`, `contract.written`, `commit.landed`, `review.verdict`, `phase.transition`) | `03-schemas.md` lists five kinds and none of these; the two examples name a contract write by two different kinds | Q51 in `09-open-points.md`, default A; no kind is drawn here |
 | `15-classification-and-rounds.md` s. 5 and `08-migration.md`: until T4 lands, the readiness gate keeps running on every shape | The state tables describe the design after T4 | The design after T4; the interim gate is not drawn |
-| `03-schemas.md` admits `TC-<FEATURE>-<nnn>`, one word | The small worked example notes that the repository's cases carry two | Neither: the example mints a one-word identifier and the point stays open |

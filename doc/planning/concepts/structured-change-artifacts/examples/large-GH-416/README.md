@@ -22,14 +22,14 @@ artifacts and its six review records.
 | Fact | Decision | Why |
 |---|---|---|
 | Surface | The tool's own delivery: a remote write from the lane session, a record kind in the state store, a command and an instruction every lane runs | Wrong, it pushes a wrong head, writes a false evidence fact, or sends every lane down a wrong tail. |
-| Decisions | Seven, taken before any code; one needs a record (DEC-7), and the pre-code reader ruled twice on one (DEC-4) | The contract grows with them: one line of choice, one of purpose, the consequences. |
+| Decisions | Seven, taken before any code; one needs a record (DEC-07), and the pre-code reader ruled twice on one (DEC-04) | The contract grows with them: one line of choice, one of purpose, the consequences. |
 | Oracle | Bun suites under `tests/` and the invariant scripts behind `pnpm check`; a local bare git remote for the one act that spawns git | Proof is a native test or a command with an expected exit. No live run exists. |
 | Kind | `feature` | The command, the record and the fact are new behavior. |
 | Proposed by the tool | `data`, `contract`, `first-of-a-kind`, `protected-path`, `security` | By path: the state store and the record ledger, the CLI commands, the contracts modules and the agent definitions, the protected list (the agent definitions), the seam that runs under the checkout's credentials. By history: the first session-side remote write, and the first record a session appends. |
 | Confirmed | `data`, `contract`, `first-of-a-kind`, `protected-path` | Each names a surface the diff touches, and none rests on wording. |
 | Removed | `security` | No authentication, authorization or secret handling is altered: the act reuses the ambient credential chain, and the leak check on git's failure text is an obligation (TC-LCAUSE-002). |
-| Added at review round 1 | `thin-coverage` | A coverage run counts lines, and the seam's lines run under injected runners, so intake does not propose it. The reviewer's mutation shows the tests cannot catch a regression in the argv (RFIND-31); the finding adds the flag and its add-on, a characterization test (PROOF-9). |
-| Shape | Phased | Three phases, four steps, seven decisions. The slot `phase-map` of the contract says which of the real nine phases each one merges, and why. |
+| Added at review round 1 | `thin-coverage` | A coverage run counts lines, and the seam's lines run under injected runners, so intake does not propose it. The reviewer's mutation shows the tests cannot catch a regression in the argv (RFIND-31); the finding adds the flag and its add-on, a characterization test (PROOF-09). |
+| Shape | Phased | Three phases, four steps, seven decisions. The note `phase-map` of the contract says which of the real nine phases each one merges, and why. |
 
 The surface map and the protected list are proposals for this repository (T4 in `17-roadmap.md`). The
 example assumes the entries the table names.
@@ -56,7 +56,7 @@ writes cannot be malformed. A diff checked against declared paths cannot carry e
 It bounds the rounds, and it keeps the judgment. The three pre-code rounds map onto the three readiness
 rounds, each earned by a material finding in the one before; the third was allowed because a decision had
 changed. Where the safe-ref predicate may live under the repository's pins is repository knowledge, and it
-would cost one failed placement: the design keeps that failure the same finding (RFIND-4) and gives the
+would cost one failed placement: the design keeps that failure the same finding (RFIND-04) and gives the
 author one more fix before the PM steps in.
 
 It would not have caught the invalid argv before review. No flag proposed at intake reaches it, because the
@@ -66,7 +66,7 @@ that the catch earns a flag, an obligation and a recorded red on the merge base.
 It does not shrink the decisions. Seven decisions, eleven non-goals and seven criteria are carried whole.
 The contract is a fraction of the four files because nothing is restated, not because something is left
 out. Its path lists and the steps are shortened, and its identifiers are the contract's: the criteria are
-AC-1 to AC-7 in the order of the real table, and the decision record is named in words.
+AC-01 to AC-07 in the order of the real table, and the decision record is named in words.
 
 It does not prove a token saving. The real totals are in `cost.md`; the figures per phase were never
 recorded.
@@ -75,7 +75,7 @@ recorded.
 
 | File | Shows |
 |---|---|
-| `chg-GH-416-contract.yaml` | The contract at revision 7: 7 criteria, 4 verified facts, 7 decisions, 2 open questions, 9 obligations over 8 test cases, 3 phases, 5 flags, 1 slot. It validates against `schemas/contract.schema.json`. |
+| `chg-GH-416-contract.yaml` | The contract at revision 7: 7 criteria, 4 verified facts, 7 decisions, 2 open questions, 9 obligations over 8 test cases, 3 phases, 5 flags, 1 note. It validates against `schemas/contract.schema.json`. |
 | `chg-GH-416-open-items.yaml` | The PM's open items after the second pre-code round: two owner questions with defaults, one decision to rule, two next actions. |
 | `brief/` | The PM brief after the intake, mid-delivery and before the definition of done. |
 | `bundles/` | The coder's bundle for PH-02, the pre-code reader's for round 1, the reviewer's for round 1. |

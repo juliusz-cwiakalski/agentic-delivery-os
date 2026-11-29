@@ -68,7 +68,7 @@ specification is its **contract**: acceptance criteria, decisions, interfaces, a
 paths, risks, open questions, non-goals. The rest is bounded prose.
 
 **Mitigation:** a hybrid specification. The contract is typed and validated; the prose sits
-in at most three declared slots and is never used for control flow. A light change keeps a
+in at most three declared notes and is never used for control flow. A light change keeps a
 short context and rationale; a phased change that needs a longer rationale puts it in a
 decision record.
 
@@ -182,8 +182,8 @@ and a readiness review that reads 6MB. The lifecycle was designed for a human-su
 single-change flow; unattended dozens-of-tickets delivery needs proportionality.
 
 **Mitigation:** shapes. A light change: a card and a checklist, with clarify and
-specification collapsed, the oracle as a short list, and the work as a file list. A flagged
-change: a structured contract, with the oracle as a table of obligations. A phased change:
+specification collapsed, the proofs as a short list, and the work as a file list. A flagged
+change: a structured contract, with the proofs section as a table of obligations. A phased change:
 the full contract, with a decision log and phases. The shape follows the surface, the
 decisions and the oracle (section 15).
 

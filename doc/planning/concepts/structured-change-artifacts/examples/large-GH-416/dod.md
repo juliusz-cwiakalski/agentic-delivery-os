@@ -11,17 +11,17 @@ The view `jaiship pm brief` serves at the state `dod`. The statuses are illustra
 
 | AC | PROOF | Method | Base leg | Candidate leg |
 |---|---|---|---|---|
-| AC-1 | PROOF-1 | test, TC-LPUSH-001 | attempted: ERROR, unresolved import, not a red | PASS, 2 cases |
-| AC-2 | PROOF-2 | test, TC-LRES-001 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-3 | PROOF-3 | test, TC-LPUSH-003 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-4 | PROOF-4 | test, TC-LFOLD-001 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-5 | PROOF-5 | test, TC-LCAUSE-001 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-5 | PROOF-6 | test, TC-LMSG-001 | attempted: FAIL, red, failed assertion | PASS |
-| AC-6 | PROOF-7 | test, TC-LSTATUS-002 | attempted: FAIL, red, failed assertion | PASS |
-| AC-7 | PROOF-8 | command | attempted: PASS, a guard; the added case is the `push` page and its rows | PASS |
-| AC-1 | PROOF-9 | test, TC-LGIT-001 | attempted at revision 6: FAIL, red, failed assertion, 9 of 14 cases | PASS, 14 cases |
+| AC-01 | PROOF-01 | test, TC-LPUSH-001 | attempted: ERROR, unresolved import, not a red | PASS, 2 cases |
+| AC-02 | PROOF-02 | test, TC-LRES-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-03 | PROOF-03 | test, TC-LPUSH-003 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-04 | PROOF-04 | test, TC-LFOLD-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-05 | PROOF-05 | test, TC-LCAUSE-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-05 | PROOF-06 | test, TC-LMSG-001 | attempted: FAIL, red, failed assertion | PASS |
+| AC-06 | PROOF-07 | test, TC-LSTATUS-002 | attempted: FAIL, red, failed assertion | PASS |
+| AC-07 | PROOF-08 | command | attempted: PASS, a guard; the added case is the `push` page and its rows | PASS |
+| AC-01 | PROOF-09 | test, TC-LGIT-001 | attempted at revision 6: FAIL, red, failed assertion, 9 of 14 cases | PASS, 14 cases |
 
-- Base leg: attempted for all nine obligations; none was unattemptable. Reds: three (PROOF-9 from revision 6, PROOF-6, PROOF-7). Guards: one. Not a red: five, because the module the test imports does not exist on the merge base.
+- Base leg: attempted for all nine obligations; none was unattemptable. Reds: three (PROOF-09 from revision 6, PROOF-06, PROOF-07). Guards: one. Not a red: five, because the module the test imports does not exist on the merge base.
 - Candidate leg: nine of nine PASS, none skipped, none stale: the run followed the last edit. The aggregate gate reports four skipped cases; whether they fall on the watchlist of an obligation is not recorded.
 - No waiver stands.
 
@@ -29,11 +29,11 @@ The view `jaiship pm brief` serves at the state `dod`. The statuses are illustra
 
 | Flag | Add-ons | Met |
 |---|---|---|
-| data | the pre-code reader; a concurrency rehearsal (PROOF-3); acceptance tests written first | yes; yes; yes (PROOF-6 and PROOF-7, base leg recorded) |
-| contract | the pre-code reader; a consumer check (PROOF-7) | yes; yes |
+| data | the pre-code reader; a concurrency rehearsal (PROOF-03); acceptance tests written first | yes; yes; yes (PROOF-06 and PROOF-07, base leg recorded) |
+| contract | the pre-code reader; a consumer check (PROOF-07) | yes; yes |
 | first-of-a-kind | the pre-code reader | yes |
 | protected-path | a deep review; the owner's sign-off only if the diff touches the map | yes; not required |
-| thin-coverage | characterization tests first (PROOF-9) | yes, from revision 6 |
+| thin-coverage | characterization tests first (PROOF-09) | yes, from revision 6 |
 
 ## Documents, open findings, verdict
 

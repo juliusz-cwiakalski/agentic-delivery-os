@@ -13,7 +13,7 @@ to 42) and by sections 15 to 18; where this file and they disagree, they win.
 - The header is `schemaVersion`, `changeRef`, `revision` and `generatedBy`, with the versions
   `change.contract.v1`, `change.open-items.v1` and `change.handover.v1`. The tool writes the
   last two fields. No file has a status field: a write that succeeds is committed.
-- A typed field holds one statement on one line. Prose lives only in a declared slot.
+- A typed field holds one statement on one line. Prose lives only in a declared note.
 - Identifiers come from the register in `02-artifact-model.md`; a reference that resolves to
   nothing fails the lint. Coverage, state, the add-ons of a flag and the proposed flags are
   derived and stored nowhere.
@@ -24,7 +24,7 @@ to 42) and by sections 15 to 18; where this file and they disagree, they win.
 ## The contract (`change.contract.v1`)
 
 The header holds `title`; `kind` (`fix`, `feature`, `refactor`, `behavior-change`, `docs`,
-`infra`), which the tool proposes from the paths and which selects the expected baseline
+`infra`), which the tool proposes from the paths and which selects what is expected on the base
 (`16-testing-in-a-change.md`, section 4); and an optional `milestone` label, never a link to a
 goal graph.
 
@@ -35,16 +35,16 @@ goal graph.
 | `goal.statement` | one line | what is true after the change and was not before it |
 | `goal.docs` | `none`, or a list of paths | the current-truth documents the change reconciles |
 | `goal.scope.in` | list | what the change includes |
-| `goal.scope.interfaces` | `id` (`API-`, `EVT-`, `DM-`), `surface`, `change` (`added`, `modified`, `removed`), `contract` | |
+| `goal.scope.interfaces` | `id` (`API-`, `EVT-`, `DM-`), `surface`, `impact` (`added`, `modified`, `removed`), `contract` | |
 | `goal.nonGoals` | `id` (`NG-`), `statement` | binds like the scope |
 
 ### Section 2: `criteria`
 
 | Field | Kind | Rules |
 |---|---|---|
-| `id`, `form` | `AC-<n>`; `example`, `property`, `table` | |
+| `id`, `type` | `AC-<nn>`; `example`, `property`, `table` | |
 | `statement` | one line | an example states its given, when and then, and the expected outcome |
-| `vectors` | list of `input`, `expected` | when `form` is `table`, and only then |
+| `vectors` | list of `input`, `expected` | when `type` is `table`, and only then |
 | `asserts` | list of `INVAR-` refs | optional |
 | `supersededBy` | an `AC-` ref | written by a revision |
 
@@ -52,7 +52,7 @@ goal graph.
 
 | Field | Kind | Rules |
 |---|---|---|
-| `id`, `statement` | `VFACT-<n>`; one line | a fact of the diagnosis |
+| `id`, `statement` | `VFACT-<nn>`; one line | a fact of the diagnosis |
 | `check.kind` | `read`, `command`, `version` | how it was checked |
 | `check.target` | a path with an anchor (`path#symbol`), an argument vector, or a version | the preflight confirms that it exists or runs |
 | `check.observed` | one line | what was seen |
@@ -61,30 +61,30 @@ goal graph.
 
 | Field | Kind | Rules |
 |---|---|---|
-| `taken[].id`, `.question`, `.choice` | `DEC-<n>`; one line each | |
+| `taken[].id`, `.question`, `.choice` | `DEC-<nn>`; one line each | |
 | `taken[].why` | one line | the purpose; served to the PM |
 | `taken[].consequences` | list, at least one | |
-| `taken[].alternatives` | list of `id` (`ALT-<n>`), `option`, `whyNot` | optional; only a rejected alternative that changes how the change is delivered |
+| `taken[].alternatives` | list of `id` (`ALT-<nn>`), `option`, `whyNot` | optional; only a rejected alternative that changes how the change is delivered |
 | `taken[].record`, `.status` | a decision record identifier, optional; `accepted` or `superseded` | a decision that outlives the change links its record |
-| `openQuestions[].id`, `.question`, `.default`, `.answer` | `OQ-<n>`; one line each | the default applies when nobody answers; `answer` is optional |
+| `openQuestions[].id`, `.question`, `.default`, `.answer` | `OQ-<nn>`; one line each | the default applies when nobody answers; `answer` is optional |
 
-### Section 5: `oracle`
+### Section 5: `proofs`
 
 An obligation links a criterion to its proof. A test reference alone is not a proof.
 
 | Field | Kind | Rules |
 |---|---|---|
-| `obligations[].id`, `.criterion` | `PROOF-<n>`; an `AC-` ref | the criterion proved |
-| `.claim` | one line | what this proof establishes for the criterion |
+| `obligations[].id`, `.criterion` | `PROOF-<nn>`; an `AC-` ref | the criterion proved |
+| `.establishes` | one line | what this proof establishes for the criterion |
 | `.observable` | one line | what is watched: a return value, a file, an exit code, an output stream, a rendered page |
 | `.predicate` | one line | the condition on the observable that must hold |
 | `.method` | `test`, `command`, `battery`, `rehearsal`, `rendered` | a native test by its `TC-` reference; a command with its expected output; a listed set of inputs or faults with one recorded result per item (the CI job battery, a mutation battery); a scripted scenario run to a command (a hostile run, a concurrency rehearsal, a consumer check, a check of the integration branch); a rendered artifact compared with an expected form |
-| `.boundary` | one line | what the proof leaves out |
+| `.notProven` | one line | what the proof leaves out |
 | `.test` | a `TC-` ref | with `method: test` |
 | `.command` | `argv`, `cwd`, `expect` (`exit`, optional `output`), `origin` (`tracker`, `author`, `tool`) | with every other method; run under the command policy (`04-cli.md`) |
-| `.baseline`, `.requiredForMerge` | `red`, `green`; boolean | what is expected on the base: `green` marks a guard, which needs an added case |
-| `.addOnOf` | a flag | optional; set when the obligation is the add-on of a flag |
-| `tests[].id`, `.path`, `.case` | `TC-<FEATURE>-<nnn>`; a test file; one line | the file is existing or planned; `case` is the name or the selector of the case |
+| `.expectedOnBase`, `.requiredForMerge` | `red`, `green`; boolean | what is expected on the base: `green` marks a guard, which needs an added case |
+| `.addedBy` | a flag | optional; set when the obligation is the add-on of a flag |
+| `tests[].id`, `.path`, `.case` | the identifier of the test in its suite, cited verbatim (`TC-<FEATURE>-<nnn>`), or else a change-local `TC-<nn>` the tool allocates; a test file; one line | the file is existing or planned; `case` is the name or the selector of the case |
 
 ### Section 6: `work`
 
@@ -92,21 +92,22 @@ An obligation links a criterion to its proof. A test reference alone is not a pr
 |---|---|---|
 | `phases[].id`, `.title` | `PH-<nn>`; a verb phrase with an object | the title is also the commit subject; a noun phrase fails the lint |
 | `.goal`, `.criteria` | one line; `AC-` refs, at least one | what the phase is for, and what it makes true |
-| `.paths` | `path`, `access` (`read`, `write`), and for a write `kind` (`add`, `modify`, `delete`) | a file, a folder or a glob; at least one write |
-| `.steps` | `id` (`PH-<nn>_S<nn>`), `action` (imperative, one line), `paths`, `verify` | each step has its paths and its verify command |
+| `.paths` | `path`, `access` (`read`, `write`), and for a write `edit` (`add`, `modify`, `delete`) | a file, a folder or a glob; at least one write |
+| `.steps` | `id` (`PH-<nn>-S<nn>`), `action` (imperative, one line), `paths`, `verify` | each step has its paths and its verify command |
 | `.verify` | commands, at least one | |
 | `.dependsOn` | `PH-` refs | the graph is acyclic |
 | `.handover.required`, `.handover.nextInputs` | boolean; a list | required when the next phase runs in a fresh session |
 | `.contextFor` | by role: `include`, `exclude` | optional; the tool's mandatory set for a role cannot be excluded (`05-context-bundles.md`) |
+| `.executor` | `coder`, `doc-syncer`, `acceptance-author` | optional; `coder` when absent, the default. Only a role with a bundle contract (`05-context-bundles.md`) |
 
-### Section 7: `flags`, and the slots
+### Section 7: `flags`, and the notes
 
 | Field | Kind | Rules |
 |---|---|---|
 | `flags.active` | the eight flags (`15-classification-and-rounds.md`, part 2) | proposed by the tool, confirmed by the PM |
 | `flags.removed` | `flag`, `reason` | a proposal the PM removed |
-| `flags.risks` | `id` (`RSK-<n>`), `statement`, `mitigation` | |
-| `slots` | `name`, `useIn` (roles) or `archive: true`, `text` | at most three; one of `useIn` and `archive`; about 120 words is a guide that warns |
+| `flags.risks` | `id` (`RSK-<nn>`), `statement`, `mitigation` | |
+| `notes` | `name`, `readBy` (roles) or `archived: true`, `text` | at most three; one of `readBy` and `archived`; about 120 words is a guide that warns |
 
 Invariants, which the lint enforces:
 
@@ -116,7 +117,7 @@ Invariants, which the lint enforces:
 - Every phase has a criterion, a write path and a verify command. Every step has paths and a
   verify command. A flag is active or removed, never both. Every reference resolves.
 - The watchlist of an obligation is computed by the tool (`16-testing-in-a-change.md`, section 6).
-- A write to `oracle` is accepted only from the author (`04-cli.md`).
+- A write to `proofs` is accepted only from the author (`04-cli.md`).
 
 ## Typed open items (`change.open-items.v1`)
 
@@ -178,16 +179,19 @@ The finding record:
 
 | Field | Kind | Rules |
 |---|---|---|
-| `id` | `RFIND-<n>` | the tool allocates it in the event log; a reader never does |
+| `id` | `RFIND-<nn>` | the tool allocates it in the event log; a reader never does |
 | `category` | `design`, `contract`, `security`, `data`, `code`, `coverage`, `fact`, `environment`, `format`, `process` | |
-| `materiality` | `material`, `useful`, `cosmetic` | the reader's judgment; a material finding earns a round and a finding without a materiality never does |
+| `materiality` | `material`, `useful`, `cosmetic` | the judgment of the role that raised it; a material finding earns a round and a finding without a materiality never does |
 | `nonMaterialReason` | one line | required when the category is `design`, `contract`, `security` or `data` and the materiality is not `material`: what would have to be true for it to be material |
 | `path`, `line` | a repository path; a line, optional | |
-| `round` | integer from 1 | the reader's round |
-| `reader` | `pre-code-reader`, `reviewer`, `coder`, `lint`, `preflight` | the coder reads first in the light shape |
+| `round` | integer from 1 | the round of the role that raised it |
+| `raisedBy` | `pre-code-reader`, `reviewer`, `coder`, `lint`, `preflight` | the coder reads first in the light shape |
 | `summary` | one line | |
 | `cites`, `ticket` | contract identifiers; a locator in the ticket | optional |
-| `resolution` | `raised`, `resolved`, `withdrawn` | a later event with the same `id`; `verifiedBy` (`lint`, `reader`) goes with `resolved` |
+| `status` | `raised`, `resolved`, `closed`, `withdrawn`, `accepted` | a later event with the same `id` |
+| `addressed` | `by` (a role, required), `step` (a step identifier), `note` (one line) | present when the status is `resolved` or `closed`: the fixer's claim of what addresses the finding |
+| `acceptance` | `by` (`pm` or `ceo`, required), `reason` (one line, required), `expires` (a date) | present when the status is `accepted` |
+| `checkableBy` | `lint`, `reader` | who can confirm the fix: the lint for a mechanical finding, a reader for any other |
 
 A finding the lint or the preflight mints is mechanical: it has no materiality and no round, so
 it never earns one, and the tool resolves it after the fix.
@@ -201,7 +205,7 @@ it never earns one, and the tool resolves it after the fix.
 | Byte cap | The contract 256 KiB, the open items 32 KiB, the handovers 64 KiB (numbers are a proposal). A file over its cap is refused, never truncated |
 | One serialization | The canonical emission below |
 | One parser | One pinned parser version reads every stored file, in the CLI and in CI; CI refuses another |
-| Secret scan | Every persisted string, keys and values, slot prose and summaries included. A hit refuses the write with `change.secret.detected` and names the field; the value is never echoed |
+| Secret scan | Every persisted string, keys and values, note prose and summaries included. A hit refuses the write with `change.secret.detected` and names the field; the value is never echoed |
 
 ## Canonical emission
 
@@ -225,7 +229,7 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repa
 2. Identifiers: registered prefixes, each minted once, every reference resolved.
 3. The proof join: every criterion has an obligation; every obligation names its observable and
    its predicate and resolves to a test or an allowed command; every phase title is a verb
-   phrase with an object; at most three slots, each with a reader or archived.
+   phrase with an object; at most three notes, each with a reader or archived.
 4. Paths: every declared path exists or is declared `add`; none is outside the scope or
    protected. The map and the protected list are read from the merge base.
 5. Commands: every cited command is on the allowlist, has a working directory inside the
@@ -236,7 +240,7 @@ it. Different bytes: a hand edit (`change.canonical.diverges`), for `change repa
    crossed tripwire is an escalation the tool records and the PM confirms. It is not an error.
 8. Provenance: the file re-emits byte for byte, and the commit that wrote it carries the trailer.
 9. Measures, as warnings that never fail: duplicate line share, free-text words per criterion,
-   the warning line of the shape, a slot over its guide.
+   the warning line of the shape, a note over its guide.
 
 | Code | Meaning |
 |---|---|

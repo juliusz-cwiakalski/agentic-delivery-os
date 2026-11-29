@@ -44,10 +44,10 @@ reader.
 |---|---|---|---|---|
 | `pm` | intake, every state boundary, resume | state and typed open items | the ticket; the state (the current state, the phase, the step and the next); open blockers, open questions with defaults, pending decisions; active flags with unmet add-ons; one line per accepted decision with its purpose; the summary of the last handover | timestamps, durations, tokens, evidence bodies |
 | `contract-author` | the `contract` state, a contract revision | the ticket | the ticket with its typed block; the verified facts of the diagnosis; the decisions and invariants the ticket touches; the paths the ticket names, with the flags the tool proposes for them | the events; other changes |
-| `acceptance-author` | the `delivery` state, before the coder starts (`security`, `data`) | the criteria and the oracle | the ticket; the non-goals; each criterion with its obligations (claim, observable, predicate, baseline); the repository's test conventions | the Work steps; the events |
+| `acceptance-author` | the `delivery` state, before the coder starts (`security`, `data`) | the criteria and the proofs | the ticket; the non-goals; each criterion with its obligations (establishes, observable, predicate, expectedOnBase); the repository's test conventions | the Work steps; the events |
 | `coder` | each phase, a fix, resume | the Work phase | light: the ticket and the card. Flagged and phased: the ticket, the goal, the non-goals, the phase with its steps, paths, criteria and obligations, the previous handover, what the next phase expects, the flags that touch the phase | the steps of other phases; closed findings; the events |
 | `pre-code-reader` | the `pre_code_read` state (flagged, phased) | the contract | the ticket; the non-goals; the seven sections; the lint and preflight results; the flags and their add-ons; the round and its ceiling | the events |
-| `reviewer` | the `review` state | the diff | the ticket; the non-goals; the goal; the criteria with the oracle (commands and expected outputs); the decisions; the flags; the deviations of each handover; every command the tool ran, with its origin; the obligations whose watchlist the diff touches; the findings of earlier rounds | the Work steps (the diff is the truth); the events |
+| `reviewer` | the `review` state | the diff | the ticket; the non-goals; the goal; the criteria with the proofs (commands and expected outputs); the decisions; the flags; the deviations of each handover; every command the tool ran, with its origin; the obligations whose watchlist the diff touches; the findings of earlier rounds | the Work steps (the diff is the truth); the events |
 | `doc-syncer` | the `delivery` state, for each document in `docs:` | the documented behaviour that changed | the ticket; the goal; the interfaces and criteria the diff changes; the current-truth pages to reconcile | the Work steps; the events |
 | `runner` | the `gates` state | the obligations and the verify commands | each command with its working directory, expected exit, environment and origin | everything else |
 | `pr-manager` | the `pr` state | the contract and the review | the title; the goal; the criteria with the status of their obligations; the flags; the review verdict; the changeset | the Work steps; the events |
@@ -77,15 +77,15 @@ section name is also the identifier of an on-demand fetch. Every fact carries it
 | `facts` | the `VFACT-` items of the diagnosis, each with how it was checked | author |
 | `criteria` | the `AC-` items | author |
 | `decisions` | the `DEC-` items, and the open questions (`OQ-`) with their defaults | author |
-| `oracle` | the `PROOF-` obligations (claim, observable, predicate, method, boundary, test or command, baseline) and the `TC-` tests | author; the runs are the tool's |
-| `work` | the `PH-` phases and their `PH-nn_Snn` steps, with paths and verify commands | author |
+| `proofs` | the `PROOF-` obligations (establishes, observable, predicate, method, notProven, test or command, expectedOnBase) and the `TC-` tests | author; the runs are the tool's |
+| `work` | the `PH-` phases and their `PH-nn-Snn` steps, with paths and verify commands | author |
 | `flags` | the active flags and their add-ons; the flags removed at intake, with the reason; the risks (`RSK-`) | tool proposes; the PM confirms or removes |
-| `slots` | at most three free-text slots, each naming its reader | author |
+| `notes` | at most three free-text notes, each naming its reader | author |
 | `handover.PH-nn` | one handover | tool drafts, the coder confirms |
 | `state` | the state, phase, step and next, with the typed open items | tool; the PM for the open items |
 
-One item is fetched by its identifier: `oracle.PROOF-2`, `criteria.AC-2`, `work.PH-03`,
-`decisions.DEC-1`, `handover.PH-02`.
+One item is fetched by its identifier: `proofs.PROOF-02`, `criteria.AC-02`, `work.PH-03`,
+`decisions.DEC-01`, `handover.PH-02`.
 
 ## The filtering algorithm
 
@@ -124,7 +124,7 @@ same three for the contract itself.
 | Measure | What it is | What a warning means |
 |---|---|---|
 | Duplicate line share | the share of the bundle's lines that occur in more than one section | the contract states one fact twice; the author keeps one home |
-| Free-text words per criterion | the words of free text carried by one `AC-` item | the criterion carries a rationale that belongs in a decision or in a slot |
+| Free-text words per criterion | the words of free text carried by one `AC-` item | the criterion carries a rationale that belongs in a decision or in a note |
 | The warning line of the shape | the size of the bundle against a line set per shape | the bundle is larger than the changes of its shape; the author applies the removal test |
 
 A warning never drops a section and never refuses a bundle. The line per shape starts from
@@ -135,7 +135,7 @@ retrospective, not a gate.
 
 ```markdown
 # Bundle: coder / GH-77 / PH-01
-shape=light flags=none role=coder phase=PH-01 step=PH-01_S01
+shape=light flags=none role=coder phase=PH-01 step=PH-01-S01
 revision=contract:3 bundle=sha256:7f3a...
 size=3.4KB line=6KB duplicate_lines=1% words_per_criterion=0
 
@@ -150,34 +150,34 @@ The import command has the same problem and should get the same flag.
 Goal: the export command prints one JSON document when `--json` is passed, so a script can
 use a finished export without parsing progress lines.
 Scope in: a `--json` flag on the export command; a JSON renderer for the export summary.
-API-1 (`export --json`, added): stdout carries one JSON document with a jobs array; the
+API-01 (`export --json`, added): stdout carries one JSON document with a jobs array; the
 exit codes are unchanged.
-NG-1: this change does not alter the text output or any exit code.
+NG-01: this change does not alter the text output or any exit code.
 Docs to reconcile: doc/guides/export.md.
-DEC-1: stdout, with every progress line moved to stderr while `--json` is passed; a script
+DEC-01: stdout, with every progress line moved to stderr while `--json` is passed; a script
 reads stdout and nothing else.
-OQ-1: does the JSON document carry a version field? Default: no.
-RSK-1: a script that parses the text output breaks when progress lines change stream. The
+OQ-01: does the JSON document carry a version field? Default: no.
+RSK-01: a script that parses the text output breaks when progress lines change stream. The
 stream changes only while `--json` is passed.
 
 ## Verified facts (author)
 | ID | Fact | How checked |
 |---|---|---|
-| VFACT-1 | The export command prints its progress through the shared logger, which writes to stdout. | read `src/cli/export.ts#run`: three `log.progress` calls; `log` writes to `process.stdout` |
-| VFACT-2 | No JSON renderer for the export summary exists in `src/cli`. | `git grep -n render-json src/cli`: no match |
+| VFACT-01 | The export command prints its progress through the shared logger, which writes to stdout. | read `src/cli/export.ts#run`: three `log.progress` calls; `log` writes to `process.stdout` |
+| VFACT-02 | No JSON renderer for the export summary exists in `src/cli`. | `git grep -n render-json src/cli`: no match |
 
-## Criteria and oracle (author; the runs are the tool's)
-| ID | Statement | Proof: observable, predicate | Baseline |
+## Criteria and proofs (author; the runs are the tool's)
+| ID | Statement | Proof: observable, predicate | Expected on base |
 |---|---|---|---|
-| AC-1 | Given a finished export, when `--json` is passed, then stdout is one JSON document that parses. | PROOF-1 (test TC-EXPORT-001): one JSON object whose jobs array is not empty | red |
-| AC-2 | With `--json`, no progress line reaches stdout, whatever the export writes to the terminal. | PROOF-2 (test TC-EXPORT-002): no line with the progress prefix | red |
-| AC-3 | When `--help` is passed, the help text lists `--json`. | PROOF-3 (`node bin/export.js --help`, exit 0): the output contains `--json` | red |
+| AC-01 | Given a finished export, when `--json` is passed, then stdout is one JSON document that parses. | PROOF-01 (test TC-EXPORT-001): one JSON object whose jobs array is not empty | red |
+| AC-02 | With `--json`, no progress line reaches stdout, whatever the export writes to the terminal. | PROOF-02 (test TC-EXPORT-002): no line with the progress prefix | red |
+| AC-03 | When `--help` is passed, the help text lists `--json`. | PROOF-03 (`node bin/export.js --help`, exit 0): the output contains `--json` | red |
 
 ## Work: PH-01, add the JSON output to the export command (author)
 | Step | Action | Paths (read or write) | Verify |
 |---|---|---|---|
-| PH-01_S01 | Write the acceptance tests for the JSON output. | `tests/cli/export-json.test.ts` (write, add) | `pnpm typecheck`, exit 0 |
-| PH-01_S02 | Add the JSON renderer and the `--json` flag. | `src/cli/render-json.ts` (write, add); `src/cli/export.ts` (write, modify) | `pnpm test tests/cli/export-json.test.ts`, exit 0 |
+| PH-01-S01 | Write the acceptance tests for the JSON output. | `tests/cli/export-json.test.ts` (write, add) | `pnpm typecheck`, exit 0 |
+| PH-01-S02 | Add the JSON renderer and the `--json` flag. | `src/cli/render-json.ts` (write, add); `src/cli/export.ts` (write, modify) | `pnpm test tests/cli/export-json.test.ts`, exit 0 |
 
 The phase also reads `src/cli/logger.ts`. Every command has the origin author and runs under
 the command policy.
@@ -186,19 +186,19 @@ the command policy.
 None active. Removed at intake: `contract`, because the export command is used by a person at
 a terminal and no service or client consumes its stdout.
 
-## Slot for the coder (author)
+## Note for the coder (author)
 renderer-note: the renderer reads the summary object that the text output already builds.
 Do not add a second shape: a field added later to the summary then appears in both outputs
 without another change here.
 
 ## State (tool)
-state=delivery step=PH-01_S01 done=[] lint=pass preflight=pass
+state=delivery step=PH-01-S01 done=[] lint=pass preflight=pass
 
 ## Next (tool)
 PH-01 is the last phase, so there is no handover. The doc-syncer reconciles the export guide, then the reviewer reads the diff.
 
 ## Missing (fetch on demand)
-- decisions.DEC-1: the alternatives, if a new decision must be taken.
+- decisions.DEC-01: the alternatives, if a new decision must be taken.
 ```
 
 ## Example: reviewer
@@ -214,18 +214,18 @@ GH-416: A lane pushes its own last evidence commit before it stops.
 
 ## Goal and non-goals (author)
 Goal: a lane pushes its last evidence commit before it stops, and the outcome is recorded.
-NG-1: no change to branch protection or the merge path.
+NG-01: no change to branch protection or the merge path.
 
-## Criteria, oracle and recorded runs (author; the runs are the tool's)
+## Criteria, proofs and recorded runs (author; the runs are the tool's)
 | ID | Statement | Proof: observable, predicate | Base | Candidate |
 |---|---|---|---|---|
-| AC-1 | `push <ref>` pushes once and reports the remote head. | PROOF-1: remote head equals the local head; one transport call | red | PASS |
-| AC-2 | A refused transport is a data-bearing answer, exit 1, no new error identity. | PROOF-2: exit 1; cause from the vocabulary | red | PASS |
-| AC-3 | `dispatch status` carries `lanePush` without changing an existing field. | PROOF-3: earlier fields unchanged; `lanePush` present | red | PASS |
+| AC-01 | `push <ref>` pushes once and reports the remote head. | PROOF-01: remote head equals the local head; one transport call | red | PASS |
+| AC-02 | A refused transport is a data-bearing answer, exit 1, no new error identity. | PROOF-02: exit 1; cause from the vocabulary | red | PASS |
+| AC-03 | `dispatch status` carries `lanePush` without changing an existing field. | PROOF-03: earlier fields unchanged; `lanePush` present | red | PASS |
 
 ## Decisions that constrain the diff (author)
-DEC-1: the lane owns the push act; the engine's ensure-push is the backstop.
-DEC-2: a refused transport is recorded with a closed cause token; no free-text reason.
+DEC-01: the lane owns the push act; the engine's ensure-push is the backstop.
+DEC-02: a refused transport is recorded with a closed cause token; no free-text reason.
 
 ## Flags and add-ons (tool proposed, PM confirmed)
 `data`: the pre-code reader closed with no material finding; the concurrency rehearsal ran.
@@ -233,12 +233,12 @@ DEC-2: a refused transport is recorded with a closed cause token; no free-text r
 ## Watchlist hits (tool)
 | Obligation | Touched by the diff | What to check |
 |---|---|---|
-| PROOF-2 | its test file; a shared ledger fixture | is the assertion still the one that proves AC-2? |
+| PROOF-02 | its test file; a shared ledger fixture | is the assertion still the one that proves AC-02? |
 
 ## Commands the tool ran (tool)
 | Command | Leg | Result | Origin |
 |---|---|---|---|
-| `pnpm test tests/behaviour/dispatch-lane-push-command.test.ts` | candidate | 16 run, 16 pass | author (PROOF-2) |
+| `pnpm test tests/behaviour/dispatch-lane-push-command.test.ts` | candidate | 16 run, 16 pass | author (PROOF-02) |
 | the concurrency rehearsal of the `data` flag | candidate | 5 interleavings, 5 as specified | tool |
 
 ## Findings of earlier rounds (reviewer)
@@ -265,25 +265,25 @@ Scope in: a typed `push <ref>` command (one push, fast-forward only); a
 `dispatch.lane-push` record kind with a closed cause vocabulary; an additive `lanePush` fact
 on the dispatch status answer.
 Out: a force push, a retry loop, a second push act, the merge path, branch protection.
-NG-1: no change to branch protection or the merge path.
+NG-01: no change to branch protection or the merge path.
 
 ## Verified facts (author)
 | ID | Fact | How checked |
 |---|---|---|
-| VFACT-1 | The engine's ensure-push runs on the merge path and not at the lane's stop. | read the merge path and its test |
-| VFACT-2 | A parked lane can stop with its evidence commit unpushed. | one parked lane's local head against the remote |
+| VFACT-01 | The engine's ensure-push runs on the merge path and not at the lane's stop. | read the merge path and its test |
+| VFACT-02 | A parked lane can stop with its evidence commit unpushed. | one parked lane's local head against the remote |
 
-## Criteria and oracle (author)
-| ID | Statement | Proof: observable, predicate | Baseline |
+## Criteria and proofs (author)
+| ID | Statement | Proof: observable, predicate | Expected on base |
 |---|---|---|---|
-| AC-1 | `push <ref>` pushes once and reports the remote head. | PROOF-1: remote head equals the local head; one transport call | red |
-| AC-2 | A refused transport is a data-bearing answer, exit 1, no new error identity. | PROOF-2: exit 1; cause from the vocabulary | red |
-| AC-3 | `dispatch status` carries `lanePush` without changing an existing field. | PROOF-3: earlier fields unchanged; `lanePush` present | red |
+| AC-01 | `push <ref>` pushes once and reports the remote head. | PROOF-01: remote head equals the local head; one transport call | red |
+| AC-02 | A refused transport is a data-bearing answer, exit 1, no new error identity. | PROOF-02: exit 1; cause from the vocabulary | red |
+| AC-03 | `dispatch status` carries `lanePush` without changing an existing field. | PROOF-03: earlier fields unchanged; `lanePush` present | red |
 
 ## Decisions and open questions (author)
-DEC-1: the lane owns the push act; the engine's ensure-push is the backstop. Record TDR-0079.
-DEC-2: a refused transport is recorded with a closed cause token; no free-text reason.
-OQ-1: is the record written when the act fails? Default: yes, with the cause.
+DEC-01: the lane owns the push act; the engine's ensure-push is the backstop. Record TDR-0079.
+DEC-02: a refused transport is recorded with a closed cause token; no free-text reason.
+OQ-01: is the record written when the act fails? Default: yes, with the cause.
 
 ## Work (author)
 | Phase | Title | Steps | Writes | Verify |
@@ -307,7 +307,7 @@ lint: pass. preflight: 14 paths exist; 4 commands ran; 0 literals outside the de
 state=pre_code_read round=1. Round 2 is allowed only if this round has a material finding.
 
 ## Missing (fetch on demand)
-- oracle.PROOF-2 in full: fetch it if the fence refusal path needs it.
+- proofs.PROOF-02 in full: fetch it if the fence refusal path needs it.
 - work.PH-01: the steps of a phase; fetch the one under examination.
 ```
 

@@ -14,14 +14,14 @@ next: the PM judges the definition of done (dod.md); then the pull request opens
 judgment: the definition of done: every criterion has a recorded proof, and the documents in docs are reconciled
 open items:
   - blockers: none; decisions to take: none
-  - questions 1 (OQ-1) and 2 (OQ-2): unanswered; the defaults apply and travel in the pull request description
+  - questions 1 (OQ-01) and 2 (OQ-02): unanswered; the defaults apply and travel in the pull request description
   - next action 6: propose the plan diff defect to the owner as separate work (pm, not blocking; RFIND-54 was withdrawn)
 flags and their add-ons (all met):
-  - data: reader closed; rehearsal (PROOF-3) PASS; acceptance tests written first
-  - contract: reader closed; consumer check (PROOF-7) PASS
+  - data: reader closed; rehearsal (PROOF-03) PASS; acceptance tests written first
+  - contract: reader closed; consumer check (PROOF-07) PASS
   - first-of-a-kind: reader closed
   - protected-path: deep review closed; the owner's sign-off: not required
-  - thin-coverage: added at revision 6 on RFIND-31; characterization test (PROOF-9) red on the base leg, PASS on the candidate
+  - thin-coverage: added at revision 6 on RFIND-31; characterization test (PROOF-09) red on the base leg, PASS on the candidate
 open findings: 4 raised, none material (RFIND-38, RFIND-39, RFIND-52, RFIND-53)
 last handover: PH-02, the fold and the status fact read the cause from the record
 ```

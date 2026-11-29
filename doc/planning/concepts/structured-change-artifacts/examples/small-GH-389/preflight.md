@@ -16,7 +16,7 @@ anchors, because the layer test was not yet a declared path.
 | Cited commands ran once under the command policy | 4: 2 with origin author, 1 with origin tool, 1 check of a fact | pass; each on the allowlist, none through a shell |
 | A search pattern that matches itself | 1 search, `git grep -l -F glm-5.4` | pass |
 | Named gates exist | 1, `pnpm check` | pass |
-| Every criterion has an oracle entry | 3 of 3 | pass |
+| Every criterion has a `proofs` entry | 3 of 3 | pass |
 | Every check of a typed block of the ticket has an obligation | the ticket has no typed block | not applicable |
 
 ## Changed literals at the merge base (tool)

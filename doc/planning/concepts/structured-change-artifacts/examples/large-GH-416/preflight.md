@@ -24,6 +24,6 @@ The verdict was FAIL with three mechanical findings. The preflight mints them wi
 
 | ID | Category | Finding | Closed by |
 |---|---|---|---|
-| RFIND-1 | fact | The contract names the cause token `protected-branch`; the seam emits `protected-ref`, and the first spelling occurs nowhere (the changed-literal search). | the lint, revision 2 |
-| RFIND-2 | fact | A cited path does not exist: the help inventory is `packages/cli/src/help.ts`, not a `help/index.ts`. | the lint, revision 2 |
-| RFIND-3 | process | The command count moves seventeen pinning suites, two mounting fixtures, the alias baseline and about ten pages; the work section declared one suite of them. | the lint, revision 2 |
+| RFIND-01 | fact | The contract names the cause token `protected-branch`; the seam emits `protected-ref`, and the first spelling occurs nowhere (the changed-literal search). | the lint, revision 2 |
+| RFIND-02 | fact | A cited path does not exist: the help inventory is `packages/cli/src/help.ts`, not a `help/index.ts`. | the lint, revision 2 |
+| RFIND-03 | process | The command count moves seventeen pinning suites, two mounting fixtures, the alias baseline and about ten pages; the work section declared one suite of them. | the lint, revision 2 |

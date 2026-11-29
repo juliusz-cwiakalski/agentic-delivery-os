@@ -7,7 +7,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 
 Status: **Accepted in principle** (2026-11-28, Q47), revised after the critique. It is governed
 by decisions 24 and 37 in `14-review-decisions.md`. It answers Q5 and Q7 and details the
-oracle section of the contract in `15-classification-and-rounds.md`. It is a design for one
+proofs section of the contract in `15-classification-and-rounds.md`. It is a design for one
 change, not a testing strategy for a product.
 
 ## 1. The principle
@@ -32,10 +32,10 @@ Three things follow:
 | Obligation | The link from a criterion to its proof; its fields are below | The contract author | Typed data in the contract |
 | Test | The executable check, in the repository's own framework | The coder; for some flags the acceptance author (section 5) | Native test code |
 
-An obligation holds: the criterion, the claim, the observable, the predicate, the method,
-the boundary, the test reference or the command with its expected output, the expected
-baseline, and whether it is required for merge. A test reference alone is not a proof: the
-observable and the predicate say what must be observed and what must hold.
+An obligation holds: the criterion, what it establishes, the observable, the predicate, the
+method, what it does not prove, the test reference or the command with its expected output,
+what is expected on the base, and whether it is required for merge. A test reference alone is
+not a proof: the observable and the predicate say what must be observed and what must hold.
 
 There is no second copy of a scenario. A repository that keeps its examples in feature files
 references them, and the contract does not restate them. No scenario language is mandated.
@@ -123,7 +123,7 @@ and a red is never staged.
 - **For the `environment-bound` and `data` flags**: an obligation whose method is a mutation
   battery (a listed set of faults that the suite must catch) may replace several review
   rounds.
-- **Obligations**: only the author revises one. At the tool, a write to the oracle section
+- **Obligations**: only the author revises one. At the tool, a write to the proofs section
   is accepted only from the author. A revision by the coder is a finding.
 
 ## 6. Changing a test
@@ -156,7 +156,7 @@ verified fact of the diagnosis (`15-classification-and-rounds.md`, section 10).
 
 ## 8. By shape
 
-| Shape | What the oracle section holds |
+| Shape | What the proofs section holds |
 |---|---|
 | Light | One to three criteria, each with an obligation: usually a test that must be red on the base leg and green on the candidate leg, or a command with an expected output |
 | Flagged | Plus negative and boundary cases, properties for invariants, and the flag's own evidence: a hostile run, the CI job battery, a rendered check |

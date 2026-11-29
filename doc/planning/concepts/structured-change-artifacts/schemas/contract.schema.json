@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:jaiship:schema:change.contract.v1",
   "title": "Change contract",
-  "description": "The shape of the contract of one change: a header and seven sections (goal, criteria, facts, decisions, oracle, work, flags), plus the declared free-text slots. The tables in ../03-schemas.md derive from this file. A draft 2020-12 schema: every object closes its properties, so a field that is not declared here fails validation.",
+  "description": "The shape of the contract of one change: a header and seven sections (goal, criteria, facts, decisions, proofs, work, flags), plus the declared notes. The tables in ../03-schemas.md derive from this file. A draft 2020-12 schema: every object closes its properties, so a field that is not declared here fails validation.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,10 +16,10 @@
     "criteria",
     "facts",
     "decisions",
-    "oracle",
+    "proofs",
     "work",
     "flags",
-    "slots"
+    "notes"
   ],
   "properties": {
     "schemaVersion": {
@@ -66,8 +66,8 @@
     "decisions": {
       "$ref": "#/$defs/decisions"
     },
-    "oracle": {
-      "$ref": "#/$defs/oracle"
+    "proofs": {
+      "$ref": "#/$defs/proofs"
     },
     "work": {
       "$ref": "#/$defs/work"
@@ -75,11 +75,11 @@
     "flags": {
       "$ref": "#/$defs/flags"
     },
-    "slots": {
+    "notes": {
       "type": "array",
       "maxItems": 3,
       "items": {
-        "$ref": "#/$defs/slot"
+        "$ref": "#/$defs/note"
       }
     }
   },
@@ -93,7 +93,7 @@
     "prose": {
       "type": "string",
       "minLength": 1,
-      "description": "Free text. Allowed only in a declared slot."
+      "description": "Free text. Allowed only in a declared note."
     },
     "changeRef": {
       "type": "string",
@@ -129,6 +129,10 @@
         "ceo"
       ]
     },
+    "executor": {
+      "enum": ["coder", "doc-syncer", "acceptance-author"],
+      "description": "The role that runs a phase. coder when the phase names none, which is the default. Only a role with a bundle contract."
+    },
     "flag": {
       "enum": [
         "security",
@@ -152,43 +156,43 @@
     },
     "idAc": {
       "type": "string",
-      "pattern": "^AC-[0-9]+$"
+      "pattern": "^AC-[0-9]{2}$"
     },
     "idProof": {
       "type": "string",
-      "pattern": "^PROOF-[0-9]+$"
+      "pattern": "^PROOF-[0-9]{2}$"
     },
     "idVfact": {
       "type": "string",
-      "pattern": "^VFACT-[0-9]+$"
+      "pattern": "^VFACT-[0-9]{2}$"
     },
     "idDec": {
       "type": "string",
-      "pattern": "^DEC-[0-9]+$"
+      "pattern": "^DEC-[0-9]{2}$"
     },
     "idAlt": {
       "type": "string",
-      "pattern": "^ALT-[0-9]+$"
+      "pattern": "^ALT-[0-9]{2}$"
     },
     "idOq": {
       "type": "string",
-      "pattern": "^OQ-[0-9]+$"
+      "pattern": "^OQ-[0-9]{2}$"
     },
     "idNg": {
       "type": "string",
-      "pattern": "^NG-[0-9]+$"
+      "pattern": "^NG-[0-9]{2}$"
     },
     "idInterface": {
       "type": "string",
-      "pattern": "^(API|EVT|DM)-[0-9]+$"
+      "pattern": "^(API|EVT|DM)-[0-9]{2}$"
     },
     "idRisk": {
       "type": "string",
-      "pattern": "^RSK-[0-9]+$"
+      "pattern": "^RSK-[0-9]{2}$"
     },
     "idTest": {
       "type": "string",
-      "pattern": "^TC-[A-Z0-9]+-[0-9]{3}$"
+      "pattern": "^TC-[0-9]{2}$|^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$"
     },
     "idPhase": {
       "type": "string",
@@ -196,7 +200,7 @@
     },
     "idStep": {
       "type": "string",
-      "pattern": "^PH-[0-9]{2}_S[0-9]{2}$"
+      "pattern": "^PH-[0-9]{2}-S[0-9]{2}$"
     },
     "idInvar": {
       "type": "string",
@@ -204,7 +208,7 @@
     },
     "citation": {
       "type": "string",
-      "pattern": "^(AC|PROOF|VFACT|DEC|ALT|OQ|NG|API|EVT|DM|RSK)-[0-9]+$|^INVAR-[0-9]{3}$|^PH-[0-9]{2}(_S[0-9]{2})?$|^TC-[A-Z0-9]+-[0-9]{3}$"
+      "pattern": "^(AC|PROOF|VFACT|DEC|ALT|OQ|NG|API|EVT|DM|RSK)-[0-9]{2}$|^INVAR-[0-9]{3}$|^PH-[0-9]{2}(-S[0-9]{2})?$|^TC-[0-9]{2}$|^TC-[A-Z][A-Z0-9_]*(-[A-Z][A-Z0-9_]*)*-[0-9]{3}$"
     },
     "expectation": {
       "type": "object",
@@ -264,7 +268,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["path", "access", "kind"],
+          "required": ["path", "access", "edit"],
           "properties": {
             "path": {
               "$ref": "#/$defs/repositoryPath"
@@ -272,7 +276,7 @@
             "access": {
               "const": "write"
             },
-            "kind": {
+            "edit": {
               "enum": ["add", "modify", "delete"]
             }
           }
@@ -282,7 +286,7 @@
     "interface": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "surface", "change", "contract"],
+      "required": ["id", "surface", "impact", "contract"],
       "properties": {
         "id": {
           "$ref": "#/$defs/idInterface"
@@ -290,7 +294,7 @@
         "surface": {
           "$ref": "#/$defs/line"
         },
-        "change": {
+        "impact": {
           "enum": ["added", "modified", "removed"]
         },
         "contract": {
@@ -363,12 +367,12 @@
     "criterion": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "form", "statement"],
+      "required": ["id", "type", "statement"],
       "properties": {
         "id": {
           "$ref": "#/$defs/idAc"
         },
-        "form": {
+        "type": {
           "enum": ["example", "property", "table"]
         },
         "statement": {
@@ -406,7 +410,7 @@
         {
           "if": {
             "properties": {
-              "form": {
+              "type": {
                 "const": "table"
               }
             }
@@ -593,12 +597,12 @@
       "required": [
         "id",
         "criterion",
-        "claim",
+        "establishes",
         "observable",
         "predicate",
         "method",
-        "boundary",
-        "baseline",
+        "notProven",
+        "expectedOnBase",
         "requiredForMerge"
       ],
       "properties": {
@@ -608,7 +612,7 @@
         "criterion": {
           "$ref": "#/$defs/idAc"
         },
-        "claim": {
+        "establishes": {
           "$ref": "#/$defs/line",
           "description": "What this proof establishes for the criterion."
         },
@@ -623,7 +627,7 @@
         "method": {
           "$ref": "#/$defs/method"
         },
-        "boundary": {
+        "notProven": {
           "$ref": "#/$defs/line",
           "description": "What the proof leaves out."
         },
@@ -633,14 +637,14 @@
         "command": {
           "$ref": "#/$defs/command"
         },
-        "baseline": {
+        "expectedOnBase": {
           "enum": ["red", "green"],
           "description": "What is expected on the base. red: the proof fails there for a failed assertion. green: it passes there, so it is a guard and needs an added case."
         },
         "requiredForMerge": {
           "type": "boolean"
         },
-        "addOnOf": {
+        "addedBy": {
           "$ref": "#/$defs/flag",
           "description": "Set when the obligation is the add-on of a flag."
         }
@@ -674,7 +678,8 @@
       "required": ["id", "path", "case"],
       "properties": {
         "id": {
-          "$ref": "#/$defs/idTest"
+          "$ref": "#/$defs/idTest",
+          "description": "The identifier of the test in its suite, cited verbatim, when the test has one; otherwise a change-local TC-<nn> that the tool allocates."
         },
         "path": {
           "$ref": "#/$defs/repositoryPath",
@@ -686,7 +691,7 @@
         }
       }
     },
-    "oracle": {
+    "proofs": {
       "type": "object",
       "additionalProperties": false,
       "required": ["obligations", "tests"],
@@ -838,6 +843,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/contextDeclaration"
           }
+        },
+        "executor": {
+          "$ref": "#/$defs/executor"
         }
       }
     },
@@ -904,7 +912,7 @@
         }
       }
     },
-    "slot": {
+    "note": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "text"],
@@ -913,14 +921,14 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$"
         },
-        "useIn": {
+        "readBy": {
           "type": "array",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/role"
           }
         },
-        "archive": {
+        "archived": {
           "const": true
         },
         "text": {
@@ -929,15 +937,15 @@
       },
       "oneOf": [
         {
-          "required": ["useIn"],
+          "required": ["readBy"],
           "properties": {
-            "archive": false
+            "archived": false
           }
         },
         {
-          "required": ["archive"],
+          "required": ["archived"],
           "properties": {
-            "useIn": false
+            "readBy": false
           }
         }
       ]
@@ -949,21 +957,21 @@
     "finding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "reader", "category", "path", "summary", "resolution"],
+      "required": ["id", "raisedBy", "category", "path", "summary", "status"],
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^RFIND-[0-9]+$",
+          "pattern": "^RFIND-[0-9]{2}$",
           "description": "Allocated by the tool in the change's event log, never by a reader."
         },
-        "reader": {
+        "raisedBy": {
           "enum": ["pre-code-reader", "reviewer", "coder", "lint", "preflight"],
           "description": "Who raised it. The coder reads first in the light shape. The lint and the preflight mint mechanical findings."
         },
         "round": {
           "type": "integer",
           "minimum": 1,
-          "description": "The reader's round. It is absent on a finding the tool mints."
+          "description": "The round of the role that raised it. It is absent on a finding the tool mints."
         },
         "category": {
           "enum": [
@@ -981,7 +989,7 @@
         },
         "materiality": {
           "enum": ["material", "useful", "cosmetic"],
-          "description": "The reader's judgment. A material finding of any category earns a round; a finding that is not material never does. It is absent on a finding the tool mints, which never earns a round."
+          "description": "The judgment of the role that raised it. A material finding of any category earns a round; a finding that is not material never does. It is absent on a finding the tool mints, which never earns a round."
         },
         "nonMaterialReason": {
           "$ref": "#/$defs/line",
@@ -1007,23 +1015,64 @@
           "$ref": "#/$defs/line",
           "description": "The locator of the part of the ticket the finding is about."
         },
-        "resolution": {
-          "enum": ["raised", "resolved", "withdrawn"]
+        "status": {
+          "enum": ["raised", "resolved", "closed", "withdrawn", "accepted"],
+          "description": "raised: it stands. resolved: the fixer claims a fix. closed: the next verdict or a recorded run confirmed the fix. withdrawn: whoever raised it withdrew it. accepted: the PM, or the CEO for a material finding, lets it stand."
         },
-        "verifiedBy": {
+        "addressed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by"],
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/role",
+              "description": "The role that claims the fix."
+            },
+            "step": {
+              "$ref": "#/$defs/idStep",
+              "description": "The step that addresses the finding, when one step does."
+            },
+            "note": {
+              "$ref": "#/$defs/line",
+              "description": "One line on what addresses the finding, when no step does."
+            }
+          },
+          "description": "The fixer's claim of what addresses the finding. Present when the status is resolved or closed."
+        },
+        "acceptance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "reason"],
+          "properties": {
+            "by": {
+              "enum": ["pm", "ceo"],
+              "description": "The PM; the CEO alone for a material finding."
+            },
+            "reason": {
+              "$ref": "#/$defs/line"
+            },
+            "expires": {
+              "type": "string",
+              "format": "date",
+              "description": "The date the acceptance ends."
+            }
+          },
+          "description": "Present when the status is accepted."
+        },
+        "checkableBy": {
           "enum": ["lint", "reader"],
-          "description": "Present on a resolved finding: the lint verified a mechanical fix, or a reader confirmed the fix."
+          "description": "Who can confirm the fix: the lint for a mechanical finding, a reader for any other."
         }
       },
       "allOf": [
         {
           "if": {
             "properties": {
-              "reader": {
+              "raisedBy": {
                 "enum": ["pre-code-reader", "reviewer", "coder"]
               }
             },
-            "required": ["reader"]
+            "required": ["raisedBy"]
           },
           "then": {
             "required": ["materiality", "round"]
@@ -1074,18 +1123,36 @@
         {
           "if": {
             "properties": {
-              "resolution": {
-                "const": "resolved"
+              "status": {
+                "enum": ["resolved", "closed"]
               }
             },
-            "required": ["resolution"]
+            "required": ["status"]
           },
           "then": {
-            "required": ["verifiedBy"]
+            "required": ["addressed"]
           },
           "else": {
             "not": {
-              "required": ["verifiedBy"]
+              "required": ["addressed"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "accepted"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["acceptance"]
+          },
+          "else": {
+            "not": {
+              "required": ["acceptance"]
             }
           }
         }

@@ -30,7 +30,7 @@ the code, the review, and risk.
 | Resolve the current change from the worktree registry | yes | tool | `change current` |
 | Validate the contract against its schema and references | yes | tool | `lint change` |
 | Propose the flags from the paths against the surface map, read from the merge base; compute the kind, the shape and the tripwire | yes | tool | `change classify` |
-| Run the preflight: cited paths, versions and commands, changed literals, named gates, an oracle entry per criterion, an obligation per check of the ticket's typed block | yes | tool | `preflight` |
+| Run the preflight: cited paths, versions and commands, changed literals, named gates, a `proofs` entry per criterion, an obligation per check of the ticket's typed block | yes | tool | `preflight` |
 | Fold the state from the events | yes | tool | `workflow status` |
 | Decide the next state and its guards | yes | tool | `workflow next` |
 | Decide whether a round is allowed | yes, from the typed findings | tool | `review rounds allowed` |
@@ -50,7 +50,7 @@ the code, the review, and risk.
 | The diagnosis | no | PM at intake | `contract add --section facts` |
 | The contract, and each revision of it | no | the PM for a light change, the contract author otherwise | the `contract` family |
 | Acceptance tests for the `security` and `data` flags | no | acceptance author | native test code |
-| The flags, one by one | judgment on the tool's proposal | PM | `change classify --confirm`, `--remove` |
+| The flags, one by one | judgment on the tool's proposal | PM | `contract classify --confirm`, `--remove` |
 | The code and the tests | no | coder | the Work phases |
 | Findings and their materiality | no | pre-code reader, reviewer | `review finding add` |
 | What the next phase needs, in the handover | no | coder | `step done <id> --handover <file>` |
@@ -100,7 +100,7 @@ anything found in the name. A branch that does not resolve is a refusal, not a s
 ### What the agent sees
 
 ```bash
-jaiship change current
+jaiship workflow status
 ```
 
 ```text
@@ -110,7 +110,7 @@ shape: phased
 flags: data
 state: delivery
 branch: feat/GH-416/lane-pushes-own-evidence-commit
-next: PH-03_S01 (coder)
+next: PH-03-S01 (coder)
 ```
 
 The agent never searches for the folder. It says "the current change", "the next phase", "the
@@ -177,7 +177,7 @@ How to read the table:
   typed by an agent. `workflow next` prints the folded state.
 - Two returns belong to the machine: `contract`, from any state, on a material finding that
   changes the contract; and `delivery`, from `review` or `gates`, on a failure. Each return is
-  `jaiship phase reopen <ref> <state> --reason RFIND-<n>`, and a reopened step keeps its
+  `jaiship workflow reopen <ref> <state> --reason RFIND-<nn>`, and a reopened step keeps its
   identifier.
 - Three guards are judgments: the review verdict (the reviewer), the definition of done (the
   PM) and a waiver (the CEO). Each is a recorded event.
@@ -191,15 +191,15 @@ jaiship workflow next
 ```text
 state: delivery
 phase: PH-03
-step: PH-03_S01
+step: PH-03-S01
 agent: coder
 bundle: jaiship context bundle --for coder --phase PH-03
 guards:
   - preflight passed on contract revision 4
-  - the base leg of PROOF-1 to PROOF-3 is recorded
+  - the base leg of PROOF-01 to PROOF-03 is recorded
   - the branch is not behind the base
 next:
-  - PH-03_S02 after PH-03_S01 is done
+  - PH-03-S02 after PH-03-S01 is done
   - PH-04 in a fresh session, after the handover of PH-03 is confirmed
   - review after the documents in docs: are reconciled
 judgment: none
@@ -212,11 +212,11 @@ state: review
 round: 1 of 3
 verdict: review.fail
 findings:
-  - RFIND-1, coverage, material: PROOF-1 stays green with the fix removed
-judgment: the coder fixes RFIND-1; the reviewer judges the fix in round 2
+  - RFIND-01, coverage, material: PROOF-01 stays green with the fix removed
+judgment: the coder fixes RFIND-01; the reviewer judges the fix in round 2
 options:
-  - jaiship context bundle --for coder --findings RFIND-1
-  - jaiship contract revise GH-416 --reason "RFIND-1" --finding RFIND-1 --from-file /tmp/contract-form.yaml
+  - jaiship context bundle --for coder --findings RFIND-01
+  - jaiship contract revise GH-416 --reason "RFIND-01" --finding RFIND-01 --from-file /tmp/contract-form.yaml
   - jaiship blockers publish GH-416 --question "..." --default "..."
 ```
 
@@ -253,11 +253,11 @@ already structured.
 | Command | Subject | Body |
 |---|---|---|
 | `contract set <ref> --from-file <form>` | `docs(<ref>): write the contract` | the sections written, by identifier |
-| `contract add <ref> --section criteria --id AC-3` | `docs(<ref>): add AC-3 <first 60 characters>` | the statement and its obligations |
-| `contract add <ref> --section decisions --id DEC-3` | `docs(<ref>): record DEC-3` | the question and the choice |
+| `contract add <ref> --section criteria --id AC-03` | `docs(<ref>): add AC-03 <first 60 characters>` | the statement and its obligations |
+| `contract add <ref> --section decisions --id DEC-03` | `docs(<ref>): record DEC-03` | the question and the choice |
 | `contract revise <ref> --reason <text>` | `docs(<ref>): revise the contract: <reason>` | the sections that changed |
-| `step done <ref> PH-02_S02 --handover <file>` | `chore(<ref>): PH-02 handover` | what changed and what the next phase must adjust to |
-| the code commit of a fix, `commit --resolve RFIND-1` | `fix(<ref>): resolve RFIND-1` | the finding and the evidence |
+| `step done <ref> PH-02-S02 --handover <file>` | `chore(<ref>): PH-02 handover` | what changed and what the next phase must adjust to |
+| the code commit of a fix, `commit --resolve RFIND-01` | `fix(<ref>): resolve RFIND-01` | the finding and the evidence |
 | `commit --from-phase PH-02` | `feat(<ref>): PH-02 <phase title>` | the criteria of the phase, then the handover's `done` and `deviations` |
 | `phase complete <ref> <state>` | `chore(<ref>): <state> complete` | the state's summary and the gate verdict |
 | `closeout <ref>` | `chore(<ref>): closeout` | the merge SHA, the closeout steps, the branch cleanup |
@@ -267,7 +267,7 @@ A phase commit, as the tool writes it:
 ```text
 feat(GH-416): PH-02 implement the push use case and the record append
 
-AC-2: A refused transport is a data-bearing answer, exit 1, no new
+AC-02: A refused transport is a data-bearing answer, exit 1, no new
 error identity.
 Done: resolve, act, append and answer over injected ports.
 Deviations: the append follows a failed act, so the record carries the
@@ -290,11 +290,11 @@ Role: coder
 - The phase title is a verb phrase with an object and a goal; a noun phrase fails lint with
   `change.phase.title.invalid`. The lint also caps the title so that the subject fits on one
   line, and the tool never truncates a title.
-- One grammar everywhere: `PH-<nn>` for a phase and `PH-<nn>_S<nn>` for a step, in the
+- One grammar everywhere: `PH-<nn>` for a phase and `PH-<nn>-S<nn>` for a step, in the
   contract, the events, the bundles and the trailers (decision 41).
 - A fix commit names the finding and the phase; a revert names the reason the PM recorded.
 - A phase that spans several commits names the step:
-  `feat(GH-416): PH-03_S02 register the command in the composed program`.
+  `feat(GH-416): PH-03-S02 register the command in the composed program`.
 - A squash merge derives its subject from the change title and its body from the phase list and
   the handovers. The pull-request description can still be model-written, because it is a
   human-facing narrative; the commit is not.

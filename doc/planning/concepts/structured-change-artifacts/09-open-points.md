@@ -414,6 +414,7 @@ fold over the events. At a phase boundary the handover is its argument. See
 `15-classification-and-rounds.md`, section 7.
 
 **Corrected after the critique (2026-11-28):** the step form is `PH-02_S03`, one grammar for phases and steps everywhere: `step done <ref> PH-02_S03` (decision 41).
+**Superseded (2026-11-29):** the step form is `PH-02-S03` (decision 46, Q55).
 
 ### Q19. Should a handover be required for every phase?
 
@@ -959,7 +960,9 @@ Why it matters: the plan of today carries fields for the queue, among them `leas
 Options:
 
 - A: the Work section carries them as scheduler fields of a phase, unchanged in name and in
-  meaning; T2 moves them with the rest of the plan.
+  meaning; T2 moves them with the rest of the plan. They are designed inputs of `DeliveryTier` and
+  `LaneLease` in `../primitive-catalogue.md` and of `../parallel-delivery.md`; that is the relation
+  section 21 records.
 - B: they move out of the stored artifacts into the queue's own state.
 
 Default: A.
@@ -969,3 +972,403 @@ that no bundle can show.
 
 Answer:
 **Open (2026-11-29).**
+
+
+## Questions opened by review 1 (2026-11-29)
+
+Q53 to Q68 come from the owner's remarks, assessed in `tmp/review-1-assesment.md` (local);
+Q69 to Q73 come from the skim of the other concept documents, recorded in the same assessment. The remarks are assessed in `tmp/review-1-assesment.md` (local). Each
+question below is applied in the pack as its default, as decision 44 to 58 of
+`14-review-decisions.md`. An answer other than the default reverses it.
+
+### Q53. Who mints a change-local identifier?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: a one-pass write of a whole contract carries about sixty identifiers with references between them. If the tool mints everything, the author needs a label mapping to write a reference before the identifier exists; if the author mints everything, a duplicate or a reused number is caught only by the lint.
+
+Options:
+
+- A: the tool allocates; the author may propose a number, never a prefix; the tool validates, fills and normalizes; the form comes with the next free number filled in
+- B: the tool allocates everything; the author writes local labels and the tool returns the mapping with the write
+- C: the author writes every identifier and the tool only validates
+
+Default: A.
+
+If wrong: under A an author proposes a number that collides and writes a second time; under B every revision needs the mapping at hand; under C duplicates and reused numbers reach the lint.
+
+Answer:
+**Open (2026-11-29).** Decision 44 applies A.
+
+### Q54. Are change-local numbers zero-padded?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: the catalog's grammar says zero-padded with a width fixed per space; its own row for eight change-local prefixes writes `<PREFIX>-<n>`; the pack had phases and steps padded and nothing else. The register needs one rule.
+
+Options:
+
+- A: two digits in every change-local space (`AC-01`, `RFIND-07`, `PH-01-S02`); a durable register keeps the width of its row (`ADR-0001`); the tool normalizes, so nobody remembers a width
+- B: no padding for change-local spaces and the tool sorts numerically; durable registers stay padded; it needs an amendment of the grammar
+
+Default: A.
+
+If wrong: under A an identifier carries a leading zero nobody needed; under B a plain string sort puts `PH-10` before `PH-2` in every log and diff, and two conventions exist.
+
+Answer:
+**Open (2026-11-29).** Decision 45 applies A. The owner's remark is recorded: padding looks like complexity without much benefit. Its benefit is sort order and one convention; its cost is nil when the tool writes the numbers.
+
+### Q55. How is a nested item identified?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: a step exists only inside a phase. The pack wrote `PH-01_S02`, which reads as two identifiers joined by two different separators. The catalog's grammar allows exactly one hyphen, and its own rows already use a hyphenated scope segment (`TC-SCAN-006`, `SPEC-AUTH-01`).
+
+Options:
+
+- A: scoped identifiers with hyphens, as catalog rule R12: the segments after the prefix narrow the scope from outer to inner; a step is `PH-01-S02`; a grouping word is not an item; a scoped identifier is cited in full; code never parses it
+- B: keep `PH-01_S02` and add one rule that the underscore nests
+- C: a second prefix for steps, with the phase as a field
+
+Default: A.
+
+If wrong: under A every reader learns one rule for every nested identifier; under B two separators carry a nesting-like meaning; under C the step prefix differs from `PH-` by one character or is long.
+
+Answer:
+**Open (2026-11-29).** Decision 46 applies A; the catalog is extended in this round.
+
+### Q56. Are the catalog's changes accepted?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: the catalog is adopted by reference in ODR-0002 (proposed). This round adds six rows, rule R12, the width statement, the rule for tests cited by name, a note on prefixes in live use without a row, and a subsection on change-local identifiers under the structured change artifacts.
+
+Options:
+
+- A: accept the catalog as extended in this round
+- B: accept the rows only: the grammar keeps exactly one hyphen and steps take option B of Q55
+
+Default: A.
+
+If wrong: under A the grammar generalizes what practice already does; under B the catalog keeps contradicting its own rows.
+
+Answer:
+**Open (2026-11-29).** Decision 47.
+
+### Q57. Is the index of a change's identifiers a projection or a file?
+
+Priority: ****P2****.
+
+Why it matters: the owner asked for an index of the identifiers that are local to the change and fully managed by it, and for the source of each. A stored index is a second copy of what the sections and the event log already hold.
+
+Options:
+
+- A: a projection: `change ids <ref>` prints every identifier with its kind, status, home and the revision that minted it; the home is the allocator the catalog names
+- B: a stored index in the change folder, rewritten by every write
+
+Default: A.
+
+If wrong: under A a reader without the tool reads the contract itself; under B the index can drift from the sections.
+
+Answer:
+**Open (2026-11-29).** Decision 48.
+
+### Q58. Are the renamed fields accepted?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: the owner found `slots` misleading and asked for names that explain themselves without the documentation. Decision 49 holds the table: sixteen renames and six names kept with a reason.
+
+Options:
+
+- A: accept every rename of decision 49
+- B: accept some and name the ones to revert; each is one scripted pass
+
+Default: A.
+
+If wrong: under A a name the owner dislikes stays until he names it; under B a reverted name returns the ambiguity the table lists.
+
+Answer:
+**Open (2026-11-29).** Decision 49.
+
+### Q59. Who may accept a material finding?
+
+Priority: ****P2****.
+
+Why it matters: the definition of done now requires every finding to be `closed`, `withdrawn` or `accepted`. An acceptance is a waiver of a finding, and who may give it decides what can merge.
+
+Options:
+
+- A: the PM accepts a useful or cosmetic finding with a reason and an expiry; a material finding only the CEO; never the agent that raised the finding or the agent that should fix it
+- B: the PM accepts any finding
+- C: no acceptance: every material finding is fixed or the change stops
+
+Default: A.
+
+If wrong: under A the CEO is asked for each accepted material finding; under B a change can merge with a material finding waived by the agent that runs it; under C a disputed finding has no exit but a stop.
+
+Answer:
+**Open (2026-11-29).** Decision 50 applies the life cycle; who accepts a material finding is the point it leaves open.
+
+### Q60. Does the batch transaction ship in T3?
+
+Priority: ****P2****.
+
+Why it matters: ten findings and a remediation step are otherwise eleven commands and eleven commits, or one shell script that applies six of them and stops.
+
+Options:
+
+- A: list inputs in T2 and T3, and `change apply` in T3
+- B: list inputs only; `change apply` is parked
+- C: both parked; agents chain independent commands in one shell call
+
+Default: A.
+
+If wrong: under A the write transaction carries a list, which is a little more tool; under B a multi-artifact operation is never atomic.
+
+Answer:
+**Open (2026-11-29).** Decision 51 applies A.
+
+### Q61. How does a plain pull-request comment become a finding?
+
+Priority: ****P2****.
+
+Why it matters: a reviewer files typed findings through the tool. A person or a bot commenting on the pull request writes prose, and the definition of done sees only typed findings.
+
+Options:
+
+- A: the PM adds it as a finding with `review finding add`, so the definition of done sees it
+- B: a typed block in a comment, which the tool imports
+- C: comments stay outside the log
+
+Default: A.
+
+If wrong: under A a comment the PM does not read is lost to the definition of done; under B the tool parses prose on a platform; under C a human remark carries no weight.
+
+Answer:
+**Open (2026-11-29).** The pack is silent on it until this is answered.
+
+### Q62. What is the conflict command called?
+
+Priority: ****P2****.
+
+Why it matters: the owner's first wording was `changes-overlap-report`; the experiments wrote `plan conflicts`; the `change` family holds `current`, `classify`, `cost`, `repair` and `migrate`.
+
+Options:
+
+- A: `change conflicts <ref> <ref>`
+- B: `changes overlap <ref> <ref>`
+- C: another name
+
+Default: A.
+
+If wrong: a name only; both are one word away in the command table.
+
+Answer:
+**Open (2026-11-29).** Decision 53 applies A.
+
+### Q63. May a phase name its executor?
+
+Priority: ****P2****.
+
+Why it matters: the coder runs every step today and the other roles attach as add-ons. A large documentation update, or a set of acceptance tests, is work big enough to be a phase of its own, run by the role that owns it.
+
+Options:
+
+- A: add-ons by default, and an optional `executor` on a phase (`coder`, `doc-syncer`, `acceptance-author`) for work big enough to be a phase
+- B: add-ons only; no executor field
+- C: every phase names its executor
+
+Default: A.
+
+If wrong: under A one optional field needs a bundle contract per allowed role; under B a big documentation update is a coder step that delegates; under C every phase carries a field that is `coder` most of the time.
+
+Answer:
+**Open (2026-11-29).** Decision 55 applies A.
+
+### Q64. Are the deferrals accepted?
+
+Priority: ****P2****.
+
+Why it matters: the owner asked whether the design is over-engineered. Three things leave the first slices: `contextFor`, the per-role include and exclude map of a phase, which returns when the miss rate shows a need; the separate `contract form` command, folded into `contract set`; and the second reviewer seat in round one, kept only for `security`.
+
+Options:
+
+- A: accept the three
+- B: keep `contextFor` from the start
+- C: keep the second seat for every flag that names a competence
+
+Default: A.
+
+If wrong: under A a bundle may serve a section a role never needed, which the miss rate will show; under B the author maintains a map before any measurement asks for it.
+
+Answer:
+**Open (2026-11-29).** Decision 56 applies A.
+
+### Q65. The evidence vault: where, for how long, and what ships in T5?
+
+Priority: ****P2** (the numbers block T5)**.
+
+Why it matters: the pack said a host-local store and not where; inside the worktree it dies with the worktree. The numbers are proposals, labelled as such.
+
+Options:
+
+- A: a host-level vault under the product's state directory, keyed by repository, change and content hash; T5 ships `put`, `show`, `get`, `list` and `keep`; proposals: a default time to live of 90 days after closeout, a cap of 10 MB per body and of 200 MB per change; archive and unpack, export, and video are a later ticket (T8)
+- B: the same design with other numbers
+- C: the vault inside the repository's main checkout
+
+Default: A.
+
+If wrong: under A evidence outlives a clone the owner removes, at the price of a host-level directory; under C a lane writes into a checkout it does not own and the evidence dies with the clone.
+
+Answer:
+**Open (2026-11-29).** Decision 57 applies A. The numbers are the owner's to state.
+
+### Q66. What does the pilot gate after T4 measure, and when does it stop?
+
+Priority: ****P2****.
+
+Why it matters: no change has run under the design; the examples show sizes, not measured tokens. The numbers are proposals, labelled as such.
+
+Options:
+
+- A: three real changes per shape after T4; measured against the medians of the delivery study: tokens per change, turns per change and the miss rate; proposed stop rule: simplify before T5 if a light change needs more turns than today's lite path, or tokens per change do not fall by a third
+- B: other numbers
+- C: no gate
+
+Default: A.
+
+If wrong: under A a wrong design is caught after three changes per shape; under C it is caught when the cost shows in the measurement log, after the structure is built.
+
+Answer:
+**Open (2026-11-29).** Decision 58 applies A. The numbers are the owner's to state.
+
+### Q67. How is a test that already has a name cited?
+
+Priority: ****P1** (it blocks T0)**.
+
+Why it matters: `TC-` carries three meanings: a change-local case, a suite's own identifier such as `TC-SCAN-006`, and a third identifier the contract would mint for a test that already has one.
+
+Options:
+
+- A: cited by its own identifier, verbatim; a change-local `TC-<nn>` is minted only for a test without one
+- B: the contract always mints `TC-<nn>` and records the suite's name beside it
+
+Default: A.
+
+If wrong: under A one test has one name; under B every cited test carries two identifiers and the reader learns which one to use where.
+
+Answer:
+**Open (2026-11-29).** Decision 47 applies A.
+
+### Q68. Catalog housekeeping: prefixes in live use without a row
+
+Priority: ****P2****.
+
+Why it matters: ODR-0002 records `C-`, `NFR-` and `F-` in live use in change folders. The catalog has no row for the first two; `F-` has one letter where the grammar asks for two to five; `CEO-D-` is a registered prefix that contains a hyphen.
+
+Options:
+
+- A: register `C-` and `NFR-` with their meanings; keep a one-letter prefix for live identifiers only, never for a new space; read `CEO-D-` as the prefix `CEO-` with the scope segment `D`
+- B: rename the one-letter prefixes, which touches live identifiers
+
+Default: A.
+
+If wrong: under A the catalog documents practice as it is; under B every live `F-` and `C-` identifier is rewritten.
+
+Answer:
+**Open (2026-11-29).** The meanings of `C-` and `NFR-` are the owner's to state.
+
+### Q69. Do the command names follow the mapping of decision 59?
+
+Priority: ****P1** (it blocks T2)**.
+
+Why it matters: the naming audit (ODR-0003, C-1 to C-4, not negotiable) gives each command one meaning, joins new commands to an existing family where one fits, and never reuses a domain noun as a narrower command. The pack had a `change` family, a `pm` family, a `handover` command beside `dispatch handover`, and `pm brief` beside the `brief` family.
+
+Options:
+
+- A: the mapping of decision 59: the `change` commands join `contract`, `state` and `spend`; `handover draft` is `step handover`; the PM's items join `blockers`, `brief` and a new `decisions` family; `pm next` goes, because what to do next is `workflow next` and a note to act is a decision or a question
+- B: the same direction with other names; name them
+- C: keep `pm next` as a family of its own
+
+Default: A.
+
+If wrong: under A a name the owner dislikes stays until he names it; under C two families carry the PM's working state.
+
+Answer:
+**Open (2026-11-29).** Decision 59 applies A.
+
+### Q70. What is the lifecycle level called, and which family manages it?
+
+Priority: ****P2****.
+
+Why it matters: the product's locked `phase` family manages the lifecycle phases, and a rename of a locked name needs a superseding decision record and a code change (ODR-0003 C-6). The pack calls the lifecycle levels states and the Work-section units phases (`PH-`), and had the `phase` family take a state. The primitive catalogue's rule is one word per thing.
+
+Options:
+
+- A: the lifecycle levels are states; the Work section keeps phases and `PH-`; the `workflow` family (`status`, `next`, `reopen`) takes the lifecycle commands in T3, through a superseding decision record and a code change
+- B: the lifecycle levels stay phases and the `phase` family keeps its meaning; the Work-section units take a new name and a new prefix
+- C: keep the `phase` family taking a state
+
+Default: A.
+
+If wrong: under A one ticket carries a rename with its decision record; under B the identifier prefix of the Work section changes after it was just registered; under C one word names two things.
+
+Answer:
+**Open (2026-11-29).** Decision 60 applies A.
+
+### Q71. Which flags may the PM remove, and what needs the owner?
+
+Priority: ****P2** (it blocks T4)**.
+
+Why it matters: the autonomy model says an agent cannot lower the requirements of its verifiers, and that secrets, data deletion, publishing and payments are a standing human gate. The pack let the PM remove any tool-proposed flag with a reason, tune a role's mandatory set from fetch counts, and report a change to a CI workflow only to the reviewer.
+
+Options:
+
+- A: the PM removes `contract`, `environment-bound`, `first-of-a-kind` and `thin-coverage` only with a verified fact; `security`, `data`, `irreversible` and `protected-path` are removed only by the owner; a de-escalation on a flagged surface is the owner's; `irreversible` is derived by rule from the R4 list and the owner signs; a secret, a deletion or a CI workflow on a watchlist is an owner gate with no default; a change to a mandatory set is a proposal that lands as a reviewed change
+- B: the PM may remove any flag with a recorded reason, as the pack had it
+- C: every removed flag goes to the owner
+
+Default: A.
+
+If wrong: under A the owner is asked for four flags and for R4 surfaces; under B an agent lowers its own verifiers; under C the owner is asked for every false positive.
+
+Answer:
+**Open (2026-11-29).** Decision 61 applies A.
+
+### Q72. Is the evidence vault written under an independent collector identity?
+
+Priority: ****P2** (it blocks T5)**.
+
+Why it matters: `retrospectives.md` puts the evidence plane outside the write authority of the delivery agents, under a GET-only collector with its own identity. The pack's event log and evidence store are written by the tool that ran the delivery.
+
+Options:
+
+- A: the vault is written by the tool inside the lane, as the pack has it, and every record carries its trust level: the tool's own record is trusted for state and replay, a body is trusted through its content hash, and the independent collector of `retrospectives.md` reads the vault and is not built here
+- B: the vault is written under the collector identity from the start
+
+Default: A.
+
+If wrong: under A a retrospective trusts the delivery tool's own record until the collector exists; under B T5 grows by a collector identity.
+
+Answer:
+**Open (2026-11-29).** Decision 63 applies A.
+
+### Q73. May the pack annotate the other concept documents?
+
+Priority: ****P2****.
+
+Why it matters: the skim of the 25 other concepts found statements the pack supersedes (the per-change artifact set, the eleven phases, the tiers, PM notes as mechanical state, one model call per commit). Each of those documents has its own owner.
+
+Options:
+
+- A: the pack lists every superseded statement in its relations table (section 21) and leaves the documents to their owners, except the three registries that go stale: the primitive catalogue rows, the command registry families and the concepts index, which this round updates
+- B: annotate every superseded statement inline in the other documents
+
+Default: A.
+
+If wrong: under A a reader of the other concepts meets a stale statement until its owner annotates it; under B this round edits seven documents outside its brief.
+
+Answer:
+**Open (2026-11-29).** Decision 64 applies A.
+

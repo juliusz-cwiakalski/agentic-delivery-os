@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Cost view
 
-`jaiship change cost GH-416` as the tool would print it. The totals and the reads are the real figures of `10-evidence.md`. The tool did not exist, so no figure exists per phase. The PM brief never shows a figure from this view.
+`jaiship spend change GH-416` as the tool would print it. The totals and the reads are the real figures of `10-evidence.md`. The tool did not exist, so no figure exists per phase. The PM brief never shows a figure from this view.
 
 ```text
 change: GH-416   shape: phased   phases: 3   flags: 5 (4 at intake, 1 added at review round 1)

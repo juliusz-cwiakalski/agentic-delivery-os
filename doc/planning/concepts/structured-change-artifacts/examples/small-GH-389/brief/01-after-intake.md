@@ -29,4 +29,4 @@ Blockers: none.
 
 ## Missing (fetch on demand)
 - ticket: the mapping, seat by seat.
-- facts: VFACT-1 to VFACT-3, with how each was checked.
+- facts: VFACT-01 to VFACT-03, with how each was checked.

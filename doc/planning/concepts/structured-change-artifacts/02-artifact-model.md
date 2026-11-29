@@ -46,12 +46,12 @@ doc/changes/<YYYY-MM>/<date>--<REF>--<slug>/
 | 2 | Acceptance criteria | The author | The coder, the reviewer, the definition of done | Few (`AC-`): an example, a property or a table of vectors; a vague criterion cannot be proved and fails the lint |
 | 3 | Verified facts | The PM at intake, the author after it | The author and the readers | `VFACT-`, each with how it was checked: a path and an anchor, a command, a version |
 | 4 | Decisions and open questions | The author | The PM (one line each), the coder, the reviewer | `DEC-` with its purpose in one line; `OQ-` with a default, so delivery proceeds without an answer |
-| 5 | The oracle | The author; only the author revises it | The coder, the reviewer, the gates | One `PROOF-` or more per criterion, each naming its observable and its predicate (`16-testing-in-a-change.md`) |
-| 6 | The work | The author | The coder, the reviewer, the scheduler | `PH-` phases and `PH-02_S03` steps, each with its paths and its verify command; the phase title is a verb phrase with an object |
+| 5 | The proofs | The author; only the author revises it | The coder, the reviewer, the gates | One `PROOF-` or more per criterion, each naming its observable and its predicate (`16-testing-in-a-change.md`) |
+| 6 | The work | The author | The coder, the reviewer, the scheduler | `PH-` phases and `PH-02-S03` steps, each with its paths and its verify command; the phase title is a verb phrase with an object |
 | 7 | Risk flags and their add-ons | The tool proposes, the PM confirms | The PM, the reviewer, the CEO | Eight enumerated flags; a removed proposal carries a reason; `RSK-` statements with a mitigation; the add-ons follow from the flags (`15-classification-and-rounds.md`, part 2) |
 
-Free text lives only in declared slots: at most three per contract, each naming its reader or
-archived. A slot without a reader is never served. A field's shape is in `03-schemas.md`.
+Free text lives only in declared notes: at most three per contract, each naming its reader or
+archived. A note without a reader is never served. A field's shape is in `03-schemas.md`.
 
 ## Identifiers
 
@@ -64,7 +64,7 @@ part 10; decision 41):
 | `AC-` | A criterion: an example, a property or a table of vectors | change-local | The contract |
 | `PROOF-` | An obligation: the link from a criterion to its proof | change-local | The contract |
 | `VFACT-` | A verified fact of the diagnosis, with how it was checked | change-local | The contract |
-| `PH-` | A phase; a step is `PH-02_S03` | change-local | The contract |
+| `PH-` | A phase; a step is `PH-02-S03` | change-local | The contract |
 | `RSK-` | A risk statement with its mitigation | change-local | The contract |
 | `RFIND-` | A reader's finding, with its category and materiality | change-local | The tool, in the change's event log |
 | `TC-` | A test case: a test file and the case that proves an obligation | change-local | The contract |
@@ -74,7 +74,7 @@ part 10; decision 41):
 Rules:
 
 - References use identifiers, never names. A reference that resolves to nothing fails lint.
-- A phase and a step share one grammar, `PH-<nn>` and `PH-<nn>_S<nn>`. A reopened step keeps
+- A phase and a step share one grammar, `PH-<nn>` and `PH-<nn>-S<nn>`. A reopened step keeps
   its identifier.
 - Identifiers are monotonic. A revised criterion keeps its identifier; a criterion that stops
   applying is marked superseded and is never deleted or renumbered.
@@ -106,7 +106,7 @@ in `15-classification-and-rounds.md`, part 7.
 
 | Stage | What happens |
 |---|---|
-| Written | The tool writes it on the author's commands: `contract form` and `contract set` for the first write, `contract add` and `contract set` for an edit, `contract revise` for a new revision. Every write is one transaction and one commit (`04-cli.md`). |
+| Written | The tool writes it on the author's commands: `contract set` for the first write, `contract add` and `contract set` for an edit, `contract revise` for a new revision. Every write is one transaction and one commit (`04-cli.md`). |
 | Validated | `lint change` and `preflight` pass on a revision. The fact is in the event log; a reader's round closes on it. |
 | Superseded | A change to what must be true is a new revision with a recorded reason: a finding, a decision, a changed expectation. Identifiers are kept. |
 | Repaired | A file that fails lint, or was edited by hand, goes through `change repair`: the tool validates it and commits it with a `Repaired-By` trailer. |
@@ -162,6 +162,6 @@ A change in flight may carry a specification (`chg-<REF>-spec.md`), a test plan
 - A new version of the tool reads every shape the previous one wrote and writes only the
   current one. The contract is the only new shape.
 - `change migrate` moves a change to the contract and the typed open items. It refuses to drop
-  content: what has no slot is named, and the migration stops.
+  content: what has no note is named, and the migration stops.
 - The compatibility reader is removed when no open change uses those files. The tool reports
   that state, and no fixed period applies.

@@ -136,7 +136,7 @@ Settled in this pack, subject to your veto:
   not a substitute for path permissions).
 - The phased migration with a measured pilot, delivered as one epic with multiple pull
   requests.
-- The review decisions in `14-review-decisions.md`: extension slots, the worktree registry as
+- The review decisions in `14-review-decisions.md`: extension notes, the worktree registry as
   the primary change resolution, one lane and one change, a template-driven state machine,
   deterministic commits from the phase title, attribution instead of prohibition for hand
   edits, the audit as a learning signal, and the milestone contract deferred.

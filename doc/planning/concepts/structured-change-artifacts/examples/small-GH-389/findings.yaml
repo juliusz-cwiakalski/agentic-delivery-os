@@ -1,26 +1,28 @@
 # Worked example: what `jaiship review finding list GH-389` prints at the definition of done. Findings
 # live in the event log; this is a view of them, not a stored artifact (../../03-schemas.md).
 findings:
-  - id: RFIND-1
-    reader: coder
+  - id: RFIND-01
+    raisedBy: coder
     round: 1
     category: contract
     materiality: material
     path: tests/structure/namespace-layer.test.ts
     cites:
-      - PH-01_S01
-    summary: TC-LAYER-001 compares the configuration file with two committed digests, so PH-01_S01 turns it red, and the card names no criterion for it.
-    resolution: resolved
-    verifiedBy: reader
-  - id: RFIND-2
-    reader: reviewer
+      - PH-01-S01
+    summary: TC-LAYER-001 compares the configuration file with two committed digests, so PH-01-S01 turns it red, and the card names no criterion for it.
+    status: resolved
+    addressed:
+      by: contract-author
+    checkableBy: reader
+  - id: RFIND-02
+    raisedBy: reviewer
     round: 1
     category: fact
     materiality: useful
     path: .jaiship/config.yaml
     cites:
-      - VFACT-3
-      - OQ-1
-      - RSK-1
+      - VFACT-03
+      - OQ-01
+      - RSK-01
     summary: Nothing in the repository shows that zai-coding-plan/glm-5.4 reads an image; the two visual seats carry vision-capable on the word of the ticket.
-    resolution: raised
+    status: raised

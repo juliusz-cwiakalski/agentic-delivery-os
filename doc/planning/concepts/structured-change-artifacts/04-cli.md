@@ -15,28 +15,28 @@ it is the only way the contract is written.
 
 | Command | Run by | Writes | What it does |
 |---|---|---|---|
-| `contract form <ref>` | author | nothing | prints the form for the first write: the schema as a template, with the tool's proposals filled in |
+| `contract set <ref>` | author | nothing | prints the form for the first write: the schema as a template, with the tool's proposals filled in |
 | `contract set <ref> --from-file <form> [--section <id>]` | author | the contract | the first write, or a whole section |
 | `contract add <ref> --section <id> --from-file <item>`, or flags | author | the contract | appends one item to a list of the section |
-| `contract revise <ref> --reason <text> [--finding RFIND-<n>] --from-file <form>` | author | the contract | a new revision with a recorded reason; identifiers are kept; an item that stops applying is marked superseded |
+| `contract revise <ref> --reason <text> [--finding RFIND-<nn>] --from-file <form>` | author | the contract | a new revision with a recorded reason; identifiers are kept; an item that stops applying is marked superseded |
 | `pm next add`, `pm next done`, `pm blocker add`, `pm blocker clear`, `pm decision add`, `pm decision close` | PM | open items | the typed working state |
 | `blockers publish`, `blockers answer`, `blockers list` | PM, owner | open items | a question with its default, and its answer |
 | `pm brief` | PM, CEO | nothing | state plus the typed open items |
-| `handover draft <ref> --phase <PH->` | coder | nothing | prints the tool's draft, built from the events of the phase |
-| `step done <ref> PH-02_S03 [--handover <file>]`, `step reopen <ref> PH-02_S03 --reason <text>` | coder, PM | handovers; events | progress and a reopen are events over a stable identifier; the contract is not edited |
+| `step handover <ref> --phase <PH->` | coder | nothing | prints the tool's draft, built from the events of the phase |
+| `step done <ref> PH-02-S03 [--handover <file>]`, `step reopen <ref> PH-02-S03 --reason <text>` | coder, PM | handovers; events | progress and a reopen are events over a stable identifier; the contract is not edited |
 | `preflight <ref>` | any | events | the checks that run before any reader |
 | `lint change <ref>` | any | events | the steps and codes in `03-schemas.md` |
 | `review finding add`, `review finding withdraw`, `review finding list` | a reader; the PM and the CEO for `list` | events | typed findings |
-| `review finding resolve <ref> --id RFIND-<n>` | the coder, after its fix (`06-workflows.md`, E) | events | the fix closes the finding; the next round checks it |
+| `review finding resolve <ref> --id RFIND-<nn>` | the coder, after its fix (`06-workflows.md`, E) | events | the fix closes the finding; the next round checks it |
 | `review rounds allowed <ref> [--allow --reason <text>]` | reader, PM, CEO | an event with `--allow` | whether a further round is allowed |
 | `review verdict <ref> --round <n> --verdict pass\|fail` | reviewer | events | closes a round |
-| `obligation run <ref> --leg base\|candidate [--id PROOF-<n>] [--scope acceptance]` | gates, reviewer | events | the two legs |
-| `obligation mutate <ref> --id PROOF-<n> [--fault-set <name>]` | reviewer | an event | a mutation in a copy of the tree |
+| `obligation run <ref> --leg base\|candidate [--id PROOF-<nn>] [--scope acceptance]` | gates, reviewer | events | the two legs |
+| `obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>]` | reviewer | an event | a mutation in a copy of the tree |
 | `change current` | any | nothing | the resolved change |
-| `change classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7 | the flags, the kind, the shape and the tripwire |
-| `change cost <ref> [--phase <PH->] [--by role\|phase\|gate]` | any | nothing | the cost per role, phase and gate |
-| `change repair <ref> --file <path>` | a person or an agent | that file | the repair path, from a failing lint |
-| `change migrate <ref> [--dry-run]` | PM | the contract, open items | moves a change in flight; never drops content |
+| `contract classify <ref> [--confirm <flags>] [--remove <flag> --reason <text>]` | the tool proposes, the PM confirms | the contract, section 7 | the flags, the kind, the shape and the tripwire |
+| `spend change <ref> [--phase <PH->] [--by role\|phase\|gate]` | any | nothing | the cost per role, phase and gate |
+| `state repair <ref> --file <path>` | a person or an agent | that file | the repair path, from a failing lint |
+| `state migrate <ref> [--dry-run]` | PM | the contract, open items | moves a change in flight; never drops content |
 | `context bundle`, `context get` | any | nothing | the only read path for agents (`05-context-bundles.md`) |
 | `workflow next`, `workflow status` | PM | nothing | the gated state machine (`12-deterministic-core.md`) |
 | `phase`, `commit`, `verify` | as today | state | unchanged |
@@ -44,19 +44,19 @@ it is the only way the contract is written.
 Every command is `jaiship <command>`. The change is resolved from the worktree registry;
 `--change <ref>` serves CI, the main checkout and a cross-change operation. One lane, one
 change. Every write carries `--role`, `--expect-revision` and `--idempotency-key`. An agent
-reads with `context bundle --for <role> [--phase <PH->] [--step <PH-nn_Snn>] [--findings
+reads with `context bundle --for <role> [--phase <PH->] [--step <PH-nn-Snn>] [--findings
 RFIND-...]` and fetches one section on demand with `context get --section <id>`.
 
 ## The contract family
 
 - Seven sections, seven values of `--section`: `goal`, `criteria`, `facts`, `decisions`,
-  `oracle`, `work`, `flags`.
+  `proofs`, `work`, `flags`.
 - An option is for one field and a form is for many. A form is a view generated from the
   schema, prefilled, carrying the revision it is based on. It is edited in a scratch location,
   never in the change folder.
 - An identifier is minted only by a write to the contract. `contract add` takes the `--id`
   the author names, when it is free and registered, and otherwise allocates the next number.
-- The oracle is the author's. From another role the write is refused with
+- The proofs section is the author's. From another role the write is refused with
   `change.role.forbidden` and recorded as a finding of the category `contract`.
 
 ## Steps and handovers
@@ -72,7 +72,7 @@ RFIND-...]` and fetches one section on demand with `context get --section <id>`.
 - `preflight`: every cited path, anchor and version exists; every cited command runs once,
   under the command policy, and is checked for a pattern that matches itself; every changed
   literal is searched across the repository, its tests, its CI and its documentation; every
-  named gate exists; every criterion has an oracle entry; every check in a typed block of the
+  named gate exists; every criterion has a `proofs` entry; every check in a typed block of the
   ticket has an obligation. Exit 1 on a miss.
 - `review finding add` takes `--category`, `--materiality`, `--path`, `--round` and
   `--summary`, plus `--non-material-reason` when the category is design, contract, security or
@@ -104,7 +104,7 @@ RFIND-...]` and fetches one section on demand with `context get --section <id>`.
   role. The metric is the tool-written share of artifact changes, 95 percent or more after the
   pilot.
 - `change migrate` reads the files a change in flight carries and writes the contract and the
-  open items in one commit. Content with no slot is named, and the migration refuses
+  open items in one commit. Content with no note is named, and the migration refuses
   (`change.migrate.loss`). `--dry-run` prints the mapping. The earlier files stay until the
   change lands.
 
@@ -203,7 +203,7 @@ The JSON envelope carries `code`, `detail`, `path` and `field`, and what applies
 {
   "code": "change.command.not-allowed",
   "detail": "The command is not on the allowlist of this repository.",
-  "path": "oracle.obligations[2].command",
+  "path": "proofs.obligations[2].command",
   "field": "argv",
   "command": ["curl", "-s", "https://example.invalid/status"],
   "origin": "tracker"
@@ -222,7 +222,7 @@ transaction and the other commands add:
 | `change.resolve.ambiguous` | two candidates for the current change; the command never guesses |
 | `change.branch.behind` | the branch is behind its base; the PM syncs first. A write never rewrites history |
 | `change.file.legacy` | a write to a file a change in flight carries |
-| `change.migrate.loss` | the migration would drop content; it names what has no slot |
+| `change.migrate.loss` | the migration would drop content; it names what has no note |
 
 ## What agents may and may not do
 
@@ -231,7 +231,7 @@ their role; run `lint change`, `preflight` and the gates.
 
 May not: edit or write a stored file; run `git add` or `git commit` for one; read a whole
 artifact when a bundle exists; run a command outside the policy through the tool; write the
-oracle unless they are the author.
+proofs section unless they are the author.
 
 The envelope never contains the change folder or an artifact path. `context get --raw` is for
 debugging. Reads are behavior, not a security boundary; a deny on writes is added if the pilot
@@ -243,23 +243,23 @@ One neutral change: `GH-77`, a `--json` output for an export command. Every writ
 `--expect-revision` and `--idempotency-key`; the examples show them on the first only.
 
 ```bash
-# A criterion and its obligation. AC-1 and PROOF-1 are minted by these two writes.
-jaiship contract add GH-77 --section criteria --role pm --form example --id AC-1 \
+# A criterion and its obligation. AC-01 and PROOF-01 are minted by these two writes.
+jaiship contract add GH-77 --section criteria --role pm --type example --id AC-01 \
   --statement "Given a finished export, when --json is passed, stdout is one JSON document that parses." \
   --expect-revision 3 --idempotency-key ef0c971b-be32-4cf8-8900-3801bca0168c
-jaiship contract add GH-77 --section oracle --role pm --id PROOF-1 --criterion AC-1 \
-  --claim "The JSON branch produces a document a script can parse." \
+jaiship contract add GH-77 --section proofs --role pm --id PROOF-01 --criterion AC-01 \
+  --establishes "The JSON branch produces a document a script can parse." \
   --observable "The stdout of export --json, captured as one string." \
   --predicate "The string parses as one JSON object whose jobs array is not empty." \
-  --method test --test TC-EXPORT-001 --boundary "Not a failed export." \
-  --baseline red --required-for-merge
+  --method test --test TC-EXPORT-001 --not-proven "Not a failed export." \
+  --expected-on-base red --required-for-merge
 ```
 
 ```bash
 # Progress, a finding, and whether another round is earned.
-jaiship step done GH-77 PH-01_S01 --role coder
+jaiship step done GH-77 PH-01-S01 --role coder
 jaiship review finding add GH-77 --role reviewer --round 1 --category coverage \
-  --materiality material --path tests/cli/export-json.test.ts --cites PROOF-1 \
+  --materiality material --path tests/cli/export-json.test.ts --cites PROOF-01 \
   --summary "The test stays green with the JSON branch removed."
 jaiship review rounds allowed GH-77
 ```
@@ -268,5 +268,5 @@ jaiship review rounds allowed GH-77
 # The two legs, then a mutation the reviewer asks for.
 jaiship obligation run GH-77 --leg base --scope acceptance
 jaiship obligation run GH-77 --leg candidate
-jaiship obligation mutate GH-77 --id PROOF-1 --role reviewer
+jaiship obligation mutate GH-77 --id PROOF-01 --role reviewer
 ```

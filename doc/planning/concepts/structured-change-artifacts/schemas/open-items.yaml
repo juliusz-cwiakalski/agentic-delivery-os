@@ -18,7 +18,7 @@ questions:
     text: May the JSON document carry a version field from the first release?
     default: No. A later change adds it when a consumer asks for it.
     owner: pm
-    oq: OQ-1
+    oq: OQ-01
     askedAt: 2026-11-28T09:10:00Z
     answer: null
     answeredAt: null
@@ -27,13 +27,13 @@ decisions:
     text: Decide whether the export guide needs a note for scripts that parse the text output.
     owner: pm
     cites:
-      - RSK-1
-    due: PH-01_S02
+      - RSK-01
+    due: PH-01-S02
     raisedAt: 2026-11-28T09:12:00Z
 nextActions:
   - ref: 3
     text: Ask the doc-syncer for the export guide before the pull request is opened.
     owner: pm
     blocking: false
-    due: PH-01_S02
+    due: PH-01-S02
     raisedAt: 2026-11-28T09:12:00Z

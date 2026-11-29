@@ -622,6 +622,262 @@ the coder and 61 for the reviewer. The stored file should still match the intent
 The card of the small example should come to about 100 lines. The schema change lands in T2,
 and the examples are emitted again then.
 
+### 44. The tool allocates every change-local identifier
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q53.** The author may
+propose a number, never a prefix. The tool validates it against the register: a registered
+prefix, the grammar, unique across all revisions of the change, never reused. It fills a
+missing number with the next free one and normalizes the padding. `contract set <ref>` without
+a file prints the form with the next free number filled in for every new item. The tool alone
+allocates `RFIND-`. A one-pass write carries about sixty identifiers with references between
+them; a label mapping would add machinery, and validation is the tool's job.
+
+
+### 45. Two digits in every change-local space
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q54.** `AC-01`, `PH-01`,
+`RFIND-01`, `DEC-01`. A durable register keeps the width of its catalog row (`ADR-0001`,
+`RTC-017`, `INVAR-001`). The tool writes and normalizes the numbers, so nobody remembers a
+width. The owner's reservation is recorded: padding is a convention for sort order, not a need
+of the tool.
+
+
+### 46. Scoped identifiers
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q55.** The identifier
+catalog gains rule R12: the segments after the prefix narrow the scope from outer to inner,
+and the last is the item's own. A step is `PH-01-S02`. A grouping word is not an item
+(`TC-SCAN-006`). A scoped identifier is cited in full, and code never parses it: the parent
+and the group are fields. One mechanism replaces the underscore the pack used for nesting and
+the hyphen the catalog's rows already used.
+
+
+### 47. The catalog extended
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q56, Q67 and Q68.** Six
+rows (`AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`, `RFIND-`), R12, the width statement, and one
+rule for tests: a test that already carries its own identifier in its suite is cited by it and
+never minted again; a change-local `TC-<nn>` is minted only for a test without one. The
+registry is mirrored in a machine-readable register with a lint (ticket T0). The catalog is
+adopted by reference in ODR-0002, so the owner confirms these changes.
+
+
+### 48. The index is a projection
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q57.** `change ids <ref>`
+prints every identifier of the change with its kind, status, home and the revision that minted
+it. The home of a space is the allocator the catalog names: a section of the contract, the
+event log for `RFIND-`, the repository's register for `INVAR-`. Nothing is stored twice.
+
+
+### 49. Names that explain themselves
+
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q58.** The owner found
+`slots` misleading and asked for names that explain themselves.
+
+| Was | Is | Why |
+|---|---|---|
+| `slots`, `slot` | `notes`, `note` | a slot sounds like a position; these are free text |
+| `useIn` | `readBy` | says who reads it |
+| `archive` | `archived` | a state, not an action |
+| the `kind` of a path | `edit` | `kind` named three things |
+| the `change` of an interface item | `impact` | the change is the whole artifact |
+| the section `oracle` | `proofs` | "oracle" is testing jargon and named two things; "the repository's oracle" keeps its word |
+| the `claim` of an obligation | `establishes` | a plain verb |
+| `baseline` | `expectedOnBase` | says what it is |
+| `boundary` | `notProven` | says what it holds |
+| `addOnOf` | `addedBy` | reads as words |
+| the `form` of a criterion | `type` | "form" named three things |
+| the `reader` of a finding | `raisedBy` | the lint is not a reader |
+| `resolution` of a finding | `status` | it is a status |
+| `verifiedBy` of a finding | `checkableBy` | says who can confirm the fix |
+| `contract form` | `contract set` with no file | one command fewer |
+
+Kept, with the reason: `leg` (one metaphor, defined once), `method`, `observable` and
+`predicate` (the owner's words for an obligation), `materiality` (the owner's), and the `kind`
+of the change.
+
+### 50. Findings: a life cycle, and the definition of done checks it
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q59.** Statuses: `raised`;
+`resolved` (the fixer's claim, with the step or the revision that addresses it); `closed`
+(confirmed by the next verdict, or by a recorded run for a mechanical finding); `withdrawn`;
+`accepted` (by the PM, with a reason and an expiry; a material finding only by the CEO).
+Planned is derived from a reference and never stored. The route follows the category: code,
+coverage, security, data and environment go to the coder in delivery; design, contract and
+fact go to the contract author through the PM, as a new revision; process and format go to
+the PM; a mechanical finding blocks until closed. Two remediation forms: reopen the step with
+the findings attached, or one remediation step that cites them all. The definition of done
+requires every finding to be `closed`, `withdrawn` or `accepted`. A role sees a finding only
+when it acts on it. The owner's idea, that a finding planned in a step is addressed, holds for
+the code categories and is corrected where it let the fixer close the reviewer's finding.
+
+
+### 51. Lists, batch, and the shape of every command
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q60.** (a) `--from-file`
+accepts one item or a list. (b) `change apply <ref> --from-file ops.yaml`: an ordered list of
+existing operations, validated as a whole and applied as one write transaction, one commit and
+one event per operation. (c) No command is interactive, and every write prints the state and
+the next allowed command. Planning a remediation from findings automatically is parked.
+
+
+### 52. Pull-request mode reads through the tool
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q61.** `.gitattributes`
+marks the tool-written files `-diff` and `linguist-generated`. `change show <ref>
+[--since-revision <n>]` renders the contract and what changed since a revision. A reviewer
+outside a lane runs `context bundle --for reviewer --ref <ref>`. The reviewer never edits the
+contract and uses three commands: `obligation run`, `obligation mutate`, `review finding add`.
+How a plain pull-request comment becomes a finding is open.
+
+
+### 53. The conflict verdict is `change conflicts <ref> <ref>`
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q62.** It compares the
+declared paths of two contracts, runs at admission to delivery and again before the pull
+request, and the queue runs it pairwise for every ready change. It is ticket T6 on its own,
+after T2; the audit of its predictions is T7.
+
+
+### 54. The preflight runs again at admission to delivery
+
+**Decision of the CEO, 2026-11-29, under delegated authority.** The base may have moved while
+the change waited. It is a tool step and it writes nothing on a pass.
+
+
+### 55. A phase may name its executor
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q63.** An optional
+`executor` on a phase: `coder` by default, `doc-syncer`, `acceptance-author`; only a role with
+a bundle contract. The add-ons stay the default. The preflight proposes candidates for `docs:`.
+A `fix` carries no document unless the documents were also wrong; a `behavior-change` always
+carries one.
+
+
+### 56. Deferred and cut
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q64.** `contextFor`
+leaves the first slices and returns when the miss rate shows a need. `contract form` folds
+into `contract set`. The second reviewer seat in round one stays only for `security`.
+
+
+### 57. The evidence vault
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q65.** Host-level, under
+the product's state directory, keyed by repository, change and content hash. `evidence put`
+(the tool only), `show`, `get`, `list`, `keep`. A time to live after closeout and size caps
+apply; their numbers are proposals. Archive and unpack, export and video are a later ticket
+(T8).
+
+
+### 58. The pilot gate after T4
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q66.** Three real
+changes per shape, measured against the medians of the delivery study on tokens per change,
+turns per change and the miss rate, with a stop rule the owner states.
+
+### 59. Command names follow the naming audit
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q69.** The naming audit
+(ODR-0003, C-1 to C-4) gives each command one meaning, joins a new command to an existing
+family where one fits, and never reuses a domain noun as a narrower command. The `change`
+family dissolves; `pm` goes.
+
+| Was | Is | Family | Why |
+|---|---|---|---|
+| `change classify` | `contract classify` | `contract` (new) | it writes the flags section of the contract |
+| `change show` | `contract show` | `contract` | it renders the contract |
+| `change ids` | `contract ids` | `contract` | the identifiers live in the contract |
+| `change conflicts` | `contract conflicts` | `contract` | it compares the Work sections of two contracts |
+| `change repair` | `state repair` | `state` (exists) | the family administers the persisted stores |
+| `change migrate` | `state migrate` | `state` | it moves a change in flight |
+| `change apply` | `state apply` | `state` | it applies typed writes to the stores in one transaction |
+| `change current` | `workflow status` | `workflow` (new) | what is happening now |
+| `change cost` | `spend change` | `spend` (exists) | cost is that family's object |
+| `change audit` (T7) | `retro conflicts` | `retro` (exists) | a learning signal |
+| `handover draft` | `step handover` | `step` (new) | `handover` keeps one meaning beside `dispatch handover` |
+| `pm brief` | `brief change` | `brief` (exists) | one brief family |
+| `pm blocker add`, `pm blocker clear` | `blockers add`, `blockers clear` | `blockers` (exists) | one blockers family |
+| `pm decision add`, `pm decision close` | `decisions add`, `decisions close` | `decisions` (new) | a decision to take |
+| `pm next add`, `pm next done` | none | | what to do next is `workflow next`; a note to act is a decision or a question |
+
+Two more names: the bundle's miss rate is the **bundle fetch rate**, because "miss rate" names
+a retrieval failure of durable memory in the memory concepts; and the **change capsule is the
+episode**, the handovers being its continuity records. The error codes keep `change.` as their
+namespace: there the word names the domain concept, not a command.
+
+
+### 60. The lifecycle commands join the `workflow` family
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q70.** The lifecycle
+levels are states and the Work section keeps phases and `PH-`. `workflow status`, `workflow
+next` and `workflow reopen <ref> <state> --reason RFIND-<nn>` take the lifecycle commands from
+the `phase` family. The `phase` family is a locked name: T3 supersedes it with a decision
+record and a code change, as ODR-0003 C-6 requires. `phase complete` is not typed by an agent:
+the tool records a transition when its guard passes.
+
+
+### 61. Autonomy: what the PM may loosen, and what needs the owner
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q71.** The autonomy model
+(`../software-delivery-autonomy.md`) binds: an agent cannot lower the requirements of its
+verifiers, and secrets, data deletion, publishing and payments are a standing human gate (R4).
+
+1. The PM removes a tool-proposed flag only with a verified fact, and only `contract`,
+   `environment-bound`, `first-of-a-kind` and `thin-coverage`. `security`, `data`,
+   `irreversible` and `protected-path` are removed only by the owner.
+2. A de-escalation from the flagged or the phased shape, on a flagged surface, is the owner's.
+3. `irreversible` is derived by rule from the R4 list; the tool proposes it from paths and
+   literals, and the owner signs.
+4. A secret, a deletion, or a CI workflow or test configuration on the watchlist of an
+   obligation, is an owner gate: an open item with no default, recorded as an event when
+   signed.
+5. A change to a role's mandatory set is a proposal the tool reports from the fetch counts. It
+   lands only as a reviewed change to the tool; no set edits itself.
+
+
+### 62. The cost record goes to the measurement log the decisions name
+
+**Decision of the CEO, 2026-11-29, under delegated authority.** The cost record is one row per
+change in `measurement-baseline.yaml`, the single measurement log the decisions name (ODR-0002
+DC-5). Its spine changes from one row per PM-notes file to one row per change folder; T1
+amends that spec. The four figures are registered as `MET-` rows with `INS-` slices. The writer
+is `closeout`. Live cost is derived by joining the harness telemetry by `runId` to the phase
+and the gate, as `../harness-telemetry.md` already provides; a telemetry field is added only
+where the join cannot answer.
+
+
+### 63. Every record carries its trust level
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q72.** The capsule's
+events are the tool's own record of the delivery: trusted for state and for replay, not as
+independent evidence. An evidence body is trusted through its content hash. The independent
+collector of `../retrospectives.md` reads the vault through `evidence get` and is not built by
+this pack.
+
+
+### 64. Relations to the other concepts are stated, not restated
+
+**Decision of the CEO, 2026-11-29, under delegated authority; open in Q73.** Section 21 lists,
+for each related concept, what the pack takes, composes, extends or supersedes, with the
+locator. The open items of the PM compose `AttentionState`, `DecisionItem` and `Ask` of the
+primitive catalogue. The command policy adds four rules from the container concepts: egress
+denied by default, raw-API subcommands blocked, a payload cap, a denial recorded as an event
+with its policy decision. The allowlist is read from the merge base, like the surface map. An
+owner ask carries a takeover packet. Every verify command names the CI job it mirrors. The
+three registries that go stale are updated in this round: the primitive catalogue rows, the
+command registry families and the concepts index.
+
+
+### 65. A bundle that is too large warns and is still served
+
+**Decision of the CEO, 2026-11-29, under delegated authority.** The memory concepts enforce
+their load budgets by lint over memory files. A bundle is built by the tool from sections a
+role must have: refusing to serve one would stop the delivery, so the per-shape warning line
+warns and drops nothing. The removal test and the bundle fetch rate are what keep it small.
+
 ## Summary of the design changes
 
 | Area | Change |
@@ -658,6 +914,28 @@ and the examples are emitted again then.
 | Trust | A command policy, a write transaction, the map read from the merge base |
 | Migration | Read every earlier shape, write only the contract; never drop content |
 | Compact form | One line per path, paths listed once, a command defined once (proposal, decision 43) |
+| Identifier allocation | The tool allocates; the author may propose a number (decision 44, Q53) |
+| Padding | Two digits in every change-local space (decision 45, Q54) |
+| Scoped identifiers | `PH-01-S02`, catalog rule R12 (decision 46, Q55) |
+| Catalog | Six rows, R12, tests cited by name, a register and a lint (decision 47, Q56, Q67, Q68) |
+| Index | `change ids`, a projection (decision 48, Q57) |
+| Names | `notes`, `proofs`, `edit`, `impact` and the rest of decision 49 (Q58) |
+| Findings | Five statuses, a route by category, and the definition of done checks them (decision 50, Q59) |
+| Batch | List inputs; `change apply`; no interactive command (decision 51, Q60) |
+| Pull-request mode | `.gitattributes`, `change show`, a bundle outside a lane (decision 52, Q61) |
+| Conflicts | `change conflicts`, ticket T6 on its own (decision 53, Q62) |
+| Admission | The preflight again at admission (decision 54) |
+| Executor | An optional executor on a phase (decision 55, Q63) |
+| Deferred | `contextFor`, `contract form`, the second seat (decision 56, Q64) |
+| Evidence vault | Host-level; five commands in T5 (decision 57, Q65) |
+| Pilot gate | After T4, with a stop rule (decision 58, Q66) |
+| Command names | The `change` and `pm` families dissolve into existing families (decision 59, Q69) |
+| Lifecycle commands | `workflow status`, `next`, `reopen` (decision 60, Q70) |
+| Autonomy | Four flags and every R4 surface are the owner's (decision 61, Q71) |
+| Cost record | `measurement-baseline.yaml`, one row per change (decision 62) |
+| Trust | Every record carries its trust level (decision 63, Q72) |
+| Relations | Section 21; three registries updated (decision 64, Q73) |
+| Bundle size | Warns and is served (decision 65) |
 | Testing | The coder writes the tests; an acceptance author for `security` and `data` |
 | Light shape | The coder is the first reader; the ticket coverage and the preflight; no reader session for every change |
 
@@ -665,7 +943,7 @@ and the examples are emitted again then.
 
 Every numbered question has an answer or a confirmed default. After the critique of
 2026-11-28 (`REVIEW-2026-11-28-critique-grid.md`, disposition in
-`REVIEW-2026-11-28-ceo-disposition.md`), eight points are the owner's to confirm or veto:
+`REVIEW-2026-11-28-ceo-disposition.md`), twenty-nine points are the owner's to confirm or veto:
 
 - The light shape keeps a pre-code check through the coder as first reader (decision 35).
 - The base leg runs once per change for the acceptance obligations (decision 37).
@@ -676,3 +954,6 @@ Every numbered question has an answer or a confirmed default. After the critique
 - Three questions opened by the lifecycle guide on 2026-11-29, Q50 to Q52 in `09-open-points.md`:
   the returns after a failed gate and at `dod`, the event kinds the fold reads, and the scheduler
   fields of the plan. Each carries a default; Q51 blocks T1.
+- The sixteen questions of review 1, Q53 to Q68 in `09-open-points.md`: each is applied as
+  its default in decisions 44 to 58 and is reversed by one answer.
+- The five questions of the concepts skim, Q69 to Q73, applied as decisions 59 to 64.

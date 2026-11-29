@@ -24,7 +24,7 @@ committed digests and failed on the edit. Five files, +86 and -54, squash commit
 | Fact | Finding |
 |---|---|
 | Surface | One configuration file: which model runs each of the 24 delivery agents, the coder and the reviewer included. If it is wrong, every later delivery changes. No credential value changes. |
-| Decisions | Two. DEC-1 is the mapping of the owner. DEC-2, what `TC-LAYER-001` asserts in place of its digests, was taken in delivery; the real change left it in a commit message. |
+| Decisions | Two. DEC-01 is the mapping of the owner. DEC-02, what `TC-LAYER-001` asserts in place of its digests, was taken in delivery; the real change left it in a commit message. |
 | Oracle | The two reference suites (91 cases), `TC-LAYER-001` (3 cases) and the CI battery. Kind `infra`, the row "Infra or config" of `../../16-testing-in-a-change.md`. |
 | Flags | Proposed and confirmed: `protected-path`. None removed. |
 | Shape | Flagged: the light shape, the pre-code reader and a deep review. One phase, one step, three criteria. |
@@ -62,6 +62,6 @@ literal search, the merge refusal. Invented: every session, run, digest and time
 reviewer's finding, since no review happened. The pre-code reader found nothing: the digests
 are a fact that a run shows.
 
-One thing could not follow the pack. The repository names its cases with two words
-(`TC-POL-SEAT-005`) and the schema admits one, so the card mints `TC-ADOPT-001` and names the
-case by its title.
+The repository names its cases with two words (`TC-POL-SEAT-005`) and the grammar admits one
+before the number, so the card cites `TC-LAYER-001` as its suite names it and mints `TC-01` for
+the seat matrix case, which has no identifier and is named by its title.

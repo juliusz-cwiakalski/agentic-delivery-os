@@ -15,17 +15,17 @@ revisions=contract:5 handovers:PH-01:1 PH-02:1 PH-03:1
 ## Ticket (origin: the ticket)
 The lane pushes its own last evidence commit before it stops, with three acceptance criteria; the full text on demand.
 
-## Criteria claimed and the proofs recorded (origin: contract.oracle; runs from the event log)
+## Criteria claimed and the proofs recorded (origin: contract.proofs; runs from the event log)
 | AC | PROOF | Candidate leg | Evidence |
 |---|---|---|---|
-| AC-1 | PROOF-1 | PASS | the lane-push suite, 2 cases |
-| AC-2 | PROOF-2 | PASS | the resolution suite |
-| AC-3 | PROOF-3 | PASS | the fold suite, 12 cases |
-| AC-4 | PROOF-4 | PASS | the fold suite |
-| AC-5 | PROOF-5, PROOF-6 | PASS | the causes suite; the surfaces suite, 12 cases |
-| AC-6 | PROOF-7 | PASS | the status golden host |
-| AC-7 | PROOF-8 | PASS | three documentation suites |
-Base leg, recorded before the first phase: PROOF-6 and PROOF-7 red by failed assertions; PROOF-8 green, a guard.
+| AC-01 | PROOF-01 | PASS | the lane-push suite, 2 cases |
+| AC-02 | PROOF-02 | PASS | the resolution suite |
+| AC-03 | PROOF-03 | PASS | the fold suite, 12 cases |
+| AC-04 | PROOF-04 | PASS | the fold suite |
+| AC-05 | PROOF-05, PROOF-06 | PASS | the causes suite; the surfaces suite, 12 cases |
+| AC-06 | PROOF-07 | PASS | the status golden host |
+| AC-07 | PROOF-08 | PASS | three documentation suites |
+Base leg, recorded before the first phase: PROOF-06 and PROOF-07 red by failed assertions; PROOF-08 green, a guard.
 
 ## Commands the tool ran (origin of each: author or tool; results from the event log)
 | Command | Origin | Result |
@@ -33,7 +33,7 @@ Base leg, recorded before the first phase: PROOF-6 and PROOF-7 red by failed ass
 | pnpm typecheck; pnpm test on the lane-push suites; pnpm check:prompt; obligation run, both legs | author; author; author; tool | exit 0; exit 0; exit 0; recorded above |
 
 ## Decisions, non-goals, handovers (origins: contract.decisions.taken, contract.goal.nonGoals, handovers)
-DEC-1 to DEC-7 and NG-1 to NG-11, one line each. The two the diff can break by accident: NG-2 (no vocabulary growth) and NG-4 (no delivered push removed or narrowed).
+DEC-01 to DEC-07 and NG-01 to NG-11, one line each. The two the diff can break by accident: NG-02 (no vocabulary growth) and NG-04 (no delivered push removed or narrowed).
 Open risks of the handovers: PH-01, the seam's argv is used as delivered; PH-02, a record of another attempt contributes nothing; PH-03, the final message is not machine-observable.
 
 ## Flags and the watchlist (origins: contract.flags; computed by the tool)

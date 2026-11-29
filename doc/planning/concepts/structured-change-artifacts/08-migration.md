@@ -82,7 +82,7 @@ Decision 40 states the rules. They are acceptance criteria of T2.
   artifacts: the contract, the typed open items and the handovers.
 - **Files in flight stay.** The files of a change in flight stay until it lands. No command
   converts a change behind its lane.
-- **A migration refuses to drop content.** `jaiship change migrate <ref>` converts a change
+- **A migration refuses to drop content.** `jaiship state migrate <ref>` converts a change
   in one commit, after a backup commit. When a fact has no place in the contract, the
   migration is refused and the fact is named.
 - **The compatibility reader leaves on evidence.** It goes when no open change uses the
@@ -107,10 +107,10 @@ lane starts. A lane in flight meets the new version at its next command.
    version writes only the current shape, so it never revises an earlier file; a write to one
    is refused with `change.file.legacy`.
 3. **A needed revision goes through the migration.** When a state must revise an earlier
-   file, the PM runs `jaiship change migrate <ref>` at the state boundary. The migration
+   file, the PM runs `jaiship state migrate <ref>` at the state boundary. The migration
    converts what has a place and adds the contract; the earlier files stay until the change
    lands. What has no place is named and the migration is refused. The lane then either
-   gives the fact a place (a decision record, a typed open item, a free-text slot) and
+   gives the fact a place (a decision record, a typed open item, a free-text note) and
    migrates, or lands on the files it has.
 4. **Progress is an event.** Steps, rounds, findings and gate results are recorded as events
    over either set of files. Nothing is written into an earlier document.

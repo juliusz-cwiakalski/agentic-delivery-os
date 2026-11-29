@@ -20,28 +20,28 @@ and `--idempotency-key` that every write carries are left out.
 
 ```bash
 # PM
-jaiship change classify GH-77
+jaiship contract classify GH-77
 # proposal: contract, from src/cli/export.ts against the surface map; kind feature; shape light
 
 # PM: the diagnosis, recorded before the card
-jaiship contract add GH-77 --section facts --id VFACT-1 --statement "The export command prints its progress through the shared logger, which writes to stdout." \
+jaiship contract add GH-77 --section facts --id VFACT-01 --statement "The export command prints its progress through the shared logger, which writes to stdout." \
   --check read --target src/cli/export.ts#run --observed "three log.progress calls"
-jaiship contract add GH-77 --section facts --id VFACT-2 --statement "No JSON renderer for the export summary exists in src/cli." \
+jaiship contract add GH-77 --section facts --id VFACT-02 --statement "No JSON renderer for the export summary exists in src/cli." \
   --check command --argv git grep -n render-json src/cli --observed "No match."
 
 # PM: the flags, one by one
-jaiship change classify GH-77 --remove contract \
+jaiship contract classify GH-77 --remove contract \
   --reason "The export command is used by a person at a terminal; no service or client consumes its stdout."
 
-jaiship contract form GH-77 > /tmp/contract-form.yaml
-# the PM fills the goal, the criteria, the oracle, the work and the slot, then writes the card
+jaiship contract set GH-77 > /tmp/contract-form.yaml
+# the PM fills the goal, the criteria, the proofs, the work and the note, then writes the card
 jaiship contract set GH-77 --from-file /tmp/contract-form.yaml
 jaiship lint change GH-77
 # pass: every criterion has an obligation
 jaiship preflight GH-77
 # pass: every cited path exists or is declared an addition; 3 commands ran under the policy
 jaiship workflow next
-# state: delivery, phase PH-01, step PH-01_S01, agent coder
+# state: delivery, phase PH-01, step PH-01-S01, agent coder
 jaiship context bundle --for coder --phase PH-01
 ```
 
@@ -62,11 +62,11 @@ its checks matched to an obligation.
 # PM: the first draft of the card
 jaiship preflight GH-77
 # exit 1, nothing written. Mechanical findings, resolved by the tool after their fix:
-#   RFIND-1, fact: src/cli/export-summary.ts is cited as a modify path and does not exist
-#   RFIND-2, process: AC-3 has no obligation
-#   RFIND-3, process: `node bin/export.js --help | grep json` needs a shell (`change.command.not-allowed`)
-jaiship contract form GH-77 > /tmp/contract-form.yaml
-# the PM corrects the path, gives the command an expected output, adds PROOF-3
+#   RFIND-01, fact: src/cli/export-summary.ts is cited as a modify path and does not exist
+#   RFIND-02, process: AC-03 has no obligation
+#   RFIND-03, process: `node bin/export.js --help | grep json` needs a shell (`change.command.not-allowed`)
+jaiship contract set GH-77 > /tmp/contract-form.yaml
+# the PM corrects the path, gives the command an expected output, adds PROOF-03
 jaiship contract revise GH-77 --reason "preflight" --from-file /tmp/contract-form.yaml
 jaiship preflight GH-77
 # exit 0
@@ -76,19 +76,19 @@ jaiship context bundle --for coder --phase PH-01
 jaiship review finding add GH-77 --round 1 --category contract --materiality material \
   --ticket "last paragraph" \
   --summary "The ticket asks for the same flag on the import command; the scope excludes it."
-# RFIND-4. The card returns to its author.
+# RFIND-04. The card returns to its author.
 jaiship workflow next
-# state: contract, agent: pm, reason: RFIND-4
+# state: contract, agent: pm, reason: RFIND-04
 
 # PM: trace the import command, then include it or record why it is out of scope
-jaiship contract form GH-77 > /tmp/contract-form.yaml
-jaiship contract revise GH-77 --reason "RFIND-4" --finding RFIND-4 --from-file /tmp/contract-form.yaml
+jaiship contract set GH-77 > /tmp/contract-form.yaml
+jaiship contract revise GH-77 --reason "RFIND-04" --finding RFIND-04 --from-file /tmp/contract-form.yaml
 jaiship lint change GH-77
 jaiship preflight GH-77
 
 # coder, a new session
 jaiship context bundle --for coder --phase PH-01
-# a new revision, with RFIND-4 and the scope or the non-goal that answers it
+# a new revision, with RFIND-04 and the scope or the non-goal that answers it
 ```
 
 **What each agent sees.** The coder sees the ticket and the card side by side; its finding
@@ -108,19 +108,19 @@ same gap goes to the CEO the same way; the lane does not write a third card for 
 ```bash
 # pre-code reader, round 1. The contract passed the lint and the preflight.
 jaiship context bundle --for pre-code-reader
-jaiship review finding add GH-416 --round 1 --category design --materiality material --cites AC-2 \
+jaiship review finding add GH-416 --round 1 --category design --materiality material --cites AC-02 \
   --path packages/core/src/app/dispatch-lane-push.ts \
   --summary "The append follows a failed act with no fence check; two lanes can append one ref."
-# RFIND-1
-jaiship review finding add GH-416 --round 1 --category coverage --materiality useful --cites AC-3 \
+# RFIND-01
+jaiship review finding add GH-416 --round 1 --category coverage --materiality useful --cites AC-03 \
   --summary "No boundary case for a cause token at the edge of the vocabulary."
-# RFIND-2. The lint minted RFIND-3 (fact): VFACT-2 cites a test by a path that moved.
+# RFIND-02. The lint minted RFIND-03 (fact): VFACT-02 cites a test by a path that moved.
 
 # contract author: the contract returns with the findings
-jaiship context bundle --for contract-author --findings RFIND-1,RFIND-2,RFIND-3
-jaiship contract add GH-416 --section decisions --id DEC-3 --question "When is the record appended?" \
+jaiship context bundle --for contract-author --findings RFIND-01,RFIND-02,RFIND-03
+jaiship contract add GH-416 --section decisions --id DEC-03 --question "When is the record appended?" \
   --choice "Only after the fence accepts the ref; a refusal records the cause and nothing else."
-jaiship contract revise GH-416 --reason "RFIND-1 to RFIND-3" --finding RFIND-1 --from-file /tmp/contract-form.yaml
+jaiship contract revise GH-416 --reason "RFIND-01 to RFIND-03" --finding RFIND-01 --from-file /tmp/contract-form.yaml
 jaiship lint change GH-416
 # pass: the lint re-sweeps the whole contract in the same round
 jaiship preflight GH-416
@@ -132,11 +132,11 @@ jaiship review rounds allowed GH-416
 jaiship context bundle --for pre-code-reader
 jaiship review finding add GH-416 --round 2 --category design --materiality useful \
   --non-material-reason "The fence check runs before the append." --summary "..."
-# RFIND-4: not material
+# RFIND-04: not material
 jaiship review rounds allowed GH-416
 # allowed: false. Round 2 had no material finding.
 jaiship workflow next
-# state: delivery, phase PH-01, step PH-01_S01, agent coder
+# state: delivery, phase PH-01, step PH-01-S01, agent coder
 ```
 
 **What each agent sees.** The reader sees the ticket, the non-goals, the seven sections, the
@@ -158,16 +158,16 @@ decision that changed in between.
 ```bash
 # coder, PH-02
 jaiship context bundle --for coder --phase PH-02
-jaiship step done GH-416 PH-02_S01
-jaiship handover draft GH-416 --phase PH-02 > /tmp/handover-PH-02.yaml
+jaiship step done GH-416 PH-02-S01
+jaiship step handover GH-416 --phase PH-02 > /tmp/handover-PH-02.yaml
 # the tool drafts from the events: steps done, files changed, gate results
 # the coder keeps what PH-03 needs and what the contract does not yet state
-jaiship step done GH-416 PH-02_S02 --handover /tmp/handover-PH-02.yaml
+jaiship step done GH-416 PH-02-S02 --handover /tmp/handover-PH-02.yaml
 # the last step of the phase takes the handover; the handover and the event land together
 
 # coder, PH-03, a fresh session
 jaiship workflow next
-# state: delivery, phase PH-03, step PH-03_S01, agent coder
+# state: delivery, phase PH-03, step PH-03-S01, agent coder
 jaiship context bundle --for coder --phase PH-03
 # the bundle carries the PH-02 handover, not the PH-02 transcript
 
@@ -175,7 +175,7 @@ jaiship context bundle --for coder --phase PH-03
 jaiship context bundle --for doc-syncer
 
 # PM
-jaiship pm brief
+jaiship brief change
 jaiship workflow next
 # state: review, agent reviewer
 ```
@@ -199,29 +199,29 @@ the sections still ahead (Q20). A phase that continues in the same session needs
 # reviewer, round 1
 jaiship context bundle --for reviewer
 jaiship obligation run GH-416 --leg candidate
-jaiship obligation mutate GH-416 --id PROOF-1 --fault-set push-twice
+jaiship obligation mutate GH-416 --id PROOF-01 --fault-set push-twice
 # the tool copies the tree, applies the fault set, runs the obligation, records the result
 # result: 1 of 3 faults survives: the test stays green when a second push is not refused
-jaiship review finding add GH-416 --round 1 --category coverage --materiality material --cites PROOF-1 \
+jaiship review finding add GH-416 --round 1 --category coverage --materiality material --cites PROOF-01 \
   --path tests/behaviour/dispatch-lane-push-command.test.ts \
-  --summary "PROOF-1 stays green with the second-push fault: nothing counts transport calls."
-# RFIND-1
+  --summary "PROOF-01 stays green with the second-push fault: nothing counts transport calls."
+# RFIND-01
 jaiship review finding add GH-416 --round 1 --category format --materiality cosmetic --summary "Help text wraps at 70 columns."
-# RFIND-2
+# RFIND-02
 jaiship review rounds allowed GH-416
 # allowed: true. Round 1 was substantial.
 jaiship review verdict GH-416 --round 1 --verdict fail
 
 # coder: a fix bundle with the findings it must satisfy
-jaiship context bundle --for coder --findings RFIND-1
-jaiship review finding resolve GH-416 --id RFIND-1 \
-  --evidence "obligation mutate PROOF-1 push-twice: 3 of 3 faults caught"
-# RFIND-2 is fixed in the same pass; the lint verifies it
+jaiship context bundle --for coder --findings RFIND-01
+jaiship review finding resolve GH-416 --id RFIND-01 \
+  --evidence "obligation mutate PROOF-01 push-twice: 3 of 3 faults caught"
+# RFIND-02 is fixed in the same pass; the lint verifies it
 
 # reviewer, round 2: the fixes and what they touch
 jaiship context bundle --for reviewer
 jaiship review finding add GH-416 --round 2 --category code --materiality useful --summary "..."
-# RFIND-3: not material
+# RFIND-03: not material
 jaiship review rounds allowed GH-416
 # allowed: false. Round 2 had no material finding.
 jaiship review verdict GH-416 --round 2 --verdict pass
@@ -248,8 +248,8 @@ credentials. A refused round is raised by the PM or the CEO with
 **Actors:** coder, reviewer, PM, contract author, pre-code reader.
 
 ```bash
-# coder, GH-77: the progress lines must change stream, so PH-01_S02 writes the shared logger
-jaiship step done GH-77 PH-01_S02
+# coder, GH-77: the progress lines must change stream, so PH-01-S02 writes the shared logger
+jaiship step done GH-77 PH-01-S02
 # the diff writes src/cli/logger.ts, which the Work section declares as a read
 
 # reviewer, round 1. At review the tool computes the flags again, from the surface map read
@@ -259,19 +259,19 @@ jaiship context bundle --for reviewer
 jaiship review finding add GH-77 --round 1 --category process --materiality material \
   --path src/cli/logger.ts \
   --summary "The diff writes a surface the card does not flag: a misclassification."
-# RFIND-1. It adds the flag with its add-ons.
+# RFIND-01. It adds the flag with its add-ons.
 
 # PM
-jaiship pm brief
+jaiship brief change
 # pending decision: the proposed flag `contract`, with the path that earned it
-jaiship change classify GH-77 --confirm contract
+jaiship contract classify GH-77 --confirm contract
 # recorded: the change takes the flagged shape. Nothing of the light shape is removed.
 
 # contract author: the card passes to the author, who grows it where the add-ons need it
-jaiship contract add GH-77 --section oracle --id PROOF-4 --criterion AC-2 --method rehearsal \
+jaiship contract add GH-77 --section proofs --id PROOF-04 --criterion AC-02 --method rehearsal \
   --observable "The stdout of two other commands while --json is not passed." \
   --predicate "Every progress line still reaches stdout."
-jaiship contract revise GH-77 --reason "RFIND-1" --finding RFIND-1 --from-file /tmp/contract-form.yaml
+jaiship contract revise GH-77 --reason "RFIND-01" --finding RFIND-01 --from-file /tmp/contract-form.yaml
 jaiship lint change GH-77
 jaiship preflight GH-77
 
@@ -279,13 +279,13 @@ jaiship preflight GH-77
 jaiship context bundle --for pre-code-reader
 jaiship review finding add GH-77 --round 1 --category contract --materiality useful \
   --non-material-reason "..." --summary "..."
-# RFIND-2: not material
+# RFIND-02: not material
 jaiship review rounds allowed GH-77
 # allowed: false
 
-# coder, then the reviewer: round 2 is earned by RFIND-1
+# coder, then the reviewer: round 2 is earned by RFIND-01
 jaiship workflow next
-# state: delivery, phase PH-01. The coder meets PROOF-4 before the phase can close.
+# state: delivery, phase PH-01. The coder meets PROOF-04 before the phase can close.
 ```
 
 **What each agent sees.** The reviewer sees the proposed flag beside the diff. The PM sees
@@ -304,13 +304,13 @@ narrow one.
 
 ```bash
 # before the peak window: the coder closes the step it finished and stops at the boundary
-jaiship step done GH-416 PH-03_S01
-jaiship pm brief
-# next action: resume at PH-03_S02 after the window. The lane parks.
+jaiship step done GH-416 PH-03-S01
+jaiship brief change
+# next action: resume at PH-03-S02 after the window. The lane parks.
 
 # after the window
 jaiship workflow next
-# state: delivery, phase PH-03, step PH-03_S02, agent coder, parked: no
+# state: delivery, phase PH-03, step PH-03-S02, agent coder, parked: no
 jaiship context bundle --for coder --phase PH-03
 # the bundle carries the PH-02 handover and the state folded from the events
 ```
@@ -331,11 +331,11 @@ dispatched only to a boundary it can reach before a window.
 
 ```bash
 # the queue compares the Work sections before it dispatches
-jaiship plan conflicts GH-416 GH-503
+jaiship contract conflicts GH-416 GH-503
 # verdict: serialize
 # reason: both write packages/cli/src/production.ts
 
-jaiship plan conflicts GH-416 GH-504
+jaiship contract conflicts GH-416 GH-504
 # verdict: parallel
 # reason: GH-504 reads packages/core/src/contracts/push.ts and GH-416 writes it; no write overlap
 # note: GH-504 re-syncs at its next state boundary if GH-416 lands first
@@ -345,7 +345,7 @@ jaiship context bundle --for coder --phase PH-03
 # order note: serialized behind GH-416; rebase after it lands; the shared write path
 
 # at the pull request
-jaiship change audit GH-416 --base origin/main-tools
+jaiship retro conflicts GH-416 --base origin/main-tools
 # 2 undeclared paths, recorded; 1 path outside the scope: the audit fails
 ```
 
