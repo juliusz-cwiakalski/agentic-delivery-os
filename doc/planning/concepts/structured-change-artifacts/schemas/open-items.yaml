@@ -11,7 +11,7 @@
 schemaVersion: change.open-items.v1
 changeRef: GH-77
 revision: 5
-generatedBy: jaiship decisions add@0.1.0
+generatedBy: decisions add@0.1.0
 blockers: []
 questions:
   - ref: 1

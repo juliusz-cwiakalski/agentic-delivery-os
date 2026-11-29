@@ -3,8 +3,8 @@
 # items only (../../03-schemas.md); the state is folded from the event log beside it.
 schemaVersion: change.open-items.v1
 changeRef: GH-389
-revision: 5
-generatedBy: jaiship blockers add@0.1.0
+revision: 4
+generatedBy: blockers add@0.1.0
 blockers:
   - ref: 4
     text: Redo PH-01-S01 with the reworked TC-LAYER-001; RFIND-01 stays open until the reviewer's verdict closes it.
@@ -23,7 +23,7 @@ questions:
     answeredAt: null
 decisions:
   - ref: 3
-    text: RFIND-01 returned the card at revision 5. Revision 6 adds AC-03, PROOF-03 and DEC-02 and widens PH-01-S01. Confirm that no other test pins the bytes of a file this change edits.
+    text: RFIND-01 returned the card at revision 4. Revision 6 adds AC-03, PROOF-03 and DEC-02 and widens PH-01-S01. Confirm that no other test pins the bytes of a file this change edits.
     owner: pm
     cites:
       - AC-03

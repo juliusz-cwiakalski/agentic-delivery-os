@@ -2,7 +2,7 @@ schemaVersion: milestone.contract.v1
 id: M4
 revision: 1
 status: draft
-generatedBy: jaiship milestone goal add@0.1.0
+generatedBy: milestone goal add@0.1.0
 title: Jaiship-native delivery
 
 goals:

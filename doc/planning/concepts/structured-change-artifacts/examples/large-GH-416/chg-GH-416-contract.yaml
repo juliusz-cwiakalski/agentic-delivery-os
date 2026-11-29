@@ -7,7 +7,7 @@
 schemaVersion: change.contract.v1
 changeRef: GH-416
 revision: 7
-generatedBy: jaiship contract revise@0.1.0
+generatedBy: contract revise@0.1.0
 title: A lane pushes its own last evidence commit before it stops
 kind: feature
 goal:
@@ -25,15 +25,15 @@ goal:
       - "The `pr_creation` tail and the final-message rule on the two agent surfaces, and a decision record that amends the push ownership."
       - "The standing lockstep changeset: five fixed-group packages at minor."
     interfaces:
-      - id: API-01
+      - id: API-PUSH
         surface: "`push <ref>`"
         impact: added
         contract: "One positional reference; the answer carries ref, repository and lanePush (verdict, branch, head, cause when failed, recorded, recordedAt); exit 0 on pushed and 1 on a refused act."
-      - id: API-02
+      - id: API-DISPATCH_STATUS
         surface: "`dispatch status <ref>`"
         impact: modified
         contract: "An additive optional lanePush fact carried verbatim from the newest matching record; every delivered member and line is byte-identical when it is absent; it costs at most one bounded record read."
-      - id: API-03
+      - id: API-PUSH_SEAM
         surface: "The push seam's outcome detail and argv"
         impact: modified
         contract: "detail carries one closed cause token instead of an exit-code string; the argv is `git push <remote> HEAD:refs/heads/<branch>`; the outcome union and the four exported names are unchanged."
@@ -112,6 +112,12 @@ facts:
         - createGitPushSeam
         - tests
       observed: "Two hits, neither a run of git: a seam inventory row and an export allowance."
+  - id: VFACT-05
+    statement: "The push seam resolves no credential: it spawns git with one fixed argv, git reads the ambient credential chain of the checkout, and no module of authentication, authorization, session or secret handling is among the declared paths."
+    check:
+      kind: read
+      target: packages/adapters/src/git/push.ts#createGitPushSeam
+      observed: "The seam checks the branch name, spawns git and classifies the exit; it reads no credential, token or session, and the declared paths name none."
 decisions:
   taken:
     - id: DEC-01
@@ -483,7 +489,7 @@ flags:
     - thin-coverage
   removed:
     - flag: security
-      reason: "The change alters no authentication, authorization or secret handling: it reuses the checkout's ambient credential chain, and the leak check on git's failure text is TC-LCAUSE-002 under PROOF-05."
+      reason: "VFACT-05: the seam resolves no credential and the declared paths name no module of authentication, authorization or secret handling; the act reuses the checkout's ambient credential chain, and the leak check on git's failure text is TC-LCAUSE-002 under PROOF-05. Removed on the owner's answer to the gate the PM published."
   risks:
     - id: RSK-01
       statement: "The lane's push, a wrapper's push and the engine's push interleave on one branch."

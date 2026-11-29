@@ -6,7 +6,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 # Preflight / GH-389
 contract=6 tree=fee051d6f458 result=pass
 
-The run on revision 6. The run on revision 5 differed in two rows: three cited paths and two
+The run on revision 5. The run on revision 4 differed in two rows: three cited paths and two
 anchors, because the layer test was not yet a declared path.
 
 | Check (tool) | Count | Result |

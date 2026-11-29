@@ -5,23 +5,23 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Definition of done
 
-The view `jaiship brief change GH-416` serves at the state `dod`. The statuses are illustrative: no leg was ever run for this change. They are the statuses the design would record, judged from the delivered tests: a test that imports a module absent on the merge base cannot reach an assertion, and that is not a red.
+The view `jaiship brief change GH-416` serves at the state `dod`. The statuses are illustrative: no leg was ever run for this change. They are the statuses the design would record, judged from the delivered tests.
 
 ## Criteria and obligations (candidate: the branch head the final gate ran on; contract revision 7)
 
 | AC | PROOF | Method | Base leg | Candidate leg |
 |---|---|---|---|---|
-| AC-01 | PROOF-01 | test, TC-LPUSH-001 | attempted: ERROR, unresolved import, not a red | PASS, 2 cases |
-| AC-02 | PROOF-02 | test, TC-LRES-001 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-03 | PROOF-03 | test, TC-LPUSH-003 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-04 | PROOF-04 | test, TC-LFOLD-001 | attempted: ERROR, unresolved import, not a red | PASS |
-| AC-05 | PROOF-05 | test, TC-LCAUSE-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-01 | PROOF-01 | test, TC-LPUSH-001 | not attempted: a developer test, written with the code | PASS, 2 cases |
+| AC-02 | PROOF-02 | test, TC-LRES-001 | not attempted: a developer test, written with the code | PASS |
+| AC-03 | PROOF-03 | test, TC-LPUSH-003 | not attempted: a developer test, written with the code | PASS |
+| AC-04 | PROOF-04 | test, TC-LFOLD-001 | not attempted: a developer test, written with the code | PASS |
+| AC-05 | PROOF-05 | test, TC-LCAUSE-001 | not attempted: a developer test, written with the code | PASS |
 | AC-05 | PROOF-06 | test, TC-LMSG-001 | attempted: FAIL, red, failed assertion | PASS |
 | AC-06 | PROOF-07 | test, TC-LSTATUS-002 | attempted: FAIL, red, failed assertion | PASS |
 | AC-07 | PROOF-08 | command | attempted: PASS, a guard; the added case is the `push` page and its rows | PASS |
 | AC-01 | PROOF-09 | test, TC-LGIT-001 | attempted at revision 6: FAIL, red, failed assertion, 9 of 14 cases | PASS, 14 cases |
 
-- Base leg: attempted for all nine obligations; none was unattemptable. Reds: three (PROOF-09 from revision 6, PROOF-06, PROOF-07). Guards: one. Not a red: five, because the module the test imports does not exist on the merge base.
+- Base leg: attempted for the four obligations the log names, and for no other. The acceptance obligations PROOF-06, PROOF-07 and PROOF-08, written first under `data`, ran once before the first phase; the characterization obligation PROOF-09, the add-on of `thin-coverage`, ran at revision 6. None was unattemptable. Reds: three (PROOF-06, PROOF-07, PROOF-09). Guards: one. The five developer tests did not run on the base: a test that imports a module absent on the merge base cannot reach an assertion, and that is not a red.
 - Candidate leg: nine of nine PASS, none skipped, none stale: the run followed the last edit. The aggregate gate reports four skipped cases; whether they fall on the watchlist of an obligation is not recorded.
 - No waiver stands.
 

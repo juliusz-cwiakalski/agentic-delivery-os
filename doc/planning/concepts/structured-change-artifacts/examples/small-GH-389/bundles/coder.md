@@ -52,7 +52,7 @@ the origin tool. `protected-path` adds nothing inside delivery (tool proposed, P
 
 ## State (tool)
 state=delivery step=PH-01-S01 done=[] lint=pass preflight=pass
-RFIND-01 (coder, contract, material) returned the card at revision 5. Revision 6 cites it and
+RFIND-01 (coder, contract, material) returned the card at revision 4. Revision 6 cites it and
 answers it; the contract author claims the fix, and the reviewer's verdict closes the finding.
 
 ## Next (tool)

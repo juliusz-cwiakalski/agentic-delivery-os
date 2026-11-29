@@ -6,7 +6,7 @@
 schemaVersion: change.open-items.v1
 changeRef: GH-416
 revision: 6
-generatedBy: jaiship blockers add@0.1.0
+generatedBy: blockers add@0.1.0
 blockers:
   - ref: 4
     text: "The author adds the alias-baseline suite and the count-bearing pages to the paths of the command's phase (RFIND-20)."

@@ -5,12 +5,15 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Bundle: coder, phase PH-02
 
-The envelope the tool serves to a fresh coder session at the start of PH-02. Every section and every row names its origin: the contract (a section), the last handover, or the event log.
+The envelope the tool serves to a fresh coder session at the start of PH-02. Every section and every row names its origin: the contract (a section), the ticket, the last handover, or the event log.
 
 ```markdown
 # Bundle: coder / GH-416 / PH-02
-change=GH-416 phase=PH-02 role=coder shape=phased
-revisions=contract:5 handover-PH-01:1
+change=GH-416 phase=PH-02 role=coder shape=phased flags=data,contract,first-of-a-kind,protected-path
+revisions=contract:5 handover-PH-01:1 bundle=sha256:c81f5a3e7d42
+
+## Ticket (origin: the ticket)
+The lane pushes its own last evidence commit before it stops: no wrapper needed; a second push is a no-op; a refused push is named in the lane's last message and in the attempt record; status says whether the branch head is on the remote. The ticket carries no typed block.
 
 ## Phase (origin: contract.work.PH-02)
 Title: Read the lane's push at classification and on dispatch status.
@@ -41,9 +44,16 @@ Makes true: AC-04, AC-06.
 - Open risks: the seam's argv is used as delivered; this phase changed no argument of it.
 - Next inputs: one record per act, bound to the attempt identity; a pre-act refusal appends none.
 
+## Non-goals (origin: contract.goal.nonGoals)
+| ID | Non-goal |
+|---|---|
+| NG-01, NG-06, NG-07 | No force push; no merge capability; no credential change. |
+| NG-02, NG-03, NG-05 | No vocabulary growth; the engine envelope unchanged; the session convention does change. |
+| NG-04, NG-08 to NG-11 | Delivered pushes kept; no retry; no pm-notes schema, wrapper or changeset change. |
+
 ## Invariants (origin: contract.decisions.taken, contract.goal.nonGoals)
 - DEC-05: no classification growth; the delivered push-parity-unmet row stays the only consequence.
-- NG-03: the machine envelope of `dispatch <ref>` does not change.
+- NG-03 is the non-goal this phase touches: the fold adds its references inside the reserved evidence and leaves the envelope of `dispatch <ref>` as delivered.
 
 ## Next phase expects (origin: contract.work.PH-03.handover)
 PH-03 in a fresh session after the handover of PH-02 is confirmed; it consumes the cause from the record.

@@ -28,7 +28,7 @@ The gate requires every finding to be `closed`, `withdrawn` or `accepted`: 1 clo
 
 | ID | Category | Materiality | Status |
 |---|---|---|---|
-| RFIND-01 | contract | material | closed: the contract author's revision 6, confirmed by the verdict of review round 1 |
+| RFIND-01 | contract | material | closed: the contract author's revision 5, confirmed by the verdict of review round 1 |
 | RFIND-02 | fact | useful | accepted by the PM: a follow-up change exercises an image read on a visual seat; expires 2026-12-23 |
 
 ## Cost (`jaiship spend change GH-389`)

@@ -9,11 +9,14 @@ Served on the candidate of revision 5. It carries the framing sections of the co
 
 ```markdown
 # Bundle: reviewer / GH-416 / round 1
-change=GH-416 role=reviewer round=1
-revisions=contract:5 handovers:PH-01:1 PH-02:1 PH-03:1
+change=GH-416 role=reviewer round=1 shape=phased flags=data,contract,first-of-a-kind,protected-path
+revisions=contract:5 handovers:PH-01:1 PH-02:1 PH-03:1 bundle=sha256:e4d7b28c5f16
 
 ## Ticket (origin: the ticket)
-The lane pushes its own last evidence commit before it stops, with three acceptance criteria; the full text on demand.
+The lane pushes its own last evidence commit before it stops, with seven acceptance criteria; the full text on demand.
+
+## Goal (origin: contract.goal)
+When the lifecycle ends, the lane itself has pushed its last evidence commit, recorded the outcome and named any refusal, whether or not its dispatch wrapper is alive.
 
 ## Criteria claimed and the proofs recorded (origin: contract.proofs; runs from the event log)
 | AC | PROOF | Candidate leg | Evidence |
@@ -39,6 +42,9 @@ Open risks of the handovers: PH-01, the seam's argv is used as delivered; PH-02,
 ## Flags and the watchlist (origins: contract.flags; computed by the tool)
 Flags: data, contract, first-of-a-kind, protected-path; a deep review in this round, and no flag names a second seat.
 Watchlist: no file on the watchlist of an obligation changed outside the phase that owns the obligation.
+
+## Findings of earlier rounds (pre-code reader)
+RFIND-25, process, material, resolved: the contract author claims revision 5, which declares the page in the paths of the phase that moves the count. The verdict of this round closes it or sends it back.
 
 ## Missing (fetch on demand)
 - work.steps: the reviewer reads the diff, not the steps

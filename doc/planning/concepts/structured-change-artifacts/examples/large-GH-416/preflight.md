@@ -9,7 +9,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 
 | Check | Result |
 |---|---|
-| Cited paths | 22 distinct: 11 exist on the merge base, 11 are declared `add` |
+| Cited paths | 14 distinct: 7 exist on the merge base, 7 are declared `add` |
 | Cited anchors | 3; each resolves on the merge base |
 | Cited commands | 9 distinct; each is on the allowlist and ran once under the command policy with its expected exit; none matches itself (the one search is scoped to `tests`) |
 | Changed literals | 3, each searched across the code, the tests, the CI and the docs: the command count, the record kind, the cause vocabulary |

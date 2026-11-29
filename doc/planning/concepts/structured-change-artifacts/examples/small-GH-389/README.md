@@ -44,7 +44,7 @@ the rule is the heavier shape.
 
 | Artifact or check | As delivered | Under the design |
 |---|---|---|
-| Planning | No specification, test plan or plan file; three notes in a 43-line ledger | One contract of 222 lines at revision 6: 3 criteria, 3 obligations, 4 verified facts, 2 decisions, 1 phase |
+| Planning | No specification, test plan or plan file; three notes in a 43-line ledger | One contract of 222 lines at revision 5: 3 criteria, 3 obligations, 4 verified facts, 2 decisions, 1 phase |
 | Readiness | Not run as a session; waived | A preflight and one pre-code round with no material finding. Nothing to waive |
 | Review | Not run; no pull-request review or comment | One reviewer round: every command re-run, one mutation, one useful finding, which the PM accepts at the definition of done |
 | Progress | 9 of 11 phases stamped, every `started` null; the pull request stamped before it existed | State is a fold over the event log; a step is done only on a recorded green run |
@@ -65,3 +65,10 @@ are a fact that a run shows.
 The repository names its cases with two words before the number (`TC-POL-SEAT-005`), and the
 grammar admits any number of them, so the card cites `TC-LAYER-001` as its suite names it and
 mints `TC-01` for the seat matrix case, which has no identifier and is named by its title.
+
+## The event log
+
+`events.jsonl` is an illustrative record of the facts above: every session, run, commit identifier,
+digest, timestamp and duration in it is invented. The excerpt starts at the classification;
+revisions 1 and 2 of the contract (the first two facts) are cut from it. A finding's life cycle is
+in the log: raised, the fixer's resolved, the verdict's closed, the PM's accepted.

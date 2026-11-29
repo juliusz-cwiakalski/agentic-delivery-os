@@ -1,11 +1,11 @@
 # Worked example: the card of GH-389 as Jaiship emits it (../../03-schemas.md). Revision 5 held AC-01,
-# AC-02 and PH-01-S01 without the layer test; RFIND-01 led to revision 6. The active flag adds a deep
+# AC-02 and PH-01-S01 without the layer test; RFIND-01 led to revision 5. The active flag adds a deep
 # review. The repository names its cases TC-POL-SEAT-005, with any number of words before the number;
 # the card cites TC-LAYER-001 as its suite names it and mints TC-01 for the case that has no identifier.
 schemaVersion: change.contract.v1
 changeRef: GH-389
-revision: 6
-generatedBy: jaiship contract revise@0.1.0
+revision: 5
+generatedBy: contract revise@0.1.0
 title: Adopt glm-5.4 on the judgment and vision seats
 kind: infra
 milestone: "M4: Jaiship-native delivery"

@@ -12,7 +12,7 @@
 schemaVersion: change.handover.v1
 changeRef: GH-78
 revision: 2
-generatedBy: jaiship step done@0.1.0
+generatedBy: step done@0.1.0
 handovers:
   - phase: PH-01
     done:

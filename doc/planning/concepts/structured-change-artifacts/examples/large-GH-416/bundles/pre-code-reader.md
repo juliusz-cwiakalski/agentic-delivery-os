@@ -9,8 +9,8 @@ Served after the preflight passed on revision 2, for one adversarial pass over t
 
 ```markdown
 # Bundle: pre-code-reader / GH-416 / round 1
-change=GH-416 role=pre-code-reader round=1
-revisions=contract:2
+change=GH-416 role=pre-code-reader round=1 shape=phased flags=data,contract,first-of-a-kind,protected-path
+revisions=contract:2 bundle=sha256:6b0e92d41a73
 
 ## Ticket (origin: the ticket)
 The lane pushes its own last evidence commit before it stops: no wrapper needed; a second push is a no-op; a refused push is named in the lane's last message and in the attempt record; status says whether the branch head is on the remote. The ticket carries no typed block.
@@ -52,6 +52,7 @@ Statement: when the lifecycle ends, the lane itself has pushed its last evidence
 | VFACT-02 | The seam's argv is not a git invocation. | read |
 | VFACT-03 | The reserved block holds five references. | read |
 | VFACT-04 | No delivered test runs the seam against git. | command |
+| VFACT-05 | The push seam resolves no credential; git reads the ambient credential chain. | read |
 
 ## Work, flags, preflight (origins: contract.work, contract.flags, the event log)
 Work: PH-01 declares the contracts, corrects the seam and adds the command (AC-01, AC-02, AC-03, AC-05; 2 steps); PH-02 reads the push at classification and on status (AC-04, AC-06); PH-03 instructs the push on the agent surfaces and records the decision (AC-05, AC-07).
