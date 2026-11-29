@@ -6,7 +6,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:47:59.683Z }
   specification: { started: null, completed: 2026-11-29T21:01:14.714Z }
   test_planning: { started: null, completed: 2026-11-29T21:05:04.036Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-11-29T21:13:11.853Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -179,4 +179,36 @@ notes:
       fast deterministic corpus and no process-spawn flakiness, unless the plan
       proves the dependency cannot be pinned cleanly."
     type: decision
+    date: "2026-11-29"
+  - text: "Implementation plan accepted at PM validation: chg-GH-445-plan.yaml, 4
+      phases, tier full, plan validate verdict=valid and
+      readyForDevelopment=true. Phase map: 1 the pure landing-subject decision
+      (new packages/core/src/domain/merge-landing-subject.ts), the merge wiring,
+      the refusal identity's complete register edit-set (row, emittable set,
+      both allowlist copies, all pinned totals, the five doc-conformance pages
+      and both phrase sets), the delivered leading-space cell revision, and the
+      one minor changeset; 2 the behaviour/refusal/privacy/rule-engine
+      conformance suites and the @commitlint/lint@21.2.4 root devDependency with
+      pnpm-lock.yaml; 3 code review (analysis only, writes the code-review
+      verdict); 4 finalize/release (declaration only: phase-7 handoff, pull
+      request, aggregate gate). The intentional overlaps (merge-landing-metadata
+      in phases 1 and 2, feature-result-contract in phases 1 and 4) run in
+      sequence and are declared."
+    type: info
+    date: "2026-11-29"
+  - text: "PM accepts the proposed refusal row strings: summary 'The landing subject
+      cannot be reduced to a conforming commit header.'; remediation 'Shorten
+      the delivery request's title or its scope so the landing subject fits the
+      100-character Conventional Commits header, then re-run; nothing landed.'
+      They are the machine and documented row's exact strings."
+    type: decision
+    date: "2026-11-29"
+  - text: "Pre-check evidence (read-only): the commit-range gate already returns
+      PASS over the 4 delivered commits (base origin/main-tools, merge-base
+      c6de50704, 0 offending, commitlint from repository-local
+      node_modules/.bin), so the identical truncated 'docs(GH-445): update
+      doc/changes/...' subjects are valid and no history rewrite is needed.
+      @commitlint/lint@21.2.4 is not resolvable at the root (only present in the
+      pnpm store), confirming the phase-2 dependency addition is required."
+    type: info
     date: "2026-11-29"
