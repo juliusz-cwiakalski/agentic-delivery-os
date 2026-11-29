@@ -130,7 +130,7 @@ Because both watch normalizers read shapes the live APIs do not return, a `provi
 
 **F-4 Currency basis.** The declared currency is an additive optional `currency` on the watch target. When declared, the mapping selects the single `balance_infos[]` entry whose `currency` matches exactly (case-sensitive) and uses that entry's `total_balance`. When no entry matches, the mapping fails malformed with a currency-absent class; it never falls back to a sum. When no currency is declared, the mapping sums `total_balance` across every `balance_infos[]` entry. Duplicate entries for the declared currency are malformed. The declaration is configuration only; the live response carries no authoritative currency field.
 
-**F-5 Unknown-shape evidence.** A response that does not satisfy the documented envelope or does not provide a required read field is a failure, never clear. The failure carries the delivered `provider.quota.malformed` announcement code, a stable short `failureClass`, and an additive optional `observedFields` array listing the documented field paths that were present, sorted lexicographically, bounded, and containing names only. The view source for this class is `malformed: unknown_shape`, so the operator-visible report says malformed while the watch condition remains the delivered `provider-outage`; the six-value condition set has no `malformed` member and the system spec already classifies a malformed response as an outage condition. `observedFields` is present only when the body parses to an object; a non-JSON or non-object body is malformed with no observed-field array. Extra undocumented fields are ignored and do not change a documented verdict.
+**F-5 Unknown-shape evidence.** A response that does not satisfy the documented envelope or does not provide a required read field is a failure, never clear. The failure carries the delivered `provider.quota.malformed` announcement code, a stable short `failureClass`, and an additive optional `observedFields` array listing the documented field paths that were present, sorted lexicographically, bounded, and containing names only. Counting is one entry per documented path name: an array-element path such as `balance_infos[].currency` counts once if any element carries it, regardless of element count; an intermediate path such as `data` counts when the object is present; names only, never values, allowlist-only. The view source for this class is `malformed: unknown_shape`, so the operator-visible report says malformed while the watch condition remains the delivered `provider-outage`; the six-value condition set has no `malformed` member and the system spec already classifies a malformed response as an outage condition. `observedFields` is present only when the body parses to an object; a non-JSON or non-object body is malformed with no observed-field array. Extra undocumented fields are ignored and do not change a documented verdict.
 
 **F-6 `is_available: false`.** The flag is evaluated before balance parsing. When it is present and `false`, the mapping returns the delivered `provider.quota.exceeded` identity with the `quota-exhausted` condition, the `provider.quota.reset_missing` announcement, and a distinct account-unavailable top-up failure class. It never returns `provider.outage` and never parses a balance to decide. When `is_available` is absent or not boolean, the result is the malformed failure of F-5. When it is `true`, `balance_infos[]` must be a non-empty valid array.
 
@@ -254,7 +254,7 @@ The closed sets that stay closed: watch mapping kinds (exactly three), watch con
 |----|---------|-------------|
 | DM-1 | `ProviderWatchTarget.currency` | Additive optional non-empty uppercase ISO-4217-style code; absent means sum. No default and no new branch. |
 | DM-2 | `ProviderWatchMappingPort.normalize` input | Additive optional `currency`; existing callers compile and behave unchanged when absent. |
-| DM-3 | `ProviderWatchNormalization.failed.observedFields` | Additive optional bounded array of documented field-path names present in an unknown-shape response; names only, never values; present when a parsed object fails the documented shape (possibly empty), absent for a non-JSON or non-object body. |
+| DM-3 | `ProviderWatchNormalization.failed.observedFields` | Additive optional bounded array of documented field-path names present in an unknown-shape response; one entry per documented path name; an array-element path counts once if any element carries it, regardless of element count; an intermediate path such as `data` counts when the object is present; names only, never values; present when a parsed object fails the documented shape (possibly empty), absent for a non-JSON or non-object body. |
 | DM-4 | `ProviderWatchConditionView.limits` | Additive optional array of `QuotaLimit` (`type`, `percentage`, `resetEpochMs?`), projected from a clear or parked snapshot; absent for failed results. |
 | DM-5 | `ProviderWatchConditionView.observedFields` | Additive optional bounded array, projected from DM-3. |
 | DM-6 | Configuration catalog and watch-target validator | Additive optional `currency` key with a 3-letter uppercase grammar and an exact-key allowlist update; unknown keys stay refused. |
@@ -273,7 +273,8 @@ No state record, schema identifier, park record, announcement record, or persist
 - **Configuration:** `currency` is optional. A target without it loads and behaves as before this change at the configuration level, with the new sum semantic at the mapping level. Unknown keys remain refused, so the validator's exact-key allowlist is extended explicitly.
 - **Contracts:** every change is additive and optional. No existing member is removed, renamed, or retyped. Consumers that ignore the new members continue to compile and run.
 - **Behavior:** the old fixtures encode shapes the live APIs do not return and are replaced deliberately. A live read that previously reported `provider-outage` now reports `clear`, `quota-exhausted`, or a truthful malformed/refusal class. This is the intended correction, not a regression.
-- **Golden and inventory pins:** machine and human golden output for watch status changes because the view gains `limits` and the human output gains per-limit lines. Content-inventory and contract-inventory pins change only where the additive contract members and the replaced fixture names require it. Both are updated in the same change.
+- **Behavior (core `provider quota` path):** a present non-null non-numeric `nextResetTime` was treated as an absent reset by the delivered core path, yielding `provider.quota.reset_missing` (or a park at another limit's valid reset in the mixed case); it is now `provider.quota.malformed` in both paths. This intentionally re-pins two delivered assertions in `tests/behaviour/provider-quota-evaluation.test.ts`: the `reset-malformed.json` case and the mixed-reset cell (`mixed-reset.json` / the swapped inline body). No output shape, CLI surface, vocabulary member, or schema changes; only the classification of that malformed input changes, and it is re-pinned deliberately in the same change.
+- **Golden and inventory pins:** machine and human golden output for watch status changes because the view gains `limits` and the human output gains per-limit lines, and is updated in the same change. The structure inventory (`tests/structure/inventory.json`) covers `packages/*/src` only and contains no fixture entry; the contract inventory pins export names per contracts module. Therefore replacing the two provider fixtures moves no inventory pin. An inventory pin moves only if the implementation adds a source file or a new exported name, and any such move is updated deliberately in the same change.
 - **No migration:** there is no schema-version bump, no state migration, and no persisted-data change.
 
 ## 9. NON-FUNCTIONAL REQUIREMENTS (NFRs)
@@ -284,7 +285,7 @@ No state record, schema identifier, park record, announcement record, or persist
 | NFR-2 | Pure mappings | 0 ambient clock, environment, filesystem, or network reads; the only time input is the injected `nowMs` |
 | NFR-3 | Secret-free evidence | 0 credential values, authorization headers, or raw response bodies in any snapshot, source, view, log, or golden; the secret-canary scan passes |
 | NFR-4 | Determinism | 100% byte-identical normalization and view across repeated runs with the same fixture, `nowMs`, threshold, and currency; no map-order dependence |
-| NFR-5 | Bounded unknown-shape evidence | At most 16 `observedFields` entries, each at most 64 characters, sorted, total at most 256 bytes, drawn only from the documented field allowlist, names only |
+| NFR-5 | Bounded unknown-shape evidence | Defensive maxima of 16 `observedFields` entries, 64 characters per entry, and 256 bytes total, sorted, drawn only from the documented field allowlist, names only. The production allowlists (6 and 10 names, longest 33 characters) cannot bind these caps, so one pure bounding helper enforces them and a test proves them with a synthetic allowlist; the production maximum documented shape is the non-vacuous floor assertion |
 | NFR-6 | Read-only watch | 0 state reads and 0 state writes on `provider watch status`; no store is accepted by the reader |
 | NFR-7 | Additive contracts | 0 removed or renamed members; 0 new mapping kinds, providers, state record kinds, transports, or timers; a config without `currency` validates and loads |
 | NFR-8 | Park bounds | Every parked result has `expiresAtMs > nowMs` and `waitSeconds = ceil((expiresAtMs - nowMs) / 1000)`; 0 parks with a past expiry |
@@ -314,6 +315,7 @@ No state record, schema identifier, park record, announcement record, or persist
 | RSK-7 | The observed-field evidence grows beyond its bound or leaks arbitrary vendor keys | L | M | Allowlist-only names, sorted, capped at 16 entries and 64 characters each; names only, never values; a planted over-bound test | Low |
 | RSK-8 | `is_available: false` mapped to `quota-exhausted` is misread as balance exhaustion | L | M | Distinct `account-unavailable:top-up` failure class; the refusal message names top-up/re-enable; both feature pages state the class; a fixture asserts it | Low |
 | RSK-9 | Summing across currencies hides a mixed-currency account | M | L | The sum is only the fallback when no currency is declared; the source summary says `sum of N currencies`; operators can declare `currency`; the configuration page documents the trade-off | Low |
+| RSK-10 | The core `provider quota` classification change re-pins two delivered expectations (`reset-malformed.json` and the mixed-reset cell) and a rushed update could weaken them | M | M | Re-pin the two delivered assertions deliberately in the same change; assert `provider.quota.malformed` on both paths and that neither parks nor reports `provider.quota.reset_missing`; delete or loosen no assertion | Low |
 
 ## 12. ASSUMPTIONS
 
@@ -378,6 +380,7 @@ None at specification time. The two encodings the intake left open are settled i
 | AC-F1-2 | **Given** the live-shape fixture with a declared currency that matches exactly one `balance_infos[]` entry, **when** normalized, **then** the resolved balance is that entry's `total_balance`. | F-1, F-4 |
 | AC-F1-3 | **Given** a declared currency that no `balance_infos[]` entry matches, **when** normalized, **then** the status is `failed` with `provider.quota.malformed` and a currency-absent failure class, never `clear` and never a silent sum. | F-4, F-5 |
 | AC-F1-4 | **Given** no declared currency and two or more `balance_infos[]` entries, **when** normalized, **then** the resolved balance is the decimal sum of every `total_balance` and the source summary says it is a sum of the currencies. | F-4 |
+| AC-F1-5 | **Given** two `balance_infos[]` entries whose `currency` equals the declared currency, **when** normalized, **then** the status is `failed` with `provider.quota.malformed` and a duplicate-currency class, never `clear` and never a first-match selection. | F-4, F-5 |
 | AC-F2-1 | **Given** a committed Z.AI fixture in the live envelope with every token limit below the threshold, **when** the `coding-plan-windows` mapping normalizes it, **then** the status is `clear`, every limit (token and count) is present with its integer percentage and optional reset, and the source summary names the limit counts. | F-2 |
 | AC-F2-2 | **Given** a live-shape response with a count limit at or above the threshold and every token limit below it, **when** normalized, **then** the status is `clear`, the count limit creates no park, and its percentage and reset are still evidenced. | F-2, F-3 |
 | AC-F3-1 | **Given** one token limit at or above the threshold with `nextResetTime` strictly after `nowMs`, **when** normalized, **then** the status is `parked`, the condition is `quota-exhausted`, `expiresAtMs` equals that limit's reset, and `waitSeconds` equals `ceil((reset - nowMs) / 1000)`. | F-3, NFR-8 |
@@ -397,6 +400,7 @@ None at specification time. The two encodings the intake left open are settled i
 | AC-F7-2 | **Given** a malformed unknown shape, **when** `provider watch status` renders the view, **then** the human output names the malformed class and the met fields, and the machine view carries `observedFields`. | F-5, F-7 |
 | AC-F8-1 | **Given** the same live Z.AI fixture, threshold, and `nowMs`, **when** both the coding-plan watch mapping and the `provider quota` evaluation run, **then** both agree on the token verdict and the park expiry, and the watch snapshot additionally carries the count limit as evidence. | F-8 |
 | AC-F8-2 | **Given** the shared fixture whose crossed token limits all have past resets, both paths return `clear`; **given** the mixed past/absent fixture, both return `reset_missing`. | F-8, F-3 |
+| AC-F8-3 | **Given** a Z.AI envelope limit whose `nextResetTime` is present, non-null, and not a finite number, **when** either the coding-plan watch mapping or the `provider quota` normalization evaluates it, **then** both return `provider.quota.malformed` and neither parks nor reports `provider.quota.reset_missing`. | F-8, DEC-4 |
 | AC-F9-1 | **Given** the change's committed fixtures, **when** the contract tests run, **then** one DeepSeek fixture and one Z.AI fixture pin the exact documented keys and types of each live shape, with neutral values. | F-9 |
 | AC-F9-2 | **Given** a host where both `ZAI_API_KEY` and `DEEPSEEK_API_KEY` resolve and both live accounts are clear, **when** `provider watch status` runs, **then** both declared targets report `clear` with evidence; the pull request records the command, exit code, and the two conditions with no account figures. **Given** either credential is absent, the pull request records the non-execution and its reason, and no simulated `clear` is recorded. | F-9, NFR-12 |
 | AC-F9-3 | **Given** the automated suite, **when** it exercises the mappings, **then** it performs zero live network calls, zero live credential reads, and zero real sleeps, using only committed fixtures and injected `nowMs`. | F-9, NFR-1, NFR-2 |
@@ -415,10 +419,10 @@ None at specification time. The two encodings the intake left open are settled i
 
 | Settlement | Decision | Acceptance |
 |---|---|---|
-| 1. Where the declared currency lives | DEC-1 | AC-F1-2, AC-F1-3, AC-F1-4, AC-F4-1, AC-F4-2 |
+| 1. Where the declared currency lives | DEC-1 | AC-F1-2, AC-F1-3, AC-F1-4, AC-F1-5, AC-F4-1, AC-F4-2 |
 | 2. Unknown-shape met-field evidence | DEC-2 | AC-F5-1 to AC-F5-4, AC-F7-2 |
 | 3. `is_available: false` named refusal | DEC-3 | AC-F6-1, AC-F6-2 |
-| 4. Two Z.AI normalizers | DEC-4 | AC-F8-1, AC-F8-2 |
+| 4. Two Z.AI normalizers | DEC-4 | AC-F8-1, AC-F8-2, AC-F8-3 |
 | 5. Per-limit status visibility | DEC-5 | AC-F7-1 |
 | 6. Past-reset semantics | DEC-6 | AC-F3-3, AC-F3-4, AC-F3-5, AC-F8-2 |
 
@@ -490,7 +494,7 @@ None. No persisted record, schema identifier, or stored document changes. The ol
 | `deepseek-balance` | `is_available`, `balance_infos`, `balance_infos[].currency`, `balance_infos[].total_balance`, `balance_infos[].granted_balance`, `balance_infos[].topped_up_balance` | `is_available`, `balance_infos`, `balance_infos[].currency`, `balance_infos[].total_balance` |
 | `coding-plan-windows` | `code`, `msg`, `success`, `data`, `data.limits`, `data.limits[].type`, `data.limits[].unit`, `data.limits[].number`, `data.limits[].percentage`, `data.limits[].nextResetTime` | `code`, `success`, `data.limits`, `data.limits[].type`, `data.limits[].percentage`, `data.limits[].nextResetTime` |
 
-`observedFields` names only documented paths that were present. It never includes an arbitrary vendor key and never includes a value. It is present on the unknown-shape class and may be empty.
+`observedFields` names only documented paths that were present. It never includes an arbitrary vendor key and never includes a value. It is present on the unknown-shape class and may be empty. Counting is one entry per documented path name: an array-element path counts once if any element carries it, regardless of element count, and an intermediate path such as `data` counts when the object is present.
 
 ### Appendix B: Past-reset truth table
 
@@ -536,6 +540,7 @@ Z.AI:
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-11-29 | `@spec-writer` | Initial specification for GH-419; settles the currency declaration, unknown-shape evidence, account-unavailable refusal, shared-endpoint reconciliation, per-limit status evidence, and past-reset rule |
+| 1.1 | 2026-11-29 | `@spec-writer` | Corrections after the test-plan review reopened the specification: add AC-F1-5 (duplicate declared currency) and AC-F8-3 (core `provider quota` malformed-reset classification), record the re-pinned delivered expectations and RSK-10, correct the inventory-pin statement, tighten NFR-5 to defensive maxima enforced by one pure bounding helper, state the `observedFields` counting rule, and carry 28 acceptance criteria |
 
 ---
 
@@ -556,7 +561,7 @@ No implementation steps, file paths, commit instructions, or code-level tasks ar
 - [x] All sections present in order (1-25 plus guidelines and checklist)
 - [x] ID prefixes consistent and unique (`F-`, `AC-`, `NFR-`, `RSK-`, `DEC-`, `DM-`)
 - [x] Acceptance criteria reference at least one `F-` or `NFR-` ID and use Given/When/Then
-- [x] Every acceptance criterion except the manual live check (AC-F9-2) is executable against committed fixtures
+- [x] 28 acceptance criteria total; every one except the manual live check (AC-F9-2) is executable against committed fixtures
 - [x] NFRs include measurable values
 - [x] Risks include Impact and Probability, a mitigation, and a residual risk
 - [x] No implementation details (no file-level code paths, no step-by-step tasks, no commit instructions)
