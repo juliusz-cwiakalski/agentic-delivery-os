@@ -9,7 +9,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
   delivery: { started: null, completed: 2026-11-29T22:31:32.058Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -473,20 +473,21 @@ notes:
       history."
     type: info
     date: "2026-11-29"
-  - text: "Doc-syncer found a second delivery gap: tests/checks/license-policy.test.ts
-      TC-LICREG-003 fails because phase 5 added the two @commitlint registry rows
-      without updating that test's expected entry set. This is a delivery defect
-      (the phase-5 scope was the registry only, missing the test that pins it),
-      not a documentation gap; the aggregate pnpm check would be red. Remediation:
-      add plan phase 6 (kind delivery) scoped to tests/checks/license-policy.test.ts,
-      update the expected set for the two new rows, run the license-policy and
+  - text: "Doc-syncer found a second delivery gap:
+      tests/checks/license-policy.test.ts TC-LICREG-003 fails because phase 5
+      added the two @commitlint registry rows without updating that test's
+      expected entry set. This is a delivery defect (the phase-5 scope was the
+      registry only, missing the test that pins it), not a documentation gap;
+      the aggregate pnpm check would be red. Remediation: add plan phase 6 (kind
+      delivery) scoped to tests/checks/license-policy.test.ts, update the
+      expected set for the two new rows, run the license-policy and
       license-audit suites, commit, and re-complete delivery before the review."
     type: blocker
     date: "2026-11-29"
   - text: "retro: the license-registry remediation was scoped to the registry file
       only, and the test that pins the registry's exact entry set
-      (license-policy.test.ts TC-LICREG-003) was missed. The lesson from the first
-      license gap repeats one level down: a remediation that changes a pinned data
-      file must also name the suite that pins it."
+      (license-policy.test.ts TC-LICREG-003) was missed. The lesson from the
+      first license gap repeats one level down: a remediation that changes a
+      pinned data file must also name the suite that pins it."
     type: retro
     date: "2026-11-29"

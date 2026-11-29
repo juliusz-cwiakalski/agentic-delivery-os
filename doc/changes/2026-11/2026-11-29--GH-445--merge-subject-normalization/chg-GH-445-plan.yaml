@@ -2,6 +2,17 @@
 # GH-445: Normalize the merge landing subject to the repository commitlint
 # contract (A1: the first lane, and nothing merges before it).
 #
+# Revision v1.4 (2026-11-29): preserved-snapshot remediation after phase 5.
+# Phase 5 registered the two new `@commitlint` rows in
+# `doc/legal/dependency-licenses.yaml`, but `tests/checks/license-policy.test.ts`
+# TC-LICREG-003 compares the live registry against
+# `tests/fixtures/license/registry-preserved.json`, which still has the
+# pre-phase-5 entries, so the aggregate gate would be red. Phase 6 aligns the
+# committed snapshot with the two new rows; the snapshot's own `_comment`
+# declares that it is regenerated deliberately and reviewed when entries
+# legitimately change. Phases 1-5, the tier, the ten escalation triggers, and
+# the phase ids/order are unchanged.
+#
 # Revision v1.3 (2026-11-29): license-registry remediation after phases 1 and
 # 2 landed. The two new commitlint dev dependencies
 # (`@commitlint/lint@21.2.4` and `@commitlint/load@21.2.4`) were added to
@@ -1002,3 +1013,53 @@ phases:
     scope:
       files:
         - doc/legal/dependency-licenses.yaml
+
+  - id: 6
+    title: "Remediation: align the preserved license-registry snapshot with the two new rows"
+    kind: delivery
+    summary: "align the preserved license-registry snapshot"
+    # AC: none. The aggregate gate is the input; no spec AC, DM, NFR, or DoD
+    # item is changed.
+    # TC: TC-LICREG-003 (the preserved-snapshot equality cell).
+    #
+    # Why this phase exists: phase 5 added the two `@commitlint` rows to
+    # `doc/legal/dependency-licenses.yaml`, but
+    # `tests/checks/license-policy.test.ts` TC-LICREG-003 compares the live
+    # registry against the committed snapshot
+    # `tests/fixtures/license/registry-preserved.json`, which still carries the
+    # pre-phase-5 entries. The snapshot is legitimately updated in review per
+    # its own `_comment`.
+    #
+    # The exact edit, in the snapshot's `entries` array, alphabetically after
+    # the `@commitlint/config-conventional` entry:
+    #   - package "@commitlint/lint", version "21.2.4", license "MIT",
+    #     uses [{field: "devDependencies", owner: "package.json", version:
+    #     "21.2.4"}], verdict "approved";
+    #   - package "@commitlint/load", version "21.2.4", license "MIT", the same
+    #     uses, verdict "approved".
+    # The snapshot is JSON (not the YAML registry): each entry is an object with
+    # the key order license, package, uses, verdict, version; `uses` is an array
+    # of objects with field, owner, version. Only `entries` grows by those two
+    # objects; `allow_list`, `scope`, `c2_determination`, `_comment`, and
+    # `schema_version_preserved` are byte-unchanged, and no other entry moves.
+    # Read `tests/checks/license-policy.test.ts` first: TC-LICREG-003 reads the
+    # snapshot and compares entry sets, so the snapshot is expected to be the
+    # only edit. Change the test only if it carries a separate hard-coded
+    # expectation of the entry set; otherwise leave it byte-unchanged.
+    #
+    # Verify: bun test tests/checks/license-policy.test.ts tests/checks/license-audit.test.ts tests/checks/license-audit-exit.test.ts
+    # Verify: bun run scripts/checks/license-audit.ts (must print its OK line and exit 0)
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - TC-LICREG-003 is green: the live registry and the snapshot are equal;
+    #   - the live registry is unchanged from phase 5;
+    #   - only `tests/fixtures/license/registry-preserved.json` changed, unless
+    #     the test read proved a separate hard-coded expectation, in which case
+    #     that single expectation moves with it;
+    #   - no other fixture, registry, policy list, or test changes;
+    #   - the plan remains valid and the reopened lifecycle delivery phase can
+    #     be re-completed.
+    scope:
+      files:
+        - tests/checks/license-policy.test.ts
+        - tests/fixtures/license/registry-preserved.json
