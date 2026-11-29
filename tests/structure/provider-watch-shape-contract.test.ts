@@ -46,6 +46,71 @@ describe("the documented-field allowlists are the Appendix A names", () => {
   });
 });
 
+describe("AC-F9-1 the canonical live-shape fixtures pin the exact documented keys and types", () => {
+  const canonical = (relative: string): Record<string, unknown> =>
+    JSON.parse(
+      readFileSync(join(ROOT, "tests/fixtures/provider/watch", relative), "utf8"),
+    ) as Record<string, unknown>;
+
+  const entriesOf = (value: unknown): readonly Record<string, unknown>[] => {
+    if (!Array.isArray(value)) throw new Error("expected an array");
+    return value.map((entry) => {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        throw new Error("expected an object entry");
+      }
+      return entry as Record<string, unknown>;
+    });
+  };
+
+  test("the DeepSeek canonical fixture carries exactly the documented keys and types", () => {
+    const body = canonical("deepseek/live-clear.json");
+    expect(Object.keys(body).sort()).toEqual(["balance_infos", "is_available"]);
+    expect(typeof body.is_available).toBe("boolean");
+    const entries = entriesOf(body.balance_infos);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(Object.keys(entry).sort()).toEqual([
+        "currency",
+        "granted_balance",
+        "topped_up_balance",
+        "total_balance",
+      ]);
+      for (const name of ["currency", "granted_balance", "topped_up_balance", "total_balance"]) {
+        expect(typeof entry[name], name).toBe("string");
+      }
+    }
+  });
+
+  test("the coding-plan canonical fixture carries exactly the documented keys and types", () => {
+    const body = canonical("coding-plan/live-clear.json");
+    expect(Object.keys(body).sort()).toEqual(["code", "data", "msg", "success"]);
+    expect(typeof body.code).toBe("number");
+    expect(typeof body.success).toBe("boolean");
+    expect(typeof body.msg).toBe("string");
+    if (typeof body.data !== "object" || body.data === null || Array.isArray(body.data)) {
+      throw new Error("expected an object data");
+    }
+    const data = body.data as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual(["limits"]);
+    const limits = entriesOf(data.limits);
+    expect(limits.length).toBeGreaterThan(0);
+    for (const entry of limits) {
+      expect(Object.keys(entry).sort()).toEqual([
+        "nextResetTime",
+        "number",
+        "percentage",
+        "type",
+        "unit",
+      ]);
+      expect(typeof entry.type).toBe("string");
+      expect(typeof entry.unit).toBe("string");
+      expect(typeof entry.number).toBe("number");
+      expect(typeof entry.percentage).toBe("number");
+      expect(typeof entry.nextResetTime).toBe("number");
+    }
+  });
+});
+
 describe("TC-WSHAPE-020 the bounding helper enforces the defensive maxima", () => {
   test("an object-element path counts once regardless of element count", () => {
     const fields = boundObservedFields(
