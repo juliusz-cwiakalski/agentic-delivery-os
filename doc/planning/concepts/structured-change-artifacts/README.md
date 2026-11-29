@@ -222,9 +222,11 @@ starts from.
 - `../id-prefix-catalog.md`: the ID grammar and the catalog-before-create rule; the new
    prefixes in this pack need catalog entries.
 - `../policy-as-code.md`: the lint rules that make hand edits and undeclared paths visible.
-- Work items: #113 (pm-notes validation), #154 (tiered lifecycle), #367 (queue readiness),
-   #412 (parallel lanes), #405 (scope locks), #423/#424/#427 (gates, battery, search),
-   #65 (structured evidence ledger), #43 (retrospective agent).
+- Work items: #367 (queue readiness), #412 (parallel lanes), #439 (the conflict verdict and
+   the locks, which absorbs #405), #423/#424/#427 (gates, battery, search), #65 (structured
+   evidence ledger), #43 (retrospective agent). #113 and #154 are closed as superseded by T1 and
+   T4. The order of every pending ticket of M3 to M6 is in
+   `../../oss-tooling/delivery-master-plan.md`.
 
 ## Boundary
 

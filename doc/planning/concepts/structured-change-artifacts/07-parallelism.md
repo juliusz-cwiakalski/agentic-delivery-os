@@ -155,8 +155,8 @@ rebase; do not assume the registration block is unchanged.
 
 ## Integration with the existing work
 
-- #405 (scope locks): the declared paths are the input to the lock; the lock is the
-  enforcement, the declaration is the contract.
+- #439 (T6, which absorbs #405): the declared paths are the input to the lock and to the
+  verdict; the lock is the enforcement, the declaration is the contract.
 - #412 (parallel lanes): the lease and the cap consume the conflict verdict; the lane's
   worktree isolates the write.
 - #367 (queue readiness): the queue stores the verdict and the order; the PM brief shows it.
