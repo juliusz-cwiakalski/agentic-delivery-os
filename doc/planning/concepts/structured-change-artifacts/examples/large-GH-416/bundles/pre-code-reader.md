@@ -42,7 +42,7 @@ Statement: when the lifecycle ends, the lane itself has pushed its last evidence
 | DEC-03 | Status reads the record; the answer is a snapshot. |
 | DEC-04 | A closed cause vocabulary produced inside the seam. |
 | DEC-05 | No classification growth. |
-| DEC-06 | Pull request, URL note, phase complete, push, final message, stop. |
+| DEC-06 | Pull request, its URL on the delivery request, the phase completion commit, `push <ref>`, final message, stop. |
 | DEC-07 | One decision record amends the push ownership. |
 
 ## Verified facts (origin: contract.facts)
@@ -56,7 +56,7 @@ Statement: when the lifecycle ends, the lane itself has pushed its last evidence
 ## Work, flags, preflight (origins: contract.work, contract.flags, the event log)
 Work: PH-01 declares the contracts, corrects the seam and adds the command (AC-01, AC-02, AC-03, AC-05; 2 steps); PH-02 reads the push at classification and on status (AC-04, AC-06); PH-03 instructs the push on the agent surfaces and records the decision (AC-05, AC-07).
 Flags: data, contract, first-of-a-kind, protected-path; their add-ons are this reader, a rehearsal, a consumer check, acceptance tests written first and a deep review.
-Preflight: PASS on revision 2, after three mechanical findings closed on revision 1.
+Preflight: PASS on revision 2, which closed the three mechanical findings raised on revision 1.
 
 ## Missing (fetch on demand)
 - decisions.taken[].why: `jaiship context get --section decisions`

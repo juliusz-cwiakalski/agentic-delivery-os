@@ -151,7 +151,7 @@ decisions:
       status: accepted
     - id: DEC-06
       question: "In which order does `pr_creation` run?"
-      choice: "Pull request, URL note, `phase complete`, `push <ref>`, final message, stop."
+      choice: "Pull request, its URL on the delivery request, the phase completion commit, `push <ref>`, final message, stop."
       why: "The push must carry the phase completion commit, which is the lane's last commit."
       consequences:
         - "The `no commit` directive suppresses the commit, not the push, and on a refusal the lane neither retries, forces, authors a commit nor reopens a phase."

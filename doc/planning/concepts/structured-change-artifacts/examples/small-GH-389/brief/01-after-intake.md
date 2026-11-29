@@ -17,7 +17,7 @@ parked=no
 | Ref | Kind | Statement | Owner | Due | Blocking |
 |---|---|---|---|---|---|
 | 1 | question | Must a visual seat read one image on glm-5.4 before the merge? Default: no; the word of the ticket stands, and a failed read is a fix. | owner | | no |
-| 2 | next action | Read the pre-code round before the coder starts; a material finding returns the card to its author. | PM | PH-01 | no |
+| 2 | decision | Read the pre-code round before the coder starts; a material finding returns the card to its author. | PM | PH-01 | no |
 
 Blockers: none.
 

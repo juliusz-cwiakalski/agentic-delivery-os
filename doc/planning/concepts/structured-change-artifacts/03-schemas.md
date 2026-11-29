@@ -164,7 +164,7 @@ Invariants:
 
 ## Event kinds
 
-The event log is the capsule's `events.jsonl`, in the envelope `change.capsule.v1`. Every event
+The event log is the capsule's `events.jsonl`, in the envelope `delivery.capsule.event.v3`. Every event
 carries a `runId`, which joins it to the command run that wrote it. Nothing is added inside a
 version: a new kind is a version bump of the envelope. The fold reads the ten kinds below
 (Q51, default A); the cost record has its own store. Gating and privacy:

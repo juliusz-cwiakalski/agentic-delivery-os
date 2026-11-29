@@ -9,7 +9,7 @@
 # Lines that start with # are documentation for this example. A file the tool
 # emits carries no comment and follows the canonical emission rule.
 #
-# Full worked examples of real changes are added later under examples/.
+# Worked examples of real changes are under examples/.
 schemaVersion: change.contract.v1
 changeRef: GH-77
 revision: 3

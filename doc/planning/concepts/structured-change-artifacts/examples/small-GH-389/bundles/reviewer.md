@@ -52,8 +52,9 @@ pattern of the map changes.
 | the two reference suites | PROOF-01, candidate | PASS, 91 of 91 |
 
 ## Findings of earlier rounds (coder)
-RFIND-01, contract, material, resolved by the reviewer: TC-LAYER-001 compared the configuration
-file with two digests, and the card named no criterion for it.
+RFIND-01, contract, material, resolved: the contract author claims revision 6. TC-LAYER-001
+compared the configuration file with two digests, and the card named no criterion for it. The
+verdict of this round closes it or sends it back.
 
 ## Missing (fetch on demand)
 - work: the step of PH-01. The reviewer reads the diff from git.

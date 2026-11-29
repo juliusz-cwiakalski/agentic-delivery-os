@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # PM brief: after the intake
 
-`jaiship pm brief` folds the state and the next step from the event log and adds the typed open items. It carries no timestamp, duration or token figure.
+`jaiship brief change GH-416` folds the state and the next step from the event log and adds the typed open items. It carries no timestamp, duration or token figure.
 
 ```text
 state: contract
@@ -13,12 +13,12 @@ contract: revision 1, written by the contract author on the confirmed diagnosis
 shape: phased (3 phases, 7 decisions, 1 decision record); kind: feature; flags: 4 active, 1 removed
 next: jaiship lint change GH-416, then jaiship preflight GH-416
 judgment: none
-open items: no blocker, no question, no decision to take, no next action
+open items: no blocker, no question, no decision to take
 flags and their add-ons (none started):
   - data: the pre-code reader; a concurrency rehearsal (PROOF-03); acceptance tests written first
   - contract: the pre-code reader; a consumer check (PROOF-07)
   - first-of-a-kind: the pre-code reader
   - protected-path: a deep review; the owner's sign-off only if the diff touches the map
-  - security: removed by the PM; the reason is in the contract
+  - security: removed by the owner; the reason is in the contract
 last handover: none
 ```

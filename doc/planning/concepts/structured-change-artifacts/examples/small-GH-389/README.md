@@ -44,16 +44,16 @@ the rule is the heavier shape.
 
 | Artifact or check | As delivered | Under the design |
 |---|---|---|
-| Planning | No specification, test plan or plan file; three notes in a 43-line ledger | One contract of 221 lines at revision 6: 3 criteria, 3 obligations, 4 verified facts, 2 decisions, 1 phase |
+| Planning | No specification, test plan or plan file; three notes in a 43-line ledger | One contract of 222 lines at revision 6: 3 criteria, 3 obligations, 4 verified facts, 2 decisions, 1 phase |
 | Readiness | Not run as a session; waived | A preflight and one pre-code round with no material finding. Nothing to waive |
-| Review | Not run; no pull-request review or comment | One reviewer round: every command re-run, one mutation, one useful finding |
+| Review | Not run; no pull-request review or comment | One reviewer round: every command re-run, one mutation, one useful finding, which the PM accepts at the definition of done |
 | Progress | 9 of 11 phases stamped, every `started` null; the pull request stamped before it existed | State is a fold over the event log; a step is done only on a recorded green run |
 | Proof | The local gate run left no evidence | Each obligation has a run with counts and an evidence reference |
 | `TC-LAYER-001` | Found by a failing suite; settled in a commit message | A failed run (94 run, 2 failed), a typed finding, the card returned, a revision with a criterion and a decision |
 | The waiver | Cites a record that resolves to no committed file; the merge primitive refused it | Not needed. A waiver, where one exists, is an event with a reason, an approver and an expiry |
 | Commits | `jaiship commit` refused; three commits written by hand | Artifact commits by the tool, each with a session and a role; code commits with the phase title |
 | Merge | Through the platform | Through the merge primitive, on the recorded proofs |
-| Cost | Not recorded | One aggregate record per change; every figure reads `unavailable` |
+| Cost | Not recorded | One row per change in `measurement-baseline.yaml`; every figure reads `unavailable` |
 
 ## What is real, and what is not
 
@@ -62,6 +62,6 @@ literal search, the merge refusal. Invented: every session, run, digest and time
 reviewer's finding, since no review happened. The pre-code reader found nothing: the digests
 are a fact that a run shows.
 
-The repository names its cases with two words (`TC-POL-SEAT-005`) and the grammar admits one
-before the number, so the card cites `TC-LAYER-001` as its suite names it and mints `TC-01` for
-the seat matrix case, which has no identifier and is named by its title.
+The repository names its cases with two words before the number (`TC-POL-SEAT-005`), and the
+grammar admits any number of them, so the card cites `TC-LAYER-001` as its suite names it and
+mints `TC-01` for the seat matrix case, which has no identifier and is named by its title.

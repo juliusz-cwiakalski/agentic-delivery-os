@@ -18,7 +18,7 @@ parked=no
 |---|---|---|---|---|---|
 | 1 | question | OQ-01, unanswered, so its default applies: glm-5.4 reads images on the word of the ticket. | owner | | no |
 | 6 | decision | RFIND-02 stands as useful: does a follow-up change exercise an image read on a visual seat? | PM | PH-01 | no |
-| 7 | next action | Tell the retrospective that a run found the digests of TC-LAYER-001 and no reader did. | PM | PH-01 | no |
+| 7 | decision | Tell the retrospective that a run found the digests of TC-LAYER-001 and no reader did. | PM | PH-01 | no |
 
 Blockers: none. The items of mid-delivery are closed and have left the file.
 
@@ -29,7 +29,8 @@ Blockers: none. The items of mid-delivery are closed and have left the file.
 | `protected-path` | the sign-off of the owner, when the change touches the map | not triggered: no pattern changes |
 
 ## Findings standing (tool)
-Material: none. Useful: RFIND-02, category fact. Cosmetic: none.
+Raised: 1, none material. Closed: 1. The definition of done requires every finding to be `closed`,
+`withdrawn` or `accepted`, so the PM accepts the raised one or sends it back before the verdict.
 
 ## Decisions (author), one line each
 DEC-01: glm-5.4 on the eight judgment seats and on designer and image-reviewer; every other seat

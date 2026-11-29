@@ -5,7 +5,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Definition of done
 
-The view `jaiship pm brief` serves at the state `dod`. The statuses are illustrative: no leg was ever run for this change. They are the statuses the design would record, judged from the delivered tests: a test that imports a module absent on the merge base cannot reach an assertion, and that is not a red.
+The view `jaiship brief change GH-416` serves at the state `dod`. The statuses are illustrative: no leg was ever run for this change. They are the statuses the design would record, judged from the delivered tests: a test that imports a module absent on the merge base cannot reach an assertion, and that is not a red.
 
 ## Criteria and obligations (candidate: the branch head the final gate ran on; contract revision 7)
 
@@ -35,8 +35,15 @@ The view `jaiship pm brief` serves at the state `dod`. The statuses are illustra
 | protected-path | a deep review; the owner's sign-off only if the diff touches the map | yes; not required |
 | thin-coverage | characterization tests first (PROOF-09) | yes, from revision 6 |
 
-## Documents, open findings, verdict
+## Documents, findings, verdict
 
 - Documents in `docs:`: four of four reconciled by the doc-syncer.
-- Open findings, none material: RFIND-38 (open by the PM's ruling), RFIND-39 (the diagnostic channel is not delivered), RFIND-52 and RFIND-53 (declared, separate work).
+- Findings, 54 in all. The gate requires every finding to be `closed`, `withdrawn` or `accepted`.
+
+| Status | Count | Findings |
+|---|---|---|
+| `closed` | 48 | the three of the preflight, by the run on revision 2; the others by the verdict of the round after the fix |
+| `withdrawn` | 2 | RFIND-14, RFIND-54 |
+| `accepted` | 4 | by the PM, to 2026-12-27: RFIND-38, ruled open; RFIND-39, the diagnostic channel is not delivered and no criterion requires it; RFIND-52 and RFIND-53, separate work |
+
 - Verdict: met. It is the PM's judgment, recorded as an event.

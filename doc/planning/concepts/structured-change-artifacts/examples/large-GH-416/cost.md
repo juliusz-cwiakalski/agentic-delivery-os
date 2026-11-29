@@ -5,11 +5,12 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # Cost view
 
-`jaiship spend change GH-416` as the tool would print it. The totals and the reads are the real figures of `10-evidence.md`. The tool did not exist, so no figure exists per phase. The PM brief never shows a figure from this view.
+`jaiship spend change GH-416` as the tool would print it. The totals and the reads are the real figures of `10-evidence.md`. The live view is a join of the harness telemetry by `runId`, to the phase and the gate of each run. The tool did not exist for the real delivery, so no event carries a `runId` to join on and no figure exists per phase. The record is one row per change in `measurement-baseline.yaml`, written by the closeout. The PM brief never shows a figure from this view.
 
 ```text
 change: GH-416   shape: phased   phases: 3   flags: 5 (4 at intake, 1 added at review round 1)
-source: the session store, grouped by the change's worktree, opened read-only
+source: the harness telemetry, joined by runId to the phase and the gate of each run, opened read-only
+record: one row per change in measurement-baseline.yaml, written by the closeout
 
 Totals, as delivered
   input tokens         3.69M

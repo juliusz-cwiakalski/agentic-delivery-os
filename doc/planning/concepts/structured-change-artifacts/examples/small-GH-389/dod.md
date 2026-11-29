@@ -24,19 +24,22 @@ leg is unattempted. `docs:` is none, so there is no document to reconcile.
 | `protected-path` | the sign-off of the owner, when the change touches the map | not triggered: no pattern changes |
 
 ## Findings (tool)
+The gate requires every finding to be `closed`, `withdrawn` or `accepted`: 1 closed, 1 accepted, none raised.
+
 | ID | Category | Materiality | Status |
 |---|---|---|---|
-| RFIND-01 | contract | material | resolved, checkable by the reviewer |
-| RFIND-02 | fact | useful | raised; it does not block |
+| RFIND-01 | contract | material | closed: the contract author's revision 6, confirmed by the verdict of review round 1 |
+| RFIND-02 | fact | useful | accepted by the PM: a follow-up change exercises an image read on a visual seat; expires 2026-12-23 |
 
 ## Cost (`jaiship spend change GH-389`)
-The delivery of GH-389 recorded no session, no token and no minute. The tool prints the shape
-below and names the missing source; a missing source never blocks.
+The delivery of GH-389 recorded no session, no token and no minute, so the join of the harness
+telemetry by `runId` answers nothing. The tool prints the shape below and names the missing
+source; a missing source never blocks.
 
 Per role (pm, contract-author, pre-code-reader, coder, reviewer, pr-manager) and per phase, the
 columns are sessions, input tokens, output tokens, cache tokens and minutes. Each cell reads
-`unavailable` for this change, and so does every figure of the aggregate record in the
-measurement log.
+`unavailable` for this change, and so does every figure of the one row per change that the
+closeout writes to `measurement-baseline.yaml`.
 
 | Gate | Rounds | Findings, by category and materiality |
 |---|---|---|

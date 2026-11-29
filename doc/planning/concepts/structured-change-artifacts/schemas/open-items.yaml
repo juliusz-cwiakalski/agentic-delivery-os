@@ -11,7 +11,7 @@
 schemaVersion: change.open-items.v1
 changeRef: GH-77
 revision: 5
-generatedBy: jaiship pm next add@0.1.0
+generatedBy: jaiship decisions add@0.1.0
 blockers: []
 questions:
   - ref: 1
@@ -20,6 +20,7 @@ questions:
     owner: pm
     oq: OQ-01
     askedAt: 2026-11-28T09:10:00Z
+    expires: "2026-12-05"
     answer: null
     answeredAt: null
 decisions:
@@ -30,10 +31,8 @@ decisions:
       - RSK-01
     due: PH-01-S02
     raisedAt: 2026-11-28T09:12:00Z
-nextActions:
   - ref: 3
     text: Ask the doc-syncer for the export guide before the pull request is opened.
     owner: pm
-    blocking: false
     due: PH-01-S02
     raisedAt: 2026-11-28T09:12:00Z

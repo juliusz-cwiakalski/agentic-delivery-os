@@ -11,17 +11,17 @@ Served when the gates are green on the merge candidate and the state is `dod`.
 state: dod
 contract: revision 7; candidate: the branch head the final gate ran on
 next: the PM judges the definition of done (dod.md); then the pull request opens with the goal, the criteria and the flags
-judgment: the definition of done: every criterion has a recorded proof, and the documents in docs are reconciled
+judgment: the definition of done: every criterion has a recorded proof, the documents in docs are reconciled, and every finding is closed, withdrawn or accepted
 open items:
-  - blockers: none; decisions to take: none
+  - blockers: none
   - questions 1 (OQ-01) and 2 (OQ-02): unanswered; the defaults apply and travel in the pull request description
-  - next action 6: propose the plan diff defect to the owner as separate work (pm, not blocking; RFIND-54 was withdrawn)
+  - decision 6: propose the plan diff defect to the owner as separate work (pm; RFIND-54 was withdrawn)
 flags and their add-ons (all met):
   - data: reader closed; rehearsal (PROOF-03) PASS; acceptance tests written first
   - contract: reader closed; consumer check (PROOF-07) PASS
   - first-of-a-kind: reader closed
   - protected-path: deep review closed; the owner's sign-off: not required
   - thin-coverage: added at revision 6 on RFIND-31; characterization test (PROOF-09) red on the base leg, PASS on the candidate
-open findings: 4 raised, none material (RFIND-38, RFIND-39, RFIND-52, RFIND-53)
+open findings: 4 raised and none material, 48 closed, 2 withdrawn; before the verdict, the PM accepts the four or sends them back
 last handover: PH-02, the fold and the status fact read the cause from the record
 ```

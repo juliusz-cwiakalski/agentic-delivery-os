@@ -13,10 +13,10 @@ phase: PH-02 (2 of 3); step: PH-02-S01; contract: revision 5
 next: PH-02-S01, then PH-03 in a fresh session after the handover of PH-02 is confirmed
 judgment: none
 open items:
-  - blockers: none; decisions to take: none (the predicate's home is ruled: DEC-04)
+  - blockers: none; decision 3 is closed, the predicate's home is ruled (DEC-04)
   - question 1 (OQ-01): does dispatch status answer a live equality or the recorded push? Default: the recorded push
   - question 2 (OQ-02): may push refuse a checkout that is not on the branch? Default: no
-  - next action 5: carry the reading of requirement 4 into the pull request description (pm, not blocking, due PH-03-S01)
+  - decision 5: carry the reading of requirement 4 into the pull request description (pm, due PH-03-S01)
 flags and their add-ons:
   - data: the pre-code reader (3 rounds, closed); a concurrency rehearsal (PROOF-03, not run); acceptance tests written first (base leg: 2 reds, 1 guard)
   - contract: the pre-code reader (closed); a consumer check (PROOF-07, not run)

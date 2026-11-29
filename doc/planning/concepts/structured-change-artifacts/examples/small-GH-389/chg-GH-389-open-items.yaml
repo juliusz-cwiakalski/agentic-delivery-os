@@ -4,8 +4,13 @@
 schemaVersion: change.open-items.v1
 changeRef: GH-389
 revision: 5
-generatedBy: jaiship pm next add@0.1.0
-blockers: []
+generatedBy: jaiship blockers add@0.1.0
+blockers:
+  - ref: 4
+    text: Redo PH-01-S01 with the reworked TC-LAYER-001; RFIND-01 stays open until the reviewer's verdict closes it.
+    owner: coder
+    due: PH-01-S01
+    raisedAt: 2026-11-23T07:03:30Z
 questions:
   - ref: 1
     text: OQ-01 asks whether zai-coding-plan/glm-5.4 reads images. The word of the ticket is the default; say whether a visual seat must read one image before the merge.
@@ -13,6 +18,7 @@ questions:
     owner: pm
     oq: OQ-01
     askedAt: 2026-11-23T06:23:40Z
+    expires: "2026-11-30"
     answer: null
     answeredAt: null
 decisions:
@@ -22,12 +28,5 @@ decisions:
     cites:
       - AC-03
       - DEC-02
-    due: PH-01-S01
-    raisedAt: 2026-11-23T07:03:30Z
-nextActions:
-  - ref: 4
-    text: Redo PH-01-S01 with the reworked TC-LAYER-001; RFIND-01 stays raised until the reviewer confirms the fix.
-    owner: coder
-    blocking: true
     due: PH-01-S01
     raisedAt: 2026-11-23T07:03:30Z

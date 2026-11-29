@@ -10,9 +10,10 @@ findings:
     cites:
       - PH-01-S01
     summary: TC-LAYER-001 compares the configuration file with two committed digests, so PH-01-S01 turns it red, and the card names no criterion for it.
-    status: resolved
+    status: closed
     addressed:
       by: contract-author
+      note: Revision 6 adds AC-03, PROOF-03 and DEC-02; PH-01-S01 is redone with no digest, and the verdict of review round 1 confirmed the fix.
     checkableBy: reader
   - id: RFIND-02
     raisedBy: reviewer
@@ -25,4 +26,8 @@ findings:
       - OQ-01
       - RSK-01
     summary: Nothing in the repository shows that zai-coding-plan/glm-5.4 reads an image; the two visual seats carry vision-capable on the word of the ticket.
-    status: raised
+    status: accepted
+    acceptance:
+      by: pm
+      reason: "Useful and not material: a follow-up change exercises an image read on a visual seat; until then the default of OQ-01 applies and RSK-01 carries the risk."
+      expires: "2026-12-23"
