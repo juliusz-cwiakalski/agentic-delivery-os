@@ -12,7 +12,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
   dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
   delivery: { started: null, completed: 2026-11-29T22:05:25.676Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-11-29T22:14:35.686Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -245,6 +245,28 @@ notes:
       and L110); phase 7 reconciles both; (5) nit — AC-F8-2's attribution lists
       TC-WPARITY-003, whose input is the non-numeric reset (AC-F8-3 semantics);
       TC-WPARITY-002 carries the mixed-fixture arm; recorded, no case changed."
+    type: info
+    date: "2026-11-29"
+  - text: "System-spec update (phase 7): @doc-syncer reconciled the two provider
+      pages, the engine page, the conditions-and-parks guide, and the
+      doc-conformance table. feature-provider-profiles.md now states the two
+      live watch shapes (coding plan over code/success + data.limits[] with
+      TOKENS_LIMIT exhaustion and TIME_LIMIT evidence; DeepSeek over
+      is_available + balance_infos[] with the declared-currency or sum basis),
+      the optional watch-target currency, both view-member enumerations
+      (additive limits and observedFields), the malformed: <class> source with
+      the unchanged provider-outage condition, and the per-limit human line.
+      feature-config-layer.md gains the currency key row and its
+      grammar/refusal/sum semantics. feature-provider-engine.md narrows
+      reset_missing to an absent or null reset and adds a present non-numeric
+      reset to its malformed list on both paths.
+      provider-conditions-and-parks.md carries the same narrowing. A first pass
+      left two residual gaps (the M1 provider command reference's watch-status
+      enumeration, and the unstated reset_missing reuse for the DeepSeek top-up
+      refusals); both were closed in a second sync pass, and the doc-conformance
+      table gained GH-419 rows for the profiles, config-layer and
+      command-reference statements. The closed vocabularies and the six watch
+      conditions are unchanged; no decision record was required."
     type: info
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is

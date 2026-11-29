@@ -3,10 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-PROVIDER-CONDITIONS-AND-PARKS
 status: Draft
 created: 2026-10-31
+last_updated: 2026-11-29
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419"]
 ---
 # Provider Conditions and Parks
 
@@ -179,10 +180,14 @@ An indeterminate availability verdict is never treated as clear. Every
 transport, HTTP, envelope, parse, auth, or credential failure produces a
 structured announcement plus a park or a classified error. The re-evaluation
 loop cap parks instead of proceeding. An exhausted quota entry with no honest
-reset is skipped as `quota-exhausted` and keeps its `provider.quota.reset_missing`
-announcement while a later eligible entry may serve; when no later entry is
-eligible and no honest park can supply an expiry, the resolve fails loud as
-`provider.quota.exceeded` rather than fabricating a resume time. A skipped
+reset — a reset that is absent or `null` — is skipped as `quota-exhausted` and
+keeps its `provider.quota.reset_missing` announcement while a later eligible
+entry may serve; when no later entry is eligible and no honest park can supply
+an expiry, the resolve fails loud as `provider.quota.exceeded` rather than
+fabricating a resume time. A present `nextResetTime` that is not a number is
+`provider.quota.malformed`, not `reset_missing`, on both the `provider quota`
+path and the watch path: it is a malformed-response failure, never a skipped
+exhausted entry and never a park. A skipped
 entry's outage stays announced and parked so it remains visible when another
 entry serves the chain.
 
@@ -195,7 +200,12 @@ Announcements use a closed code set: `provider.peak.parked`,
 `provider.credential.missing`, `provider.chain.exhausted`,
 `provider.reevaluation.cap`, `provider.resumed`, `provider.budget.parked`, and
 `provider.budget.crossed`. The first two, `provider.resumed`, and
-`provider.budget.parked` are informational; the rest are warnings. Evidence is
+`provider.budget.parked` are informational; the rest are warnings.
+`provider.quota.reset_missing` is shared: an exhausted limit with no honest
+reset (an absent or `null` reset) reports it, and both DeepSeek top-up refusals
+— `is_available: false` and a balance below the floor — reuse it under
+`provider.quota.exceeded` and the `quota-exhausted` condition with their own
+top-up failure class, never as an outage and never as a new code. Evidence is
 closed to the fourteen park fields (the delivered eight plus `timezone` and the
 five budget fields) plus `parkName`, `parkExpiresAt`, and `announcementCode`;
 announcement evidence is projected at runtime through that closed
