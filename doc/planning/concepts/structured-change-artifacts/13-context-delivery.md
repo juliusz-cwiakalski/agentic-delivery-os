@@ -5,8 +5,8 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 ---
 # 13. Context delivery: formats, forms, and deltas
 
-Status: governed by `14-review-decisions.md` (decisions 1, 5 to 7, 14, 16, 20, 23, 31 and 35
-to 40) and by `15-classification-and-rounds.md`.
+Status: governed by `14-review-decisions.md` (decisions 1, 5 to 7, 14, 16, 20, 23, 31, 35 to
+40, 44, 49, 50, 52, 59 and 60) and by `15-classification-and-rounds.md`.
 
 ## The question
 
@@ -40,7 +40,10 @@ One format for each direction (Q35):
 | The tool talks to a tool | JSON | machine-readable, easy to assert |
 
 The contract is one YAML file, and there is no separate prose file. The stored YAML also
-serves debugging and diff review.
+serves debugging and diff review. A person reads the rendered contract, `contract show <ref>`
+and, for what changed since a revision, `contract show <ref> --since-revision <n>`, never the
+YAML of a diff (decision 52). A reference is the change ref and a section id,
+`GH-416#criteria/AC-03`, never an artifact path.
 
 ### Every fact carries its origin
 
@@ -56,8 +59,9 @@ with its origin:
 
 A table of facts has an `Origin` column when its rows differ, and a section whose rows share
 one origin names it in its heading. A row outside the contract carries the role that wrote
-it: `(pm)` for the typed open items, `(reviewer)` for a finding, `(coder)` for the lines it
-keeps in a handover. A command carries the same three names as its origin (`04-cli.md`).
+it: `(pm)` for the typed open items, `raisedBy` for a finding (a reader, the coder, the lint
+or the preflight), `(coder)` for the lines it keeps in a handover. A command carries the same
+three names as its origin (`04-cli.md`).
 Every command the tool runs carries its origin in the reviewer's bundle and runs under the
 command policy whatever it is; a command from the tracker is limited to a known gate or an
 existing test path.
@@ -77,13 +81,12 @@ next=PH-03-S02 (coder), then the handover of PH-03
 rounds: pre-code 1, closed with no material finding; review 0
 parked=no
 
-## Typed open items (pm)
+## Open items (pm)
 | Ref | Kind | Statement | Owner | Due | Blocking |
 |---|---|---|---|---|---|
 | 1 | question | OQ-01: is the record written when the act fails? Default: yes, with the cause. | contract author | | no |
 | 2 | decision | Does the dispatch feature page need a section for the record kind? | PM | PH-04-S02 | no |
-| 3 | next action | Confirm the changeset before the full gate. | PM | the gates | no |
-| 4 | next action | Wait for the handover of PH-03, then start PH-04 in a fresh session. | coder | | yes |
+| 3 | owner gate | The diff edits the CI workflow that runs TC-LFOLD-001 (the watchlist of PROOF-04). Sign before the gates. | owner | the gates | yes |
 
 Blockers: none.
 
@@ -123,7 +126,8 @@ PH-02: resolve, act, append, answer over injected ports. The append follows a fa
 - **An origin on every fact.** A reader can weigh a statement by where it came from, and a
   reviewer can see every command the tool ran and who asked for it.
 - **A visible `missing`.** The agent knows what it does not have and how to get it. This is
-  the difference between a bounded context and a blind one.
+  the difference between a bounded context and a blind one. `context get --section <id>` is
+  the on-demand read, not an escape hatch: one section, served as a bundle serves it.
 
 ### What not to do
 
@@ -161,14 +165,16 @@ jaiship review finding add GH-77 --round 1 --category coverage --materiality mat
   --summary "The test stays green with the JSON branch removed."
 ```
 
-**A form for the first write of a contract.** The write spans seven sections. The tool
-generates a form from the schema; the agent fills it in; the tool validates it as one write
-and writes the contract (Q36).
+**A form for the first write of a contract.** The write spans seven sections. `contract set
+<ref>` with no file prints the form: the schema as a template, with the next free number
+filled in for every new item (decision 44). The agent fills it in; the tool validates it as
+one write and writes the contract (Q36). The form is filled in `.ai/local/<agent>/`, never in
+the change folder.
 
 ```bash
-jaiship contract set GH-77 > /tmp/contract-form.yaml
+jaiship contract set GH-77 > .ai/local/pm/form-GH-77.yaml
 # fill the sections: goal, criteria, facts, decisions, proofs, work, flags
-jaiship contract set GH-77 --from-file /tmp/contract-form.yaml
+jaiship contract set GH-77 --from-file .ai/local/pm/form-GH-77.yaml
 ```
 
 The form is a **view**, not a second source of truth. It is generated from the schema, so it
@@ -205,8 +211,8 @@ carries no artifact path.
 
 - Do not accept free text where an enum exists. A materiality is `material`, `useful` or
   `cosmetic`; a category is one of ten names. Neither is a sentence.
-- Do not accept a note without a type. An open item is a blocker, a question with a default, a
-  decision or a next action; each has a schema.
+- Do not accept a note without a type. An open item is a blocker, a question with a default,
+  a decision or an owner gate; each has a schema (`03-schemas.md`).
 - Do not let the agent edit the committed contract directly. The form and the commands are
   the editing surface; the contract is the committed truth.
 - Do not version the form by hand. The tool owns `formVersion` and `basedOnRevision`.
@@ -310,16 +316,20 @@ criteria.AC-02: unchanged
 ### The boundary
 
 This is **artifacts over messages**, the frame in `../inter-agent-communication.md`. It is
-pull-based: the agent reads at a read point, not an interruption. There is no inbox, no TTL, no
-receipt, no chat. The event log is derived from the artifacts; the bundle is the delivery; the
-dependencies in the Work section are the routing.
+pull-based: the agent reads at a read point, not an interruption. There is no inbox, no TTL,
+no chat. The three records that concept keeps as change-scoped messages are, in this pack, an
+artifact or an event: a phase handoff is the handover, a review verdict is the
+`round.decision` event, and a blocker is a typed open item. A receipt is the `status` of a
+finding: `raised`, `resolved`, `closed`, `withdrawn` or `accepted`. The event log is derived
+from the artifacts; the bundle is the delivery; the dependencies in the Work section are the
+routing.
 
 ### The challenge
 
 A push model can become a message system with its own inbox, TTL, and receipts, and then it
 needs its own reliability guarantees. Keep it simple: the events are a projection of the
 artifact history, the bundle is the only delivery, and the `since` hash is the only state. If
-the bundle miss rate is low, the push section is a convenience, not a dependency.
+the bundle fetch rate is low, the push section is a convenience, not a dependency.
 
 ## The research plan
 
@@ -361,7 +371,7 @@ the challenges as first written; the decisions file records what changed.
 - **The output format's biggest win is projection, not key stripping.** Measure facts per
   token; do not strip keys from a full document and call it a projection.
 - **Delta and versioning add state and complexity.** Start stateless with `--since`; add a
-  seen-state store only if the miss rate is low and the tokens justify it.
+  seen-state store only if the bundle fetch rate is low and the tokens justify it.
 - **The push model can become a message system.** Keep it artifact-centric and pull-based; the
   dependencies in the Work section are the routing.
 - **"The tool does everything" can over-centralize.** The tool does the deterministic 80
@@ -386,7 +396,7 @@ Answer:
 
 Priority: **normal**.
 
-Default: yes, always; it is the escape hatch and the CI path.
+Default: yes, always; it serves CI, the main checkout and a cross-change operation.
 
 Answer:
 
@@ -396,11 +406,13 @@ Answer:
 
 Priority: **high**.
 
-Default: yes for the happy path; the PM uses `pm brief` for exceptions and judgment states.
+Default: yes for the happy path; the PM uses `brief change` for exceptions and judgment
+states.
 
 Answer:
 
-**Answered (2026-11-27):** Yes for the happy path. The PM or CEO selects the workflow template at intake, can add a state with a reason, and uses `pm brief` for exceptions.
+**Answered (2026-11-27; the states are the shipped nine, and the PM may add one, decision 3):** Yes for the happy path.
+The shape fixes the states, the PM adds none, and the PM uses `brief change` for exceptions.
 
 ### Q34. Should commit messages be fully deterministic or model-assisted?
 

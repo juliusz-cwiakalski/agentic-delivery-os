@@ -6,8 +6,8 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 # 16. Testing inside a change
 
 Status: **Accepted in principle** (2026-11-28, Q47), revised after the critique. It is governed
-by decisions 24 and 37 in `14-review-decisions.md`. It answers Q5 and Q7 and details the
-proofs section of the contract in `15-classification-and-rounds.md`. It is a design for one
+by decisions 24, 37, 56, 61 and 64 in `14-review-decisions.md`. It answers Q5 and Q7 and details
+the proofs section of the contract in `15-classification-and-rounds.md`. It is a design for one
 change, not a testing strategy for a product.
 
 ## 1. The principle
@@ -26,16 +26,17 @@ Three things follow:
 
 ## 2. Three layers, one representation
 
-| Layer | What it is | Written by | Form |
+| Layer | What it is | Written by | Stored as |
 |---|---|---|---|
 | Criterion | A precise example (given, when, then) or a property, with a stable ID and an explicit expected outcome | The contract author | Typed data in the contract |
 | Obligation | The link from a criterion to its proof; its fields are below | The contract author | Typed data in the contract |
 | Test | The executable check, in the repository's own framework | The coder; for some flags the acceptance author (section 5) | Native test code |
 
-An obligation holds: the criterion, what it establishes, the observable, the predicate, the
-method, what it does not prove, the test reference or the command with its expected output,
-what is expected on the base, and whether it is required for merge. A test reference alone is
-not a proof: the observable and the predicate say what must be observed and what must hold.
+An obligation names its criterion, and its fields say what each one holds. `establishes` is
+what the proof shows. The `observable` and the `predicate` are what must be observed and what
+must hold. `notProven` is what the obligation leaves open. Then come the `method`, the test
+reference or the command with its expected output, `expectedOnBase`, which is `red` or
+`green`, and `requiredForMerge`. A test reference alone is not a proof.
 
 There is no second copy of a scenario. A repository that keeps its examples in feature files
 references them, and the contract does not restate them. No scenario language is mandated.
@@ -53,8 +54,10 @@ runs on the candidate. The base leg runs once per change, for the acceptance obl
 and not once per obligation.
 
 For each obligation the tool records, per run and per leg: the status, the selected,
-executed, passed, failed and skipped counts, the tree (commit or tree digest), the command,
-the duration and an evidence reference.
+executed, passed, failed and skipped counts, the tree (commit or tree digest), the command and
+the CI job it mirrors when the command verifies, an environment fingerprint (a digest of the
+image and the toolchain), the duration and an evidence reference. Every verify command names
+the CI job it mirrors, so a run in the lane and a run in CI are read as one job (decision 64).
 
 | Status | Meaning | Consequence |
 |---|---|---|
@@ -72,7 +75,9 @@ met. A missing symbol, an unresolved import or a harness error on the base leg i
 with its kind and is not a red: it does not prove that the behavior was absent.
 
 Staleness is defined per leg: a base leg is stale when the merge base moves; a candidate
-leg is stale when the candidate, an obligation or the environment changed after the run.
+leg is stale when the candidate, an obligation or the environment changed after the run. The
+fingerprint makes the last case computable: an image or toolchain upgrade changes it, and
+every run recorded before it on that leg is `STALE`.
 
 Rules:
 
@@ -96,9 +101,9 @@ tool recorded a run. **Accepted**: the policy allowed the next step on that evid
 | Docs or content | Lint, a link check, an independent reader | The same |
 | Infra or config | A plan or conformance check, and the known drift | The desired state, smoke checks, rollback evidence, a check of the integration branch after merge |
 
-An acceptance obligation sits at a boundary above the change: a command, an interface, a
-file. That is what makes a base red meaningful: the boundary exists on the merge-base tree,
-so the obligation runs there and fails by a failed assertion. Unit tests support the
+An acceptance obligation sits at an edge of the change: a command, an interface, a file.
+That is what makes a base red meaningful: the edge exists on the merge-base tree, so the
+obligation runs there and fails by a failed assertion. Unit tests support the
 acceptance obligation and are written with the code.
 
 The tool records both legs; red and green are evidence, not assertions. A test that is green
@@ -119,7 +124,9 @@ and a red is never staged.
   removed, and requests the mutation. Mutation is a tool command in a copy of the tree: it
   applies a fault set, runs the obligation and records the result. The reviewer requests it
   and reads the result, and stays read-only for source. A test that stays green without the
-  fix is a material finding in the category coverage.
+  fix is a material finding in the category coverage. With the `security` flag a second seat
+  does the same in round 1, in a different model class, so the two seats do not share a blind
+  spot (`15-classification-and-rounds.md`, section 6).
 - **For the `environment-bound` and `data` flags**: an obligation whose method is a mutation
   battery (a listed set of faults that the suite must catch) may replace several review
   rounds.
@@ -137,9 +144,11 @@ and a red is never staged.
 
 Every obligation has a watchlist: its test file, what the test imports, the test
 configuration and the CI workflow that runs it. The tool computes it, and a change to any
-file on it is reported to the reviewer with the obligations it affects. Weakening an
-expectation, skipping a case or loosening a tolerance without a contract revision is a
-material finding.
+file on it is reported to the reviewer with the obligations it affects. A change to the CI
+workflow or to the test configuration on it is an owner gate: an open item with no default,
+which blocks until the owner signs, and the signature is recorded as an event (decision 61).
+Weakening an expectation, skipping a case or loosening a tolerance without a contract
+revision is a material finding.
 
 The tool runs a cited command only under the command policy
 (`15-classification-and-rounds.md`, section 7).
@@ -151,15 +160,17 @@ every obligation to an existing test reference that executed. It is not line or 
 coverage. With one contract it is a join inside one file: the lint derives it and fails on a
 criterion without an obligation, and that failure is a finding (`RFIND-`). Nothing is
 stored. Line coverage and a mutation score are optional obligations. The identifiers are
-`AC-` for a criterion, `PROOF-` for an obligation, `TC-` for a test case and `VFACT-` for a
-verified fact of the diagnosis (`15-classification-and-rounds.md`, section 10).
+those of `15-classification-and-rounds.md`, section 10: `AC-` for a criterion, `PROOF-` for
+an obligation, `VFACT-` for a verified fact of the diagnosis, and `TC-<nn>` for a test that
+has no identifier of its own. A test that carries one in its suite is cited by it and is
+never minted again (decision 47).
 
 ## 8. By shape
 
 | Shape | What the proofs section holds |
 |---|---|
 | Light | One to three criteria, each with an obligation: usually a test that must be red on the base leg and green on the candidate leg, or a command with an expected output |
-| Flagged | Plus negative and boundary cases, properties for invariants, and the flag's own evidence: a hostile run, the CI job battery, a rendered check |
+| Flagged | Plus negative and edge cases, properties for invariants, and the flag's own evidence: a hostile run, the CI job battery, a rendered check |
 | Phased | The full list, with the base leg recorded before the first phase |
 
 ## 9. Not in this proposal
