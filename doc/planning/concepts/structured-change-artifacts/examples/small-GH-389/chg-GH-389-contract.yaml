@@ -1,0 +1,221 @@
+# Worked example: the card of GH-389 as Jaiship emits it (../../03-schemas.md). Revision 5 held AC-1,
+# AC-2 and PH-01_S01 without the layer test; RFIND-1 led to revision 6. The active flag adds a deep
+# review. The repository names its cases TC-POL-SEAT-005, two words where the schema admits one.
+schemaVersion: change.contract.v1
+changeRef: GH-389
+revision: 6
+generatedBy: jaiship contract revise@0.1.0
+title: Adopt glm-5.4 on the judgment and vision seats
+kind: infra
+milestone: "M4: Jaiship-native delivery"
+goal:
+  statement: The delivery profile runs its eight judgment seats and its two visual seats on zai-coding-plan/glm-5.4, so judgment uses the current flagship and the visual seats read images on it instead of through DeepSeek.
+  docs: none
+  scope:
+    in:
+      - Ten seat lines of the delivery profile in .jaiship/config.yaml, the expectations of the two reference suites and the assertions of TC-LAYER-001.
+    interfaces: []
+  nonGoals:
+    - id: NG-1
+      statement: This change does not alter the paid profile, seats pm, editor and image-generator, the schema of the configuration, the command allowlist or a pattern of the surface map.
+criteria:
+  - id: AC-1
+    form: property
+    statement: Given the candidate tree, when the two reference suites run, every selected case executes and passes, and none is skipped.
+  - id: AC-2
+    form: table
+    statement: The committed delivery profile maps every seat as the ticket instructs.
+    vectors:
+      - input: Seats bootstrapper, ceo, decision-advisor, decision-critic, plan-writer, readiness-reviewer, reviewer, toolsmith
+        expected: zai-coding-plan/glm-5.4, pacing class judgment, text-only
+      - input: Seats designer, image-reviewer
+        expected: zai-coding-plan/glm-5.4, pacing class execution, vision-capable
+      - input: Seats pm, editor
+        expected: zai-coding-plan/glm-5.3-flash, unchanged and text-only
+      - input: Seat image-generator and the eleven seats coder, committer, doc-syncer, external-researcher, fixer, meeting-organizer, pr-manager, review-feedback-applier, runner, spec-writer, test-plan-writer
+        expected: deepseek/deepseek-flash, unchanged
+      - input: The paid profile
+        expected: Unchanged, and the capability of each seat equals its capability in the delivery profile
+      - input: The set of models declared in the delivery profile
+        expected: deepseek/deepseek-flash, zai-coding-plan/glm-5.3-flash and zai-coding-plan/glm-5.4, and no other
+  - id: AC-3
+    form: property
+    statement: TC-LAYER-001 passes on the candidate and asserts the tracked set, the committed-clean state and the structural anchors of the configuration file, comparing no digest.
+facts:
+  - id: VFACT-1
+    statement: The delivery profile declares 24 seats, and ten of them carry the model the instruction moves.
+    check:
+      kind: read
+      target: .jaiship/config.yaml#provider.profiles.delivery.seats
+      observed: Eight judgment seats are on zai-coding-plan/glm-5.3 and designer and image-reviewer on deepseek/deepseek-flash; each line holds a model id, a pacing class and a capability label.
+  - id: VFACT-2
+    statement: Both reference suites assert the committed configuration literally, so a seat edit fails them until their expectations follow.
+    check:
+      kind: read
+      target: tests/structure/provider-policy-adoption-reference.test.ts#baseModelFor
+      observed: baseModelFor returns zai-coding-plan/glm-5.3 for the judgment seats, and the expected model set is a literal list.
+  - id: VFACT-3
+    statement: No file at the merge base names zai-coding-plan/glm-5.4, so nothing in the repository has exercised the model.
+    check:
+      kind: command
+      target:
+        - git
+        - grep
+        - -l
+        - -F
+        - glm-5.4
+      observed: No match.
+  - id: VFACT-4
+    statement: TC-LAYER-001 compares the bytes and the parsed value of .jaiship/config.yaml with two committed digests, so any edit of the file fails two of its three cases.
+    check:
+      kind: read
+      target: tests/structure/namespace-layer.test.ts#TC-LAYER-001
+      observed: Two digest literals and a canonicalisation helper; the same digests appear only in the ledger of the namespace migration.
+decisions:
+  taken:
+    - id: DEC-1
+      question: Which model runs each seat of the delivery profile?
+      choice: zai-coding-plan/glm-5.4 on the eight judgment seats and on designer and image-reviewer; every other seat and the paid profile stay as they are.
+      why: The committed provider policy should use the current flagship on judgment seats, and the visual seats should read images on it instead of falling back to DeepSeek for vision.
+      consequences:
+        - Ten seat lines change, and the delivery split becomes 10 glm-5.4, 2 flash and 12 deepseek.
+        - The declared model set loses zai-coding-plan/glm-5.3 and gains zai-coding-plan/glm-5.4.
+      status: accepted
+    - id: DEC-2
+      question: Does TC-LAYER-001 keep comparing the configuration file with a committed digest?
+      choice: No. It asserts the tracked set, the committed-clean state and the structural anchors.
+      why: Byte identity was the namespace migration's own evidence, not a standing invariant, and a literal digest forbids every legitimate policy edit.
+      consequences:
+        - Two digest literals and the canonicalisation helper leave the test.
+        - A policy edit is proved by the reference suites, not by the bytes of the file.
+      status: accepted
+  openQuestions:
+    - id: OQ-1
+      question: Does zai-coding-plan/glm-5.4 read images, as the ticket states?
+      default: Yes, on the word of the ticket; a visual seat that fails to read an image is a fix that reverts its seat line.
+oracle:
+  obligations:
+    - id: PROOF-1
+      criterion: AC-1
+      claim: The reference suites accept the committed configuration as updated.
+      observable: The exit status and the case counts of a run of the two reference suites on the candidate tree.
+      predicate: The exit status is 0, selected, executed and passed are equal, and nothing failed or was skipped.
+      method: command
+      boundary: It runs neither the wider provider suites nor the CI battery; the gates state runs those.
+      command:
+        argv:
+          - bun
+          - test
+          - tests/behaviour/provider-policy-adoption.test.ts
+          - tests/structure/provider-policy-adoption-reference.test.ts
+        cwd: .
+        expect:
+          exit: 0
+        origin: author
+      baseline: red
+      requiredForMerge: true
+    - id: PROOF-2
+      criterion: AC-2
+      claim: The committed delivery profile maps every seat as AC-2 states.
+      observable: The model, pacing class and capability the reference suite reads from .jaiship/config.yaml for the 48 seat bodies of the two profiles.
+      predicate: Every row of AC-2 holds and the declared model set is exactly the three ids.
+      method: test
+      boundary: It proves the text of the file, not that the provider serves the model or that it reads an image.
+      test: TC-ADOPT-001
+      baseline: red
+      requiredForMerge: true
+    - id: PROOF-3
+      criterion: AC-3
+      claim: The layer test holds on a policy edit because it asserts structure and state, not bytes.
+      observable: The result of TC-LAYER-001 on the candidate tree, with the name of each case.
+      predicate: The run exits 0 and passes exactly three cases, the tracked set, the committed-clean state and the structural anchors, and no case compares a digest.
+      method: test
+      boundary: It does not prove the configuration; AC-2 does. It is green on the base leg, so the removal of its fix is its red.
+      test: TC-LAYER-001
+      baseline: green
+      requiredForMerge: true
+  tests:
+    - id: TC-ADOPT-001
+      path: tests/structure/provider-policy-adoption-reference.test.ts
+      case: the 48 seat bodies and both peakWindows branches equal the declared values
+    - id: TC-LAYER-001
+      path: tests/structure/namespace-layer.test.ts
+      case: TC-LAYER-001 committed project layer
+work:
+  phases:
+    - id: PH-01
+      title: Move the judgment and vision seats to glm-5.4
+      goal: Land the seat mapping with the suites that pin it, in one phase.
+      criteria:
+        - AC-1
+        - AC-2
+        - AC-3
+      paths:
+        - path: .jaiship/config.yaml
+          access: write
+          kind: modify
+        - path: tests/behaviour/provider-policy-adoption.test.ts
+          access: write
+          kind: modify
+        - path: tests/structure/provider-policy-adoption-reference.test.ts
+          access: write
+          kind: modify
+        - path: tests/structure/namespace-layer.test.ts
+          access: write
+          kind: modify
+      steps:
+        - id: PH-01_S01
+          action: Move the ten seats to the models of AC-2, update the expectations of the two reference suites, and rework TC-LAYER-001 to assert the tracked set, the committed-clean state and the structural anchors, with no digest.
+          paths:
+            - path: .jaiship/config.yaml
+              access: write
+              kind: modify
+            - path: tests/behaviour/provider-policy-adoption.test.ts
+              access: write
+              kind: modify
+            - path: tests/structure/provider-policy-adoption-reference.test.ts
+              access: write
+              kind: modify
+            - path: tests/structure/namespace-layer.test.ts
+              access: write
+              kind: modify
+          verify:
+            - argv:
+                - bun
+                - test
+                - tests/behaviour/provider-policy-adoption.test.ts
+                - tests/structure/provider-policy-adoption-reference.test.ts
+                - tests/structure/namespace-layer.test.ts
+              cwd: .
+              expect:
+                exit: 0
+              origin: author
+      verify:
+        - argv:
+            - pnpm
+            - check
+          cwd: .
+          expect:
+            exit: 0
+          origin: tool
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active:
+    - protected-path
+  removed: []
+  risks:
+    - id: RSK-1
+      statement: Nothing in this repository shows that zai-coding-plan/glm-5.4 answers a request or reads an image.
+      mitigation: The reference suites pin the model id and the vision-capable label of the two visual seats; a seat that fails in use reverts by one line.
+slots:
+  - name: suites-that-read-the-configuration
+    useIn:
+      - coder
+      - reviewer
+    text: |-
+      The two reference suites and TC-LAYER-001 assert the committed content of
+      .jaiship/config.yaml, and PH-01_S01 runs all three. Follow AC-2 row by row
+      and loosen no check beyond its row.

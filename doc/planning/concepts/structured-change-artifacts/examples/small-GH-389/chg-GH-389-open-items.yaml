@@ -1,0 +1,33 @@
+# Worked example: the PM's open items of GH-389 in mid-delivery, after RFIND-1 returned the card and
+# before the coder's second session. The tool writes the file on the PM's typed commands. It holds open
+# items only (../../03-schemas.md); the state is folded from the event log beside it.
+schemaVersion: change.open-items.v1
+changeRef: GH-389
+revision: 5
+generatedBy: jaiship pm next add@0.1.0
+blockers: []
+questions:
+  - ref: 1
+    text: OQ-1 asks whether zai-coding-plan/glm-5.4 reads images. The word of the ticket is the default; say whether a visual seat must read one image before the merge.
+    default: Yes, on the word of the ticket; a visual seat that fails to read an image is a fix that reverts its seat line.
+    owner: pm
+    oq: OQ-1
+    askedAt: 2026-11-23T06:23:40Z
+    answer: null
+    answeredAt: null
+decisions:
+  - ref: 3
+    text: RFIND-1 returned the card at revision 5. Revision 6 adds AC-3, PROOF-3 and DEC-2 and widens PH-01_S01. Confirm that no other test pins the bytes of a file this change edits.
+    owner: pm
+    cites:
+      - AC-3
+      - DEC-2
+    due: PH-01_S01
+    raisedAt: 2026-11-23T07:03:30Z
+nextActions:
+  - ref: 4
+    text: Redo PH-01_S01 with the reworked TC-LAYER-001; RFIND-1 stays raised until the reviewer confirms the fix.
+    owner: coder
+    blocking: true
+    due: PH-01_S01
+    raisedAt: 2026-11-23T07:03:30Z

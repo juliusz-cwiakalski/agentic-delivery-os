@@ -1,0 +1,42 @@
+---
+# Copyright (c) 2025-2026 Juliusz Ćwiąkalski (https://www.cwiakalski.com | https://www.linkedin.com/in/juliusz-cwiakalski/ | https://x.com/cwiakalski)
+# Apache-2.0 License - see LICENSE file for full terms
+source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/dod.md
+---
+# Definition of done
+
+The view `jaiship pm brief` serves at the state `dod`. The statuses are illustrative: no leg was ever run for this change. They are the statuses the design would record, judged from the delivered tests: a test that imports a module absent on the merge base cannot reach an assertion, and that is not a red.
+
+## Criteria and obligations (candidate: the branch head the final gate ran on; contract revision 7)
+
+| AC | PROOF | Method | Base leg | Candidate leg |
+|---|---|---|---|---|
+| AC-1 | PROOF-1 | test, TC-LPUSH-001 | attempted: ERROR, unresolved import, not a red | PASS, 2 cases |
+| AC-2 | PROOF-2 | test, TC-LRES-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-3 | PROOF-3 | test, TC-LPUSH-003 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-4 | PROOF-4 | test, TC-LFOLD-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-5 | PROOF-5 | test, TC-LCAUSE-001 | attempted: ERROR, unresolved import, not a red | PASS |
+| AC-5 | PROOF-6 | test, TC-LMSG-001 | attempted: FAIL, red, failed assertion | PASS |
+| AC-6 | PROOF-7 | test, TC-LSTATUS-002 | attempted: FAIL, red, failed assertion | PASS |
+| AC-7 | PROOF-8 | command | attempted: PASS, a guard; the added case is the `push` page and its rows | PASS |
+| AC-1 | PROOF-9 | test, TC-LGIT-001 | attempted at revision 6: FAIL, red, failed assertion, 9 of 14 cases | PASS, 14 cases |
+
+- Base leg: attempted for all nine obligations; none was unattemptable. Reds: three (PROOF-9 from revision 6, PROOF-6, PROOF-7). Guards: one. Not a red: five, because the module the test imports does not exist on the merge base.
+- Candidate leg: nine of nine PASS, none skipped, none stale: the run followed the last edit. The aggregate gate reports four skipped cases; whether they fall on the watchlist of an obligation is not recorded.
+- No waiver stands.
+
+## Flags and their add-ons
+
+| Flag | Add-ons | Met |
+|---|---|---|
+| data | the pre-code reader; a concurrency rehearsal (PROOF-3); acceptance tests written first | yes; yes; yes (PROOF-6 and PROOF-7, base leg recorded) |
+| contract | the pre-code reader; a consumer check (PROOF-7) | yes; yes |
+| first-of-a-kind | the pre-code reader | yes |
+| protected-path | a deep review; the owner's sign-off only if the diff touches the map | yes; not required |
+| thin-coverage | characterization tests first (PROOF-9) | yes, from revision 6 |
+
+## Documents, open findings, verdict
+
+- Documents in `docs:`: four of four reconciled by the doc-syncer.
+- Open findings, none material: RFIND-38 (open by the PM's ruling), RFIND-39 (the diagnostic channel is not delivered), RFIND-52 and RFIND-53 (declared, separate work).
+- Verdict: met. It is the PM's judgment, recorded as an event.
