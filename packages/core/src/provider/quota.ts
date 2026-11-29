@@ -117,6 +117,16 @@ export const normalizeQuotaEnvelopeResult = (
       );
     }
     const reset = entry.nextResetTime;
+    if (reset !== undefined && reset !== null) {
+      if (typeof reset !== "number" || !Number.isFinite(reset)) {
+        return failed(
+          "provider.outage",
+          "provider.quota.malformed",
+          "reset_malformed",
+          result.status,
+        );
+      }
+    }
     const resetEpochMs = typeof reset === "number" && Number.isFinite(reset) ? reset : undefined;
     limits.push({
       type,

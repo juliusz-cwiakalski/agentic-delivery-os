@@ -1,0 +1,37 @@
+{
+  "code": 200,
+  "msg": "ok",
+  "success": true,
+  "traceId": "synthetic-trace",
+  "data": {
+    "limits": [
+      {
+        "id": "synthetic-count",
+        "remaining": 100,
+        "type": "TIME_LIMIT",
+        "unit": "requests",
+        "number": 100,
+        "percentage": 0,
+        "nextResetTime": 1700003600000
+      },
+      {
+        "id": "synthetic-token-a",
+        "remaining": 39000,
+        "type": "TOKENS_LIMIT",
+        "unit": "tokens",
+        "number": 100000,
+        "percentage": 61,
+        "nextResetTime": 1700003600000
+      },
+      {
+        "id": "synthetic-token-b",
+        "remaining": 880000,
+        "type": "TOKENS_LIMIT",
+        "unit": "tokens",
+        "number": 1000000,
+        "percentage": 12,
+        "nextResetTime": 1700000600000
+      }
+    ]
+  }
+}

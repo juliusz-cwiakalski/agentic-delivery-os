@@ -77,13 +77,26 @@ describe("TC-PROV-014..022 quota math", () => {
     expect(evaluateQuotaResponse(envelope([tokens(100, NOW)]), 100, NOW).status).toBe("clear");
   });
 
-  test("mixed valid/invalid resets use the valid one without reset_missing", () => {
+  test("mixed valid/invalid resets fail malformed on both paths, never park", () => {
+    // GH-419 DEC-4/AC-F8-3: a present non-null non-numeric reset is a shape
+    // failure, not an absent reset, so the mixed body never parks.
     const result = evaluateQuotaResponse(quotaFile("mixed-reset.json"), 100, NOW);
-    expect(result.status).toBe("parked");
-    if (result.status === "parked") expect(result.expiresAtMs).toBe(NOW + 3600 * 1000);
+    expect(result.status).toBe("failed");
+    expect("expiresAtMs" in result).toBe(false);
+    if (result.status === "failed") {
+      expect(result.errorCode).toBe("provider.outage");
+      expect(result.announcementCode).toBe("provider.quota.malformed");
+      expect(result.failureClass).not.toBe("reset_missing");
+    }
     const swapped = envelope([tokens(100, NOW + 3600 * 1000), tokens(100, "later" as never)]);
     const again = evaluateQuotaResponse(swapped, 100, NOW);
-    if (again.status === "parked") expect(again.expiresAtMs).toBe(NOW + 3600 * 1000);
+    expect(again.status).toBe("failed");
+    expect("expiresAtMs" in again).toBe(false);
+    if (again.status === "failed") {
+      expect(again.errorCode).toBe("provider.outage");
+      expect(again.announcementCode).toBe("provider.quota.malformed");
+      expect(again.failureClass).not.toBe("reset_missing");
+    }
   });
 
   test("an earlier reset on a non-exhausted limit is ignored", () => {
@@ -101,7 +114,7 @@ describe("TC-PROV-014..022 quota math", () => {
   });
 
   test("exhausted without a valid reset fails provider.quota.exceeded", () => {
-    for (const name of ["reset-absent.json", "reset-malformed.json", "reset-null.json"]) {
+    for (const name of ["reset-absent.json", "reset-null.json"]) {
       const result = evaluateQuotaResponse(quotaFile(name), 100, NOW);
       expect(result.status, name).toBe("failed");
       if (result.status === "failed") {
@@ -110,6 +123,21 @@ describe("TC-PROV-014..022 quota math", () => {
         expect(result.failureClass).toBe("reset_missing");
       }
     }
+  });
+
+  test("TC-WPARITY-003 a present non-numeric reset is malformed, never reset_missing", () => {
+    // Re-pinned deliberately (GH-419 DEC-4, RSK-10): the delivered core path
+    // treated `"later"` as an absent reset and reported reset_missing.
+    const result = evaluateQuotaResponse(quotaFile("reset-malformed.json"), 100, NOW);
+    expect(result.status).toBe("failed");
+    expect("expiresAtMs" in result).toBe(false);
+    if (result.status === "failed") {
+      expect(result.errorCode).toBe("provider.outage");
+      expect(result.announcementCode).toBe("provider.quota.malformed");
+      expect(result.errorCode).not.toBe("provider.quota.exceeded");
+      expect(result.announcementCode).not.toBe("provider.quota.reset_missing");
+    }
+    expect(evaluateQuotaResponse(quotaFile("reset-null.json"), 100, NOW).status).toBe("failed");
   });
 
   test("TC-PROV-064 mixed past/absent reset is indeterminate; any future reset wins", () => {

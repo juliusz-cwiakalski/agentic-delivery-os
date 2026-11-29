@@ -10,6 +10,7 @@ import { createProviderWatchMappings } from "../../packages/adapters/src/provide
 import type {
   CredentialPort,
   ProviderConfiguration,
+  ProviderWatchMappingKind,
   ProviderWatchTarget,
   QuotaTransport,
 } from "../../packages/core/src/contracts/index";
@@ -23,7 +24,10 @@ const fixture = (relative: string): string =>
 
 const body = (value: unknown): string => JSON.stringify(value);
 
-const normalize = (bodyText: string, mapping: "deepseek-balance" = "deepseek-balance") =>
+const normalize = (
+  bodyText: string,
+  mapping: ProviderWatchMappingKind = "deepseek-balance",
+) =>
   createProviderWatchMappings().normalize({
     mapping,
     bodyText,
@@ -32,8 +36,8 @@ const normalize = (bodyText: string, mapping: "deepseek-balance" = "deepseek-bal
     floor: 5,
   });
 
-const failure = (bodyText: string) => {
-  const result = normalize(bodyText);
+const failure = (bodyText: string, mapping: ProviderWatchMappingKind = "deepseek-balance") => {
+  const result = normalize(bodyText, mapping);
   if (result.status !== "failed") throw new Error(`expected failed, got ${result.status}`);
   return result;
 };
@@ -223,5 +227,116 @@ describe("TC-WHERM-004 normalization is deterministic and order-independent", ()
       is_available: true,
     });
     expect(failure(reverse).observedFields).toEqual(failure(forward).observedFields);
+  });
+});
+
+describe("TC-WSHAPE-015/016/018 coding-plan unknown, partial, and renamed shapes", () => {
+  const codingPlan = "coding-plan-windows" as const;
+
+  test("an empty object is the unknown shape with an empty met list", () => {
+    const empty = failure(fixture("malformed/coding-plan-unknown-shape.json"), codingPlan);
+    expect(empty.failureClass).toBe("unknown_shape");
+    expect(empty.announcementCode).toBe("provider.quota.malformed");
+    expect(empty.observedFields).toEqual([]);
+  });
+
+  test("the partial envelope lists the intermediate data path", () => {
+    const partial = failure(fixture("malformed/coding-plan-partial.json"), codingPlan);
+    expect(partial.observedFields).toEqual(["code", "data", "success"]);
+  });
+
+  test("the renamed limits parent leaves the surviving envelope fields", () => {
+    const renamed = failure(fixture("malformed/coding-plan-renamed-field.json"), codingPlan);
+    expect(renamed.failureClass).toBe("unknown_shape");
+    expect(renamed.observedFields).toEqual(["code", "data", "msg", "success"]);
+    expect(renamed.observedFields ?? []).not.toContain("data.limits");
+  });
+
+  test("non-JSON and non-object bodies carry no observedFields for the coding plan", () => {
+    for (const relative of ["malformed/non-json.txt", "malformed/non-object.json"]) {
+      const result = failure(fixture(relative), codingPlan);
+      expect("observedFields" in result, relative).toBe(false);
+    }
+  });
+
+  test("the reader reports provider-outage for the coding-plan unknown shape", async () => {
+    const codingTarget: ProviderWatchTarget = {
+      mapping: "coding-plan-windows",
+      endpoint: "https://coding-plan.example/quota",
+      credentialRef: "cp",
+      thresholdPercent: 100,
+    };
+    const credentialPort: CredentialPort = {
+      resolve: () => ({ ok: true, material: { value: "CANARY-WATCH-SECRET" } }),
+    };
+    const transport: QuotaTransport = {
+      send: async () => ({
+        status: 200,
+        bodyText: fixture("malformed/coding-plan-unknown-shape.json"),
+      }),
+    };
+    const result = await createProviderWatchStatus({
+      clock: { nowMs: () => NOW },
+      credentialPort,
+      transport,
+      mappings: createProviderWatchMappings(),
+    }).status({
+      targets: { cp: codingTarget },
+      credentials: { cp: { sourceKey: { style: "literal", name: "CP_KEY" } } },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.providers[0]?.condition).toBe("provider-outage");
+    expect(result.providers[0]?.source).toContain("unknown_shape");
+  });
+});
+
+describe("TC-WSHAPE-020 the maximum coding-plan shape stays bounded", () => {
+  test("a fully documented but mistyped envelope lists all ten paths", () => {
+    const mistyped = failure(
+      body({
+        code: "200",
+        msg: "ok",
+        success: true,
+        data: {
+          limits: [
+            {
+              type: "TOKENS_LIMIT",
+              unit: "tokens",
+              number: 1000,
+              percentage: "12",
+              nextResetTime: 1700000600000,
+            },
+          ],
+        },
+      }),
+      "coding-plan-windows",
+    );
+    expect(mistyped.observedFields).toEqual([
+      "code",
+      "data",
+      "data.limits",
+      "data.limits[].nextResetTime",
+      "data.limits[].number",
+      "data.limits[].percentage",
+      "data.limits[].type",
+      "data.limits[].unit",
+      "msg",
+      "success",
+    ]);
+    expect(JSON.stringify(mistyped.observedFields).length).toBeLessThanOrEqual(256);
+  });
+
+  test("an allowlist-shaped but mis-nested key does not enter the list", () => {
+    const misNested = failure(
+      body({
+        code: 200,
+        success: true,
+        data: { nextResetTime: 1700000600000 },
+      }),
+      "coding-plan-windows",
+    );
+    expect(misNested.observedFields ?? []).not.toContain("nextResetTime");
+    expect(misNested.observedFields ?? []).not.toContain("data.limits[].nextResetTime");
   });
 });

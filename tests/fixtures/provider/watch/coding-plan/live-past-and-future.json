@@ -1,0 +1,23 @@
+{
+  "code": 200,
+  "msg": "ok",
+  "success": true,
+  "data": {
+    "limits": [
+      {
+        "type": "TOKENS_LIMIT",
+        "unit": "tokens",
+        "number": 100000,
+        "percentage": 100,
+        "nextResetTime": 1699999999000
+      },
+      {
+        "type": "TOKENS_LIMIT",
+        "unit": "tokens",
+        "number": 1000000,
+        "percentage": 100,
+        "nextResetTime": 1700000600000
+      }
+    ]
+  }
+}

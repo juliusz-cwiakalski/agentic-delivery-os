@@ -53,7 +53,7 @@ const credentials: ProviderConfiguration["credentials"] = {
 };
 
 const bodies: Readonly<Record<string, string>> = {
-  "https://coding-plan.example/quota": fixture("coding-plan/nominal.json"),
+  "https://coding-plan.example/quota": fixture("coding-plan/live-clear.json"),
   "https://deepseek.example/balance": fixture("deepseek/live-clear.json"),
   "https://openai.example/usage": fixture("openai/nominal.json"),
 };
@@ -114,7 +114,7 @@ describe("TC-PROFILE-020/045 read-only watch status", () => {
       "openai",
     ]);
     expect(result.providers.map((entry) => entry.condition)).toEqual(["clear", "clear", "clear"]);
-    expect(result.providers[0]?.source).toBe("weekly 61%, rolling 12%");
+    expect(result.providers[0]?.source).toBe("3 limits: 2 token, 1 count");
     expect(result.providers[1]?.source).toBe(
       "balance 12.50 (sum of 1 currency) vs floor 5.00",
     );

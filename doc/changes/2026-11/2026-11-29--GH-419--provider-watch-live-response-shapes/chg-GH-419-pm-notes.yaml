@@ -279,3 +279,38 @@ notes:
       AC-F1-2..AC-F1-5, AC-F5-1..AC-F5-4, AC-F6-1/2, AC-F7-1/2 and AC-F8-3."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 2 complete (DeepSeek live balance, currency basis,
+      account-unavailable refusal, bounded evidence): commit 2a84dbc. Files:
+      `packages/adapters/src/provider-quota/deepseek.ts` (live envelope,
+      flag-before-parse, exact currency match, decimal-exact sum, display
+      rounding separate from comparison), the new
+      `packages/adapters/src/provider-quota/evidence.ts` (the two Appendix A
+      allowlists plus one pure `boundObservedFields` helper with the 16/64/256
+      defensive maxima), the adapters barrel threading and exports, the core
+      `provider/quota.ts` currency pass-through, the replaced `deepseek/**`
+      live-shape fixtures and new `malformed/**` files, the new DeepSeek shape,
+      refusal and unknown-shape suites, the re-pointed
+      `provider-profile-edge-wiring` transport stub and the DeepSeek arms of
+      `provider-watch-mappings`/`provider-watch-status`, the new
+      `tests/structure/provider-watch-shape-contract.test.ts`, and the
+      content-inventory allowance plus source-inventory entry for the new
+      module. Tests: `bun test
+      tests/behaviour/provider-watch-deepseek-shape.test.ts
+      tests/behaviour/provider-watch-refusal.test.ts
+      tests/behaviour/provider-watch-unknown-shape.test.ts
+      tests/behaviour/provider-watch-currency-config.test.ts
+      tests/behaviour/provider-watch-mappings.test.ts
+      tests/behaviour/provider-profile-edge-wiring.test.ts` 98 pass / 0 fail;
+      `bun test tests/structure/provider-watch-shape-contract.test.ts
+      tests/structure/content-inventory.test.ts` 23 pass / 0 fail;
+      `bun test tests/behaviour/provider-watch-status.test.ts
+      tests/checks/provider-hermetic.test.ts` 22 pass / 0 fail;
+      `pnpm typecheck` exit 0. Evidences AC-F1-1..AC-F1-5, the DeepSeek arms of
+      AC-F5-1..AC-F5-4, AC-F6-1/2, AC-F4-2 (mapping half), AC-F9-1 (DeepSeek
+      fixture) and NFR-5. Adaptation recorded: TC-WSHAPE-002/TC-WCURR-003 as
+      written ask a *failed* below-floor result to carry a summary naming the
+      amount and currency; the delivered failed union carries no snapshot, so
+      the amount/basis is proven on a clear arm at the same declared currency
+      and the failed arm asserts the delivered `below-floor:top-up` class."
+    type: info
+    date: "2026-11-29"

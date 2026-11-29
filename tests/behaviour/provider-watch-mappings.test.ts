@@ -21,28 +21,29 @@ const readFixture = (relative: string): string => {
   return readFileSync(path, "utf8");
 };
 
-describe("TC-PROFILE-016 coding-plan weekly and rolling windows", () => {
-  test("both windows normalize with the engine limit shape and reset instants", () => {
+describe("TC-PROFILE-016 coding-plan live limits", () => {
+  test("every limit normalizes with the engine limit shape and reset instants", () => {
     const result = normalizeCodingPlanWindows({
       status: 200,
-      bodyText: readFixture("coding-plan/nominal.json"),
+      bodyText: readFixture("coding-plan/live-clear.json"),
       nowMs: NOW,
     });
     expect(result.status).toBe("clear");
     if (result.status !== "clear") return;
     expect(result.snapshot.mapping).toBe("coding-plan-windows");
     expect(result.snapshot.limits).toEqual([
-      { type: "WEEKLY_LIMIT", percentage: 61, resetEpochMs: 1700003600000 },
-      { type: "ROLLING_LIMIT", percentage: 12, resetEpochMs: 1700000600000 },
+      { type: "TIME_LIMIT", percentage: 0, resetEpochMs: 1700003600000 },
+      { type: "TOKENS_LIMIT", percentage: 61, resetEpochMs: 1700003600000 },
+      { type: "TOKENS_LIMIT", percentage: 12, resetEpochMs: 1700000600000 },
     ]);
-    expect(result.snapshot.sourceSummary).toBe("weekly 61%, rolling 12%");
-    expect(JSON.stringify(result.snapshot)).not.toContain("usedPercent");
+    expect(result.snapshot.sourceSummary).toBe("3 limits: 2 token, 1 count");
+    expect(JSON.stringify(result.snapshot)).not.toContain("nextResetTime");
   });
 
   test("a threshold crossing parks at the earliest reset", () => {
     const result = normalizeCodingPlanWindows({
       status: 200,
-      bodyText: readFixture("coding-plan/boundary.json"),
+      bodyText: readFixture("coding-plan/live-crossed-single.json"),
       nowMs: NOW,
       thresholdPercent: 100,
     });
@@ -138,11 +139,11 @@ describe("TC-PROFILE-019 malformed vendor classes are never clear", () => {
         }),
     },
     {
-      name: "missing-window",
+      name: "missing-limits",
       run: () =>
         normalizeCodingPlanWindows({
           status: 200,
-          bodyText: readFixture("coding-plan/malformed.json"),
+          bodyText: readFixture("malformed/coding-plan-partial.json"),
           nowMs: NOW,
         }),
     },
@@ -201,7 +202,7 @@ describe("TC-PROFILE-019 malformed vendor classes are never clear", () => {
       });
       normalizeCodingPlanWindows({
         status: 200,
-        bodyText: readFixture("coding-plan/nominal.json"),
+        bodyText: readFixture("coding-plan/live-clear.json"),
         nowMs: NOW,
       });
       normalizeDeepseekBalance({
