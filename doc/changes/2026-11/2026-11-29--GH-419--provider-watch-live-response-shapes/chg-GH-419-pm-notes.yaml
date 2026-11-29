@@ -9,7 +9,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:49:58.634Z }
   specification: { started: null, completed: 2026-11-29T21:32:07.679Z }
   test_planning: { started: null, completed: 2026-11-29T21:35:48.465Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -205,6 +205,25 @@ notes:
       omission of the same root cause (an incomplete consequence list for one
       decision), and both were caught by reviewers rather than by PM."
     type: retro
+    date: "2026-11-29"
+  - text: "DoR iteration 1 remediation applied at every owning phase, then the gate
+      is re-run as iteration 2. Specification v1.3 adds
+      feature-provider-engine.md to the phase-7 reconciliation set
+      (mistyped-reset malformed class; reset_missing narrowed to absent/null),
+      names the provider-profiles page's opening summary and watch-target key
+      enumeration, qualifies AC-F5-1 to a JSON object response, and recasts
+      AC-F8-2 and AC-F9-2 as single Given/When/Then predicates (28 ACs
+      unchanged). Test plan v1.2 corrects the ticket behaviour count and the RSK
+      range, moves every fetch/timer/process.env assertion to
+      tests/checks/provider-hermetic.test.ts (providerTestFiles forbids the
+      literal fetch( in behaviour suites), and absorbs spec v1.3 without adding
+      or removing a case (45 cases unchanged). Delivery plan v1.1 declares
+      tests/checks/doc-conformance.test.ts in phase 6, corrects the phase-6
+      staging rationale, inherits the engine-page obligation, re-points its
+      header to spec v1.3 and test plan v1.2, and records the
+      announcementCodeForCondition decision in phase 5. No phase id, order,
+      scope removal, or AC/TC ownership changed."
+    type: info
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is
       hermetic (zero live network, zero live credential reads), so every new

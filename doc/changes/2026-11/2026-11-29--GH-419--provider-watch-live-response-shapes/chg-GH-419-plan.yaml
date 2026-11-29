@@ -2,11 +2,18 @@
 # GH-419: M4-S48: The provider watches cannot read the live quota and balance
 # APIs (M4)
 #
-# Plan revision v1.0 (2026-11-29), derived from change spec v1.1 (28 acceptance
+# Plan revision v1.1 (2026-11-29), derived from change spec v1.3 (28 acceptance
 # criteria, DEC-1..DEC-8, DM-1..DM-7, NFR-1..NFR-12, RSK-1..RSK-10, Appendices
-# A..D) and test plan v1.1 (45 cases, the 31-file fixture inventory, the gate
+# A..E) and test plan v1.2 (45 cases, the 31-file fixture inventory, the gate
 # battery, and the section 7 automation mapping). Six delivery phases, ids 1
 # to 6. All phases are `kind: delivery`; the tier is `full`.
+#
+# Changelog: v1.1 — DoR iteration 1 remediation (findings 3, 7, 8, 10): phase 6
+# declares tests/checks/doc-conformance.test.ts and inherits the
+# feature-provider-engine.md obligation; the phase-6 staging rationale is
+# corrected; the header re-points to spec v1.3 and test plan v1.2; phase 5
+# records the announcementCodeForCondition decision. No phase id, kind, order,
+# scope removal, AC/TC ownership, or tier change.
 #
 # Declaration discipline (the commit primitive stages the declared scope, so a
 # path a phase changes and no phase declares is unstaged drift):
@@ -435,6 +442,18 @@ phases:
     #     inventory moved only for the new module, no fixture path is pinned,
     #     and no contract export name moved.
     #
+    # Decision capture (finding 10): the new failure classes (`unknown_shape`,
+    # `currency-absent`, `duplicate-currency`, `account-unavailable:top-up`)
+    # stay free-text tokens. `announcementCodeForCondition`
+    # (`packages/core/src/provider/announcements.ts`) is deliberately NOT
+    # extended, because no delivered seam consults it for a watch failure: the
+    # watch path persists nothing (NG-6) and the watch reader returns no
+    # announcement record. A future park-derived consumer that announces from a
+    # watch failure must register the malformed classes in that map first; this
+    # phase keeps no case for a consumer that does not exist, and
+    # TC-WSTRUCT-001 keeps proving that no announcement code or error identity
+    # is added. `announcements.ts` is in no phase's scope and is not edited.
+    #
     # Verify: `bun test tests/structure/provider-watch-contract.test.ts tests/checks/provider-hermetic.test.ts tests/checks/provider-watch-evidence-privacy.test.ts`;
     # `bun test tests/checks/privacy-release.test.ts`;
     # `pnpm typecheck`. This phase leaves the working tree gate-ready; the
@@ -448,7 +467,7 @@ phases:
   - id: 6
     title: "The documentation reconciliation and the release handover"
     kind: delivery
-    summary: "reconcile the two feature pages, run the gate, record the manual live check"
+    summary: "reconcile the three feature pages, run the gate, record the manual live check"
     # AC: owns AC-F9-2 (the manual credentialed-host live check, or its honest
     # non-execution record with the reason) and the final gate evidence read.
     # TC ownership: TC-WLIVE-001; TC-WGATE-001's `pnpm check` result and the
@@ -459,29 +478,45 @@ phases:
     # 8.3 M-1, M-2, M-3.
     #
     # Ownership: the documentation pages are reconciled at lifecycle phase 7 by
-    # `@doc-syncer`, NOT by the coder. This phase declares them so the phase
-    # commit stages them; the coder edits none of the three pages. The release
-    # acts (gate, pull request, manual check) belong to lifecycle phases 9 to
-    # 11 and are declared as done artifacts, not as tasks.
+    # `@doc-syncer`, NOT by the coder. The declaration here reserves the paths
+    # so the phase-7 edits are declared scope rather than undeclared drift; the
+    # lifecycle phase-7 completion commit (`phase complete <ref>
+    # system_spec_update`) carries them. Phase 6 lands no documentation edit and
+    # no code commit. The coder creates no pull request; `doneArtifacts` are
+    # declarations read at lifecycle phases 9-11, never tasks.
     #
     # The reconciliation, one reason per page:
-    #   - `doc/spec/features/feature-provider-profiles.md`: the Watching table
-    #     (the DeepSeek row's "numeric balance" statement and the coding-plan
-    #     row) states the two live envelopes; the source-summary description
-    #     carries the amount/basis/floor and limit-count forms and the
-    #     `sum of N currencies` basis; the `provider watch status` member list
-    #     gains `limits` and `observedFields`; a malformed response stays an
-    #     outage condition while the source names `malformed: unknown_shape`;
+    #   - `doc/spec/features/feature-provider-profiles.md`: the opening summary
+    #     clauses that say coding-plan reads "weekly and rolling" windows and
+    #     that the DeepSeek balance is "compared to a configured floor" (L34)
+    #     state the two live envelopes instead; the Watching table (the DeepSeek
+    #     row's "numeric balance" statement and the coding-plan row) states the
+    #     same live envelopes; the source-summary description carries the
+    #     amount/basis/floor and limit-count forms and the `sum of N currencies`
+    #     basis; the `provider watch status` member list gains `limits` and
+    #     `observedFields`; a malformed response stays an outage condition while
+    #     the source names `malformed: unknown_shape`; the Configuration Model
+    #     `watch` key enumeration (L46) gains the optional `currency`;
     #   - `doc/spec/features/feature-config-layer.md`: the watch-target key list
     #     gains the optional `currency` (3 uppercase letters), its
     #     `watch.<name>.currency` refusal, and the sum-versus-declared trade-off
     #     (RSK-4, RSK-9);
-    #   - `doc/spec/features/feature-provider-engine.md`: the live Z.AI shape it
-    #     already documents is the canonical description and is linked from the
-    #     profiles page, never duplicated; the page moves only if that
-    #     cross-reference must name the watch as a second reader.
-    # No other document is edited, and `tests/checks/doc-conformance.test.ts`
-    # runs over these edits inside the gate.
+    #   - `doc/spec/features/feature-provider-engine.md`: the page is corrected,
+    #     not merely linked. Its malformed-response list (L145) gains a present
+    #     non-null non-numeric `nextResetTime`; its quota-evaluation rule (L143)
+    #     states that `provider.quota.reset_missing` applies to an absent or
+    #     `null` reset only, while a present non-numeric reset is
+    #     `provider.quota.malformed` on both paths; its live Z.AI shape stays
+    #     canonical and is linked from the profiles page, never duplicated.
+    # No other document is edited.
+    #
+    # `tests/checks/doc-conformance.test.ts` is declared and updated in this
+    # phase (the declaration GH-350/GH-416 use): the existing required phrase
+    # over the view member list ("additive view fields `observedAt`,
+    # `ageSeconds`, and `maxAgeSeconds`") is preserved verbatim, and the
+    # change's own required/stale row is added for the profiles-page and
+    # config-layer edits, so a later page edit that drops the new wording fails
+    # the phrase table instead of passing silently.
     #
     # The manual live check: on a host where both `ZAI_API_KEY` and
     # `DEEPSEEK_API_KEY` resolve, `<binary> provider watch status --json` must
@@ -502,6 +537,7 @@ phases:
         - doc/spec/features/feature-config-layer.md
         - doc/spec/features/feature-provider-engine.md
         - doc/spec/features/feature-provider-profiles.md
+        - tests/checks/doc-conformance.test.ts
     doneArtifacts:
       mergeRequestUrl: "the GH-419 pull request against main-tools, open for review and carrying the manual live-check record or its honest non-execution"
       pipelineId: "the CI pipeline of the GH-419 pull request (the aggregate pnpm check green with every suite executed)"
