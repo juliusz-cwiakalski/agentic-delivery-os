@@ -12,7 +12,7 @@ phases:
   dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
   delivery: { started: null, completed: 2026-11-28T09:47:47.387Z }
   system_spec_update: { started: null, completed: 2026-11-28T09:48:08.326Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-11-29T08:06:44.408Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -466,20 +466,20 @@ decisions:
     type: info
     date: "2026-11-28"
   - text: "Ruling R42 (review B1), accepted: `--head` is a value-taking flag; the
-      parser stores it as `--head`; the handler reads `flags[\"--head\"]`; the head
-      mode gets its own human renderer; a parser-level test invokes
-      `verify gates <ref> --head <sha>` through `runCli` and asserts one delivered
+      parser stores it as `--head`; the handler reads `flags[\"--head\"]`; the
+      head mode gets its own human renderer; a parser-level test invokes `verify
+      gates <ref> --head <sha>` through `runCli` and asserts one delivered
       verdict."
     date: "2026-11-28"
   - text: "Ruling R43 (review B2), accepted: `--check` is read as
-      `flags[\"--check\"]`; a parser-level test asserts the check form performs no
-      fetch, no merge and no record."
+      `flags[\"--check\"]`; a parser-level test asserts the check form performs
+      no fetch, no merge and no record."
     date: "2026-11-28"
   - text: "Ruling R44 (review B3), accepted: the `dispatch.lane-sync` payload bound
-      becomes 1024 UTF-8 bytes (from 512), keeping `attemptId`/`sessionId` when a
-      lane record is readable; a validator test uses production-length
-      identifiers; a `synced` outcome whose append fails is a named failure (exit
-      1, no successful answer), never a silent `recorded: false`."
+      becomes 1024 UTF-8 bytes (from 512), keeping `attemptId`/`sessionId` when
+      a lane record is readable; a validator test uses production-length
+      identifiers; a `synced` outcome whose append fails is a named failure
+      (exit 1, no successful answer), never a silent `recorded: false`."
     date: "2026-11-28"
   - text: "Ruling R45 (review B4), accepted: the `lane.ci-wait` window is
       implemented in the head handler - injected clock, the delivered check-run
@@ -494,9 +494,9 @@ decisions:
   - text: "Ruling R47 (review B7), accepted: the production `behind` composition
       reads the lane family once, only when at least one listed lane has a
       worktree path, dedupes to the newest record per (repository, ref), and
-      receives the already-read lane records; counted-store tests run through the
-      production closures; `lanes` and `dispatch status` stay within the three
-      delivered reads plus one family read."
+      receives the already-read lane records; counted-store tests run through
+      the production closures; `lanes` and `dispatch status` stay within the
+      three delivered reads plus one family read."
     date: "2026-11-28"
   - text: "Ruling R48 (review M1), accepted: an ancestry-read failure is not
       'behind' - it answers failed/unclassified with no merge; a merge that
@@ -544,15 +544,15 @@ decisions:
       for the addressed lane record only - no path, no family read, no git call;
       `lanes list` reuses the records it already read (one lane read, one family
       read); `computeBehindByLane` dedupes to the newest record per (repository,
-      ref); the counted arms run through the production closures, not an injected
-      fake resolver; a three-record lane costs two git invocations."
+      ref); the counted arms run through the production closures, not an
+      injected fake resolver; a three-record lane costs two git invocations."
     date: "2026-11-28"
   - text: "Ruling R55 (review-2 majors), accepted: the truncation guard is wired -
       the head mode passes the check-run truncation fact to `evaluateHeadCi` and
       answers ci-truncated rather than pass; the head human report carries
-      `boundMs` and the remedy, with a test that does not pass `--json`; the three
-      M1 arms (ancestry failure, merge-up-to-date, record-not-landed) are tested
-      with the harness options."
+      `boundMs` and the remedy, with a test that does not pass `--json`; the
+      three M1 arms (ancestry failure, merge-up-to-date, record-not-landed) are
+      tested with the harness options."
     date: "2026-11-28"
   - text: "Ruling R56 (review-2 red suites), accepted: the eight deterministic red
       tests move to the delivered truth - the two multi-repository hint pins to
@@ -563,32 +563,33 @@ decisions:
       declared in the single enum home."
     date: "2026-11-28"
   - text: "Ruling R57 (review-2 minors), accepted: the 1024 bound replaces 512 in
-      the JSDoc and the two pages; the `sync` runtime reads the lane family once;
-      an `up-to-date` append failure also exits 2 with `state.write.failed`; the
-      head read polls at a bounded minimum interval rather than every second; the
-      B6 pins gain the lane-scope variant; the dropped await is restored; TDR-0080
-      cites spec 1.7, plan v1.5 and test plan 1.6; the `lane.ci-wait` default has
-      one source and the edge threading is tested."
+      the JSDoc and the two pages; the `sync` runtime reads the lane family
+      once; an `up-to-date` append failure also exits 2 with
+      `state.write.failed`; the head read polls at a bounded minimum interval
+      rather than every second; the B6 pins gain the lane-scope variant; the
+      dropped await is restored; TDR-0080 cites spec 1.7, plan v1.5 and test
+      plan 1.6; the `lane.ci-wait` default has one source and the edge threading
+      is tested."
     date: "2026-11-28"
-  - text: "Ruling R58 (review-2 traceability), accepted: every declared TC id has
-      at least one test that references it (or the test plan re-maps it to the
+  - text: "Ruling R58 (review-2 traceability), accepted: every declared TC id has at
+      least one test that references it (or the test plan re-maps it to the
       suite that asserts it); `baseRef` validation is tested; the
       multi-repository four unchanged-path arms are genuinely distinct with one
       composed positive arm. The full `bun test` result is recorded as the
       remediation evidence."
     date: "2026-11-28"
-  - text: "Ruling R59 (review-3 F-1, high), accepted: every lane surface reads
-      each lane's sync family from THAT repository's own store. The board's
-      behind join receives the per-repository store; the default and single
-      project forms take one family read, and `board --all` takes one per project
-      store it lists, never one on the invoking store. A board arm over two
-      checkouts pins `board --project beta` and `board --all`."
+  - text: "Ruling R59 (review-3 F-1, high), accepted: every lane surface reads each
+      lane's sync family from THAT repository's own store. The board's behind
+      join receives the per-repository store; the default and single project
+      forms take one family read, and `board --all` takes one per project store
+      it lists, never one on the invoking store. A board arm over two checkouts
+      pins `board --project beta` and `board --all`."
     date: "2026-11-29"
   - text: "Ruling R60 (review-3 F-2, medium), accepted: the R54 arms run the REAL
       production closures, not test-local resolvers. Export the three closures
-      (dispatch status, lanes, board) behind a factory the counted arms can call;
-      the dispatch status arm must fail when the production worktreePath guard is
-      removed; a three-record lane costs two git invocations."
+      (dispatch status, lanes, board) behind a factory the counted arms can
+      call; the dispatch status arm must fail when the production worktreePath
+      guard is removed; a three-record lane costs two git invocations."
     date: "2026-11-29"
   - text: "Ruling R61 (review-3 F-3/F-4 and minors), accepted: wiring-point tests
       cover the truncation guard, the poll interval and the up-to-date append
@@ -598,8 +599,8 @@ decisions:
       `lane.ci-wait` default is single-sourced at the fallback sites too;
       conflicted paths are bounded; an unreadable HEAD yields a valid
       `headBefore` form; the four undeclared test files join their phase scope;
-      the stale test title and the broken `plan diff` are recorded as a follow-up
-      note, not fixed here."
+      the stale test title and the broken `plan diff` are recorded as a
+      follow-up note, not fixed here."
     date: "2026-11-29"
   - text: "Ruling R62 (review-4 F-1, high), accepted: the CI-only head mode resolves
       the repository target before its first check-run read (call
@@ -608,38 +609,40 @@ decisions:
       transport asserting the check-runs URL is requested and a green page
       answers pass; the injected-read arms alone are what hid the defect."
     date: "2026-11-29"
-  - text: "Ruling R63 (review-4 F-2), accepted: the composed-runtime
-      `lane.ci-wait` arm declared by test plan 1.7 step 14 and plan v1.6 phase 5
-      is delivered, not only the source-text pin."
+  - text: "Ruling R63 (review-4 F-2), accepted: the composed-runtime `lane.ci-wait`
+      arm declared by test plan 1.7 step 14 and plan v1.6 phase 5 is delivered,
+      not only the source-text pin."
     date: "2026-11-29"
   - text: "Ruling R64 (review-4 F-3), accepted: append-failure semantics are
       aligned: `synced` and both `up-to-date` answers fail closed with
       `state.write.failed` at exit 2; `conflicted` and `failed` keep their own
-      outcome with `recorded: false` at exit 1, because the sync cause is the more
-      useful report and exit 2 would mask it. The spec, test plan and plan state
-      that split."
+      outcome with `recorded: false` at exit 1, because the sync cause is the
+      more useful report and exit 2 would mask it. The spec, test plan and plan
+      state that split."
     date: "2026-11-29"
   - text: "Ruling R65 (review-4 F-4), accepted: conflicted `paths` are sorted and
-      bounded to the largest prefix that fits the 1024-byte record, and the answer
-      names the total path count; the record carries no partial path. The eight
-      entries remain the declared maximum, not a sufficient bound by themselves."
+      bounded to the largest prefix that fits the 1024-byte record, and the
+      answer names the total path count; the record carries no partial path. The
+      eight entries remain the declared maximum, not a sufficient bound by
+      themselves."
     date: "2026-11-29"
   - text: "Ruling R66 (review-4 I-33), accepted: a `conflicted` record carries the
       additive integer `pathsTotal` (present exactly when conflicted) beside the
-      cut `paths` prefix, and the sync answer echoes it; any `--check` echo names
-      the total from the record without inventing a field. The spec, test plan,
-      plan and code state that one shape."
+      cut `paths` prefix, and the sync answer echoes it; any `--check` echo
+      names the total from the record without inventing a field. The spec, test
+      plan, plan and code state that one shape."
     date: "2026-11-29"
   - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
       `verify gates --head` is not invocable through the parser and its human
       renderer throws; B2 `sync --check` is ignored because the handler reads
       `flags.check`; B3 real `synced` records exceed the 512-byte cap and are
-      dropped; B4 the `lane.ci-wait` window is not implemented; B5 two suites are
-      red from the 29-to-30 movement; B6 the operator claim can coexist with a
-      live lane at cap 1; B7 the `behind` posture exceeds the declared reads.
-      Four majors (M1 sync edge readings, M2 orphan fixtures, M3 self-referential
-      parity rows, M4 no composed admission tests) and fourteen minors.
-      Remediation is ruled R42-R50 and delegated; review iteration 2 follows."
+      dropped; B4 the `lane.ci-wait` window is not implemented; B5 two suites
+      are red from the 29-to-30 movement; B6 the operator claim can coexist with
+      a live lane at cap 1; B7 the `behind` posture exceeds the declared reads.
+      Four majors (M1 sync edge readings, M2 orphan fixtures, M3
+      self-referential parity rows, M4 no composed admission tests) and fourteen
+      minors. Remediation is ruled R42-R50 and delegated; review iteration 2
+      follows."
     type: info
     date: "2026-11-28"
 open_questions: []
@@ -1271,205 +1274,198 @@ notes:
       pass, 0 fail; git diff --check clean."
     type: info
     date: "2026-11-28"
-  - text: "Review remediation round 1 (R42-R48, M1).
-      B1: `--head` declared in `requiresValue`, read as `flags[\"--head\"]`,
-      the head answer has its own human renderer, and the parser now accepts
-      `--flag=value`; parser-level `runCli` tests cover `--head <sha>`,
-      `--head=<sha>`, and a bare `--head`.
+  - text: "Review remediation round 1 (R42-R48, M1). B1: `--head` declared in
+      `requiresValue`, read as `flags[\"--head\"]`, the head answer has its own
+      human renderer, and the parser now accepts `--flag=value`; parser-level
+      `runCli` tests cover `--head <sha>`, `--head=<sha>`, and a bare `--head`.
       B2: `--check` read as `flags[\"--check\"]`; parser-level `runCli` test
-      reaches the use case with check true.
-      B3: the lane-sync payload bound is 1024 UTF-8 bytes; a production-length
-      validator test is added; a `synced` record whose append fails now fails
-      closed with `state.write.failed` (the delivered row's exit, 2) and no
-      successful answer.
-      B4: the `lane.ci-wait` window is implemented in the head handler over the
-      injected clock (`0` = one read); clock-driven tests cover green, red,
-      pending-at-bound, unknown-at-bound and `0`, with the bound and the remedy
-      reported.
-      B5: the two red suites are repinned to 30/`sync` last
+      reaches the use case with check true. B3: the lane-sync payload bound is
+      1024 UTF-8 bytes; a production-length validator test is added; a `synced`
+      record whose append fails now fails closed with `state.write.failed` (the
+      delivered row's exit, 2) and no successful answer. B4: the `lane.ci-wait`
+      window is implemented in the head handler over the injected clock (`0` =
+      one read); clock-driven tests cover green, red, pending-at-bound,
+      unknown-at-bound and `0`, with the bound and the remedy reported. B5: the
+      two red suites are repinned to 30/`sync` last
       (`provider-entrypoint-reachability` mutant 28->29,
       `events-production-composition` tail shifted, plus the stale titles in
       install-migration-retirement, loop-production-session and
-      install-conformance).
-      B6: the operator non-lane claim now sees any live lease first
-      (`live[0]`) before a stale takeover; AC-F9-1 two-live-lease and the
-      swapped-ref determinism arms added.
-      B7: `dispatch status` reuses the already-read lane records through
-      `readOperatorStatus`'s `readBehind` port (one family read only when a
-      listed lane has a worktree path; counted-store arm proves the three
-      delivered reads plus one family read and zero family reads with no lane);
-      `lanes`/board `behindByLane` take the already-read records.
-      M1: an ancestry failure answers failed/unclassified with one failed record
-      and no merge; a merge answering up-to-date is recorded up-to-date and
-      consumes nothing; a completed merge whose record cannot land fails closed.
-      Deviations recorded: the bare `--head` is refused by the parser with the
-      delivered invocation identity (fallback.invocation), not
-      input.value.rejected, because it is a missing-value parse failure before
-      the handler; the `synced` append failure surfaces the delivered
-      `state.write.failed` row at its own exit (2), not a forced 1; the
-      production binding of `lane.ci-wait` uses the shipped default (1 800 000)
-      while the key is resolved in configuration; and the counted-store arms
-      cover `dispatch status` but not yet `lanes list`, which is deferred to
-      review round 2. Tests: pnpm typecheck; the 24 touched suites -> 163 pass,
-      0 fail; pnpm check:no-shell; git diff --check."
+      install-conformance). B6: the operator non-lane claim now sees any live
+      lease first (`live[0]`) before a stale takeover; AC-F9-1 two-live-lease
+      and the swapped-ref determinism arms added. B7: `dispatch status` reuses
+      the already-read lane records through `readOperatorStatus`'s `readBehind`
+      port (one family read only when a listed lane has a worktree path;
+      counted-store arm proves the three delivered reads plus one family read
+      and zero family reads with no lane); `lanes`/board `behindByLane` take the
+      already-read records. M1: an ancestry failure answers failed/unclassified
+      with one failed record and no merge; a merge answering up-to-date is
+      recorded up-to-date and consumes nothing; a completed merge whose record
+      cannot land fails closed. Deviations recorded: the bare `--head` is
+      refused by the parser with the delivered invocation identity
+      (fallback.invocation), not input.value.rejected, because it is a
+      missing-value parse failure before the handler; the `synced` append
+      failure surfaces the delivered `state.write.failed` row at its own exit
+      (2), not a forced 1; the production binding of `lane.ci-wait` uses the
+      shipped default (1 800 000) while the key is resolved in configuration;
+      and the counted-store arms cover `dispatch status` but not yet `lanes
+      list`, which is deferred to review round 2. Tests: pnpm typecheck; the 24
+      touched suites -> 163 pass, 0 fail; pnpm check:no-shell; git diff
+      --check."
     type: info
     date: "2026-11-28"
-  - text: "Review remediation round 2 (R42-R50 completion).
-      Item 1: the resolved `lane.ci-wait` is threaded into the verify-gates
-      runtime (`ciWaitMs` + injected `sleep` in the production composition);
-      the clock-driven arms already cover a non-default value and `0`.
-      Item 2: a `lanes list` counted-store arm through
-      `createLanesCommandRuntime` proves one family read with a worktree path
-      and zero without one, beside the `dispatch status` arm.
-      Item 3: the delivered parser has no distinct missing-value identity, so a
-      bare `--head` keeps `fallback.invocation`; the test records why.
-      M2: `lockstep-baseline.ts` is imported and asserted by the
+  - text: "Review remediation round 2 (R42-R50 completion). Item 1: the resolved
+      `lane.ci-wait` is threaded into the verify-gates runtime (`ciWaitMs` +
+      injected `sleep` in the production composition); the clock-driven arms
+      already cover a non-default value and `0`. Item 2: a `lanes list`
+      counted-store arm through `createLanesCommandRuntime` proves one family
+      read with a worktree path and zero without one, beside the `dispatch
+      status` arm. Item 3: the delivered parser has no distinct missing-value
+      identity, so a bare `--head` keeps `fallback.invocation`; the test records
+      why. M2: `lockstep-baseline.ts` is imported and asserted by the
       TC-LOCKSTEP-001 suite; `lane-record-branch-point.ts` is imported and
-      asserted by the TC-BEHIND-002/004 suite.
-      M3: the stale `non-lane mode` comment is corrected; the rows exercise
-      the production `claimQueueLease` entry point (deferred: they still call
-      it directly rather than through a fully composed dispatch program, which
-      would require the whole harness for a negative verdict).
-      M4: composed admission arms added (`dispatch-lane-composed-admission`):
-      resolveLaneSettings values feed `claimDispatchLease` for cap, budget
-      admission/refusal, sync-iteration admission, and the worktree guard
-      refusal. Deferred: the multi-repository four arms are still one baseline
-      shared by four labels; a composed positive single-member arm is not
-      added (the engine's `multiRepositoryRefusal` predicate returns undefined
-      for a one-member plan and that is unit-covered).
-      Minors: misplaced JSDoc moved to its function; `baseRef` validated in
-      `isDispatchLaneRecord`; `--head <sha>` listed in `verify gates --help`;
-      the multi-repository remediation text now matches the grammar refusal;
-      the gate PASS fixture carries a real merge commit; `evaluateHeadCi`
-      honours an expected-job set and a `ci-truncated` guard (the head handler
-      passes the workflow names); the four `lane.*` defaults are declared once
-      in `LANE_DEFAULTS` and derived by the defaults module; TDR-0080 gains a
-      provenance section stating the in-session draft and PM adoption;
-      `--check` no longer echoes `iteration` (arm added). Deferred: nothing
-      else; the commit-type mismatch remains accepted.
-      Tests: pnpm typecheck; the touched suites -> 214 pass, 0 fail plus the
-      dedicated arms; pnpm check:no-shell; git diff --check."
+      asserted by the TC-BEHIND-002/004 suite. M3: the stale `non-lane mode`
+      comment is corrected; the rows exercise the production `claimQueueLease`
+      entry point (deferred: they still call it directly rather than through a
+      fully composed dispatch program, which would require the whole harness for
+      a negative verdict). M4: composed admission arms added
+      (`dispatch-lane-composed-admission`): resolveLaneSettings values feed
+      `claimDispatchLease` for cap, budget admission/refusal, sync-iteration
+      admission, and the worktree guard refusal. Deferred: the multi-repository
+      four arms are still one baseline shared by four labels; a composed
+      positive single-member arm is not added (the engine's
+      `multiRepositoryRefusal` predicate returns undefined for a one-member plan
+      and that is unit-covered). Minors: misplaced JSDoc moved to its function;
+      `baseRef` validated in `isDispatchLaneRecord`; `--head <sha>` listed in
+      `verify gates --help`; the multi-repository remediation text now matches
+      the grammar refusal; the gate PASS fixture carries a real merge commit;
+      `evaluateHeadCi` honours an expected-job set and a `ci-truncated` guard
+      (the head handler passes the workflow names); the four `lane.*` defaults
+      are declared once in `LANE_DEFAULTS` and derived by the defaults module;
+      TDR-0080 gains a provenance section stating the in-session draft and PM
+      adoption; `--check` no longer echoes `iteration` (arm added). Deferred:
+      nothing else; the commit-type mismatch remains accepted. Tests: pnpm
+      typecheck; the touched suites -> 214 pass, 0 fail plus the dedicated arms;
+      pnpm check:no-shell; git diff --check."
     type: info
     date: "2026-11-28"
-  - text: "Correction to round 2: the composed admission arms live in the
-      declared tests/behaviour/dispatch-lane-cap.test.ts (the new file named in
-      the previous note was outside the plan scope and is removed), so the
-      commit primitive stages them. Tests: dispatch-lane-cap 12 pass, 0 fail."
+  - text: "Correction to round 2: the composed admission arms live in the declared
+      tests/behaviour/dispatch-lane-cap.test.ts (the new file named in the
+      previous note was outside the plan scope and is removed), so the commit
+      primitive stages them. Tests: dispatch-lane-cap 12 pass, 0 fail."
     type: info
     date: "2026-11-28"
-  - text: "Final review remediation (R51-R53). R51: the shared `--flag=value`
-      parser widening is reverted; `--head` works only as `--head <sha>` via
+  - text: "Final review remediation (R51-R53). R51: the shared `--flag=value` parser
+      widening is reverted; `--head` works only as `--head <sha>` via
       `requiresValue` and `flags[\"--head\"]`, and the parser arm now asserts
-      the delivered refusal for `--head=<sha>` (unknown flag / invocation).
-      R53: TDR-0080's governance block now agrees with its Provenance section -
+      the delivered refusal for `--head=<sha>` (unknown flag / invocation). R53:
+      TDR-0080's governance block now agrees with its Provenance section -
       driver is the GH-412 delivery session's in-session draft from the spec
       DEC-1..DEC-14 and the TDR-0079 structure, `@decision-advisor` is listed as
       consulted with its alternate not adopted, and the PM adopted the record as
-      Proposed. The `dispatch.multi-repository-unsupported` remediation names
-      no member ref as a dispatch target: it reads \"dispatch a
-      single-repository work item using the run-form work-item reference
-      grammar; correct the plan to a single member\". Tests: verify-gates head
-      mode (18), dispatch-multi-repository, decision-record and doc-conformance
-      -> 101 pass, 0 fail; pnpm typecheck; git diff --check clean."
+      Proposed. The `dispatch.multi-repository-unsupported` remediation names no
+      member ref as a dispatch target: it reads \"dispatch a single-repository
+      work item using the run-form work-item reference grammar; correct the plan
+      to a single member\". Tests: verify-gates head mode (18),
+      dispatch-multi-repository, decision-record and doc-conformance -> 101
+      pass, 0 fail; pnpm typecheck; git diff --check clean."
     type: info
     date: "2026-11-28"
   - text: "Final TDR-0080 correction: the body's Decision Rights sentence named
       `@decision-advisor` as driver and author, contradicting the aligned
       governance block and Provenance section. It now states that the GH-412
       delivery session drafted the record from the spec DEC-1..DEC-14 and the
-      TDR-0079 structure, the PM adopted it as Proposed, and
-      `@decision-advisor` was consulted with its alternate not adopted. No other
-      change. Test: bun test tests/checks/decision-record.test.ts -> 12 pass,
-      0 fail."
+      TDR-0079 structure, the PM adopted it as Proposed, and `@decision-advisor`
+      was consulted with its alternate not adopted. No other change. Test: bun
+      test tests/checks/decision-record.test.ts -> 12 pass, 0 fail."
     type: info
     date: "2026-11-28"
-  - text: "Review remediation round 3 (R54-R58).
-      R54: `dispatch status` computes behind only for the addressed record (no
-      path => no family read, no git call); `lanes list` reuses the one lane read
-      for both joins; `computeBehindByLane` dedupes to the newest record per
-      (repository, ref); counted-store arms run through the
-      `createDispatchOperatorRuntime` and `createLanesCommandRuntime` closures
-      (3 delivered reads + 1 family read; zero family reads without a path).
-      R55: the head mode passes the check-run truncation fact (pageItemCount at
-      the limit) to `evaluateHeadCi`; the head human renderer carries `boundMs`
-      and `remedy`, with a no-`--json` render test; the three M1 arms are tested
-      (ancestry failure, merge up-to-date, record-not-landed).
-      R56: the multi-repository hint pins moved to the new text; the verify
-      family help entry lists `--head <sha>`; config-lane asserts derivation
-      from `LANE_DEFAULTS`; the daemon read-cost arm awaits `readLanes`; the
-      queue page pin moved for the changed precedence row; the `merged|failed`
-      list lives in `delivery-result.ts` (single enum home).
-      R57: 512 -> 1024 in the lane-sync JSDoc and the two pages; the sync runtime
-      reads the lane family once and uses the lane record's repository instead
-      of `\"\"`; an `up-to-date` append failure fails closed with
+  - text: "Review remediation round 3 (R54-R58). R54: `dispatch status` computes
+      behind only for the addressed record (no path => no family read, no git
+      call); `lanes list` reuses the one lane read for both joins;
+      `computeBehindByLane` dedupes to the newest record per (repository, ref);
+      counted-store arms run through the `createDispatchOperatorRuntime` and
+      `createLanesCommandRuntime` closures (3 delivered reads + 1 family read;
+      zero family reads without a path). R55: the head mode passes the check-run
+      truncation fact (pageItemCount at the limit) to `evaluateHeadCi`; the head
+      human renderer carries `boundMs` and `remedy`, with a no-`--json` render
+      test; the three M1 arms are tested (ancestry failure, merge up-to-date,
+      record-not-landed). R56: the multi-repository hint pins moved to the new
+      text; the verify family help entry lists `--head <sha>`; config-lane
+      asserts derivation from `LANE_DEFAULTS`; the daemon read-cost arm awaits
+      `readLanes`; the queue page pin moved for the changed precedence row; the
+      `merged|failed` list lives in `delivery-result.ts` (single enum home).
+      R57: 512 -> 1024 in the lane-sync JSDoc and the two pages; the sync
+      runtime reads the lane family once and uses the lane record's repository
+      instead of `\"\"`; an `up-to-date` append failure fails closed with
       `state.write.failed`; the head poll uses a 10 s minimum interval; the
       dropped await is restored (measure is async); the lane-scope B6 variant is
       added; stale comments fixed; TDR-0080 cites spec 1.7, plan v1.5, test plan
-      1.6; the `ci-wait` threading is pinned in production source.
-      R58: every TC id in the test plan now has a test reference (9 missing ids
-      mapped: DOCHECK manual, ERRTABLE, FETCH-002, LOCKSTEP-002, NOSHELL-001,
+      1.6; the `ci-wait` threading is pinned in production source. R58: every TC
+      id in the test plan now has a test reference (9 missing ids mapped:
+      DOCHECK manual, ERRTABLE, FETCH-002, LOCKSTEP-002, NOSHELL-001,
       PROMPTSURF-001/002, RELGATE-001, SYNCTAIL-006); `baseRef` validation is
       tested. DEFERRED: the four multi-repository unchanged-path arms remain one
       captured baseline with four labels and no composed single-member positive
-      arm (reason: a composed positive requires the full dispatch harness).
-      Full `bun test` tally: 13349 pass, 4 skip, 1 fail - the failure is
+      arm (reason: a composed positive requires the full dispatch harness). Full
+      `bun test` tally: 13349 pass, 4 skip, 1 fail - the failure is
       TC-DAEMON-121 foreground stop latency under full-suite load, which passes
-      alone (1 pass) and is a timing threshold, not a logic assertion.
-      pnpm typecheck clean; pnpm check:no-shell clean; git diff --check clean."
+      alone (1 pass) and is a timing threshold, not a logic assertion. pnpm
+      typecheck clean; pnpm check:no-shell clean; git diff --check clean."
     type: info
     date: "2026-11-28"
   - text: "Review remediation round 3 evidence, final run at commit
-      72ccb075fecb5e8a67c017add32a81820c5c02b3: full `bun test` ->
-      13 351 pass, 4 skip, 0 fail (13 355 tests across 1 596 files). The
-      earlier run's single failure (TC-DAEMON-121 foreground stop latency) was
-      a timing threshold under full-suite load and does not reproduce. One
-      correction to the round-3 note: the `merged`/`failed` scalars are
-      declared in `contracts/merge.ts` as two scalar constants (no token
-      array), so the single enum home in `delivery-result.ts` stays the only
-      module carrying a token list; `verify-imports` is green and the secret
-      scanner reports no finding. pnpm typecheck clean; pnpm check:no-shell
-      clean; git diff --check clean."
+      72ccb075fecb5e8a67c017add32a81820c5c02b3: full `bun test` -> 13 351 pass,
+      4 skip, 0 fail (13 355 tests across 1 596 files). The earlier run's single
+      failure (TC-DAEMON-121 foreground stop latency) was a timing threshold
+      under full-suite load and does not reproduce. One correction to the
+      round-3 note: the `merged`/`failed` scalars are declared in
+      `contracts/merge.ts` as two scalar constants (no token array), so the
+      single enum home in `delivery-result.ts` stays the only module carrying a
+      token list; `verify-imports` is green and the secret scanner reports no
+      finding. pnpm typecheck clean; pnpm check:no-shell clean; git diff --check
+      clean."
     type: info
     date: "2026-11-28"
   - text: "Lifecycle quality_gates evidence (2026-11-28): TMPDIR=$PWD/tmp/tmpdir
       pnpm check -> exit 0, every stage green. bun: 13351 pass, 4 skip, 0 fail
       (13355 tests across 1596 files, 1080.90 s); format:check clean over 3285
       files after a formatting-only round on 39 files; lint exits 0 with 136
-      warnings and 52 infos (non-fatal by configuration); typecheck clean for the
-      six packages and tests/types; boundaries report no violation (536 modules,
-      1747 dependencies), ambient-globals 268 OK, workspace-entrypoints OK,
-      secret-read-boundary 501 files OK; allowlist-tripwire 111 configuration
-      surfaces, 0 findings; memory-lint records=3 areas=8 errors=0;
-      forbidden-literals 7/7 scope classes, 0 violations; new-code-naming 2595
-      files, 0 violations; namespace-tree conforms; prompt-conformance 5 prompts
-      clean; help-guide-coverage covers every prompt-required command;
-      exports-parity 5 publishables pass. The first gate run stopped only at
-      format:check with 39 files not biome-format-clean;
-      `biome format --write` was applied to exactly those 39 files, and the diff
-      is formatting only (an AST-printer comparison of each file with its
-      pre-format blob is identical modulo whitespace and trailing commas).
-      Commit-range gate at a68c6ff: PASS, 54 commits in range, 0 offending;
-      git diff --check clean. Log:
+      warnings and 52 infos (non-fatal by configuration); typecheck clean for
+      the six packages and tests/types; boundaries report no violation (536
+      modules, 1747 dependencies), ambient-globals 268 OK, workspace-entrypoints
+      OK, secret-read-boundary 501 files OK; allowlist-tripwire 111
+      configuration surfaces, 0 findings; memory-lint records=3 areas=8
+      errors=0; forbidden-literals 7/7 scope classes, 0 violations;
+      new-code-naming 2595 files, 0 violations; namespace-tree conforms;
+      prompt-conformance 5 prompts clean; help-guide-coverage covers every
+      prompt-required command; exports-parity 5 publishables pass. The first
+      gate run stopped only at format:check with 39 files not
+      biome-format-clean; `biome format --write` was applied to exactly those 39
+      files, and the diff is formatting only (an AST-printer comparison of each
+      file with its pre-format blob is identical modulo whitespace and trailing
+      commas). Commit-range gate at a68c6ff: PASS, 54 commits in range, 0
+      offending; git diff --check clean. Log:
       tmp/run-logs-runner/quality-gates-20261128T130441Z.log."
     type: info
     date: "2026-11-28"
   - text: "Resume (2026-11-29T05:20Z): the lane stopped at 2026-11-28T13:25Z on a
-      provider five-hour usage limit; the reviewer seat reset at 23:29:34 and the
-      subscription showed 99 per cent of the short window free at 05:06Z. State
-      on disk at resume: HEAD 373a727b0, 55 commits, clean tree, seven phases
-      complete. Review iterations 1 and 2 (FAIL) are remediated by rounds 1-3
-      under R42-R58; the quality battery is green (pnpm check exit 0, 13,351 pass
-      / 4 skip / 0 fail; commit-range PASS). Review iteration 3 was never run and
-      is run now on this head; then review_fix, quality_gates (the recorded
-      evidence stands when no later commit touches code), dod_check, and
-      pr_creation. No scope change; the multi-repository amendment stays settled."
+      provider five-hour usage limit; the reviewer seat reset at 23:29:34 and
+      the subscription showed 99 per cent of the short window free at 05:06Z.
+      State on disk at resume: HEAD 373a727b0, 55 commits, clean tree, seven
+      phases complete. Review iterations 1 and 2 (FAIL) are remediated by rounds
+      1-3 under R42-R58; the quality battery is green (pnpm check exit 0, 13,351
+      pass / 4 skip / 0 fail; commit-range PASS). Review iteration 3 was never
+      run and is run now on this head; then review_fix, quality_gates (the
+      recorded evidence stands when no later commit touches code), dod_check,
+      and pr_creation. No scope change; the multi-repository amendment stays
+      settled."
     type: info
     date: "2026-11-29"
   - text: "Review iteration 5 (2026-11-29): PASS on head 583a8152d. Iteration 4's
-      high finding (the head mode never resolved the repository target) is closed
-      and verified through the real `createVerifyGatesCommandRuntime`; R63-R66
-      are delivered (composed `ci-wait`, append-failure split, path prefix,
-      record `pathsTotal`); 1272 tests across 89 suites pass, typecheck,
+      high finding (the head mode never resolved the repository target) is
+      closed and verified through the real `createVerifyGatesCommandRuntime`;
+      R63-R66 are delivered (composed `ci-wait`, append-failure split, path
+      prefix, record `pathsTotal`); 1272 tests across 89 suites pass, typecheck,
       boundaries, no-shell, biome and the commit-range gate are clean, and 222
       changed paths have no undeclared file. Residuals are low/info: stale TDR
       citations, 512-byte page statements, the sync reference page, the human
@@ -1479,53 +1475,52 @@ notes:
       production-worktree scenario 10)."
     type: info
     date: "2026-11-29"
-  - text: "Review iteration 3 remediation (R59-R61), plan phases 1, 4, 5, 6
-      and 8 declarations, code commit 51efb94b0. F-1: the board behind join
-      receives each listed project's own store; `board --project beta` and
-      `board --all` are pinned through the real `createBoardCommandRuntime`
-      over two checkouts, with one family read per project store and none on
-      the invoking store for another project's lane. F-2: the three closures
-      live behind `createBehindClosures`; the counted arms run that factory,
-      the `dispatch status` arm fails when the production worktree guard is
-      removed, and three records for one lane cost two local git
-      invocations. F-3: handler arms pin the check-run truncation guard, the
-      10 s poll interval (10000, 10000, 5000 over a 25 s bound) and the
-      `up-to-date` append failure. F-4: the four multi-repository arms plant
-      absent, unreadable, unparseable and member-less plans, and the
-      production plan detection is exercised for two members and one. F-5
-      and F-8: both `up-to-date` paths fail closed, and conflicted `paths`
-      are sorted and bounded to MERGE_MAX_CONFLICT_PATHS. F-12: an
-      unreadable HEAD yields the declared absent `headBefore` record form
-      (spec v1.8), never an empty string. Minors: TDR-0080 cites spec v1.8,
+  - text: "Review iteration 3 remediation (R59-R61), plan phases 1, 4, 5, 6 and 8
+      declarations, code commit 51efb94b0. F-1: the board behind join receives
+      each listed project's own store; `board --project beta` and `board --all`
+      are pinned through the real `createBoardCommandRuntime` over two
+      checkouts, with one family read per project store and none on the invoking
+      store for another project's lane. F-2: the three closures live behind
+      `createBehindClosures`; the counted arms run that factory, the `dispatch
+      status` arm fails when the production worktree guard is removed, and three
+      records for one lane cost two local git invocations. F-3: handler arms pin
+      the check-run truncation guard, the 10 s poll interval (10000, 10000, 5000
+      over a 25 s bound) and the `up-to-date` append failure. F-4: the four
+      multi-repository arms plant absent, unreadable, unparseable and
+      member-less plans, and the production plan detection is exercised for two
+      members and one. F-5 and F-8: both `up-to-date` paths fail closed, and
+      conflicted `paths` are sorted and bounded to MERGE_MAX_CONFLICT_PATHS.
+      F-12: an unreadable HEAD yields the declared absent `headBefore` record
+      form (spec v1.8), never an empty string. Minors: TDR-0080 cites spec v1.8,
       plan v1.6 and test plan v1.6; the four `lane.ci-wait` fallbacks derive
-      from `LANE_DEFAULTS.ciWaitMs`; the stale 512-byte test title reads
-      1024. Evidence: the touched suites (board, behind posture, head mode,
-      multi-repository, sync, lane-sync record) 77 pass; the wider affected
-      set 899 pass, 1 skip; pnpm typecheck exit 0; check:no-shell clean;
-      check:boundaries clean; biome check on every changed file clean; git
-      diff --check clean. Full `bun test`: 13,362 pass, 4 skip, 1 fail -
-      TC-DAEMON-121 (foreground stop latency) exceeded 250 ms under the full
-      run and passes alone at 232-235 ms over five samples, a host-load
-      timing cell unrelated to this change. The four F-6 files in no
-      phase's scope at the review head remain a report-only item; the plan
-      v1.6 declarations are the PM's, not edited here."
+      from `LANE_DEFAULTS.ciWaitMs`; the stale 512-byte test title reads 1024.
+      Evidence: the touched suites (board, behind posture, head mode,
+      multi-repository, sync, lane-sync record) 77 pass; the wider affected set
+      899 pass, 1 skip; pnpm typecheck exit 0; check:no-shell clean;
+      check:boundaries clean; biome check on every changed file clean; git diff
+      --check clean. Full `bun test`: 13,362 pass, 4 skip, 1 fail -
+      TC-DAEMON-121 (foreground stop latency) exceeded 250 ms under the full run
+      and passes alone at 232-235 ms over five samples, a host-load timing cell
+      unrelated to this change. The four F-6 files in no phase's scope at the
+      review head remain a report-only item; the plan v1.6 declarations are the
+      PM's, not edited here."
     type: info
     date: "2026-11-29"
-  - text: "Follow-up (2026-11-29): the test plan is revision 1.7. TDR-0080's
-      three citation sites now read test plan v1.7 - the governance block
-      contributor line, the Implementation Plan paragraph (which names the
-      spec, plan and test plan together) and the References bullet - while
-      spec v1.8 and plan v1.6 stay unchanged. Evidence:
-      `bun test tests/checks/decision-record.test.ts` 12 pass, 0 fail; git
-      diff --check clean."
+  - text: "Follow-up (2026-11-29): the test plan is revision 1.7. TDR-0080's three
+      citation sites now read test plan v1.7 - the governance block contributor
+      line, the Implementation Plan paragraph (which names the spec, plan and
+      test plan together) and the References bullet - while spec v1.8 and plan
+      v1.6 stay unchanged. Evidence: `bun test
+      tests/checks/decision-record.test.ts` 12 pass, 0 fail; git diff --check
+      clean."
     type: info
     date: "2026-11-29"
-  - text: "Review iteration 4 remediation (R62-R65), plan phase 5 (and the
-      phase-6 arms it names), the code commit that carries this note. R62/F-1:
-      the CI-only head handler resolves the repository target with one bounded
-      `runtime.readRepository()` before its first check-run read; an arm
-      through the real `createVerifyGatesCommandRuntime` with an injected
-      transport asserts the `/repos/owner/repo/commits/<sha>/check-runs?per_page=100`
+  - text: "Review iteration 4 remediation (R62-R65), plan phase 5 (and the phase-6
+      arms it names), the code commit that carries this note. R62/F-1: the
+      CI-only head handler resolves the repository target with one bounded
+      `runtime.readRepository()` before its first check-run read; an arm through
+      the real `createVerifyGatesCommandRuntime` with an injected transport
+      asserts the `/repos/owner/repo/commits/<sha>/check-runs?per_page=100`
       request and a green page answering `pass`, a no-resolution control on the
       same runtime answers `address-unresolved` with zero transport calls, and
       the non-head handler remains the resolving control. R63/F-2: the
@@ -1539,27 +1534,27 @@ notes:
       that fits the 1024-byte record (never a partial path), the answer carries
       the additive `pathsTotal`, and an eight-long-path arm asserts the record
       validates, fits, and reports the total. F-5: the head handler's doc block
-      sits above the handler, below `VERIFY_GATES_CI_POLL_MS`. Evidence: the
-      43 affected files 494 pass, 1 skip, 0 fail; pnpm typecheck exit 0;
-      check:no-shell clean (52 surface files); git diff --check clean. Full
-      `bun test`: 13,369 pass, 4 skip, 1 fail - TC-PRIVACY-020's live-tree
-      snapshot caught the PM's concurrent test-plan write during the run and
-      passes alone (39 pass, 0 fail); no code cell failed. The spec v1.9 and
-      test plan v1.8 R62-R65 declarations are the PM's, not edited here."
+      sits above the handler, below `VERIFY_GATES_CI_POLL_MS`. Evidence: the 43
+      affected files 494 pass, 1 skip, 0 fail; pnpm typecheck exit 0;
+      check:no-shell clean (52 surface files); git diff --check clean. Full `bun
+      test`: 13,369 pass, 4 skip, 1 fail - TC-PRIVACY-020's live-tree snapshot
+      caught the PM's concurrent test-plan write during the run and passes alone
+      (39 pass, 0 fail); no code cell failed. The spec v1.9 and test plan v1.8
+      R62-R65 declarations are the PM's, not edited here."
     type: info
     date: "2026-11-29"
-  - text: "R66 follow-up (2026-11-29): a `conflicted` `dispatch.lane-sync`
-      record now carries the additive integer `pathsTotal` beside the cut
-      `paths` prefix. The contract declares it present exactly when
-      `conflicted`; the validator requires a positive integer at least the
-      kept-prefix length and refuses it on every other outcome; the use case
-      includes it in the 1024-byte byte fit and appends it with the record; and
-      `--check` echoes it from the newest record rather than from the act. Arms:
-      the record validates with `pathsTotal`, the wide-conflict record carries
-      24, the eight-long-path record carries 8, and a `--check` echo of a
-      conflicted family names 8. The two seed builders in the admission and
-      read-cost suites carry the member so their conflicted records still land.
-      Evidence: the 9 directly affected files 67 pass, 0 fail; the dispatch and
+  - text: "R66 follow-up (2026-11-29): a `conflicted` `dispatch.lane-sync` record
+      now carries the additive integer `pathsTotal` beside the cut `paths`
+      prefix. The contract declares it present exactly when `conflicted`; the
+      validator requires a positive integer at least the kept-prefix length and
+      refuses it on every other outcome; the use case includes it in the
+      1024-byte byte fit and appends it with the record; and `--check` echoes it
+      from the newest record rather than from the act. Arms: the record
+      validates with `pathsTotal`, the wide-conflict record carries 24, the
+      eight-long-path record carries 8, and a `--check` echo of a conflicted
+      family names 8. The two seed builders in the admission and read-cost
+      suites carry the member so their conflicted records still land. Evidence:
+      the 9 directly affected files 67 pass, 0 fail; the dispatch and
       conformance batch 1026 pass, 0 fail; pnpm typecheck exit 0; check:no-shell
       clean; git diff --check clean. The spec's v1.9 revision row and test plan
       v1.8 R66 declarations are the PM's, not edited here."
@@ -1568,15 +1563,15 @@ notes:
   - text: "Review-iteration-5 residual closeout (2026-11-29). TDR-0080 now cites
       spec v1.9, plan v1.7 and test plan v1.8 at the governance block, the
       Implementation Plan and the References. The human `sync` answer renders
-      `pathsTotal` beside the cut `paths` line when the outcome is
-      `conflicted`, matching the machine answer, with an arm that renders the
-      human form of an eight-long-path conflict. The composed `lane.ci-wait`
-      arm now uses a non-default 100 ms bound and asserts a bounded read range
-      (1 to 2) instead of exactly two, so a slow first read under load still
-      passes while `boundMs` stays deterministic; the `0` arm remains one
-      read. Evidence: the directly affected six files 81 pass, 0 fail; the
-      sync and verify-gates batch 421 pass, 1 skip, 0 fail; pnpm typecheck
-      exit 0; git diff --check clean. The page, test-spec and test-plan
-      reconciliations are the PM's, not edited here."
+      `pathsTotal` beside the cut `paths` line when the outcome is `conflicted`,
+      matching the machine answer, with an arm that renders the human form of an
+      eight-long-path conflict. The composed `lane.ci-wait` arm now uses a
+      non-default 100 ms bound and asserts a bounded read range (1 to 2) instead
+      of exactly two, so a slow first read under load still passes while
+      `boundMs` stays deterministic; the `0` arm remains one read. Evidence: the
+      directly affected six files 81 pass, 0 fail; the sync and verify-gates
+      batch 421 pass, 1 skip, 0 fail; pnpm typecheck exit 0; git diff --check
+      clean. The page, test-spec and test-plan reconciliations are the PM's, not
+      edited here."
     type: info
     date: "2026-11-29"

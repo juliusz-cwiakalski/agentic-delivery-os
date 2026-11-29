@@ -1,0 +1,331 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-412
+branch: feat/GH-412/parallel-lanes-lease-cap-sync
+head: a3bef44ea0bbf8ed1cdcf885822eb922dee0bbd7
+reviewed_commits:
+  - 51efb94b0 # R59-R61 code and tests
+  - 76ce85b55 # remediation evidence (pm-notes)
+  - a3bef44ea # TDR-0080 cites test plan v1.7 (pm-notes follow-up)
+status: FAIL
+summary: >-
+  Review iteration 4 on head a3bef44ea (remediation of iteration 3 on top of
+  373a727b0). The iteration 3 blocker and its three medium findings are closed
+  and stay closed: the board behind join now reads each listed project's own
+  store (one family read per project store, none cross-store), the three
+  behind closures live behind `createBehindClosures` and the R60 arms run them,
+  the handler arms pin the truncation guard, the poll interval and both
+  `up-to-date` append failures, and the four multi-repository arms are distinct
+  with the production detection exercised. Probes re-created each defect
+  outside the source tree and confirmed both new arms discriminate. FAIL on one
+  NEW high finding that the remediation neither caused nor could close: the
+  CI-only head mode (`verify gates <ref> --head <sha>`, spec F-5, AC-F5-5) never
+  reaches the provider through the shipped composition. The edge runtime's
+  `readCheckRuns` reads a repository target that only `readRepository()`
+  assigns, and the head handler never calls it, so every production invocation
+  answers `verify.gates.unavailable` with zero transport calls and the
+  `pr_creation` tail can never pass its CI read after a sync. Reproduced three
+  ways, including end to end through `createProductionComposer` and
+  `runEntrypoint`; every head-mode test injects the reads, so no suite sees it.
+  This defect predates the remediation and was missed by iterations 1 to 3. A
+  full battery run on this host is green apart from one cell that is a GH-404
+  load flake, not a defect of this change; the coder's TC-DAEMON-121 failure is
+  a load flake too.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 2
+  info: 4
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/verify-gates.ts:625
+    message: >-
+      The CI-only head mode cannot read check runs through the shipped
+      composition. In `createVerifyGatesCommandRuntime` the repository target
+      is a closure variable assigned only by `readRepository()`
+      (packages/cli/src/edge.ts:1378, 1395), and `readCheckRuns` answers
+      `address-unresolved` while it is undefined (edge.ts:1451-1454). The head
+      handler calls `runtime.readCheckRuns` without ever calling
+      `runtime.readRepository()` (verify-gates.ts:603-626); only the non-head
+      handler (verify-gates.ts:509) and the cross-repository evaluation (:401)
+      do. Probes: a fresh edge runtime with the production instance shape
+      answers `address-unresolved` with zero transport calls and the identical
+      read succeeds after one `readRepository()` call; `verify gates <ref>
+      --head <sha>` through `createVerifyCommandDefinition` on that fresh
+      runtime answers `verify.gates.unavailable`; end to end through
+      `createProductionComposer` and `runEntrypoint` with a real config
+      directory the head form answers exit 2 `verify.gates.unavailable` with
+      zero transport calls while the non-head form of the same program reaches
+      the transport twice. AC-F5-5, spec section 8.1 (the `--head` contract) and
+      DM-10 are therefore unmet in production, and F-5's central flow (sync,
+      gate, push, CI read, pull request) stops at the CI read for every lane
+      that synced. It fails closed with a clear refusal and no wrong state. No
+      test composes the edge runtime with the head handler: every arm in
+      tests/behaviour/verify-gates-head-mode.test.ts injects `readCheckRuns`
+      and a `readRepository` stub that the head path never calls (the GH-170
+      artificial-resolution lesson). The defect predates this remediation
+      (51efb94b0 changed only the poll constant and the fallback in this file).
+    suggestion: >-
+      Resolve the repository address before the head mode's first read: call
+      `runtime.readRepository()` once at the top of `createVerifyGatesHeadHandler`
+      (mirrors the non-head handler; one bounded local read, no provider call,
+      no pull-request resolution), or resolve the target lazily inside the
+      edge's `readCheckRuns`. Add one arm through the REAL
+      `createVerifyGatesCommandRuntime` over a real temporary checkout with an
+      origin remote and an injected transport, asserting the transport receives
+      `/commits/<sha>/check-runs?per_page=100` and a green page answers
+      `pass`; today that arm answers `verify.gates.unavailable`. State the
+      local repository read in the spec's head contract so the posture stays
+      declared.
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: tests/behaviour/verify-gates-head-mode.test.ts:419
+    message: >-
+      The composed-runtime arms test plan 1.7 and plan v1.6 declare are not
+      delivered, which is why F-1 was invisible to the suites. Test plan 1.7
+      TC-SYNCTAIL-013 step 14 and plan v1.6 phase 5 (lines 95-98, 3397-3400)
+      require a COMPOSED-runtime arm over a non-default `lane.ci-wait`, with the
+      test plan saying it replaces the source-text pin; the suite still carries
+      only the pin (`expect(source).toContain(...)` at lines 420-427). Step 12
+      asks for the truncation and expected-job arms "through the same handler
+      and composed runtime"; the delivered arms are handler-level with injected
+      reads, and the expected-job set is still asserted only through the pure
+      `evaluateHeadCi` (lines 325-345). The four `lane.ci-wait` fallbacks are
+      single-sourced (no `1_800_000` literal remains under
+      `packages/cli/src`; the wiring `ciWaitMs: configuredCiWaitMs` is correct
+      by inspection), so F-9 of iteration 3 is closed as R61 ruled; the gap is
+      the declared behavioural proof. Plan and test plan also disagree with each
+      other (plan: "beside its source-text pin"; test plan: "replaces").
+    suggestion: >-
+      Add the composed-production arm (`createProductionComposer` plus
+      `runEntrypoint`, with a non-default `lane.ci-wait` in the checkout's
+      config) together with F-1's fix and assert the pending answer's `boundMs`
+      equals the configured value; a composed arm cannot pass before F-1 is
+      fixed. Name a missing expected job in the same arm and assert
+      `unknown/ci-missing-jobs`. Otherwise relabel plan v1.6 phase 5 and test
+      plan step 14 by PM ruling so the artifacts state what is delivered.
+  - id: F-3
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: packages/core/src/app/dispatch-lane-sync.ts:417
+    message: >-
+      The artifacts overstate the fail-closed rule. Spec v1.8 (section 8.1
+      `sync` exits, the payload paragraph, DM-4, Appendix D, the revision row:
+      five sites), plan v1.6 phase 5 and test plan 1.7 (TC-SYNCTAIL-008 step 5)
+      say a record-append failure fails closed for "every" or "any" record
+      outcome. The code fails closed for `synced` and both `up-to-date` answers
+      only; a `conflicted` or `failed` record whose append fails still answers
+      the lifecycle answer (exit 1) with `recorded: false` (line 417 for
+      `conflicted`; lines 233, 267 and 304 for the three `failed` arms; probe
+      confirmed).
+      That is not a false success and it keeps the sync `cause` and the
+      conflicted `paths` visible, where exit 2 would mask them behind
+      `state.write.failed`; R61 ordered the two `up-to-date` paths only.
+    suggestion: >-
+      Amend the three artifacts to "the `synced` record and both `up-to-date`
+      answers" (preferred), or rule that `conflicted` and `failed` appends fail
+      closed too and extend the code with tests.
+  - id: F-4
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-lane-sync.ts:133
+    message: >-
+      The 8-entry `paths` bound is necessary but not sufficient for the
+      1024-byte payload. With production-length attempt and session identities,
+      eight 40 and 60 character paths land (810 and 970 bytes) and eight 70
+      character paths do not (1050 bytes: the validator refuses, the append
+      fails, the family stays empty; probe). Spec NFR-8, DM-4 and test plan arm
+      F claim "a wide conflict still lands its record"; this repository's own
+      change-folder paths are over 80 characters. The answer discloses
+      `recorded: false` at exit 1, so nothing is silently lost. The delivered
+      sort, bound and wide-conflict arm are correct, and iteration 3 F-8 is
+      closed.
+    suggestion: >-
+      Cut the list to fit the byte bound (drop trailing paths until the
+      serialized record is within 1024 bytes) with one long-path arm, or state
+      the residual in NFR-8, DM-4 and the test plan.
+  - id: F-5
+    severity: info
+    confidence: high
+    category: documentation
+    location: packages/cli/src/commands/verify-gates.ts:594
+    message: >-
+      The head handler's doc block now sits above `VERIFY_GATES_CI_POLL_MS`
+      (lines 594-601, two consecutive blocks), so it documents the poll constant
+      and `createVerifyGatesHeadHandler` has no doc.
+    suggestion: >-
+      Move the constant above the handler's doc block or give the handler its
+      own.
+  - id: F-6
+    severity: info
+    confidence: high
+    category: process
+    location: tests/behaviour/daemon-foreground-stop-latency.test.ts:131
+    message: >-
+      TC-DAEMON-121's full-run failure is a load flake, not a defect of this
+      change. The arm's bound (250 ms) equals the poll period of the delivered
+      clock (`setInterval(..., Math.min(ms, 250))` in
+      packages/adapters/src/daemon/clock.ts), leaving no slack for timer
+      latency under a full run. Solo, 30 samples over six runs measured 231.45
+      to 236.32 ms, all green, and the cell passed in this review's own full
+      battery (228.65 to 233.1 ms). The file, the clock, the loop and the
+      daemon composition are not in the GH-412 diff (last changed in GH-286),
+      and the same cell is recorded as load-marginal in GH-394 and GH-406.
+    suggestion: >-
+      No action for this change. Quality gates record the rerun; a follow-up
+      work item gives the arm slack (wider bound or an injected clock).
+  - id: F-7
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-pm-notes.yaml:1456
+    message: >-
+      The remediation note says TDR-0080 cites test plan v1.6 and that the
+      four F-6 files "remain a report-only item"; the follow-up note
+      (a3bef44ea) and plan v1.6 supersede both statements (test plan v1.7;
+      the four files declared). The three commits carry
+      `docs(GH-412): update doc/changes/...` subjects while 51efb94b0 holds
+      production code, the mismatch R50 accepted under squash merge.
+    suggestion: >-
+      None required; recorded for audit.
+  - id: F-8
+    severity: info
+    confidence: high
+    category: test-quality
+    location: tests/behaviour/dispatch-production-worktree.test.ts:1162
+    message: >-
+      The one failure in this review's full battery is a pre-existing load
+      flake from GH-404, not a defect of this change. Scenario 10 ("the cap
+      truncation is disclosed", F-21) failed with exit 2
+      `closeout.write.failed`; the failed operation in the closeout ledger is
+      `remove-worktree` with `closeout.lane-log-sweep-failed`. The sweep orders
+      dated log entries newest-first by directory mtime
+      (packages/cli/src/production.ts:2097-2098, authored in GH-404), and the
+      test creates its oversized `2026-11-24` entry and its small
+      `2026-11-25` entry about a millisecond apart. Under load the earlier
+      directory sometimes carries the later coarse-clock timestamp, so the
+      sweep takes the oversized entry as newest, omits everything, places
+      nothing and refuses. Reproduced with a scratch copy of the scenario:
+      0 failures solo, 12 failures in 88 runs at eight-way parallel load, and
+      in every failure `2026-11-24`'s mtime is one tick later than
+      `2026-11-25`'s while in passing runs the two tie and readdir order
+      decides. Neither the test, the sweep (byte-identical to main-tools), the
+      closeout domain nor the git seams are in the GH-412 diff.
+    suggestion: >-
+      No action for this change. A follow-up work item stops the sweep's
+      order resting on sub-millisecond mtimes (order dated entries by name,
+      which is chronological for `YYYY-MM-DD`) or pins the two mtimes in the
+      test.
+prior_findings:
+  iteration_3:
+    F-1: "closed: the board join receives each listed project's own store; one family read per project store, none cross-store (board-lanes.test.ts, 121 pass with the touched suites); a probe re-creating the old wiring flips beta's row and reads the wrong store, so the arm discriminates"
+    F-2: "closed: createBehindClosures exports the three closures and the R60 arms run them; a mutant copy without the production guard takes the family read (1 against 0), and three records for one lane cost two local reads"
+    F-3: "closed: handler arms for the truncation guard, the 10000/10000/5000 poll and both up-to-date append failures"
+    F-4: "closed: absent, unreadable, unparseable and member-less plans are each planted; the production detection refuses two members by key and admits one"
+    F-5: "closed in code (both up-to-date paths answer state.write.failed, two arms); the every-outcome wording is F-3"
+    F-6: "closed: mechanical scope audit of 222 changed paths outside the change folder, 0 undeclared"
+    F-7: "closed: TDR-0080 cites spec v1.8, plan v1.6 and test plan v1.7 at the governance block, the Implementation Plan and References"
+    F-8: "closed: paths sorted and bounded to MERGE_MAX_CONFLICT_PATHS (8) in the record and the answer, wide-conflict arm; sufficiency is F-4"
+    F-9: "closed as R61 ruled: the four fallbacks derive from LANE_DEFAULTS.ciWaitMs; the declared behavioural arm is F-2"
+    F-10: closed
+    F-11: "unchanged (info): a failed check-run read ends the window at once; until F-1 is fixed this is the arm production hits"
+    F-12: "closed: an unreadable HEAD omits headBefore, the validator accepts the absent form and refuses an empty one, two arms"
+    F-13: "unchanged (info): the fetch seam does not follow git config includes"
+    F-14: "closed: the tree is clean and the notes are committed"
+    F-15: "unchanged (info): see F-7"
+    B7: "closed on all three surfaces"
+    M4: closed
+  iteration_1_and_2:
+    B1: "closed at the parser and renderer level (the flag parses, the human head block renders); the mode is still unusable in production through the composition (F-1)"
+    B2_to_B6: "closed (unchanged since iteration 3)"
+    truncation_guard: "wired, verified by probe and now pinned at the handler"
+    minor_10s_interval: "pinned at the handler (10000, 10000, 5000)"
+regression_checks:
+  parser_untouched: "packages/cli/src/index.ts is not in the diff"
+  claim_at_cap_1: "dispatch-lane-cap, dispatch-lane-cap-atomicity and dispatch-parity-admission green"
+  record_validator: "dispatch-lane-sync-record and dispatch-lane-sync-fold green (headBefore absent form accepted, empty form refused)"
+  lanes_and_status_goldens: "lanes-list, lanes-show, dispatch-status-worktree and status-behind green"
+  help_and_entrypoint_pins: "entrypoint-help-coverage, entrypoint-help, entrypoint-bin, cli-edge-seam, help-guide-coverage and prompt-conformance green"
+  scope_audit: "222 changed paths outside the change folder, 0 undeclared, 9 phases"
+remediation:
+  - finding: F-1
+    tasks:
+      - "Resolve the repository address on the head path before the first check-run read (handler-side readRepository, or a lazy target in the edge readCheckRuns); keep zero pull-request resolution and zero lifecycle evaluation."
+      - "Add one arm through the real createVerifyGatesCommandRuntime over a checkout with an origin remote and an injected transport: the check-runs URL is requested and a green page answers pass (templates: tests/behaviour/verify-gates-owner-composition.test.ts and tmp/tmpdir/iter4/probe-head-edge.test.ts)."
+      - "Re-run tests/behaviour/verify-gates-head-mode.test.ts, verify-gates-surface.test.ts, verify-gates-ci.test.ts and the dispatch-sync-tail suites."
+  - finding: F-2
+    tasks:
+      - "Add the composed-production arm (createProductionComposer plus runEntrypoint) with a non-default lane.ci-wait: the read reaches the transport and a pending answer carries the configured boundMs; assert a missing expected job answers unknown/ci-missing-jobs on the same path."
+      - "Replace the source-text pin with that arm, or record a PM ruling relabelling plan v1.6 phase 5 and test plan 1.7 step 14."
+  - finding: F-3
+    tasks:
+      - "PM ruling, then align spec v1.8, plan v1.6 and test plan 1.7 with the code (synced and both up-to-date answers), or extend the code with conflicted and failed arms."
+  - finding: F-4
+    tasks:
+      - "Fit the conflicted path list to the 1024-byte payload with one long-path arm, or state the residual in the spec and test plan."
+  - finding: F-5
+    tasks:
+      - "Move VERIFY_GATES_CI_POLL_MS above the head handler's doc block."
+  - finding: F-6
+    tasks:
+      - "Record the TC-DAEMON-121 rerun in the quality-gates evidence; open a follow-up work item for the bound's slack."
+  - finding: F-8
+    tasks:
+      - "Record the GH-404 scenario 10 rerun in the quality-gates evidence; open a follow-up work item for the sweep's mtime ordering or the test's mtimes."
+checks_run:
+  - command: pnpm typecheck
+    result: exit 0
+  - command: bun test over the 8 touched suites
+    result: 121 pass, 0 fail, 447 expects, 1.46 s
+  - command: bun test over the 23 regression suites (cap 1, validator, lanes/status, help and entrypoint pins, decision-record, head mode)
+    result: 284 pass, 0 fail, 1556 expects, 14.14 s
+  - command: TMPDIR=$PWD/tmp/tmpdir bun test (full battery, 07:58 to 08:19 local)
+    result: >-
+      13,362 pass, 4 skip, 1 fail, 121152 expects, 1245.44 s, exit 1. The one
+      fail is GH-404 scenario 10 (F-8); TC-DAEMON-121 passed here. Caveat: the
+      remediation of this record's findings began in the same checkout at
+      08:11 local (five source and test files plus the four change artifacts),
+      so files the battery reached after that point may have been read
+      mid-edit; the F-8 failure was reproduced separately on unmodified code
+  - command: bun test tests/behaviour/dispatch-production-worktree.test.ts (3 solo runs)
+    result: 22 pass, 0 fail each
+  - command: scratch copy of scenario 10 under eight-way parallel load (2 batches, 88 runs)
+    result: 12 fail; every failure is remove-worktree with closeout.lane-log-sweep-failed and a one-tick mtime inversion
+  - command: git diff --check (worktree; merge-base range; 373a727b0..HEAD)
+    result: clean
+  - command: pnpm exec biome check over the 20 changed TypeScript and JSON files
+    result: clean, no fixes needed
+  - command: pnpm check:no-shell
+    result: clean (52 surface files)
+  - command: pnpm check:boundaries
+    result: clean (537 modules, 1751 dependencies; ambient-globals, workspace-entrypoints and secret-read-boundary OK)
+  - command: bash scripts/lint-commit-range.sh --base origin/main-tools
+    result: PASS, 58 commits, 0 offending
+  - command: mechanical scope audit (bun script over the plan's scope.files and scope.folders)
+    result: 222 changed paths outside the change folder, 0 undeclared
+  - command: bun test tests/behaviour/daemon-foreground-stop-latency.test.ts (6 solo runs)
+    result: 6 pass, 0 fail; cancellation 231.45 to 236.32 ms over 30 samples
+  - command: scratch probes under tmp/tmpdir/iter4 (no source edit; git-ignored, left in place as templates for the remediation)
+    result: >-
+      head edge (3 pass): a fresh edge runtime answers address-unresolved with
+      zero transport calls, succeeds after readRepository, and the head handler
+      on a fresh runtime answers verify.gates.unavailable; composed head (1
+      pass): head form 0 transport calls, non-head form 2; discrimination (3
+      pass): old board wiring flips the row and reads the wrong store, the guard
+      mutant takes the family read (1 against 0); residuals (4 pass): conflicted
+      and failed appends answer the lifecycle answer with recorded false, both
+      up-to-date paths and synced fail closed, eight 70-character paths do not
+      land
+reviewed_at: 2026-11-29T07:31:40Z
+next_step: CALL_CODER
