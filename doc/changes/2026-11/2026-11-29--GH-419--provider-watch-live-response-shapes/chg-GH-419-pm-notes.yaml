@@ -357,3 +357,35 @@ notes:
       rule), not a separate `limits_absent` class."
     type: info
     date: "2026-11-29"
+  - text: "Plan phase 4 complete (watch view and human surface, golden): commit
+      38566fe. Files: `packages/core/src/provider/quota.ts` projects the additive
+      `limits` member for clear and parked results (absent for failed) and the
+      failed `observedFields` when present, and renders the source of a
+      malformed failure as `malformed: <class>` (the unknown shape reads
+      `malformed: unknown_shape`) while the condition stays `provider-outage`;
+      `packages/cli/src/commands/provider.ts` keeps the `name: condition
+      (source)` head line, appends one indented `<TYPE> <pct>% reset <UTC ISO or
+      none>` line per limit, and appends `observed: <fields>` (or
+      `observed: none`) for a malformed view; the new
+      `tests/behaviour/provider-watch-view.test.ts`; the additive `limits`
+      assertions in `tests/behaviour/provider-watch-status.test.ts`; and the
+      deliberate golden update (`tests/fixtures/provider/profile/golden/
+      watch-status.json`, `watch-status.txt`, and the hand-authored
+      `watchProviders` in `data.ts`). No other golden moved. Tests: `bun test
+      tests/behaviour/provider-watch-view.test.ts
+      tests/behaviour/provider-watch-status.test.ts` 21 pass / 0 fail; `bun
+      test tests/golden/provider-watch-status.test.ts
+      tests/checks/provider-profile-evidence-bounds.test.ts` 12 pass / 0 fail
+      (the stale view keeps exactly seven keys); `bun test
+      tests/checks/provider-watch-cli.test.ts
+      tests/behaviour/provider-watch-freshness.test.ts
+      tests/structure/provider-watch-contract.test.ts
+      tests/checks/provider-hermetic.test.ts` 36 pass / 0 fail; the combined
+      provider-watch battery across 18 files 273 pass / 0 fail; `pnpm typecheck`
+      exit 0. Evidences AC-F7-1 and AC-F7-2, AC-F5-1/AC-F5-2 (view half),
+      AC-F1-1's source fields, and NFR-4. A mechanical Biome formatting pass
+      (`biome check --write` on the phase 2-4 touched files: import ordering and
+      line wrapping only, no behaviour change) is included because the phase-9
+      format check would otherwise fail."
+    type: info
+    date: "2026-11-29"
