@@ -15,7 +15,7 @@ phases:
   review_fix: { started: null, completed: 2026-11-29T08:06:44.408Z }
   quality_gates: { started: null, completed: 2026-11-29T08:26:25.823Z }
   dod_check: { started: null, completed: 2026-11-29T08:27:34.140Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-11-29T09:20:17.416Z }
 decisions:
   - text: "Milestone confirmed at intake: the ticket is attached to M4:
       Jaiship-native delivery (milestone 5). No milestone change proposed."
@@ -1620,7 +1620,21 @@ notes:
       `createFetchLandscape` holds that isolation for its lifetime. Proof under
       the same scrubbed environment: dispatch-sync-real-git 6 pass, 0 fail. The
       affected neighbourhood (dispatch-sync-real-git, git-fetch-seam-real-git,
-      dispatch-sync-command, dispatch-lane-push-real-git) 47 pass, 0 fail;
-      pnpm typecheck exit 0; git diff --check clean. The PM tail owns the push."
+      dispatch-sync-command, dispatch-lane-push-real-git) 47 pass, 0 fail; pnpm
+      typecheck exit 0; git diff --check clean. The PM tail owns the push."
+    type: info
+    date: "2026-11-29"
+  - text: "pr_creation (2026-11-29): PR #444 opened against main-tools,
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/444, head
+      6cbeec71c137166880fc2446e6c593db556efd26, OPEN and not draft; merge
+      authority stays with the owner. Pre-PR tail: `sync GH-412` answered
+      synced/consumed true and merged origin/main-tools (8e61398) into the lane;
+      the post-sync commit-range gate PASS 65 commits; `push GH-412` landed the
+      synced head; CI on the fixed pushed head is 24/24 success and `verify
+      gates GH-412 --head 6cbeec7` answers pass/ci-green (the check-run source
+      needs GITHUB_TOKEN; `gh` auth alone is not enough). The first CI run was
+      red on three sync-merge tests because the fixture scrubbed git identity
+      without giving the merge seam one; fixed in the fixture and re-pushed at
+      6cbeec7. Ticket labelled review and assigned to the owner."
     type: info
     date: "2026-11-29"
