@@ -4,9 +4,9 @@ branch: fix/GH-445/merge-subject-normalization
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:47:59.683Z }
-  specification: { started: null, completed: 2026-11-29T21:01:14.714Z }
-  test_planning: { started: null, completed: 2026-11-29T21:05:04.036Z }
-  delivery_planning: { started: null, completed: 2026-11-29T21:13:11.853Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -211,4 +211,57 @@ notes:
       @commitlint/lint@21.2.4 is not resolvable at the root (only present in the
       pnpm store), confirming the phase-2 dependency addition is required."
     type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      3 critical, 6 major, 6 minor/advisory). C1: the plan's header presence is
+      defined on the raw line, so a leading space or a newline routes to the red
+      fallback while AC-F3-3/AC-F3-5/DEC-6 require trim/normalize; the raw and
+      candidate lines must be distinguished. C2: TC-CONTRACT-004 demands
+      rule-set agreement on no-header lines (leading space, rejected type) where
+      the predicate returns no rule set and the engine returns rules; the
+      conformance contract must cover header-bearing lines only and assert
+      fallback routing separately. C3:
+      tests/structure/supervision-error-family.test.ts builds a second 150-row
+      positional baseline from
+      tests/fixtures/supervise/error-table-baseline.json, so the new merge row
+      makes live 151 and the test fails; neither file is in any phase scope.
+      Major: RSK-6/DEC-7/metric understate the residual (the fallback also fires
+      for provider-asserted uppercase/non-contract headers and lands red);
+      feat(): x is engine-valid (empty scope) but the reused grammar rejects it;
+      the predicate must mirror subject-full-stop's ... exception and
+      subject-case's startsWithLetterRegex/quote ordering; TC-NORMALIZE-005
+      whitespace fixtures may already be compliant; the 'no waiver record' claim
+      is false on a waived run; TC-PRIVACY-002 reads a nonexistent
+      envelope.error.evidence. Minor: pinned-site enumeration, events-baseline
+      additive sets, merge-suite-obligations GREEN inventory, Turkish-I wording,
+      TC-LANDBYTES-005 fallback lint, AC count and --offline dependency."
+    type: decision
+    date: "2026-11-29"
+  - text: "Remediation for DoR iteration 1: reopen specification, test_planning, and
+      delivery_planning. Spec v1.3: distinguish the whitespace-normalized
+      candidate (header detection) from the asserted title (byte-identity),
+      align header detection with the engine including an empty scope, mirror
+      the engine's exact subject-full-stop/subject-case semantics, correct the
+      fallback residual reach and the success metric, scope the waiver claim,
+      and replace the pinned-site line-number enumeration with the pin class.
+      Test plan v1.2: conformance agreement only over header-bearing lines, add
+      the engine-exception cells, make the whitespace cells non-compliant by
+      construction, read the refusal reason from the rendered summary, correct
+      the Turkish-I wording, and lint only the normalized case. Plan v1.1: the
+      candidate/asserted decision order, add supervision-error-family.test.ts
+      and its fixture to phase 1 scope (with a NEW_GH445_CODES exclusion set),
+      state the merge-privacy observation method, add the events-baseline
+      additive sets, and require --offline with a frozen-lockfile-green check.
+      Re-run dor_check (iteration 2)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: the planning chain produced an unsatisfiable conformance test and
+      a routing contradiction that the adversarial DoR caught, because the
+      normalization order was described from the owner's prose rather than
+      replayed against the engine's actual rule implementations and the raw
+      versus candidate line. Lesson: any conformance test that claims 'predicate
+      and engine agree on every case' must first partition the cases into
+      evaluated and routed, and any decision that trims before parsing must
+      state which line is evaluated for byte-identity."
+    type: retro
     date: "2026-11-29"
