@@ -1,3 +1,4 @@
+// TC-NOSHELL-001 (the sync command and the fetch seam on the static surface).
 /**
  * TC-SHELL-002 — the static no-shell invariant is green on the live tree, its
  * surface list cannot rot, and each rule fails BY NAME on a planted reference
@@ -54,6 +55,9 @@ const FIXED_SURFACE = [
   // GH-386: the push seam is a fixed (non-glob) member — the adapters git
   // module family matches no dispatch glob, so its membership is declared here.
   "packages/adapters/src/git/push.ts",
+  "packages/cli/src/commands/sync.ts",
+  // GH-412: the fetch seam joins the fixed surface with the push seam.
+  "packages/adapters/src/git/fetch.ts",
 ] as const;
 
 /** The declared entries the reachability guard starts from. */

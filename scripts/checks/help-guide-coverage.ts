@@ -51,6 +51,8 @@ const pageFor = (command: string): string => {
   if (command === "loop") return `${M4_PAGE_ROOT}/loop.md`;
   // GH-416: the lane-push command documents itself in the M4 root.
   if (command === "push") return `${M4_PAGE_ROOT}/push.md`;
+  // GH-412: the sync command documents itself in the M4 root.
+  if (command === "sync") return `${M4_PAGE_ROOT}/sync.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

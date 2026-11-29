@@ -719,3 +719,151 @@ describe("GH-280 owner hold claim precondition", () => {
     });
   });
 });
+
+/* GH-412 R46 — the operator claim refuses any live lease before a takeover. */
+describe("GH-412 AC-F9-1 the operator claim at cap 1", () => {
+  test("a stale GH-400 and a live GH-500 refuse an operator GH-600 claim", () => {
+    const fixture = makeAuditStore("gh412-operator-live");
+    seedEntry(fixture.store, "GH-400");
+    seedEntry(fixture.store, "GH-500");
+    seedEntry(fixture.store, "GH-600");
+    seedLease(fixture.store, {
+      holder: "lane-400",
+      ref: "GH-400",
+      repository: REPO,
+      heartbeatAt: heartbeatAgo(TTL + 5_000),
+    });
+    seedLease(fixture.store, {
+      holder: "lane-500",
+      ref: "GH-500",
+      repository: REPO,
+      heartbeatAt: NOW_ISO,
+    });
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "operator",
+      runner: "operator",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "operator-600",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lease");
+    }
+  });
+
+  test("the same two leases in the swapped ref order name the same live holder", () => {
+    const fixture = makeAuditStore("gh412-operator-live-swapped");
+    seedEntry(fixture.store, "GH-400");
+    seedEntry(fixture.store, "GH-500");
+    seedEntry(fixture.store, "GH-600");
+    // Insert GH-400's stale record AFTER GH-500's live one, so a naive
+    // first-record pick would see the stale lease first.
+    seedLease(fixture.store, {
+      holder: "lane-500",
+      ref: "GH-500",
+      repository: REPO,
+      heartbeatAt: NOW_ISO,
+    });
+    seedLease(fixture.store, {
+      holder: "lane-400",
+      ref: "GH-400",
+      repository: REPO,
+      heartbeatAt: heartbeatAgo(TTL + 5_000),
+    });
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "operator",
+      runner: "operator",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "operator-600-swapped",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lease");
+    }
+  });
+});
+
+/* GH-412 TC-LOCKSTEP-001 step 7 — the branch-point verdict-tuple baseline. */
+import { LOCKSTEP_BASELINE, lockstepTupleFor } from "../fixtures/dispatch/lockstep-baseline";
+import { DELIVERY_RESULT_TAXONOMY, ERROR_TABLE } from "../../packages/core/src/contracts/index";
+
+describe("TC-LOCKSTEP-001 the branch-point verdict tuples hold at cap 1", () => {
+  test("every captured lease outcome keeps its identity, exit, and projection", () => {
+    for (const tuple of LOCKSTEP_BASELINE) {
+      if (
+        tuple.cell === "claimed" ||
+        tuple.cell === "renewed" ||
+        tuple.cell === "taken-over" ||
+        tuple.cell === "released" ||
+        tuple.cell === "parked" ||
+        tuple.cell === "release-noop" ||
+        tuple.cell === "renewal-not-owned"
+      ) {
+        // Success outcomes carry no error identity; their exit is the delivery
+        // taxonomy's success projection.
+        expect(tuple.exit).toBe(0);
+        continue;
+      }
+      const row = ERROR_TABLE.find((entry) => entry.code === tuple.identity);
+      expect(row, tuple.cell).toBeDefined();
+      if (row === undefined) continue;
+      const exit =
+        row.projectionClass === "success" ? 0 : row.projectionClass === "user-validation" ? 1 : 2;
+      expect({ identity: row.code, exit, projectionClass: row.projectionClass }).toEqual({
+        identity: tuple.identity,
+        exit: tuple.exit,
+        projectionClass: tuple.projectionClass,
+      });
+      expect(DELIVERY_RESULT_TAXONOMY.length).toBeGreaterThan(0);
+    }
+    expect(lockstepTupleFor("single-flight")?.identity).toBe("queue.single-flight");
+  });
+});
+
+describe("GH-412 R57 the lane-scope admission sees any live lane before a stale one", () => {
+  test("stale GH-400 and live GH-500 refuse a lane claim for GH-600 at cap 2", () => {
+    const fixture = makeAuditStore("gh412-lane-scope-live");
+    for (const ref of ["GH-400", "GH-500", "GH-600"]) seedEntry(fixture.store, ref);
+    const lane = (ref: string, holder: string, at: string) =>
+      claimQueueLease(fixture.store, {
+        ref,
+        holder,
+        runner: holder,
+        weightClass: "standard",
+        nowIso: at,
+        nowMs: Date.parse(at),
+        fenceToken: `lane-${ref}-${holder}`,
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+    expect(lane("GH-400", "lane-400", "2026-11-07T09:00:00Z").ok).toBe(true);
+    expect(lane("GH-500", "lane-500", "2026-11-07T09:59:00Z").ok).toBe(true);
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-600",
+      holder: "dispatch",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: NOW_ISO,
+      nowMs: NOW_MS,
+      fenceToken: "lane-600",
+      noRenewal: true,
+      lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok && refused.code === "queue.lease-conflict") {
+      expect(refused.conflict.holder).toBe("lane-500");
+    } else {
+      throw new Error("expected queue.lease-conflict naming the live lane");
+    }
+  });
+});

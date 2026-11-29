@@ -8,6 +8,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import {
   MERGE_GIT_OPERATIONS,
   type MergeGitOperation,
@@ -41,6 +42,21 @@ export type GitMergeSeamOptions = {
 };
 
 /** The single refresh attempt's outcome. */
+/** The append-only sync merge's outcome (GH-412 F-5, DEC-5). */
+export type MergeGitSyncResult =
+  | {
+      readonly outcome: "merged";
+      readonly headBefore: string;
+      readonly headAfter: string;
+    }
+  | { readonly outcome: "up-to-date"; readonly headBefore: string }
+  | { readonly outcome: "conflicted"; readonly paths: readonly string[] }
+  | {
+      readonly outcome: "precondition-unmet";
+      readonly precondition: "detached-head" | "wrong-branch" | "dirty-tree" | "merge-in-progress";
+    }
+  | { readonly outcome: "failed"; readonly code: string };
+
 export type MergeGitRefreshResult =
   | { readonly outcome: "conflicted"; readonly paths: readonly string[] }
   | { readonly outcome: "succeeded"; readonly oldSha: string; readonly newSha: string }
@@ -96,6 +112,16 @@ export type GitMergeSeam = {
     readonly branch: string;
     readonly baseRef: string;
   }) => Promise<MergeGitRefreshResult>;
+  /**
+   * One append-only merge of a fetched base head into the lane's change branch
+   * (GH-412 F-5, DEC-5), in the lane's worktree. The three preconditions are
+   * checked before any merge starts; on a conflict the paths are read, the
+   * merge is aborted, and the head is unchanged.
+   */
+  readonly syncMerge: (input: {
+    readonly branch: string;
+    readonly baseHead: string;
+  }) => Promise<MergeGitSyncResult>;
   /**
    * Whether the resolved branch is checked out in a LINKED worktree (review
    * F-3, Decision 2): the post-landing deletion defers as satisfied-by-
@@ -215,6 +241,58 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
     return after === undefined
       ? { outcome: "failed", code: "branch-unresolved" }
       : { outcome: "succeeded", oldSha: before, newSha: after };
+  };
+
+  const syncMerge: GitMergeSeam["syncMerge"] = async (input) => {
+    if (!isSafeRef(input.branch) || !isSafeSha(input.baseHead)) {
+      return { outcome: "failed", code: "plan-restriction" };
+    }
+    const before = await head();
+    if (before === undefined) return { outcome: "failed", code: "head-unresolved" };
+    const branchNow = await git(["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    if (branchNow.status !== 0)
+      return { outcome: "precondition-unmet", precondition: "detached-head" };
+    if (trim(branchNow.stdout) !== input.branch) {
+      return { outcome: "precondition-unmet", precondition: "wrong-branch" };
+    }
+    // Clean means no tracked or staged modification (untracked files are
+    // permitted, R34) and no merge in progress.
+    const status = await git(["status", "--porcelain", "--untracked-files=no"]);
+    if (status.status !== 0) return { outcome: "failed", code: "status-unreadable" };
+    if (trim(status.stdout).length > 0) {
+      return { outcome: "precondition-unmet", precondition: "dirty-tree" };
+    }
+    const merging = await git(["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]);
+    if (merging.status === 0) {
+      return { outcome: "precondition-unmet", precondition: "merge-in-progress" };
+    }
+    // R34: an in-progress rebase is its own unmet precondition. Two bounded
+    // local path reads; a rebase state directory means a stopped rebase.
+    const rebasePath = (value: string): string =>
+      isAbsolute(value) ? value : resolve(options.cwd ?? process.cwd(), value);
+    for (const state of ["rebase-merge", "rebase-apply"]) {
+      const read = await git(["rev-parse", "--git-path", state]);
+      const candidate = trim(read.stdout);
+      if (read.status === 0 && candidate.length > 0 && existsSync(rebasePath(candidate))) {
+        return { outcome: "precondition-unmet", precondition: "merge-in-progress" };
+      }
+    }
+    const merge = await git(["merge", "--no-ff", "--no-edit", input.baseHead]);
+    if (merge.status === 0) {
+      const after = (await head()) ?? before;
+      return after === before
+        ? { outcome: "up-to-date", headBefore: before }
+        : { outcome: "merged", headBefore: before, headAfter: after };
+    }
+    const conflicts = await git(["diff", "--name-only", "--diff-filter=U"]);
+    const paths = conflicts.stdout
+      .split("\n")
+      .map((path) => trim(path))
+      .filter((path) => path.length > 0);
+    await git(["merge", "--abort"]);
+    return paths.length > 0
+      ? { outcome: "conflicted", paths }
+      : { outcome: "failed", code: "merge-failed" };
   };
 
   const isBranchCheckedOutInLinkedWorktree: GitMergeSeam["isBranchCheckedOutInLinkedWorktree"] =
@@ -361,6 +439,7 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
       return { ok: true, path, text: blob.stdout };
     },
     refresh,
+    syncMerge,
     squashLand,
     deleteBranch,
   };

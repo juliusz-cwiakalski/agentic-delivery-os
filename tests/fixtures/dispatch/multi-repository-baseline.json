@@ -1,0 +1,20 @@
+{
+  "capturedFrom": "the delivered dispatch command path at the GH-412 branch point, before the multi-repository detection existed",
+  "scenario": "one single-repository work item, plan absent",
+  "json": {
+    "exit": 0,
+    "stdout": "{\n  \"schemaVersion\": \"delivery.result.v1\",\n  \"runId\": \"run-fixed\",\n  \"exitCode\": 0,\n  \"timing\": {\n    \"totalMs\": 0\n  },\n  \"data\": {\n    \"result\": \"pr-open\",\n    \"prUrl\": \"https://example.test/owner/repo/pull/1\",\n    \"phaseLedger\": {\n      \"completed\": 3,\n      \"total\": 9,\n      \"variant\": \"full\"\n    },\n    \"restarts\": 0,\n    \"resumeAmplification\": \"none\",\n    \"harness\": \"opencode\",\n    \"handoverState\": \"dual-run\",\n    \"outcome\": \"completed\",\n    \"lastMessage\": \"the pull request is open and awaits the coordinator's merge decision\"\n  }\n}\n",
+    "stderr": ""
+  },
+  "text": {
+    "exit": 0,
+    "stdout": "result=pr-open\npr_url=https://example.test/owner/repo/pull/1\nexit_code=0\nlast_message=the pull request is open and awaits the coordinator's merge decision\n",
+    "stderr": ""
+  },
+  "arms": {
+    "absent": "no plan artifact: the reader returns unreadable and today's queue.entry.unobserved stands",
+    "unreadable": "an unreadable plan returns no members and today's path stands",
+    "unparseable": "an unparseable plan returns no members and today's path stands byte-identically",
+    "member-less": "a parsed plan with no members[] yields zero keys, so the rule does not fire"
+  }
+}

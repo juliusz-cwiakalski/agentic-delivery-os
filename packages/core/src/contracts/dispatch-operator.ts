@@ -184,6 +184,11 @@ export type DispatchStatusData = {
    * (DEC-8); no member is minted for a context-less lane.
    */
   readonly worktreePath?: string;
+  /**
+   * Whether the lane's branch is behind its comparison base (GH-412 DM-7):
+   * present exactly when computable, absent and byte-identical otherwise.
+   */
+  readonly behind?: boolean;
   /** The open park's additive fact (GH-413 DM-3); absent when no park stands. */
   readonly park?: DispatchStatusParkFact;
   /** The lane's own push fact (GH-416 DM-3); absent when none stands. */

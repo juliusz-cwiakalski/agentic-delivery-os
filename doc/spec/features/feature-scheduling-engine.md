@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-SCHEDULING-ENGINE
 status: Current
 created: 2026-11-07
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive leases with a fence-token claim, release, and evidenced stale takeover; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, and `worktreePath` lane fields, and truthful read-surface exits; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases the same repository lease for one-shot execution."
+summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, and `behind` lane fields, and truthful read-surface exits; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
 links:
-  related_changes: ["GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-413"]
-  related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050"]
+  related_changes: ["GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413"]
+  related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
     - "packages/core/src/contracts/queue-ready.ts"
@@ -31,8 +31,9 @@ The engine is delivered by GH-237 (M1-S17). It reuses the delivered queue-ready
 condition model, the state layer's fence-token single writer, the plan schema's
 tier and weight declarations, the merge/verify-deploy verdict, the session
 lifecycle economics fold, and the result envelope. It adds six record kinds and
-one derived document additively inside `delivery.state.v1`, seven `queue` error
-identities, one collector id, and one typed `queue` configuration branch.
+one derived document additively inside `delivery.state.v1`; the `queue` error kind
+carries nine rows, and the engine adds one collector id and one typed `queue`
+configuration branch.
 
 The coordinator's iteration consumes `queue plan --next N` for its next pick and
 reads the returned `nextActions` with their reasons, weight, and lease rather
@@ -60,20 +61,31 @@ than discovering work by hand.
   `queue.single-flight` naming the live holder at the failure-envelope root. The
   policy is path-specific: the dispatch family refuses any live same-ref lease,
   while `queue claim` renews the caller's own holder's same-ref lease and refuses
-  another holder's. It is distinct from the repository-exclusive lease and from
-  the scheduler's per-pass single-flight.
+  another holder's. It is distinct from the lane lease's capacity admission and
+  from the scheduler's per-pass capacity.
 - **Artifact-computed readiness.** The six delivered condition ids, order,
   tri-state, and evidence vocabulary are reused verbatim. `deps-satisfied`
   consumes the union of tracker `blocked-by` relations and declared edges (a
-  declared edge can only make it stricter), `repo-free` consumes active-lease
-  truth, and `tier-known` prefers the validated plan tier and falls back to the
+  declared edge can only make it stricter), `repo-free` consumes active-lane
+  truth as the repository's **free lane slots** (satisfied when the addressed ref
+  holds one of them, or when the live lane count is below `lane.max-concurrent-lanes`;
+  a live `repo-exclusive` lease fills every slot), and `tier-known` prefers the
+  validated plan tier and falls back to the
   triage-label proxy only when no plan artifact exists. Every failed,
   unavailable, unattempted, or unresolved source yields `unknown`.
-- **Repository-exclusive lease.** `repo-exclusive` is the only implemented
-  lease scope; `worktree` is declared and never acquired. The claim has two
+- **Lane leases.** A dispatch lane acquires a queue lease with the `worktree`
+  scope under the per-lane key `queue.leases:<repository>#<ref>`, while the
+  operator `queue claim` and the daemon acquire the `repo-exclusive` scope under
+  the repository key and stay at most one lane per repository. The lease record
+  already carries both `repository` and `ref`, so the fold reads the whole ledger
+  whichever key wrote it and yields at most one active lease per
+  `(repository, work item)`; a duplicate acquisition for one lane fails closed,
+  while two valid lanes of one repository may share a holder and an instant. The
+  claim has two
   stages: the pre-fence gate evaluates the owner hold first, then parks, then the
   five non-exclusivity readiness conditions, and the in-fence verified lease read
-  owns the exclusivity outcome, so a live holder is always a lease conflict and
+  owns the exclusivity and capacity outcome, so a live holder is always a lease
+  conflict and
   never a precondition refusal. A live lease held by another holder refuses
   `queue.lease-conflict`; a stale lease — heartbeat age at or beyond the TTL,
   the bound is inclusive — is taken over with previous-holder, lease,
@@ -82,10 +94,17 @@ than discovering work by hand.
   `(repository, ref, holder)`, so a same-holder repeat claim of the same ref
   renews the lease identity while a same-holder claim of a different ref in the
   same repository refuses `queue.lease-conflict` and never rewrites the live
-  lease's recorded ref. The lease identity is
-  the normalized repository key; the fence is held only for one write and its
-  staleness window is a distinct mechanism from the lease TTL. No capacity,
-  bandwidth, concurrency-budget, or CI-slot key or path exists.
+  lease's recorded ref. The fence is held only for one write and its
+  staleness window is a distinct mechanism from the lease TTL. The per-repository
+  **lane cap** `lane.max-concurrent-lanes` (positive integer, shipped default `1`)
+  bounds concurrent lane leases, and above cap `1` the capacity refusal appends
+  `cap:<n>; live:<n>` to the `queue.lease-conflict` detail and names the newest
+  other-ref live lease; a cap above `1` with `lane.disable-worktrees: true` is
+  refused at configuration validation. The **declared budget**
+  (`lane.min-paid-balance-per-lane`, default `0`, and `lane.paid-balance`, absent
+  by default) and the lane's **one sync iteration** are further admission
+  conditions decided inside the same claim, and the operator and daemon scope is
+  unchanged ([Dispatch Engine](feature-dispatch-engine.md#lane-lease-and-admission)).
 - **Release and park under one fence.** `queue release <ref> [--holder <id>]
   [--park <cause>] [--until <iso>]` releases the recorded holder's lease;
   releasing when no lease exists is an explicit idempotent `noop`, and releasing
@@ -192,7 +211,9 @@ than discovering work by hand.
   then producer-before-consumer within one repository, then explicit priority
   ascending, then numeric ref suffix, then canonical ref text compared by
   Unicode code point with no ambient locale dependence. Step 13b projects at
-  most one action per repository per pass and holds the remainder
+  most the repository's remaining lane capacity per pass — one action at cap `1`,
+  `lane.max-concurrent-lanes` minus the live lane count above it — and holds the
+  remainder
   `repo-claimed-in-pass`; a later pass re-evaluates them. Candidate selection
   uses the cheap rank, priority, and ref facts for the whole entry set and
   performs the expensive readiness, deploy, and provider reads for at most the
@@ -235,8 +256,8 @@ than discovering work by hand.
 - **One lane fold.** `lanes list|show` projects the same schedule: identity is
   the canonical queue ref — the change ref, or the derived member ref for an
   entry of a declared member set — and the fold stores no lane state of its own
-  and owns no record kind (the one dispatch-owned fact it reads is the lane
-  record's worktree path). The closed state set is `delivering`, `idle-with-reason`, `parked`,
+  and owns no record kind (the dispatch-owned facts it reads are the lane
+  record's worktree path and base ref, plus the additive `behind` comparison). The closed state set is `delivering`, `idle-with-reason`, `parked`,
   `merge-ready`, `in-review`, `failed`; an idle lane always carries a declared
   reason token, and a parked lane carries `parked:<cause>` over the closed
   six-cause set (`provider-window`, `provider-quota`,
@@ -271,7 +292,7 @@ than discovering work by hand.
   contributes a path to a lane the fold already produced and never mints a lane, a lane
   whose newest dispatch record carries no worktree path renders byte-identically to a
   lane with no worktree member, and a store read failure contributes nothing rather
-  than a fabricated path ([Dispatch Engine](feature-dispatch-engine.md#lane-worktrees)).
+  than a fabricated path ([Dispatch Engine](feature-dispatch-engine.md#lane-worktrees)). It carries an additive optional `behind` — the lane's branch does not contain the base head its newest sync record fetched, and otherwise the local head of the lane record's `baseRef` — present exactly when computable, computed with at most one bounded lane-sync family read per answer (taken only when at least one listed lane has a worktree path) and at most two bounded local read-only git invocations per lane, with zero network calls, no fence, and no append. The fact is advisory and carries no merge authority; a lane whose path or base is unknown renders byte-identically to a lane with no `behind` member ([Board](feature-board.md)).
   It carries an additive optional
   `until` — the active expiry-carrying park's recorded re-entry instant —
   present exactly when such a park stands for the lane, equal to the park
@@ -284,13 +305,19 @@ than discovering work by hand.
   `restart-budget-exhausted`. The fold is capped at 200 lanes and sets
   `truncated` on any drop; `lanes show <ref>` selects one lane or refuses
   `queue.entry.unobserved` at exit 1.
-- **Dispatch consumption.** The typed dispatch engine claims and releases the
-  same repository-exclusive lease for one-shot execution. The claim itself decides
-  the dispatch family's per-ref verdict from the live lease it observes atomically
-  with its append, so a live lease that already records the requested ref is a
-  clean pre-session refusal with `queue.single-flight` and the holder at the
-  envelope root, and a live lease on another ref refuses `queue.lease-conflict`;
-  neither appends a lease, attempt, lane, or queue record, starts a session, nor
+- **Dispatch consumption.** The typed dispatch engine claims and releases a
+  per-lane lease (the `worktree` scope under `queue.leases:<repository>#<ref>`) for
+  one-shot execution; the operator `queue claim` and the daemon keep the
+  repository-exclusive lease. The claim itself decides
+  the dispatch family's admission verdict from the live lease it observes atomically
+  with its append, in one fixed order: a live lease that already records the
+  requested ref is a clean pre-session refusal with `queue.single-flight` and the
+  holder at the envelope root; a live lane count at or above
+  `lane.max-concurrent-lanes` refuses `queue.lease-conflict` (with the capacity
+  detail above cap `1`); a budget that cannot fund the lane refuses
+  `queue.budget-unmet`; and a live lane that consumed its sync iteration refuses
+  `queue.sync-budget-exhausted`. No refusal appends a lease, attempt, lane, or
+  queue record, starts a session, or
   publishes an event. The dispatch caller passes the no-renewal flag, so a live
   same-ref lease is a refusal under any holder — including its own — and never a
   renewal. Fence contention is waited out through the injected delay within the
@@ -302,7 +329,7 @@ than discovering work by hand.
 - **Additive vocabulary.** Six record kinds (`queue.entry`, `queue.dependency`,
   `queue.lease`, `queue.park`, `queue.incident`, `queue.removal`) plus the
   derived
-  `delivery.queue.graph.v1` document; seven `queue` rows; the collector-id set
+  `delivery.queue.graph.v1` document; nine `queue` rows; the collector-id set
   extended from `{tracker}` to `{tracker, lanes}`; and the typed `queue` branch
   with `queue.lease-ttl` and `queue.park-recheck.<condition-type>`. No schema
   version bump, migration, backfill, or compatibility path exists.
@@ -507,13 +534,19 @@ declared member rather than one entry for the change.
 
 ## Per-ref single-flight admission
 
-Three distinct controls apply to one ref, and each keeps its own name:
+Four distinct controls apply to one ref, and each keeps its own name:
 
-- the repository-exclusive lease — one active holder per repository, with the
-  TTL-based stale takeover;
-- the scheduler's per-pass single-flight — at most one action per repository per
-  pass, with the remainder held `repo-claimed-in-pass`, plus the `repo-free`
-  readiness condition;
+- the lane lease — the dispatch family's `worktree`-scope lease under the per-lane
+  key, one active lease per `(repository, work item)`, with the TTL-based stale
+  takeover; the operator `queue claim` and the daemon acquire the
+  `repo-exclusive` lease under the repository key and stay at most one lane per
+  repository;
+- the **lane cap** and the **declared budget** — the per-repository concurrency
+  bound `lane.max-concurrent-lanes` and the funding floor, decided inside the
+  dispatch claim below the single-flight check;
+- the scheduler's per-pass capacity — at most the repository's remaining lane
+  capacity per pass, with the remainder held `repo-claimed-in-pass`, plus the
+  `repo-free` readiness condition, which reports the repository's free lane slots;
 - the per-ref admission refusal — a second session for a ref that already has an
   active lane is refused before any lease, spawn, resume, attempt, or record.
 
@@ -523,9 +556,10 @@ intents, and every requester/state pair has exactly one outcome:
 | Path | Live lease state | Outcome | Lease record | Session |
 |---|---|---|---|---|
 | dispatch family | records the requested ref, any holder | `queue.single-flight`, exit 1, envelope-root `detail.holder` | none | none |
-| dispatch family | records another ref | `queue.lease-conflict`, exit 1 | none | none |
-| dispatch family | no live lease | claimed | one `acquired` | the dispatch proceeds |
-| dispatch family | stale lease | taken over with incident evidence | one `taken-over` | the dispatch proceeds |
+| dispatch family | live lane count at or above the cap, work item not live | `queue.lease-conflict`, exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease | none | none |
+| dispatch family | a live lane consumed its sync iteration | `queue.sync-budget-exhausted`, exit 1 | none | none |
+| dispatch family | the declared budget cannot fund a further lane | `queue.budget-unmet`, exit 1 | none | none |
+| dispatch family | nothing live, or a stale lease on the requested ref | claimed under the per-lane key | one `acquired`, or `taken-over` with incident evidence | the dispatch proceeds |
 | `queue claim` | same ref, caller's own holder | `renewed` | one `renewed` | none; a claim starts no session |
 | `queue claim` | same ref, another holder | `queue.single-flight`, exit 1, envelope-root `detail.holder` | none | none |
 | `queue claim` | another ref, any holder | `queue.lease-conflict`, exit 1 | none | none |
@@ -535,7 +569,13 @@ intents, and every requester/state pair has exactly one outcome:
 The dispatch family claims with the fixed holder `dispatch`, and the claim itself
 never renews mid-flight, so a live lease that records the requested ref is by
 definition a dispatch that is already running; the second dispatch is refused
-regardless of the live holder identity. Once a one-shot lane holds the lease, its
+regardless of the live holder identity. The cap and budget conditions are decided
+in the same fence from the same verified read, so a refused lane leaves no partial
+lease, worktree, or record; the budget admits a further lane only when
+`lane.paid-balance` is at least `lane.min-paid-balance-per-lane × (live + 1)`, and
+the sync-iteration condition refuses a second lane when any record in a live
+lane's `dispatch.lane-sync` family carries `iteration` (an unreadable family fails
+closed with the delivered `state.*` identity). Once a one-shot lane holds the lease, its
 run path keeps the lease live for the whole run and park through the delivered
 renewal path at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so a running
 lane stays single-flight across every TTL boundary; a second dispatch of the same
@@ -543,7 +583,7 @@ work item while the lane runs is refused `queue.single-flight` with the live
 holder. While an un-expired standing `peak-window` park holds the ref, a resume or
 re-dispatch is refused `dispatch.resume-parked` at exit 2 at resume admission,
 before the lease claim, and writes nothing ([Dispatch
-Engine](feature-dispatch-engine.md#per-ref-single-flight-admission),
+Engine](feature-dispatch-engine.md#lane-lease-and-admission),
 [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)). After a
 renewal outage longer than the TTL the earlier invocation's next renewal is the
 `lease:not-owned` no-op that takes no owner act. The verdict is decided inside the
@@ -562,12 +602,15 @@ refusal and a crashed session blocks a ref for no longer than the TTL. A refusal
 mutates nothing — no lease, attempt, lane, or queue record and no event —
 because the refusing claim appends nothing and starts no session.
 
-The refusal names the holder at the failure-envelope root: an additive optional,
+The single-flight refusal names the holder at the failure-envelope root: an additive optional,
 command-declared `detail` object whose only member is `holder` — the live lease's
 holder identity, single line, bounded to 128 characters, identifiers only. The
 error object keeps exactly its six delivered fields, and `error.detail` is not a
 placement (TDR-0027). The exit stays the row's projection class
-(`user-validation` → 1).
+(`user-validation` → 1). The capacity refusal keeps its delivered identity and
+rides the capacity facts in the same bounded detail; `queue.budget-unmet` names
+the floor, the required total, and the declared balance or its absence; and
+`queue.sync-budget-exhausted` names the live lane that consumed its iteration.
 
 ## Queue integrity proofs
 
@@ -701,7 +744,7 @@ caused by the serialized byte cap also sets `truncationReason:
   composition root for this engine: it claims leases, supervises lanes, and
   reconciles queue state from durable records. The typed dispatch engine
   ([Dispatch Engine](feature-dispatch-engine.md)) is the other consumer: it
-  claims and releases one repository lease per one-shot delivery and reads the
+  claims and releases one lane lease per one-shot delivery and reads the
   same state with no daemon. A standalone one-shot invocation is composed through
   the same injected scheduling seams, so the engine and its surfaces remain
   testable without an installed binary. The family is registered only when a
@@ -733,7 +776,7 @@ CI-slot key exists or is reserved.
 |---|---|---|---|---|
 | `queue.entry` | `delivery.queue.entry.v1` | `queue.entries:<REF>` | `queue add`, `queue prioritize`, a re-declaration after removal | Graph fold, presence rule, precedence, claim |
 | `queue.dependency` | `delivery.queue.dependency.v1` | `queue.deps:<REF>` | `queue add --dep`, `queue dep`, `queue dep remove` | Graph fold, readiness, deploy gating |
-| `queue.lease` | `delivery.queue.lease.v1` | `queue.leases:<repoKey>` | `queue claim`, `queue release`, stale takeover | Readiness `repo-free`, claim, lane fold |
+| `queue.lease` | `delivery.queue.lease.v1` | `queue.leases:<repoKey>` for the operator and daemon `repo-exclusive` lease; `queue.leases:<repoKey>#<ref>` for a dispatch lane's `worktree` lease | `queue claim`, `queue release`, `dispatch <ref>` (lane claim, renewal, release), stale takeover | Readiness `repo-free`, claim, lane fold |
 | `queue.park` | `delivery.queue.park.v1` | `queue.parks:<REF>` | `queue release --park` (including its compensating withdrawal), the resident daemon's peak-window watch and resume records, the dispatch-owned peak-window watch and `dispatch stop <ref>`, the `supervise` battery's supervised-stall park, park recovery, removal's park withdrawal | Park pass, precedence, lane fold, the peak-pause episode projection |
 | `queue.incident` | `delivery.queue.incident.v1` | `queue.incidents:<REF or repoKey>` | Stale takeover, park auto-recovery | Incidents are read as history evidence |
 | `queue.removal` | `delivery.queue.removal.v1` | `queue.removals:<REF>` | `queue remove`, closeout's `landed` removal, `queue reconcile` | Graph fold's append-position presence rule |
@@ -813,11 +856,18 @@ and `lanes`; `lanes` names the queue/lane read surface.
 | `queue.precondition.unmet` | user | false | `not_landed` | user-validation (1) |
 | `queue.reason-missing` | user | false | `not_landed` | user-validation (1) |
 | `queue.single-flight` | transient | true | `not_landed` | user-validation (1) |
+| `queue.budget-unmet` | user | false | `not_landed` | user-validation (1) |
+| `queue.sync-budget-exhausted` | user | false | `not_landed` | user-validation (1) |
 
-The seven rows are the declared `queue` kind, in that order. `queue.reason-missing`
+The nine rows are the declared `queue` kind, in that order. `queue.reason-missing`
 is raised by a removal declared without its reason; `queue.single-flight` is
 raised when the requested ref already has an active lane and names the live
-holder in the failure envelope's optional command-declared `detail.holder`.
+holder in the failure envelope's optional command-declared `detail.holder`;
+`queue.budget-unmet` is raised on `dispatch <ref>` when the declared budget cannot
+fund a further lane; and `queue.sync-budget-exhausted` is raised on `dispatch
+<ref>` when a live lane already consumed its one sync iteration. The capacity
+refusal above cap `1` reuses the delivered `queue.lease-conflict` row and carries
+`cap:<n>; live:<n>` only in its bounded detail.
 Retryability — a second dispatch succeeds once the holding lane ends — does not
 change the projection class: the row projects through `user-validation` to exit 1,
 never through a platform class to exit 2. Removal's `lease-held` blocking reason
@@ -849,7 +899,7 @@ or handover. The dispatch engine ([Dispatch Engine](feature-dispatch-engine.md))
 composes the claim/release capability and drives one-shot deliveries; the resident
 daemon composes it for supervised lanes. The engine performs no
 tracker, VCS, or CI write, no merge execution, no gate evaluation, no
-worktree-scoped lease, no capacity or bandwidth policy, and no fleet or
+`repo-exclusive` lease policy beyond the operator and daemon paths, and no fleet or
 multi-host coordination. Reconciliation reads tracker state and never writes it:
 it closes no work item, applies no label, and comments nowhere.
 
@@ -888,9 +938,9 @@ pointers remain a declared gap of the digest, not of this engine.
 - [Session Lifecycle Economics](feature-session-lifecycle-economics.md) — the
   lane view consumes restart counts and the amplification signal.
 - [Dispatch Engine](feature-dispatch-engine.md) — the one-shot consumer of the
-  repository lease, the per-ref admission refusal, and the factory-proven daemon
+  lane lease, the in-claim admission order, and the factory-proven daemon
   lane seam.
-- [Result Contract and Error Table](feature-result-contract.md) — the seven queue
+- [Result Contract and Error Table](feature-result-contract.md) — the nine queue
   rows, the envelope-root `detail` member, and the lanes collector row.
 - [Status Digest](feature-status-digest.md) — the `lanes-or-queue` section and
   why it remains a declared gap of the digest collector.

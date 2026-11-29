@@ -50,36 +50,37 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     expect(BASE_FAMILIES).toHaveLength(23);
     expect(STEER_MOUNTED_FAMILIES).toEqual([...BASE_FAMILIES.slice(0, 22), "steer"]);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(29);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(30);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "steer")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS[22]).toBe("steer");
     expect(PROMPT_REQUIRED_COMMANDS[23]).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("supervise");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("install");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
   });
 
   test("root --help lists steer at index 22, metrics at 23, install fourth-from-last, loop third-from-last, provider penultimate, and push last among 29 family lines", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
     const families = familyLines(help);
-    expect(families).toHaveLength(29);
+    expect(families).toHaveLength(30);
     expect(families[22]?.trimStart().startsWith("steer  ")).toBe(true);
     expect(families[23]?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-6)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-5)?.trimStart().startsWith("supervise  ")).toBe(true);
-    expect(families.at(-4)?.trimStart().startsWith("install  ")).toBe(true);
-    expect(families.at(-3)?.trimStart().startsWith("loop  ")).toBe(true);
-    expect(families.at(-2)?.trimStart().startsWith("provider  ")).toBe(true);
-    expect(families.at(-1)?.trimStart().startsWith("push  ")).toBe(true);
+    expect(families.at(-7)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-6)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-5)?.trimStart().startsWith("install  ")).toBe(true);
+    expect(families.at(-4)?.trimStart().startsWith("loop  ")).toBe(true);
+    expect(families.at(-3)?.trimStart().startsWith("provider  ")).toBe(true);
+    expect(families.at(-2)?.trimStart().startsWith("push  ")).toBe(true);
+    expect(families.at(-1)?.trimStart().startsWith("sync  ")).toBe(true);
     for (const family of BASE_FAMILIES) {
       expect(families.some((line) => line.trimStart().startsWith(`${family}  `))).toBe(true);
     }
   });
 
-  test("every family-count pin reads 29 and no stale 22..28 remains outside the declared residual", () => {
+  test("every family-count pin reads 30 and no stale 22..29 remains outside the declared residual", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -94,13 +95,13 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
             !line.includes("STEER_MOUNTED_FAMILIES"),
         )
         .join("\n");
-      for (const staleCount of [23, 24, 25, 26, 27, 28]) {
+      for (const staleCount of [23, 24, 25, 26, 27, 28, 29]) {
         if (pins.includes(`toHaveLength(${String(staleCount)})`)) {
           failures.push(`${file}: stale family-count pin ${String(staleCount)}`);
         }
       }
-      if (!/toHaveLength\(29\)|.toBe\(\s*29\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 29`);
+      if (!/toHaveLength\(30\)|.toBe\(\s*30\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 30`);
       }
     }
     expect(failures).toEqual([]);
@@ -147,8 +148,8 @@ describe("TC-STEER-063 the mount changes no other family", () => {
       .filter((entry) => entry.path.length === 1)
       .map((entry) => entry.path[0]);
     expect([...families].sort()).toEqual([...MOUNTED_FAMILIES].sort());
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
   });
 
   test("the delivered families' help text carries no steering line", () => {

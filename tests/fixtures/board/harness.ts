@@ -127,6 +127,8 @@ export type BoardHarnessOptions = {
   readonly scope?: BoardScope;
   readonly selection?: BoardSelection;
   readonly omittedRepositories?: number;
+  /** GH-412: the `repository|ref`-keyed behind join source. */
+  readonly behindByLane?: Readonly<Record<string, boolean>>;
   readonly ownerHold?: BoardOwnerHold;
   /** A repository whose read fails with the given classified identity. */
   readonly failingRepository?: {
@@ -304,6 +306,9 @@ export const createBoardHarness = (options: BoardHarnessOptions = {}): BoardHarn
         fenceToken: `board-fence-${fenceCounter}`,
       });
     },
+    ...(options.behindByLane === undefined
+      ? {}
+      : { behindByLane: async () => options.behindByLane ?? {} }),
     ownerHold: () => options.ownerHold ?? { active: false },
     policy,
     nowIso: () => options.nowIso ?? "2026-11-06T12:00:00Z",

@@ -1,3 +1,4 @@
+// TC-FETCH-002 (the merge seam stays network-free; its scan is unedited).
 /**
  * TC-MRG-037 (GH-366) — the merge resolution's ambient-read absence scan.
  *

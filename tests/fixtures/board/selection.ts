@@ -12,6 +12,7 @@ import { readHostIndexFile } from "../../../packages/adapters/src/file/host-inde
 import { nodeRepositoryIo } from "../../../packages/adapters/src/repo/index";
 import { createBoardCommandDefinition } from "../../../packages/cli/src/commands/board";
 import {
+  type BoardComposition,
   type BoardHostIndexDocument,
   createBoardCommandRuntime,
   type StatusTransport,
@@ -56,6 +57,8 @@ export type SelectionHarnessOptions = {
   /** Overrides the real index-file state; the default writes a present file. */
   readonly index?: "absent" | "unreadable" | "unparseable" | "present";
   readonly label?: string;
+  /** GH-412: the behind join source composed into the real board runtime. */
+  readonly behindByLane?: BoardComposition["behindByLane"];
 };
 
 export type SelectionRun = {
@@ -248,6 +251,7 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
         )
       );
     },
+    ...(options.behindByLane === undefined ? {} : { behindByLane: options.behindByLane }),
   };
   const definition = createBoardCommandDefinition(createBoardCommandRuntime(composition));
   let ordinal = 0;

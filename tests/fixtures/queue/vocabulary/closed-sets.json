@@ -1,6 +1,6 @@
 {
   "leaseScopes": ["repo-exclusive", "worktree"],
-  "implementedLeaseScopes": ["repo-exclusive"],
+  "implementedLeaseScopes": ["repo-exclusive", "worktree"],
   "leaseOperations": ["acquired", "renewed", "released", "taken-over"],
   "weightClasses": ["standard", "heavy"],
   "weightClassSources": ["declared", "absent", "plan-unreadable", "plan-absent"],

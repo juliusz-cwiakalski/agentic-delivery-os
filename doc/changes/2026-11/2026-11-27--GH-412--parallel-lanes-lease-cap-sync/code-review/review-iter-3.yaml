@@ -1,0 +1,383 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-412
+branch: feat/GH-412/parallel-lanes-lease-cap-sync
+head: 373a727b0696b01217cf431590606d18c8b89437
+status: FAIL
+summary: >-
+  Review iteration 3 on head 373a727b0. Iteration 1 blockers B1 to B6 and majors
+  M1 to M4, the iteration 2 majors (truncation wiring, the head report's bound and
+  remedy, M1's three arms) and the eight red suites are closed, verified by code
+  reading and by running every touched suite (1196 pass, 0 fail). B7 is closed in
+  code for `dispatch status` and `lanes`, but not for `board`: the board's behind
+  join source reads the lane-sync family from the invoking repository's store,
+  once per loaded repository, so a non-invoking project's lane is compared against
+  the wrong base and `board --all` takes one family read per project in one answer
+  (AC-F6-1, NFR-6, spec F-6, plan phase 6). A production-shaped probe reproduced
+  both effects. The counted-store arms that were to prove B7 still inject test-local
+  resolvers instead of running the production closures, which is why the board
+  defect was invisible to the suite. FAIL on that one blocker; everything else is
+  major or below.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 3
+  low: 5
+  info: 6
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:7285
+    message: >-
+      B7 is open on the third surface. The `board` behind join source is a closure
+      over the composer's `store` (the invoking repository), and
+      `createBoardCommandRuntime` calls it once per loaded repository from
+      `loadRepositoryFacts` (packages/cli/src/edge.ts:4104-4110) while the lane
+      records come from that repository's own store. On `board --project <other>`
+      the project's lanes never see their own newest sync record and fall back to
+      the stale local base ref; on `board --all` one answer takes one lane-sync
+      family read per project. Probe through the real `createBoardCommandRuntime`
+      over two checkouts and per-repository stores, with the production closure
+      copied verbatim: `--project beta` rendered `behind=true` for a lane whose own
+      store yields `false`, and `--all` made 2 calls and 2 family reads in one
+      answer, both on the invoking store. Breaks spec F-6 (the fetched base head is
+      the preferred comparison base), NFR-6 and AC-F6-1 (at most one family read per
+      answer), the plan's phase 6 declaration ("the `dispatch status` resolver and
+      the `lanes` and `board` join source reads the lane-sync family ONCE per
+      answer") and its escalation trigger "takes more than one lane-sync family read
+      per answer". No test composes the board's behind join: the only board behind
+      test injects a pre-computed map at the runtime level
+      (tests/behaviour/board-lanes.test.ts:191-216, tests/fixtures/board/harness.ts:306).
+      The default `board` form loads only the invoking checkout and is correct.
+    suggestion: >-
+      Pass the per-repository `store` into the behind join (for example
+      `behindByLane(records, store)`) and read the family from that store in the
+      production closure. Rule the multi-project budget into the spec (one family
+      read per project store per answer on `board`, zero when that project's lanes
+      carry no worktree path) as spec v1.8 for NFR-6, AC-F6-1 and DM-7. Add a
+      counted board arm through the production closure covering `--project <other>`
+      (its own store supplies the comparison base) and `--all` (the per-store
+      count), as TC-BEHIND-003 steps 5 and 7 already require for `board`.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts:149
+    message: >-
+      R54's clause "the counted arms run through the production closures, not an
+      injected fake resolver" is not delivered. Both arms (lines 149-207 and
+      209-251) call the production edge factories but inject test-local
+      `behindByLane` and `behind` resolvers. The `dispatch status` double
+      re-implements the `worktreePath === undefined` guard it is meant to prove
+      (lines 220-225), so removing the real guard at
+      packages/cli/src/production.ts:5418 leaves every test green. No test executes
+      the production closures at production.ts:3052, :5418 or :7285, and R54's
+      "three sync records for one lane cost two git invocations" (TC-BEHIND-003
+      step 7) has no test. The plan's phase 6 says "Every counted-store arm runs
+      through the PRODUCTION closures, never a test-local composition", and the
+      test plan's precondition says the same. By inspection the `dispatch status`
+      and `lanes` closures are correct; the gap is that nothing proves it.
+    suggestion: >-
+      Move the three closures behind one exported factory in a production module
+      (or export them from edge.ts), compose that factory in production.ts, and
+      point the counted arms at it so they execute the real closure body. Add the
+      three-record arm asserting two local reads for one lane.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/verify-gates.ts:636
+    message: >-
+      Three prior fixes are correct but unpinned at their wiring points, so the
+      iteration 2 defects could return with the suite still green. The truncation
+      wiring (lines 636-638) is tested only through the pure `evaluateHeadCi`
+      (verify-gates-head-mode.test.ts:344); the 10 s poll interval (line 668) has
+      no assertion; the R57 `up-to-date` append failure has no test. A handler
+      probe confirmed the behaviour: a full page (100 green runs) answers
+      `unknown/ci-truncated`, 99 answer `pass`, and a 25 s bound polls with sleeps
+      of 10000, 10000, 5000.
+    suggestion: >-
+      Add handler-level arms: a page with `pageItemCount` at
+      `VERIFY_GATES_CI_RUN_LIMIT` answers `ci-truncated`; a pending read over a
+      25 s bound records sleeps of 10000, 10000, 5000; an `up-to-date` answer whose
+      append fails returns `state.write.failed` (see F-5).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: test-quality
+    location: tests/behaviour/dispatch-multi-repository.test.ts:121
+    message: >-
+      The recorded deferral, assessed. The four "unchanged-path arms" (lines
+      121-145) run one identical scenario four times: no plan is planted for the
+      `unreadable`, `unparseable` or `member-less` state, so three arms prove
+      nothing beyond the first, and `multi-repository-baseline.json` describes four
+      states that are not set up. TC-MULTIREPO-001's refusal is a test stub (lines
+      79-82), so the production detection closure (packages/cli/src/production.ts:4986-5001
+      and `readPlanMembers` at 2993-3008) is never exercised. The closure is correct
+      by inspection and the engine's refusal-before-claim is tested, so the
+      deferral is non-blocking on its own and I concur with iteration 2. But R58's
+      binding clause ("genuinely distinct with one composed positive arm") is
+      unimplemented, and no PM ruling after round 3 ratifies the deferral.
+    suggestion: >-
+      Plant the three plan states behind their arms, add one production-composed
+      positive arm (a two-member plan refuses naming the keys) and a one-member
+      composed arm. If that is deferred again, relabel the test and the baseline's
+      `arms` text to state that one scenario stands for all four, and record a PM
+      ruling accepting it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-lane-sync.ts:426
+    message: >-
+      R57's `up-to-date` append-failure clause is half closed. The contained path
+      (lines 311-321) fails closed, but when the merge port answers `up-to-date`
+      (lines 413-445) a failed append still answers `ok: true` with
+      `recorded: false`. Probe confirmed both. Neither path has a test, and spec
+      section 8.1 (`sync` exits) still names the `synced` outcome only.
+    suggestion: >-
+      Fail closed on the second path with `state.write.failed`, add the two tests,
+      and state the `up-to-date` exit in the spec's `sync` exits bullet.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-plan.yaml
+    message: >-
+      Four changed test files are in no phase's declared scope, the same class
+      iteration 1 settled as R50: tests/behaviour/daemon-degradation-read-cost.test.ts
+      (an `await` for the now-async read), tests/checks/queue-reference-page.test.ts
+      (the pin move R56 accepted), tests/checks/merge-branch-read-scan.test.ts (a
+      comment-only TC-FETCH-002 tag on the file the plan says "is never edited")
+      and tests/structure/changeset-additivity.test.ts (a comment-only TC-RELGATE-001
+      tag). `plan validate GH-412` answers valid; `plan diff` returned
+      `input.value.rejected: repository diff for GH-412 could not be read` for
+      three base forms on this host, so the scope was audited mechanically (218
+      changed paths outside the change folder, 4 undeclared).
+    suggestion: >-
+      Declare the four files in plan v1.6, or move the two TC tags into files a
+      phase already declares.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: high
+    category: documentation
+    location: doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md:33
+    message: >-
+      R57's TDR-0080 citation clause is closed only in the References section
+      (lines 210-211: spec v1.7, plan v1.5, test plan v1.6). The governance block
+      still cites test plan v1.5 (line 33) and plan v1.4 (line 34), and the
+      Implementation Plan still cites specification v1.6 and plan v1.4 (line 185).
+    suggestion: >-
+      Align lines 33, 34 and 185 with the References section.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-lane-sync.ts:387
+    message: >-
+      Conflicted `paths` are sorted but not bounded anywhere: not in the seam
+      (packages/adapters/src/git/merge.ts, syncMerge), not in the record (line 387)
+      and not in the machine answer (line 405). Spec section 8.1 says "bounded and
+      sorted" and F-5 says "the conflicted paths named (bounded)". A conflict wider
+      than the 1024-byte payload bound can never record (`recorded: false`) and a
+      later `--check` then echoes a stale newest record. The test titled "sorted
+      bounded paths" uses two paths. The delivered merge transaction bounds its list
+      at `MERGE_MAX_CONFLICT_PATHS`.
+    suggestion: >-
+      Bound the list with a declared constant in the seam or the use case, for both
+      the record and the answer, and add a wide-conflict arm.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: low
+    confidence: medium
+    category: maintainability
+    location: packages/cli/src/commands/verify-gates.ts:615
+    message: >-
+      `lane.ci-wait` has one source in configuration (`LANE_DEFAULTS.ciWaitMs`,
+      derived by the defaults module and pinned), but the same default is
+      hard-coded as a fallback at verify-gates.ts:615 and production.ts:3141,
+      3143 and 3145. The R57 threading test (verify-gates-head-mode.test.ts:415-424)
+      is a source-text pin on production.ts, not a behavioural test.
+    suggestion: >-
+      Derive the four fallbacks from `LANE_DEFAULTS.ciWaitMs` and replace the text
+      pin with a composed-runtime arm over a non-default configuration value.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: info
+    confidence: high
+    category: documentation
+    location: tests/behaviour/dispatch-lane-sync-record.test.ts:61
+    message: >-
+      The 512 to 1024 drift is gone from code, JSDoc and pages; one test title
+      still reads "a payload over 512 bytes is refused" (the body is correct).
+    suggestion: >-
+      Rename the title to 1024 bytes.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/verify-gates.ts:621
+    message: >-
+      A failed check-run read ends the CI window at once with the delivered
+      `verify.gates.unavailable` identity: one read, no bound and no remedy. The
+      spec describes only "pending or unknown at the end" and does not name this
+      arm. It is fail-closed and safe; it is unspecified rather than wrong.
+    suggestion: >-
+      Decide whether a read failure is retried within the bound, and declare the
+      arm in the spec's head-mode contract.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-lane-sync.ts:206
+    message: >-
+      When `readHead()` returns undefined the record is built with `headBefore: ""`
+      (lines 206, 234, 266), which the validator always refuses; on the `failed`
+      arms production then answers `ok: true` with `recorded: false`. Probe
+      confirmed. A corner of a corner.
+    suggestion: >-
+      Answer `failed` without attempting a record when the head cannot be read.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: info
+    confidence: medium
+    category: correctness
+    location: packages/adapters/src/git/fetch.ts:239
+    message: >-
+      The fetch seam resolves the remote by reading `.git/config` directly, capped
+      at 64 KiB, and does not follow `include` or `includeIf`. A configuration that
+      declares its remote through an include, or a config over the cap, answers
+      `remote-unavailable` although `git fetch origin` would work. Bounded and
+      fail-closed by design.
+    suggestion: >-
+      None required; record it as a known limit or resolve the remote through one
+      bounded `git config --get` read.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-pm-notes.yaml:1403
+    message: >-
+      The brief said the tree was clean. `chg-GH-412-pm-notes.yaml` carries an
+      uncommitted 12-line resume note. It is a change artifact, not source, and
+      does not affect this review.
+    suggestion: >-
+      Land it through the commit primitive before pr_creation.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-15
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/chg-GH-412-pm-notes.yaml:1398
+    message: >-
+      Commits 72ccb075f and 373a727b0 are labelled `docs(GH-412): update doc/changes`
+      while carrying production code (the round 3 remediation, then the formatting
+      round). R50 records the commit-type mismatch as accepted under squash merge.
+      The last commit was verified formatting-only: 37 of 40 files identical modulo
+      whitespace and trailing commas, the other two differing only by a leading
+      union pipe and a stray semicolon, so the recorded battery evidence stands
+      for this head.
+    suggestion: >-
+      None required; recorded for audit.
+    suppressed: false
+    published_url: null
+    published_at: null
+prior_findings:
+  iteration_1:
+    B1: closed
+    B2: closed
+    B3: closed
+    B4: closed
+    B5: closed
+    B6: closed
+    B7: "open on board (F-1); closed in code for dispatch status and lanes; the proving arms are not through the production closures (F-2)"
+    M1: closed
+    M2: closed
+    M3: closed
+    M4: "composed admission arms closed; the multi-repository arms are the recorded deferral (F-4)"
+  iteration_2:
+    B7_persistent: "see F-1 and F-2"
+    truncation_guard: "wired and verified by probe; unpinned at the handler (F-3)"
+    head_report_bound: closed
+    M1_three_arms: closed
+    eight_red_suites: closed
+    minor_512_to_1024: "closed; one stale test title (F-10)"
+    minor_sync_reads_family_once: closed
+    minor_up_to_date_append_exit_2: "half closed (F-5)"
+    minor_10s_interval: "implemented and verified; unpinned (F-3)"
+    minor_b6_lane_scope: closed
+    minor_stale_comments: "TDR-0080 citations partial (F-7)"
+    minor_ci_wait_single_source: "configuration only (F-9)"
+    minor_every_tc_id_referenced: "closed (69 declared ids, 0 unreferenced)"
+    minor_base_ref_validation: closed
+    deferral_multi_repository_arms: "confirmed non-blocking on its own; R58's clause is unimplemented and unratified (F-4)"
+  regression_checks:
+    parser_untouched: "packages/cli/src/index.ts is not in the diff"
+    claim_at_cap_1: "TC-LANECAP-001 fixture and TC-LOCKSTEP-001 green"
+    record_validator: green
+    lanes_and_status_goldens: green
+    help_and_entrypoint_pins: green
+checks_run:
+  - command: pnpm typecheck
+    result: exit 0
+  - command: bun test over the 96 changed test files
+    result: 1196 pass, 0 fail, 13713 expects, 94.41 s, exit 0
+  - command: git diff --check origin/main-tools...HEAD
+    result: clean
+  - command: git diff --check (worktree)
+    result: clean
+  - command: bash scripts/lint-commit-range.sh --base origin/main-tools
+    result: PASS, 55 commits, 0 offending
+  - command: bash scripts/.tests/test-doc-distribution.sh
+    result: no drift, 96 in-scope docs
+  - command: jaiship plan validate GH-412
+    result: valid, readyForDevelopment true
+  - command: jaiship plan diff GH-412 --against <base>
+    result: input.value.rejected, repository diff could not be read (3 base forms); mechanical scope audit substituted
+  - command: scratch probes under tmp/ (removed after the run)
+    result: board behind posture; sync exits and R57; head-handler truncation and polling
+reviewed_at: 2026-11-29T05:36:49Z
+next_step: CALL_CODER

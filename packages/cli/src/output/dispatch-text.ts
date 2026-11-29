@@ -205,6 +205,7 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
     // when the record carries the context; a context-less lane renders
     // exactly as today (DEC-8, the byte-for-byte exception-mode basis).
     ...(data.worktreePath === undefined ? [] : [`worktreePath=${data.worktreePath}`]),
+    ...(data.behind === undefined ? [] : [`behind=${String(data.behind)}`]),
     ...(data.park === undefined
       ? []
       : [

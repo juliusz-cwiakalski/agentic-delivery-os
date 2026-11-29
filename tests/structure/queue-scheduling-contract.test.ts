@@ -192,7 +192,7 @@ describe("TC-VOCAB-005 / TC-HOLDQUEUE-011 / TC-HOLDNEG-002 closed sets are exact
     expect([...QUEUE_WEIGHT_CLASS_SOURCES]).toEqual(closedSets.weightClassSources);
     expect([...QUEUE_RANK_CLASSES]).toEqual(closedSets.rankClasses);
     expect(new Set(QUEUE_LEASE_SCOPES).size).toBe(2);
-    expect(QUEUE_IMPLEMENTED_LEASE_SCOPES).toEqual(["repo-exclusive"]);
+    expect(QUEUE_IMPLEMENTED_LEASE_SCOPES).toEqual(["repo-exclusive", "worktree"]);
   });
 
   test("park causes and condition types are distinct closed sets with a one-to-one pairing", () => {
@@ -374,7 +374,7 @@ describe("TC-VOCAB-001 record kinds and the derived document", () => {
 });
 
 describe("TC-VOCAB-002 / TC-VOCAB-003 error identities stay synchronized", () => {
-  test("the machine table carries the seven rows and fixtures reference them", () => {
+  test("the machine table carries the nine rows and fixtures reference them", () => {
     const queueRows = ERROR_TABLE.filter((entry) => entry.domainKind === "queue");
     expect(queueRows.map((entry) => entry.code)).toEqual(errorsFixture.queueRows);
     expect([...QUEUE_ERROR_CODES]).toEqual(errorsFixture.queueRows);

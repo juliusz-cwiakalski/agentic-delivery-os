@@ -201,6 +201,9 @@ export const MERGE_GIT_OPERATIONS = [
   "resolve-ref",
   "read-change-record",
   "rebase-refresh",
+  // GH-412 DM-5/R4: the append-only sync merge, a declared member so the
+  // seam's exported union stays the truth of everything the seam performs.
+  "append-only-merge",
   "squash-land",
   "delete-branch",
 ] as const;
@@ -528,3 +531,14 @@ export type MergeResolutionFacts = {
   readonly matchedIdentities?: readonly string[];
   readonly headSha: string;
 };
+
+/**
+ * The two merge-port tokens the GH-412 sync use case compares against. They
+ * are declared as scalars, not as a token list, so the single enum home
+ * (`delivery-result.ts`) stays the only module carrying a token array.
+ */
+export const DISPATCH_LANE_MERGE_MERGED = "merged" as const;
+export const DISPATCH_LANE_MERGE_FAILED = "failed" as const;
+export type DispatchLaneMergeOutcome =
+  | typeof DISPATCH_LANE_MERGE_MERGED
+  | typeof DISPATCH_LANE_MERGE_FAILED;

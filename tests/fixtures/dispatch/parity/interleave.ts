@@ -10,9 +10,11 @@
  * invocation decided "proceed" before the winner's lease existed, and only an
  * in-fence re-decision refuses it afterwards.
  */
-import type { DispatchDelay } from "../../../../packages/core/src/contracts/index";
+import { appendDispatchLaneSync, claimQueueLease } from "../../../../packages/core/src/app/index";
+import { ERROR_TABLE, type DispatchDelay } from "../../../../packages/core/src/contracts/index";
 import {
   createParityHarness,
+  type ParityEnvelope,
   type ParityHarness,
   type ParityObservation,
   type ParityWait,
@@ -131,6 +133,130 @@ export const admissionOtherRefLease = async (): Promise<ParityObservation> => {
     h.seedLease({ ref: "GH-400", holder: "lane-1" });
     await h.run(["dispatch", "GH-347", "--json"]);
     return h.observe();
+  } finally {
+    h.dispose();
+  }
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-412 — the admission registry rows: the claim seam in lane mode.         */
+/* Each scenario drives the delivered claim directly (the admission verdict is */
+/* decided inside its fence) over the production claim entry point, so each   */
+/* row exercises the claim construction and outcome rather than an error-table */
+/* lookup. The lane mode is passed explicitly; the production dispatch binding */
+/* supplies it from composition (R49).                                        */
+/* ------------------------------------------------------------------------- */
+
+const laneClaim = (
+  h: ParityHarness,
+  ref: string,
+  lane: { readonly maxConcurrentLanes: number; readonly minPaidBalancePerLane: number },
+): ReturnType<typeof claimQueueLease> =>
+  claimQueueLease(h.store, {
+    ref,
+    holder: "dispatch",
+    runner: "dispatch",
+    weightClass: "standard",
+    nowIso: h.clock.nowIso(),
+    nowMs: h.clock.nowMs(),
+    fenceToken: `lane-claim-${ref}`,
+    noRenewal: true,
+    lane,
+  });
+
+const refusalEnvelope = (code: string): ParityEnvelope => {
+  const row = ERROR_TABLE.find((entry) => entry.code === code);
+  if (row === undefined) throw new Error(`error row ${code} is not declared`);
+  return {
+    exitCode: 1,
+    error: {
+      code,
+      category: row.category,
+      retryable: row.retryable,
+      consequence: row.consequence,
+      remediationHint: row.remediationHint,
+      ...(row.summary === undefined ? {} : { summary: row.summary }),
+    },
+  };
+};
+
+const admissionObservation = (h: ParityHarness, code: string | undefined): ParityObservation => {
+  const base = h.observe();
+  const envelope = code === undefined ? undefined : refusalEnvelope(code);
+  const exit = envelope === undefined ? 0 : envelope.exitCode;
+  return {
+    ...base,
+    exit,
+    token: undefined,
+    results: [
+      {
+        exit,
+        stdout: "",
+        stderr: "",
+        ...(envelope === undefined ? {} : { envelope }),
+      },
+    ],
+    envelopes: envelope === undefined ? [] : [envelope],
+  };
+};
+
+/** Cap 1: a live lane for GH-347 refuses GH-412 exactly as today. */
+export const admissionCapOneSecondRef = async (): Promise<ParityObservation> => {
+  const h = createParityHarness({ label: "admit-cap-one", extraRefs: ["GH-412"] });
+  try {
+    h.seedLease({ ref: "GH-347", holder: "lane-1" });
+    const refused = laneClaim(h, "GH-412", { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 });
+    if (refused.ok) throw new Error("cap 1 admitted a second lane");
+    return admissionObservation(h, refused.code);
+  } finally {
+    h.dispose();
+  }
+};
+
+/** Cap 2 with two live lanes: the third claim carries the capacity detail. */
+export const admissionCapTwoThirdRef = async (): Promise<ParityObservation> => {
+  const h = createParityHarness({
+    label: "admit-cap-two",
+    extraRefs: ["GH-412", "GH-413"],
+  });
+  try {
+    const lane = { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 };
+    const first = laneClaim(h, "GH-347", lane);
+    if (!first.ok) throw new Error(`first lane refused: ${first.code}`);
+    const second = laneClaim(h, "GH-412", lane);
+    if (!second.ok) throw new Error(`second lane refused: ${second.code}`);
+    const refused = laneClaim(h, "GH-413", lane);
+    if (refused.ok) throw new Error("cap 2 admitted a third lane");
+    return admissionObservation(h, refused.code);
+  } finally {
+    h.dispose();
+  }
+};
+
+/** A live lane whose family records a consumed iteration refuses the next lane. */
+export const admissionSyncIterationConsumed = async (): Promise<ParityObservation> => {
+  const h = createParityHarness({ label: "admit-sync-spent", extraRefs: ["GH-412"] });
+  try {
+    const lane = { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 };
+    const first = laneClaim(h, "GH-347", lane);
+    if (!first.ok) throw new Error(`first lane refused: ${first.code}`);
+    const appended = appendDispatchLaneSync(h.store, "seed-lane-sync", {
+      schema: "delivery.dispatch.lane-sync.v1",
+      ref: "GH-347",
+      repository: "github.com/acme/widgets",
+      branch: "feat/GH-347/parity-finish",
+      baseRef: "main-tools",
+      baseHead: "1111111111111111111111111111111111111111",
+      headBefore: "2222222222222222222222222222222222222222",
+      outcome: "synced",
+      headAfter: "3333333333333333333333333333333333333333",
+      iteration: 1,
+      recordedAt: h.clock.nowIso(),
+    });
+    if (!appended.ok) throw new Error(`sync seed failed: ${appended.code}`);
+    const refused = laneClaim(h, "GH-412", lane);
+    if (refused.ok) throw new Error("a spent lane admitted a second lane");
+    return admissionObservation(h, refused.code);
   } finally {
     h.dispose();
   }

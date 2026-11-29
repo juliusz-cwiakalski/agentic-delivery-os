@@ -443,7 +443,7 @@ describe("TC-STATUS the per-ref status fold", () => {
         };
       },
     } as unknown as StateStorePort;
-    const result = readOperatorStatus({
+    const result = await readOperatorStatus({
       store: synthetic,
       repository: OPERATOR_REPOSITORY,
       ref: "GH-1500",

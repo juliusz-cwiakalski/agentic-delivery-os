@@ -1,3 +1,4 @@
+// TC-PROMPTSURF-001 / TC-PROMPTSURF-002 (the thirtieth command and the count movement).
 /**
  * TC-ENTRY-004 — every prompt-required command and subcommand has
  * man-page-grade help: usage, options, at least one example, exit codes, and a
@@ -178,6 +179,7 @@ describe("TC-ENTRY-004 help coverage", () => {
         "loop",
         "provider",
         "push",
+        "sync",
       ].sort(),
     );
   });

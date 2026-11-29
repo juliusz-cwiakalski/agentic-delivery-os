@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-QUEUE-READY
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim per-ref verdict beside the unchanged sibling `queue claim` renewal and repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
+summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-413"]
-  related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413"]
+  related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
 ---
@@ -398,12 +398,17 @@ The ready set answers whether a candidate can start; the dispatch family's
 admission answers who may start it. The two are different reads, and the ready
 set stays read-only.
 
-The dispatch claim decides the same-ref/other-ref verdict **inside** the claim,
-from the live lease it observes atomically with its append (TDR-0050): a live
-lease recording the requested ref refuses `queue.single-flight` with the holder at
-the failure-envelope root, a live lease on another ref refuses
-`queue.lease-conflict`, a stale lease is taken over with incident evidence, and no
-live lease claims. Store-fence contention (`state.lock.busy`) is transient: the
+The dispatch claim decides its admission verdicts **inside** the claim,
+from the live lease it observes atomically with its append (TDR-0050), in one
+fixed order: a live lease recording the requested ref refuses
+`queue.single-flight` with the holder at
+the failure-envelope root; a live lane count at or above
+`lane.max-concurrent-lanes` refuses `queue.lease-conflict` (above cap `1` the
+bounded detail appends `cap:<n>; live:<n>`); a declared budget that cannot fund
+the lane refuses `queue.budget-unmet`; a live lane that consumed its sync
+iteration refuses `queue.sync-budget-exhausted`; otherwise the claim acquires the
+`worktree`-scope lane lease under `queue.leases:<repository>#<ref>`, or takes over
+a stale one with incident evidence. Store-fence contention (`state.lock.busy`) is transient: the
 claim waits it out within the queue lease TTL and re-decides, and a fence that
 never frees returns its typed `state.*` row rather than a queue relabelling. No
 admission outcome is surfaced as `fallback.internal`, and a refusal appends no
@@ -414,7 +419,10 @@ this claim; `queue.single-flight` remains the refusal for a running lane without
 park.
 
 The sibling `queue claim` is unchanged: it is the only path where renewal
-exists, renewing the caller's own holder's same-ref lease, and it keeps
-repository exclusivity and its TTL. The scheduler's per-pass single-flight and
-the `repo-free` readiness condition above are unchanged controls, distinct from
-both.
+exists, renewing the caller's own holder's same-ref lease, and it keeps its
+`repo-exclusive` lease, repository exclusivity, and its TTL. The scheduler's
+per-pass capacity and the `repo-free` readiness condition above are different
+controls: in the scheduler's own readiness pass `repo-free` reports the
+repository's free lane slots — satisfied when the candidate holds one, or when the
+live lane count is below `lane.max-concurrent-lanes`; a live `repo-exclusive`
+lease fills every slot.

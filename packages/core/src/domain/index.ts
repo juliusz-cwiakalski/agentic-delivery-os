@@ -848,6 +848,7 @@ export {
 } from "./verify-deploy.js";
 export {
   evaluateDeclaredBattery,
+  evaluateHeadCi,
   evaluateVerifyGates,
   expectedSetValid,
   isFullHexSha,

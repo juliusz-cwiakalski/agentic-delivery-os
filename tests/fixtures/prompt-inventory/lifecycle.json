@@ -9,7 +9,8 @@
         "commit",
         "blockers publish",
         "phase list",
-        "push <workItemRef>"
+        "push <workItemRef>",
+        "sync <workItemRef>"
       ]
     },
     {

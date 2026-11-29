@@ -1,0 +1,17 @@
+{
+  "capturedFrom": "packages/core/src/app/queue.ts claimQueueLease at the GH-412 branch point (before any lease behaviour changed)",
+  "scenario": "a live `repo-exclusive` lane for GH-100 in the repository, then a second claim for GH-101 at the shipped default cap 1",
+  "repository": "github.com/acme/widgets",
+  "nowIso": "2026-11-28T10:00:00Z",
+  "detail": "holder:dispatch; lease:github.com/acme/widgets#dispatch@2026-11-28T10:00:00Z; heartbeatAgeMs:0; earliestTakeoverAt:2026-11-28T10:01:30.000Z",
+  "conflict": {
+    "holder": "dispatch",
+    "leaseId": "github.com/acme/widgets#dispatch@2026-11-28T10:00:00Z",
+    "acquiredAt": "2026-11-28T10:00:00Z",
+    "heartbeatAgeMs": 0,
+    "earliestTakeoverAt": "2026-11-28T10:01:30.000Z"
+  },
+  "exit": 1,
+  "category": "transient",
+  "forbiddenDetailSubstrings": ["cap:", "live:"]
+}

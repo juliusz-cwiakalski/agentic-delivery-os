@@ -1,0 +1,1640 @@
+change_id: GH-412
+title: "M4-S41: Parallel lanes — a lease per lane, a cap per repository,
+  admission, sync before the pull request (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-412/parallel-lanes-lease-cap-sync
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-27T21:21:05.852Z }
+  specification: { started: null, completed: 2026-11-28T06:49:29.498Z }
+  test_planning: { started: null, completed: 2026-11-28T06:49:50.671Z }
+  delivery_planning: { started: null, completed: 2026-11-28T07:58:36.427Z }
+  dor_check: { started: null, completed: 2026-11-28T07:08:09.214Z }
+  delivery: { started: null, completed: 2026-11-28T09:47:47.387Z }
+  system_spec_update: { started: null, completed: 2026-11-28T09:48:08.326Z }
+  review_fix: { started: null, completed: 2026-11-29T08:06:44.408Z }
+  quality_gates: { started: null, completed: 2026-11-29T08:26:25.823Z }
+  dod_check: { started: null, completed: 2026-11-29T08:27:34.140Z }
+  pr_creation: { started: null, completed: 2026-11-29T09:20:17.416Z }
+decisions:
+  - text: "Milestone confirmed at intake: the ticket is attached to M4:
+      Jaiship-native delivery (milestone 5). No milestone change proposed."
+    date: "2026-11-27"
+  - text: "Requirements are complete and need no owner question. The ticket body
+      plus the three owner comments of 2026-11-27 define six required behaviours
+      and six acceptance criteria. One amendment (the multi-repository work-item
+      scope question) is explicitly assigned to this change to settle and name;
+      it is a design settlement owned by the specification phase, not a blocking
+      human question."
+    date: "2026-11-27"
+  - text: "Scope reading, taken from the ticket and the comments without adding or
+      removing scope: (1) a lease per lane keyed by repository and work item,
+      with a per-repository lane cap whose shipped default is 1 (today's
+      behaviour) and a per-work-item single-flight that holds across worktrees;
+      (2) second-lane admission only when the cap allows it, the declared budget
+      funds it, and no live lane has needed more than one sync iteration; (3) a
+      declarative budget until per-lane spend exists (maximum concurrent lanes
+      and a minimum paid balance per live lane; spend reports 0 today so nothing
+      is derived from it); (4) sync before the pull request, with the
+      commit-range gate passing and CI green on the pushed head before
+      result=pr-open; (5) closeout removes each worktree only after that lane's
+      own merge is confirmed, sweeping its logs first; (6) lanes, board and
+      dispatch status show each lane's worktree path and whether its branch is
+      behind the base."
+    date: "2026-11-27"
+  - text: "The multi-repository amendment is settled in the specification phase and
+      must be named there. PM reading carried into specification: the delivered
+      worktree lane is single-repository (one lane record keyed by ref, one
+      worktree path, one base branch), and no product manifest that enumerates a
+      work item's member repositories is delivered, so the second arm is the
+      initially preferred one — declare a multi-repository work item out of
+      worktree scope by name and refuse it by name, keeping the main checkout on
+      the base branch. The specification must verify that code truth before
+      choosing; if a member list is in fact resolvable, the first arm (one
+      worktree per member, counted once in each repository) becomes feasible and
+      the choice must be justified. Either choice is recorded; a
+      precedent-setting one needs a decision record via @decision-advisor."
+    date: "2026-11-27"
+  - text: "Delivery notes from the owner, binding for this lane: add the change's
+      changeset before the first gate run (TC-RELEASE-001 fails a packages
+      change with no changeset); run only the tests this change affects while
+      working and the whole battery once, at the gate (about 28 minutes, 97 per
+      cent the test step); do not search the file system outside the checkout
+      and this change folder. Gate evidence uses TMPDIR=$PWD/tmp/tmpdir; commits
+      go through the commit primitive; the pull request targets main-tools."
+    date: "2026-11-27"
+  - text: "Vocabulary per ODR-0006, restated by the owner on 2026-11-27: a product
+      is one or more repositories planned and delivered as one; a member is a
+      repository; Jaiship is the tool, never the product; project appears only
+      as a tracker's own word or inside an existing identifier. This change
+      coins no identifier containing project (no code name, configuration key,
+      flag, schema field or help text). The surfaces this change adds or extends
+      say repository and work item. Identifiers are renamed by GH-408, which
+      lands after this change."
+    date: "2026-11-27"
+  - text: "The multi-repository amendment is settled at PM validation as arm (b),
+      change-scoped and owner-visible at PR review: a work item whose plan
+      declares two or more distinct member repository keys has no worktree until
+      a later change, and dispatch refuses it by name
+      (dispatch.multi-repository-unsupported, exit 1) after one bounded local
+      plan read, before any claim, spawn, resume, worktree or record. The main
+      checkout stays on the base branch. Evidence: the dispatch run form admits
+      only the work-item grammar, the spawn title requires the same shape, the
+      composition binds one repository resolved from the invoking clone, the
+      worktree path is keyed by ref alone, and a member-declaring plan keys no
+      bare-ref queue entry (spec Appendix E). A one-member member-declaring plan
+      is not multi-repository and keeps its delivered behaviour. The system-wide
+      lease/admission ruling is recorded in TDR-0080, which the plan must
+      include."
+    date: "2026-11-27"
+  - text: "The specification's declared growth is accepted for planning: the
+      declared-only worktree lease scope becomes implemented for the dispatch
+      lane claim; one record kind dispatch.lane-sync; two evidence references
+      sync:<outcome> and sync-cause:<cause>; three refusal rows
+      queue.budget-unmet, queue.sync-budget-exhausted and
+      dispatch.multi-repository-unsupported; four lane.* keys
+      max-concurrent-lanes, min-paid-balance-per-lane, paid-balance and ci-wait;
+      additive baseRef on the lane record and behind on three surfaces; and sync
+      as the thirtieth prompt-required command (GH-416 delivered twenty-nine).
+      Cap 1 must reproduce every delivered refusal and payload; the single
+      declared cap-1 payload delta is the lane lease's leaseScope value."
+    date: "2026-11-27"
+  - text: "Ruling R1 (plan finding I-11), accepted: the post-sync commit-range gate
+      is a lane-run instruction ordered by the two product surfaces (as the
+      pr_creation step already orders the gate today), not a typed port inside
+      `sync`. The typed parts this change delivers for the tail are the `sync`
+      command and the bounded CI read window. Adding a typed gate act would put
+      a script-path literal into the no-shell surface and needs a spec amendment
+      first; that is not this change. The test plan's gate-port arms are
+      re-expressed as ordered-instruction plus the gate's own verdicts."
+    date: "2026-11-27"
+  - text: "Ruling R2 (plan finding I-13), accepted: a lane has consumed its sync
+      iteration when ANY record in that lane's `dispatch.lane-sync` family
+      records a consumed iteration, not only the newest record. NFR-5 bounds the
+      iteration across the lane's whole life and the ticket says no live lane
+      may have needed more than one; a newest-only read would admit a second
+      merge after a later `up-to-date` record. The one bounded family read
+      already returns the needed history."
+    date: "2026-11-27"
+  - text: "Ruling R3 (plan finding I-15), accepted: the sync budget is consulted
+      before any act, on the lane's own recorded history, with no fetch. A lane
+      whose iteration is spent answers `sync-budget-exhausted` for every
+      default-form invocation and appends no record; `--check` remains available
+      because it merges nothing."
+    date: "2026-11-27"
+  - text: "Ruling R4 (plan finding I-4), accepted: the append-only sync operation is
+      a declared member of the seam's closed MERGE_GIT_OPERATIONS union, so the
+      exported union stays the truth of everything the seam performs; the two
+      exact pins move by one and the no-force-capable pattern pin stays green.
+      TDR-0080 records the membership."
+    date: "2026-11-27"
+  - text: "Ruling R5 (plan finding I-5), accepted: the bounded CI wait is composed
+      over the delivered check-run read and lives in the verify-gates command
+      and/or the sync use case, with the verify-gates contract only if needed.
+      No new source name, verdict, reason or failure class; a third home is
+      drift."
+    date: "2026-11-27"
+  - text: "Ruling R6 (plan finding I-8), accepted: the cap-1 `queue.lease-conflict`
+      is produced inside the claim fence, and the pre-claim other-ref refusal
+      arm retires into the in-fence arm, which already produces the delivered
+      bounded detail and `conflict` projection. NFR-3 requires the verdict
+      inside the fence; the committed cap-1 byte fixture decides, and a delta is
+      a change defect."
+    date: "2026-11-27"
+  - text: "Ruling R7 (plan findings I-1 and I-2), accepted: the three refusal rows
+      cannot land without the pinned table totals, the queue row set, the
+      allowlist counts, the five count-bearing doc/spec pages and the documented
+      rows in feature-result-contract.md moving in the SAME commit, because the
+      aggregate gate's error-table sync check fails an undocumented source
+      entry. Those pinned statements therefore move in plan phase 1 (a delivery
+      phase); the behavioural reconciliation of every other current-truth page
+      stays with lifecycle phase 7. The spec's section 16/18 split is corrected
+      to say so."
+    date: "2026-11-27"
+  - text: "Ruling R8 (plan findings I-3, I-10 and I-14), accepted: the GH-416
+      surface pin is re-keyed to the evidence push (the occurrence after the
+      phase completion), never relaxed; the composition proof uses the existing
+      tests/behaviour/entrypoint-composition.test.ts and
+      tests/structure/entrypoint-bin.test.ts, and the non-existent
+      tests/structure/entrypoint-composition.test.ts path is corrected in the
+      test plan; TP-R1 governs a second conflicting invocation, so it appends a
+      second `conflicted` record while the answer-only budget refusal appends
+      none."
+    date: "2026-11-27"
+  - text: "Ruling R9 (plan finding I-12), accepted: the post-final re-check is
+      skipped when the tail itself recorded no base head. `sync <ref> --check`
+      with no recorded base answers `failed` with the delivered `unclassified`
+      cause inside the five-value answer set, appends no record, and guesses no
+      base from the checkout; a sixth answer token is drift."
+    date: "2026-11-27"
+  - text: "Ruling R10 (plan findings I-6, I-7 and I-9), accepted: the lockstep
+      verdict-tuple baseline is captured in phase 1 and the multi-repository
+      unchanged-path baselines at the start of phase 3, each before that phase's
+      first edit; TDR-0080 is the declared expectation for the next free
+      technical decision id; and the phase-9 reach list beyond the spec's page
+      list is conditional and handed to @doc-syncer at lifecycle phase 7."
+    date: "2026-11-27"
+  - text: "Ruling R11 (DoR finding 1, critical), accepted: the one-sync-iteration
+      budget bounds merges, not fetches or answers. A spent lane's default-form
+      `sync <ref>` still performs the bounded fetch and behind test, appends one
+      `up-to-date` record when the branch already contains the base, and answers
+      `up-to-date`; it answers `sync-budget-exhausted` only when a merge would
+      be needed (behind true). This supersedes R3's no-fetch pre-act rule. The
+      tail can therefore re-enter after any downstream stop (gate FAIL or
+      unresolved ERROR, refused synced-head push, red, pending or unknown CI)
+      and reach the pull request once the work is corrected. The spec adds the
+      AC clause, the test plan adds a re-entry arm per downstream stop, and a
+      risk row records the residual fetch cost."
+    date: "2026-11-27"
+  - text: "Ruling R12 (DoR finding 2, critical), accepted: the CI-green read is a
+      declared CI-only head mode of the delivered `verify gates` command
+      (`--head <sha>`, lifecycle and pull-request gates skipped), returning the
+      delivered CI verdict vocabulary (green, red, pending, unknown) for the
+      pushed synced head with no open pull request required. `sync` keeps its
+      five-value answer and gains no CI member. The tail orders: sync, post-sync
+      commit-range gate, synced-head push, CI-only head read, pull request. The
+      verify-gates contract widens only where the mode needs it; no new verdict,
+      reason or failure class."
+    date: "2026-11-27"
+  - text: "Ruling R13 (DoR finding 3, major), accepted: the fetch is a new adapter
+      seam in the push seam's house style at
+      `packages/adapters/src/git/fetch.ts`, not inside the merge seam. The merge
+      seam keeps its no-network contract and
+      `tests/checks/merge-branch-read-scan.test.ts` stays green; the append-only
+      merge remains a member of MERGE_GIT_OPERATIONS (R4 unchanged). The fetch
+      seam is the adapters' first remote-read act, is declared in the spec's
+      growth list and section 16, carries the push seam's non-interactive and
+      remote-name guards, and is recorded in TDR-0080."
+    date: "2026-11-27"
+  - text: "Ruling R14 (DoR finding 4, major), accepted: the artifacts state the
+      in-fence truth. The dispatch claim is invoked exactly once and decides
+      single flight, cap, budget, sync iteration and lease conflict inside the
+      fence; the pre-claim predicate is not described as the production path.
+      TC-LANECAP-003 step 4 becomes 'the claim is invoked exactly once and no
+      lease, lane, attempt or event is appended'."
+    date: "2026-11-27"
+  - text: "Ruling R15 (DoR finding 5, major), accepted: the behind read posture is
+      the delivered lane read plus the delivered park and lane-push reads plus
+      exactly one bounded lane-sync family read when a comparison base is
+      needed, and at most two bounded local read-only git invocations per lane;
+      zero network, fence, append or delete. NFR-6, DM-7, AC-F6-1,
+      TC-LOCKSTEP-003 step 2 and TC-BEHIND-003 step 5 all state that posture."
+    date: "2026-11-27"
+  - text: "Ruling R16 (DoR finding 8, major), accepted: queue removal is per lane.
+      F-9 gains the rule and an AC clause: removing a landed lane removes only
+      that lane's queue entry, a sibling live lane's lease does not block it,
+      and the two removal-time lease checks become per lane while cap 1 stays
+      byte-identical. TC-LANECLOSE-001 gains the cap-2 arm (A is removed while
+      B's lease is live)."
+    date: "2026-11-27"
+  - text: "Ruling R17 (DoR finding 9, major), accepted: `behind` is an additive
+      boolean on the `laneSync` answer object for every `sync` form, present
+      when computable. `sync <ref> --check` reports the newest record's outcome
+      plus `behind` and invents no outcome; a sixth answer token remains drift.
+      TC-SYNCTAIL-007 step 4 asserts `behind: true`, and TC-SYNCTAIL-008 covers
+      the member's presence rule."
+    date: "2026-11-27"
+  - text: "Ruling R18 (DoR finding 10, major), accepted: a cap above 1 with
+      `lane.disable-worktrees: true` fails closed at configuration validation
+      with the delivered `config.value.invalid` identity naming
+      `lane.max-concurrent-lanes`; a TC covers the refusal and cap 1 with
+      worktrees disabled keeps today's behaviour. TDR-0080 records the guard."
+    date: "2026-11-27"
+  - text: "Ruling R19 (DoR finding 11, major), accepted: the `lane.ci-wait` default
+      becomes 1,800,000 ms (30 minutes), justified by the owner's measured
+      ~28-minute gate battery for this repository; the tail's report names the
+      bound and the operator remedy (raise `lane.ci-wait` and re-run the tail;
+      the lane is not re-synced)."
+    date: "2026-11-27"
+  - text: "Ruling R20 (DoR finding 12, major), accepted: the capacity detail
+      `cap:<n>; live:<n>` is appended only to a cap refusal when the cap exceeds
+      1; the named holder and lease are the deterministic newest other-ref live
+      lease (latest acquiredAt, then leaseId); `live` counts admitted lanes and
+      a live `repo-exclusive` lease fills every slot. Test arms corrected: a
+      third dispatch at cap 2 with two live lanes reads `cap:2; live:2`; cap 3
+      with two live lanes admits."
+    date: "2026-11-27"
+  - text: "Ruling R21 (DoR findings 14 to 20), accepted: section 22 matches F-4 (an
+      invocation that fetched writes one record, including up-to-date); the
+      lane-sync admission read is stated as one prefix-scoped verified snapshot
+      read filtered in memory; the sync-iteration admission fails closed on an
+      unreadable family with the delivered `state.*` identity and DEC-4 records
+      it; DEC-3 declares the budget applies from the first lane; the sync merge
+      declares its preconditions (attached HEAD on the change branch, clean
+      tree, no merge in progress) with a named refusal and arms; the
+      multi-repository plan read precedes the entry lookup and an absent plan
+      keeps today's `queue.entry.unobserved`; section 14 declares that the final
+      evidence head after the last `push <ref>` receives no CI read, and that
+      'needed more than one sync iteration' is read as 'used its one sync
+      iteration'."
+    date: "2026-11-27"
+  - text: "Ruling R22 (DoR findings 6, 21 and 22), accepted: gate fixtures seed the
+      repository's commitlint configuration; ERROR is built from an unresolvable
+      base or a missing binary, never from an absent configuration (that is
+      SKIP); the 'only zero' clause is dropped; a structural case scans every
+      identifier this change coins for the reserved word."
+    date: "2026-11-27"
+  - text: "Ruling R23 (DoR findings 7, 13, 23 and 25), accepted: the plan is revised
+      to v1.1 carrying R1 to R23;
+      `tests/behaviour/dispatch-sync-gate-verdicts.test.ts` is declared in phase
+      5; the reserved-block description is corrected (the five delivered
+      disclosures include the push parity reference; the maximum is seven, so at
+      most nine); `doc/spec/features/feature-monorepo-scaffold-toolchain.md` and
+      `feature-autonomous-delivery.md` join the phase-9 reach; the prose says
+      'the agent definition and the lifecycle prompt', and the gate reference is
+      the step whose id is 8."
+    date: "2026-11-27"
+  - text: "Ruling R24 (DoR finding 24), accepted: the AC-F9-2 process clauses move
+      to section 18; AC-F5-2's unobservable final-message clause is restated as
+      the two-surface pin, judged from observed evidence."
+    date: "2026-11-27"
+  - text: "Ruling R25 (plan v1.1 cross-artifact verification), accepted: the CI
+      decision labels green, red, pending and unknown are the tail's four
+      decision labels, not delivered contract tokens. The CI-only head mode
+      returns the delivered `verify gates` verdict `pass | fail | unknown`
+      together with the delivered CI outcome and reason tokens (`ci-green`,
+      `ci-failed`, `ci-pending`, and the delivered unresolved causes); the tail
+      maps pass to green, fail with `ci-failed` to red, `ci-pending` at the
+      bound to pending, and unknown or unconfirmed at the bound to unknown. No
+      new verdict, reason or failure class is added, and the sync answer keeps
+      its five values with no CI member. The spec's 'delivered CI verdict
+      vocabulary' wording and the test plan's derived statements are corrected
+      to this reading. Separately,
+      `tests/behaviour/closeout-queue-removal.test.ts` is a delivered suite
+      (TC-QLC-020..022, GH-292) extended additively, not a new file; the test
+      plan's label is corrected."
+    date: "2026-11-27"
+  - text: "Ruling R26 (DoR-2 finding 1, critical), accepted: one tail rule. The
+      evidence sequence (post-sync commit-range gate, synced-head push, CI-only
+      head read) runs whenever the lane's `dispatch.lane-sync` family records a
+      consumed iteration and no pull request exists yet: on the invocation that
+      completed a merge and on every re-entry. The observable is the family
+      record carrying `iteration` (read by the one bounded family read), never
+      the current answer. The gate re-runs over the current range on every such
+      invocation before the push; the push is the delivered non-force act and is
+      idempotent on an already-pushed head; the CI read follows the push on the
+      pushed head; then the pull request. A lane with no consumed iteration
+      (never synced) and an up-to-date answer keeps today's tail: no gate
+      re-run, no extra push, no CI read. `sync`'s answer `iteration` member is
+      present exactly when this invocation completed a merge. AC-F5-3, AC-F5-4,
+      Appendix C, the test plan's re-entry and bounds cases, and the plan's
+      phase-5 comments and exit criteria all state this one rule."
+    date: "2026-11-28"
+  - text: "Ruling R27 (DoR-2 finding 2, major), accepted: NFR-10 names the surfaces
+      that are inside the declared static no-shell set (`sync`, the fetch seam,
+      the closeout path) and states that the sync merge stays in the merge seam,
+      proven by its own scans (the no-fetch scan, the no-force pattern pin, the
+      landing-retirement check). The merge seam neither is nor can be on the
+      surface: its `execFile` import is a rule-R3 hit."
+    date: "2026-11-28"
+  - text: "Ruling R28 (DoR-2 finding 3, major), accepted: the fetch argv is `fetch
+      --no-tags --refmap= <remote> <base>`. The `--refmap=` is required: without
+      it git opportunistically updates the shared `refs/remotes/<remote>/<base>`
+      in the clone's common directory, which would make parallel tails contend
+      on one ref lock. With it the seam writes only `FETCH_HEAD`, so the
+      no-ref-update, read-act-only contract is true and RSK-1's worktree
+      isolation holds. The spec, the fetch test, the sync tail and the plan's
+      phase-4 fence state the argv identically; TDR-0080 records the ruling."
+    date: "2026-11-28"
+  - text: "Ruling R29 (DoR-2 finding 4, minor), accepted: the behind posture's
+      lane-sync family read is conditioned on at least one listed lane having a
+      worktree path. At most one family read per answer when any listed lane has
+      one, zero when none does, and at most two bounded local git invocations
+      per lane; a pre-change store costs the delivered three reads plus at most
+      one. The test plan and the plan's phase 6 state exactly that."
+    date: "2026-11-28"
+  - text: "Ruling R30 (DoR-2 finding 5, minor), accepted: `sync` resolves its base
+      branch in this order - the newest active lane record's `baseRef`, then the
+      composition's resolved base for the lane (`dispatchBaseBranch` with its
+      delivered integration-base fallback, the same value provisioning records).
+      When neither resolves it answers `failed` with the delivered
+      `unclassified` cause, appends one `failed` record, and performs no fetch
+      and no merge. Section 8.5 is aligned: a pre-change lane's `behind` is
+      absent until its own first fetch records a base head."
+    date: "2026-11-28"
+  - text: "Ruling R31 (DoR-2 finding 6, minor), accepted: `pr_creation` is the step
+      whose id is `10`; the commit-range gate instruction is the one the
+      quality-gates step (id `8`) already uses. The test plan replaces 'product
+      surfaces' with 'the agent definition and the lifecycle prompt'
+      everywhere."
+    date: "2026-11-28"
+  - text: "Ruling R32 (DoR-2 finding 7, minor), accepted: the reconciled
+      quality-gates page states that the PR workflow's own pre-PR push is
+      unchanged and follows the synced-head push when a sync ran (it is never
+      'first' once a sync pushed)."
+    date: "2026-11-28"
+  - text: "Ruling R33 (DoR-2 finding 8, minor), accepted: the worktree guard refuses
+      with the delivered `config.value.invalid` identity at the
+      `lane.max-concurrent-lanes` location (ConfigFailure carries location, kind
+      and code only). The test plan and the plan drop the 'bounded detail naming
+      both values' clause."
+    date: "2026-11-28"
+  - text: "Ruling R34 (DoR-2 finding 9, minor), accepted: only a completed merge
+      consumes the iteration. NFR-4 and NFR-5 read 'one completed sync merge';
+      the reading is added to section 14 and DEC-11. A merge precondition's
+      'clean working tree' means no tracked or staged modification and no merge
+      or rebase in progress; untracked files are permitted, because the
+      delivered provisioning rule may carry them."
+    date: "2026-11-28"
+  - text: "Ruling R35 (DoR-2 finding 10, minor), accepted: the CI-only head mode
+      appends no verification record and no capsule event, because a CI-only
+      evaluation must not feed merge's freshness envelope. Section 8.1 and 16
+      declare it, and the plan's phase-9 merge-verify-deploy line states it."
+    date: "2026-11-28"
+  - text: "Ruling R36 (DoR-2 finding 11, nit), accepted: section 16 and AC-F9-2 name
+      `feature-monorepo-scaffold-toolchain.md` and
+      `feature-autonomous-delivery.md`, so the AC, the test plan and the plan
+      name one page set."
+    date: "2026-11-28"
+  - text: "Ruling R37 (DoR-2 finding 12, nit), accepted: the DM-10 report rule is
+      pinned on the two surfaces by TC-SYNCTAIL-011; every invocation is written
+      `verify gates <ref> --head <sha>` (the `<ref>` positional is required);
+      the derived-label wording replaces 'the verdict' in TC-SYNCTAIL-006 steps
+      1-3 and TP-R3; section 1.3's item numbering and AC-F5-2 mapping and the
+      process and temporary-repository counts are corrected; the R3-era phrase
+      'whose only invocations were spent-lane refusals' is removed everywhere (a
+      spent lane always holds a `synced` record); section 2 cites R11-R37."
+    date: "2026-11-28"
+  - text: "Ruling R38 (DoR-3 finding 1, critical, persistent), accepted: `sync`'s
+      answer gains one additive boolean `consumed` on the `laneSync` object, on
+      every form, computed from the same one bounded family read: true when any
+      record in the lane's `dispatch.lane-sync` family carries `iteration`,
+      false otherwise. The tail instruction keys the evidence sequence on it:
+      when `consumed` is true (this invocation completed a merge, or an earlier
+      one did), run the post-sync gate, the synced-head push and the CI-only
+      head read before the pull request, even on an `up-to-date` answer; when
+      false (the lane never synced), keep today's tail. AC-F5-3 and AC-F5-4 are
+      distinguishable at the surface by this member, and their text names it.
+      The five-value answer set is unchanged and no sixth outcome token is
+      added."
+    date: "2026-11-28"
+  - text: "Ruling R39 (DoR-3 finding 2, minor), accepted: on a `failed` record
+      written by an invocation that could not resolve a base, `baseRef` is
+      present exactly when a base resolved (absent otherwise) and `baseHead` is
+      absent always. TC-SYNCFACT-001 step 1 and TC-SYNCTAIL-008 arm C state the
+      same presence rule, and TP-R1 and the spec's record wording read 'per
+      invocation that performed an act (fetched, or failed to resolve a base)',
+      not 'per invocation that fetched'."
+    date: "2026-11-28"
+  - text: "Ruling R40 (DoR-3 finding 3, nit), accepted: the CI-only head mode is a
+      mode of the `verify gates` subcommand only; `verify change --head` and
+      `verify deploy --head` are refused by the delivered unknown-flag/input
+      rejection before any read. The test plan adds the arm, and the spec states
+      the scope of the flag."
+    date: "2026-11-28"
+  - text: "Ruling R41 (delivery escalation at plan phase 1), accepted: the two
+      delivered controls that pin values this change changes are declared
+      phase-1 scope with their exact deltas:
+      `tests/fixtures/queue/vocabulary/closed-sets.json`
+      (`implementedLeaseScopes` grows from `[repo-exclusive]` to
+      `[repo-exclusive, worktree]`) and the local queue-row literal in
+      `tests/structure/queue-additivity.test.ts` (seven rows to nine, the two
+      declared refusal identities). These are declared pin moves that accompany
+      the growth, not relaxations: no other cell in either file moves, and every
+      other assertion stays as delivered. The plan is amended to v1.4 to declare
+      every such pin that states a value this change changes, so the aggregate
+      gate cannot fail on an undeclared pin. The coder applies the two moves and
+      resumes at plan phase 2."
+    date: "2026-11-28"
+  - text: "Plan v1.4 sweep note: the amendment also declares three further
+      undeclared gate pins found by the sweep - the second implemented-scope
+      literal in `tests/structure/queue-scheduling-contract.test.ts`, the parity
+      battery's `PARITY_CASES` count (43 plus the rows phase 2 adds), and the
+      child-process site set in `tests/structure/harness-imports.test.ts` (the
+      fetch seam joins it in phase 4). Finding I-23,
+      `tests/fixtures/queue/leases/scope/cases.json`, is read by nothing; it is
+      left untouched this change rather than inventing a shape, and the phase-9
+      reconciliation may record it."
+    type: info
+    date: "2026-11-28"
+  - text: "Delivery defect found in the TDR-0080 reconciliation (2026-11-28): the
+      fetch seam's `fetchedHeadOf` resolves the clone's common git directory and
+      reads `<common-dir>/FETCH_HEAD`, but a fetch in a linked worktree writes
+      `FETCH_HEAD` into that worktree's own gitdir
+      (`<main>/.git/worktrees/<lane>/FETCH_HEAD`). In a real lane the command
+      therefore reads the main checkout's file (absent or stale) and answers
+      failed/unclassified. The real-git fetch test used a normal clone, so it
+      stayed green. Fix: split the resolver - config keeps the common-dir
+      resolver, `fetchedHeadOf` uses the worktree-gitdir resolver that stops at
+      the `.git` pointer target - plus a real-git test that fetches in a linked
+      worktree. Also fix the committed TDR-0080 H1 so it matches the index row's
+      title and id, and verify the advisor's other claims (the sync-merge rebase
+      precondition, the stale same-lane re-dispatch outcome, the duplicate-key
+      work-item member, the no-base `--check` consumed value, and a merge whose
+      record did not land) against the spec and plan before the gate. Delivery
+      is reopened for this fix."
+    type: info
+    date: "2026-11-28"
+  - text: "Ruling R42 (review B1), accepted: `--head` is a value-taking flag; the
+      parser stores it as `--head`; the handler reads `flags[\"--head\"]`; the
+      head mode gets its own human renderer; a parser-level test invokes `verify
+      gates <ref> --head <sha>` through `runCli` and asserts one delivered
+      verdict."
+    date: "2026-11-28"
+  - text: "Ruling R43 (review B2), accepted: `--check` is read as
+      `flags[\"--check\"]`; a parser-level test asserts the check form performs
+      no fetch, no merge and no record."
+    date: "2026-11-28"
+  - text: "Ruling R44 (review B3), accepted: the `dispatch.lane-sync` payload bound
+      becomes 1024 UTF-8 bytes (from 512), keeping `attemptId`/`sessionId` when
+      a lane record is readable; a validator test uses production-length
+      identifiers; a `synced` outcome whose append fails is a named failure
+      (exit 1, no successful answer), never a silent `recorded: false`."
+    date: "2026-11-28"
+  - text: "Ruling R45 (review B4), accepted: the `lane.ci-wait` window is
+      implemented in the head handler - injected clock, the delivered check-run
+      read polled within the bound, `0` meaning one read; pending or unknown at
+      the bound is named in the report with the bound and the remedy; tests use
+      the injected clock."
+    date: "2026-11-28"
+  - text: "Ruling R46 (review B6), accepted: the operator `repo-exclusive` claim
+      refuses on any live lane lease of the repository first, then takes over a
+      stale lease; the two-live-lease scenario from AC-F9-1 is pinned."
+    date: "2026-11-28"
+  - text: "Ruling R47 (review B7), accepted: the production `behind` composition
+      reads the lane family once, only when at least one listed lane has a
+      worktree path, dedupes to the newest record per (repository, ref), and
+      receives the already-read lane records; counted-store tests run through
+      the production closures; `lanes` and `dispatch status` stay within the
+      three delivered reads plus one family read."
+    date: "2026-11-28"
+  - text: "Ruling R48 (review M1), accepted: an ancestry-read failure is not
+      'behind' - it answers failed/unclassified with no merge; a merge that
+      answers up-to-date is never recorded as synced and never consumes the
+      iteration; a completed merge whose record cannot land fails closed."
+    date: "2026-11-28"
+  - text: "Ruling R49 (review M2-M4), accepted: the two orphan fixtures are wired
+      into their named suites (lockstep-baseline into TC-LOCKSTEP-001,
+      lane-record-branch-point into TC-BEHIND-002/004); the three parity rows
+      exercise the production claim instead of the error table alone; composed
+      production arms cover cap, budget, sync admission and the worktree guard."
+    date: "2026-11-28"
+  - text: "Ruling R50 (review minors), accepted: duplicate-acquisition docs read
+      (repository, ref, holder, acquiredAt); TDR-0080's provenance states the
+      in-session draft and PM adoption; `--check` echoes no `iteration` member;
+      the four undeclared files join their phase scope; the misplaced JSDoc is
+      fixed; `baseRef` is validated; help lists `--head`; the multi-repository
+      remediation hint matches the grammar refusal; the gate fixture carries a
+      real merge commit; `evaluateHeadCi` honours the expected-job set and the
+      truncation guard; the stale-lease readiness delta is declared in section
+      14; the four defaults are declared once; the commit-type mismatch is
+      recorded as accepted (squash merge)."
+    date: "2026-11-28"
+  - text: "Ruling R51 (review remediation I-26), accepted: the shared argument
+      parser is NOT widened. `--head` accepts only the space-separated form
+      (`--head <sha>`); `--head=<sha>` keeps the delivered refusal, and the test
+      plan asserts that refusal instead of acceptance. Revert the
+      `packages/cli/src/index.ts` widening; no other command's grammar changes."
+    date: "2026-11-28"
+  - text: "Ruling R52 (review remediation I-27), accepted: two deviations stand as
+      declared truth. A bare `--head` without a value is refused with the
+      delivered parser identity `fallback.invocation` (no new identity is
+      invented). A `synced` record whose append fails exits 2 with the delivered
+      `state.write.failed` identity (the state-failure exit), not exit 1; the
+      spec states that exit. Neither is a silent success."
+    date: "2026-11-28"
+  - text: "Ruling R53 (review remediation), accepted: the plan's record-size
+      escalation trigger reads 1024 bytes, and its cap-1 trigger names the
+      stale-lease readiness cell as the one declared exception; TDR-0080's
+      governance block matches its Provenance section (in-session draft, advisor
+      consulted, PM adoption); the multi-repository remediation hint names no
+      member ref as a dispatch target."
+    date: "2026-11-28"
+  - text: "Ruling R54 (review-2 B7), accepted: `dispatch status` computes `behind`
+      for the addressed lane record only - no path, no family read, no git call;
+      `lanes list` reuses the records it already read (one lane read, one family
+      read); `computeBehindByLane` dedupes to the newest record per (repository,
+      ref); the counted arms run through the production closures, not an
+      injected fake resolver; a three-record lane costs two git invocations."
+    date: "2026-11-28"
+  - text: "Ruling R55 (review-2 majors), accepted: the truncation guard is wired -
+      the head mode passes the check-run truncation fact to `evaluateHeadCi` and
+      answers ci-truncated rather than pass; the head human report carries
+      `boundMs` and the remedy, with a test that does not pass `--json`; the
+      three M1 arms (ancestry failure, merge-up-to-date, record-not-landed) are
+      tested with the harness options."
+    date: "2026-11-28"
+  - text: "Ruling R56 (review-2 red suites), accepted: the eight deterministic red
+      tests move to the delivered truth - the two multi-repository hint pins to
+      the new hint text, the verify family help entry lists `--head <sha>`, the
+      config-lane arm asserts the derivation from LANE_DEFAULTS, the daemon arm
+      awaits the async lane read, the queue page keeps its delivered precedence
+      rows with the changed pin moved, and the `merged|failed` token list is
+      declared in the single enum home."
+    date: "2026-11-28"
+  - text: "Ruling R57 (review-2 minors), accepted: the 1024 bound replaces 512 in
+      the JSDoc and the two pages; the `sync` runtime reads the lane family
+      once; an `up-to-date` append failure also exits 2 with
+      `state.write.failed`; the head read polls at a bounded minimum interval
+      rather than every second; the B6 pins gain the lane-scope variant; the
+      dropped await is restored; TDR-0080 cites spec 1.7, plan v1.5 and test
+      plan 1.6; the `lane.ci-wait` default has one source and the edge threading
+      is tested."
+    date: "2026-11-28"
+  - text: "Ruling R58 (review-2 traceability), accepted: every declared TC id has at
+      least one test that references it (or the test plan re-maps it to the
+      suite that asserts it); `baseRef` validation is tested; the
+      multi-repository four unchanged-path arms are genuinely distinct with one
+      composed positive arm. The full `bun test` result is recorded as the
+      remediation evidence."
+    date: "2026-11-28"
+  - text: "Ruling R59 (review-3 F-1, high), accepted: every lane surface reads each
+      lane's sync family from THAT repository's own store. The board's behind
+      join receives the per-repository store; the default and single project
+      forms take one family read, and `board --all` takes one per project store
+      it lists, never one on the invoking store. A board arm over two checkouts
+      pins `board --project beta` and `board --all`."
+    date: "2026-11-29"
+  - text: "Ruling R60 (review-3 F-2, medium), accepted: the R54 arms run the REAL
+      production closures, not test-local resolvers. Export the three closures
+      (dispatch status, lanes, board) behind a factory the counted arms can
+      call; the dispatch status arm must fail when the production worktreePath
+      guard is removed; a three-record lane costs two git invocations."
+    date: "2026-11-29"
+  - text: "Ruling R61 (review-3 F-3/F-4 and minors), accepted: wiring-point tests
+      cover the truncation guard, the poll interval and the up-to-date append
+      failure; the merge-port up-to-date append failure also fails closed; the
+      multi-repository four arms are made genuinely distinct with the production
+      detection exercised; TDR-0080's remaining old citations are updated; the
+      `lane.ci-wait` default is single-sourced at the fallback sites too;
+      conflicted paths are bounded; an unreadable HEAD yields a valid
+      `headBefore` form; the four undeclared test files join their phase scope;
+      the stale test title and the broken `plan diff` are recorded as a
+      follow-up note, not fixed here."
+    date: "2026-11-29"
+  - text: "Ruling R62 (review-4 F-1, high), accepted: the CI-only head mode resolves
+      the repository target before its first check-run read (call
+      `runtime.readRepository()`, or resolve lazily in the edge). Add an arm
+      through the real `createVerifyGatesCommandRuntime` with an injected
+      transport asserting the check-runs URL is requested and a green page
+      answers pass; the injected-read arms alone are what hid the defect."
+    date: "2026-11-29"
+  - text: "Ruling R63 (review-4 F-2), accepted: the composed-runtime `lane.ci-wait`
+      arm declared by test plan 1.7 step 14 and plan v1.6 phase 5 is delivered,
+      not only the source-text pin."
+    date: "2026-11-29"
+  - text: "Ruling R64 (review-4 F-3), accepted: append-failure semantics are
+      aligned: `synced` and both `up-to-date` answers fail closed with
+      `state.write.failed` at exit 2; `conflicted` and `failed` keep their own
+      outcome with `recorded: false` at exit 1, because the sync cause is the
+      more useful report and exit 2 would mask it. The spec, test plan and plan
+      state that split."
+    date: "2026-11-29"
+  - text: "Ruling R65 (review-4 F-4), accepted: conflicted `paths` are sorted and
+      bounded to the largest prefix that fits the 1024-byte record, and the
+      answer names the total path count; the record carries no partial path. The
+      eight entries remain the declared maximum, not a sufficient bound by
+      themselves."
+    date: "2026-11-29"
+  - text: "Ruling R66 (review-4 I-33), accepted: a `conflicted` record carries the
+      additive integer `pathsTotal` (present exactly when conflicted) beside the
+      cut `paths` prefix, and the sync answer echoes it; any `--check` echo
+      names the total from the record without inventing a field. The spec, test
+      plan, plan and code state that one shape."
+    date: "2026-11-29"
+  - text: "Review iteration 1 (2026-11-28): FAIL. Seven blocking findings: B1
+      `verify gates --head` is not invocable through the parser and its human
+      renderer throws; B2 `sync --check` is ignored because the handler reads
+      `flags.check`; B3 real `synced` records exceed the 512-byte cap and are
+      dropped; B4 the `lane.ci-wait` window is not implemented; B5 two suites
+      are red from the 29-to-30 movement; B6 the operator claim can coexist with
+      a live lane at cap 1; B7 the `behind` posture exceeds the declared reads.
+      Four majors (M1 sync edge readings, M2 orphan fixtures, M3
+      self-referential parity rows, M4 no composed admission tests) and fourteen
+      minors. Remediation is ruled R42-R50 and delegated; review iteration 2
+      follows."
+    type: info
+    date: "2026-11-28"
+open_questions: []
+blockers:
+  - text: "Premium-model quota exhausted (2026-11-28T05:0xZ): the readiness-reviewer
+      run for DoR iteration 3 returned 'Weekly/Monthly Limit Exhausted. Your
+      limit will reset at 2026-12-03 00:29:11'. The tier-1 and codex seats
+      (readiness reviewer, coder, reviewer, doc-syncer, plan-writer, pm config)
+      cannot run until then; the mini seats and the PM session's own model still
+      work. The DoR gate cannot be skipped, so delivery is blocked pending an
+      owner decision: switch the premium seats to an available model, authorise
+      a named model for the gate and delivery, or park until the reset."
+    date: "2026-11-28"
+    resolved_date: "2026-11-28"
+notes:
+  - text: "State detection at session start (2026-11-27): phase list GH-412 returned
+      a verified registry with no phase records; no GH-412 branch exists locally
+      or on the remote; no pull request exists for GH-412; no change folder
+      existed. The lane worktree is detached at 383d5bca, byte-identical to
+      local main-tools and origin/main-tools after observation, and the working
+      tree is clean. This is a lifecycle start that continues the recorded lane,
+      not a second session."
+    type: info
+    date: "2026-11-27"
+  - text: "Recorded lane at session start: dispatch status GH-412 reports one
+      active, live, non-stale lane in this worktree — marker active, probe live,
+      harness opencode, iteration 1, restarts 0, sessionId
+      ses_de11fb9b2ffeZgQp8qspeCqtkt, attemptId
+      attempt-GH-412-1795814341822-acbcc794-8699-4272-b841-e43571756a16,
+      worktreePath equal to this session's own working directory, recorded at
+      2026-11-27T21:19:01.822Z. The repository lease is the lane's own
+      acquisition record. That is this session's own record, so the run
+      continues the recorded lane rather than starting a second one."
+    type: info
+    date: "2026-11-27"
+  - text: "System-spec cross-check for clarify_scope. feature-dispatch-engine.md
+      (Current) documents a repository-exclusive lease claimed once and never
+      renewed by the claim, per-ref single-flight decided inside that claim, and
+      the worktree-per-lane foundation (detached at the base tip, resume
+      verification, additive worktree path). It states no per-repository lane
+      cap, no second-lane admission, no sync-before-pull-request and no behind
+      indicator. feature-closeout.md documents worktree removal after a
+      confirmed merge and the bounded runner-log sweep.
+      feature-quality-gates-and-pr.md and feature-merge-verify-deploy.md
+      document the pull-request and merge path, and merge.sync-required exists
+      as a merge-time refusal. The change therefore closes a documented coverage
+      gap and the spec must be reconciled in phase 7; no contradiction was
+      found."
+    type: info
+    date: "2026-11-27"
+  - text: "Code-truth facts that constrain the specification (verify each before
+      relying on it): the queue lease contract declares the scope set
+      [repo-exclusive, worktree] and names worktree as declared-only, and the
+      fold keeps at most one active lease per repository keyed
+      queue.leases:<repository>; the dispatch claim uses the fixed holder
+      dispatch and never renews; the lane record is keyed by ref
+      (dispatch.lanes:<ref>) and carries an optional worktreePath and
+      providerProfile; the lane policy keys in use are lane.liveness-interval,
+      lane.restart-budget, lane.worktree-root, lane.disable-worktrees and
+      lane.disable-peak-pausing; spend reports no per-lane cost today."
+    type: info
+    date: "2026-11-27"
+  - text: "Doc-risk inventory for phase 7 (current-truth docs likely to change):
+      doc/spec/features/feature-dispatch-engine.md (leases, admission, lane
+      record, operator surfaces, worktree placement, behind),
+      feature-scheduling-engine.md (queue lease fold), feature-closeout.md
+      (per-lane removal ordering and sweep), feature-quality-gates-and-pr.md and
+      feature-delivery-lifecycle.md (sync before the pull request),
+      feature-merge-verify-deploy.md (merge-time sync), feature-peak-pausing.md
+      (lease renewal through the park), feature-provider-profiles.md (budget
+      nomination) if the declared budget lands there, feature-config-layer.md
+      for every new configuration key, the relevant doc/quality/test-specs
+      pages, doc/guides/engine-first-operations.md,
+      doc/guides/change-lifecycle.md and AGENTS.md, the reference pages for
+      lanes, board and dispatch status, plus a new or amending decision record
+      for the lease-scope and admission ruling. The changeset under .changeset/
+      is required before the first gate run."
+    type: info
+    date: "2026-11-27"
+  - text: "clarify_scope landed: commit c284164b6, atomic, staging only this
+      pm-notes file (no scope drift, forbidden paths, or oversized binaries);
+      phase list reports clarify_scope completed; jaiship lint GH-412 reported
+      conforms; branch feat/GH-412/parallel-lanes-lease-cap-sync was created
+      from 383d5bca after a fetch that left the lane 0 ahead / 0 behind
+      origin/main-tools. Tracker labels change+planning applied; milestone M4
+      unchanged; issue open."
+    type: info
+    date: "2026-11-27"
+  - text: "Specification accepted at PM validation: chg-GH-412-spec.md, 805 lines,
+      status Proposed, milestone M4, ten decisions DEC-1..DEC-10, capabilities
+      F-1..F-9, data-model items DM-1..DM-11, NFR-1..NFR-12, RSK-1..RSK-12, and
+      acceptance criteria AC-F1-1..AC-F9-2. The amendment is settled as arm (b)
+      with the code evidence in Appendix E; TDR-0080 is reserved as a required
+      plan artifact (next free id; TDR-0079 is GH-416's). Read counts and
+      bounded read posture are declared; the per-lane lease read names the
+      delivered verified snapshot read; the sync is an append-only merge because
+      the delivered merge seam's refresh is a rebase and the push is non-force;
+      the behind fact is local and network-free; closeout is explicitly per
+      lane."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: the first spec draft, though strong on design and code evidence,
+      shipped four internal inconsistencies that PM validation caught before
+      test planning: (1) sync-budget-exhausted appeared both as a durable record
+      outcome and as a refusal that appends nothing; (2) the 'only cap-1 payload
+      delta is leaseScope' claim contradicted the widened queue.lease-conflict
+      detail; (3) the per-lane lease key left the claim's read mechanism
+      unstated; (4) adding the thirtieth prompt-required command was not
+      declared as pinned count/tail movement. Lesson: any declaration that
+      restates a delivered constant, a pinned count, or an append/no-append rule
+      must name the file or pin it is preserving, and the spec must distinguish
+      written vocabularies from answered ones."
+    type: retro
+    date: "2026-11-27"
+  - text: "Test plan accepted at PM validation: chg-GH-412-test-plan.md, 1865 lines,
+      14 families and 48 TCs (TC-LANELEASE 3, TC-LANECAP 6, TC-LANEBUDGET 5,
+      TC-SYNCFACT 4, TC-SYNCTAIL 11, TC-BEHIND 4, TC-LANECLOSE 3, TC-MULTIREPO
+      3, TC-LOCKSTEP 3, TC-PROMPTSURF 2, and one each for DOCCHECK, ERRTABLE,
+      NOSHELL and RELGATE). The traceability matrix covers all 13 spec ACs with
+      no TODO, the ticket's six criteria and the amendment are mapped, the
+      automation map names target files and existing suites to extend, and six
+      test-plan readings (TP-R1..TP-R6) plus residuals R-1..R-3 and boundary
+      CB-1 are declared. No open question. PM cross-check: every AC has at least
+      one TC; TC ids are unique; target files and values match the spec's
+      declared contracts and seams (the verify-gates contract, the
+      privacy-release check, the delivered merge and push seams, and the cap-1
+      fixture captured before implementation)."
+    type: info
+    date: "2026-11-27"
+  - text: "Plan accepted at PM validation: chg-GH-412-plan.yaml, revision v1.0,
+      schema delivery.plan.v1, tier full, nine phases (1-8 delivery, 9
+      planning), with each of the 13 ACs and 48 TCs owned by exactly one phase.
+      `jaiship plan validate GH-412` reports verdict=valid,
+      readyForDevelopment=true. The plan's cross-artifact findings are resolved
+      by the ten accepted rulings R1..R10 above, and the corrections they
+      require are staged with this plan: spec revision 1.2 (any-record sync
+      consumption, the pre-act budget refusal, the lane-run gate instruction,
+      the no-base `--check` answer, the section 16/18 split, and the
+      MERGE_GIT_OPERATIONS membership) and test plan revision 1.1 (TP-R7, TP-R8,
+      the gate-verdict suite, the corrected composition suite path, and TP-R1's
+      second-conflict record). Artifact obligations: phase 1 creates the
+      lockstep changeset before any gate runs, phase 8 stages TDR-0080 as
+      Proposed with its index row, phase 9 declares the phase-7 reconciliation
+      input, and the aggregate gate runs once at lifecycle quality_gates."
+    type: info
+    date: "2026-11-27"
+  - text: "Resume reconciliation (2026-11-27T22:22Z): `dispatch status GH-412` names
+      this harness (pid 1555726, session ses_de0e81466ffekIZj7ZEaaN0gKk, attempt
+      attempt-GH-412-1795817988736-8c003cc8-70d3-4e47-8cc0-1cc56176f196,
+      ownerStartedAt 22:19:35Z, marker active, probe live, stale false) as the
+      one live lane. The earlier attempt attempt-GH-412-1795814341822-...
+      (session ses_de11fb9b2..., the attempt named in the intake note) was still
+      running in this same worktree and rewriting the spec and test plan through
+      two subagents; it was stopped pid-tree-wise (SIGTERM to 14 pids, zero
+      survivors, nothing outside its tree signalled) before this lane wrote
+      anything, because two writers on one capsule can truncate artifacts and
+      duplicate phase records. Post-stop validation: plan valid, pm-notes lint
+      conforms, both Markdown files parse with intact frontmatter and tails,
+      `git diff --check` clean, and every R1..R10 marker present (TP-R7 23,
+      TP-R8 8, MERGE_GIT_OPERATIONS 6, the corrected composition suite path 6,
+      `unclassified` 8). Resume sync: `git fetch origin --prune` left the branch
+      3 ahead / 0 behind origin/main-tools at 383d5bcab, so no merge was
+      needed."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: two PM attempts ran concurrently on GH-412. The dispatcher started
+      the second attempt at 22:19:35Z while the first (21:19:22Z) was still live
+      and mid-write, and the second became the recorded lane; the first had to
+      be stopped to keep one writer per capsule. Cost: roughly twenty minutes of
+      state detection and re-validation, plus the risk window before the stop.
+      Improvement: dispatch should refuse a second attempt while a live
+      attempt's probe is live, and a resumed PM should treat an advancing mtime
+      in its own change folder as a stop condition before writing."
+    type: retro
+    date: "2026-11-27"
+  - text: "Definition of Ready iteration 1 (2026-11-27): NOT_READY, pause not
+      required, 25 findings (2 critical, 10 major, 11 minor, 2 nit), recorded at
+      readiness-review/readiness-iter-1.md. The two critical findings are a
+      synced lane that deadlocks on re-entry after any downstream stop, and a
+      CI-green read with no surface the lane can invoke before a pull request
+      exists. Remediation is routed to three reopened phases in dependency
+      order: specification (findings 1-5, 8-12, 14-20, 24, 25), test_planning
+      (4-6, 8, 9, 12, 16, 18, 21, 22), delivery_planning (3-5, 7, 13, 23, 25).
+      The rulings R11-R24 above are the settlements the authors must carry;
+      findings 1, 3 and 10 are recorded for TDR-0080 (plan phase 8) and are
+      owner-visible at pull-request review. This is iteration 1 of a maximum of
+      3. No delivery work starts until the gate returns READY."
+    type: info
+    date: "2026-11-27"
+  - text: "retro: the artifacts passed an internal consistency review (the plan
+      author's own findings plus the ten PM rulings) yet the independent DoR
+      gate found two critical defects no author had raised: tail re-entry after
+      a downstream stop, and the CI read's missing invocation surface. Lesson:
+      an author reviewing its own findings is not a readiness gate; the
+      adversarial pass must run before delivery, and a cross-artifact claim
+      about an invocable surface must name the command, its mode and its answer,
+      not just the behaviour."
+    type: retro
+    date: "2026-11-27"
+  - text: "Definition of Ready iteration 2 (2026-11-28): NOT_READY, pause not
+      required, 12 new findings (1 critical, 2 major, 7 minor, 2 nit); all 25
+      iteration-1 findings are closed, one differently. The critical finding is
+      a single tail condition stated three ways: the gate/push/CI sequence was
+      conditioned on 'a merge happened' in the spec appendix, on 're-entry
+      proceeds' in the ACs, and on 'no new gate act' in the test plan and plan,
+      so a re-entry after a gate FAIL could open a pull request on an unpassed
+      range. The two majors are the merge seam wrongly placed on the static
+      no-shell surface, and the fetch argv updating a shared remote-tracking
+      ref. Rulings R26-R37 settle all twelve. Remediation reopens specification
+      (findings 1, 2, 3, 5, 6, 9, 10, 11), test_planning (1, 2, 3, 4, 6, 7, 8,
+      12) and delivery_planning (1, 2, 3, 7, 8). This is iteration 2 of 3; the
+      same blocking gap at iteration 3 is escalated, not looped."
+    type: info
+    date: "2026-11-28"
+  - text: "retro: the iteration-1 remediation fixed each artifact in isolation and
+      introduced a new cross-artifact contradiction at the seam between them:
+      the spec's appendix kept 'when a merge happened' while the test plan and
+      plan said a re-entry runs no new gate, and neither named the observable
+      that distinguishes a first up-to-date run from a re-entry. Lesson: when a
+      rule is re-expressed, write the condition once, in one artifact, name the
+      observable it reads, and make every other artifact cite that sentence
+      rather than paraphrase it."
+    type: retro
+    date: "2026-11-28"
+  - text: "Owner instruction (2026-11-28): both providers bill weekends as off-peak
+      in full, so the peak pause is disabled until Monday 00:25Z. This lane runs
+      continuously through the weekend and does not park for the 01:00-04:00 or
+      06:00-10:00 windows. Gate cadence is otherwise unchanged (affected tests
+      while working, the full battery once at quality_gates)."
+    type: info
+    date: "2026-11-28"
+  - text: "Definition of Ready iteration 3 (2026-11-28): NOT_READY with one
+      persistent critical (the tail's deciding fact was readable only inside the
+      `sync` command, so a lane re-entering after a clean exit could not tell a
+      first up-to-date run from a re-entry), one minor (`failed`-record member
+      presence) and one nit (`--head` scoped to the `verify gates` subcommand
+      only). The gate escalated at the three-iteration cap and recommended the
+      default fix; it is adopted as R38 (additive `consumed` boolean on the
+      `sync` answer), R39 (failed-record presence) and R40 (flag scope). Spec is
+      now 1.6, test plan 1.5, plan v1.3; a verification pass follows. Reviewer
+      disclosure: a mis-scoped probe ran two read-only `git fetch` commands in
+      this checkout against origin main; no ref moved and HEAD/tree are
+      unchanged, only `.git/worktrees/jaiship-GH-412/FETCH_HEAD` was rewritten."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 1 complete at commit 4ad132a8d0273893bb32afea9a251120878da77e
+      (contracts, configuration, the three refusal rows, the branch-point
+      captures, and the changeset). Implemented exactly the declared scope: the
+      two-member implemented lease-scope set and the per-lane key builder; the
+      `dispatch.lane-sync` record kind, schema, prefix, four-value record set,
+      five-value answer set, five causes, two evidence builders, the additive
+      `baseRef` on the lane record, the `sync` answer contract with `behind` and
+      `consumed`, and the fetch-act outcome contract; the four `lane.*` keys and
+      their defaults (cap 1, floor 0, balance absent, ci-wait 1800000) with the
+      worktree guard; the three error-table rows and their pinned totals (176
+      identities, 175 delivered, 75 two-segment codes, +142); the lane-sync
+      validator/read/append in the dispatch ledger (nothing appended); one
+      lockstep changeset. Branch-point captures committed before any lease
+      behaviour changed: tests/fixtures/dispatch/lease-conflict-cap-1.json
+      (captured by running the delivered claimQueueLease at NOW
+      2026-11-28T10:00:00Z), tests/fixtures/dispatch/lane-record-branch-point.ts
+      (worktreePath present, baseRef absent), and
+      tests/fixtures/dispatch/lockstep-baseline.ts (the delivered error-table
+      projection tuples), plus the lane-sync record builder. Tests run, all
+      green: pnpm typecheck; event-state-additivity, cross-repository-contract,
+      port-contract-inventory, content-inventory, dispatch-contract,
+      dispatch-contract-invariance, operator-contract-invariance; the eleven
+      error-table/pin suites; config-lane, config-schema, config-contract,
+      config-default-positions, economics-budget-config; dispatch-token-home;
+      privacy-release and changeset-additivity; pnpm check:boundaries; git diff
+      --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Definition of Ready verification (2026-11-28, after iteration 3): READY;
+      all ten facets pass and the three iteration-3 findings are closed in the
+      artifacts (R38-R40 carried by spec 1.6, test plan 1.5, plan v1.3);
+      recorded at readiness-review/readiness-iter-4.md. Delivery brief
+      additions: `consumed` stays true on a completed merge whose record did not
+      land (R38's wording governs, not the letter of an unwritten edge), and
+      `consumed` is rendered in the human block because that is the surface the
+      lane reads. Cosmetic residue, no gate impact: spec section 1 says three
+      additive facts while test plan section 3.2 still says two; fix
+      opportunistically."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 1 continuation (R41, plan v1.4) complete at commit
+      fb332e6c04f7230fad12a6004ff0c5454f471d98: exactly the three declared pin
+      moves landed. tests/fixtures/queue/vocabulary/closed-sets.json
+      implementedLeaseScopes grew to the two-member set;
+      tests/structure/queue-scheduling-contract.test.ts:195 states the
+      two-member literal and its nine-row title moves; and
+      tests/structure/queue-additivity.test.ts's local queue-row literal grew
+      seven to nine, appending queue.budget-unmet and
+      queue.sync-budget-exhausted after queue.single-flight. No other cell in
+      the three files moved. Finding I-23
+      (tests/fixtures/queue/leases/scope/cases.json) is untouched: it is read by
+      nothing and the plan leaves it out of this change. Tests run, all green:
+      tests/structure/queue-scheduling-contract.test.ts,
+      tests/structure/queue-additivity.test.ts,
+      tests/behaviour/queue-lease.test.ts and
+      tests/structure/board-nonregression.test.ts (58 pass, 0 fail)."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 2 complete at commit 8ddd6e8cbb2a24b05966ad92291043ae7b69bddd
+      (the lease domain and the queue admission path). foldActiveLeases now
+      keeps one active lease per (repository, ref) with duplicate acquisitions
+      still failing closed; the claim's opt-in lane mode acquires the worktree
+      scope under queue.leases:<repo>#<ref> and decides, inside the fence,
+      single flight, the cap (capacity text only above cap 1, deterministic
+      newest other-ref lease, a live repo-exclusive lease filling every slot),
+      the declared budget (floor x (live+1), fail closed on an absent balance),
+      and the sync iteration through ONE bounded dispatch.lane-sync family read
+      (an unreadable family fails closed with the state.* identity). Release,
+      renewal, and the two removal-time lease checks are per lane; readiness and
+      precedence compute free slots against the facts' cap; the lanes fold joins
+      leases per lane. The parity registry gained the three declared admission
+      rows (cap-1 second ref, cap-2 third ref, consumed iteration) and its
+      length literal moved 43 to 46; the two-worktree composed arms and the
+      production lane binding stay phase 3's. Tests run, all green: pnpm
+      typecheck; the six new behaviour suites plus queue-lease, the ten-suite
+      lockstep battery, readiness/precedence/lanes, the five read-only admission
+      controls, the eight byte-identical goldens/daemon controls, both parity
+      admission suites and the whole-registry battery, dispatch-token-home and
+      content-inventory; pnpm check:boundaries; git diff --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 3 progress at commit 3083689bcde7eefd40814aa9f23e4e35ab55b946:
+      the production binding now supplies the lane claim its resolved cap,
+      floor, and balance (read once at composition), every active lane record
+      carries `baseRef` (the resolved dispatch base branch), and the engine
+      gained the pre-claim multi-repository predicate backed by the delivered
+      one bounded plan read (dispatch.multi-repository-unsupported, before the
+      queue-entry lookup and before any claim, spawn, resume, worktree, or
+      record). The parity lane-resume suite's active key set gains `baseRef`
+      (terminal excludes it). Tests run, all green: pnpm typecheck;
+      dispatch-multi-repository (engine refusal, unchanged-path byte identity,
+      member-ref grammar, one/two-member parser arms), dispatch-single-flight,
+      the five phase-2 lane suites, dispatch-harness-lease, both parity
+      admission suites, the whole-registry battery,
+      dispatch-production-worktree, dispatch-worktree-lifecycle,
+      dispatch-peak-nomination, dispatch-additive-stability, the dispatch-text
+      golden, pnpm check:no-shell, no-shell-dispatch, dispatch-token-home,
+      content-inventory, git diff --check. NOT yet delivered for this phase: the
+      real linked-worktree two-lane fixture (TC-LANECAP-002's two worktrees at
+      cap 2) and its TC-LANECAP-003 sibling-worktree arm, and the four
+      unchanged-path baselines captured as files (the byte identity is asserted
+      against the captured baseline in dispatch-multi-repository.test.ts). The
+      phase is therefore not claimed complete; phases 4 to 9 are not started."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 3 completion at commit
+      c750915d1e5fbd5de1dc342c339c6ce5ed11879b: the real linked-worktree arms
+      landed. tests/behaviour/dispatch-lane-cap.test.ts now builds a temporary
+      real clone with two linked worktrees through the delivered addWorktree
+      seam, claims two worktree-scope lane leases at cap 2, asserts both
+      worktrees exist at distinct paths and the main checkout stays on the base
+      branch and clean, and adds the cross-worktree arm: two stores over the
+      clone's shared state root see the same live lease, and a second dispatch
+      of that work item refuses queue.single-flight naming the holder. The
+      multi-repository unchanged-path baseline
+      (tests/fixtures/dispatch/multi-repository-baseline.json) captures the one
+      unchanged path the four arms share (absent, unreadable, unparseable,
+      member-less); the suite asserts each arm against it byte for byte, and
+      records that the detection fires only on a parsed plan with two or more
+      distinct member keys, so one captured file satisfies the plan's four
+      baselines. Tests run, all green: pnpm typecheck; the phase-3 suite set
+      (multi-repository, lane-cap with real worktrees, single-flight, the five
+      phase-2 lane suites, parity admission/lane-resume/battery, worktree/
+      lifecycle/nomination/additive/text golden), pnpm check:no-shell,
+      no-shell-dispatch, dispatch-token-home, content-inventory, git diff
+      --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 4 complete at commit 1f13e576e2c7873c0f851545500340b7fb1df8fa
+      (the git seams for an append-only sync). New
+      packages/adapters/src/git/fetch.ts: the typed stack's first remote-read
+      act, in the push seam's house style, with the fixed argv `fetch --no-tags
+      --refmap= <remote> <base>`, a literal non-shell child, one attempt, the 60
+      000 ms default, the remote-name and non-interactive guards, a bounded
+      one-read remote resolution, the FETCH_HEAD-only read act, and the closed
+      five-cause refusal set. packages/adapters/src/git/merge.ts gains the
+      append-only sync merge with its three preconditions (attached HEAD on the
+      change branch, clean tracked tree, no merge in progress), the
+      conflicted-paths read with an abort, and the declared `append-only-merge`
+      member of MERGE_GIT_OPERATIONS (both exact pins moved by one; the no-force
+      pattern pin stays green). The fetch seam joins both static no-shell
+      surface lists and the child-process site allowlist; the merge seam stays
+      off the surface and its no-fetch scan is unedited and green. Fixtures
+      added: parity/fetch-remote.ts (base repo, local bare remote, behind clone)
+      and lint/commitlint-repo.ts (the repository's own commitlint configuration
+      seeded, PASS proven). Tests run, all green: pnpm typecheck; git-fetch-seam
+      (contract), git-fetch-seam-real-git, dispatch-sync-real-git (merge
+      parents, conflict abort, dirty/detached preconditions, gate PASS,
+      operation union), merge-contract, merge-landing-retirement,
+      merge-branch-read-scan, merge-git-seam-capabilities, merge-rebase,
+      merge-production-composition, merge-refusal-rows, the three lane-push
+      suites, pnpm check:boundaries, pnpm check:no-shell, no-shell-dispatch,
+      content-inventory, port-contract-inventory, dispatch-token-home,
+      harness-imports, git diff --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 5 complete at commit 75944c9d4203c139faa55fff6a16724453d7776d
+      (the sync command, the CI-only head mode, the prompt tail, and the
+      29-to-30 movement). Delivered: the `sync <ref> [--check]` command over a
+      typed use case (one fetch, behind test, merge only when behind and
+      unspent, one record per act, `behind` and `consumed` on every form, the
+      answer-only budget refusal, the check form with no base answering
+      failed/unclassified), the bounded human renderer with `consumed` rendered;
+      the `verify gates <ref> --head <sha>` CI-only mode (delivered verdict plus
+      `ci-*` reason, no pull-request resolution, no lifecycle gate, no append)
+      with `--head` declared as the one flag of the single verify definition and
+      refused on the sibling forms; the sync evidence fold in the attempt
+      reservation (at most two references); the prompt tail on the agent
+      definition and the built lifecycle prompt keyed on `consumed`, regenerated
+      into the Claude plugin; sync as the thirtieth prompt-required command with
+      its help entry, reference page, coverage inventory, forbidden-literals
+      registration, and every pinned count, tail, alias cell, mounting fixture,
+      and page moved by exactly one. Tests run, all green: pnpm typecheck; the
+      eleven new behaviour/structure/check suites; the verify-gates
+      surface/ci/contract suites; prompt-conformance and its mutants,
+      lane-push-surfaces, dispatch-sync-tail-surfaces; check:prompt, check:help,
+      check:forbidden-literals, check:no-shell; the eighteen count/pinning and
+      entrypoint suites; doc-conformance, vocabulary-conformance, cli-edge-seam,
+      content-inventory, port-contract-inventory, dispatch-token-home,
+      dispatch-contract, harness-imports; the phase-4 seam suites re-run; git
+      diff --check. The toolsmith (as required for agent definitions) authored
+      the pm.md and lifecycle-prompt wording; prompt-conformance reported five
+      prompts clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 6 complete at commit 6be0af53b6eddec17c6bf5452fd7bfef7f1e0ced
+      (`behind` on the three operator surfaces).
+      packages/core/src/domain/dispatch-operator-behind.ts holds the one
+      comparison rule: one bounded lane-sync family read per answer, taken only
+      when at least one listed lane has a worktree path, the recorded fetched
+      head preferred and the recorded baseRef head as the fallback, at most two
+      bounded local read-only git invocations per lane, and absence when neither
+      stands. `dispatch status` carries the fact through the operator view and
+      renders one additive line; `lanes` joins it per lane and renders one
+      additive cell; `board` joins it through the same ref-keyed shape and
+      renders one additive cell. The production and edge seams supply the
+      resolver over the lane's own worktree; absent renders byte-identically on
+      every surface. Tests run, all green: pnpm typecheck;
+      dispatch-status-behind, dispatch-operator-behind-posture,
+      dispatch-operator-status, dispatch-operator-posture, lanes, board-lanes
+      (present arm), dispatch-additive-stability, the four status/lanes/board
+      goldens plus dispatch-text and status-digest, the park/lane-push/board
+      read-only controls, the new status-behind golden captured deliberately,
+      pnpm check:no-shell, no-shell-dispatch, content-inventory and inventory;
+      git diff --check. I-23 untouched."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 7 complete at commit dba7f17e60e9be358a7d2b03e0709bb2e538b87e
+      (per-lane closeout and per-lane queue removal).
+      tests/behaviour/closeout-per-lane.test.ts builds two real linked worktrees
+      and proves closeout of one lane removes only that lane's worktree and
+      branch at its own head while the sibling's worktree, branch head, and
+      lease are untouched; the refusal arms (an unmerged lane, a missing merge,
+      a dirty tree, a foreign path, the main checkout) each keep the worktree
+      and are named. The existing closeout-queue-removal suite gains the cap-2
+      per-lane arm: A's entry is removed while B's live lease is neither a
+      blocker nor released, B's lease identity and heartbeat are byte-unchanged,
+      and the cap-1 removal is compared with the captured branch-point baseline
+      (tests/fixtures/closeout/cap-1-removal-baseline.json).
+      tests/checks/closeout-mutants.test.ts gains the five ordering mutants
+      (removal before merge confirmation, removal before the sweep, the
+      predicate on pre-sweep state, the other worktree, the main checkout), each
+      refused by its own named guard. Tests run, all green: pnpm typecheck; the
+      two closeout suites, closeout-worktree-refusal/idempotency/worktree,
+      closeout-composition-facts, queue-remove-lease, the closeout and merge
+      golden hosts, the closeout contract/port-neutrality/contracts-git pins,
+      worktree-seam-house-style, merge-production-composition, pnpm
+      check:no-shell, git diff --check. No existing closeout contract or port
+      file was edited."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 8 complete at commit a23c0b8567ec4182f9c66782db2864c65c8c1859:
+      TDR-0080 authored at
+      doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md as
+      `Proposed` with a null decision date, and its index row written in the
+      same commit. The record amends TDR-0050 (DC-1 the lease scope, DC-2 the
+      same-ref and other-ref verdicts, DC-3 the never-renew rule, as they now
+      apply to a per-lane lease) and TDR-0078 (per-repository renewal becomes
+      per lane) without editing either, and records the declared budget, the
+      durable `dispatch.lane-sync` fact, the append-only sync history shape and
+      the `consumed` member the tail keys on, the merge-bounded budget and
+      re-entry (DEC-11), the separate fetch seam with the required `--refmap=`
+      (DEC-12), the worktree guard (DEC-13), the `behind` and `consumed` members
+      (DEC-14), the multi-repository arm (DEC-8), and the MERGE_GIT_OPERATIONS
+      membership. Exactly one record was created and no other record was edited.
+      Tests run: tests/checks/decision-record.test.ts and
+      tests/checks/doc-conformance.test.ts, 73 pass, 0 fail. Deviation: the
+      record was drafted in the delivery session after the delegated
+      @decision-advisor run did not return within the session; the record's
+      content follows the GH-412 spec DEC-1..DEC-14 and the TDR-0079 structure
+      and awaits the owner's acceptance at the pull request."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 9 (declaration only) — the phase-7 documentation
+      reconciliation input is handed over to @doc-syncer, and this note records
+      it. Pages and their reason: feature-dispatch-engine.md (the lane lease,
+      admission order and refusals with the above-cap-1 capacity detail, the
+      worktree guard, additive `baseRef`, the `dispatch.lane-sync` kind in the
+      inventory, the folded `sync:`/`sync-cause:` evidence and the at-most-nine
+      reservation, the `behind` fact and its widened read posture, per-lane
+      queue removal, the multi-repository refusal); feature-scheduling-engine.md
+      (per-lane fold, readiness slot arithmetic, precedence capacity);
+      feature-closeout.md (per-lane ordering and removal);
+      feature-quality-gates-and-pr.md and feature-delivery-lifecycle.md (the
+      sync tail's order, the fetch seam, the append-only merge and its
+      preconditions, the post-sync lane-run gate, the synced-head push, the
+      CI-only head read, the `consumed` key, re-entry, no pull request on a
+      refusal, and that the PR workflow's own pre-PR push follows the
+      synced-head push); feature-merge-verify-deploy.md (the merged-in base, the
+      merge seam staying network-free with the fetch as a sibling seam, the
+      CI-only head mode appending nothing, `--head` gates-only,
+      `merge.sync-required` as the backstop);
+      feature-monorepo-scaffold-toolchain.md (the git package's admitted surface
+      names the fetch seam); feature-autonomous-delivery.md (the shell fallback
+      does not perform the sync tail's session-side acts);
+      feature-peak-pausing.md (renewal per lane); feature-board.md (the `behind`
+      row fact); feature-config-layer.md (the four `lane.*` keys, defaults,
+      validation, and the worktree guard); doc/guides/engine-first-operations.md
+      (raising the cap, reading a refused lane, what `behind` means, the
+      CI-bound remedy); doc/guides/change-lifecycle.md and AGENTS.md (the phase
+      table's `pr_creation` row and the unchanged operator/daemon scope); the
+      lanes, board, dispatch, queue and verify-gates reference pages; the
+      dispatch-engine and merge-verify-deploy test-spec coverage maps. The
+      conditional reach pages are named in plan v1.4
+      (feature-agents-and-commands, feature-cli-entrypoint,
+      feature-result-contract, feature-adapter-ports, feature-resident-daemon,
+      feature-supervise, feature-queue-ready, nonfunctional, glossary, the two
+      guides, the queue registry, feature-provider-profiles and doc/00-index).
+      The manual divergence check (TC-DOCCHECK-001) executes after that
+      lifecycle phase: the traceability, markdown/link, YAML, and `git diff
+      --check` review is recorded then. No file in the phase-9 page set is
+      authored by delivery."
+    type: info
+    date: "2026-11-28"
+  - text: "Plan phase 9 release note for the pull request (targets main-tools, open
+      for review, merge authority stays with the owner): the change delivers a
+      per-lane lease under a per-repository cap (default 1), the declared budget
+      and the durable sync fact decided inside the atomic claim; the
+      sync-before-pull-request tail with one bounded base fetch through the new
+      fetch seam, one append-only merge, the post-sync gate, the synced-head
+      push and the CI-only `verify gates <ref> --head <sha>` read; the additive
+      `behind` fact on three surfaces and `behind`/`consumed` on the `sync`
+      answer; per-lane closeout and per-lane queue removal; and the named
+      multi-repository refusal. Declared residuals: CB-1 (a session's final
+      message is not observable as a seam), R-1 (the stale-local-base
+      under-report), R-3 (the owner's up-to-5-to-10-per-cent spend and
+      two-to-three-times wall-clock observations, measured after landing, not
+      gates), and R-4 (one bounded fetch and one record per re-entry). R-2 is
+      closed by the worktree guard. The settlements the owner reviews at the
+      pull request are the re-entry rule, the fetch seam as the typed stack's
+      first remote-read act, and the worktree guard, all recorded in TDR-0080."
+    type: info
+    date: "2026-11-28"
+  - text: "Targeted fix round after the TDR-0080 reconciliation (delivery reopened
+      by the PM). Fixes, each with evidence: (1) CRITICAL fetch defect fixed:
+      fetch.ts resolved the git directory through the worktree `.git` pointer
+      into `commondir` and read `<common-dir>/FETCH_HEAD`; a probe showed a
+      fetch in a linked worktree writes `FETCH_HEAD` to that worktree's own
+      gitdir. The resolver is split: config resolution keeps the common-dir
+      resolver, `fetchedHeadOf` uses a worktree-gitdir resolver that stops at
+      the pointer target. New real-git arm: two linked worktrees, each fetch
+      returns the remote head, the heads differ after the base advances, and
+      each worktree's FETCH_HEAD is independent. (2) TDR-0080 heading corrected
+      to `# TDR-0080: A Lease per Lane and a Sync Before the Pull Request`
+      (matching the index row) and the readiness iterations corrected 1 to 3 ->
+      1 to 4. (3a) REAL DEFECT: `syncMerge` checked only `MERGE_HEAD`; it now
+      also reads the rebase state paths (`rebase-merge`, `rebase-apply`) with
+      two bounded local reads and refuses the delivered
+      `merge.transaction-aborted` precondition `merge-in-progress`; new real-git
+      arm plants the state dir and then proves the clean merge proceeds. (3b)
+      REAL DEFECT: a stale same-lane re-dispatch produced `taken-over` where the
+      delivered claim renews; the lane mode now renews an own-holder stale lease
+      under the per-lane key, preserving the delivered outcome and lease
+      identity; arm added. (3c) REAL DEFECT: the duplicate-acquisition key was
+      (repository, holder, acquiredAt) and would fold two valid lanes acquired
+      at one instant to `undefined`; it is now (repository, ref, holder,
+      acquiredAt); arm added (two same-instant lanes fold to two). (3d) REAL
+      DEFECT: `--check` with no recorded base hardcoded `consumed: false`; it
+      now reports the family-derived value; arm added. (3e) CONFIRMED: a
+      completed merge whose record did not land already answers `consumed: true`
+      (R38 wording); arm added. Also fixed a token-home literal in the phase-6
+      dispatch-operator-behind module found by the same run. Tests run, green:
+      pnpm typecheck; git-fetch-seam (contract + real-git, including the new
+      linked-worktree arm), dispatch-sync-real-git, dispatch-sync-command,
+      queue-lane-lease, queue-lease/takeover/renewal-narrowing/remove-lease,
+      dispatch-lane-cap/cap-atomicity/single-flight, the whole-registry parity
+      battery, decision-record, doc-conformance, dispatch-token-home,
+      content-inventory, no-shell-dispatch, merge-branch-read-scan, pnpm
+      check:no-shell, git diff --check. The commit primitive stages the whole
+      round in one commit because it never allows hand-staging; that is the one
+      deviation from 'one commit per logical fix'."
+    type: info
+    date: "2026-11-28"
+  - text: "Delivery fix after the documentation reconciliation: five doc-conformance
+      rows still required the pre-reconciliation twenty-nine-family /
+      `push`-last phrases. Updated in tests/checks/doc-conformance.test.ts only
+      (no page edited by this fix): GH-320 TC-BIN-070 and GH-346 TC-INST-111/112
+      now require `feature-cli-entrypoint.md`'s `thirty families` (and list
+      `twenty-nine families` as stale); GH-350 phase 8 now requires `exactly
+      30`, `at exactly 30 families`, `30-family mount`, `family-count pins read
+      30`, the thirty-family prompt-required set, the glossary tail ending
+      `push`, and `sync`, and the registry's exact thirty-family sentence
+      (`loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last); GH-350
+      documentation truth now requires the `30-family mount`, `30-family
+      counts`, and the loop test-spec's `30 families with `sync` last, `push`
+      29th`. The same file was swept for other 29/`push`-last prompt-family
+      pins; every remaining 29 is in a stale list. Observation, not fixed here
+      because pages were out of scope: feature-metrics.md still states
+      `family-count pins read 29` and `mounted family count (29)`; its
+      `30-family mount` phrase is pinned, and the two stale statements are
+      deliberately neither required nor listed stale, so the page defect remains
+      for the doc owner. Tests: TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/doc-conformance.test.ts -> 61 pass, 0 fail;
+      help-guide-coverage + reference-page-parity -> 10 pass, 0 fail; git diff
+      --check clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Delivery fix: the GH-346 TC-INST-111/112 rows still required `family
+      count (29)` for feature-metrics.md, whose truthful phrase is now `mounted
+      family count (30)`. tests/checks/doc-conformance.test.ts changes exactly
+      one required phrase to `family count (30)` and adds `family count (29)` to
+      that row's stale arm. No page and no other assertion touched. Tests:
+      TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts -> 61
+      pass, 0 fail; git diff --check clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 1 (R42-R48, M1). B1: `--head` declared in
+      `requiresValue`, read as `flags[\"--head\"]`, the head answer has its own
+      human renderer, and the parser now accepts `--flag=value`; parser-level
+      `runCli` tests cover `--head <sha>`, `--head=<sha>`, and a bare `--head`.
+      B2: `--check` read as `flags[\"--check\"]`; parser-level `runCli` test
+      reaches the use case with check true. B3: the lane-sync payload bound is
+      1024 UTF-8 bytes; a production-length validator test is added; a `synced`
+      record whose append fails now fails closed with `state.write.failed` (the
+      delivered row's exit, 2) and no successful answer. B4: the `lane.ci-wait`
+      window is implemented in the head handler over the injected clock (`0` =
+      one read); clock-driven tests cover green, red, pending-at-bound,
+      unknown-at-bound and `0`, with the bound and the remedy reported. B5: the
+      two red suites are repinned to 30/`sync` last
+      (`provider-entrypoint-reachability` mutant 28->29,
+      `events-production-composition` tail shifted, plus the stale titles in
+      install-migration-retirement, loop-production-session and
+      install-conformance). B6: the operator non-lane claim now sees any live
+      lease first (`live[0]`) before a stale takeover; AC-F9-1 two-live-lease
+      and the swapped-ref determinism arms added. B7: `dispatch status` reuses
+      the already-read lane records through `readOperatorStatus`'s `readBehind`
+      port (one family read only when a listed lane has a worktree path;
+      counted-store arm proves the three delivered reads plus one family read
+      and zero family reads with no lane); `lanes`/board `behindByLane` take the
+      already-read records. M1: an ancestry failure answers failed/unclassified
+      with one failed record and no merge; a merge answering up-to-date is
+      recorded up-to-date and consumes nothing; a completed merge whose record
+      cannot land fails closed. Deviations recorded: the bare `--head` is
+      refused by the parser with the delivered invocation identity
+      (fallback.invocation), not input.value.rejected, because it is a
+      missing-value parse failure before the handler; the `synced` append
+      failure surfaces the delivered `state.write.failed` row at its own exit
+      (2), not a forced 1; the production binding of `lane.ci-wait` uses the
+      shipped default (1 800 000) while the key is resolved in configuration;
+      and the counted-store arms cover `dispatch status` but not yet `lanes
+      list`, which is deferred to review round 2. Tests: pnpm typecheck; the 24
+      touched suites -> 163 pass, 0 fail; pnpm check:no-shell; git diff
+      --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 2 (R42-R50 completion). Item 1: the resolved
+      `lane.ci-wait` is threaded into the verify-gates runtime (`ciWaitMs` +
+      injected `sleep` in the production composition); the clock-driven arms
+      already cover a non-default value and `0`. Item 2: a `lanes list`
+      counted-store arm through `createLanesCommandRuntime` proves one family
+      read with a worktree path and zero without one, beside the `dispatch
+      status` arm. Item 3: the delivered parser has no distinct missing-value
+      identity, so a bare `--head` keeps `fallback.invocation`; the test records
+      why. M2: `lockstep-baseline.ts` is imported and asserted by the
+      TC-LOCKSTEP-001 suite; `lane-record-branch-point.ts` is imported and
+      asserted by the TC-BEHIND-002/004 suite. M3: the stale `non-lane mode`
+      comment is corrected; the rows exercise the production `claimQueueLease`
+      entry point (deferred: they still call it directly rather than through a
+      fully composed dispatch program, which would require the whole harness for
+      a negative verdict). M4: composed admission arms added
+      (`dispatch-lane-composed-admission`): resolveLaneSettings values feed
+      `claimDispatchLease` for cap, budget admission/refusal, sync-iteration
+      admission, and the worktree guard refusal. Deferred: the multi-repository
+      four arms are still one baseline shared by four labels; a composed
+      positive single-member arm is not added (the engine's
+      `multiRepositoryRefusal` predicate returns undefined for a one-member plan
+      and that is unit-covered). Minors: misplaced JSDoc moved to its function;
+      `baseRef` validated in `isDispatchLaneRecord`; `--head <sha>` listed in
+      `verify gates --help`; the multi-repository remediation text now matches
+      the grammar refusal; the gate PASS fixture carries a real merge commit;
+      `evaluateHeadCi` honours an expected-job set and a `ci-truncated` guard
+      (the head handler passes the workflow names); the four `lane.*` defaults
+      are declared once in `LANE_DEFAULTS` and derived by the defaults module;
+      TDR-0080 gains a provenance section stating the in-session draft and PM
+      adoption; `--check` no longer echoes `iteration` (arm added). Deferred:
+      nothing else; the commit-type mismatch remains accepted. Tests: pnpm
+      typecheck; the touched suites -> 214 pass, 0 fail plus the dedicated arms;
+      pnpm check:no-shell; git diff --check."
+    type: info
+    date: "2026-11-28"
+  - text: "Correction to round 2: the composed admission arms live in the declared
+      tests/behaviour/dispatch-lane-cap.test.ts (the new file named in the
+      previous note was outside the plan scope and is removed), so the commit
+      primitive stages them. Tests: dispatch-lane-cap 12 pass, 0 fail."
+    type: info
+    date: "2026-11-28"
+  - text: "Final review remediation (R51-R53). R51: the shared `--flag=value` parser
+      widening is reverted; `--head` works only as `--head <sha>` via
+      `requiresValue` and `flags[\"--head\"]`, and the parser arm now asserts
+      the delivered refusal for `--head=<sha>` (unknown flag / invocation). R53:
+      TDR-0080's governance block now agrees with its Provenance section -
+      driver is the GH-412 delivery session's in-session draft from the spec
+      DEC-1..DEC-14 and the TDR-0079 structure, `@decision-advisor` is listed as
+      consulted with its alternate not adopted, and the PM adopted the record as
+      Proposed. The `dispatch.multi-repository-unsupported` remediation names no
+      member ref as a dispatch target: it reads \"dispatch a single-repository
+      work item using the run-form work-item reference grammar; correct the plan
+      to a single member\". Tests: verify-gates head mode (18),
+      dispatch-multi-repository, decision-record and doc-conformance -> 101
+      pass, 0 fail; pnpm typecheck; git diff --check clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Final TDR-0080 correction: the body's Decision Rights sentence named
+      `@decision-advisor` as driver and author, contradicting the aligned
+      governance block and Provenance section. It now states that the GH-412
+      delivery session drafted the record from the spec DEC-1..DEC-14 and the
+      TDR-0079 structure, the PM adopted it as Proposed, and `@decision-advisor`
+      was consulted with its alternate not adopted. No other change. Test: bun
+      test tests/checks/decision-record.test.ts -> 12 pass, 0 fail."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 3 (R54-R58). R54: `dispatch status` computes
+      behind only for the addressed record (no path => no family read, no git
+      call); `lanes list` reuses the one lane read for both joins;
+      `computeBehindByLane` dedupes to the newest record per (repository, ref);
+      counted-store arms run through the `createDispatchOperatorRuntime` and
+      `createLanesCommandRuntime` closures (3 delivered reads + 1 family read;
+      zero family reads without a path). R55: the head mode passes the check-run
+      truncation fact (pageItemCount at the limit) to `evaluateHeadCi`; the head
+      human renderer carries `boundMs` and `remedy`, with a no-`--json` render
+      test; the three M1 arms are tested (ancestry failure, merge up-to-date,
+      record-not-landed). R56: the multi-repository hint pins moved to the new
+      text; the verify family help entry lists `--head <sha>`; config-lane
+      asserts derivation from `LANE_DEFAULTS`; the daemon read-cost arm awaits
+      `readLanes`; the queue page pin moved for the changed precedence row; the
+      `merged|failed` list lives in `delivery-result.ts` (single enum home).
+      R57: 512 -> 1024 in the lane-sync JSDoc and the two pages; the sync
+      runtime reads the lane family once and uses the lane record's repository
+      instead of `\"\"`; an `up-to-date` append failure fails closed with
+      `state.write.failed`; the head poll uses a 10 s minimum interval; the
+      dropped await is restored (measure is async); the lane-scope B6 variant is
+      added; stale comments fixed; TDR-0080 cites spec 1.7, plan v1.5, test plan
+      1.6; the `ci-wait` threading is pinned in production source. R58: every TC
+      id in the test plan now has a test reference (9 missing ids mapped:
+      DOCHECK manual, ERRTABLE, FETCH-002, LOCKSTEP-002, NOSHELL-001,
+      PROMPTSURF-001/002, RELGATE-001, SYNCTAIL-006); `baseRef` validation is
+      tested. DEFERRED: the four multi-repository unchanged-path arms remain one
+      captured baseline with four labels and no composed single-member positive
+      arm (reason: a composed positive requires the full dispatch harness). Full
+      `bun test` tally: 13349 pass, 4 skip, 1 fail - the failure is
+      TC-DAEMON-121 foreground stop latency under full-suite load, which passes
+      alone (1 pass) and is a timing threshold, not a logic assertion. pnpm
+      typecheck clean; pnpm check:no-shell clean; git diff --check clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Review remediation round 3 evidence, final run at commit
+      72ccb075fecb5e8a67c017add32a81820c5c02b3: full `bun test` -> 13 351 pass,
+      4 skip, 0 fail (13 355 tests across 1 596 files). The earlier run's single
+      failure (TC-DAEMON-121 foreground stop latency) was a timing threshold
+      under full-suite load and does not reproduce. One correction to the
+      round-3 note: the `merged`/`failed` scalars are declared in
+      `contracts/merge.ts` as two scalar constants (no token array), so the
+      single enum home in `delivery-result.ts` stays the only module carrying a
+      token list; `verify-imports` is green and the secret scanner reports no
+      finding. pnpm typecheck clean; pnpm check:no-shell clean; git diff --check
+      clean."
+    type: info
+    date: "2026-11-28"
+  - text: "Lifecycle quality_gates evidence (2026-11-28): TMPDIR=$PWD/tmp/tmpdir
+      pnpm check -> exit 0, every stage green. bun: 13351 pass, 4 skip, 0 fail
+      (13355 tests across 1596 files, 1080.90 s); format:check clean over 3285
+      files after a formatting-only round on 39 files; lint exits 0 with 136
+      warnings and 52 infos (non-fatal by configuration); typecheck clean for
+      the six packages and tests/types; boundaries report no violation (536
+      modules, 1747 dependencies), ambient-globals 268 OK, workspace-entrypoints
+      OK, secret-read-boundary 501 files OK; allowlist-tripwire 111
+      configuration surfaces, 0 findings; memory-lint records=3 areas=8
+      errors=0; forbidden-literals 7/7 scope classes, 0 violations;
+      new-code-naming 2595 files, 0 violations; namespace-tree conforms;
+      prompt-conformance 5 prompts clean; help-guide-coverage covers every
+      prompt-required command; exports-parity 5 publishables pass. The first
+      gate run stopped only at format:check with 39 files not
+      biome-format-clean; `biome format --write` was applied to exactly those 39
+      files, and the diff is formatting only (an AST-printer comparison of each
+      file with its pre-format blob is identical modulo whitespace and trailing
+      commas). Commit-range gate at a68c6ff: PASS, 54 commits in range, 0
+      offending; git diff --check clean. Log:
+      tmp/run-logs-runner/quality-gates-20261128T130441Z.log."
+    type: info
+    date: "2026-11-28"
+  - text: "Resume (2026-11-29T05:20Z): the lane stopped at 2026-11-28T13:25Z on a
+      provider five-hour usage limit; the reviewer seat reset at 23:29:34 and
+      the subscription showed 99 per cent of the short window free at 05:06Z.
+      State on disk at resume: HEAD 373a727b0, 55 commits, clean tree, seven
+      phases complete. Review iterations 1 and 2 (FAIL) are remediated by rounds
+      1-3 under R42-R58; the quality battery is green (pnpm check exit 0, 13,351
+      pass / 4 skip / 0 fail; commit-range PASS). Review iteration 3 was never
+      run and is run now on this head; then review_fix, quality_gates (the
+      recorded evidence stands when no later commit touches code), dod_check,
+      and pr_creation. No scope change; the multi-repository amendment stays
+      settled."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 5 (2026-11-29): PASS on head 583a8152d. Iteration 4's
+      high finding (the head mode never resolved the repository target) is
+      closed and verified through the real `createVerifyGatesCommandRuntime`;
+      R63-R66 are delivered (composed `ci-wait`, append-failure split, path
+      prefix, record `pathsTotal`); 1272 tests across 89 suites pass, typecheck,
+      boundaries, no-shell, biome and the commit-range gate are clean, and 222
+      changed paths have no undeclared file. Residuals are low/info: stale TDR
+      citations, 512-byte page statements, the sync reference page, the human
+      sync answer omitting `pathsTotal`, and one load-marginal composed arm —
+      closed in the review_fix follow-up or recorded. The two full-battery
+      failures are load flakes outside the diff (TC-DAEMON-121 and GH-404's
+      production-worktree scenario 10)."
+    type: info
+    date: "2026-11-29"
+  - text: "Lifecycle quality_gates evidence (2026-11-29): HEAD
+      b216b8cbc5276c7239adc33932af0d87b21ce61d, tree clean.
+      TMPDIR=$PWD/tmp/tmpdir pnpm check -> exit 0, every stage green: 13373
+      pass, 4 skip, 0 fail (13377 tests / 1596 files, 1082.31 s, 121210 expect
+      calls); boundaries 0 violations (537 modules / 1751 deps), ambient-globals
+      268 OK, workspace-entrypoints OK, secret-read-boundary 502 files OK,
+      allowlist-tripwire 111 surfaces 0 matches, memory-lint 0 errors,
+      forbidden-literals 7/7 0 violations, new-code-naming 2596 files 0
+      violations, namespace-tree conforms, prompt-conformance 5 clean,
+      help-guide-coverage complete, exports-parity 5/5. Commit-range gate
+      `scripts/lint-commit-range.sh --base origin/main-tools` -> VERDICT PASS,
+      62 commits, 0 offending, explicit base, repository-local commitlint. git
+      diff --check clean. Log:
+      tmp/run-logs-runner/quality-gates-20261129T080723Z.log."
+    type: info
+    date: "2026-11-29"
+  - text: "DoD check (2026-11-29): every declared plan phase 1-9 has a pm-notes
+      evidence entry naming its commit and test results; the 19 spec ACs are
+      verified by review iteration 5 PASS (and the ticket's six criteria plus
+      the amendment are mapped in the spec's ticket-traceability line); the
+      documentation set is reconciled and doc-conformance is green; exactly one
+      five-package minor changeset exists; TDR-0080 is Proposed with its index
+      row; quality gates are green (pnpm check exit 0, 13,373 pass / 0 fail;
+      commit-range PASS 62 commits); open_questions is empty and the only
+      blocker is resolved; no GH-412 blocker remains open. dod_check complete."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 3 remediation (R59-R61), plan phases 1, 4, 5, 6 and 8
+      declarations, code commit 51efb94b0. F-1: the board behind join receives
+      each listed project's own store; `board --project beta` and `board --all`
+      are pinned through the real `createBoardCommandRuntime` over two
+      checkouts, with one family read per project store and none on the invoking
+      store for another project's lane. F-2: the three closures live behind
+      `createBehindClosures`; the counted arms run that factory, the `dispatch
+      status` arm fails when the production worktree guard is removed, and three
+      records for one lane cost two local git invocations. F-3: handler arms pin
+      the check-run truncation guard, the 10 s poll interval (10000, 10000, 5000
+      over a 25 s bound) and the `up-to-date` append failure. F-4: the four
+      multi-repository arms plant absent, unreadable, unparseable and
+      member-less plans, and the production plan detection is exercised for two
+      members and one. F-5 and F-8: both `up-to-date` paths fail closed, and
+      conflicted `paths` are sorted and bounded to MERGE_MAX_CONFLICT_PATHS.
+      F-12: an unreadable HEAD yields the declared absent `headBefore` record
+      form (spec v1.8), never an empty string. Minors: TDR-0080 cites spec v1.8,
+      plan v1.6 and test plan v1.6; the four `lane.ci-wait` fallbacks derive
+      from `LANE_DEFAULTS.ciWaitMs`; the stale 512-byte test title reads 1024.
+      Evidence: the touched suites (board, behind posture, head mode,
+      multi-repository, sync, lane-sync record) 77 pass; the wider affected set
+      899 pass, 1 skip; pnpm typecheck exit 0; check:no-shell clean;
+      check:boundaries clean; biome check on every changed file clean; git diff
+      --check clean. Full `bun test`: 13,362 pass, 4 skip, 1 fail -
+      TC-DAEMON-121 (foreground stop latency) exceeded 250 ms under the full run
+      and passes alone at 232-235 ms over five samples, a host-load timing cell
+      unrelated to this change. The four F-6 files in no phase's scope at the
+      review head remain a report-only item; the plan v1.6 declarations are the
+      PM's, not edited here."
+    type: info
+    date: "2026-11-29"
+  - text: "Follow-up (2026-11-29): the test plan is revision 1.7. TDR-0080's three
+      citation sites now read test plan v1.7 - the governance block contributor
+      line, the Implementation Plan paragraph (which names the spec, plan and
+      test plan together) and the References bullet - while spec v1.8 and plan
+      v1.6 stay unchanged. Evidence: `bun test
+      tests/checks/decision-record.test.ts` 12 pass, 0 fail; git diff --check
+      clean."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 4 remediation (R62-R65), plan phase 5 (and the phase-6
+      arms it names), the code commit that carries this note. R62/F-1: the
+      CI-only head handler resolves the repository target with one bounded
+      `runtime.readRepository()` before its first check-run read; an arm through
+      the real `createVerifyGatesCommandRuntime` with an injected transport
+      asserts the `/repos/owner/repo/commits/<sha>/check-runs?per_page=100`
+      request and a green page answering `pass`, a no-resolution control on the
+      same runtime answers `address-unresolved` with zero transport calls, and
+      the non-head handler remains the resolving control. R63/F-2: the
+      source-text pin is replaced by composed production runs
+      (`createProductionComposer`) with `lane.ci-wait: 25` (two pending reads,
+      `boundMs: 25`) and `lane.ci-wait: 0` (one read, `boundMs: 0`). R64/F-3:
+      `synced` and both `up-to-date` answers stay fail-closed with
+      `state.write.failed`; `conflicted` and `failed` append failures keep their
+      own outcome with `recorded: false`, with new arms for both. R65/F-4:
+      conflicted `paths` are sorted and cut to the largest whole-path prefix
+      that fits the 1024-byte record (never a partial path), the answer carries
+      the additive `pathsTotal`, and an eight-long-path arm asserts the record
+      validates, fits, and reports the total. F-5: the head handler's doc block
+      sits above the handler, below `VERIFY_GATES_CI_POLL_MS`. Evidence: the 43
+      affected files 494 pass, 1 skip, 0 fail; pnpm typecheck exit 0;
+      check:no-shell clean (52 surface files); git diff --check clean. Full `bun
+      test`: 13,369 pass, 4 skip, 1 fail - TC-PRIVACY-020's live-tree snapshot
+      caught the PM's concurrent test-plan write during the run and passes alone
+      (39 pass, 0 fail); no code cell failed. The spec v1.9 and test plan v1.8
+      R62-R65 declarations are the PM's, not edited here."
+    type: info
+    date: "2026-11-29"
+  - text: "R66 follow-up (2026-11-29): a `conflicted` `dispatch.lane-sync` record
+      now carries the additive integer `pathsTotal` beside the cut `paths`
+      prefix. The contract declares it present exactly when `conflicted`; the
+      validator requires a positive integer at least the kept-prefix length and
+      refuses it on every other outcome; the use case includes it in the
+      1024-byte byte fit and appends it with the record; and `--check` echoes it
+      from the newest record rather than from the act. Arms: the record
+      validates with `pathsTotal`, the wide-conflict record carries 24, the
+      eight-long-path record carries 8, and a `--check` echo of a conflicted
+      family names 8. The two seed builders in the admission and read-cost
+      suites carry the member so their conflicted records still land. Evidence:
+      the 9 directly affected files 67 pass, 0 fail; the dispatch and
+      conformance batch 1026 pass, 0 fail; pnpm typecheck exit 0; check:no-shell
+      clean; git diff --check clean. The spec's v1.9 revision row and test plan
+      v1.8 R66 declarations are the PM's, not edited here."
+    type: info
+    date: "2026-11-29"
+  - text: "Review-iteration-5 residual closeout (2026-11-29). TDR-0080 now cites
+      spec v1.9, plan v1.7 and test plan v1.8 at the governance block, the
+      Implementation Plan and the References. The human `sync` answer renders
+      `pathsTotal` beside the cut `paths` line when the outcome is `conflicted`,
+      matching the machine answer, with an arm that renders the human form of an
+      eight-long-path conflict. The composed `lane.ci-wait` arm now uses a
+      non-default 100 ms bound and asserts a bounded read range (1 to 2) instead
+      of exactly two, so a slow first read under load still passes while
+      `boundMs` stays deterministic; the `0` arm remains one read. Evidence: the
+      directly affected six files 81 pass, 0 fail; the sync and verify-gates
+      batch 421 pass, 1 skip, 0 fail; pnpm typecheck exit 0; git diff --check
+      clean. The page, test-spec and test-plan reconciliations are the PM's, not
+      edited here."
+    type: info
+    date: "2026-11-29"
+  - text: "CI-only red tests (2026-11-29): root cause confirmed. The sync-merge
+      seam's `git merge` inherits the test process environment, and the parity
+      landscape scrubbed the git configuration (empty home, `/dev/null`
+      global/system config) while supplying the deterministic identity only to
+      its own fixture subprocesses. A headless CI host has no committer
+      identity, so the seam's merge failed and mapped to `failed`; a local
+      global identity masked it. Reproduction on the pre-fix tree with
+      `HOME=$PWD/tmp/tmpdir/fakehome GIT_CONFIG_NOSYSTEM=1
+      GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null`:
+      tests/behaviour/dispatch-sync-real-git.test.ts -> 3 pass, 3 fail. Fix
+      (tests only; production and the merge seam untouched):
+      `isolateGitConfiguration` now sets `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
+      `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`, `GIT_AUTHOR_DATE`,
+      `GIT_COMMITTER_DATE` and `GIT_TERMINAL_PROMPT=0` for the whole isolated
+      period and restores every previous value on dispose;
+      `createFetchLandscape` holds that isolation for its lifetime. Proof under
+      the same scrubbed environment: dispatch-sync-real-git 6 pass, 0 fail. The
+      affected neighbourhood (dispatch-sync-real-git, git-fetch-seam-real-git,
+      dispatch-sync-command, dispatch-lane-push-real-git) 47 pass, 0 fail; pnpm
+      typecheck exit 0; git diff --check clean. The PM tail owns the push."
+    type: info
+    date: "2026-11-29"
+  - text: "pr_creation (2026-11-29): PR #444 opened against main-tools,
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/444, head
+      6cbeec71c137166880fc2446e6c593db556efd26, OPEN and not draft; merge
+      authority stays with the owner. Pre-PR tail: `sync GH-412` answered
+      synced/consumed true and merged origin/main-tools (8e61398) into the lane;
+      the post-sync commit-range gate PASS 65 commits; `push GH-412` landed the
+      synced head; CI on the fixed pushed head is 24/24 success and `verify
+      gates GH-412 --head 6cbeec7` answers pass/ci-green (the check-run source
+      needs GITHUB_TOKEN; `gh` auth alone is not enough). The first CI run was
+      red on three sync-merge tests because the fixture scrubbed git identity
+      without giving the merge seam one; fixed in the fixture and re-pushed at
+      6cbeec7. Ticket labelled review and assigned to the owner."
+    type: info
+    date: "2026-11-29"

@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-11-27
+last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<checkout-basename>-<ref>`, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the pinned supported-version window and declared integration mode evaluated once before the lease, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the dispatch family's atomic per-ref admission decided inside the claim with the declared same-ref/other-ref verdicts and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`."
+summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<checkout-basename>-<ref>`, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the pinned supported-version window and declared integration mode evaluated once before the lease, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the lane lease (the `worktree` scope under the per-lane key `queue.leases:<repository>#<ref>`, folded one active lease per `(repository, work item)`) with the admission decided inside the claim in one declared order (single flight, the lane cap, the declared budget, the sync iteration, then the claim) and its same-ref, capacity, budget, sync-iteration, and multi-repository refusals, and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`, and the lane's sync before the pull request: the prompt-required `sync <ref>` command (one bounded base fetch through the new fetch seam, one behind test, one append-only merge when the lane is behind and its one merge iteration is unspent), the append-only `dispatch.lane-sync` record, its fold into the attempt's reserved `sync:<outcome>` and `sync-cause:<cause>` evidence references, the `consumed` discriminator that keys the sync tail, and the additive `behind` member on `dispatch status`, `lanes`, and `board`."
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-413", "GH-416"]
-  related_decisions: ["TDR-0015", "TDR-0005", "TDR-0010", "ADR-0008", "ADR-0014", "TDR-0016", "TDR-0019", "TDR-0020", "TDR-0021", "TDR-0024", "TDR-0026", "TDR-0027", "TDR-0028", "TDR-0031", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0076", "TDR-0077", "TDR-0078", "TDR-0079"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416"]
+  related_decisions: ["TDR-0015", "TDR-0005", "TDR-0010", "ADR-0008", "ADR-0014", "TDR-0016", "TDR-0019", "TDR-0020", "TDR-0021", "TDR-0024", "TDR-0026", "TDR-0027", "TDR-0028", "TDR-0031", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0076", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/dispatch.ts"
     - "packages/core/src/contracts/dispatch-operator.ts"
@@ -27,6 +27,7 @@ links:
     - "packages/core/src/app/dispatch-gate.ts"
     - "packages/core/src/app/dispatch-lane-view.ts"
     - "packages/core/src/app/dispatch-lane-push.ts"
+    - "packages/core/src/app/dispatch-lane-sync.ts"
     - "packages/core/src/app/dispatch-log-sink.ts"
     - "packages/core/src/app/dispatch-log-tail.ts"
     - "packages/core/src/app/dispatch-last-message.ts"
@@ -35,6 +36,7 @@ links:
     - "packages/core/src/domain/dispatch-result.ts"
     - "packages/core/src/domain/dispatch-operator-view.ts"
     - "packages/core/src/domain/dispatch-lane-push.ts"
+    - "packages/core/src/domain/dispatch-operator-behind.ts"
     - "packages/core/src/domain/dispatch-log.ts"
     - "packages/core/src/domain/dispatch-message.ts"
     - "packages/core/src/domain/dispatch-liveness.ts"
@@ -50,7 +52,9 @@ links:
     - "packages/adapters/src/file/pm-notes-parser.ts"
     - "packages/adapters/src/repo/index.ts"
     - "packages/adapters/src/git/push.ts"
+    - "packages/adapters/src/git/fetch.ts"
     - "packages/cli/src/commands/dispatch.ts"
+    - "packages/cli/src/commands/sync.ts"
     - "packages/cli/src/output/dispatch-text.ts"
     - "packages/cli/src/production.ts"
     - "scripts/checks/no-shell-dispatch.ts"
@@ -61,9 +65,11 @@ links:
 
 ## Overview
 
-The dispatch engine is the typed per-ticket delivery path. One invocation resolves a harness, validates its input, runs the admission preflight, claims the repository's queue lease atomically with the dispatch family's per-ref verdict, spawns or resumes the lifecycle session through the delivered harness session port, appends one active `dispatch.lane` record at each session acquisition, watches the session with progress-based liveness, terminates a corroborated stall through the capability-gated harness `terminate` operation, and runs a bounded in-process restart loop before classifying the terminal outcome through the shared harness classifier and deriving the final delivery token from artifact, ledger, tracker, and CI truth rather than from an exit code. Exactly one durable attempt record is appended at the terminal classification, so the engine accrues dual-run evidence beside the bash stack.
+The dispatch engine is the typed per-ticket delivery path. One invocation resolves a harness, validates its input, runs the multi-repository refusal, runs the admission preflight, claims the lane's queue lease atomically with the dispatch family's admission verdict — single flight, the lane cap, the declared budget, and the lane's sync iteration, in that order — spawns or resumes the lifecycle session through the delivered harness session port, appends one active `dispatch.lane` record at each session acquisition, watches the session with progress-based liveness, terminates a corroborated stall through the capability-gated harness `terminate` operation, and runs a bounded in-process restart loop before classifying the terminal outcome through the shared harness classifier and deriving the final delivery token from artifact, ledger, tracker, and CI truth rather than from an exit code. Exactly one durable attempt record is appended at the terminal classification, so the engine accrues dual-run evidence beside the bash stack.
 
-Each dispatched work item runs its whole lifecycle in its own linked worktree: dispatch provisions it detached at the base tip after the repository lease is claimed and before the first phase, the lane's working directory and derived environment are the worktree's, an active lane resumes in the worktree it recorded, and the lane record carries its path. The main checkout stays parked on the base branch and clean for the whole lane ([Lane worktrees](#lane-worktrees)).
+Each lane holds a `worktree`-scope lease of its own rather than a repository-exclusive one, so a repository admits several lanes up to `lane.max-concurrent-lanes` (shipped default `1`) while the operator `queue claim` and the daemon keep their repository-exclusive lease. The lane's whole life to the pull request is bounded by the declared budget and by at most one sync iteration, and its `pr_creation` tail syncs the base through the prompt-required `sync <ref>` command before it creates the pull request ([Lane lease and admission](#lane-lease-and-admission), [Sync record](#sync-record)).
+
+Each dispatched work item runs its whole lifecycle in its own linked worktree: dispatch provisions it detached at the base tip after the lane lease is claimed and before the first phase, the lane's working directory and derived environment are the worktree's, an active lane resumes in the worktree it recorded, and the lane record carries its path and the base branch it was provisioned against. The main checkout stays parked on the base branch and clean for the whole lane ([Lane worktrees](#lane-worktrees)).
 
 A repository is either `dual-run` (bash authoritative, dispatch evidence only) or `authoritative` (dispatch primary, bash fallback). Authority changes only through a recorded, reversible handover that evaluates the four-condition evidence gate. The derived per-repository authority view is a plain file the bash entry points read without invoking the typed CLI, so the fallback keeps working when the typed stack is unavailable.
 
@@ -71,7 +77,7 @@ A repository is either `dual-run` (bash authoritative, dispatch evidence only) o
 
 The typed dispatch lane is parity-complete for the eleven result classes and the shell's supervision semantics: the durable lane, the atomic admission verdict, recorded-attempt resume, the tracker retry ladder, the stall termination, the in-process bounded restart loop, and the resolved spawn identity, title, and lifecycle prompt. It has no shell dependency, and the shell entry points remain the documented fallback until a separate handover.
 
-A one-shot dispatch is also the composition that owns its lane's peak-window enforcement. When automatic pausing is enabled and the selected harness declares the terminate operation, the run path composes the same profile-window watch the daemon runs, evaluated at every observation for the lane's whole life over the profile nominated at admission and stored on the lane record: it stops the session with the composed bounded grace, parks it with the window's end, keeps the repository lease live through the pause, waits, resumes the preserved session in the same worktree and branch, and returns one result whose summary states the pause and the resume — or names the terminal exhaustion when the window-end recovery exhausts its budget ([Provider Peak Pausing](feature-peak-pausing.md)). The watch is composed only for a harness that declares `terminate`, because its stop is that operation: a terminate-less harness such as the Claude Code adapter composes none, so its lanes run through a window and `lanes` reports `iteration-start-gating` for it even with pausing enabled. `dispatch stop <ref>` issues the same bounded-grace stop on operator request for a running lane.
+A one-shot dispatch is also the composition that owns its lane's peak-window enforcement. When automatic pausing is enabled and the selected harness declares the terminate operation, the run path composes the same profile-window watch the daemon runs, evaluated at every observation for the lane's whole life over the profile nominated at admission and stored on the lane record: it stops the session with the composed bounded grace, parks it with the window's end, keeps the lane's lease live through the pause, waits, resumes the preserved session in the same worktree and branch, and returns one result whose summary states the pause and the resume — or names the terminal exhaustion when the window-end recovery exhausts its budget ([Provider Peak Pausing](feature-peak-pausing.md)). The watch is composed only for a harness that declares `terminate`, because its stop is that operation: a terminate-less harness such as the Claude Code adapter composes none, so its lanes run through a window and `lanes` reports `iteration-start-gating` for it even with pausing enabled. `dispatch stop <ref>` issues the same bounded-grace stop on operator request for a running lane.
 
 It also owns the per-ref operator surface. Four read-only queries — `dispatch status <ref>`, `dispatch log <ref> [--tail <n>]`, `dispatch is-delivering [<ref>]`, and `dispatch last-message <ref>` — answer over the durable `dispatch.lane` record, a bounded per-ref harness-stdout artifact family, and a capability-gated transcript read, so an operator inspects a typed delivery without reading the shell's marker, PID, stdout, or last-message files. The queries append nothing, take no fence, start no process, delete nothing, and read no shell-owned path. `dispatch stop <ref>` is the family's one mutating operator command; it never writes outside a confirmed terminate ([Operator stop](#operator-stop)).
 
@@ -96,14 +102,14 @@ The shipped production composition wires the one-shot run path with its admissio
 
 A work-item reference matches `[A-Z]+-\d+`. The four operator queries join the family with the delivered grammar, refusal identities, and global `--json`; `--tail` is a `log`-only value flag. `dispatch stop` requires `--cause peak-window` and a `--until` end, accepted in the canonical ISO instant form (`2026-11-12T12:00:00Z`) or the exact millisecond form (`2026-11-12T12:00:00.000Z`); any other cause, or a missing end, is `input.value.rejected` at the grammar boundary before any lane read, the missing end carrying the delivered `until-required` reason, and a past end or a non-canonical end is the same classified refusal. The harness resolves from `--harness` when supplied and from the typed harness configuration otherwise; an unknown harness name is an input refusal. Grammar runs before any runtime call, and the handler returns data or a classified failure rather than choosing an exit digit.
 
-Refusals before any session attempt exists are: an unknown harness, rejected input, a provider profile nomination refusal (the delivery cannot nominate a profile), an admission preflight refusal (an unresolvable truth-read credential or a failing bounded admission read), a pre-session harness admission refusal (an out-of-window or indeterminate version, an unavailable integration mode, or an unreadable harness resolution), an un-expired standing peak-window park on a resume or a re-dispatch (`dispatch.resume-parked` at exit `2`), an active owner hold, a conflicting lease on another ref, a live lease that already records the requested ref (the atomic per-ref admission refusal), and the port-boundary profile refusals (an unrepresentable seat model, a named agent the profile assigns no seat, and a present empty or invalid agent identity). Each emits the classified top-level error envelope with its mapped identity and exit and appends no lease, attempt, lane, or queue record; the nomination refusal, the admission preflight, and the standing-park refusal are the pre-session refusals whose exit can be `2` (the nomination when every candidate is ineligible or when the refusal is seat-level with the selected profile eligible and no profile supplying the seat — `provider.profile.unavailable` in both cases), and the per-ref refusal names the live holder in the envelope-root `detail`. The version and mode refusals run before the lease claim; the port-boundary profile refusals run at spawn or resume after the lease is claimed and released, and still append no attempt record. A lane-worktree provisioning refusal is also pre-session but runs after the lease claim: it releases the claimed lease and appends no attempt, lane, or event ([Lane worktrees](#lane-worktrees)), so it is the one post-claim dispatch failure that records no attempt. Every other failure after the lease claim is an attempt-stage failure and appends exactly one attempt record with its pinned token and outcome.
+Refusals before any session attempt exists are: an unknown harness, rejected input, a multi-repository work item (the plan declares two or more member repositories, refused by name after one bounded plan read), a provider profile nomination refusal (the delivery cannot nominate a profile), an admission preflight refusal (an unresolvable truth-read credential or a failing bounded admission read), a pre-session harness admission refusal (an out-of-window or indeterminate version, an unavailable integration mode, or an unreadable harness resolution), an un-expired standing peak-window park on a resume or a re-dispatch (`dispatch.resume-parked` at exit `2`), an active owner hold, the lane-cap, declared-budget, and spent-sync-iteration refusals, a conflicting lease on another ref, a live lease that already records the requested ref (the atomic per-ref admission refusal), and the port-boundary profile refusals (an unrepresentable seat model, a named agent the profile assigns no seat, and a present empty or invalid agent identity). Each emits the classified top-level error envelope with its mapped identity and exit and appends no lease, attempt, lane, or queue record; the nomination refusal, the admission preflight, and the standing-park refusal are the pre-session refusals whose exit can be `2` (the nomination when every candidate is ineligible or when the refusal is seat-level with the selected profile eligible and no profile supplying the seat — `provider.profile.unavailable` in both cases), and the per-ref refusal names the live holder in the envelope-root `detail`. The version and mode refusals run before the lease claim; the port-boundary profile refusals run at spawn or resume after the lease is claimed and released, and still append no attempt record. A lane-worktree provisioning refusal is also pre-session but runs after the lease claim: it releases the claimed lease and appends no attempt, lane, or event ([Lane worktrees](#lane-worktrees)), so it is the one post-claim dispatch failure that records no attempt. Every other failure after the lease claim is an attempt-stage failure and appends exactly one attempt record with its pinned token and outcome.
 
 ## One-shot dispatch
 
 1. **Resolve the harness.** The flag wins over configuration; the selected adapter supplies spawn, resume, observe, collect, liveness, its declared `terminate` capability, and its declared gaps. For the opencode delivery harness the resolution also runs the single bounded version probe and evaluates the pinned window and the declared integration mode before the lease claim; an outside or indeterminate version refuses `harness.version.unsupported` or `harness.version.unknown`, and a requested non-default mode refuses `harness.mode.unavailable`.
 2. **Nominate the provider profile.** Immediately after input validation and before the credential preflight, the owner-hold gate, and the lease claim, the nomination resolves through the delivered profile seam and records `providerProfile` on the attempt record and on the daemon lane record ([Provider Peak Pausing](feature-peak-pausing.md)). A delivery that cannot nominate is refused pre-session with the resolve identity for its shape (`provider.profile.absent`, `provider.profile.invalid`, `provider.profile.capability-denied` at exit `1`; `provider.profile.unavailable` at exit `2` with the eligibility list, whether every candidate is ineligible or the refusal is seat-level with the selected profile eligible and no profile supplying the seat) — no lease, spawn, resume, attempt, lane, or queue record, and no event. A composed daemon supervision claim nominates through the same predicate before the claim.
-3. **Run the admission preflight.** After the harness resolves, input validates, and the nomination records, the preflight resolves the declared truth-read credential and performs one bounded work-item read. A refusal here is pre-session: no lease, spawn, resume, or record.
-4. **Admit and claim the lease atomically.** The dispatch claim decides the per-ref verdict inside the claim, from the live lease the claim observes atomically with its append: a live lease that records the requested ref — whichever holder — refuses `queue.single-flight` at exit `1` with the holder at the envelope root; a live lease on another ref refuses `queue.lease-conflict`; a stale lease is taken over with its incident evidence; no live lease claims. Store-fence contention (`state.lock.busy`) is a transient signal: the claim waits it out through the injected delay with reason `claim-fence`, in bounded steps whose cumulative wait never exceeds the queue lease TTL, and re-decides from the observed lease. A fence that never frees returns its typed `state.*` row, never a queue relabelling and never an internal containment identity. The claim itself uses the fixed holder `dispatch` and never renews, so a live same-ref lease under any holder is a refusal rather than a renewal; once claimed, the lane keeps its own lease live through the delivered renewal path for the whole run and park (step 9, [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)). An active owner hold refuses `queue.precondition.unmet` with reason `owner-hold` before the fence. Every refusal here is pre-session and opens no lease, spawn, resume, attempt, lane, or queue record and publishes no event. Otherwise the scheduling engine claims the repository-exclusive lease for the reference.
+3. **Refuse a multi-repository work item, then run the admission preflight.** After the harness resolves, input validates, and the nomination records, one bounded local read of the plan artifact in the invoking checkout decides whether the work item declares two or more member repository keys: if it does, the dispatch refuses `dispatch.multi-repository-unsupported` at exit `1` naming the work item and the member keys, before the queue-entry lookup and before any claim, spawn, resume, worktree, or record, and the main checkout is not used. An absent or unreadable plan keeps `queue.entry.unobserved`, and an unparseable or member-less plan behaves as before. The preflight then resolves the declared truth-read credential and performs one bounded work-item read. A refusal here is pre-session: no lease, spawn, resume, or record.
+4. **Admit and claim the lane lease atomically.** The claim decides every admission verdict inside the fence from the live lease it observes atomically with its append, in one declared order: a live lease that records the requested ref — whichever holder — refuses `queue.single-flight` at exit `1` with the holder at the envelope root; a live lane count at or above `lane.max-concurrent-lanes` for a work item that is not live refuses `queue.lease-conflict` (a live `repo-exclusive` lease fills every slot, so the count reads the full cap under it); a declared budget that cannot fund a further lane refuses `queue.budget-unmet`; a live lane that already consumed its one sync iteration refuses `queue.sync-budget-exhausted`; otherwise the claim acquires the `worktree`-scope lease under the per-lane key, or takes over a stale one with its incident evidence. Store-fence contention (`state.lock.busy`) is a transient signal: the claim waits it out through the injected delay with reason `claim-fence`, in bounded steps whose cumulative wait never exceeds the queue lease TTL, and re-decides from the observed lease. A fence that never frees returns its typed `state.*` row, never a queue relabelling and never an internal containment identity. The claim itself uses the fixed holder `dispatch` and never renews, so a live same-ref lease under any holder is a refusal rather than a renewal; once claimed, the lane keeps its own lease live through the delivered renewal path for the whole run and park (step 9, [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)). An active owner hold refuses `queue.precondition.unmet` with reason `owner-hold` before the fence. Every refusal here is pre-session and opens no lease, spawn, resume, attempt, lane, or queue record and publishes no event, so a refused lane leaves no partial lease, worktree, or record ([Lane lease and admission](#lane-lease-and-admission)).
 5. **Provision the lane's worktree, then spawn or resume.** Before any spawn or resume — and after the lease claim — the lane's worktree is provisioned once, or the lane is answered in-checkout ([Lane worktrees](#lane-worktrees)); a provisioning refusal ends the dispatch with the lease released. A fresh spawn receives the caller agent identity `pm`, the resolved single-seat binding (the agent identity, the seat, and that seat's resolved model), the deterministic title `ticket-<REF>`, and the delivery-lifecycle prompt parameterized by the work-item reference and the resolved base branch. A provisioned lane's spawn and every restart resume carry the lane's worktree as the descriptor's working directory. The adapter renders exactly one `--agent pm`, one `--model <seat model>`, and one `--title ticket-<REF>` for a fresh spawn, and no title for a resume. A role-less composition supplies neither the agent nor the binding, binds nothing, renders no title, records no binding, and is disclosed as an unresolved seat. The prompt is built, never constant: two references produce different prompts, and every prompt carries the five stable lifecycle sections (`state-detection`, `resume-sync`, `actions-by-state`, `eleven-phase-lifecycle`, `merge-authority`) with the reference and base branch interpolated. An opencode spawn returns its handle as soon as the first identified stream line arrives, before the session completes; a resume acquires the same way while preserving the existing session identity; a Claude Code spawn returns its handle when the bounded one-shot invocation completes.
 6. **Resolve a recorded attempt on `--resume-prompt`.** The lane resolver returns the newest recorded lane for the ref that carries a session identity — dispatch-owned (`dispatch.lanes:<ref>`) in any state, or a daemon lane in `delivering`, `detached`, or `preempted` — and the newest record wins, with the dispatch-owned record winning a timestamp tie. A recorded `pr-open` attempt is therefore resumable. A resolved lane is resumed, never replaced by a fresh spawn, and the recorded resume mode is `attach-continue`, or `resume-prompt-reentry` with its acknowledged prefill cost when the adapter lacks resume injection; completed phases are skipped idempotently. The operator resume is admitted regardless of the persisted restart bound, consumes no restart ordinal, and never re-nominates: a pre-change lane resumes on its recorded absence, classified, and is simply not window-pausable. An unknown session is a classified failure, never a silent fresh spawn. With no recorded lane, the operator text is an explicit fresh spawn, never a fabricated resume.
 7. **Append the durable lane record at acquisition.** Each successful acquisition — the first iteration and every restarted or resumed iteration — appends one `dispatch.lane` record with `state: "active"`, the session identity, the normalized repository, the attempt identity, the harness kind, the advisory owner facts (`processId` and `startedAt`), the 1-based iteration ordinal, the restarts consumed so far, the lane's worktree path when it runs in one, the nomination `providerProfile` when the lane was nominated, and the recorded time. Records are append-only and the latest record for the ref is the lane; a differing record for the same ref is a new append, never a rewrite. No prompt, transcript, diff, credential, or provider payload is carried. A failed lane append leaves the token unchanged and is disclosed as a bounded `lane:append-failed` evidence reference.
@@ -156,7 +162,7 @@ working tree.
 
 The engine exposes one optional `provisionWorktree` port. The production
 composition supplies it, and the engine invokes it exactly once — strictly after
-the repository lease is claimed and before any phase, spawn, or session — so the
+the lane lease is claimed and before any phase, spawn, or session — so the
 lease-first order is the engine's own sequence. A refusal is final: the lease is
 released and the dispatch fails with `dispatch.session.spawn-failed` naming the
 refused step, with zero retries, zero fallbacks, and zero overrides.
@@ -240,22 +246,70 @@ The preflight resolves the declared truth-read reference (`github-read`, the dec
 
 The 404 summary states that the provider reported the work item absent for this credential and names the reference; it does not assert that the reference is wrong, because an item the credential cannot see answers 404 exactly like an absent one. The engine result error-kind union admits the existing `provider` and `config` kinds additively; `DOMAIN_KINDS`, the error-table row count, the tokens, the projections, and the exits are unchanged. The credential refusal carries a narrow trusted-refusal marker that the CLI classifier honours only for `config.credential.missing` — the one config-summary suppression exemption — so the bounded identifier-only summary reaches both machine and human output without reopening the untrusted-config suppression, and the engine result carries the three forwarded projection fields beside the marker (GH-394). The preflight applies to a fresh dispatch and to a resume alike; daemon-driven lane launches do not run it. The supported operator provisioning paths are documented in [Tracker Credential Provisioning](../../guides/tracker-credential-provisioning.md).
 
-## Per-ref single-flight admission
+## Lane lease and admission
 
-The dispatch family's per-ref verdict is decided **inside** the claim, from live
-lease truth observed atomically with the claim's own append, so a live same-ref
-lease can never slip past a separate pre-claim read (TDR-0050). It is one
-predicate shared by `dispatch <ref>` and a composed daemon supervision claim,
-because both claim with a fixed holder and the claim itself never renews
-mid-flight; once a one-shot lane holds the lease, its own renewal keeps the lease
-live for the run and the park (step 9, [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)):
+A dispatch lane holds a **lane lease**: a queue lease with the `worktree` scope
+under the per-lane key `queue.leases:<repository>#<ref>`. The scope set and the
+implemented scope set both name `repo-exclusive` and `worktree`; the operator
+`queue claim` and the daemon keep the `repo-exclusive` lease under the delivered
+repository key `queue.leases:<repository>`, so those paths still admit at most one
+lane per repository. The fold yields at most one active lease per
+`(repository, work item)`; a duplicate acquisition for one lane is a corrupted
+history that fails closed, while two valid lanes of one repository may share a
+holder and an instant. Liveness, staleness, and takeover are unchanged: a lease
+whose heartbeat age is at or beyond `queue.lease-ttl` is stale and is taken over
+with its incident evidence, and a live lease is never taken over. The state root
+is the clone's, so a lease written from one linked worktree is visible to a
+dispatch from another and per-work-item single flight holds across worktrees
+([TDR-0080](../../decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md)).
 
-| Live lease state for the requested ref's repository | Outcome | Session |
+Every admission verdict is decided **inside** the claim, from live lease truth
+observed atomically with the claim's own append, so a live same-ref lease can
+never slip past a separate pre-claim read (TDR-0050). It is one predicate shared
+by `dispatch <ref>` and a composed daemon supervision claim, because both claim
+with a fixed holder and the claim itself never renews mid-flight; once a one-shot
+lane holds the lease, its own renewal keeps the lease live for the run and the
+park (step 9, [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)).
+The order is fixed, and each step is decided only when the earlier ones admit:
+
+| Admission state, in order | Outcome | Session |
 |---|---|---|
-| records the requested ref, any holder | `queue.single-flight`, exit `1`, envelope-root `detail.holder` | none |
-| records another ref | `queue.lease-conflict`, exit `1` | none |
-| no live lease | claimed; one `acquired` record | the dispatch proceeds |
-| stale lease (heartbeat age at or beyond `queue.lease-ttl`) | taken over with incident evidence; one `taken-over` record | the dispatch proceeds |
+| a live lease records the requested ref, any holder | `queue.single-flight`, exit `1`, envelope-root `detail.holder` | none |
+| the live lane count is at or above `lane.max-concurrent-lanes` and the work item is not live | `queue.lease-conflict`, exit `1`; above cap `1` the bounded detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease | none |
+| the declared budget cannot fund a further lane | `queue.budget-unmet`, exit `1` | none |
+| a live lane already consumed its one sync iteration | `queue.sync-budget-exhausted`, exit `1` | none |
+| nothing live, or a stale lease on the requested ref | claimed under the per-lane key: one `acquired` record, or `taken-over` with incident evidence for a stale lease | the dispatch proceeds |
+
+The live lane count is the repository's live lane leases; a live
+`repo-exclusive` lease fills every slot, so the count reads the full cap under
+one. Above cap `1` the capacity refusal keeps the delivered `queue.lease-conflict`
+identity, exit, category, summary, and remediation, and carries the capacity facts
+only in its bounded detail `cap:<n>; live:<n>`, naming the deterministic newest
+other-ref live lease by latest `acquiredAt` and then `leaseId`. At the shipped
+cap `1` no capacity text appears, so the delivered refusal is unchanged.
+
+The declared budget is the funding policy: `lane.min-paid-balance-per-lane` (the
+floor, default `0`) and the operator-declared `lane.paid-balance` (absent by
+default). A floor of `0` always funds; a positive floor admits a further lane only
+when a declared balance is at least `floor × (live + 1)`, with the live count
+starting at `0`, so the first lane of an empty repository still needs
+`floor × 1`. Nothing on this path reads spend. The refusal names the floor, the
+required total, and the declared balance or its absence.
+
+The sync iteration is the lane's one **completed** append-only merge of the base.
+A lane that already consumed it is refused a second lane: the claim reads the live
+lane's `dispatch.lane-sync` family with one bounded prefix-scoped verified read
+filtered in memory, and any record in the family that carries `iteration` marks
+the iteration spent — a later `up-to-date` record never hides an earlier consumed
+iteration, because consumption is a whole-life fact while the lane's current sync
+state is latest-wins. An unreadable family is not "no consumption": admission
+fails closed with the delivered `state.*` identity and admits no lane.
+
+A lane cap above `1` requires worktree lanes: `lane.max-concurrent-lanes` greater
+than `1` together with `lane.disable-worktrees: true` is refused at configuration
+validation with the delivered `config.value.invalid` naming
+`lane.max-concurrent-lanes`, because two lanes would otherwise share one checkout
+(the worktree guard, [Configuration Layer](feature-config-layer.md)).
 
 A same-ref lease is by definition a dispatch that is already running, so the
 second dispatch is refused even when the live holder identity matches the
@@ -285,14 +339,20 @@ declared verdicts; `fallback.internal` is never surfaced for an admission
 outcome. A refusal appends no lease, attempt, lane, or queue record, starts no
 session, and publishes no event.
 
-The refusal names the holder at the failure-envelope root: an additive optional,
+The single-flight refusal names the holder at the failure-envelope root: an additive optional,
 command-declared `detail` object whose only member is `holder`, single line,
 bounded to 128 characters, identifiers only, with no credential, session id, or
 provider payload. `CommandResultError` keeps exactly its six delivered fields and
 `error.detail` is not a placement; the success-shaped `data.error.detail` slot
 described above is a separate, attempt-stage field (TDR-0027). The exit stays the
 row's projection class (`user-validation` → `1`), and the row is retryable once
-the holding lane ends.
+the holding lane ends. The `queue.lease-conflict` capacity text (`cap:<n>;
+live:<n>` with the named newest other-ref live lease) and the
+`queue.budget-unmet` and `queue.sync-budget-exhausted` facts (the floor, the
+required total, the declared balance or its absence, and the live lane that spent
+its iteration) are carried in each refusal's bounded single-line summary, not in
+the envelope `detail` object. Every one of the four
+refusals appends nothing and starts nothing.
 
 The sibling `queue claim` path keeps its holder-aware outcomes, because it claims
 with the caller's own holder and is the only claim path whose claim-time renewal
@@ -301,9 +361,10 @@ starts no session, another holder's same-ref lease refuses
 `queue.single-flight`, and a lease on any other ref refuses the delivered
 `queue.lease-conflict`. Its own-holder renewal, repository exclusivity, and its TTL
 are unchanged, and the dispatch lane's post-claim renewal runs through the same
-delivered renewal path. The scheduling engine's
-per-pass single-flight (one action per repository per pass) and its `repo-free`
-readiness condition are unchanged and are different controls.
+delivered renewal path. The scheduling engine's per-pass projection, its
+`repo-free` readiness condition (now the repository's free lane slots), and its
+precedence capacity are different controls, documented on the
+[Scheduling Engine](feature-scheduling-engine.md).
 
 ## Durable per-ref lane record
 
@@ -323,6 +384,7 @@ ownership:
 | `state` | `active` at each session acquisition, `terminal` at the final classification. |
 | `lastToken`, `lastOutcome` | Present only on a terminal record. |
 | `worktreePath` | The lane's linked-worktree path, present exactly when the lane runs in its own worktree; absent on a lane that runs in the invoking checkout (the disable-worktrees shape). Additive and optional, so a record without it reads normally. |
+| `baseRef` | The base branch the lane was provisioned against, written on every `active` record the invocation appends. Additive and optional: absent on a pre-change record, and a lane whose record carries none resolves its base from the composition's resolved base until its own first fetch records one. |
 | `providerProfile` | The provider profile nominated at admission, present on every `active` record the invocation appends (the first acquisition and every restart or post-park resume), so a latest-wins read always finds it. Additive and optional: absent on a pre-change record and never fabricated, and a lane recorded without it is not window-pausable. |
 | `recordedAt` | The recorded instant. |
 
@@ -404,11 +466,80 @@ or a checkout head that could not be read — is disclosed as an answer with no
 recorded instant, never as a record claiming a push that did not happen, and the
 act is not retried.
 
+## Sync record
+
+`dispatch.lane-sync` (`delivery.dispatch.lane-sync.v1`, key
+`dispatch.lane-syncs:<ref>`) is the append-only record of one sync invocation. The
+prompt-required `sync <ref>` command writes it once per default-form invocation
+that performed an act — fetched the base, or failed to resolve one — and produced
+a record outcome, including `up-to-date`; the answer-only
+`sync-budget-exhausted` refusal merges nothing and appends no record. The dispatch
+engine reads the family and writes it never. The command's grammar, refusals, and
+answer contract are published on its [reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md);
+the engine's use of it is stated here:
+
+| Field | Meaning |
+|---|---|
+| `schema`, `ref`, `repository` | `delivery.dispatch.lane-sync.v1`, the work-item reference, and the normalized `host/owner/name` repository identity. |
+| `branch`, `baseRef` | The change branch and the base branch; `baseRef` is present exactly when a base resolved. |
+| `baseHead` | The full-hex base head the one bounded fetch recorded; absent exactly on a `failed` record. |
+| `headBefore`, `headAfter` | The lane head before the act, and after a merge; `headBefore` is present exactly when the lane's HEAD could be read before the act (absent, never an empty string or a fabricated SHA, when it could not), and `headAfter` is present exactly when the outcome is `synced`. |
+| `outcome` | `up-to-date`, `synced`, `conflicted`, or `failed`. |
+| `paths`, `pathsTotal` | The conflicted paths, present exactly when the outcome is `conflicted`, sorted and truncated to the largest whole-path prefix that fits the 1024-byte record and to at most the delivered `MERGE_MAX_CONFLICT_PATHS` bound of 8 entries, so no partial path is ever carried; `pathsTotal` is the additive integer total of conflicted paths detected before truncation, present exactly when the outcome is `conflicted`, so a wide conflict keeps its total beside the cut prefix. The merge is aborted. |
+| `cause` | One closed cause token, present exactly when the outcome is `failed`. |
+| `iteration` | `1`, present exactly when the invocation that wrote the record completed a merge. |
+| `attemptId`, `sessionId` | The newest readable `dispatch.lane` record's identities; present exactly when a lane record was readable. |
+| `recordedAt` | The recorded instant. |
+
+The payload carries identifiers, refs, and full-hex SHAs only and is bounded at
+1024 UTF-8 bytes, a bound that keeps production-length `attemptId`/`sessionId`
+values when a lane record is readable; no stderr, remote URL, diff, prompt,
+transcript, credential, or provider payload enters it, and git's failure text is
+classified inside the fetch and merge seams and discarded. A record-append failure
+follows one declared split: a `synced` outcome and both `up-to-date` answers (the
+command's and the merge port's) fail closed with the delivered
+`state.write.failed` identity at exit `2`, while a `conflicted` or `failed` outcome
+keeps its own data-bearing answer at exit `1` with `recorded: false`, so the
+conflicted paths or the failure `cause` stay visible. The read is one bounded
+verified read of the retained window, prefix-scoped to the ref; an unreadable family fails closed with
+the delivered `state.*` identity and is never read as "no consumption".
+
+Consumption and current state are distinct. The lane's **current sync state** is
+the newest record (latest-wins per work item). Its **consumption** is decided by
+any record in the family that carries `iteration`, so a later `up-to-date` record
+never hides an earlier consumed iteration; the same one family read yields both.
+The `sync` answer carries a `behind` boolean when computable and a `consumed`
+boolean on every form — `true` exactly when any record in the family carries
+`iteration`, distinct from `iteration`, which is present only when the invocation
+itself completed a merge. `--check` reports the newest record's outcome plus
+`behind` and invents no outcome.
+
+The classification folds the record into the attempt's reserved evidence
+references — `sync:<outcome>` over the record outcomes `up-to-date`, `synced`,
+`conflicted`, and `failed`, plus `sync-cause:<cause>` on a `failed` record — once
+per terminal classification. The answer-only `sync-budget-exhausted` refusal is
+never folded, because no record exists for it. The evidence is a disclosure, not a
+claim: it neither changes the result token nor suppresses a delivered failure row.
+
+The sync tail's order is the `pr_creation` sequence: `sync <ref>`, then — when the
+answer's `consumed` is `true` and no pull request exists — the post-sync
+commit-range gate over the corrected range, the synced-head push, and one CI-only
+head read on the pushed head, and only then the pull request. A conflict, an unmet
+merge precondition, a `FAIL` or unresolved `ERROR` gate, a refused push, and a red,
+pending, or unknown CI each stop the tail with no pull request; the lane is never
+reported as a mergeable pull request. The one bounded fetch uses
+`fetch --no-tags --refmap= <remote> <base>` so only `FETCH_HEAD` is written; the
+merge is append-only and refuses before mutating unless `HEAD` is attached on the
+change branch, the tree is clean (no tracked or staged modification and no merge or
+rebase in progress; untracked files are permitted), and no merge is in progress
+([Quality Gates and PR](feature-quality-gates-and-pr.md), [Delivery Lifecycle](feature-delivery-lifecycle.md)).
+
 ## Operator surface
 
 Four read-only queries answer per-reference operator questions over the durable lane
-record, the two additive record families the lane facts are folded from (the
-`peak-window` park record and the `dispatch.lane-push` record), and two
+record, the three additive record families the lane facts are folded from (the
+`peak-window` park record, the `dispatch.lane-push` record, and the
+`dispatch.lane-sync` record), and two
 reference-scoped read sources; one mutating command,
 `dispatch stop <ref>`, requests a lane's bounded-grace stop. Each answer carries
 exactly one
@@ -469,9 +600,24 @@ remote-equality claim, and it reads no branch and no remote. Absence is one answ
 covering three states the fact does not distinguish: the push never ran, a
 pre-act resolution refusal appended no record, and a record that did not land
 ([reference page](../../planning/oss-tooling/milestones/m4/commands/push.md)).
+It carries a third additive optional fact, `behind`, computed within the delivered
+lane read plus the park and lane-push reads: at most one bounded lane-sync family
+read per answer, taken only when at least one listed lane has a worktree path (none
+when no listed lane has one), and at most two bounded read-only local git
+invocations per lane — the ancestry read, plus the base-ref head resolution only
+when no sync record stands. The comparison base is the base head the lane's newest
+sync record fetched, and otherwise the local head of the lane record's `baseRef`;
+with neither recordable the fact is absent rather than guessed. The read performs
+zero network calls, takes no fence, appends and deletes nothing. `true` means the
+lane's branch does not contain that base head; the fact is advisory and carries no
+merge authority (the merge-time backstop is `merge.sync-required`). Every
+delivered member and line stays byte-identical when the fact is absent, and a
+pre-change store whose lanes carry no worktree path pays the delivered three reads
+plus at most one.
 The human form renders `worktreePath=<path>` as the last line only when the record
-carries it, the park members only when the park fact is present, and the
-`lanePush` members only when the push fact is present. The
+carries it, the park members only when the park fact is present, the
+`lanePush` members only when the push fact is present, and `behind=<true|false>` only
+when the sync fact is present. The
 derived values follow four rules:
 
 | Fact | Derivation |
@@ -853,16 +999,16 @@ Every dispatch failure class pins one result token, one engine outcome, one exit
 | Lifecycle push failure — the bounded ensure-push act at the `pr-open` arm is rejected, fails, times out (a spawn-level act failure included), or parity remains unmet after it | exactly one | `failed` | `failed` | 1 | not applicable, token null, reason `push-parity-unmet` |
 | Post-spawn `harness.collect` failure (a session existed but its evidence could not be read) | exactly one | `state-unverified` | `failed` | 2 | not applicable, token null, reason `comparison-source-unavailable` |
 | Harness spawn refusal (no error identity) | exactly one | `noop-lane-permission` | `refused` | 1 | not applicable, token null, reason `dispatch-session-family` |
-| Unknown harness, rejected input, a nomination refusal, an active owner hold, a live same-ref lease, or a lease conflict on another ref before a spawn | none | none (a nomination refusal carries the profile resolve identity `provider.profile.absent`, `provider.profile.invalid`, `provider.profile.capability-denied`, or `provider.profile.unavailable`; an owner hold carries `queue.precondition.unmet` with blocking reason `owner-hold`; a live same-ref lease carries `queue.single-flight` with the holder at the envelope root; another ref carries `queue.lease-conflict`) | none | 1, or 2 for `provider.profile.unavailable` | none |
+| Unknown harness, rejected input, a multi-repository work item, a nomination refusal, an active owner hold, a live same-ref lease, a lease-capacity, budget, or sync-iteration refusal on another ref before a spawn | none | none (a nomination refusal carries the profile resolve identity `provider.profile.absent`, `provider.profile.invalid`, `provider.profile.capability-denied`, or `provider.profile.unavailable`; an owner hold carries `queue.precondition.unmet` with blocking reason `owner-hold`; a live same-ref lease carries `queue.single-flight` with the holder at the envelope root; a capacity refusal carries `queue.lease-conflict`; the budget and sync refusals carry `queue.budget-unmet` and `queue.sync-budget-exhausted`; a multi-repository work item carries `dispatch.multi-repository-unsupported`) | none | 1, or 2 for `provider.profile.unavailable` | none |
 | Credential or admission-read refusal before a spawn | none | none (the top-level error carries the mapped identity) | none | 1 or 2 per the admission table | none |
 
-All six recorded failure classes count for class coverage as exposure, make no success claim, create no divergence, and block nothing. The post-spawn collection failure is attempt-stage because a session existed; the engine records the unevaluable attempt at exit `2` instead of returning it unrecorded, and it is not one of the seven pre-session refusal kinds. A worktree provisioning refusal shares the spawn-failure identity but records no attempt, because it ends the dispatch before any session; it therefore contributes no exposure to class coverage. The lifecycle push failure is the one identity-less row: its envelope is the delivered data-bearing shape with no top-level error, and the PR URL is retained in both output modes.
+All six recorded failure classes count for class coverage as exposure, make no success claim, create no divergence, and block nothing. The post-spawn collection failure is attempt-stage because a session existed; the engine records the unevaluable attempt at exit `2` instead of returning it unrecorded, and it is not one of the pre-session refusal kinds. A worktree provisioning refusal shares the spawn-failure identity but records no attempt, because it ends the dispatch before any session; it therefore contributes no exposure to class coverage. The lifecycle push failure is the one identity-less row: its envelope is the delivered data-bearing shape with no top-level error, and the PR URL is retained in both output modes.
 
-No failure class here adds an error identity. A missing `terminate` capability is not a failure identity: an adapter that declares no terminate capability is never asked, and one that is asked returns the delivered `harness.capability.gap` by name. The lane record, the terminate result, the stall verdict, tracker exhaustion, the push-parity outcome, and the lane's own push are recorded as bounded attempt evidence references — `lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed` and `push:<verdict>` (the closed verdict set `clean`, `pushed`, `failed`) in the reserved block ahead of the slice, `lane-push:<verdict>` and `lane-push-cause:<cause>` beside them, and `terminate:terminated`/`terminate:escalated`/`terminate:reaped`/`terminate:failed`, `liveness:<verdict>`, `tracker:exhausted`, `economics:exhaustion`, and `economics:restart-failed` riding the sliced evidence — never as identities and never as a new error row or domain kind.
+No failure class here adds an error identity. A missing `terminate` capability is not a failure identity: an adapter that declares no terminate capability is never asked, and one that is asked returns the delivered `harness.capability.gap` by name. The lane record, the terminate result, the stall verdict, tracker exhaustion, the push-parity outcome, the lane's own push, and the lane's sync are recorded as bounded attempt evidence references — `lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed` and `push:<verdict>` (the closed verdict set `clean`, `pushed`, `failed`) in the reserved block ahead of the slice, `lane-push:<verdict>` and `lane-push-cause:<cause>` beside them, `sync:<outcome>` and `sync-cause:<cause>` beside them too, and `terminate:terminated`/`terminate:escalated`/`terminate:reaped`/`terminate:failed`, `liveness:<verdict>`, `tracker:exhausted`, `economics:exhaustion`, and `economics:restart-failed` riding the sliced evidence — never as identities and never as a new error row or domain kind.
 
-The reserved block ahead of the sixteen-reference slice holds the five delivered disclosures (`lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed`, `push:<verdict>`) plus at most two lane-push references (`lane-push:pushed` on an accepted act, or `lane-push:failed` with `lane-push-cause:<cause>` on a refusal), so its maximum is seven of sixteen and a disclosure is never truncated away. `tracker:exhausted` is sliced evidence, not reserved: a full slice may drop it, and its absence is the declared truncation rather than a lost disclosure. `lane-push:<verdict>` answers whether the lane's own act reached the remote; `push:<verdict>` answers what the engine's parity act observed. They are distinct prefixes with distinct meanings and both stay readable in the digest.
+The reserved block ahead of the sixteen-reference slice holds the five delivered disclosures (`lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed`, `push:<verdict>`) plus at most two lane-push references (`lane-push:pushed` on an accepted act, or `lane-push:failed` with `lane-push-cause:<cause>` on a refusal) plus at most two sync references (`sync:<outcome>`, with `sync-cause:<cause>` on a `failed` record), so its maximum is nine of sixteen and a disclosure is never truncated away. `tracker:exhausted` is sliced evidence, not reserved: a full slice may drop it, and its absence is the declared truncation rather than a lost disclosure. `lane-push:<verdict>` answers whether the lane's own act reached the remote; `push:<verdict>` answers what the engine's parity act observed; `sync:<outcome>` answers the lane's current sync result. They are distinct prefixes with distinct meanings and all stay readable in the digest.
 
-Interpretive note for the closure formulas (NG-2/DM-3): the closure forbids new result tokens, error identities, error-table rows, derivation arms, and corroboration sources. The failure-classification table is the declaredly growing structure, and its one identity-less row is the lifecycle push failure, whose comparison treatment is the `push-parity-unmet` reason. The dispatch record kinds are the set this page inventories — `dispatch.lane`, `dispatch.attempt`, `dispatch.divergence`, `dispatch.handover`, and `dispatch.lane-push` — and the lane-push kind carries the lane's own act without touching the attempt schema, the derivation, or the comparison vocabulary.
+Interpretive note for the closure formulas (NG-2/DM-3): the closure forbids new result tokens, error identities, error-table rows, derivation arms, and corroboration sources. The failure-classification table is the declaredly growing structure, and its one identity-less row is the lifecycle push failure, whose comparison treatment is the `push-parity-unmet` reason. The dispatch record kinds are the set this page inventories — `dispatch.lane`, `dispatch.attempt`, `dispatch.divergence`, `dispatch.handover`, `dispatch.lane-push`, and `dispatch.lane-sync` — and the lane-push and lane-sync kinds carry the lane's own acts without touching the attempt schema, the derivation, or the comparison vocabulary.
 
 ### Text and machine output
 
@@ -904,7 +1050,7 @@ Every dispatch that reaches classification, including an attempt-stage failure, 
 | Comparison | Class (`verify-change`, `tracker-truth`, `not-applicable`), token or null, outcome (`match`, `mismatch`, `not-applicable`), optional reason, and `urlResolved` for tracker facts. |
 | Classification | False-success flag, divergence reference when a comparison mismatches, tri-state corroboration per source (`pm-notes`, `tracker`, `ci`). |
 | Resume | Resume mode and prefill-cost acknowledgement when the attempt resumed a lane. |
-| Bounds | At most 16 bounded evidence references, with the five delivered disclosures (`lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed`, `push:<verdict>`) and at most two lane-push references (`lane-push:<verdict>`, `lane-push-cause:<cause>`) reserved ahead of the slice, so a disclosure is never truncated away — seven of sixteen at most; `tracker:exhausted` rides the slice; no prompt, transcript, diff, credential, or raw provider payload. |
+| Bounds | At most 16 bounded evidence references, with the five delivered disclosures (`lane:append-failed`, `lease:not-owned`, `lease:renewal-failed`, `park:recovery-append-failed`, `push:<verdict>`) and at most two lane-push references (`lane-push:<verdict>`, `lane-push-cause:<cause>`) and at most two sync references (`sync:<outcome>`, `sync-cause:<cause>`) reserved ahead of the slice, so a disclosure is never truncated away — nine of sixteen at most; `tracker:exhausted` rides the slice; no prompt, transcript, diff, credential, or raw provider payload. |
 
 The attempt record's shape is unchanged by the lane: it gains no lane field, and
 the durable lane record is the resumable artifact. The record is appended once at
@@ -1098,7 +1244,7 @@ The typed side writes and reads the same derived view under the same project roo
 
 ## Error identities
 
-The `dispatch` error kind carries five rows; four are non-retryable with consequence `not_landed`, and the fifth is a transient, retryable pre-session refusal:
+The `dispatch` error kind carries six rows; five are non-retryable with consequence `not_landed`, and the sixth is a transient, retryable pre-session refusal:
 
 | Code | Category | Projection | Exit | Meaning |
 |---|---|---|---|---|
@@ -1107,6 +1253,7 @@ The `dispatch` error kind carries five rows; four are non-retryable with consequ
 | `dispatch.resume-uneconomical` | user | user-validation | 1 | Resume admission was refused on an existing lane. |
 | `dispatch.state-unverified` | platform | platform-provider | 2 | Dispatch truth could not be read, so no verdict was derived. |
 | `dispatch.resume-parked` | transient | platform-provider | 2 | A resume or a re-dispatch was refused because the lane's standing `peak-window` park has not expired. The bounded summary names the park's cause and `until`; the remediation is to resume after the recorded `until`. Nothing is written — no session, no park, no event — and `lanes` and `board` keep showing the lane parked. |
+| `dispatch.multi-repository-unsupported` | user | user-validation | 1 | The work item's plan declares two or more member repository keys. The dispatch refuses by name after one bounded local plan read, before the claim; nothing is appended and the main checkout is not used. |
 
 Every dispatch failure resolves by exact code; no kind-only dispatch discriminant is assumed to resolve to one row. Prose is never identity, and no dispatch path exits outside `{0, 1, 2}`.
 
@@ -1123,7 +1270,7 @@ projection, never a fabricated `absent`, `false`, or `no-log`; and `dispatch sto
 refuses a lane that is not running with the delivered
 `queue.precondition.unmet` and adds no row of its own.
 
-The admission refusals and resolve failures reuse delivered identities, with one registered exception. An admission refusal carries an existing `provider`, `config`, or `input` identity (the admission table above), except a standing park that has not expired, which is the registered `dispatch.resume-parked` row; the nomination refusal reuses the profile resolve identities (`provider.profile.absent`, `provider.profile.invalid`, `provider.profile.capability-denied`, `provider.profile.unavailable`) and adds no identity of its own; a resolve store failure carries the failing `state` identity with `kind: "state"`; and an absent divergence identifier is `input.value.rejected` with `kind: "input"`. The engine's local result error-kind union admits the existing `provider` and `config` kinds; `DOMAIN_KINDS` is unchanged and the error-table row count moves by exactly that one row.
+The admission refusals and resolve failures reuse delivered identities, with two registered exceptions. A standing park that has not expired is the registered `dispatch.resume-parked` row, and a multi-repository work item is the registered `dispatch.multi-repository-unsupported` row. An admission refusal otherwise carries an existing `provider`, `config`, `input`, or `queue` identity (the admission table above); the nomination refusal reuses the profile resolve identities (`provider.profile.absent`, `provider.profile.invalid`, `provider.profile.capability-denied`, `provider.profile.unavailable`) and adds no identity of its own; a resolve store failure carries the failing `state` identity with `kind: "state"`; and an absent divergence identifier is `input.value.rejected` with `kind: "input"`. The engine's local result error-kind union admits the existing `provider`, `config`, and `dispatch` kinds; `DOMAIN_KINDS` is unchanged.
 
 The lane record, the terminate result, the restart loop, the tracker ladder, and the parity battery add no identity either. A missing terminate capability reuses the delivered `harness.capability.gap`, a durable `dispatch.lane` record is state, not an error identity, and no domain kind, error row, or projection moves.
 
@@ -1148,11 +1295,15 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Lane records retained per verified read | 5,000 |
 | Lane-push records retained per verified read | 5,000 |
 | Lane-push record payload | 512 UTF-8 bytes, single-line members, identifiers and full-hex SHAs only |
+| Lane-sync records retained per verified read | 5,000 |
+| Lane-sync record payload | 1024 UTF-8 bytes, identifiers, refs, and full-hex SHAs only |
+| Sync fetch child timeout | 60 000 ms default, one attempt, no retry |
+| `behind` read | at most one bounded lane-sync family read per operator answer, taken only when a listed lane has a worktree path, and at most two bounded local read-only git invocations per lane |
 | `last_message` | 512 characters, single line, redacted |
 | `data.error.detail` | 256 characters, identifiers only, single line |
 | Envelope-root `detail.holder` | 128 characters, identifiers only, single line |
 | Evidence references per record | 16 |
-| Evidence references reserved ahead of the slice | 7 at most (five delivered disclosures plus at most two lane-push references) |
+| Evidence references reserved ahead of the slice | 9 at most (five delivered disclosures plus at most two lane-push references plus at most two sync references) |
 | Divergence resolution note | 240 characters |
 | Unresolved divergence ids in a summary | 20 |
 | Evidence classes | `pilot`, `controlled-proof`, `smoke`, `fixture` |
@@ -1168,14 +1319,23 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Ensure-push child timeout | 60 000 ms default, injectable through the seam options, no new configuration key |
 | Restart bound | `lane.restart-budget`, 3 default |
 | Liveness cadence | `lane.liveness-interval`, 30 000 ms default |
+| Lane cap | `lane.max-concurrent-lanes`, positive integer, 1 default |
+| Declared budget | `lane.min-paid-balance-per-lane` (floor, non-negative integer, 0 default) and `lane.paid-balance` (non-negative integer in minor units, absent default) |
+| Sync CI read window | `lane.ci-wait`, non-negative integer milliseconds, 1 800 000 ms default |
 | Lane worktree path | `<worktree-root>/<checkout-basename>-<ref>`; the default root is the main checkout's parent directory |
 | Worktree provisioning steps | the gate temporary directory, then lockfile install, then workspace gate build |
 | Worktree provisioning child timeout | 30 000 ms per install and build child (`CLOSEOUT_OPERATION_TIMEOUT_MS`) |
 | Lane worktrees per work item | 1 per active lane — resume reuses the recorded worktree across the lane's attempts; a closed-out lane's worktree is removed, and the reference's next lane provisions a fresh one |
 
 Configuration reuses the delivered harness branch and the `lane` policy keys:
-`lane.liveness-interval` (default `30000` ms) is the liveness cadence and
-`lane.restart-budget` (default `3`) is the restart bound; `lane.worktree-root`
+`lane.liveness-interval` (default `30000` ms) is the liveness cadence,
+`lane.restart-budget` (default `3`) is the restart bound,
+`lane.max-concurrent-lanes` (positive integer, default `1`) is the per-repository
+lane cap, `lane.min-paid-balance-per-lane` (non-negative integer in minor units,
+default `0`) and `lane.paid-balance` (non-negative integer in minor units, absent by
+default) are the declared budget, and `lane.ci-wait` (non-negative integer
+milliseconds, default `1 800 000` ms) is the sync tail's bounded CI read window;
+`lane.worktree-root`
 (absent means the sibling-of-main-checkout default) and `lane.disable-worktrees`
 (absent or `false` keeps worktree lanes on) declare the worktree lane;
 `lane.disable-peak-pausing` (absent or `false` keeps automatic pausing on, `true`
@@ -1192,7 +1352,9 @@ seam, not declared as shipped values. The terminate grace borrows
 `coordinator.kill-grace` (default `20000` ms) because it is a signalling grace
 with identical semantics, the fence wait is bounded by `queue.lease-ttl`
 (default `90000` ms), and the lease renewal cadence derives from
-`lane.liveness-interval` and `queue.lease-ttl`. Dispatch introduces no other
+`lane.liveness-interval` and `queue.lease-ttl`. A lane cap above `1` with
+`lane.disable-worktrees: true` is the delivered configuration refusal naming
+`lane.max-concurrent-lanes`. Dispatch introduces no other
 configuration key and reads no
 ambient environment outside the injected harness descriptor, the credential seam,
 and the provisioning child's inherited `PATH` — which the worktree's dependency
@@ -1208,15 +1370,17 @@ The enduring coverage map is the [dispatch engine test specification](../../qual
 
 The dispatch-owned peak watch and the operator stop are covered by the behaviour suites `dispatch-peak-parity`, `dispatch-peak-watch`, `dispatch-peak-episode`, `dispatch-peak-stop-grace`, `dispatch-peak-preservation`, `dispatch-peak-recovery`, `dispatch-peak-resume`, `dispatch-peak-standing-park`, `dispatch-peak-nomination`, `dispatch-peak-isolation`, `dispatch-peak-owner-hold`, `dispatch-peak-result`, `dispatch-peak-surfaces`, `dispatch-peak-mode`, `dispatch-peak-setting`, `dispatch-peak-spend`, `dispatch-peak-byte-identical`, `dispatch-peak-determinism`, `dispatch-peak-production`, `dispatch-peak-lease-park`, `dispatch-lease-liveness`, `dispatch-stop`, `dispatch-stop-cause`, `dispatch-stop-refusal`, `dispatch-stop-safety`, `dispatch-stop-handoff`, and `dispatch-stop-race`, with the enduring coverage map in the [dispatch engine test specification](../../quality/test-specs/test-spec-dispatch-engine.md).
 
+The lane lease, the cap, the declared budget, the sync tail, the `behind` fact, and the multi-repository refusal are covered by the behaviour suites `queue-lane-lease`, `queue-lane-lease-read-cost`, `dispatch-lane-cap`, `dispatch-lane-cap-atomicity`, `dispatch-lane-budget`, `dispatch-lane-sync-admission`, `dispatch-lane-sync-record`, `dispatch-lane-sync-fold`, `dispatch-sync-command`, `dispatch-sync-bounds`, `dispatch-sync-tail`, `dispatch-sync-tail-refusals`, `dispatch-sync-gate-verdicts`, `dispatch-sync-reentry`, `dispatch-sync-real-git`, `dispatch-status-behind`, `dispatch-multi-repository`, `git-fetch-seam`, `git-fetch-seam-real-git`, `config-lane`, and `board-repository-cap`, and by the conformance suite `dispatch-operator-behind-posture`, with the enduring coverage map in the [dispatch engine test specification](../../quality/test-specs/test-spec-dispatch-engine.md).
+
 ## Related
 
 - [CLI Entrypoint and Self-Description](feature-cli-entrypoint.md) — the prompt-required composition that includes `dispatch`.
-- [Result Contract and Error Table](feature-result-contract.md) — the envelope, the five dispatch rows, and the exit projection.
+- [Result Contract and Error Table](feature-result-contract.md) — the envelope, the six dispatch rows, and the exit projection.
 - [Harness Adapters](feature-harness-adapters.md) — the session port with its optional `terminate`, both delivery adapters, the spawn title rendering, and the shared classifier.
 - [Resident Dispatch Daemon](feature-resident-daemon.md) — lane supervision and the daemon-side attempt-record producer; a composed supervision claim belongs to this admission family.
 - [Provider Peak Pausing](feature-peak-pausing.md) — the admission nomination the engine records, the dispatch-owned watch over the lane it started, and the window-end recovery the daemon routes through this engine's restart budget.
 - [TDR-0077 — Dispatch-owned window watch](../../decisions/TDR-0077-dispatch-owned-window-watch.md) and [TDR-0078 — Lease heartbeat amends TDR-0050](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md) — the watch contract, the `dispatch stop` rules, and the lease renewal that keeps a parked lane single-flight.
-- [Scheduling Engine](feature-scheduling-engine.md) — the repository lease dispatch claims and releases, the in-claim per-ref verdict table, and the holder-naming refusal.
+- [Scheduling Engine](feature-scheduling-engine.md) — the lane lease dispatch claims and releases, the per-lane fold, the free-slot readiness arithmetic and precedence capacity, and the holder-naming refusal.
 - [Session Lifecycle Economics](feature-session-lifecycle-economics.md) — the restart-budget gate, resume-economics admission, the terminate contract, and the `economics.restart` record the loop appends.
 - [Verify Change and Exit Taxonomy](feature-verify-change-and-exit-taxonomy.md) — the delivery-result vocabulary and the verify-change comparison baseline.
 - [Dispatch reference page](../../planning/oss-tooling/milestones/m1/commands/dispatch.md)
@@ -1245,6 +1409,8 @@ The dispatch-owned peak watch and the operator stop are covered by the behaviour
 - [TDR-0076 — The engine-side ensure-push is the dispatch engine's first remote-write act](../../decisions/TDR-0076-engine-ensure-push-first-remote-write.md) — the parity precondition's bounded fast-forward push before `pr-open` derives, its bounds, and the typed push-failure row.
 - [Lane-push reference page](../../planning/oss-tooling/milestones/m4/commands/push.md) — the prompt-required `push <ref>` command: grammar, branch resolution and its refusals, the act, the record payload, the answer, and the closed refusal-cause table.
 - [TDR-0079 — The lane pushes its own last evidence commit](../../decisions/TDR-0079-lane-push-amends-tdr-0076.md) — the session-side act as a typed product surface, the one durable record kind, and the ensure-push as the declared backstop.
+- [Sync reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md) — the prompt-required `sync <ref>` command: grammar, the fetch-and-merge act, the record payload, the answer, and the five answer values.
+- [TDR-0080 — Lane lease amends TDR-0050 and TDR-0078](../../decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md) — the `worktree`-scope lane lease under the per-lane key, the per-`(repository, work item)` fold, the cap and budget admission, and the append-only sync merge on the merge seam.
 - [State Layer](feature-state-layer.md) — the store the operator queries read and the `dispatch-logs.<workspace>/` artifact family's layout and posture.
 
-**Change records:** `doc/changes/2026-11/2026-11-08--GH-239--dispatch-engine/` (the delivered engine), `doc/changes/2026-11/2026-11-10--GH-279--dispatch-credential-preflight/` (the admission preflight and delivered-evidence divergence), `doc/changes/2026-11/2026-11-11--GH-289--evidence-inspection/` (the attempt read side and the local-evidence resolve result), `doc/changes/2026-11/2026-11-12--GH-292--queue-lifecycle/` (the per-ref single-flight admission refusal and its envelope-root holder detail), `doc/changes/2026-11/2026-11-17--GH-293--engine-first-operations/` (clean accrual, condition projection, the handover outcome table, and the fleet read-time gate evaluation), and `doc/changes/2026-11/2026-11-18--GH-347--dispatch-core-parity/` (the durable lane, atomic admission, recorded-attempt resume, tracker ladder, terminate, the in-process loop, spawn identity, the total derivation, and the parity battery), and `doc/changes/2026-11/2026-11-19--GH-354--dispatch-operator-surface/` (the four operator queries, the lane view and advisory probe, the per-ref per-stream stdout artifact family, and the capability-gated transcript read), and `doc/changes/2026-11/2026-11-23--GH-386--push-pr-evidence-before-pr-open/` (the `pr-open` parity precondition with its bounded fast-forward ensure-push act, the identity-less lifecycle push failure row with the `push-parity-unmet` comparison reason, the `push:<verdict>` evidence references and the additive machine-envelope push block, and the `push` proof surface), and `doc/changes/2026-11/2026-11-23--GH-394--credential-owner-strategies/` (the declarable truth-read reference, the classified projection beside the trusted-refusal marker, and the preflight summary's source/reason/remedy rendering), and `doc/changes/2026-11/2026-11-25--GH-404--worktree-lane-foundation/` (the worktree-per-lane foundation: provisioning after the lease claim, the worktree-scoped lane environment, resume reuse, the lane record's worktree path, and the two `lane.*` worktree settings), and `doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit/` (the lane's own typed push at `pr_creation`, the `dispatch.lane-push` record and its bounded read, the folded `lane-push:` evidence, the additive `lanePush` status fact, and the closed refusal-cause vocabulary).
+**Change records:** `doc/changes/2026-11/2026-11-08--GH-239--dispatch-engine/` (the delivered engine), `doc/changes/2026-11/2026-11-10--GH-279--dispatch-credential-preflight/` (the admission preflight and delivered-evidence divergence), `doc/changes/2026-11/2026-11-11--GH-289--evidence-inspection/` (the attempt read side and the local-evidence resolve result), `doc/changes/2026-11/2026-11-12--GH-292--queue-lifecycle/` (the per-ref single-flight admission refusal and its envelope-root holder detail), `doc/changes/2026-11/2026-11-17--GH-293--engine-first-operations/` (clean accrual, condition projection, the handover outcome table, and the fleet read-time gate evaluation), and `doc/changes/2026-11/2026-11-18--GH-347--dispatch-core-parity/` (the durable lane, atomic admission, recorded-attempt resume, tracker ladder, terminate, the in-process loop, spawn identity, the total derivation, and the parity battery), and `doc/changes/2026-11/2026-11-19--GH-354--dispatch-operator-surface/` (the four operator queries, the lane view and advisory probe, the per-ref per-stream stdout artifact family, and the capability-gated transcript read), and `doc/changes/2026-11/2026-11-23--GH-386--push-pr-evidence-before-pr-open/` (the `pr-open` parity precondition with its bounded fast-forward ensure-push act, the identity-less lifecycle push failure row with the `push-parity-unmet` comparison reason, the `push:<verdict>` evidence references and the additive machine-envelope push block, and the `push` proof surface), and `doc/changes/2026-11/2026-11-23--GH-394--credential-owner-strategies/` (the declarable truth-read reference, the classified projection beside the trusted-refusal marker, and the preflight summary's source/reason/remedy rendering), and `doc/changes/2026-11/2026-11-25--GH-404--worktree-lane-foundation/` (the worktree-per-lane foundation: provisioning after the lease claim, the worktree-scoped lane environment, resume reuse, the lane record's worktree path, and the two `lane.*` worktree settings), and `doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit/` (the lane's own typed push at `pr_creation`, the `dispatch.lane-push` record and its bounded read, the folded `lane-push:` evidence, the additive `lanePush` status fact, and the closed refusal-cause vocabulary), and `doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/` (the `worktree`-scope lane lease and its per-lane fold, the lane cap and declared budget with the sync-iteration refusal, the worktree guard, the prompt-required `sync <ref>` command with the append-only merge and the `dispatch.lane-sync` record, the folded `sync:` evidence, the additive `behind` fact, the multi-repository refusal, and the per-lane closeout).

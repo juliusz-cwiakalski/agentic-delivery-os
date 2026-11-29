@@ -91,9 +91,9 @@ const storeOf = (records: readonly StateRecord[]) => {
   return { store, reads: () => reads };
 };
 
-const statusOf = (records: readonly StateRecord[]) => {
+const statusOf = async (records: readonly StateRecord[]) => {
   const fixture = storeOf(records);
-  const result = readOperatorStatus({
+  const result = await readOperatorStatus({
     store: fixture.store,
     repository: REPOSITORY,
     ref: REF,
@@ -104,8 +104,8 @@ const statusOf = (records: readonly StateRecord[]) => {
 };
 
 describe("GH-416 TC-LSTATUS-001 the lanePush fact is carried verbatim", () => {
-  test("a pushed record answers the verdict, branch, head, and instant with no cause", () => {
-    const { data, reads } = statusOf([laneRecord(), lanePushRecord()]);
+  test("a pushed record answers the verdict, branch, head, and instant with no cause", async () => {
+    const { data, reads } = await statusOf([laneRecord(), lanePushRecord()]);
     expect(data.lanePush).toEqual({
       verdict: "pushed",
       branch: BRANCH,
@@ -116,8 +116,8 @@ describe("GH-416 TC-LSTATUS-001 the lanePush fact is carried verbatim", () => {
     expect(reads).toBe(3);
   });
 
-  test("a failed record carries its cause verbatim", () => {
-    const { data } = statusOf([
+  test("a failed record carries its cause verbatim", async () => {
+    const { data } = await statusOf([
       laneRecord(),
       lanePushRecord({ verdict: "failed", cause: "non-fast-forward", recordedAt: LATER }),
     ]);
@@ -130,8 +130,8 @@ describe("GH-416 TC-LSTATUS-001 the lanePush fact is carried verbatim", () => {
     });
   });
 
-  test("the newest matching record is the fact", () => {
-    const { data } = statusOf([
+  test("the newest matching record is the fact", async () => {
+    const { data } = await statusOf([
       laneRecord(),
       lanePushRecord({ verdict: "failed", cause: "unclassified", recordedAt: NOW }),
       lanePushRecord({ recordedAt: LATER }),
@@ -142,29 +142,29 @@ describe("GH-416 TC-LSTATUS-001 the lanePush fact is carried verbatim", () => {
 });
 
 describe("GH-416 TC-LSTATUS-002 absence is an absent key", () => {
-  test("a foreign attempt contributes no fact", () => {
-    const { data } = statusOf([laneRecord(), lanePushRecord({ attemptId: "attempt-other" })]);
+  test("a foreign attempt contributes no fact", async () => {
+    const { data } = await statusOf([laneRecord(), lanePushRecord({ attemptId: "attempt-other" })]);
     expect(data.lanePush).toBeUndefined();
     expect(Object.hasOwn(data, "lanePush")).toBe(false);
   });
 
-  test("a foreign repository contributes no fact", () => {
-    const { data } = statusOf([
+  test("a foreign repository contributes no fact", async () => {
+    const { data } = await statusOf([
       laneRecord(),
       lanePushRecord({ repository: "github.com/other/repo" }),
     ]);
     expect(data.lanePush).toBeUndefined();
   });
 
-  test("no lane for the ref answers absence", () => {
-    const { data } = statusOf([lanePushRecord()]);
+  test("no lane for the ref answers absence", async () => {
+    const { data } = await statusOf([lanePushRecord()]);
     expect(data.lane).toBeNull();
     expect(data.lanePush).toBeUndefined();
   });
 
-  test("the delivered members are unchanged when the fact is absent", () => {
-    const withFact = statusOf([laneRecord(), lanePushRecord()]).data;
-    const withoutFact = statusOf([laneRecord()]).data;
+  test("the delivered members are unchanged when the fact is absent", async () => {
+    const withFact = (await statusOf([laneRecord(), lanePushRecord()])).data;
+    const withoutFact = (await statusOf([laneRecord()])).data;
     const { lanePush: _lanePush, ...rest } = withFact;
     expect(rest).toEqual(withoutFact);
   });

@@ -45,4 +45,5 @@ export const MOUNTED_FAMILIES = [
   "loop",
   "provider",
   "push",
+  "sync",
 ] as const;

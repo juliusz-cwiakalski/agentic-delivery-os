@@ -51,6 +51,10 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "worktree-root",
       "disable-worktrees",
       "disable-peak-pausing",
+      "max-concurrent-lanes",
+      "min-paid-balance-per-lane",
+      "paid-balance",
+      "ci-wait",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);
@@ -122,6 +126,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
         .map((row) => row.code)
         .sort();
     expect(codes("dispatch.")).toEqual([
+      "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",
@@ -129,6 +134,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "dispatch.state-unverified",
     ]);
     expect(codes("queue.")).toEqual([
+      "queue.budget-unmet",
       "queue.dependency-cycle",
       "queue.entry.unobserved",
       "queue.lease-conflict",
@@ -136,6 +142,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "queue.precondition.unmet",
       "queue.reason-missing",
       "queue.single-flight",
+      "queue.sync-budget-exhausted",
     ]);
   });
 
@@ -180,6 +187,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "dispatch.session.spawn-failed": "user-validation",
       "dispatch.state-unverified": "platform-provider",
       "dispatch.resume-parked": "platform-provider",
+      "dispatch.multi-repository-unsupported": "user-validation",
     });
     expect(projections("queue.single-flight")).toEqual({
       "queue.single-flight": "user-validation",
@@ -253,6 +261,7 @@ describe("GH-386 the closed vocabulary stays closed (TC-FAIL-003)", () => {
         .map((row) => row.code)
         .sort();
     expect(codes("dispatch.")).toEqual([
+      "dispatch.multi-repository-unsupported",
       "dispatch.restart-budget-exceeded",
       "dispatch.resume-parked",
       "dispatch.resume-uneconomical",

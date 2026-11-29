@@ -118,10 +118,10 @@ describe("TC-DAEMON-120 degradation read cost", () => {
         degraded: undefined,
       } as never);
       const beforeLanesBaseline = counters.reads;
-      lanesWithout.readLanes();
+      await lanesWithout.readLanes();
       const lanesBaselineCost = counters.reads - beforeLanesBaseline;
       const beforeLanes = counters.reads;
-      const lanesRead = lanes.readLanes();
+      const lanesRead = await lanes.readLanes();
       expect(lanesRead.ok).toBe(true);
       // GH-294 OQ-TP-6: the lanes projection additionally reads the park
       // records once for the declared `parkClaimed` value, so the lanes bound
@@ -175,7 +175,7 @@ describe("TC-DAEMON-120 degradation read cost", () => {
     }
   });
 
-  test("the measured p95 stays inside the absolute budget and the recorded ratio ceiling", () => {
+  test("the measured p95 stays inside the absolute budget and the recorded ratio ceiling", async () => {
     const harness = createMountHarness({ label: "cost-120-p95" });
     try {
       appendInstance(harness.store, { pid: 4321, scope: scopeOf(harness.stateDirectory) });
