@@ -85,7 +85,7 @@ observable values and shapes, not internal structure.
 
 | Reference | Path | Use |
 |---|---|---|
-| Change specification (binding input, **v1.3**; v1.2 was commit `ddb850dde`, v1.3 is the reopen remediation on disk) | `./chg-GH-445-spec.md` | AC, F, DM, NFR, DEC, RSK, AS |
+| Change specification (binding input, **v1.4** on disk — the iteration-2 remediation: compliance measured on the asserted title, the candidate reserved for detection and normalization; **24** acceptance criteria) | `./chg-GH-445-spec.md` | AC, F, DM, NFR, DEC, RSK, AS |
 | Implementation plan | `./chg-GH-445-plan.yaml` | Phase boundaries for evidence (authored in delivery_planning) |
 | Repository testing strategy | `.ai/rules/testing-strategy.md` | Layers, module-to-test mapping, invariant-test authoring |
 | Merge/verify-deploy test specification (current obligation) | `doc/quality/test-specs/test-spec-merge-verify-deploy.md` | The "Landing mechanism", "Error-identity stability", and "Privacy" rows this plan supersedes |
@@ -104,20 +104,23 @@ observable values and shapes, not internal structure.
 
 ## 3. Coverage Overview
 
-Spec §17.1 (v1.3) declares **23** acceptance criteria. All 23 are covered by at least one named
-test case below; there are no `TODO` cells.
+Spec §17.1 (v1.4) declares **24** acceptance criteria. All 24 are covered by at least one named
+test case below; there are no `TODO` cells. v1.4 added one new criterion (AC-F1-6, the
+raw/candidate length split) and extended AC-F1-5 to cover the one-line condition, rather than
+adding a second new criterion.
 
 ### 3.1 Functional Coverage (F-#, AC-#)
 
 | AC ID | Description (abbreviated) | TC ID(s) | Status |
 |---|---|---|---|
 | AC-F1-1 | The exact `2e00eb268` subject is non-compliant with exactly `header-max-length` and `subject-case` (sentence-case) | TC-CONTRACT-001 | Covered |
-| AC-F1-2 | Exactly-100 header compliant; 101-code-unit header not | TC-CONTRACT-002 | Covered |
+| AC-F1-2 | Exactly-100 header compliant; 101-code-unit header not — measured on the asserted title's own header (the asserted/candidate split is AC-F1-6) | TC-CONTRACT-002 | Covered |
 | AC-F1-3 | Uppercase or non-contract type is "no Conventional header", not compliant and not refused; the uppercase type lands the fallback | TC-CONTRACT-003, TC-LANDBYTES-003 | Covered |
 | AC-F1-4 | `feat(): x` (empty scope, engine-accepted) is a contract header — type `feat`, no scope, description `x` — is compliant, and its exact bytes are transmitted | TC-LANDBYTES-006, TC-CONTRACT-004 | Covered |
-| AC-F1-5 | A title with a newline or a leading space is detected on the whitespace-normalized candidate, judged non-compliant, and the normalized candidate lands | TC-NORMALIZE-009, TC-NORMALIZE-003, TC-NORMALIZE-005 | Covered |
+| AC-F1-5 | A title with a line break or a leading space is detected on the whitespace-normalized candidate, judged non-compliant (line break, or not trim-clean), and the single-line normalized candidate lands — including the lowercase `feat(GH-1): repair\nthe parser`, which the engine accepts as a multi-line message and which lands as `feat(GH-1): repair the parser` | TC-NORMALIZE-009, TC-NORMALIZE-003, TC-NORMALIZE-005 | Covered |
+| AC-F1-6 | An asserted title of 101 code units whose candidate is exactly 100 (a double space or tab inside an otherwise compliant lowercase description) is non-compliant on `header-max-length` measured on its own header; it lands the 100-code-unit candidate with the run collapsed, and the 101-code-unit asserted bytes never transmit | TC-NORMALIZE-010, TC-CONTRACT-004 | Covered |
 | AC-F2-1 | A compliant title lands byte-identically and the message stays the one delivered line | TC-LANDBYTES-001, TC-REGRESS-001 | Covered |
-| AC-F2-2 | A compliant double-space title and a compliant uppercase-scope title are transmitted byte-identically, never collapsed, trimmed or re-cased | TC-LANDBYTES-007 | Covered |
+| AC-F2-2 | A compliant double-space title **short of the bound** (`feat(GH-349): crafted  subject`) and a compliant uppercase-scope title are transmitted byte-identically, never collapsed, trimmed or re-cased (the over-bound variant is AC-F1-6) | TC-LANDBYTES-007 | Covered |
 | AC-F3-1 | The exact subject normalizes to exactly the 97-code-unit value and that value is transmitted | TC-NORMALIZE-001, TC-NORMALIZE-008, TC-LANDBYTES-005 | Covered |
 | AC-F3-2 | The normalized value is accepted by the repository rule engine (binding acceptance) | TC-NORMALIZE-002 | Covered |
 | AC-F3-3 | A leading space is trimmed; the space is not carried | TC-NORMALIZE-003, TC-F1-006 (cell 3, revised) | Covered |
@@ -132,7 +135,7 @@ test case below; there are no `TODO` cells.
 | AC-F5-3 | Production composition: zero provider landing calls, delivered refusal shape at exit 1 | TC-REFUSE-004, TC-REFUSE-005 | Covered |
 | AC-F6-1 | No title byte in machine data, human render, transaction record, citation, or logs across **five** flows (A, B, B', C, D); answer keys unchanged | TC-PRIVACY-001, TC-PRIVACY-002, TC-PRIVACY-003, TC-REGRESS-002 | Covered |
 | AC-NFR-1-1 | 20 runs byte-equal on subject and refusal; a changed title differs | TC-DETERMINISM-001 | Covered |
-| AC-NFR-6-1 | ≥24-case corpus: verdict agreement on header-bearing candidates, routing-plus-rejection on fallback cells; an edited rule value fails a case | TC-CONTRACT-004, TC-CONTRACT-005, TC-CONTRACT-006 | Covered |
+| AC-NFR-6-1 | ≥25-case corpus: verdict agreement on header-bearing candidates, routing-plus-rejection on fallback cells, predicate-only cells for the raw/candidate split and the one-line condition; an edited rule value fails a case | TC-CONTRACT-004, TC-CONTRACT-005, TC-CONTRACT-006 | Covered |
 | AC-DM-4-1 | Row declared once with DEC-8 values, documented, emittable member, merge kind 13, sync green, totals moved by one, **two-segment allowlist 75 → 76** | TC-ERRTABLE-001, TC-ERRTABLE-002, TC-ERRTABLE-003, TC-ERRTABLE-004 | Covered |
 | (spec DoD 5, DEC-9) | Exactly one minor changeset for the five fixed packages | TC-RELEASE-001 (delivered) | Covered |
 
@@ -161,9 +164,9 @@ landing body's exact key set.
 | NFR-1 | 20-run byte equality of the subject and of the refusal; changed-input control differs | TC-DETERMINISM-001 | Deterministic fixtures; no clock, locale, env, or filesystem input; a locale-sensitive casing control is included |
 | NFR-2 | One decision per invocation, O(n) over the title | TC-DETERMINISM-001, TC-REFUSE-001 | Observed as one landing decision per run and a linear, non-backtracking evaluation over the corpus (`TC-CONTRACT-004` completes under the default timeout) |
 | NFR-3 | 0 added provider reads; ≤1 landing call; exactly 0 on a refusal | TC-REFUSE-001, TC-REFUSE-002, TC-REFUSE-004 | Asserted through `harness.counts` and the captured transport request list |
-| NFR-4 | ≤100 code units on every subject derived from a provider title, measured in UTF-16 code units | TC-CONTRACT-002, TC-NORMALIZE-001, TC-NORMALIZE-006 | The fallback's own length is measured and its non-conformance is the declared residual (`TC-LANDBYTES-004`) |
+| NFR-4 | ≤100 code units on every subject derived from a provider title, measured **on the asserted title's own header** in UTF-16 code units (not on the candidate) | TC-CONTRACT-002, TC-NORMALIZE-001, TC-NORMALIZE-006, TC-NORMALIZE-010 | The raw/candidate split is the case that distinguishes the two measurements: 101 asserted / 100 candidate must land the candidate (`TC-NORMALIZE-010`). The fallback's own length is measured and its non-conformance is the declared residual (`TC-LANDBYTES-004`) |
 | NFR-5 | 0 title bytes in envelope, transaction record, human render, logs; the secret-read allowlist unchanged | TC-PRIVACY-001, TC-PRIVACY-002, TC-PRIVACY-003 | Canary values in all five flows. (The error-code two-segment allowlist is a different list and does move; see AC-DM-4-1.) |
-| NFR-6 | 0 disagreements over a ≥24-case corpus, asserted in two modes: verdict/rule-name agreement on header-bearing single-line candidates, and routing-plus-engine-rejection on fallback-routed lines (never rule-set equality on those) | TC-CONTRACT-004 | Corpus fixture `tests/fixtures/merge/landing-subject-corpus.ts`; configuration loaded as the CLI loads it (rules **and** the parser preset's `parserOpts`) |
+| NFR-6 | 0 disagreements over a ≥25-case corpus, asserted in three modes: (i) verdict/rule-name agreement on header-bearing single-line candidates; (ii) routing-plus-engine-rejection on fallback-routed lines (never rule-set equality); (iii) predicate-only cells where the engine has no counterpart (a multi-line title, and the raw/candidate length split). `header-trim` cannot appear in mode (i) because the candidate is already trimmed — it is exercised **on the asserted line** in the candidate-vs-asserted table (trailing-space and leading-space cells) | TC-CONTRACT-004 | Corpus fixture `tests/fixtures/merge/landing-subject-corpus.ts`; configuration loaded as the CLI loads it (rules **and** the parser preset's `parserOpts`) |
 | NFR-7 | 1 identity, 3 reason tokens, exit 1 for each, no widening; the token is observable only as the rendered `subject-reason=` line | TC-REFUSE-003, TC-PRIVACY-002, TC-ERRTABLE-001, TC-ERRTABLE-002 | Also asserts no fourth token is accepted and that no `evidence` envelope key is added |
 | NFR-8 | An edited rule value or a bumped config package fails a test | TC-CONTRACT-005, TC-CONTRACT-006 | Provenance equality against the installed declared values plus an in-memory mutation control |
 
@@ -199,18 +202,19 @@ the landing itself are injected.
 | TC-CONTRACT-001 | Exact failing subject: non-compliant with the engine's exact violation set | Happy Path | Behaviour | High | AC-F1-1 |
 | TC-CONTRACT-002 | Boundary pair: 100 code units compliant, 101 not | Edge Case | Behaviour | High | AC-F1-2 |
 | TC-CONTRACT-003 | Header detection routes non-contract shapes to the fallback | Edge Case | Behaviour | High | AC-F1-3, AC-F4-2 |
-| TC-CONTRACT-004 | Conformance corpus: predicate agrees with the repository rule engine on header-bearing candidates (≥24 cases, two modes) | Contract | Contract conformance | High | AC-NFR-6-1 |
+| TC-CONTRACT-004 | Conformance corpus: predicate agrees with the repository rule engine on header-bearing candidates (≥25 cases, three modes) | Contract | Contract conformance | High | AC-NFR-6-1 |
 | TC-CONTRACT-005 | Contract provenance: rule values and type set are the installed declared ones | Contract | Contract conformance | High | AC-NFR-6-1 |
 | TC-CONTRACT-006 | Corpus mutation control: a changed rule value breaks a named case | Negative | Contract conformance | High | AC-NFR-6-1 |
 | TC-NORMALIZE-001 | The `2e00eb268` subject normalizes to the exact 97-code-unit value at the port | Happy Path | Behaviour | High | AC-F3-1 |
 | TC-NORMALIZE-002 | The normalized value is accepted by the repository rule engine | Happy Path | Contract conformance | High | AC-F3-2 |
 | TC-NORMALIZE-003 | Leading space is trimmed, then evaluated | Edge Case | Behaviour | High | AC-F3-3 |
 | TC-NORMALIZE-004 | Em/en dash become `-`; figure dash, horizontal bar and minus survive | Edge Case | Behaviour | High | AC-F3-4 |
-| TC-NORMALIZE-005 | Whitespace runs, tabs and newlines collapse to one space and one line | Edge Case | Behaviour | High | AC-F3-5 |
+| TC-NORMALIZE-005 | Whitespace runs, tabs and newlines collapse to one space and one line, including the lowercase-newline cell that only the one-line rule catches | Edge Case | Behaviour | High | AC-F3-5, AC-F1-5 |
 | TC-NORMALIZE-006 | Truncation at a word boundary inside 100 strips a trailing `,` `:` or `-`; 100 is not cut | Corner Case | Behaviour | High | AC-F3-6 |
 | TC-NORMALIZE-007 | A description ending in a full stop refuses `residual-non-conforming` | Negative | Behaviour | High | AC-F3-7 |
 | TC-NORMALIZE-008 | The prefix is preserved byte-for-byte; the first-character lowering is the ASCII `i`, not the Turkish dotless `ı` | Corner Case | Behaviour | Medium | AC-F3-1 |
 | TC-NORMALIZE-009 | The decision order: header detection on the candidate, compliance on the asserted title | Corner Case | Behaviour + Contract | High | AC-F1-5 |
+| TC-NORMALIZE-010 | The raw/candidate length split: 101 asserted / 100 candidate normalizes to the candidate | Corner Case | Behaviour + Contract | High | AC-F1-6, NFR-4 |
 | TC-LANDBYTES-001 | A compliant title is transmitted byte-identically with the fixed message | Happy Path | Behaviour | High | AC-F2-1 |
 | TC-LANDBYTES-002 | Absent, empty and whitespace-only titles transmit exactly the fallback | Edge Case | Behaviour | High | AC-F4-1 |
 | TC-LANDBYTES-003 | No-header shapes land on the fallback with exit 0 and no refusal | Edge Case | Behaviour | High | AC-F4-2, AC-F1-3 |
@@ -317,6 +321,10 @@ the landing itself are injected.
   raises the same single rule.
 - Both lengths are asserted with `String.length`, never with a code-point count, so the
   measurement matches the engine's `header.length`.
+- The pair is constructed with no internal whitespace run, so the asserted line and its
+  candidate are identical here: this cell pins the bound itself. The case where they differ
+  (101 asserted, 100 candidate) is `TC-NORMALIZE-010`, and it fails if the bound is measured
+  on the candidate.
 
 ---
 
@@ -378,9 +386,10 @@ the landing itself are injected.
 
 **Preconditions**:
 
-- The corpus fixture (`tests/fixtures/merge/landing-subject-corpus.ts`) declares at least 20
+- The corpus fixture (`tests/fixtures/merge/landing-subject-corpus.ts`) declares at least **25**
   cases. Each case carries the raw asserted line, the whitespace-normalized candidate derived
-  from it, a **mode** (`agreement` or `routing`), and the declared expectation for that mode.
+  from it, a **mode** (`agreement`, `routing` or `predicate-only`), and the declared expectation
+  for that mode.
 - **Agreement mode** applies to header-bearing, single-line lines only. Both sides are
   evaluated on the *same whitespace-normalized candidate*, and the cell asserts that the
   predicate's verdict and violation names equal the engine's verdict and reported rule names.
@@ -390,6 +399,15 @@ the landing itself are injected.
   as carrying no contract header and therefore selects the delivered fallback; (b) the engine
   rejects the **raw asserted line** with the rule names recorded for it. The predicate has no
   rule set for these lines, so a rule-set equality assertion here is unsatisfiable.
+- **Predicate-only mode** covers behaviours the engine cannot arbitrate, where the corpus
+  records the predicate's declared outcome and the engine's verdict as *evidence about a
+  different question*, never as agreement:
+
+| Cell | Raw asserted line | Predicate verdict | Engine verdict (not the oracle) |
+|---|---|---|---|
+| lowercase newline | `feat(GH-1): repair\nthe parser` | non-compliant: one-line rule | valid, with the `body-leading-blank` warning — the engine reads the remainder as a body |
+| raw/candidate length split | `feat(GH-1): ` + `a`×43 + two spaces + `b`×44 (101) | non-compliant: `header-max-length` on the asserted header; candidate is 100 | the raw line is rejected `{header-max-length}`; the candidate is valid |
+
 - The predicate's declared semantics must be the engine's exact semantics, not an
   approximation:
   - **`subject-case`** — applied to the parsed description: (i) if the description does not
@@ -448,10 +466,12 @@ asserted line:
   the asserted title is judged non-compliant, so the normalized candidate is what lands. Each
   cell asserts both verdicts plus the difference:
 
-| Cell | Asserted title | Candidate | Engine on candidate | Decision |
-|---|---|---|---|---|
-| leading space | `" feat(GH-349): leading space"` | `feat(GH-349): leading space` | valid | non-compliant → normalized |
-| newline | `feat(GH-1): Repair\nthe parser` | `feat(GH-1): repair the parser` | valid | non-compliant → normalized |
+| Cell | Asserted title | Candidate | Engine on candidate | Engine on the asserted line | Decision |
+|---|---|---|---|---|---|
+| leading space | `" feat(GH-349): leading space"` | `feat(GH-349): leading space` | valid | invalid: `{header-trim, subject-empty, type-empty}` | non-compliant → normalized |
+| trailing space | `"feat(GH-349): trailing space "` | `feat(GH-349): trailing space` | valid | invalid: `{header-trim}` | non-compliant → normalized |
+| newline (capitalised) | `feat(GH-1): Repair\nthe parser` | `feat(GH-1): repair the parser` | valid | invalid: `{subject-case}` | non-compliant → normalized |
+| newline (lowercase) | `feat(GH-1): repair\nthe parser` | `feat(GH-1): repair the parser` | valid | valid (body) — the one-line rule is the predicate's | non-compliant → normalized |
 
 - The repository's configuration is loaded **the way the CLI loads it**: rules from the
   installed `@commitlint/config-conventional` **plus the parser preset's `parserOpts`**
@@ -474,7 +494,13 @@ asserted line:
 4. For every **routing** case: assert the predicate's classification is "no contract header"
    (fallback selection), then lint the raw asserted line and assert it is rejected with the
    declared rule names.
-5. Assert the corpus population: floor `≥ 24` cases plus membership of every named cell above.
+5. For every **predicate-only** case: assert the predicate's declared verdict, and record the
+   engine's verdict only as the stated non-oracle evidence (a multi-line message is valid to
+   the engine; a 101-code-unit asserted header with a 100-code-unit candidate is rejected on
+   the raw line).
+6. Assert the corpus population: floor `≥ 25` cases plus membership of every named cell above
+   (the floor rises with the two cells AC-NFR-6-1 added: the raw/candidate split and the
+   trailing-space cell).
 
 **Expected Outcome**:
 
@@ -486,19 +512,22 @@ asserted line:
 - Every declared expectation holds, including the engine exceptions: `feat(): x`,
   `feat(GH-1): done...`, `feat(GH-1): x:` and `feat(GH-1): "Start" rest` are accepted, while
   `feat(GH-1): Done...` and `feat(GH-1): Start "x"` are rejected on `subject-case` alone.
-- The corpus length assertion is a floor (`≥ 24`, the AC-NFR-6-1 minimum) plus named-cell
+- The corpus length assertion is a floor (`≥ 25`, the AC-NFR-6-1 minimum) plus named-cell
   membership, not an equality that breaks when a case is added.
 
 **Notes / Clarifications**:
 
-- **Why two modes.** The predicate answers "does this landing line need repair?" while the
+- **Why the modes.** The predicate answers "does this landing line need repair?" while the
   engine answers "is this commit message valid?". They share a domain only on header-bearing
   single-line candidates. Forcing agreement on a line the predicate routes to the fallback is
   what made the iteration-1 cell unsatisfiable: the predicate has no rule set to compare, and
   the engine's `{type-enum}` set describes a line the predicate never evaluates. Routing cases
-  therefore assert the routing plus the engine's rejection of the raw line. A leading space is
-  **not** a routing case under v1.3: header detection runs on the whitespace-normalized
-  candidate, which does carry a header, so that title is normalized rather than routed.
+  therefore assert the routing plus the engine's rejection of the raw line. Predicate-only
+  cases exist for the two behaviours no engine verdict can arbitrate — a multi-line message
+  and the raw/candidate length split — and record the engine's verdict there only as evidence
+  about a different question. A leading space is **not** a routing case under the corrected
+  order: header detection runs on the whitespace-normalized candidate, which does carry a
+  header, so that title is normalized rather than routed.
 - **Why the same candidate on both sides.** The corrected decision order builds a
   whitespace-normalized candidate for header detection and then evaluates the *asserted* title
   for compliance. Agreement is measured on the candidate, which is the domain where
@@ -534,7 +563,9 @@ asserted line:
 
 1. Read the eight rule values from the installed configuration.
 2. Compare them for deep equality against the values the primitive's contract table declares.
-3. Compare the engine's `type-enum` list against `COMMIT_TYPES` from `packages/core/src/contracts/commit.ts`.
+3. Compare the engine's `type-enum` list against `COMMIT_TYPES` from
+   `packages/core/src/contracts/commit.ts` as **sorted sets**: `[...engineTypeEnum].sort()` vs
+   `[...COMMIT_TYPES].sort()`.
 
 **Expected Outcome**:
 
@@ -543,8 +574,14 @@ asserted line:
   `[sentence-case, start-case, pascal-case, upper-case]`, `subject-empty` never,
   `subject-full-stop` never `.`, `type-case` always `lower-case`, `type-empty` never,
   `type-enum` the eleven values).
-- The type list is identical in content and order to `COMMIT_TYPES`; no second vocabulary
-  exists.
+- The type list is **the same eleven values** as `COMMIT_TYPES` — set equality, not order
+  equality. The installed order is `build, chore, ci, docs, feat, fix, perf, refactor, revert,
+  style, test`; `COMMIT_TYPES` is `feat, fix, docs, chore, test, refactor, perf, build, ci,
+  style, revert`. A deep-equality or index-by-index assertion is wrong and would fail on the
+  delivered tree.
+- `LANDING_SUBJECT_CONTRACT.type-enum` stays `COMMIT_TYPES` (the production vocabulary): the
+  contract table derives its admitted set from the workspace constant, not from the engine's
+  array order, so no second vocabulary exists and none is copied.
 - A bumped configuration package or an edited root override changes step 1's input and fails
   this case before any landing path is exercised.
 
@@ -757,7 +794,7 @@ asserted line:
 **Scenario Type**: Edge Case
 **Impact Level**: Important
 **Priority**: High
-**Related IDs**: F-3, DEC-2, AC-F3-5, DM-1
+**Related IDs**: F-3, DEC-2, AC-F3-5, AC-F1-5 (the extended one-line condition), DM-1
 **Test Type(s)**: Integration
 **Automation Level**: Automated
 **Target Layer / Location**: `tests/behaviour/merge-landing-subject.test.ts`
@@ -765,11 +802,13 @@ asserted line:
 
 **Preconditions**:
 
-- The corrected decision order is in force: (1) build a whitespace-normalized candidate (trim
-  and collapse) used **only** for header detection; (2) absent/empty/whitespace-only → the
-  delivered fallback; (3) no header in the candidate → the delivered fallback; (4) evaluate the
-  **asserted** title for compliance and transmit its exact bytes when compliant; (5) otherwise
-  normalize the candidate.
+- The corrected decision order is in force (spec v1.4): (1) build a whitespace-normalized
+  candidate (trim and collapse) used **only** for header detection and normalization;
+  (2) absent/empty/whitespace-only → the delivered fallback; (3) no header in the candidate →
+  the delivered fallback; (4) evaluate the **asserted** title for compliance — it must carry no
+  line break, equal its own trimmed form, be itself a contract header, measure ≤ 100 code units
+  on its own header, and satisfy its own description rules — and transmit its exact bytes when
+  compliant; (5) otherwise normalize the candidate.
 - Each whitespace fixture is non-compliant **by construction**, for a stated reason, so step 5
   is actually reached. A lowercase title carrying a four-space run, a tab or a newline is
   engine-valid (verified), so the unchanged path would transmit it byte-identically and the
@@ -779,14 +818,17 @@ asserted line:
   |---|---|---|
   | four-space run | `feat(GH-1): Repair    the parser` | `subject-case`: sentence-case description (`{subject-case}`, engine-verified) |
   | tab | `feat(GH-1): Repair\tthe parser` | `subject-case`, same reason (engine-verified) |
-  | newline | `feat(GH-1): Repair\nthe parser` | two reasons: `subject-case` on the header part, and the one-line requirement of DM-1 (a landing subject is one line) |
-  | CRLF | `feat(GH-1): Repair\r\nthe parser` | the same two reasons as the newline case |
+  | newline (capitalised) | `feat(GH-1): Repair\nthe parser` | two reasons: `subject-case` on the header part, and the one-line requirement of DM-1 |
+  | newline (lowercase) | `feat(GH-1): repair\nthe parser` | **the one-line requirement alone**: the engine accepts the multi-line message (`valid: true`, only `body-leading-blank`), so nothing else can make it non-compliant |
+  | CRLF | `feat(GH-1): Repair\r\nthe parser` | the same two reasons as the capitalised newline case |
   | control (single spaces) | `feat(GH-1): a b c` | **none** — this is the compliant control |
 
 - The multi-line cases are deliberately outside `TC-CONTRACT-004`'s agreement mode: the engine
   accepts a multi-line *message* (it reads the remainder as a body), which is not the same
   question as "may this string be a landing subject". The one-line requirement is the
-  predicate's own rule (DM-1), and this cell is where it is exercised.
+  predicate's own rule (DM-1), and this cell is where it is exercised. The lowercase row is the
+  discriminating one: the capitalised rows would normalize on `subject-case` even if the
+  one-line rule were dropped, so only the lowercase row fails when that rule is missing.
 
 **Steps**:
 
@@ -1014,6 +1056,69 @@ asserted line:
   their byte assertions would fail. It is also the cell that would catch an implementation that
   trims first and then evaluates the *candidate* for compliance — that would silently collapse a
   compliant double-space title, which `TC-LANDBYTES-007` forbids.
+
+---
+
+#### TC-NORMALIZE-010 - The raw/candidate length split: a 101-code-unit asserted header with a 100-code-unit candidate normalizes to the candidate
+
+**Scenario Type**: Corner Case
+**Impact Level**: Critical
+**Priority**: High
+**Related IDs**: F-1, F-3, NFR-4, DEC-2, DEC-5, AC-F1-6
+**Test Type(s)**: Integration, Contract
+**Automation Level**: Automated
+**Target Layer / Location**: `tests/behaviour/merge-landing-subject.test.ts`
+**Tags**: @backend
+
+**Preconditions**:
+
+- Two fixtures built so the **asserted** header is 101 code units and its whitespace-normalized
+  **candidate** is 100, with the `feat(GH-1): ` prefix (12 code units) shared by both:
+  - double-space run: description = `a`×43 + two U+0020 + `b`×44 (89 asserted code units, 88
+    after collapse);
+  - tab run: description = `a`×43 + two U+0009 + `b`×44 (same arithmetic);
+  - a control: the `TC-CONTRACT-002` 100-code-unit member, whose asserted line and candidate are
+    identical (no internal run), so it lands byte-identically.
+- Engine-verified: the 101-code-unit asserted line is rejected `{header-max-length}`; the
+  100-code-unit candidate is `valid: true`. (A single tab cannot create this split — a tab is one
+  code unit and collapses to one space, so only a run of two or more whitespace characters
+  shortens the line.)
+- The v1.4 order is in force: the candidate is used **only** for header detection and
+  normalization; compliance — including `header-max-length` — is measured on the **asserted
+  title's own header**.
+
+**Steps**:
+
+1. Run each fixture through the merge and read the transmitted `commitTitle`.
+2. Measure the transmitted subject's length and its code units.
+3. Re-evaluate the transmitted subject with the predicate and lint it with the repository's
+   engine.
+4. Assert the transmitted length is not the asserted length for the two split fixtures.
+
+**Expected Outcome**:
+
+- Both split fixtures transmit exactly `feat(GH-1): ` + `a`×43 + one U+0020 + `b`×44 — **100**
+  code units, the collapsed candidate with a single space.
+- The 101-code-unit asserted bytes are never transmitted: the emitted subject is not equal to the
+  asserted title, does not contain a U+0009 or a double space, and its length is 100, not 101.
+- The transmitted value re-evaluates as compliant and is accepted by the engine.
+- The control lands byte-identically at 100 code units (asserted === candidate).
+- Exit 0 and exactly one landing call per fixture.
+
+**Notes / Clarifications**:
+
+- **This is the cell that fails if `header-max-length` is measured on the candidate.** With the
+  bound applied to the candidate (100), the 101-code-unit asserted title would be judged
+  compliant, its own bytes would be returned, and a red commit would land — the exact defect the
+  change exists to prevent. Measuring on the asserted header (101 > 100) makes it non-compliant,
+  so normalization runs and the candidate lands.
+- The arithmetic is asserted in the fixture (prefix length, description length, asserted length,
+  candidate length) so an off-by-one cannot silently turn this into a pair where both lengths are
+  on the same side of the bound.
+- `TC-LANDBYTES-007` is the deliberate opposite: a compliant double-space title that is *under*
+  the bound keeps its double space and stays byte-identical. The two cells together pin both
+  halves of DEC-6 — internal whitespace is preserved when the title is compliant, and repaired
+  when it is not.
 
 ---
 
@@ -1317,7 +1422,9 @@ asserted line:
 
 - This cell is what forces compliance to be evaluated on the **asserted** title rather than on
   the candidate: the candidate of the double-space title is collapsed, so a candidate-based
-  compliance check would transmit the collapsed form and fail here.
+  compliance check would transmit the collapsed form and fail here. `TC-NORMALIZE-010` is the
+  complementary cell for the same rule: a double space that pushes the asserted header over the
+  bound must be repaired, while this one (under the bound) must not be.
 - It also pins that `header-trim` is an edge rule: an internal run of spaces is not "trailing
   whitespace" and must not be treated as one.
 
@@ -1426,16 +1533,23 @@ asserted line:
 
 1. Run all three cases.
 2. Collect the identity and reason of each.
-3. Attempt a fourth, out-of-vocabulary reason by driving the refusal constructor directly
-   with `"some-other-reason"`.
+3. Assert the closed constant: `MERGE_LANDING_SUBJECT_REFUSAL_REASONS` has exactly three
+   members and they are the three tokens above.
+4. Exercise the render-time validator: call the exported `landingSubjectReason` validator with
+   each declared token (accepted) and with an out-of-vocabulary token such as
+   `"some-other-reason"` (rejected as a rendering failure). It mirrors
+   `assertMergeRefusalOperation`: an out-of-vocabulary value is a rendering failure and is
+   never passed through into `error.summary`. This is the only reachable route to the
+   vocabulary, because the four exported names do not expose the constructor.
 
 **Expected Outcome**:
 
 - Every case reports the same identity, `merge.landing-subject-unusable`, and exit 1.
 - The observed reasons are exactly the three declared tokens; the set has size 3 and no
   case reports two reasons or a joined reason string.
-- The out-of-vocabulary reason is not representable (a closed union or a rejection), so the
-  vocabulary cannot widen silently.
+- The out-of-vocabulary token is rejected by the render-time validator (asserted, not
+  inferred from the union), so the vocabulary cannot widen silently and a new token cannot
+  reach the rendered summary.
 - Each case's envelope `error` key set equals the delivered refusal key set (compared
   against a delivered refusal such as `merge.sync-required` on the same harness), so the new
   row adds no envelope key.
@@ -1718,16 +1832,20 @@ asserted line:
 1. Run the normalization case 20 times and collect the transmitted subject each time.
 2. Run the refusal case 20 times and collect the identity and reason each time.
 3. Run the normalization case once with a title that differs by one appended word.
-4. Run the normalization case once under a `tr-TR` locale and once under `C`.
+4. Re-run the ASCII-`I` case (the `TC-NORMALIZE-008` instrument) 20 times and read the emitted
+   first description character by code point.
 
 **Expected Outcome**:
 
 - All 20 normalization runs emit byte-identical subjects (one distinct value in the set).
 - All 20 refusal runs emit the same identity and the same reason (one distinct pair).
 - The changed title emits a different subject, so the equality is not a constant.
-- The `tr-TR` and `C` runs are byte-equal, and no run reads a clock, environment, locale, or
-  filesystem input to decide the subject (the harness's fixed clock is the only time source
-  and the subject does not depend on it).
+- Step 4: every run emits `i` (U+0069) as the first description character, never `ı`
+  (U+0131). No locale environment is set or needed: `String.prototype.toLowerCase` is
+  locale-invariant in-process, so the assertion is on the emitted code point and would fail an
+  implementation that reached for `toLocaleLowerCase("tr")`.
+- No run reads a clock, environment, locale, or filesystem input to decide the subject (the
+  harness's fixed clock is the only time source and the subject does not depend on it).
 - Each run performs at most one subject decision (one landing call or one refusal), holding
   NFR-2's shape.
 
@@ -1911,9 +2029,15 @@ asserted line:
    `merge.landing-subject-unusable` is registered instead in the consumers' additive sets:
    the `additive` set of `tests/structure/cross-repository-contract.test.ts` and the
    `gh445Additive` set of `tests/structure/error-table.test.ts` (one new set beside the
-   delivered `gh366Additive`/`gh413Additive`/`gh412Additive` sets). Assert the
-   `delivered = entries.filter(entry => !additive.has(entry.code))` population still equals
-   the snapshot's 150 rows and that each snapshot row is byte-identical.
+   delivered `gh366Additive`/`gh413Additive`/`gh412Additive` sets). Assert **both** delivered
+   populations, which differ and must not be conflated:
+   - `tests/structure/error-table.test.ts` — its `delivered` filter excludes the events and
+     install kinds as well as its additive sets, so the population is **150** (the snapshot
+     minus the events rows);
+   - `tests/structure/cross-repository-contract.test.ts` — it builds its `preChange` list from
+     the snapshot **plus its three events rows**, so the population is **153**.
+   Assert each snapshot row is byte-identical, and that each consumer's own population holds
+   after the additive registration.
 8. Drop the new row from the machine table, then from the documented table, in separate
    in-memory copies; assert each drift is named with its direction.
 
@@ -2168,10 +2292,10 @@ asserted line:
 | Provider interaction | Fully injected: the in-process harness (`createMergeHarness`) and the production composition over a recording transport (`createMergeProductionHarness`). No live provider, no credential, no socket |
 | Clock | Fixed harness clock (`MERGE_CLOCK_MS`); the subject decision must not read it |
 | Filesystem | `tests/fixtures/merge/*`; the production harness creates a temporary checkout under the test temp root and disposes it in `finally` |
-| Determinism inputs | A `tr-TR` locale run and a `C` locale run of one case (`TC-NORMALIZE-008`, `TC-DETERMINISM-001`) |
+| Determinism inputs | No locale environment is set: the locale-independence is asserted on the emitted code point (`i` = U+0069, never `ı` = U+0131) over repeated runs, not by switching locales (`TC-NORMALIZE-008`, `TC-DETERMINISM-001`) |
 | Isolation | One fresh harness per case; no shared mutable fixture; temporary checkouts removed in `finally` |
 | Golden data | None regenerated. The delivered merge and verify-deploy goldens are read-only oracles and must stay byte-identical |
-| Corpus fixture | `tests/fixtures/merge/landing-subject-corpus.ts` — committed case definitions (`≥ 24`), each with the raw asserted line, the whitespace-normalized candidate, a mode (`agreement`/`routing`), the declared verdict, the expected rule names, and a note naming the rule it exercises |
+| Corpus fixture | `tests/fixtures/merge/landing-subject-corpus.ts` — committed case definitions (floor `≥ 25`, the AC-NFR-6-1 minimum), each with the raw asserted line, the whitespace-normalized candidate, a mode (`agreement` / `routing` / `predicate-only`), the declared verdict, the expected rule names, and a note naming the rule it exercises |
 | Canaries | Delivered `CANARIES` plus four title canaries, one per flow; a planted-leak control per set |
 | Error-table baseline | `tests/fixtures/events/error-table-baseline.json` — a **pre-change snapshot**: byte-unchanged, including `capturedFrom`; `merge.landing-subject-unusable` is registered in the consumers' additive sets instead (DoR finding 11) |
 
@@ -2207,11 +2331,12 @@ the oracle).
 | TC-NORMALIZE-002 | AC-F3-2 | `tests/checks/merge-landing-contract.test.ts` | New | `bun test tests/checks/merge-landing-contract.test.ts` |
 | TC-NORMALIZE-003 | AC-F3-3 | `tests/behaviour/merge-landing-subject.test.ts` | New | `bun test tests/behaviour/merge-landing-subject.test.ts` |
 | TC-NORMALIZE-004 | AC-F3-4 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
-| TC-NORMALIZE-005 | AC-F3-5 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
+| TC-NORMALIZE-005 | AC-F3-5, AC-F1-5 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
 | TC-NORMALIZE-006 | AC-F3-6 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
 | TC-NORMALIZE-007 | AC-F3-7 | `tests/behaviour/merge-landing-subject-refusal.test.ts` | New | `bun test tests/behaviour/merge-landing-subject-refusal.test.ts` |
 | TC-NORMALIZE-008 | AC-F3-1 | `tests/behaviour/merge-landing-subject.test.ts` | New | `bun test tests/behaviour/merge-landing-subject.test.ts` |
 | TC-NORMALIZE-009 | AC-F1-5 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
+| TC-NORMALIZE-010 | AC-F1-6, NFR-4 | `tests/behaviour/merge-landing-subject.test.ts`; corpus entry in `tests/fixtures/merge/landing-subject-corpus.ts` | New | same |
 | TC-LANDBYTES-001 | AC-F2-1 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
 | TC-LANDBYTES-002 | AC-F4-1 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
 | TC-LANDBYTES-003 | AC-F4-2, AC-F1-3 | `tests/behaviour/merge-landing-subject.test.ts` | New | same |
@@ -2287,7 +2412,8 @@ These are evidence items, not test cases:
 | R8 | **`TC-RELEASE-001` is a branch-diff test**, contrary to the strategy's permanent-suite guidance; it holds only on this branch and moves if the merge base moves. | L | It is the repository's delivered release invariant, carried unchanged; its verdict is recorded with the base sha in the phase-9 log so a later reader can reproduce it. |
 | R9 | **Refusal observability drift.** The delivered merge failure envelope has no `evidence` member, so a reason token must travel in the rendered summary; the risk is an implementation that adds an envelope key (violating "no new envelope key") or echoes the title or its length. | M | `TC-PRIVACY-002` reads the token from `error.summary` (`subject-reason=`), searches for the canary and for any title-derived count, and `TC-REFUSE-003` compares the envelope key set against a delivered refusal's. |
 | R10 | **Rules-only evaluation diverges from the CLI.** `lint(message, config.rules)` without the parser preset rejects a breaking header (`feat(GH-1)!: x` → `{subject-empty, type-empty}`) that the repository's `commitlint` CLI accepts. A rules-only corpus would encode a verdict CI does not produce, and would reject a compliant provider title. | H | `TC-CONTRACT-004` requires loading the configuration as the CLI does (rules **plus** the preset's `parserOpts`, via `@commitlint/load`, verified offline) and carries a breaking-header cell that fails if only the rules are loaded. |
-| R11 | **A pre-change baseline gets edited for an additive row.** The events fixture and the supervise fixture are snapshots; adding a row to either makes the consumers' `delivered`/`live` population 151 against 150. | M | `TC-ERRTABLE-004` asserts both snapshots are byte-unchanged and the row is registered in the consumers' additive/`NEW_*_CODES` sets (DoR finding 11), so an edit fails the consumer test by name. |
+| R11 | **A pre-change baseline gets edited for an additive row.** The events fixture and the supervise fixture are snapshots; adding a row to either makes the consumers' `delivered`/`live` population move against the snapshot. | M | `TC-ERRTABLE-004` asserts both snapshots are byte-unchanged and the row is registered in the consumers' additive/`NEW_*_CODES` sets, and asserts **both** delivered populations (150 in `error-table.test.ts`, 153 in `cross-repository-contract.test.ts`), so an edit fails the consumer test by name. |
+| R12 | **Compliance measured on the candidate instead of the asserted title** (DoR iteration 2, B1/B2). Two provider titles then land red or multi-line: a 101-code-unit asserted header whose candidate is 100 (double space or tab run) is judged compliant and transmitted at 101; a lowercase title with an internal line break is judged compliant and transmitted on two lines. Both violate NFR-4/G-1 and DM-1. | H | `TC-NORMALIZE-010` (raw 101 / candidate 100 must land the 100-code-unit candidate) and `TC-NORMALIZE-005`'s lowercase-newline row (non-compliant on the one-line rule alone) fail if the bound or the one-line check is applied to the candidate. `TC-LANDBYTES-007` guards the opposite direction, so the fix cannot over-correct into collapsing compliant titles. |
 
 ### 8.2 Assumptions
 
@@ -2327,7 +2453,14 @@ These are evidence items, not test cases:
    breaking headers (see `TC-CONTRACT-004` and R10). A rules-only `lint` call is rejected as
    an approach. `pnpm install --frozen-lockfile` must stay green after the lockfile edit; a
    network-dependent install is an escalation, not a fallback.
-3. No other open questions. Every remaining gap is closed by the spec's assumptions and
+3. **Spec v1.4 has landed and the mapping is final.** It declares **24** acceptance criteria:
+   **AC-F1-6** is the one new criterion (the raw/candidate length split, owned by
+   `TC-NORMALIZE-010`); **AC-F1-5** is *extended* rather than renumbered (it now also requires
+   the one-line condition and the lowercase-newline normalization, owned by
+   `TC-NORMALIZE-005` and `TC-NORMALIZE-009`); and **AC-F2-2** is scoped to the short
+   double-space byte-identity cell (`TC-LANDBYTES-007`). No criterion is anticipated or
+   pending, and no coverage depends on a future id.
+4. No other open questions. Every remaining gap is closed by the spec's assumptions and
    decisions.
 
 ## 9. Plan Revision Log
@@ -2338,6 +2471,8 @@ These are evidence items, not test cases:
 | 1.1 | 2026-11-29 | `@test-plan-writer` | PM validation corrections, no change to any test case's substance, to the AC matrix, to the allowlist 75 → 76 correction, or to the fallback residual. (1) The binding input is spec **v1.2** (commit `ddb850dde`), not v1.1 — updated in §2 and §3.1. (2) The spec-correction item is closed: §8.3 item 1 and §8.1 R1 now record the error as found and corrected in v1.2, with no pending action. (3) Added the fifth doc-conformance page, `doc/spec/features/feature-supervise.md`, whose `75-member allowlist` phrase must move to `76-member allowlist` (its `25th family` phrase does not move) — in §8.1 R2 and in `TC-ERRTABLE-004` step 6. (4) Made the baseline arithmetic explicit in `TC-ERRTABLE-004`: the frozen `BASELINE_ROWS` array does **not** gain the new row (so the expression moves `+142` → `+143`) while `tests/fixtures/events/error-table-baseline.json` gains exactly one entry; the two baselines are labelled A and B so they cannot be conflated. Step 6's per-page phrases were also aligned to the pins the conformance suite actually asserts. |
 | 1.2 | 2026-11-29 | `@test-plan-writer` | DoR iteration-1 remediation (verdict: NOT_READY, facets test_traceability / ac_quality failed on the corpus and refusal cells). No AC was dropped; the plan now covers spec **v1.3**'s **23** ACs (three new). (1) **Conformance contract rewritten** (`TC-CONTRACT-004`, finding 2): agreement is asserted only over header-bearing, single-line **candidates** (both sides on the same whitespace-normalized candidate); the fallback-routed cases (uppercase type, non-contract type, no header shape) assert *routing plus the engine's rejection of the raw line*, never rule-set equality. Corpus floor raised to `≥ 24` per AC-NFR-6-1, with the candidate-versus-asserted cells for a leading space and a newline added; the leading space is no longer a routing case under v1.3. (2) **Engine-exception cells added** (finding 6), with the predicate specified as the engine's exact semantics: `subject-full-stop` passes `...` and a header whose first `:` is last, `subject-case` is skipped unless the description starts with a cased letter and strips quoted content only after that guard, and the digit short-circuit is stated. Cells: `feat(GH-1): done...`, `feat(GH-1): Done...`, `feat(GH-1): x:`, `feat(GH-1): x.`, `feat(GH-1): "Start" rest`, `feat(GH-1): Start "x"`, `feat(): x`. (3) **Configuration loaded as the CLI loads it** (new R10, §8.3 item 2): rules **plus** the parser preset's `parserOpts` via `@commitlint/load`; a rules-only `lint` call rejects `feat(GH-1)!: x`, which the CLI accepts (verified). (4) **Whitespace cells made non-compliant by construction** (`TC-NORMALIZE-005`, finding 7) with a stated reason per row, and the decision order (candidate for detection, asserted title for compliance) stated; the single-space control is the byte-identical case. (5) **New AC coverage**: `TC-NORMALIZE-009` (AC-F1-5 ordering), `TC-LANDBYTES-006` (AC-F1-4 empty scope, exact bytes, shared parser unchanged), `TC-LANDBYTES-007` (AC-F2-2 double space and uppercase scope byte-identical). (6) **Refusal observability corrected** (`TC-PRIVACY-002`, finding 9): the delivered envelope is `{kind, code, summary}` (+ optional `trustedRefusal`/`credential`); the reason is read from the rendered `subject-reason=` line, and the no-new-key assertion is kept. (7) **Waived refusal added** (`TC-REFUSE-006`, finding 8; AC-F5-1 as scoped, DoD item 3): exactly the declared waiver record, no additional record, zero landings; `TC-REFUSE-001` now claims the no-waiver path only. (8) **Turkish-I corrected** (`TC-NORMALIZE-008`, finding 13): the ASCII `I` (U+0049) cell asserts the emitted `i` (U+0069) ≠ `ı` (U+0131); a true U+0130 cell is added with its two-code-unit lowering. (9) **Fallback lint scoped** (`TC-LANDBYTES-005`, finding 14): only the normalized case is linted; the fallback asserts bytes only. (10) **Events baseline corrected** (finding 11): `tests/fixtures/events/error-table-baseline.json` is byte-unchanged and `merge.landing-subject-unusable` is registered in the consumers' additive sets instead; the frozen `BASELINE_ROWS` array still does not gain the row, so `+142` → `+143` stands. (11) **Boundary-pair construction fixed**: prefix `feat(GH-1): ` is 12 code units, so the compliant member is 88 description characters (100 total) and the rejected member 89 (101); the cell now asserts the prefix length so the pair cannot drift off the boundary. This supersedes the v1.1 statement that the events fixture gains an entry. |
 | 1.3 | 2026-11-29 | `@test-plan-writer` | Cross-artifact correction, no other change. `TC-LANDBYTES-006` step 4 no longer calls `parseHeader("feat(): x")`: DEC-11 / AS-12 keep the shared parser (`packages/core/src/domain/commit-message.ts`) **unexported and untouched**, and the landing module carries its own engine-compatible `parseLandingHeader` that admits the empty scope. The step now asserts the shared parser's narrower grammar through delivered paths only: (a) the commit primitive's exported `validateCommitMessage` rejects `feat(): x` as not a conventional header (verified: `subject is not a conventional header`), and (b) a structural source pin that `parseHeader` appears in no `export` declaration and the `HEADER` grammar keeps `[^)]+`. The precondition, expected outcome and notes were reworded to match, and the cell is asserted to never import the function. Everything else is unchanged: the 23-AC matrix, all 42 test cases, the conformance two-mode contract, the engine-exception cells, the waived-refusal cell, `error.summary` observability, the empty-scope landing bytes, the events-baseline additive-set correction and the fallback residual. |
+| 1.4 | 2026-11-29 | `@test-plan-writer` | DoR iteration-2 remediation (verdict: NOT_READY; failing facets spec_completeness, ac_quality, test_traceability, cross_artifact_consistency), reconciled against spec **v1.4 as landed** and its **24** acceptance criteria. No test case or existing cell dropped (43 cases in all). (1) **AC reconciliation (final).** v1.4 adds exactly one criterion — **AC-F1-6**, the raw/candidate length split, owned by `TC-NORMALIZE-010` — and **extends AC-F1-5** rather than adding a second new criterion: it now covers the one-line condition and the lowercase-newline normalization (`feat(GH-1): repair\nthe parser` → `feat(GH-1): repair the parser`), owned by `TC-NORMALIZE-005` and `TC-NORMALIZE-009`. **AC-F2-2** is scoped to the short double-space byte-identity cell (`TC-LANDBYTES-007`); the over-bound variant is AC-F1-6. The §3.1 matrix has 24 rows, the header states 24, and every anticipated/pending-AC row and count is removed. (2) **B1 — raw/candidate length split**: `TC-NORMALIZE-010` (asserted header 101 code units from a double-space or two-tab run, candidate 100) asserts the candidate lands at 100 code units and the asserted bytes never transmit; it is the cell that fails if `header-max-length` is measured on the candidate. A `predicate-only` corpus entry records the raw/candidate verdicts; `TC-CONTRACT-002` states that its pair's asserted line and candidate coincide; `TC-LANDBYTES-007` records the complementary under-the-bound case; NFR-4 is restated as "measured on the asserted title's own header". (3) **B2 — one-line condition**: a lowercase row added to `TC-NORMALIZE-005` whose only non-compliance is the one-line rule (the engine accepts the multi-line message, verified), plus a `predicate-only` corpus entry and a fourth candidate-vs-asserted row, so the capitalised rows can no longer mask a dropped one-line rule. (4) **B3 — type-enum order**: `TC-CONTRACT-005` compares `[...engineTypeEnum].sort()` against `[...COMMIT_TYPES].sort()` ("the same eleven values") instead of order equality, and states that `LANDING_SUBJECT_CONTRACT.type-enum` stays `COMMIT_TYPES`. (5) Advisory 4: `TC-CONTRACT-004`'s precondition now says `≥ 24` corpus cases. (6) Advisory 5: `TC-ERRTABLE-004` step 7 states both delivered populations — 150 in `error-table.test.ts`, 153 in `cross-repository-contract.test.ts`. (7) Advisories 6 and 10: `TC-REFUSE-003` asserts `MERGE_LANDING_SUBJECT_REFUSAL_REASONS`'s three members and exercises a render-time `landingSubjectReason` validator (mirroring `assertMergeRefusalOperation`) that rejects an out-of-vocabulary token, replacing the unreachable "drive the constructor directly" step. (8) Advisory 7: NFR-6 states the three corpus modes and that `header-trim` is exercised on the asserted line in candidate-vs-asserted mode, with a new trailing-space row (engine `{header-trim}`). (9) Advisory 8: `TC-DETERMINISM-001`'s locale-environment step is gone; the cell asserts the emitted `i` (U+0069) code point over 20 runs instead, matching `TC-NORMALIZE-008`. (10) New `R12` records the asserted-versus-candidate measurement defect. |
+| 1.5 | 2026-11-29 | `@test-plan-writer` | Corpus-floor alignment to spec v1.4 / AC-NFR-6-1, which raises the conformance corpus from **≥ 24** to **≥ 25** cases (it added the raw/candidate length-split cell and the trailing-space cell). Changed only the population floor and the mode list that describes it; the test-case count (**43**) and the AC count (**24**) are unchanged, and no cell, expectation or mapping moved. Occurrences updated: the AC-NFR-6-1 matrix row (`≥25-case corpus`, plus its named cells); the NFR-6 row (`≥25-case corpus`); `TC-CONTRACT-004`'s index title (`≥25 cases, three modes` — the mode count was stale at "two"), its precondition (`at least 25 cases`), its step 6 (`floor ≥ 25`, now recording that the floor rises with the two added cells) and its notes (`≥ 25`, the AC-NFR-6-1 minimum); and the §6 corpus-fixture row (`floor ≥ 25`, with the mode list corrected to `agreement` / `routing` / `predicate-only`). The named cells stay exactly as listed (agreement, routing and predicate-only tables in `TC-CONTRACT-004`), so the floor is a floor over a declared population, not an equality that breaks when a case is added. |
 
 ## 10. Test Execution Log
 
