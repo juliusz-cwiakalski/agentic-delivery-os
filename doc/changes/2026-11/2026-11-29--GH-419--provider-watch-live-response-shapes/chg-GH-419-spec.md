@@ -535,12 +535,31 @@ Z.AI:
 - The delivered watch mapping family, the delivered core quota normalization and evaluation, the provider-profile watch contracts, the watch-status reader and CLI projection, the watch-target catalog and validator, and the affected tests and fixtures named in the ticket.
 - The GH-419 intake notes, including the milestone, the observed live shapes, and the verification boundary.
 
+### Appendix E — Definition of Done
+
+The change is done when every bullet below is true and evidenced; each bullet names the acceptance criteria, NFRs, or test cases that prove it.
+
+1. Both live watch mappings normalize their documented responses: DeepSeek `is_available` + `balance_infos[]` (declared-currency exact match or sum fallback; `is_available: false` is the account-unavailable top-up refusal, never an outage), and Z.AI `code === 200` / `success: true` + `data.limits[]` (every `TOKENS_LIMIT` evaluated at the threshold; `TIME_LIMIT` carried as evidence and never parking). [AC-F1-1..AC-F1-5, AC-F2-1, AC-F2-2, AC-F6-1, AC-F6-2]
+2. No parked result carries `expiresAtMs <= nowMs`; a reset equal to `nowMs` is past; an all-past crossed set with valid resets clears; a mixed past/absent crossed set fails `provider.quota.exceeded` with `provider.quota.reset_missing`. [AC-F3-1..AC-F3-5, NFR-8, Appendix B]
+3. An unknown or renamed shape is always `failed` with `provider.quota.malformed` and a sorted, allowlisted, bounded `observedFields` list (names only), never `clear`; both documented shapes are pinned by contract fixtures. [AC-F5-1..AC-F5-4, AC-F9-1, NFR-5]
+4. The watch coding-plan mapping and the `provider quota` path agree on token verdict and park expiry over the same fixtures at the same threshold and instant; a present non-null non-numeric `nextResetTime` is `provider.quota.malformed` on both paths, with the two delivered re-pinned expectations corrected deliberately and no assertion weakened. [AC-F8-1..AC-F8-3, RSK-10]
+5. `provider watch status` carries the additive `limits` and `observedFields` machine members; human output prints per limit the type, percentage, and reset (or `none`) and, for a malformed read, the malformed class and the met fields; the goldens are updated deliberately and only for the declared additive members. [AC-F7-1, AC-F7-2, TC-WVIEW-004]
+6. A watch-target `currency` outside the 3-letter uppercase grammar is refused naming `watch.<name>.currency` with no partial target; a configuration without `currency` validates and loads unchanged and sums across currencies. [AC-F4-1, AC-F4-2, NFR-11]
+7. The closed sets are unchanged: three mapping kinds, six watch conditions, no new announcement code, provider error identity, state record kind, transport, timer, cache, or state write; the `provider quota` output shape and CLI surface are unchanged; the watch read accepts no store and issues at most one GET per target. [NFR-6, NFR-7, NFR-10, DEC-8]
+8. The suite is hermetic: zero live network calls, zero live credential reads, zero real sleeps, injected `nowMs` only, and no credential value, raw body, or account figure in any snapshot, source, view, observed field, or golden. [AC-F9-3, NFR-1..NFR-4]
+9. The lockstep changeset naming the five fixed-group packages at `minor` landed before the first gate run; no `package.json` version and no lockfile is hand-edited. [TC-WGATE-001]
+10. `TMPDIR=$PWD/tmp/tmpdir pnpm check` passes with every suite executed, and the supplementary PM-run commit-range gate reports `PASS` or `SKIP`; an unresolved `ERROR` is never recorded as a pass. [§18, quality gates]
+11. Phase 7 reconciles `feature-provider-profiles.md` (Watching table, source summaries, the view member list), `feature-config-layer.md` (the `currency` key and its refusal), and links the `feature-provider-engine.md` live Z.AI shape rather than duplicating it. [§22]
+12. The pull request records the manual live check honestly: on a host where both credentials resolve and both accounts are clear, `provider watch status` reports both targets `clear` with evidence and no account figures; on this lane (both keys unset) it records the non-execution, the command, and the reason, and never a simulated `clear`. [AC-F9-2, NFR-12, RSK-3]
+13. Every ticket acceptance criterion is satisfied: a fixture per provider yields `clear` with evidence under threshold; one crossed token limit parks until its reset and two until the earlier; `is_available: false` yields the named refusal; a response with none of the documented fields is `malformed`, never `clear`; and ticket AC-5 is met or honestly recorded as the conditional manual check of bullet 12. [Ticket ACs 1-5]
+
 ## 25. DOCUMENT HISTORY
 
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-11-29 | `@spec-writer` | Initial specification for GH-419; settles the currency declaration, unknown-shape evidence, account-unavailable refusal, shared-endpoint reconciliation, per-limit status evidence, and past-reset rule |
 | 1.1 | 2026-11-29 | `@spec-writer` | Corrections after the test-plan review reopened the specification: add AC-F1-5 (duplicate declared currency) and AC-F8-3 (core `provider quota` malformed-reset classification), record the re-pinned delivered expectations and RSK-10, correct the inventory-pin statement, tighten NFR-5 to defensive maxima enforced by one pure bounding helper, state the `observedFields` counting rule, and carry 28 acceptance criteria |
+| 1.2 | 2026-11-29 | `@spec-writer` | Add Appendix E — Definition of Done (the DoR `dod_defined` facet); no scope, acceptance criterion, decision, or ticket-mapping change |
 
 ---
 

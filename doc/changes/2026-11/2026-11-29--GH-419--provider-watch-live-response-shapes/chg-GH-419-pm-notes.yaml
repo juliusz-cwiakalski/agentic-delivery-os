@@ -7,7 +7,7 @@ delivery_mode: autonomous
 
 phases:
   clarify_scope: { started: null, completed: 2026-11-29T20:49:58.634Z }
-  specification: { started: null, completed: 2026-11-29T21:13:58.230Z }
+  specification: { started: null, completed: 2026-11-29T21:22:45.923Z }
   test_planning: { started: null, completed: 2026-11-29T21:12:30.279Z }
   delivery_planning: { started: null, completed: 2026-11-29T21:20:15.105Z }
   dor_check: { started: null, completed: null }
@@ -143,6 +143,29 @@ notes:
       change. A second, smaller miss was a factual claim about inventory pins
       that a code read would have settled; claims about what a pin covers should
       be read from the pin, not inferred."
+    type: retro
+    date: "2026-11-29"
+  - text: "Delivery plan v1.0 accepted: delivery.plan.v1, tier full, six delivery
+      phases. It passes `plan validate` with readyForDevelopment=true and `lint
+      plan` with no errors. Phase 1 lands the changeset and the additive
+      contracts plus the currency key; phase 2 the DeepSeek mapping; phase 3 the
+      coding-plan envelope, the shared token rule, the core quota
+      malformed-reset alignment and the parity proof; phase 4 the view and human
+      surface plus the goldens; phase 5 the closed-set, read-only and hermetic
+      proof; phase 6 the documentation reconciliation scope (owned by phase 7
+      @doc-syncer, not the coder) and the manual live-check evidence. The plan
+      declares one new source module,
+      packages/adapters/src/provider-quota/evidence.ts, so the content inventory
+      and executable allowances move in the same phase. All 28 ACs and 45 test
+      cases are owned by a phase."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the spec also lacked a Definition of Done appendix, which the DoR
+      `dod_defined` facet requires; found by PM before the gate and fixed with a
+      second specification reopen. Improvement: the spec authoring checklist
+      must include the DoD appendix (or a DoD section) as a required artifact,
+      the same way the milestone and the branch declaration are required. Both
+      spec gaps this lane found were checklist omissions, not reasoning errors."
     type: retro
     date: "2026-11-29"
   - text: "Verification boundary carried into test planning: the existing suite is
