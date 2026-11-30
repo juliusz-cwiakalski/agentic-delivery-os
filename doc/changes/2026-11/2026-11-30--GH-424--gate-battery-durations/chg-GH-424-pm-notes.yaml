@@ -8,7 +8,7 @@ delivery_mode: autonomous
 
 phases:
   clarify_scope: { started: null, completed: 2026-11-30T21:58:57.916Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-11-30T22:04:35.096Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -141,6 +141,28 @@ notes:
       value; the timings file is the leading arm because Bun writes per-file
       totals there. Probes changed no tracked file."
     type: info
+    date: "2026-11-30"
+  - text: "Phase checkpoint incident at clarify_scope (2026-11-30T21:58Z): `phase
+      complete GH-424 clarify_scope` returned exit 2 with the closed code
+      `state.lock.busy` and no explanation line, because the sibling GH-441 lane
+      held the host state fence while writing its own ledger. The transition
+      record, the post-transition pm-notes document, and the completion commit
+      (fc7731d7d) all landed before the projection write was refused. Read-only
+      inspection confirmed consistency: `phase list` shows clarify_scope
+      completed at 2026-11-30T21:58:57.916Z, `lint` conforms, `lint --registry`
+      verifies 15 786 records with a present projection, and the pm-notes has no
+      divergence. The capsule files (events.jsonl, candidates/) do not exist yet
+      because the next owning command auto-opens the capsule on its first
+      append. No state repair was performed and no second transition was
+      written."
+    type: info
+    date: "2026-11-30"
+  - text: "Retro note: the host state fence is shared by concurrent lanes, so a
+      phase checkpoint can return `state.lock.busy` after its write has landed.
+      The command should either retry the projection write inside the same act
+      or report which parts landed; today the operator must inspect. This cost
+      one read-only inspection pass in this delivery."
+    type: retro
     date: "2026-11-30"
   - text: "Retro note: the ticket is terse (three required behaviours, two
       acceptance criteria) and its object ('the gate battery') is ambiguous
