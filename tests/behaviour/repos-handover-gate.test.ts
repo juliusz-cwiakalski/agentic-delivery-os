@@ -115,9 +115,7 @@ const fleet = (label: string, options: { readonly bindings: "marker" | "remote" 
         ? `github.com/owner/${alpha.cloneKey}`
         : "github.com/owner/alpha",
     betaRepository:
-      options.bindings === "marker"
-        ? `github.com/owner/${beta.cloneKey}`
-        : "github.com/owner/beta",
+      options.bindings === "marker" ? `github.com/owner/${beta.cloneKey}` : "github.com/owner/beta",
     alpha,
     beta,
     dispose: () => {

@@ -1608,11 +1608,7 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "at exactly 30 families",
       "the twenty-sixth prompt-required family",
     ],
-    required: [
-      "exactly 32",
-      "at exactly 32 families",
-      "the twenty-eighth prompt-required family",
-    ],
+    required: ["exactly 32", "at exactly 32 families", "the twenty-eighth prompt-required family"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1628,10 +1624,7 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "family count (30)",
       "family-count pins read 30",
     ],
-    required: [
-      "32-family mount",
-      "twenty-fourth prompt-required command family",
-    ],
+    required: ["32-family mount", "twenty-fourth prompt-required command family"],
   },
   {
     page: "doc/00-index.md",
@@ -2397,15 +2390,8 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
   },
   {
     page: "doc/spec/features/feature-board.md",
-    stale: [
-      "27-family counts",
-      "28-family counts",
-      "29-family counts",
-      "30-family counts",
-    ],
-    required: [
-      "32-family counts",
-    ],
+    stale: ["27-family counts", "28-family counts", "29-family counts", "30-family counts"],
+    required: ["32-family counts"],
   },
   {
     page: "doc/quality/test-specs/test-spec-loop-supervision.md",

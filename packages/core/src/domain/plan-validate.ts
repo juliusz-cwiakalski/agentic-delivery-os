@@ -714,8 +714,6 @@ export const planDocumentFromValidateData = (data: PlanValidateData): PlanDocume
       ...(phase.weightClass === undefined ? {} : { weightClass: phase.weightClass }),
       leases: phase.leases,
     })),
-    ...(data.members === undefined
-      ? {}
-      : { members: data.members.map(declarationOfEcho) }),
+    ...(data.members === undefined ? {} : { members: data.members.map(declarationOfEcho) }),
   };
 };

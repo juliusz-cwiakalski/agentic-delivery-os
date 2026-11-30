@@ -26,9 +26,7 @@ export type ProductsRuntimeRead =
 /** Everything the handler reads, injected at the edge. */
 export type ProductsCommandRuntime = {
   readonly readProducts: () => ProductsRuntimeRead | Promise<ProductsRuntimeRead>;
-  readonly readProduct: (
-    productKey: string,
-  ) => ProductsRuntimeRead | Promise<ProductsRuntimeRead>;
+  readonly readProduct: (productKey: string) => ProductsRuntimeRead | Promise<ProductsRuntimeRead>;
 };
 
 const refusal = (verb: string | undefined): { readonly error: Record<string, string> } => ({

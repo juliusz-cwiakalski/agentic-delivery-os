@@ -42,7 +42,10 @@ const dataOf = (run: ProductionRun): Record<string, unknown> => {
   return data;
 };
 
-const rowsOf = (run: ProductionRun, key: "clones" | "repos"): readonly Record<string, unknown>[] => {
+const rowsOf = (
+  run: ProductionRun,
+  key: "clones" | "repos",
+): readonly Record<string, unknown>[] => {
   const rows = dataOf(run)[key];
   if (!Array.isArray(rows)) throw new Error(`data.${key} is not an array`);
   return rows as readonly Record<string, unknown>[];

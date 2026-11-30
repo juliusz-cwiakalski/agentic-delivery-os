@@ -36,7 +36,12 @@ const winners = {
 
 describe("TC-CONFIG-001/002 real production resolver with typed catalog", () => {
   test("every one of seven layers wins, with recursive maps and replaced lists", () => {
-    const fileLayers = ["system", "user-global", "repository-committed", "repository-local"] as const;
+    const fileLayers = [
+      "system",
+      "user-global",
+      "repository-committed",
+      "repository-local",
+    ] as const;
     const sources = fileLayers.map((layer, index) =>
       fileFacts(
         layer,

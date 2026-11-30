@@ -37,7 +37,10 @@ const coverage: Array<{ label: string; patterns: string[] }> = [
   { label: "build output", patterns: ["dist/", "packages/*/dist/"] },
   { label: "local ephemeral state", patterns: [".ai/local/"] },
   { label: "repository-local config", patterns: [".*/config.local.yaml"] },
-  { label: "runtime-written repository files", patterns: [".*/projects.yaml", ".*/products.local.yaml"] },
+  {
+    label: "runtime-written repository files",
+    patterns: [".*/projects.yaml", ".*/products.local.yaml"],
+  },
 ];
 for (const entry of coverage) {
   for (const pattern of entry.patterns) {

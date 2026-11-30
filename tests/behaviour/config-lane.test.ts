@@ -73,7 +73,9 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       layer: "repository-committed",
       file: "fixtures/repository-committed.yaml",
     });
-    expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "repository-committed" });
+    expect(resolved.origins["lane.restart-budget"]).toMatchObject({
+      layer: "repository-committed",
+    });
   });
 
   test("the key paths are the declared spellings with units", () => {

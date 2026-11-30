@@ -255,10 +255,7 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
           const appended = ledgerAfter.records.length - ledgerBefore.records.length;
           expect(appended, family.name).toBe(handover.recorded ? 1 : 0);
           // The row now reflects the recorded fact.
-          const rowAfter = rowOf(
-            await harness.run(["repos", "list", "--json"]),
-            harness.cloneKey,
-          );
+          const rowAfter = rowOf(await harness.run(["repos", "list", "--json"]), harness.cloneKey);
           expect(rowAfter.reversible, family.name).toBe(handover.reversible);
         }
         // The handover cell is an evidence-reading outcome, never a --revert noop.

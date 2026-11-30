@@ -95,8 +95,10 @@ const groupsOf = (run: ProductionRun): readonly GroupJson[] => {
   return groups as readonly GroupJson[];
 };
 
-const scopedList = (harness: ProductionProjectsHarness, productKey: string): Promise<ProductionRun> =>
-  harness.run(["projects", "list", "--project", productKey, "--json"]);
+const scopedList = (
+  harness: ProductionProjectsHarness,
+  productKey: string,
+): Promise<ProductionRun> => harness.run(["projects", "list", "--project", productKey, "--json"]);
 
 type BoundServer = {
   readonly server: Server;

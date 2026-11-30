@@ -6539,8 +6539,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /** Describe one pinned configuration contradiction for the failure summary. */
     const describeConfigInvalid = (reason: ProjectConfigInvalidReason): string => {
       if (reason.case === "schema") return reason.detail;
-      if (reason.case === "duplicate-productKey") return `duplicate productKey "${reason.productKey}"`;
-      if (reason.case === "empty-members") return `group "${reason.productKey}" declares no members`;
+      if (reason.case === "duplicate-productKey")
+        return `duplicate productKey "${reason.productKey}"`;
+      if (reason.case === "empty-members")
+        return `group "${reason.productKey}" declares no members`;
       return (
         `group "${reason.productKey}" member ${reason.index} violates the member selector rules ` +
         `(${reason.case})`
@@ -6915,7 +6917,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!read.ok) return read;
       return {
         ok: true,
-        data: liveProductsOf(read, readProjectGroupsHostIndex().length > 0 ? readHostIndexRevision() : 0),
+        data: liveProductsOf(
+          read,
+          readProjectGroupsHostIndex().length > 0 ? readHostIndexRevision() : 0,
+        ),
         ...(read.warnings === undefined || read.warnings.length === 0
           ? {}
           : { warnings: read.warnings }),
@@ -7292,8 +7297,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newFenceToken,
         gitRoot: checkoutRoot,
         configurationDirectoryName: brand.configDirectoryName,
-        repositoryId:
-          scope.value.scope.kind === "project" ? scope.value.scope.cloneKey : "unbound",
+        repositoryId: scope.value.scope.kind === "project" ? scope.value.scope.cloneKey : "unbound",
       },
       // The steer family is composed unconditionally over the delivered
       // adapters (GH-298 F-8, DEC-9): the invoking store, injected clock and

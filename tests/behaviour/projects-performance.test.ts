@@ -135,10 +135,7 @@ describe("TC-PROJ-037 bounded work", () => {
           lastWrittenAt: "2026-11-11T08:00:00.000Z",
         };
       });
-      writeFileSync(
-        hostIndexDocumentPath(host.hostRoot),
-        hostIndexDocumentTextOf(seeded, 5),
-      );
+      writeFileSync(hostIndexDocumentPath(host.hostRoot), hostIndexDocumentTextOf(seeded, 5));
 
       expect(exitOf(await harness.run(["projects", "list", "--flat", "--json"]))).toBe(0);
       const samples: number[] = [];

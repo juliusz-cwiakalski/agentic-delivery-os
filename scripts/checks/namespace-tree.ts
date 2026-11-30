@@ -24,7 +24,8 @@ export const RUNTIME_PROJECT_FILES = [
   ".jaiship/projects.yaml",
   ".jaiship/products.local.yaml",
 ] as const;
-const RUNTIME_PROJECT_PATTERN = /(^|\/)[^/]*(?:config\.local\.yaml|projects\.yaml|products\.local\.yaml)$/;
+const RUNTIME_PROJECT_PATTERN =
+  /(^|\/)[^/]*(?:config\.local\.yaml|projects\.yaml|products\.local\.yaml)$/;
 
 type DeclaredShim = {
   readonly id: string;

@@ -28,10 +28,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
 
   test("a vanished root is not a board repository", async () => {
     const harness = createSelectionHarness({
-      repositories: [
-        { cloneKey: "delivery-a" },
-        { cloneKey: "delivery-gone", rootExists: false },
-      ],
+      repositories: [{ cloneKey: "delivery-a" }, { cloneKey: "delivery-gone", rootExists: false }],
       invokingKey: "delivery-a",
     });
     try {

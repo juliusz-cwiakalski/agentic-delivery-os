@@ -6002,8 +6002,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
     const definition = createProductsCommandDefinition(options.products);
     commands.products = {
       ...definition,
-      humanText: (data: unknown) =>
-        isProductsListData(data) ? renderProductsText(data) : "",
+      humanText: (data: unknown) => (isProductsListData(data) ? renderProductsText(data) : ""),
     };
   }
   // The taxonomy reference surface (GH-290 F-2, DEC-F): registered when the edge

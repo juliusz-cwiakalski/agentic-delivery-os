@@ -20,10 +20,7 @@ import {
   PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
   PRODUCTS_LOCAL_CONFIG_SCHEMA,
 } from "../../packages/core/src/contracts/projects";
-import {
-  createMemberCheckout,
-  type MemberCheckout,
-} from "../fixtures/projects/groups";
+import { createMemberCheckout, type MemberCheckout } from "../fixtures/projects/groups";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
@@ -70,7 +67,11 @@ const liveDocument = (input: {
   ].join("\n");
 
 const writeLiveDeclaration = (harness: ProductionProjectsHarness, text: string): string => {
-  const path = join(harness.checkout, harness.brand.configDirectoryName, PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME);
+  const path = join(
+    harness.checkout,
+    harness.brand.configDirectoryName,
+    PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+  );
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, text);
   return path;
@@ -139,7 +140,8 @@ describe("TC-PRODUCTS-001 products list serves products.v1 with the live field n
       const product = products[0];
       if (product === undefined) throw new Error("no product");
       for (const field of PRODUCTS_ENTRY_FIELDS) {
-        if (field === "workspaceRoot" || field === "partial" || field === "degradedMembers") continue;
+        if (field === "workspaceRoot" || field === "partial" || field === "degradedMembers")
+          continue;
         expect(Object.hasOwn(product, field), field).toBe(true);
       }
       expect(product.productKey).toBe("platform");
@@ -174,9 +176,21 @@ describe("TC-PRODUCTS-002 the products family takes --product and no --flat", ()
     const fixture = createFixture("products-product-flag");
     try {
       declare(fixture);
-      const live = await fixture.harness.run(["products", "list", "--product", "platform", "--json"]);
+      const live = await fixture.harness.run([
+        "products",
+        "list",
+        "--product",
+        "platform",
+        "--json",
+      ]);
       expect(live.exitCode, live.stderr).toBe(0);
-      const alias = await fixture.harness.run(["projects", "list", "--project", "platform", "--json"]);
+      const alias = await fixture.harness.run([
+        "projects",
+        "list",
+        "--project",
+        "platform",
+        "--json",
+      ]);
       expect(alias.exitCode, alias.stderr).toBe(0);
       expect((dataOf(live).products as readonly unknown[]).length).toBe(1);
       expect((dataOf(alias).groups as readonly unknown[]).length).toBe(1);

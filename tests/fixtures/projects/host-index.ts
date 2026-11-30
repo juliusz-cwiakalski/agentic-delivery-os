@@ -40,10 +40,7 @@ export const hostIndexRevisionOf = (hostRoot: string): number =>
   hostIndexOf(hostRoot)?.revision ?? HOST_INDEX_INITIAL_REVISION;
 
 /** The recorded entry for one key, or undefined. */
-export const hostIndexEntryOf = (
-  hostRoot: string,
-  cloneKey: string,
-): HostIndexEntry | undefined =>
+export const hostIndexEntryOf = (hostRoot: string, cloneKey: string): HostIndexEntry | undefined =>
   hostIndexEntriesOf(hostRoot).find((entry) => entry.cloneKey === cloneKey);
 
 /** The recorded project keys, sorted. */

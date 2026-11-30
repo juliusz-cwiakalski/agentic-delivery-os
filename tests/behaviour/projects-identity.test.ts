@@ -466,9 +466,9 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
         hostRoot: host.hostRoot,
         home: host.home,
       });
-      expect(
-        renamedScope.scope.kind === "project" ? renamedScope.scope.cloneKey : undefined,
-      ).toBe(keyA);
+      expect(renamedScope.scope.kind === "project" ? renamedScope.scope.cloneKey : undefined).toBe(
+        keyA,
+      );
       expect(renamedScope.scope.stateLocation).toBe(a.stateLocation);
 
       // Step 5: a basename that sanitises to nothing falls back to `project`.

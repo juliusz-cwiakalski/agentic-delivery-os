@@ -83,10 +83,7 @@ export const readProjectGroupsConfig = (input: {
   readonly fs?: ProjectConfigFileSystem;
 }): ProjectGroupsConfigRead => {
   const fs = input.fs ?? nodeProjectConfigFileSystem();
-  const preferred = productDeclarationsConfigPath(
-    input.gitRoot,
-    input.configurationDirectoryName,
-  );
+  const preferred = productDeclarationsConfigPath(input.gitRoot, input.configurationDirectoryName);
   const legacy = projectGroupsConfigPath(input.gitRoot, input.configurationDirectoryName);
   const parent = dirname(preferred);
   // A naturally absent configuration directory is the common adopt-as-empty

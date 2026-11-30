@@ -58,7 +58,9 @@ const selectorShapeOf = (member: ProjectGroupMemberDeclaration): MemberSelectorS
  */
 const locatorShapeOf = (
   member: Record<string, unknown>,
-): { readonly ok: true; readonly member: ProjectGroupMemberDeclaration } | { readonly ok: false } => {
+):
+  | { readonly ok: true; readonly member: ProjectGroupMemberDeclaration }
+  | { readonly ok: false } => {
   const memberClone = member.cloneKey;
   const memberLegacy = member.repoKey;
   if (memberClone !== undefined && memberLegacy !== undefined) return { ok: false };
@@ -285,7 +287,9 @@ export const projectGroupMemberSelectors = (
   readonly cloneKeys: readonly string[];
 } => ({
   roots: group.members.flatMap((member) => (member.kind === "root" ? [member.root] : [])),
-  cloneKeys: group.members.flatMap((member) => (member.kind === "cloneKey" ? [member.cloneKey] : [])),
+  cloneKeys: group.members.flatMap((member) =>
+    member.kind === "cloneKey" ? [member.cloneKey] : [],
+  ),
 });
 
 /**

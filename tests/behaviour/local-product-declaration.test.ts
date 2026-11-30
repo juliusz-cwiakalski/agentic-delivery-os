@@ -128,9 +128,15 @@ const liveDocument = (
 describe("TC-LOCALDECL-001 the preferred declaration is read first", () => {
   test("products.local.yaml is the source for a live and a legacy schema id", async () => {
     for (const schema of [PRODUCTS_LOCAL_CONFIG_SCHEMA, PROJECT_GROUPS_CONFIG_SCHEMA]) {
-      const fixture = createFixture(`localdecl-preferred-${schema === PRODUCTS_LOCAL_CONFIG_SCHEMA ? "live" : "legacy"}`);
+      const fixture = createFixture(
+        `localdecl-preferred-${schema === PRODUCTS_LOCAL_CONFIG_SCHEMA ? "live" : "legacy"}`,
+      );
       try {
-        writeFile(fixture.harness, PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME, liveDocument(fixture, { schema }));
+        writeFile(
+          fixture.harness,
+          PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+          liveDocument(fixture, { schema }),
+        );
         const run = await fixture.harness.run(["products", "list", "--json"]);
         expect(run.exitCode, `${schema}: ${run.stderr}`).toBe(0);
         const products = dataOf(run).products as readonly Record<string, unknown>[];
@@ -261,7 +267,11 @@ describe("TC-LOCALDECL-005 the declaration is never written", () => {
   test("the file bytes are unchanged after a read", async () => {
     const fixture = createFixture("localdecl-write-free");
     try {
-      const path = writeFile(fixture.harness, PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME, liveDocument(fixture));
+      const path = writeFile(
+        fixture.harness,
+        PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+        liveDocument(fixture),
+      );
       const before = readFileSync(path);
       const run = await fixture.harness.run(["products", "list", "--json"]);
       expect(run.exitCode, run.stderr).toBe(0);
@@ -289,7 +299,11 @@ describe("TC-LOCALDECL-007 a malformed declaration is projects.config-invalid", 
   test("a document with neither schema id and a broken structure is refused", async () => {
     const fixture = createFixture("localdecl-malformed");
     try {
-      writeFile(fixture.harness, PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME, "schema: other.v1\nproducts: [\n");
+      writeFile(
+        fixture.harness,
+        PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+        "schema: other.v1\nproducts: [\n",
+      );
       const run = await fixture.harness.run(["products", "list", "--json"]);
       expect(run.exitCode).toBe(1);
       expect(errorCodeOf(run)).toBe("projects.config-invalid");

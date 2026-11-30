@@ -215,7 +215,9 @@ const statusOf = (
 export const blockingMembersOf = (
   outcomes: readonly CrossRepositoryMemberOutcome[],
 ): readonly string[] =>
-  outcomes.filter((outcome) => outcome.verdict !== "pass").map((outcome) => outcome.member.cloneKey);
+  outcomes
+    .filter((outcome) => outcome.verdict !== "pass")
+    .map((outcome) => outcome.member.cloneKey);
 
 /** Assemble the additive cross-repository report (DM-11, DEC-18). */
 export const crossRepositoryReport = (input: {

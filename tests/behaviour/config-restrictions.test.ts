@@ -35,7 +35,12 @@ describe("TC-CONFIG-012/013/016 typed conversion, restrictions and warnings", ()
   });
 
   test("no shadowing or reset makes forbidden file input or interpolation safe", () => {
-    for (const layer of ["system", "user-global", "repository-committed", "repository-local"] as const) {
+    for (const layer of [
+      "system",
+      "user-global",
+      "repository-committed",
+      "repository-local",
+    ] as const) {
       const secret = run({
         sources: [fileFacts(layer, { "x-test": { credential: "UNREGISTERED-SECRET" } }, 2)],
       });

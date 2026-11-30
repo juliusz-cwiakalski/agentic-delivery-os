@@ -38,7 +38,9 @@ const refusal = (verb: string | undefined): { readonly error: Record<string, str
 });
 
 /** Build the `clones` command definition over the injected host read. */
-export const createClonesCommandDefinition = (runtime: ClonesCommandRuntime): CommandDefinition => ({
+export const createClonesCommandDefinition = (
+  runtime: ClonesCommandRuntime,
+): CommandDefinition => ({
   positionals: { max: 2 },
   handler: async (invocation) => {
     const [verb, ...extra] = invocation.positionals;

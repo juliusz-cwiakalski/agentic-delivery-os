@@ -288,7 +288,10 @@ describe("TC-BIN-022 repository-owned layers fall back independently", () => {
         readonly origins: Readonly<Record<string, string>>;
         readonly skippedLayers: readonly { readonly layer: string; readonly reason: string }[];
       };
-      expect(data.skippedLayers).toContainEqual({ layer: "repository-committed", reason: "missing" });
+      expect(data.skippedLayers).toContainEqual({
+        layer: "repository-committed",
+        reason: "missing",
+      });
       const lane = Object.entries(data.origins).find(([key]) =>
         key.startsWith("lane.restart-budget"),
       );

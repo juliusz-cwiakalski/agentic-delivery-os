@@ -63,11 +63,7 @@ const register = async (harness: ProductionProjectsHarness): Promise<void> => {
   if (run.exitCode !== 0) throw new Error(`registration failed: ${run.stderr}${run.stdout}`);
 };
 
-const writeIndex = (
-  hostRoot: string,
-  projects: readonly HostIndexEntry[],
-  revision = 7,
-): void => {
+const writeIndex = (hostRoot: string, projects: readonly HostIndexEntry[], revision = 7): void => {
   mkdirSync(hostRoot, { recursive: true });
   writeFileSync(hostIndexDocumentPath(hostRoot), hostIndexDocumentTextOf(projects, revision));
 };

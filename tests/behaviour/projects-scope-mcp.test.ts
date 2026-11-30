@@ -58,9 +58,7 @@ describe("TC-PROJ-022 MCP and CLI agree on the project root", () => {
       // The two state roots are identical and both are the project root.
       expect(surface.state.roots.projectRoot).toBe(harness.stateLocation);
       expect(surface.state.roots.hostRoot).toBe(host.hostRoot);
-      expect(surface.state.roots.projectRoot).toBe(
-        `${host.hostRoot}/projects/${harness.cloneKey}`,
-      );
+      expect(surface.state.roots.projectRoot).toBe(`${host.hostRoot}/projects/${harness.cloneKey}`);
       expect(surface.state.store.identity.workspaceId).toBe("default");
       expect(harness.store.identity.workspaceId).toBe("default");
       expect(surface.state.store.identity.schemaVersion).toBe(STATE_SCHEMA_VERSION);

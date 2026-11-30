@@ -267,9 +267,7 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
 
       // The first-use row: the empty-window evaluation, no store, no write.
       const unusedGate = unusedRow.handoverGate as Record<string, unknown>;
-      expect(unusedRow.stateLocation).toBe(
-        projectStateRoot(host.hostRoot, unusedHarness.cloneKey),
-      );
+      expect(unusedRow.stateLocation).toBe(projectStateRoot(host.hostRoot, unusedHarness.cloneKey));
       expect(existsSync(unusedRow.stateLocation as string)).toBe(false);
       expect(unusedGate.verdict).toBe("ineligible");
       expect(unusedGate.countedDeliveries).toBe(0);

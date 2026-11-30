@@ -22,7 +22,10 @@ import { join } from "node:path";
 import { hostIndexDocumentPath } from "../../../packages/adapters/src/file/host-index-store";
 import { projectExitCode } from "../../../packages/cli/src/projection";
 import { projectStateRoot } from "../../../packages/core/src/app/state-scope";
-import { type ErrorTableEntry, ERROR_TABLE } from "../../../packages/core/src/contracts/error-table";
+import {
+  type ErrorTableEntry,
+  ERROR_TABLE,
+} from "../../../packages/core/src/contracts/error-table";
 import {
   HOST_INDEX_DOCUMENT_FIELDS,
   HOST_INDEX_ENTRY_FIELDS,
@@ -60,8 +63,7 @@ type Envelope = {
   readonly error?: Record<string, unknown>;
 };
 
-const envelopeOf = (run: ProductionRun): Envelope =>
-  (run.envelope ?? {}) as Envelope;
+const envelopeOf = (run: ProductionRun): Envelope => (run.envelope ?? {}) as Envelope;
 
 const dataOf = (run: ProductionRun): Record<string, unknown> => {
   const data = envelopeOf(run).data;
@@ -415,7 +417,10 @@ const corruptIndexScenario = async (label: string, argv: readonly string[]) => {
   });
   await harness.run(["queue", "list", "--json"]);
   mkdirSync(host.hostRoot, { recursive: true });
-  writeFileSync(hostIndexDocumentPath(host.hostRoot), '{ "schema": "delivery.projects.host-index.v1", "revision": ');
+  writeFileSync(
+    hostIndexDocumentPath(host.hostRoot),
+    '{ "schema": "delivery.projects.host-index.v1", "revision": ',
+  );
   const run = await outsideHarness.run(argv);
   return {
     run,
@@ -451,10 +456,7 @@ const scopeUnavailableScenario = async (label: string) => {
 /** A group-scoped read whose declared document is not self-consistent. */
 const configInvalidScenario = async (label: string) => {
   const fixture = createGroupFixture(label);
-  writeProjectGroupsConfig(
-    fixture.harness,
-    `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}\ngroups: [\n`,
-  );
+  writeProjectGroupsConfig(fixture.harness, `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}\ngroups: [\n`);
   const run = await fixture.harness.run(["projects", "list", "--project", "platform", "--json"]);
   return { run, replacements: fixture.replacements, dispose: fixture.dispose };
 };
