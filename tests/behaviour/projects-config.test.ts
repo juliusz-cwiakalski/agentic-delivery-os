@@ -1,7 +1,7 @@
 /**
  * GH-309 TC-GRPDOC-001..005 — the project configuration document and its
  * classified load-time validation, observed through the `projects list
- * --project <groupKey>` scoped read.
+ * --project <productKey>` scoped read.
  *
  * The intermediate-state rule binds this suite: `projects list` with no flags
  * still returns the delivered flat `projects.v1` payload until the rename phase,
@@ -109,17 +109,17 @@ const twoMemberFixture = async (label: string): Promise<TwoMemberFixture> => {
   };
 };
 
-const validDocument = (fixture: TwoMemberFixture, groupKey = "core-team"): string =>
+const validDocument = (fixture: TwoMemberFixture, productKey = "core-team"): string =>
   [
     `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
     "groups:",
-    `  - groupKey: ${groupKey}`,
+    `  - productKey: ${productKey}`,
     "    name: Core Team",
     `    workspaceRoot: ${yamlString(fixture.base)}`,
     "    members:",
     `      - root: ${yamlString(fixture.alpha)}`,
     "        trackerKind: github",
-    `      - repoKey: ${yamlString(fixture.b.projectKey)}`,
+    `      - cloneKey: ${yamlString(fixture.b.cloneKey)}`,
     "        trackerKind: github",
     "",
   ].join("\n");
@@ -149,11 +149,11 @@ describe("TC-GRPDOC-001 the configuration document loads per delivery.projects.g
         );
         expect(member.trackerKind).toBe("github");
       }
-      // Declared order is preserved: the root selector first, the repoKey second.
+      // Declared order is preserved: the root selector first, the cloneKey second.
       expect(members[0]?.root).toBe(fixture.alpha);
-      expect(members[0]?.repoKey).toBe(fixture.a.projectKey);
+      expect(members[0]?.repoKey).toBe(fixture.a.cloneKey);
       expect(members[1]?.root).toBe(fixture.b.checkout);
-      expect(members[1]?.repoKey).toBe(fixture.b.projectKey);
+      expect(members[1]?.repoKey).toBe(fixture.b.cloneKey);
     } finally {
       fixture.dispose();
     }
@@ -168,18 +168,18 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
         `      - ${selector}\n        trackerKind: github`;
       const variants: ReadonlyArray<readonly [string, string]> = [
         [
-          "duplicate groupKey",
+          "duplicate productKey",
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: dup",
+            "  - productKey: dup",
             "    name: One",
             "    members:",
-            member(`repoKey: ${yamlString(fixture.a.projectKey)}`),
-            "  - groupKey: dup",
+            member(`cloneKey: ${yamlString(fixture.a.cloneKey)}`),
+            "  - productKey: dup",
             "    name: Two",
             "    members:",
-            member(`repoKey: ${yamlString(fixture.b.projectKey)}`),
+            member(`cloneKey: ${yamlString(fixture.b.cloneKey)}`),
             "",
           ].join("\n"),
         ],
@@ -188,7 +188,7 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    members:",
             "      - trackerKind: github",
@@ -200,11 +200,11 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    members:",
             `      - root: ${yamlString(fixture.alpha)}`,
-            `        repoKey: ${yamlString(fixture.b.projectKey)}`,
+            `        cloneKey: ${yamlString(fixture.b.cloneKey)}`,
             "        trackerKind: github",
             "",
           ].join("\n"),
@@ -214,11 +214,11 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    members:",
-            member(`repoKey: ${yamlString(fixture.b.projectKey)}`),
-            member(`repoKey: ${yamlString(fixture.b.projectKey)}`),
+            member(`cloneKey: ${yamlString(fixture.b.cloneKey)}`),
+            member(`cloneKey: ${yamlString(fixture.b.cloneKey)}`),
             "",
           ].join("\n"),
         ],
@@ -227,7 +227,7 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    members: []",
             "",
@@ -238,11 +238,11 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    workspaceRoot: 42",
             "    members:",
-            member(`repoKey: ${yamlString(fixture.a.projectKey)}`),
+            member(`cloneKey: ${yamlString(fixture.a.cloneKey)}`),
             "",
           ].join("\n"),
         ],
@@ -251,7 +251,7 @@ describe("TC-GRPDOC-002 a contradictory configuration is config-invalid, never s
           [
             `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
             "groups:",
-            "  - groupKey: core-team",
+            "  - productKey: core-team",
             "    name: Core Team",
             "    members:",
             member(`root: ${yamlString(fixture.alpha)}`),

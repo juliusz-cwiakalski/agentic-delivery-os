@@ -435,3 +435,57 @@ notes:
       after it). No file outside the phase-1 scope was staged."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 2 is NOT complete and is NOT committed; the working tree
+      carries the implementation for resumption. Delivered and green in the
+      working tree: the full in-memory rename (projectKey/repoKey -> cloneKey,
+      groupKey -> productKey, CloneScope and ProductScoped families) across the
+      declared package and test files with the persisted boundaries mapped back
+      to their delivered names (identity marker, host index, plan/closeout/
+      queue/verify-gate documents, and the repos.v1, projects.v1 and
+      project-groups.v1 alias payloads); the new-write-only
+      delivery.products.identity.v1 and delivery.products.host-index.v1 ids with
+      both ids accepted on read; the live products and clones families with
+      products.v1 and clones.v1 payloads and their reference pages; the
+      --product/--clone flags with the per-command --project alias and the both-
+      flags refusal; the products.local.yaml preference with the ignored-legacy
+      stderr warning; the repository-committed/repository-local layers with the
+      permanent --enable-project-local-config alias; PROMPT_REQUIRED_COMMANDS at
+      32 with products and clones ahead of the install/loop/provider/push/sync
+      tail; the two-page forbidden-literals registry addition. Verified green:
+      pnpm typecheck; bun run scripts/checks/{ignore-rules,namespace-tree,
+      help-guide-coverage,error-table-sync,forbidden-literals,new-code-naming}.ts;
+      the byte proofs tests/behaviour/repos-list-contract.test.ts,
+      projects-flat-alias.test.ts, projects-groups-list.test.ts (the
+      TC-GRPSURF-001 unix-socket case fails on this host only because the
+      socket path exceeds the platform limit at this checkout depth, an
+      environmental red independent of the change), and the plan/review/closeout
+      goldens."
+    type: info
+    date: "2026-11-30"
+  - text: "Escalation for the PM (plan-scope trigger). Phase 2 cannot land as
+      declared: (1) two suites outside the declared phase-2 scope pin the
+      prompt-required inventory and fail once the families are added —
+      tests/behaviour/events-mount-help.test.ts (TC-EVT-061, 30 vs 32) and
+      tests/structure/dispatch-attempts-composition.test.ts (TC-ATTEMPT-030, 30
+      vs 32); (2) the plan's member-echo mapping needs
+      packages/core/src/domain/plan-validate.ts, which the phase-2 scope does
+      not declare (it is edited in the working tree and must be declared before
+      the edit can land); (3) the plan declares five family-count pin suites
+      but the inventory change in fact moves pins in about eight more
+      in-scope suites (metrics-mounting, steer-mounting, supervision-mounting,
+      board-mounting, loop-production-composition, loop-production-session,
+      provider-mounting, entrypoint-bin) plus the entrypoint alias baseline.
+      The plan is re-declared for those paths before any phase-2 commit; no
+      phase-2 commit was made. Required: re-declare the phase scope (or
+      re-plan the pin set), then finish the pin moves, then phases 3 to 5."
+    type: info
+    date: "2026-11-30"
+  - text: "Process deviation recorded for the PM: the committed product's commit
+      primitive validates --phase against the canonical lifecycle phase ids
+      and refuses a numeric plan-phase id, so one-commit-per-plan-phase with
+      the plan phase summary as the commit subject is not expressible through
+      `jaiship commit GH-408 --phase <n>`; the phase-1 commit ran standalone.
+      Plan re-declaration should decide whether to accept template subjects or
+      extend the primitive."
+    type: info
+    date: "2026-11-30"

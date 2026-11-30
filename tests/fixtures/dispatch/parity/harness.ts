@@ -51,7 +51,7 @@ import {
   readEconomicsRecords,
   STATE_SCHEMA_VERSION,
 } from "../../../../packages/core/src/state/index";
-import { projectScopeFor } from "../../projects/state-scope";
+import { cloneScopeFor } from "../../projects/state-scope";
 import { makeCheckout } from "../../queue/production/harness";
 import { createDispatchClock, DISPATCH_NOW } from "../harness";
 import { createGuardedRunner } from "./process-runner";
@@ -381,7 +381,7 @@ lane:
   disable-worktrees: true
 `,
   );
-  const stateDirectory = projectScopeFor({
+  const stateDirectory = cloneScopeFor({
     cwd: checkout,
     hostRoot: join(home, brand.stateDirectoryName),
     home,

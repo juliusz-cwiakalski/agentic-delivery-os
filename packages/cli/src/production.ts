@@ -238,7 +238,7 @@ import {
   resolveLaneWorktreePlacement,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
-  resolveProjectScope,
+  resolveCloneScope,
   resolveQueueSettings,
   reversibilityOf,
   runDispatchLanePush,
@@ -343,7 +343,7 @@ import {
   type ProjectGroupMemberSelected,
   type ProjectGroupsConfig,
   type ProjectGroupValidated,
-  type ProjectScopedMemberWork,
+  type ProductScopedMemberWork,
   type ProviderClock,
   type ProviderProfilePeakRules,
   type ProviderSleep,
@@ -407,6 +407,8 @@ import type {
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { ClonesRuntimeRead } from "./commands/clones.js";
+import type { ProductsRuntimeRead } from "./commands/products.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -2245,7 +2247,7 @@ export const dispatchMultiRepositoryRefusalFrom = (
 ): { readonly code: string; readonly summary: string } | undefined => {
   const members = readPlanMembers(ref);
   if (members === undefined) return undefined;
-  const keys = [...new Set(members.map((member) => member.repoKey))];
+  const keys = [...new Set(members.map((member) => member.cloneKey))];
   if (keys.length < 2) return undefined;
   return {
     code: "dispatch.multi-repository-unsupported",
@@ -2347,7 +2349,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
     };
     const checkoutIdentity = readCheckoutIdentity({ cwd, io: nodeRepositoryIo() });
-    const scope = resolveProjectScope({
+    const scope = resolveCloneScope({
       environment,
       environmentPrefix: brand.environmentPrefix,
       stateDirectoryName: brand.stateDirectoryName,
@@ -2512,7 +2514,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           document,
           corrupt,
           registration: {
-            projectKey: current.projectKey,
+            cloneKey: current.cloneKey,
             projectIdentifier: current.projectIdentifier,
             root: physicalMainCheckout,
             stateLocation: current.stateLocation,
@@ -2534,7 +2536,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               kind: "state",
               code: "projects.state-unavailable",
               summary:
-                `project key ${maintained.conflict.projectKey} is registered to another project ` +
+                `project key ${maintained.conflict.cloneKey} is registered to another project ` +
                 `identifier (${maintained.conflict.existingIdentifier}); this checkout ` +
                 `(${maintained.conflict.candidateRoot}) cannot establish its state location`,
             },
@@ -2945,7 +2947,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * assigned below once the group read helpers exist; every composed runtime
      * only invokes it after composition has completed.
      */
-    let readProjectGroupWork: (groupKey: string) => Promise<ProjectGroupWorkRead> = async () => ({
+    let readProjectGroupWork: (productKey: string) => Promise<ProjectGroupWorkRead> = async () => ({
       ok: false,
       code: "projects.scope-unavailable",
       summary: "the project group scope is not composed",
@@ -2960,7 +2962,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       clock: { nowMs, nowIso },
       github: { instance },
       readOwnerHold,
-      readProjectGroup: (groupKey: string) => readProjectGroupWork(groupKey),
+      readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
       ...(truthReadCredential === undefined ? {} : { credentialReference: truthReadCredential }),
     });
     const noChain = () => ({
@@ -3102,7 +3104,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readyRuntime: createStatusCommandRuntime(statusComposition(), noChain),
         readOwnerHold,
         readPlanMembers,
-        readProjectGroup: (groupKey: string) => readProjectGroupWork(groupKey),
+        readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
         // GH-292 F-5: the per-item tracker delivery-state read for `queue
         // reconcile`, riding the same verified GitHub client the closeout
         // composition reads with. No ambient credential read: the client uses
@@ -6138,7 +6140,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const readProjectHandover = (
       stateLocation: string,
-      projectKey: string,
+      cloneKey: string,
       repository?: string,
     ):
       | {
@@ -6163,7 +6165,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!ledger.ok) {
         return {
           ok: false,
-          summary: `project ${projectKey} has a state location whose dispatch ledger cannot be read (${stateLocation})`,
+          summary: `project ${cloneKey} has a state location whose dispatch ledger cannot be read (${stateLocation})`,
         };
       }
       let operation: HandoverEvidence = "none";
@@ -6233,7 +6235,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const readRowHandoverGate = (
       store: StateStorePort,
       root: string,
-      projectKey: string,
+      cloneKey: string,
       resolvedRepository?: string,
     ):
       | { readonly ok: true; readonly gate: ReposHandoverGate }
@@ -6242,7 +6244,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (repository === undefined) {
         return {
           ok: false,
-          summary: `project ${projectKey} has a ready state location whose repository identity cannot be resolved (${root})`,
+          summary: `project ${cloneKey} has a ready state location whose repository identity cannot be resolved (${root})`,
         };
       }
       const read = readDispatchGate({
@@ -6254,7 +6256,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!read.ok) {
         return {
           ok: false,
-          summary: `project ${projectKey} (${repository}) has a dispatch evidence ledger that cannot be read`,
+          summary: `project ${cloneKey} (${repository}) has a dispatch evidence ledger that cannot be read`,
         };
       }
       return { ok: true, gate: reposHandoverGateOf(read) };
@@ -6262,7 +6264,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
 
     /** One row's resolved facts; the projection to each payload happens later. */
     type ProjectRowFacts = {
-      readonly projectKey: string;
+      readonly cloneKey: string;
       readonly root: string;
       readonly stateLocation: string;
       readonly daemonReachable: DaemonReachability;
@@ -6363,7 +6365,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // A recorded checkout root that no longer exists is not reported: the
         // entry stays in the index for the next maintenance prune (spec F-3).
         if (!existsSync(entry.root)) continue;
-        const stateLocation = projectStateRoot(hostRoot, entry.projectKey);
+        const stateLocation = projectStateRoot(hostRoot, entry.cloneKey);
         let stat: ReturnType<typeof statSync> | undefined;
         try {
           stat = statSync(stateLocation);
@@ -6402,7 +6404,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return {
             ok: false,
             code: "repos.state-unavailable",
-            summary: `project ${entry.projectKey} has a state location that is not a readable directory (${stateLocation})`,
+            summary: `project ${entry.cloneKey} has a state location that is not a readable directory (${stateLocation})`,
           };
         }
         // The row's own normalized identity, resolved once and used by both the
@@ -6413,7 +6415,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const handover =
           classification === "first-use"
             ? ({ ok: true, state: "shell", reversible: false } as const)
-            : readProjectHandover(stateLocation, entry.projectKey, rowRepository);
+            : readProjectHandover(stateLocation, entry.cloneKey, rowRepository);
         if (!handover.ok) {
           return { ok: false, code: "repos.state-unavailable", summary: handover.summary };
         }
@@ -6424,13 +6426,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return {
               ok: false,
               code: "repos.state-unavailable",
-              summary: `project ${entry.projectKey} has no readable store for its gate evaluation`,
+              summary: `project ${entry.cloneKey} has no readable store for its gate evaluation`,
             };
           }
           const evaluated = readRowHandoverGate(
             handover.store,
             entry.root,
-            entry.projectKey,
+            entry.cloneKey,
             rowRepository,
           );
           if (!evaluated.ok) {
@@ -6448,13 +6450,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         if (entry.stateLocation !== stateLocation) {
           warnings.push(
-            `project ${entry.projectKey} recorded state location ${entry.stateLocation} ` +
+            `project ${entry.cloneKey} recorded state location ${entry.stateLocation} ` +
               `disagrees with the location derived from its key (${stateLocation}); ` +
               "the derived location is reported",
           );
         }
         rows.push({
-          projectKey: entry.projectKey,
+          cloneKey: entry.cloneKey,
           root: entry.root,
           stateLocation,
           daemonReachable: daemon.value,
@@ -6473,7 +6475,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // payload, so `projects.v1` and the flat alias stay byte-identical.
       const entries = read.rows.map((row) =>
         projectListEntry({
-          projectKey: row.projectKey,
+          cloneKey: row.cloneKey,
           root: row.root,
           stateLocation: row.stateLocation,
           daemonReachable: row.daemonReachable,
@@ -6502,7 +6504,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!read.ok) return read;
       const gates = new Map(
         read.rows.map((row) => [
-          row.projectKey,
+          row.cloneKey,
           { reversible: row.reversible, handoverGate: row.handoverGate },
         ]),
       );
@@ -6510,7 +6512,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         {
           projects: read.rows.map((row) =>
             projectListEntry({
-              projectKey: row.projectKey,
+              cloneKey: row.cloneKey,
               root: row.root,
               stateLocation: row.stateLocation,
               daemonReachable: row.daemonReachable,
@@ -6537,22 +6539,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /** Describe one pinned configuration contradiction for the failure summary. */
     const describeConfigInvalid = (reason: ProjectConfigInvalidReason): string => {
       if (reason.case === "schema") return reason.detail;
-      if (reason.case === "duplicate-groupKey") return `duplicate groupKey "${reason.groupKey}"`;
-      if (reason.case === "empty-members") return `group "${reason.groupKey}" declares no members`;
+      if (reason.case === "duplicate-productKey") return `duplicate productKey "${reason.productKey}"`;
+      if (reason.case === "empty-members") return `group "${reason.productKey}" declares no members`;
       return (
-        `group "${reason.groupKey}" member ${reason.index} violates the member selector rules ` +
+        `group "${reason.productKey}" member ${reason.index} violates the member selector rules ` +
         `(${reason.case})`
       );
     };
 
     /** The durable project key one declared root carries, when its marker is readable. */
-    const identityProjectKeyFor = (root: string | undefined): string | undefined => {
+    const identityCloneKeyFor = (root: string | undefined): string | undefined => {
       if (root === undefined || !existsSync(root)) return undefined;
       const identity = readCheckoutIdentity({ cwd: root, io: nodeRepositoryIo() });
       if (identity.kind !== "resolved") return undefined;
       const markerRead = readProjectIdentityMarker(identity.commonDir);
       if (markerRead.state !== "present") return undefined;
-      return parseProjectIdentityMarker(markerRead.text)?.projectKey;
+      return parseProjectIdentityMarker(markerRead.text)?.cloneKey;
     };
 
     /** Classify one state location on disk exactly as the flat read does. */
@@ -6595,22 +6597,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       index: readonly HostIndexEntry[],
       workspace: readonly WorkspaceLocatedMember[],
     ): Promise<ProjectGroupMemberEntry> => {
-      const markerRepoKey = member.kind === "root" ? identityProjectKeyFor(member.root) : undefined;
+      const markerCloneKey = member.kind === "root" ? identityCloneKeyFor(member.root) : undefined;
       const resolution = resolveProjectGroupMember({
         member,
         index,
         workspace,
-        ...(markerRepoKey === undefined ? {} : { markerRepoKey }),
+        ...(markerCloneKey === undefined ? {} : { markerCloneKey }),
       });
       // An unlocated root-selected member carries the declaration in `root` and
-      // an empty `repoKey` — mirroring the unlocated repoKey-selected member's
-      // empty `root` — so the field named `repoKey` never carries a filesystem
+      // an empty `cloneKey` — mirroring the unlocated cloneKey-selected member's
+      // empty `root` — so the field named `cloneKey` never carries a filesystem
       // path (GH-309 F-7).
       const displayKey =
-        resolution.state === "located" ? resolution.repoKey : (resolution.repoKey ?? "");
+        resolution.state === "located" ? resolution.cloneKey : (resolution.cloneKey ?? "");
       const unobserved = (health: ProjectGroupMemberEntry["health"]): ProjectGroupMemberEntry =>
         projectGroupMemberEntry({
-          repoKey: displayKey,
+          cloneKey: displayKey,
           root: resolution.root,
           trackerKind: member.trackerKind,
           state: "shell",
@@ -6624,18 +6626,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // checkout is also unlocatable: the classification names the adapter gap.
       if (unimplemented) return unobserved("not-yet-supported");
       if (resolution.state === "unlocated") return unobserved("unregistered");
-      const stateLocation = projectStateRoot(hostRoot, resolution.repoKey);
+      const stateLocation = projectStateRoot(hostRoot, resolution.cloneKey);
       const classification = classifyStateLocationOnDisk(stateLocation);
       if (classification === "state-unavailable") return unobserved("state-unavailable");
       const handover =
         classification === "first-use"
           ? ({ ok: true, state: "shell" } as const)
-          : readProjectHandover(stateLocation, resolution.repoKey);
+          : readProjectHandover(stateLocation, resolution.cloneKey);
       if (!handover.ok) return unobserved("state-unavailable");
       const daemon = await readDaemonReachability(stateLocation, classification === "ready");
       if (!daemon.ok) return unobserved("state-unavailable");
       return projectGroupMemberEntry({
-        repoKey: resolution.repoKey,
+        cloneKey: resolution.cloneKey,
         root: resolution.root,
         trackerKind: member.trackerKind,
         state: handover.state,
@@ -6659,9 +6661,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         workspaceRoot: group.workspaceRoot,
         declared: [
           ...selectors.roots.map((root) => ({ root })),
-          ...selectors.repoKeys.map((repoKey) => ({ repoKey })),
+          ...selectors.cloneKeys.map((cloneKey) => ({ cloneKey })),
         ],
-        repoKeyOf: (root) => identityProjectKeyFor(root),
+        cloneKeyOf: (root) => identityCloneKeyFor(root),
       });
     };
 
@@ -6673,7 +6675,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * invoking scope that cannot be read is `projects.scope-unavailable`.
      */
     const readProjectGroupsConfiguration = ():
-      | { readonly ok: true; readonly config: ProjectGroupsConfig }
+      | {
+          readonly ok: true;
+          readonly config: ProjectGroupsConfig;
+          readonly warnings?: readonly string[];
+        }
       | { readonly ok: false; readonly code: string; readonly summary: string } => {
       const gitRoot = gitRootForConfig();
       if (gitRoot === undefined) {
@@ -6713,7 +6719,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             describeConfigInvalid(validated.reason),
         };
       }
-      return { ok: true, config: validated.config };
+      return {
+        ok: true,
+        config: validated.config,
+        ...(read.ignoredPath === undefined
+          ? {}
+          : {
+              warnings: [
+                `the preferred local product declaration ${read.path} was read; ` +
+                  `the legacy declaration ${read.ignoredPath} was ignored`,
+              ],
+            }),
+      };
     };
 
     /**
@@ -6734,6 +6751,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return document?.projects ?? [];
     };
 
+    /** The host index revision the live product payload reports (GH-408 F-4). */
+    const readHostIndexRevision = (): number => {
+      hostIndexAccess.countList();
+      const indexRead = readHostIndexFile(hostRoot);
+      if (indexRead.state !== "present") return 0;
+      return parseHostIndexDocument(indexRead.text)?.revision ?? 0;
+    };
+
     /** Observe one validated group's declared members in declared order. */
     const observeProjectGroup = async (
       group: ProjectGroupValidated,
@@ -6745,7 +6770,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         members.push(await readGroupMember(member, index, workspace));
       }
       return projectGroupEntry({
-        groupKey: group.groupKey,
+        productKey: group.productKey,
         name: group.name,
         ...(group.workspaceRoot === undefined ? {} : { workspaceRoot: group.workspaceRoot }),
         members,
@@ -6826,30 +6851,114 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * configuration document is the sole membership source, and the enumeration
      * is over every configured group in declared order, filtered to the
      * requested key only when one is supplied. The default form enumerates every
-     * configured group; `--project <groupKey>` scopes it to one. An absent or
+     * configured group; `--project <productKey>` scopes it to one. An absent or
      * empty configuration is the valid empty listing at exit 0. The aggregation
      * keys are applied once over the selected groups' members (F-5).
      */
-    const readProjectGroups = async (groupKey?: string): Promise<ProjectGroupRuntimeRead> => {
+    /** The live flat record set under `clones.v1` (GH-408 F-2). */
+    const readClones = async (): Promise<ClonesRuntimeRead> => {
+      const read = await readRepos();
+      if (!read.ok) return read;
+      const data = {
+        clones: read.data.repos.map((row) => ({
+          cloneKey: row.repoKey,
+          root: row.root,
+          stateLocation: row.stateLocation,
+          daemonReachable: row.daemonReachable,
+          handoverState: row.handoverState,
+          reversible: row.reversible,
+          handoverGate: row.handoverGate,
+        })),
+        hostIndexRevision: read.data.hostIndexRevision,
+      };
+      return {
+        ok: true,
+        data,
+        ...(read.warnings === undefined || read.warnings.length === 0
+          ? {}
+          : { warnings: read.warnings }),
+      };
+    };
+
+    /** The live product surface under `products.v1` (GH-408 F-4). */
+    const liveProductsOf = (
+      read: Extract<ProjectGroupRuntimeRead, { readonly ok: true }>,
+      hostIndexRevision: number,
+    ) => ({
+      products: read.data.groups.map((group) => ({
+        productKey: group.groupKey,
+        name: group.name,
+        ...(group.workspaceRoot === undefined ? {} : { workspaceRoot: group.workspaceRoot }),
+        members: group.members.map((member) => ({
+          cloneKey: member.repoKey,
+          root: member.root,
+          trackerKind: member.trackerKind,
+          state: member.state,
+          health: member.health,
+          daemonReachable: member.daemonReachable,
+        })),
+        ...(read.data.partial === true ? { partial: true } : {}),
+        ...(read.data.degradedMembers === undefined
+          ? {}
+          : {
+              degradedMembers: read.data.degradedMembers.map((member) => ({
+                cloneKey: member.repoKey,
+                outcome: member.outcome,
+              })),
+            }),
+      })),
+      hostIndexRevision,
+    });
+
+    const readProducts = async (): Promise<ProductsRuntimeRead> => {
+      const read = await readProjectGroups();
+      if (!read.ok) return read;
+      return {
+        ok: true,
+        data: liveProductsOf(read, readProjectGroupsHostIndex().length > 0 ? readHostIndexRevision() : 0),
+        ...(read.warnings === undefined || read.warnings.length === 0
+          ? {}
+          : { warnings: read.warnings }),
+      };
+    };
+
+    const readProduct = async (productKey: string): Promise<ProductsRuntimeRead> => {
+      const read = await readProjectGroups(productKey);
+      if (!read.ok) return read;
+      return {
+        ok: true,
+        data: liveProductsOf(read, readHostIndexRevision()),
+        ...(read.warnings === undefined || read.warnings.length === 0
+          ? {}
+          : { warnings: read.warnings }),
+      };
+    };
+
+    const readProjectGroups = async (productKey?: string): Promise<ProjectGroupRuntimeRead> => {
       const configRead = readProjectGroupsConfiguration();
       if (!configRead.ok) return configRead;
       const groupsConfig = configRead.config;
       // An explicit --project is refused when the key is not declared, even
       // when the document is absent or declares zero groups (GH-309 F-1/F-2,
       // AC-F2-1, NFR-5): "not configured" is never rendered as "no work".
-      if (groupKey !== undefined && !projectGroupDeclared(groupsConfig, groupKey)) {
+      if (productKey !== undefined && !projectGroupDeclared(groupsConfig, productKey)) {
         return {
           ok: false,
           code: "projects.unknown-group",
-          summary: `project group "${groupKey}" is not declared by the configuration document`,
+          summary: `project group "${productKey}" is not declared by the configuration document`,
         };
       }
       // The unscoped default form keeps the empty listing for opt-in adoption.
+      const declarationWarnings = configRead.warnings ?? [];
       if (groupsConfig.state === "empty") {
-        return { ok: true, data: { groups: [] } };
+        return {
+          ok: true,
+          data: { groups: [] },
+          ...(declarationWarnings.length === 0 ? {} : { warnings: declarationWarnings }),
+        };
       }
       const index = readProjectGroupsHostIndex();
-      const groups = selectProjectGroups(groupsConfig, groupKey);
+      const groups = selectProjectGroups(groupsConfig, productKey);
       const entries: ProjectGroupEntry[] = [];
       for (const group of groups) {
         entries.push(await observeProjectGroup(group, index));
@@ -6862,19 +6971,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           })),
         ),
       );
-      return { ok: true, data: { groups: entries, ...aggregation } };
+      return {
+        ok: true,
+        data: { groups: entries, ...aggregation },
+        ...(declarationWarnings.length === 0 ? {} : { warnings: declarationWarnings }),
+      };
     };
 
     /** The default group enumeration over every configured group (the flip). */
     const readEveryProjectGroup = async (): Promise<ProjectGroupRuntimeRead> => readProjectGroups();
 
-    /** The scoped read behind `projects list --project <groupKey>`. */
-    const readProjectGroup = async (groupKey: string): Promise<ProjectGroupRuntimeRead> =>
-      readProjectGroups(groupKey);
+    /** The scoped read behind `projects list --project <productKey>`. */
+    const readProjectGroup = async (productKey: string): Promise<ProjectGroupRuntimeRead> =>
+      readProjectGroups(productKey);
 
     /**
-     * The group-scoped work read behind `queue list --project <groupKey>` and
-     * `status --project <groupKey>` (GH-309 F-5, F-6): the same configuration
+     * The group-scoped work read behind `queue list --project <productKey>` and
+     * `status --project <productKey>` (GH-309 F-5, F-6): the same configuration
      * load, the same refusal identities, and the same per-member resolution as
      * the group surface, then one per-checkout queue read per observed member.
      * Members are returned in declared order; a non-observed member contributes
@@ -6882,30 +6995,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * yields `data.partial` true with `data.degradedMembers[]` while readable
      * members are still returned.
      */
-    const readProjectGroupWorkFor = async (groupKey: string): Promise<ProjectGroupWorkRead> => {
+    const readProjectGroupWorkFor = async (productKey: string): Promise<ProjectGroupWorkRead> => {
       const configRead = readProjectGroupsConfiguration();
       if (!configRead.ok) return configRead;
       const config = configRead.config;
       // The scoped form always names a key, so an absent/zero-group document is
       // the same refusal as any other undeclared key (GH-309 F-2, AC-F2-1).
-      if (!projectGroupDeclared(config, groupKey)) {
+      if (!projectGroupDeclared(config, productKey)) {
         return {
           ok: false,
           code: "projects.unknown-group",
-          summary: `project group "${groupKey}" is not declared by the configuration document`,
+          summary: `project group "${productKey}" is not declared by the configuration document`,
         };
       }
-      const group = selectProjectGroups(config, groupKey)[0];
+      const group = selectProjectGroups(config, productKey)[0];
       if (group === undefined) {
         return {
           ok: false,
           code: "projects.unknown-group",
-          summary: `project group "${groupKey}" is not declared by the configuration document`,
+          summary: `project group "${productKey}" is not declared by the configuration document`,
         };
       }
       const index = readProjectGroupsHostIndex();
       const observed = await observeProjectGroup(group, index);
-      const members: ProjectScopedMemberWork[] = [];
+      const members: ProductScopedMemberWork[] = [];
       for (const memberEntry of observed.members) {
         const outcome = projectMemberOutcomeOfHealth(memberEntry.health);
         if (outcome !== "observed") {
@@ -6947,7 +7060,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
       }
       const aggregation = aggregateProjectMemberOutcomes(members);
-      return { ok: true, data: { groupKey, members, ...aggregation } };
+      return {
+        ok: true,
+        data: { groupKey: productKey, members, ...aggregation },
+        ...((configRead.warnings ?? []).length === 0 ? {} : { warnings: configRead.warnings }),
+      };
     };
     readProjectGroupWork = readProjectGroupWorkFor;
 
@@ -7176,7 +7293,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         gitRoot: checkoutRoot,
         configurationDirectoryName: brand.configDirectoryName,
         repositoryId:
-          scope.value.scope.kind === "project" ? scope.value.scope.projectKey : "unbound",
+          scope.value.scope.kind === "project" ? scope.value.scope.cloneKey : "unbound",
       },
       // The steer family is composed unconditionally over the delivered
       // adapters (GH-298 F-8, DEC-9): the invoking store, injected clock and
@@ -7259,6 +7376,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readProjectGroup,
       },
       repos: { readRepos },
+      clones: { readClones },
+      products: { readProducts, readProduct },
       // The board is composed unconditionally over the delivered adapters
       // (GH-297 F-7, DEC-6): the invoking store, the one host-index reader, and
       // a per-repository store opener. It never maintains the index — it joins
@@ -7271,7 +7390,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowMs,
         newFenceToken,
         ...(scope.value.scope.kind === "project"
-          ? { repositoryKey: scope.value.scope.projectKey }
+          ? { repositoryKey: scope.value.scope.cloneKey }
           : {}),
         hostRoot,
         readHostIndex: () => {
@@ -7280,7 +7399,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         },
         parseHostIndex: parseHostIndexDocument,
         rootExists: existsSafe,
-        stateLocationFor: (projectKey: string) => projectStateRoot(hostRoot, projectKey),
+        stateLocationFor: (cloneKey: string) => projectStateRoot(hostRoot, cloneKey),
         openStore: (stateLocation: string) =>
           createStateStore(
             {

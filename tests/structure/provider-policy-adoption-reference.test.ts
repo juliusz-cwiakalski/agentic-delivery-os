@@ -882,7 +882,7 @@ describe("GH-374 TC-POL-CFG-006 declared entry bodies are pinned and the deliver
       "provider.entries.zai-coding-plan",
     );
     for (const path of declaredLeaves) {
-      expect([path, String(origins[path]).startsWith("layer=project-committed")]).toEqual([
+      expect([path, String(origins[path]).startsWith("layer=repository-committed")]).toEqual([
         path,
         true,
       ]);
@@ -906,7 +906,7 @@ describe("GH-374 TC-POL-CFG-006 declared entry bodies are pinned and the deliver
     expect(zai.enabled).toBe(true);
     expect(
       String(origins["provider.entries.zai-coding-plan.enabled"]).startsWith(
-        "layer=project-committed",
+        "layer=repository-committed",
       ),
     ).toBe(true);
     const paid = asRecord(resolvedEntries.deepseek);
@@ -937,7 +937,7 @@ describe("GH-374 TC-POL-CFG-006 declared entry bodies are pinned and the deliver
     expect(parsedResolved.config.entries.deepseek?.enabled).toBe(true);
     expect(parsedResolved.config.entries["zai-coding-plan"]?.enabled).toBe(true);
     expect(String(asRecord(payload.origins)["provider.entries.zai-coding-plan.enabled"])).toMatch(
-      /^layer=project-committed /,
+      /^layer=repository-committed /,
     );
   });
 });
@@ -1170,7 +1170,7 @@ describe("GH-374 TC-POL-DRIFT-001 credentials, entries and chains are pinned at 
     });
     const origins = asRecord(payload.origins);
     for (const path of declaredLeafPaths(EXPECTED_CREDENTIALS, "provider.credentials")) {
-      expect(String(origins[path]).startsWith("layer=project-committed")).toBe(true);
+      expect(String(origins[path]).startsWith("layer=repository-committed")).toBe(true);
     }
   });
 
@@ -1450,7 +1450,7 @@ describe("GH-374 TC-POL-DRIFT-005 eight named drifts each fail by name", () => {
 /* ------------------------------- DRIFT-006 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the defaults layer", () => {
-  test("the committed key reports layer=project-committed with the file and a line", async () => {
+  test("the committed key reports layer=repository-committed with the file and a line", async () => {
     const composed = composedCheckout("drift006-origin");
     try {
       const result = await composed.run([
@@ -1467,7 +1467,7 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
       expect(data.key).toBe("provider.defaultChain");
       expect(data.value).toBe("subscription-first");
       expect(String(data.origin)).toMatch(
-        /^layer=project-committed file=.*\/\.jaiship\/config\.yaml line=\d+$/,
+        /^layer=repository-committed file=.*\/\.jaiship\/config\.yaml line=\d+$/,
       );
       const debug = await composed.run([
         "config",
@@ -1523,7 +1523,7 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
         );
       }
       for (const path of declaredLeafPaths(EXPECTED_ENTRIES, "provider.entries")) {
-        expect(String(origins[path]).startsWith("layer=project-committed")).toBe(true);
+        expect(String(origins[path]).startsWith("layer=repository-committed")).toBe(true);
       }
     } finally {
       composed.cleanup();

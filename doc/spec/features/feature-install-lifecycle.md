@@ -6,7 +6,7 @@ created: 2026-11-19
 last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The installable product artifact and its composed `install` lifecycle (M4-S1): one Bun-compiled self-contained executable at `dist/<binary-name>` produced by the additive `build:binary` entry, a build-time-injected identity behind the preserved one-line `--version` contract with four exact tokens, and the compiled process edge that derives the detached re-entry path from the artifact's real path; the twenty-sixth prompt-required family `install` with `migrate`, `status`, `rollback`, `uninstall`, and `purge`, composed in both bins and owned by the primary identity only, with an admission predicate that refuses a linked worktree and a development run, one `install.record.v1` record written atomically, a seven-step atomic replace with an artifact-content agreement no-op and in-place record reconciliation, a single compiled-artifact rollback slot with the pair-inversion precondition and its two declared limits, an advisory-on-write and typed-on-report state-format check, the removal matrix with the always-printed residual set, five zero-write dry-runs that report the daemon `unchecked`, the delimited opt-in PATH block, the migration verb and the retired `--migrate` form, the pre-action daemon guard that no dry-run evaluates, the guarded shell launcher step, and ten `install` error rows."
+summary: "The installable product artifact and its composed `install` lifecycle (M4-S1): one Bun-compiled self-contained executable at `dist/<binary-name>` produced by the additive `build:binary` entry, a build-time-injected identity behind the preserved one-line `--version` contract with four exact tokens, and the compiled process edge that derives the detached re-entry path from the artifact's real path; the twenty-eighth prompt-required family `install` with `migrate`, `status`, `rollback`, `uninstall`, and `purge`, composed in both bins and owned by the primary identity only, with an admission predicate that refuses a linked worktree and a development run, one `install.record.v1` record written atomically, a seven-step atomic replace with an artifact-content agreement no-op and in-place record reconciliation, a single compiled-artifact rollback slot with the pair-inversion precondition and its two declared limits, an advisory-on-write and typed-on-report state-format check, the removal matrix with the always-printed residual set, five zero-write dry-runs that report the daemon `unchecked`, the delimited opt-in PATH block, the migration verb and the retired `--migrate` form, the pre-action daemon guard that no dry-run evaluates, the guarded shell launcher step, and ten `install` error rows."
 links:
   related_changes: ["GH-346", "GH-320", "GH-242", "GH-365", "GH-412", "GH-413"]
   related_decisions: ["TDR-0044", "TDR-0045", "TDR-0046", "TDR-0047", "TDR-0048"]
@@ -38,7 +38,7 @@ links:
 
 The installed product is one self-contained executable. The additive `build:binary` entry compiles the primary bin into `dist/<binary-name>` and injects a build identity — lockstep version, full commit, ISO-8601 UTC build instant, dirty flag over tracked files, and the reserved `dev` channel — as one compile-time constant. The artifact answers `--version`, `--help`, and `--print-install-path` from itself alone: it reads no state, git, configuration, or network, and needs no runtime, source tree, or workspace dependency present.
 
-The installed artifact carries its own lifecycle. `install` is the twenty-sixth prompt-required family, composed in both executables for exact family parity and owned by the primary identity only:
+The installed artifact carries its own lifecycle. `install` is the twenty-eighth prompt-required family, composed in both executables for exact family parity and owned by the primary identity only:
 
 | Invocation | Purpose | Outcome |
 |---|---|---|
@@ -65,7 +65,7 @@ Upgrade is not a verb: it is an install of a different compiled artifact, so the
   - Self-containment: `--version`, `--help`, and one composed command succeed from an empty directory with a scrubbed `PATH` and no checkout: 3/3.
   - Identity truth: the four declared token situations resolve exactly: 4/4.
   - Read-free self-description: 0 state, git, configuration, and network reads and 0 writes on `--version`, `--help`, and `--print-install-path`.
-  - Prompt-required families: exactly 30, identical in content and order in both bins.
+  - Prompt-required families: exactly 32, identical in content and order in both bins.
   - Lifecycle entry points reachable through the composed program: 6/6 (the family root and its five subcommands).
   - Writes performed by a refused install: 0.
   - Crash points that leave a runnable artifact at a known path: 7/7 replace steps.
@@ -108,7 +108,7 @@ A compiled artifact presents the runtime name and a virtual bundle path as its f
 
 ### 3.4 The family, its flags, and the owning role
 
-`install` joins `PROMPT_REQUIRED_COMMANDS` as the twenty-sixth family, appended after `supervise`, and the production composer registers it unconditionally with its runtime: the home directory, the process facts, the file-system port, the clock, the daemon status read and stop path, and the delivered worktree-topology read. Root help lists the family, and each subcommand entry resolves its own help from the static inventory with usage, options, examples, exit codes, and a see-also pointer.
+`install` joins `PROMPT_REQUIRED_COMMANDS` as the twenty-eighth family, appended after `clones`, and the production composer registers it unconditionally with its runtime: the home directory, the process facts, the file-system port, the clock, the daemon status read and stop path, and the delivered worktree-topology read. Root help lists the family, and each subcommand entry resolves its own help from the static inventory with usage, options, examples, exit codes, and a see-also pointer.
 
 `rollback`, `uninstall`, and `purge` are subcommands rather than flags: a mode flag on a default-destructive verb is one typo from an unintended removal, and each destructive form needs its own help, exit codes, and dry-run.
 
@@ -264,7 +264,7 @@ Neither surface deletes the other's artifacts, and each names the other when the
 
 ### 3.14 Declared conformance surface and error rows
 
-The family moves the whole conformance surface in one shape: the prompt-required membership at exactly 30 families: `install` is the twenty-sixth, GH-348's `loop` the twenty-seventh, GH-350's `provider` the twenty-eighth, GH-416's `push` the twenty-ninth, and GH-412's `sync` the thirtieth and last, with every pinned family count and family-tail position in the structural and behavioural suites; the root, family, and subcommand help entries; the reference page at `doc/planning/oss-tooling/milestones/m4/commands/install.md` containing both `--help` and `--version`; the help-coverage page-root branch placing that page in the M4 directory, because the default M1 root must not serve a new family; the help-guide coverage inventory in both directions; one `install` error domain kind with its ten rows, documented on the [result contract](feature-result-contract.md), with the closed two-segment allowlist at 76 declared identities and the declared table total at 177 machine identities; and one declared build-side identity-literal site with the product-surface inventory unchanged at five sites ([Branding Seam](feature-branding-seam.md)).
+The family moves the whole conformance surface in one shape: the prompt-required membership at exactly 32 families: GH-408's `products` is the twenty-sixth and `clones` the twenty-seventh, `install` is the twenty-eighth, GH-348's `loop` the twenty-ninth, GH-350's `provider` the thirtieth, GH-416's `push` the thirty-first, and GH-412's `sync` the thirty-second and last, with every pinned family count and family-tail position in the structural and behavioural suites; the root, family, and subcommand help entries; the reference page at `doc/planning/oss-tooling/milestones/m4/commands/install.md` containing both `--help` and `--version`; the help-coverage page-root branch placing that page in the M4 directory, because the default M1 root must not serve a new family; the help-guide coverage inventory in both directions; one `install` error domain kind with its ten rows, documented on the [result contract](feature-result-contract.md), with the closed two-segment allowlist at 76 declared identities and the declared table total at 177 machine identities; and one declared build-side identity-literal site with the product-surface inventory unchanged at five sites ([Branding Seam](feature-branding-seam.md)).
 
 The ten rows are all category `user`, non-retryable, consequence `not_landed`, projection `user-validation` (exit `1`):
 

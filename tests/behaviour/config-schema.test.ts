@@ -208,18 +208,18 @@ describe("TC-REGRESS-006 commit.phaseCommit branch", () => {
 
   test("a project file layer overrides the default and reports its origin", () => {
     const resolved = resolveConfig({
-      sources: [fileFacts("project-local", { commit: { phaseCommit: false } }, 3)],
+      sources: [fileFacts("repository-local", { commit: { phaseCommit: false } }, 3)],
     });
     expect(resolved.ok).toBe(true);
     if (resolved.ok) {
       expect((resolved.value.values.commit as { phaseCommit: boolean }).phaseCommit).toBe(false);
-      expect(resolved.value.origins.commit?.layer).toBe("project-local");
+      expect(resolved.value.origins.commit?.layer).toBe("repository-local");
     }
   });
 
   test("an invalid value fails closed naming the layer", () => {
     const invalid = resolveConfig({
-      sources: [fileFacts("project-local", { commit: { phaseCommit: "yes" } }, 3)],
+      sources: [fileFacts("repository-local", { commit: { phaseCommit: "yes" } }, 3)],
     });
     expect(invalid.ok).toBe(false);
     if (!invalid.ok) expect(invalid.error.code).toBe("config.value.invalid");
@@ -290,10 +290,10 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       ciWaitMs: 1800000,
     });
     expect(both.value.origins["lane.worktree-root"]).toMatchObject({
-      layer: "project-committed",
+      layer: "repository-committed",
     });
     expect(both.value.origins["lane.disable-worktrees"]).toMatchObject({
-      layer: "project-committed",
+      layer: "repository-committed",
     });
     expect(lane.value.disableWorktrees).toBeUndefined();
   });
@@ -325,7 +325,7 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       const resolved = resolveConfig({
         sources: [
           fileFacts(
-            "project-local",
+            "repository-local",
             {
               lane: {
                 "liveness-interval": 30000,
@@ -352,7 +352,7 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
     const absolute = resolveConfig({
       sources: [
         fileFacts(
-          "project-local",
+          "repository-local",
           {
             lane: {
               "liveness-interval": 30000,
@@ -377,14 +377,14 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       { lane: { "liveness-interval": 30000, "restart-budget": 3, "worktree-root": 42 } },
       { lane: { "liveness-interval": 30000, "restart-budget": 3, "disable-worktrees": "no" } },
     ] as readonly Record<string, ConfigValue>[]) {
-      const resolved = resolveConfig({ sources: [fileFacts("project-local", values, 9)] });
+      const resolved = resolveConfig({ sources: [fileFacts("repository-local", values, 9)] });
       expect(resolved.ok).toBe(false);
       if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
     }
     const emptyRoot = resolveConfig({
       sources: [
         fileFacts(
-          "project-local",
+          "repository-local",
           { lane: { "liveness-interval": 30000, "restart-budget": 3, "worktree-root": "   " } },
           9,
         ),
@@ -425,7 +425,7 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
     const resolved = resolveConfig({
       sources: [
         fileFacts(
-          "project-local",
+          "repository-local",
           {
             merge: {
               "gate-freshness": 600,
@@ -448,14 +448,14 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
         "merge.deploy-expectations",
       ] as const) {
         expect(resolved.value.origins[key]).toMatchObject({
-          layer: "project-local",
-          file: "fixtures/project-local.yaml",
+          layer: "repository-local",
+          file: "fixtures/repository-local.yaml",
           line: 7,
         });
       }
-      expect(resolved.value.origins["merge.gates.schemaVersion"]?.layer).toBe("project-local");
+      expect(resolved.value.origins["merge.gates.schemaVersion"]?.layer).toBe("repository-local");
       expect(resolved.value.origins["merge.deploy-expectations.steps[0]"]?.layer).toBe(
-        "project-local",
+        "repository-local",
       );
       expect(resolved.value.values.merge).toMatchObject({
         "gate-freshness": 600,
@@ -509,7 +509,7 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
     ];
     for (const values of invalidValues) {
       const resolved = resolveConfig({
-        sources: [fileFacts("project-local", values, 9)],
+        sources: [fileFacts("repository-local", values, 9)],
       });
       expect(resolved.ok).toBe(false);
       if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");

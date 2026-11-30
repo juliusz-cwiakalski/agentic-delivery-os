@@ -62,7 +62,7 @@ describe("runtime-written project-file ignore class", () => {
       writeFiles(repo.root, { ".gitignore": withoutPattern });
       const result = runIgnoreRules(repo.root);
       expect(result.status).toBe(1);
-      expect(result.output).toContain("runtime-written project files");
+      expect(result.output).toContain("runtime-written repository files");
       expect(result.output).toContain(PROJECTS);
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
@@ -98,7 +98,7 @@ describe("runtime-written project-file ignore class", () => {
       writeFiles(repo.root, { ".gitignore": withoutConfig });
       const result = runIgnoreRules(repo.root);
       expect(result.status).toBe(1);
-      expect(result.output).toContain("project-local config");
+      expect(result.output).toContain("repository-local config");
     } finally {
       repo.run(["checkout", "--", ".gitignore"]);
     }

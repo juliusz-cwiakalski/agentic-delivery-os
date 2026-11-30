@@ -159,7 +159,7 @@ match `provider resolve` for the same facts.
 pre-iteration hook as compatibility input under an assignment-only grammar,
 prints a reviewable proposal, and discloses every name it could not map. It
 refuses the whole run as `provider.migrate.refused` rather than emitting a
-partial artifact, and `--write` creates the project-committed document only when
+partial artifact, and `--write` creates the repository-committed document only when
 it does not already exist. It never executes, sources, or imports the hook.
 
 ## Resume and expiry semantics
@@ -218,7 +218,7 @@ operator declares one.
 ### This repository's adopted policy
 
 This repository declares its policy in the committed configuration document
-(the project-committed configuration slot), so provider selection, seating, and the ceilings
+(the repository-committed configuration slot), so provider selection, seating, and the ceilings
 are visible in review and to CI:
 
 - **Profiles.** A mixed base profile `delivery` serves both providers — the

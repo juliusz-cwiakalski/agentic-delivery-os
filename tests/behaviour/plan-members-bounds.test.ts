@@ -60,7 +60,7 @@ describe("TC-XPLAN-003 member bounds", () => {
     await expectInvalidAt(OVER_GATES_PLAN, "members[0].gates");
   });
 
-  test("a 65-character derived member ref is rejected naming repoKey", async () => {
+  test("a 65-character derived member ref is rejected naming cloneKey", async () => {
     await expectInvalidAt(OVER_LENGTH_MEMBER_REF_PLAN, "members[0].repoKey");
   });
 

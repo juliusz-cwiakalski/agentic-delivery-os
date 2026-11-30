@@ -47,7 +47,7 @@ export const memberCloseoutObservation = (
   const { issue: issueOverride, ...rest } = overrides;
   const issue = "issue" in overrides ? issueOverride : member.issue;
   return {
-    repoKey: member.repoKey,
+    cloneKey: member.cloneKey,
     pullRequest: member.pullRequest,
     merged: true,
     headSha: member.headSha,

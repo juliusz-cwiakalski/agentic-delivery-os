@@ -37,8 +37,8 @@ const scenario = (options: {
   const world: MemberGatesWorld = {
     members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
     reads: {
-      [API_MEMBER.repoKey]: options.failing ? redReads(API_MEMBER) : greenMemberReads(API_MEMBER),
-      [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+      [API_MEMBER.cloneKey]: options.failing ? redReads(API_MEMBER) : greenMemberReads(API_MEMBER),
+      [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
     },
     landings: [landingObservation(API_MEMBER, true, 1), landingObservation(WEB_MEMBER, true, 2)],
   };
@@ -71,7 +71,7 @@ const scenario = (options: {
         },
         readMemberReads: (member) => {
           if (options.throwOnMemberRead) throw new Error("per-member bundle must not be read");
-          memberReads.push(member.repoKey);
+          memberReads.push(member.cloneKey);
           return members.readMemberReads(member);
         },
       },
@@ -124,7 +124,7 @@ describe("TC-SNARR-006 the member path refuses before any per-member read", () =
     expect(data.definitionOfDone).toBeDefined();
     expect(data.suiteBreadth).toEqual([...REFERENCE_SUITES]);
     expect(data.mirrorsJob).toBe("job-01");
-    expect(world.memberReads).toEqual([API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+    expect(world.memberReads).toEqual([API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
     expect(world.appends).toHaveLength(1);
     expect(world.capsuleEvents).toEqual(["gate.outcome"]);
   });

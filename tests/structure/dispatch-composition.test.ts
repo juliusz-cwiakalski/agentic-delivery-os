@@ -65,7 +65,7 @@ import { COMPLETED_EVIDENCE } from "../fixtures/dispatch/harness";
 import { makeDivergence, REPOSITORY } from "../fixtures/dispatch/ledger";
 import { readFail } from "../fixtures/dispatch/truth";
 import { streamStarterFromRunner } from "../fixtures/harness/harness-io";
-import { projectScopeFor } from "../fixtures/projects/state-scope";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
 import { writeProviderProfilesConfig } from "../fixtures/queue/production/harness";
 
 const ROOT = process.cwd();
@@ -153,7 +153,7 @@ describe("the production composer builds a real harness session port", () => {
       expect(brandResult.ok).toBe(true);
       if (!brandResult.ok) return;
       const brand = brandResult.value;
-      const stateDirectory = projectScopeFor({
+      const stateDirectory = cloneScopeFor({
         cwd: checkout.directory,
         hostRoot: join(home, brand.stateDirectoryName),
         home,
@@ -396,7 +396,7 @@ const observeTruth = async (scenario: TruthScenario): Promise<TruthObservation> 
         workspaceId: "default",
         fenceNamespace: "cli",
         schemaVersion: STATE_SCHEMA_VERSION,
-        stateDirectory: projectScopeFor({
+        stateDirectory: cloneScopeFor({
           cwd: checkout.directory,
           hostRoot: join(home, brand.stateDirectoryName),
           home,
@@ -840,7 +840,7 @@ const createProductionHarness = (input: {
       workspaceId: "default",
       fenceNamespace: "cli",
       schemaVersion: STATE_SCHEMA_VERSION,
-      stateDirectory: projectScopeFor({
+      stateDirectory: cloneScopeFor({
         cwd: checkout.directory,
         hostRoot: join(home, brand.stateDirectoryName),
         home,

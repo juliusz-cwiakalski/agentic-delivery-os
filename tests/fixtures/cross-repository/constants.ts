@@ -1,5 +1,5 @@
 /**
- * Stable cross-repository fixture identities (GH-310). Every repoKey matches the
+ * Stable cross-repository fixture identities (GH-310). Every cloneKey matches the
  * delivered project-key grammar; tests never hardcode a key the fixtures do not
  * mint or declare here.
  */
@@ -7,7 +7,7 @@
 export const CHANGE_REF = "GH-310";
 
 export type MemberFixture = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly slice: string;
   readonly branch: string;
   readonly pullRequest: string;
@@ -18,7 +18,7 @@ export type MemberFixture = {
 };
 
 export const API_MEMBER: MemberFixture = {
-  repoKey: "api-service-1a2b3c4d",
+  cloneKey: "api-service-1a2b3c4d",
   slice: "packages/api — HTTP surface",
   branch: "feat/GH-310/api-slice",
   pullRequest: "311",
@@ -28,7 +28,7 @@ export const API_MEMBER: MemberFixture = {
 };
 
 export const WEB_MEMBER: MemberFixture = {
-  repoKey: "web-ui-5e6f7a8b",
+  cloneKey: "web-ui-5e6f7a8b",
   slice: "packages/web — console",
   branch: "feat/GH-310/web-slice",
   pullRequest: "312",
@@ -38,7 +38,7 @@ export const WEB_MEMBER: MemberFixture = {
 };
 
 export const DOCS_MEMBER: MemberFixture = {
-  repoKey: "docs-site-9c0d1e2f",
+  cloneKey: "docs-site-9c0d1e2f",
   slice: "docs — guide",
   branch: "feat/GH-310/docs-slice",
   pullRequest: "313",
@@ -48,5 +48,5 @@ export const DOCS_MEMBER: MemberFixture = {
 };
 
 /** The declared member ref for one member identity. */
-export const memberRef = (repoKey: string, changeRef: string = CHANGE_REF): string =>
-  `${changeRef}@${repoKey}`;
+export const memberRef = (cloneKey: string, changeRef: string = CHANGE_REF): string =>
+  `${changeRef}@${cloneKey}`;

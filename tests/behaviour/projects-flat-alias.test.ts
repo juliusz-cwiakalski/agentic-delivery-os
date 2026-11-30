@@ -14,8 +14,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
-import { HOST_INDEX_SCHEMA } from "../../packages/core/src/contracts/projects";
+import type { HostIndexEntry } from "../../packages/core/src/contracts/projects";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
@@ -64,14 +65,11 @@ const register = async (harness: ProductionProjectsHarness): Promise<void> => {
 
 const writeIndex = (
   hostRoot: string,
-  projects: readonly Record<string, unknown>[],
+  projects: readonly HostIndexEntry[],
   revision = 7,
 ): void => {
   mkdirSync(hostRoot, { recursive: true });
-  writeFileSync(
-    hostIndexDocumentPath(hostRoot),
-    `${JSON.stringify({ schema: HOST_INDEX_SCHEMA, revision, projects }, null, 2)}\n`,
-  );
+  writeFileSync(hostIndexDocumentPath(hostRoot), hostIndexDocumentTextOf(projects, revision));
 };
 
 type AliasFixture = {
@@ -91,14 +89,14 @@ const createAliasFixture = (label: string): AliasFixture => {
   const controller = createRepository(base, "controller");
   writeIndex(host.hostRoot, [
     {
-      projectKey: "alpha-repo-1a2b3c4d",
+      cloneKey: "alpha-repo-1a2b3c4d",
       projectIdentifier: "a".repeat(32),
       root: alpha,
       stateLocation: projectStateRoot(host.hostRoot, "alpha-repo-1a2b3c4d"),
       lastWrittenAt: "2026-11-14T10:00:00.000Z",
     },
     {
-      projectKey: "beta-repo-5e6f7a8b",
+      cloneKey: "beta-repo-5e6f7a8b",
       projectIdentifier: "b".repeat(32),
       root: beta,
       stateLocation: projectStateRoot(host.hostRoot, "beta-repo-5e6f7a8b"),
@@ -267,13 +265,13 @@ describe("TC-ENGINE-022 the flat alias carries neither additive row field", () =
       const gatedHarness = harnessFor(fixture.host, "gated", ready);
       try {
         await register(gatedHarness);
-        mkdirSync(projectStateRoot(fixture.host.hostRoot, gatedHarness.projectKey), {
+        mkdirSync(projectStateRoot(fixture.host.hostRoot, gatedHarness.cloneKey), {
           recursive: true,
           mode: 0o700,
         });
         seedProjectAttempts(
           fixture.host.hostRoot,
-          gatedHarness.projectKey,
+          gatedHarness.cloneKey,
           buildAttempts(eligibleSpecs({ repository: "github.com/owner/gated" })),
         );
         const alias = await gatedHarness.run(["projects", "list", "--flat", "--json"]);
@@ -283,7 +281,7 @@ describe("TC-ENGINE-022 the flat alias carries neither additive row field", () =
         expect(serialized).not.toContain('"handoverGate"');
         const repoRun = await gatedHarness.run(["repos", "list", "--json"]);
         const rows = dataOf(repoRun).repos as readonly Record<string, unknown>[];
-        const row = rows.find((entry) => entry.repoKey === gatedHarness.projectKey);
+        const row = rows.find((entry) => entry.repoKey === gatedHarness.cloneKey);
         expect(row).toBeDefined();
         const gate = row?.handoverGate as Record<string, unknown>;
         expect(gate.countedDeliveries).toBe(20);
@@ -360,14 +358,14 @@ describe("TC-GRPREN-006 alias failures carry the moved repos.* identities", () =
       // State: a present-but-unreadable state location.
       writeIndex(host.hostRoot, [
         {
-          projectKey: harness.projectKey,
+          cloneKey: harness.cloneKey,
           projectIdentifier: "c".repeat(32),
           root: checkout,
-          stateLocation: projectStateRoot(host.hostRoot, harness.projectKey),
+          stateLocation: projectStateRoot(host.hostRoot, harness.cloneKey),
           lastWrittenAt: "2026-11-14T10:00:00.000Z",
         },
       ]);
-      const blockedLocation = projectStateRoot(host.hostRoot, harness.projectKey);
+      const blockedLocation = projectStateRoot(host.hostRoot, harness.cloneKey);
       removeDirectory(blockedLocation);
       mkdirSync(dirname(blockedLocation), { recursive: true });
       writeFileSync(blockedLocation, "not a directory\n");

@@ -218,7 +218,7 @@ export type PlanPhase = {
 
 /** One declared member repository of a cross-repository change (GH-310 DM-1). */
 export type PlanMemberDeclaration = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly slice: string;
   readonly branch: string;
   readonly pullRequest?: string;
@@ -227,7 +227,14 @@ export type PlanMemberDeclaration = {
 };
 
 /** The verbatim echo of one declared member, in declared order (DM-1). */
-export type PlanMember = PlanMemberDeclaration;
+export type PlanMember = {
+  readonly repoKey: string;
+  readonly slice: string;
+  readonly branch: string;
+  readonly pullRequest?: string;
+  readonly dependsOn?: readonly string[];
+  readonly gates: readonly string[];
+};
 
 /** Ceremony tier as plan data: phase set and escalation triggers (DM-6). */
 export type PlanTierDeclaration = {

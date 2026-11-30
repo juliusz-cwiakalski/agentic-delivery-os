@@ -35,8 +35,8 @@ const world = (overrides: Partial<MemberGatesWorld> = {}): MemberGatesWorld => (
     declaredMember(WEB_MEMBER, { gates: ["ci-green"] }),
   ],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
   reviews: oneObservationPerMember(),
   ...overrides,
@@ -47,8 +47,8 @@ describe("TC-XREV-001 one review run", () => {
     const first = await runMemberGates(world());
     const data = report(first);
     expect(data.reviewFlow.verdicts).toEqual([
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "fail" },
+      { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "fail" },
     ]);
     expect(data.reviewFlow.complete).toBe(true);
     const runId = data.reviewFlow.runId;
@@ -75,12 +75,12 @@ describe("TC-XREV-001 one review run", () => {
 describe("TC-XREV-002 a duplicated observation degrades to fail", () => {
   test("one entry remains, complete is false", async () => {
     const data = report(await runMemberGates(world({ reviews: duplicatedObservation() })));
-    const web = data.reviewFlow.verdicts.filter((entry) => entry.repoKey === WEB_MEMBER.repoKey);
+    const web = data.reviewFlow.verdicts.filter((entry) => entry.repoKey === WEB_MEMBER.cloneKey);
     expect(web).toHaveLength(1);
     expect(web[0]?.verdict).toBe("fail");
     expect(data.reviewFlow.complete).toBe(false);
     expect(data.reviewFlow.verdicts[0]).toEqual({
-      repoKey: API_MEMBER.repoKey,
+      repoKey: API_MEMBER.cloneKey,
       pullRequest: API_MEMBER.pullRequest,
       verdict: "pass",
     });
@@ -99,16 +99,16 @@ describe("TC-XREV-003 the declared member set is the run identity", () => {
     const runC = await runMemberGates({
       ...world({}),
       members: [declaredMember(API_MEMBER), pullRequestless(DOCS_MEMBER)],
-      reads: { [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER) },
+      reads: { [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER) },
     });
     const dataC = report(runC);
     expect(dataC.reviewFlow.runId).not.toBe(idB);
     expect(dataC.reviewFlow.verdicts).toEqual([
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
-      { repoKey: DOCS_MEMBER.repoKey, verdict: "unreviewed" },
+      { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
+      { repoKey: DOCS_MEMBER.cloneKey, verdict: "unreviewed" },
     ]);
     expect(dataC.reviewFlow.complete).toBe(false);
-    expect(dataC.reviewFlow.verdicts.some((entry) => entry.repoKey === WEB_MEMBER.repoKey)).toBe(
+    expect(dataC.reviewFlow.verdicts.some((entry) => entry.repoKey === WEB_MEMBER.cloneKey)).toBe(
       false,
     );
 
@@ -129,8 +129,8 @@ describe("TC-XREV-004 an unobserved member is unreviewed, never pass", () => {
       await runMemberGates(world({ reviews: [reviewFor(API_MEMBER, ["pass"])] })),
     );
     expect(data.reviewFlow.verdicts).toEqual([
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "unreviewed" },
+      { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdict: "pass" },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "unreviewed" },
     ]);
     expect(data.reviewFlow.complete).toBe(false);
     expect(data.reviewFlow.verdicts[1]?.verdict).not.toBe("pass");
@@ -167,13 +167,13 @@ describe("TC-XREV-005 review verdicts come from injected observations only", () 
 describe("TC-XREV-006 per-member derivation and no pass without a match", () => {
   test("verdicts follow each observation's own identity, not position", async () => {
     const swapped: readonly ReviewObservation[] = [
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, verdicts: ["pass"] },
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, verdicts: ["fail"] },
+      { cloneKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, verdicts: ["pass"] },
+      { cloneKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdicts: ["fail"] },
     ];
     const data = report(await runMemberGates(world({ reviews: swapped })));
     expect(data.reviewFlow.verdicts).toEqual([
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, verdict: "fail" },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "pass" },
+      { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, verdict: "fail" },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, verdict: "pass" },
     ]);
   });
 
@@ -184,7 +184,7 @@ describe("TC-XREV-006 per-member derivation and no pass without a match", () => 
           reviews: [
             ...oneObservationPerMember(),
             {
-              repoKey: DOCS_MEMBER.repoKey,
+              cloneKey: DOCS_MEMBER.cloneKey,
               pullRequest: DOCS_MEMBER.pullRequest,
               verdicts: ["pass"],
             },
@@ -193,7 +193,7 @@ describe("TC-XREV-006 per-member derivation and no pass without a match", () => 
       ),
     );
     expect(data.reviewFlow.verdicts).toHaveLength(2);
-    expect(data.reviewFlow.verdicts.some((entry) => entry.repoKey === DOCS_MEMBER.repoKey)).toBe(
+    expect(data.reviewFlow.verdicts.some((entry) => entry.repoKey === DOCS_MEMBER.cloneKey)).toBe(
       false,
     );
   });

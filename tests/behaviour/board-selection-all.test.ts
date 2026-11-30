@@ -9,7 +9,7 @@ import { createSelectionHarness } from "../fixtures/board/selection";
 describe("TC-BOARD-011/012/016 --all selection", () => {
   test("both keys listed once, ascending, one index read, no cap omission", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-b" }, { projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-b" }, { cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
     });
     try {
@@ -29,8 +29,8 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
   test("a vanished root is not a board repository", async () => {
     const harness = createSelectionHarness({
       repositories: [
-        { projectKey: "delivery-a" },
-        { projectKey: "delivery-gone", rootExists: false },
+        { cloneKey: "delivery-a" },
+        { cloneKey: "delivery-gone", rootExists: false },
       ],
       invokingKey: "delivery-a",
     });
@@ -46,7 +46,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
 
   test("an absent index is not an error; an unreadable or unparseable one withholds", async () => {
     const absent = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
       index: "absent",
     });
@@ -59,7 +59,7 @@ describe("TC-BOARD-011/012/016 --all selection", () => {
     }
     for (const index of ["unreadable", "unparseable"] as const) {
       const harness = createSelectionHarness({
-        repositories: [{ projectKey: "delivery-a" }],
+        repositories: [{ cloneKey: "delivery-a" }],
         invokingKey: "delivery-a",
         index,
       });
@@ -87,7 +87,7 @@ describe("TC-BOARD-011/012 per-repository waiver join", () => {
     const old = "2026-11-03T09:00:00Z";
     const fresh = "2026-11-06T10:00:00Z";
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "repository-a" }, { projectKey: "repository-b" }],
+      repositories: [{ cloneKey: "repository-a" }, { cloneKey: "repository-b" }],
       invokingKey: "repository-a",
       issues: {
         "repository-a": [

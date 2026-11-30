@@ -41,8 +41,8 @@ const fixtureSources = (): readonly { readonly file: string; readonly text: stri
 const world = (): MemberGatesWorld => ({
   members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
 });
 
@@ -75,8 +75,8 @@ describe("TC-XHERM-001 two real local member repositories with injected facts", 
       const blocked = await runMemberGates({
         ...world(),
         reads: {
-          [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-          [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER, {
+          [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+          [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER, {
             checkRuns: { ok: true, value: { items: [], pageItemCount: 0 } },
           }),
         },
@@ -144,12 +144,12 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
     expect(worldMembers.harness.composition.repositoryBinding?.repositoryRoot).not.toBe(ROOT);
     const data = (
       JSON.parse(add.stdout) as {
-        readonly data: { readonly members: readonly { readonly repoKey: string }[] };
+        readonly data: { readonly members: readonly { readonly cloneKey: string }[] };
       }
     ).data;
-    expect(data.members.map((member) => member.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+    expect(data.members.map((member) => member.cloneKey)).toEqual([
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
   });
 

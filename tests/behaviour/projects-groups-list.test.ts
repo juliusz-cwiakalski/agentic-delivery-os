@@ -1,6 +1,6 @@
 /**
  * GH-309 TC-GRPWORK-001..003 and TC-GRPSURF-001..003 — workspace discovery and
- * the group surface, observed through the `projects list --project <groupKey>`
+ * the group surface, observed through the `projects list --project <productKey>`
  * scoped read.
  *
  * The intermediate-state rule binds this suite: `projects list` with no flags
@@ -121,13 +121,13 @@ const createWorkspaceFixture = (
 
 const scopedList = (
   harness: ProductionProjectsHarness,
-  groupKey: string,
+  productKey: string,
   json = true,
 ): Promise<ProductionRun> =>
   harness.run(
     json
-      ? ["projects", "list", "--project", groupKey, "--json"]
-      : ["projects", "list", "--project", groupKey],
+      ? ["projects", "list", "--project", productKey, "--json"]
+      : ["projects", "list", "--project", productKey],
   );
 
 type BoundServer = {
@@ -176,11 +176,11 @@ describe("TC-GRPWORK-001 a registered workspace locates both declared members", 
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
-            { selector: "repoKey", value: fixture.b.repoKey },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
+            { selector: "cloneKey", value: fixture.b.cloneKey },
           ],
         }),
       );
@@ -190,8 +190,8 @@ describe("TC-GRPWORK-001 a registered workspace locates both declared members", 
       expect(group?.groupKey).toBe("platform");
       expect(group?.workspaceRoot).toBe(fixture.workspace);
       expect(membersOf(run).map((member) => member.repoKey)).toEqual([
-        fixture.a.repoKey,
-        fixture.b.repoKey,
+        fixture.a.cloneKey,
+        fixture.b.cloneKey,
       ]);
       expect(membersOf(run).map((member) => member.root)).toEqual([fixture.a.root, fixture.b.root]);
     } finally {
@@ -207,11 +207,11 @@ describe("TC-GRPWORK-002 the same group without a workspace reads identically", 
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
-            { selector: "repoKey", value: fixture.b.repoKey },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
+            { selector: "cloneKey", value: fixture.b.cloneKey },
           ],
         }),
       );
@@ -221,7 +221,7 @@ describe("TC-GRPWORK-002 the same group without a workspace reads identically", 
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           members: [
             { selector: "root", value: fixture.a.root },
             { selector: "root", value: fixture.b.root },
@@ -232,12 +232,12 @@ describe("TC-GRPWORK-002 the same group without a workspace reads identically", 
       expect(unregistered.exitCode, unregistered.stderr).toBe(0);
 
       const baseline = membersOf(registered).map((member) => ({
-        repoKey: member.repoKey,
+        cloneKey: member.cloneKey,
         health: member.health,
         state: member.state,
       }));
       const parity = membersOf(unregistered).map((member) => ({
-        repoKey: member.repoKey,
+        cloneKey: member.cloneKey,
         health: member.health,
         state: member.state,
       }));
@@ -261,11 +261,11 @@ describe("TC-GRPWORK-003 an undeclared clone is never admitted", () => {
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
-            { selector: "repoKey", value: fixture.b.repoKey },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
+            { selector: "cloneKey", value: fixture.b.cloneKey },
           ],
         }),
       );
@@ -273,12 +273,12 @@ describe("TC-GRPWORK-003 an undeclared clone is never admitted", () => {
       const run = await scopedList(fixture.harness, "platform");
       expect(run.exitCode, run.stderr).toBe(0);
       expect(membersOf(run).map((member) => member.repoKey)).toEqual([
-        fixture.a.repoKey,
-        fixture.b.repoKey,
+        fixture.a.cloneKey,
+        fixture.b.cloneKey,
       ]);
       expect(membersOf(run)).toHaveLength(2);
       for (const undeclared of [intruder, nested]) {
-        expect(run.stdout).not.toContain(undeclared.repoKey);
+        expect(run.stdout).not.toContain(undeclared.cloneKey);
         expect(run.stdout).not.toContain(undeclared.root);
       }
     } finally {
@@ -301,28 +301,28 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           members: [
             { selector: "root", value: fixture.b.root },
             { selector: "root", value: fixture.a.root },
           ],
         }),
       );
-      const reachableState = projectStateRoot(fixture.host.hostRoot, fixture.a.repoKey);
+      const reachableState = projectStateRoot(fixture.host.hostRoot, fixture.a.cloneKey);
       server = await bindSocket(socketSettingsFor(reachableState).socketPath);
 
       const run = await scopedList(fixture.harness, "platform");
       expect(run.exitCode, run.stderr).toBe(0);
       const members = membersOf(run);
-      expect(members.map((member) => member.repoKey)).toEqual([
-        fixture.b.repoKey,
-        fixture.a.repoKey,
+      expect(members.map((member) => member.cloneKey)).toEqual([
+        fixture.b.cloneKey,
+        fixture.a.cloneKey,
       ]);
       const byKey = new Map(members.map((member) => [member.repoKey, member]));
-      expect(byKey.get(fixture.a.repoKey)?.health).toBe("healthy");
-      expect(byKey.get(fixture.a.repoKey)?.daemonReachable).toEqual({ reachable: true });
-      expect(byKey.get(fixture.b.repoKey)?.health).toBe("degraded");
-      expect(byKey.get(fixture.b.repoKey)?.daemonReachable).toEqual({
+      expect(byKey.get(fixture.a.cloneKey)?.health).toBe("healthy");
+      expect(byKey.get(fixture.a.cloneKey)?.daemonReachable).toEqual({ reachable: true });
+      expect(byKey.get(fixture.b.cloneKey)?.health).toBe("degraded");
+      expect(byKey.get(fixture.b.cloneKey)?.daemonReachable).toEqual({
         reachable: false,
         reason: "socket-absent",
       });
@@ -331,7 +331,7 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
         "state-absent",
         "socket-absent",
         "socket-unreachable",
-      ]).toContain(byKey.get(fixture.b.repoKey)?.daemonReachable.reason ?? "daemon-not-mounted");
+      ]).toContain(byKey.get(fixture.b.cloneKey)?.daemonReachable.reason ?? "daemon-not-mounted");
 
       const text = await scopedList(fixture.harness, "platform", false);
       expect(text.exitCode, text.stderr).toBe(0);
@@ -345,8 +345,8 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
         "DAEMON",
       ]);
       expect(lines[1]?.split(/\s{2,}/u)[0]).toBe("platform");
-      expect(lines[1]?.split(/\s{2,}/u)[1]).toBe(fixture.b.repoKey);
-      expect(lines[2]?.split(/\s{2,}/u)[1]).toBe(fixture.a.repoKey);
+      expect(lines[1]?.split(/\s{2,}/u)[1]).toBe(fixture.b.cloneKey);
+      expect(lines[2]?.split(/\s{2,}/u)[1]).toBe(fixture.a.cloneKey);
     } finally {
       if (server !== undefined) await server.close();
       fixture.dispose();
@@ -360,11 +360,11 @@ describe("TC-GRPSURF-002 text is deterministic and order follows configuration",
     try {
       const document = (members: readonly ("a" | "b")[]): string =>
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: members.map((key) => ({
-            selector: "repoKey" as const,
-            value: key === "a" ? fixture.a.repoKey : fixture.b.repoKey,
+            selector: "cloneKey" as const,
+            value: key === "a" ? fixture.a.cloneKey : fixture.b.cloneKey,
           })),
         });
 
@@ -385,8 +385,8 @@ describe("TC-GRPSURF-002 text is deterministic and order follows configuration",
       const reordered = await scopedList(fixture.harness, "platform");
       expect(reordered.exitCode, reordered.stderr).toBe(0);
       expect(membersOf(reordered).map((member) => member.repoKey)).toEqual([
-        fixture.b.repoKey,
-        fixture.a.repoKey,
+        fixture.b.cloneKey,
+        fixture.a.cloneKey,
       ]);
     } finally {
       fixture.dispose();
@@ -400,13 +400,13 @@ describe("TC-GRPAGG-001 one degraded member yields a classified partial result a
     try {
       // Member b's state location is a regular file: the member classifies
       // state-unavailable while member a stays readable.
-      const unavailableState = projectStateRoot(fixture.host.hostRoot, fixture.b.repoKey);
+      const unavailableState = projectStateRoot(fixture.host.hostRoot, fixture.b.cloneKey);
       mkdirSync(join(fixture.host.hostRoot, "projects"), { recursive: true });
       writeFileSync(unavailableState, "not a state directory\n");
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           members: [
             { selector: "root", value: fixture.a.root },
             { selector: "root", value: fixture.b.root },
@@ -419,14 +419,14 @@ describe("TC-GRPAGG-001 one degraded member yields a classified partial result a
       const data = dataOf(run);
       expect(data.partial).toBe(true);
       expect(data.degradedMembers).toEqual([
-        { repoKey: fixture.b.repoKey, outcome: "state-unavailable" },
+        { repoKey: fixture.b.cloneKey, outcome: "state-unavailable" },
       ]);
 
       const members = membersOf(run);
       expect(members).toHaveLength(2);
       const byKey = new Map(members.map((member) => [member.repoKey, member]));
-      expect(byKey.get(fixture.b.repoKey)?.health).toBe("state-unavailable");
-      expect(byKey.get(fixture.a.repoKey)?.health).not.toBe("state-unavailable");
+      expect(byKey.get(fixture.b.cloneKey)?.health).toBe("state-unavailable");
+      expect(byKey.get(fixture.a.cloneKey)?.health).not.toBe("state-unavailable");
     } finally {
       fixture.dispose();
     }
@@ -440,11 +440,11 @@ describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => 
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
-            { selector: "repoKey", value: fixture.b.repoKey, trackerKind: "jira" },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
+            { selector: "cloneKey", value: fixture.b.cloneKey, trackerKind: "jira" },
           ],
         }),
       );
@@ -453,9 +453,9 @@ describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => 
       expect(errorCodeOf(run)).toBeUndefined();
       const members = membersOf(run);
       const byKey = new Map(members.map((member) => [member.repoKey, member]));
-      expect(byKey.get(fixture.a.repoKey)?.trackerKind).toBe("github");
-      expect(byKey.get(fixture.b.repoKey)?.trackerKind).toBe("jira");
-      expect(byKey.get(fixture.b.repoKey)?.health).toBe("not-yet-supported");
+      expect(byKey.get(fixture.a.cloneKey)?.trackerKind).toBe("github");
+      expect(byKey.get(fixture.b.cloneKey)?.trackerKind).toBe("jira");
+      expect(byKey.get(fixture.b.cloneKey)?.health).toBe("not-yet-supported");
       expect(Object.hasOwn(dataOf(run), "partial")).toBe(false);
     } finally {
       fixture.dispose();
@@ -467,19 +467,19 @@ describe("F-4 a corrupt host index is an empty resolution aid on the group surfa
   test("index-dependent members classify unregistered at exit 0; others still resolve", async () => {
     const fixture = createWorkspaceFixture("grp-corrupt-index");
     try {
-      // No workspaceRoot: the repoKey-selected member can only be located by the
+      // No workspaceRoot: the cloneKey-selected member can only be located by the
       // index, while the root-selected member resolves from its identity marker.
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
             { selector: "root", value: fixture.b.root },
           ],
         }),
       );
-      mkdirSync(projectStateRoot(fixture.host.hostRoot, fixture.b.repoKey), {
+      mkdirSync(projectStateRoot(fixture.host.hostRoot, fixture.b.cloneKey), {
         recursive: true,
         mode: 0o700,
       });
@@ -500,8 +500,8 @@ describe("F-4 a corrupt host index is an empty resolution aid on the group surfa
 
       const members = membersOf(await scopedList(fixture.harness, "platform"));
       const byKey = new Map(members.map((member) => [member.repoKey, member]));
-      expect(byKey.get(fixture.a.repoKey)?.health).toBe("unregistered");
-      expect(byKey.get(fixture.b.repoKey)?.health).not.toBe("unregistered");
+      expect(byKey.get(fixture.a.cloneKey)?.health).toBe("unregistered");
+      expect(byKey.get(fixture.b.cloneKey)?.health).not.toBe("unregistered");
     } finally {
       fixture.dispose();
     }
@@ -515,11 +515,11 @@ describe("TC-GRPREN-004 the default form returns project-groups.v1, not the flat
       writeProjectGroupsConfig(
         fixture.harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: fixture.workspace,
           members: [
-            { selector: "repoKey", value: fixture.a.repoKey },
-            { selector: "repoKey", value: fixture.b.repoKey },
+            { selector: "cloneKey", value: fixture.a.cloneKey },
+            { selector: "cloneKey", value: fixture.b.cloneKey },
           ],
         }),
       );

@@ -35,7 +35,7 @@ describe("TC-CONFIG-012/013/016 typed conversion, restrictions and warnings", ()
   });
 
   test("no shadowing or reset makes forbidden file input or interpolation safe", () => {
-    for (const layer of ["system", "user-global", "project-committed", "project-local"] as const) {
+    for (const layer of ["system", "user-global", "repository-committed", "repository-local"] as const) {
       const secret = run({
         sources: [fileFacts(layer, { "x-test": { credential: "UNREGISTERED-SECRET" } }, 2)],
       });
@@ -51,7 +51,7 @@ describe("TC-CONFIG-012/013/016 typed conversion, restrictions and warnings", ()
       if (!result.ok) expect(result.error.code).toBe("config.interpolation.rejected");
     }
     const path = run({
-      sources: [fileFacts("project-local", { "x-test": { localPath: "/machine" } }, 2)],
+      sources: [fileFacts("repository-local", { "x-test": { localPath: "/machine" } }, 2)],
     });
     expect(path.ok).toBe(false);
     if (!path.ok) expect(path.error.code).toBe("config.path.forbidden");
@@ -62,7 +62,7 @@ describe("TC-CONFIG-012/013/016 typed conversion, restrictions and warnings", ()
     const cliPath = run({
       flags: { "--first": "safe" },
       sources: [
-        fileFacts("project-committed", { "x-test": { credential: "UNREGISTERED-SECRET" } }, 2),
+        fileFacts("repository-committed", { "x-test": { credential: "UNREGISTERED-SECRET" } }, 2),
       ],
     });
     expect(cliPath.ok).toBe(false);

@@ -128,7 +128,7 @@ describe("TC-SCAN-004/005 negative controls", () => {
       const outcome = scanTree(tree.root);
       expect(
         outcome.failures.some((entry) =>
-          entry.includes("tracked runtime-written project file: .jaiship/projects.yaml"),
+          entry.includes("tracked runtime-written repository file: .jaiship/projects.yaml"),
         ),
       ).toBe(true);
       expect(

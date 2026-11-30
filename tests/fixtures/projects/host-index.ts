@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 import { hostIndexDocumentPath } from "../../../packages/adapters/src/file/host-index-store";
 import { parseHostIndexDocument } from "../../../packages/core/src/app/host-index";
 import {
+  HOST_INDEX_ENTRY_FIELDS,
   HOST_INDEX_INITIAL_REVISION,
+  HOST_INDEX_SCHEMA,
   type HostIndexDocument,
   type HostIndexEntry,
 } from "../../../packages/core/src/contracts/projects";
@@ -40,12 +42,37 @@ export const hostIndexRevisionOf = (hostRoot: string): number =>
 /** The recorded entry for one key, or undefined. */
 export const hostIndexEntryOf = (
   hostRoot: string,
-  projectKey: string,
+  cloneKey: string,
 ): HostIndexEntry | undefined =>
-  hostIndexEntriesOf(hostRoot).find((entry) => entry.projectKey === projectKey);
+  hostIndexEntriesOf(hostRoot).find((entry) => entry.cloneKey === cloneKey);
 
 /** The recorded project keys, sorted. */
 export const hostIndexKeysOf = (hostRoot: string): readonly string[] =>
   hostIndexEntriesOf(hostRoot)
-    .map((entry) => entry.projectKey)
+    .map((entry) => entry.cloneKey)
     .sort();
+
+/** The persisted `host-index.json` text for the in-memory entries (GH-408 F-1). */
+export const hostIndexDocumentTextOf = (
+  entries: readonly HostIndexEntry[],
+  revision: number,
+  schema: string = HOST_INDEX_SCHEMA,
+): string => {
+  const [keyField, identifierField, rootField, locationField, writtenField] =
+    HOST_INDEX_ENTRY_FIELDS;
+  return `${JSON.stringify(
+    {
+      schema,
+      revision,
+      projects: entries.map((entry) => ({
+        [keyField]: entry.cloneKey,
+        [identifierField]: entry.projectIdentifier,
+        [rootField]: entry.root,
+        [locationField]: entry.stateLocation,
+        [writtenField]: entry.lastWrittenAt,
+      })),
+    },
+    null,
+    2,
+  )}\n`;
+};

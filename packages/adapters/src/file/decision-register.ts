@@ -96,7 +96,7 @@ export const readDecisionRegister = (input: {
 };
 
 /**
- * One declared affected repository: its identity (`repoKey`) and, when the
+ * One declared affected repository: its identity (`cloneKey`) and, when the
  * configuration declares one, the local checkout root the mirror reads and
  * lands into.
  */
@@ -108,7 +108,7 @@ export type AffectedRepositoryTarget = {
 /**
  * Narrow the invoking checkout's own operator-local `projects.yaml` value
  * leniently into the
- * affected-repository target set: every declared member's `repoKey` except the
+ * affected-repository target set: every declared member's `cloneKey` except the
  * invoking repository itself, with the member's `root` as the local checkout
  * when declared. No group and no member yields the empty target set.
  */
@@ -124,11 +124,11 @@ export const affectedRepositoryTargets = (
     if (!isRecord(group) || !Array.isArray(group.members)) continue;
     for (const member of group.members) {
       if (!isRecord(member)) continue;
-      if (typeof member.repoKey !== "string" || member.repoKey.length === 0) continue;
-      if (member.repoKey === invokingRepositoryId) continue;
-      if (seen.has(member.repoKey)) continue;
-      seen.set(member.repoKey, {
-        target: member.repoKey,
+      if (typeof member.cloneKey !== "string" || member.cloneKey.length === 0) continue;
+      if (member.cloneKey === invokingRepositoryId) continue;
+      if (seen.has(member.cloneKey)) continue;
+      seen.set(member.cloneKey, {
+        target: member.cloneKey,
         ...(typeof member.root === "string" && member.root.length > 0 ? { root: member.root } : {}),
       });
     }

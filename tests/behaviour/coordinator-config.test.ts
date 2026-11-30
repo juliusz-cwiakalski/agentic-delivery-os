@@ -72,7 +72,7 @@ describe("TC-COORD-080 the coordinator keys own defaults and domains", () => {
       progressBoundMs: 60_000,
     });
     expect(resolved.origins["coordinator.stuck-window"]).toMatchObject({
-      layer: "project-committed",
+      layer: "repository-committed",
     });
   });
 

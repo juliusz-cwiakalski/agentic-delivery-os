@@ -425,11 +425,12 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
       "exactly the declared five-site inventory",
       "twenty-eight families",
       "twenty-nine families",
+      "thirty families",
     ],
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "thirty families",
+      "thirty-two families",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -699,7 +700,7 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "exactly the declared five-site inventory",
     ],
     required: [
-      "thirty families",
+      "thirty-two families",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -789,6 +790,7 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "family count (27)",
       "family count (28)",
       "family count (29)",
+      "family count (30)",
       "176 entries",
       "175 delivered rows",
       "75 allowlisted two-segment codes",
@@ -799,7 +801,7 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "176 delivered rows",
       "76 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 143",
-      "family count (30)",
+      "family count (32)",
     ],
   },
   {
@@ -1310,14 +1312,14 @@ const GH350_PHASE4_ROWS: readonly GH350Row[] = [
       "an optional `peak` window in a declared IANA zone",
       "Per-repository provider policy",
       "Five layers can declare a provider value",
-      "project-local beats project-committed",
+      "repository-local beats repository-committed",
       "record maps merge by child name",
       "lists replace whole",
       "`reset` removes inherited descendants",
       "layer=<layer> file=<path> line=<n>",
       "validated before it is merged",
       "`ci-disabled` with no read of it",
-      "`--enable-project-local-config`",
+      "`--enable-repository-local-config`",
       "`selected-config` with no local read",
       "not expressible through these layers",
       "no `provider.projects.*` branch, key, state kind, command, or error identity exists",
@@ -1582,12 +1584,13 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "(`config`, `provider`, `db`, `watchdog`)",
     ],
     required: [
-      "thirty families",
-      "The `loop` family is the twenty-seventh prompt-required family, appended after `install`",
-      "The `provider` family is the twenty-eighth prompt-required family, appended after `loop`",
+      "thirty-two families",
+      "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
+      "The `provider` family is the thirtieth prompt-required family, appended after `loop`",
+      "the twenty-eighth prompt-required family",
+      "the twenty-sixth prompt-required family",
       "ProviderComposition",
       "`provider resolve`, `quota`, `parks list`, `profile resolve`, `watch status`, `simulate`, and `migrate legacy`",
-      "the twenty-sixth prompt-required family",
     ],
   },
   {
@@ -1601,8 +1604,15 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "at exactly 28 families",
       "exactly 29",
       "at exactly 29 families",
+      "exactly 30",
+      "at exactly 30 families",
+      "the twenty-sixth prompt-required family",
     ],
-    required: ["exactly 30", "at exactly 30 families", "the twenty-sixth prompt-required family"],
+    required: [
+      "exactly 32",
+      "at exactly 32 families",
+      "the twenty-eighth prompt-required family",
+    ],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1614,8 +1624,14 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "28-family mount",
       "family-count pins read 24",
       "family-count pins read 28",
+      "30-family mount",
+      "family count (30)",
+      "family-count pins read 30",
     ],
-    required: ["30-family mount", "twenty-fourth prompt-required command family"],
+    required: [
+      "32-family mount",
+      "twenty-fourth prompt-required command family",
+    ],
   },
   {
     page: "doc/00-index.md",
@@ -1624,10 +1640,12 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "twenty-seven-family prompt-required set",
       "twenty-eight-family prompt-required set",
       "twenty-nine-family prompt-required set",
-    ],
-    required: [
       "thirty-family prompt-required set",
       "the twenty-sixth prompt-required `install` family",
+    ],
+    required: [
+      "thirty-two-family prompt-required set",
+      "the twenty-eighth prompt-required `install` family",
     ],
   },
   {
@@ -1637,15 +1655,25 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "twenty-seven families",
       "twenty-eight families",
       "twenty-nine families",
+      "thirty families",
+      "`supervise`, `install`, `loop`, `provider`, `push`, and `sync`",
     ],
-    required: ["thirty families", "`supervise`, `install`, `loop`, `provider`, `push`, and `sync`"],
+    required: [
+      "thirty-two families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, and `sync`",
+    ],
   },
   {
     page: "doc/planning/oss-tooling/cli-command-registry.md",
-    stale: ["Delivered subcommands: `resolve` (one chain decision", "with eight skip reasons"],
-    required: [
+    stale: [
+      "Delivered subcommands: `resolve` (one chain decision",
+      "with eight skip reasons",
       "Mounted as the 28th prompt-required family",
       "the prompt-required inventory is exactly 30 with `loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last, `install` 26th, and `supervise` 25th",
+    ],
+    required: [
+      "Mounted as the 30th prompt-required family",
+      "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
       "`simulate --fixture <path>`",
       "`migrate legacy",
       "nine skip reasons",
@@ -1707,15 +1735,11 @@ const GH350_ORDINAL_SITES = [
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
-    required: ["`install` is the twenty-sixth prompt-required family"],
+    required: ["`install` is the twenty-eighth prompt-required family"],
   },
   {
     page: "doc/00-index.md",
-    required: ["the twenty-sixth prompt-required `install` family"],
-  },
-  {
-    page: "doc/planning/oss-tooling/milestones/m4/commands/install.md",
-    required: ["`install` is the twenty-sixth prompt-required family"],
+    required: ["the twenty-eighth prompt-required `install` family"],
   },
   {
     page: "doc/spec/features/feature-supervise.md",
@@ -1729,12 +1753,12 @@ const GH350_ORDINAL_SITES = [
 
 /** No page may assign `install` a twenty-seventh ordinal or renumber a family. */
 const GH350_RENUMBERED_INSTALL = [
+  "`install` is the twenty-sixth",
   "`install` is the twenty-seventh",
-  "`install` is the twenty-eighth",
+  "the twenty-sixth prompt-required `install` family",
   "the twenty-seventh prompt-required `install` family",
-  "the twenty-eighth prompt-required `install` family",
+  "twenty-sixth prompt-required family `install`",
   "twenty-seventh prompt-required family `install`",
-  "twenty-eighth prompt-required family `install`",
 ] as const;
 
 export const gh350Phase8OrdinalViolations = (
@@ -1782,12 +1806,12 @@ describe("GH-350 phase 8 the mount pages state the delivered truth", () => {
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-cli-entrypoint.md"
         ? (pageText(page) ?? "").replace(
-            "The `provider` family is the twenty-eighth prompt-required family",
+            "The `provider` family is the thirtieth prompt-required family",
             "The provider family is registered",
           )
         : pageText(page);
     expect(gh350Phase8Violations(GH350_PHASE8_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: The `provider` family is the twenty-eighth prompt-required family",
+      "missing required phrase: The `provider` family is the thirtieth prompt-required family",
     );
   });
 
@@ -1799,12 +1823,12 @@ describe("GH-350 phase 8 the mount pages state the delivered truth", () => {
     const renumbered = (page: string): string | undefined =>
       page === "doc/spec/features/feature-install-lifecycle.md"
         ? (pageText(page) ?? "").replace(
-            "`install` is the twenty-sixth prompt-required family",
+            "`install` is the twenty-eighth prompt-required family",
             "`install` is the twenty-seventh prompt-required family",
           )
         : pageText(page);
     expect(gh350Phase8OrdinalViolations(renumbered).join("\n")).toContain(
-      "missing delivered ordinal: `install` is the twenty-sixth prompt-required family",
+      "missing delivered ordinal: `install` is the twenty-eighth prompt-required family",
     );
     expect(gh350Phase8OrdinalViolations(renumbered).join("\n")).toContain(
       "renumbered install: `install` is the twenty-seventh",
@@ -2361,34 +2385,36 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
   {
     page: "doc/spec/features/feature-provider-engine.md",
     stale: [
-      "the twenty-seventh and last prompt-required one",
-      "the twenty-seventh and last prompt-required family",
-      "the 27-family mount",
-      "the twenty-eighth and last prompt-required one, after `loop`",
-      "the twenty-eighth and last prompt-required family, after",
-      "the 28-family mount",
-      "the 29-family mount",
-    ],
-    required: [
       "the twenty-eighth prompt-required one, after `loop`",
       "the twenty-eighth prompt-required family, after",
       "the 30-family mount",
     ],
+    required: [
+      "the thirtieth prompt-required one, after `loop`",
+      "the thirtieth prompt-required family, after",
+      "the 32-family mount",
+    ],
   },
   {
     page: "doc/spec/features/feature-board.md",
-    stale: ["27-family counts", "28-family counts", "29-family counts"],
-    required: ["30-family counts"],
+    stale: [
+      "27-family counts",
+      "28-family counts",
+      "29-family counts",
+      "30-family counts",
+    ],
+    required: [
+      "32-family counts",
+    ],
   },
   {
     page: "doc/quality/test-specs/test-spec-loop-supervision.md",
     stale: [
-      "the prompt-required set at 27 families with `loop` last",
-      "the prompt-required set at 28 families with `provider` last and `loop` 27th",
       "the prompt-required set at 29 families with `push` last, `provider` 28th, and `loop` 27th",
+      "the prompt-required set at 30 families with `sync` last, `push` 29th, `provider` 28th, and `loop` 27th",
     ],
     required: [
-      "the prompt-required set at 30 families with `sync` last, `push` 29th, `provider` 28th, and `loop` 27th",
+      "the prompt-required set at 32 families with `sync` last, `push` 31st, `provider` 30th, and `loop` 29th",
     ],
   },
 ];
@@ -2452,10 +2478,10 @@ describe("GH-350 documentation truth: the mount pages state 30 families", () => 
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replaceAll("the 30-family mount", "the current mount")
+        ? (pageText(page) ?? "").replaceAll("the 32-family mount", "the current mount")
         : pageText(page);
     expect(gh350TruthViolations(GH350_TRUTH_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: the 30-family mount",
+      "missing required phrase: the 32-family mount",
     );
   });
 
@@ -2803,7 +2829,7 @@ const GH365_P9_ROWS: readonly GH350Row[] = [
   {
     page: "doc/guides/provider-conditions-and-parks.md",
     stale: [".delivery-os"],
-    required: ["project-committed configuration"],
+    required: ["repository-committed configuration"],
   },
   {
     page: "doc/guides/ceremony-runner.md",

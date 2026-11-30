@@ -16,7 +16,7 @@ links:
 
 Delivery state is now scoped per repository. The host root keeps the host-wide
 documents it always had, and each checkout's delivery state lives in its own
-project root beneath it:
+clone state root beneath it:
 
 ```
 <host root>/                      the host root: the override, or <home>/<state directory name>
@@ -50,16 +50,17 @@ Three command names cover the tree above, and each means exactly one thing:
   `<host root>/projects/<key>`.
 - `projects list` is the **group surface**: the configured groups with their
   member repositories, their health, and their state.
-- `projects list --flat` is the **transition alias**: it returns the delivered
+- `projects list --flat` is the **permanent alias**: it returns the delivered
   `projects.v1` payload (`data.projects[]`, `projectKey`, `hostIndexRevision`)
   unchanged, so a script written against the earlier flat payload keeps
-  working while consumers move to `repos list`. The alias retires at the M3
-  boundary.
+  working while consumers move to `clones list`. The alias never retires: it is a
+permanent byte-compatible form, and `projects`/`repos` stay aliases of the live
+`products`/`clones` families.
 
 Migration itself is unchanged and stays one-step and operator-run: one
 directory move, once per host. The superseding decision record
 [ODR-0004](../decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md)
-pins the rename, and the alias is the transition path — nothing has to change
+pins the rename, and the alias is the permanent compatibility path — nothing has to change
 on the day you migrate.
 
 ## Choose the main checkout
@@ -97,31 +98,31 @@ inference presented as evidence. The main checkout keeps the history it had.
 ## What happens to other checkouts
 
 Every other checkout starts fresh. Its first state-opening command creates an
-empty project root, and its records begin at that point. Historical records are
+empty clone state root, and its records begin at that point. Historical records are
 not re-attributed, copied, or shared — two checkouts never read one another's
 state.
 
 ## The owner hold stays host-wide
 
 The owner-hold marker stays at the host root and keeps holding **every** project
-on the host; it is not moved into any project root and no per-project marker
+on the host; it is not moved into any clone state root and no per-clone marker
 exists. A hold that was active before the migration is still active after it.
 
 ## Invocations outside a checkout
 
 A delivery command run outside any git work tree uses the declared `unbound`
 scope at `<host root>/unbound` and warns once that its state is not
-repository-scoped. It registers nothing, creates no project root, and keeps its
+repository-scoped. It registers nothing, creates no clone state root, and keeps its
 exit code. Run delivery commands inside a checkout.
 
 ## The host root override
 
 An absolute `<PREFIX>_STATE_DIR` environment value names the **host root**;
-project roots derive beneath it (`<host root>/projects/<key>`). The delivery
+clone state roots derive beneath it (`<host root>/projects/<key>`). The delivery
 store begins honouring that override in this change — until now only the audit
 seam did. An operator who already sets the override previously kept the store
 under the home default (`<home>/<state directory name>`), so that store's
-contents must be moved into the derived project root under the override, using
+contents must be moved into the derived clone state root under the override, using
 the same procedure above with `<host root>` meaning the override path.
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
@@ -140,7 +141,7 @@ configuration.
 
 ## Reversing the migration
 
-Move the artifacts back from the project root to the host root, keeping their
+Move the artifacts back from the clone state root to the host root, keeping their
 names and modes, and start the commands again: the pre-migration reads work
 unchanged. Because the move rewrites nothing, the inverse move is sufficient —
 no export, import, or re-key step exists.

@@ -12,7 +12,10 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import { PROJECT_GROUPS_CONFIG_ARTIFACT_NAME } from "@delivery-os/core/contracts";
+import {
+  PROJECT_GROUPS_CONFIG_ARTIFACT_NAME,
+  PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+} from "@delivery-os/core/contracts";
 import { parseConfigYaml } from "./yaml-parser.js";
 
 /** The injected filesystem facts; tests supply deterministic maps. */
@@ -43,12 +46,19 @@ export const nodeProjectConfigFileSystem = (): ProjectConfigFileSystem => ({
 
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/, "");
 
-/** The configuration document path beside the project-committed configuration file. */
+/** The legacy configuration document path beside the configuration directory. */
 export const projectGroupsConfigPath = (
   gitRoot: string,
   configurationDirectoryName: string,
 ): string =>
   `${trimTrailingSeparators(gitRoot)}/${configurationDirectoryName}/${PROJECT_GROUPS_CONFIG_ARTIFACT_NAME}`;
+
+/** The live local product declaration path beside the configuration directory. */
+export const productDeclarationsConfigPath = (
+  gitRoot: string,
+  configurationDirectoryName: string,
+): string =>
+  `${trimTrailingSeparators(gitRoot)}/${configurationDirectoryName}/${PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME}`;
 
 /**
  * One bounded configuration read: the parsed document value (absent included as
@@ -56,19 +66,29 @@ export const projectGroupsConfigPath = (
  * bytes that failed the parse, or the unreadable path (the scope boundary).
  */
 export type ProjectGroupsConfigRead =
-  | { readonly state: "document"; readonly path: string; readonly value: unknown }
+  | {
+      readonly state: "document";
+      readonly path: string;
+      readonly value: unknown;
+      /** The legacy path the preferred declaration ignores (a stderr warning). */
+      readonly ignoredPath?: string;
+    }
   | { readonly state: "malformed"; readonly path: string }
   | { readonly state: "unreadable"; readonly path: string };
 
-/** Read the configuration document for one invoking checkout root. */
+/** Read the local product declaration for one invoking checkout root. */
 export const readProjectGroupsConfig = (input: {
   readonly gitRoot: string;
   readonly configurationDirectoryName: string;
   readonly fs?: ProjectConfigFileSystem;
 }): ProjectGroupsConfigRead => {
   const fs = input.fs ?? nodeProjectConfigFileSystem();
-  const path = projectGroupsConfigPath(input.gitRoot, input.configurationDirectoryName);
-  const parent = dirname(path);
+  const preferred = productDeclarationsConfigPath(
+    input.gitRoot,
+    input.configurationDirectoryName,
+  );
+  const legacy = projectGroupsConfigPath(input.gitRoot, input.configurationDirectoryName);
+  const parent = dirname(preferred);
   // A naturally absent configuration directory is the common adopt-as-empty
   // case; a parent that exists but is not a directory (or cannot be probed at
   // all) is the unreadable-scope boundary (TC-GRPDOC-003).
@@ -79,23 +99,34 @@ export const readProjectGroupsConfig = (input: {
       return false;
     }
   })();
-  if (!parentUsable) return { state: "unreadable", path };
-  const present = (() => {
+  if (!parentUsable) return { state: "unreadable", path: preferred };
+  const exists = (path: string): boolean => {
     try {
       return fs.pathExists(path);
     } catch {
       return false;
     }
-  })();
-  if (!present) return { state: "document", path, value: undefined };
+  };
+  const preferredPresent = exists(preferred);
+  const legacyPresent = exists(legacy);
+  // The preferred declaration wins; the legacy file is never merged, only
+  // named in a warning when it is ignored (GH-408 F-5).
+  const path = preferredPresent || !legacyPresent ? preferred : legacy;
+  if (!preferredPresent && !legacyPresent) {
+    return { state: "document", path, value: undefined };
+  }
   let text: string;
   try {
     text = fs.readText(path);
   } catch {
     return { state: "unreadable", path };
   }
-  const parsed = parseConfigYaml(text, "project-committed", path);
-  return parsed.ok
-    ? { state: "document", path, value: parsed.facts.values }
-    : { state: "malformed", path };
+  const parsed = parseConfigYaml(text, "repository-committed", path);
+  if (!parsed.ok) return { state: "malformed", path };
+  return {
+    state: "document",
+    path,
+    value: parsed.facts.values,
+    ...(preferredPresent && legacyPresent ? { ignoredPath: legacy } : {}),
+  };
 };

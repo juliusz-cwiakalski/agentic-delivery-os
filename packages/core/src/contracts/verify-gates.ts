@@ -463,7 +463,7 @@ export const VERIFY_GATES_MAX_MEMBERS = 8 as const;
  * order and merge truth with no provider read.
  */
 export type MemberLandingObservation = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly merged: boolean;
   readonly headSha?: string;
   readonly landingPosition?: number;
@@ -471,7 +471,7 @@ export type MemberLandingObservation = {
 
 /** One injected review observation (GH-310 DM-7, DEC-17). */
 export type ReviewObservation = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly pullRequest: string;
   readonly verdicts: readonly VerifyGatesReviewObservationVerdict[];
 };

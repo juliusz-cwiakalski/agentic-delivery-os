@@ -171,7 +171,7 @@ export const scanMetricsCorpus = (input: MetricsCorpusReadInput): MetricsCorpusR
       } catch {
         continue;
       }
-      const parsed = parseConfigYaml(text, "project-committed", path);
+      const parsed = parseConfigYaml(text, "repository-committed", path);
       if (!parsed.ok) continue;
       for (const row of corpusRowsOfDocument(parsed.facts.values)) {
         if (row.kind === "evidence") {

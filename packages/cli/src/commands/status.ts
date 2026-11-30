@@ -27,9 +27,9 @@ import {
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
-  isProjectScopedWorkData,
+  isProductScopedWorkData,
   type ProjectGroupWorkRead,
-  renderProjectScopedWorkText,
+  renderProductScopedWorkText,
 } from "./projects.js";
 
 /** Everything the status handler reads, injected at the edge. */
@@ -61,11 +61,11 @@ export type StatusCommandRuntime = {
   /** The injected owner hold; absent leaves the delivered digest unchanged. */
   readonly readOwnerHold?: () => OwnerHoldFact;
   /**
-   * The group-scoped work read behind `status --project <groupKey>`
+   * The group-scoped work read behind `status --project <productKey>`
    * (GH-309 F-5, F-6). Absent means group scoping is not composed.
    */
   readonly readProjectGroup?: (
-    groupKey: string,
+    productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
   readonly nowIso: () => string;
   readonly nowMs: () => number;
@@ -129,19 +129,34 @@ export const collectStatusFacts = async (runtime: StatusCommandRuntime): Promise
 export const createStatusCommandDefinition = (
   runtime: StatusCommandRuntime,
 ): CommandDefinition => ({
-  flags: ["--project"],
-  requiresValue: ["--project"],
+  flags: ["--project", "--product"],
+  requiresValue: ["--project", "--product"],
   positionals: { max: 0 },
   humanText: (data: unknown, brand: BrandIdentity): string =>
-    isProjectScopedWorkData(data)
-      ? renderProjectScopedWorkText(data)
+    isProductScopedWorkData(data)
+      ? renderProductScopedWorkText(data)
       : renderStatusHuman(data as StatusDigest, brand),
   handler: async (invocation) => {
-    // The additive group form (GH-309 F-5, F-6): `status --project <groupKey>`
+    // The additive group form (GH-309 F-5, F-6): `status --project <productKey>`
     // applies the one aggregation clause; the unscoped digest is untouched.
-    const groupKey = invocation.flags["--project"];
-    if (groupKey !== undefined) {
-      if (typeof groupKey !== "string" || runtime.readProjectGroup === undefined) {
+    if (
+      typeof invocation.flags["--project"] === "string" &&
+      typeof invocation.flags["--product"] === "string"
+    ) {
+      return {
+        error: {
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "--product and --project are mutually exclusive; choose one",
+        },
+      };
+    }
+    const productKey =
+      typeof invocation.flags["--product"] === "string"
+        ? invocation.flags["--product"]
+        : invocation.flags["--project"];
+    if (productKey !== undefined) {
+      if (typeof productKey !== "string" || runtime.readProjectGroup === undefined) {
         return {
           error: {
             kind: "fallback",
@@ -150,7 +165,7 @@ export const createStatusCommandDefinition = (
           },
         };
       }
-      const scoped = await runtime.readProjectGroup(groupKey);
+      const scoped = await runtime.readProjectGroup(productKey);
       if (!scoped.ok) {
         return {
           error: {

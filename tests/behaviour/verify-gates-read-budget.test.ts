@@ -145,8 +145,8 @@ describe("TC-XCTR-006 per-member read budget", () => {
         declaredMember(WEB_MEMBER, { gates: ["ci-green"] }),
       ],
       reads: {
-        [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-        [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+        [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+        [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
       },
       landings: [landingObservation(API_MEMBER, true, 1), landingObservation(WEB_MEMBER, false)],
       readLog,
@@ -157,7 +157,7 @@ describe("TC-XCTR-006 per-member read budget", () => {
       spawnGuard.install();
       const result = await runMemberGates(world);
       expect(result.exitCode).toBe(0);
-      expect(readLog).toEqual([API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+      expect(readLog).toEqual([API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
       expect(new Set(readLog).size).toBe(readLog.length);
 
       const withoutLanding = await runMemberGates({ ...world, landings: undefined });

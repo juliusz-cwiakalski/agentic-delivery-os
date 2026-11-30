@@ -6,10 +6,10 @@
  * and an
  * unreachable daemon renders its declared reason token rather than a bare
  * negative. The cells are the delivered flat table's cells with the key's
- * contract name moved from `projectKey` to `repoKey`; no clock, locale, width,
+ * contract name moved from `cloneKey` to `cloneKey`; no clock, locale, width,
  * or map-iteration order participates.
  */
-import type { ReposListData } from "@delivery-os/core/contracts";
+import type { ClonesListData, ReposListData } from "@delivery-os/core/contracts";
 import { daemonCell } from "./projects-text.js";
 
 const SEPARATOR = "  ";
@@ -32,6 +32,31 @@ export const renderReposText = (data: ReposListData): string => {
     .map((entry) =>
       [
         entry.repoKey,
+        entry.root,
+        entry.stateLocation,
+        daemonCell(entry.daemonReachable),
+        entry.handoverState,
+      ].join(SEPARATOR),
+    );
+  return `${[HEADER.join(SEPARATOR), ...rows].join("\n")}\n`;
+};
+
+/** Whether a payload is the live `clones.v1` flat listing (GH-408 F-2). */
+export const isClonesListData = (data: unknown): data is ClonesListData =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  Array.isArray((data as { readonly clones?: unknown }).clones);
+
+/** Render the live flat record set under the CLONE header (GH-408 F-2). */
+export const renderClonesText = (data: ClonesListData): string => {
+  const rows = [...data.clones]
+    .sort((left, right) =>
+      left.cloneKey < right.cloneKey ? -1 : left.cloneKey > right.cloneKey ? 1 : 0,
+    )
+    .map((entry) =>
+      [
+        entry.cloneKey,
         entry.root,
         entry.stateLocation,
         daemonCell(entry.daemonReachable),

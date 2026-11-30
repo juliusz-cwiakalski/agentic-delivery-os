@@ -45,7 +45,7 @@ export type SelectionIssue = {
 };
 
 export type SelectionRepository = {
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly rootExists?: boolean;
 };
 
@@ -77,13 +77,13 @@ export type SelectionHarness = {
   readonly indexRevision: () => number;
   readonly storesOpened: readonly string[];
   /** The per-repository store (the same instance the board reads and writes). */
-  readonly storeFor: (projectKey: string) => StateStorePort;
+  readonly storeFor: (cloneKey: string) => StateStorePort;
   readonly seedWaiver: (
-    projectKey: string,
+    cloneKey: string,
     waiver: { readonly changeRef: string; readonly authorizer: string },
   ) => void;
-  readonly readWaivers: (projectKey: string) => readonly { readonly changeRef: string }[];
-  readonly readDecisions: (projectKey: string) => readonly { readonly gateId: string }[];
+  readonly readWaivers: (cloneKey: string) => readonly { readonly changeRef: string }[];
+  readonly readDecisions: (cloneKey: string) => readonly { readonly gateId: string }[];
   readonly run: (argv: readonly string[]) => Promise<SelectionRun>;
   readonly dispose: () => void;
 };
@@ -144,13 +144,13 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
   const storesByKey = new Map<string, StateStorePort>();
   const storesOpened: string[] = [];
   for (const repository of options.repositories) {
-    const root = createRepository(base, `checkout-${repository.projectKey}`);
-    git(root, ["remote", "add", "origin", `https://github.com/acme/${repository.projectKey}.git`]);
-    roots.set(repository.projectKey, root);
-    const stateLocation = join(hostRoot, "projects", repository.projectKey);
-    stateLocations.set(repository.projectKey, stateLocation);
+    const root = createRepository(base, `checkout-${repository.cloneKey}`);
+    git(root, ["remote", "add", "origin", `https://github.com/acme/${repository.cloneKey}.git`]);
+    roots.set(repository.cloneKey, root);
+    const stateLocation = join(hostRoot, "projects", repository.cloneKey);
+    stateLocations.set(repository.cloneKey, stateLocation);
     storesByKey.set(
-      repository.projectKey,
+      repository.cloneKey,
       createStateStore(
         {
           level: "local",
@@ -167,9 +167,9 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
     projects: options.repositories
       .filter((repository) => repository.rootExists !== false)
       .map((repository) => ({
-        projectKey: repository.projectKey,
-        root: roots.get(repository.projectKey) ?? "",
-        stateLocation: stateLocations.get(repository.projectKey) ?? "",
+        cloneKey: repository.cloneKey,
+        root: roots.get(repository.cloneKey) ?? "",
+        stateLocation: stateLocations.get(repository.cloneKey) ?? "",
       })),
   };
   if (options.index !== "absent") {
@@ -231,8 +231,8 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
     parseHostIndex: (text: string) =>
       text.trim().length === 0 || options.index === "unparseable" ? undefined : document,
     rootExists: (root: string) => root.length > 0,
-    stateLocationFor: (projectKey: string) =>
-      stateLocations.get(projectKey) ?? join(hostRoot, "projects", projectKey),
+    stateLocationFor: (cloneKey: string) =>
+      stateLocations.get(cloneKey) ?? join(hostRoot, "projects", cloneKey),
     openStore: (stateLocation: string) => {
       storesOpened.push(stateLocation);
       const key = [...stateLocations.entries()].find(([, value]) => value === stateLocation)?.[0];
@@ -291,9 +291,9 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
       ...(error?.code === undefined ? {} : { errorCode: error.code }),
     };
   };
-  const storeFor = (projectKey: string): StateStorePort => {
-    const store = storesByKey.get(projectKey);
-    if (store === undefined) throw new Error(`no store for ${projectKey}`);
+  const storeFor = (cloneKey: string): StateStorePort => {
+    const store = storesByKey.get(cloneKey);
+    if (store === undefined) throw new Error(`no store for ${cloneKey}`);
     return store;
   };
   const indexRevision = (): number => {
@@ -308,9 +308,9 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
     indexRevision,
     storesOpened,
     storeFor,
-    seedWaiver: (projectKey, waiver) => {
-      const appended = appendMergeWaiver(storeFor(projectKey), {
-        fenceToken: `fixture-board-waiver-${projectKey}`,
+    seedWaiver: (cloneKey, waiver) => {
+      const appended = appendMergeWaiver(storeFor(cloneKey), {
+        fenceToken: `fixture-board-waiver-${cloneKey}`,
         record: {
           schema: MERGE_WAIVER_SCHEMA,
           changeRef: waiver.changeRef,
@@ -322,13 +322,13 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
       });
       if (!appended.ok) throw new Error(appended.error.code);
     },
-    readWaivers: (projectKey) => {
-      const read = readAllMergeWaivers(storeFor(projectKey));
+    readWaivers: (cloneKey) => {
+      const read = readAllMergeWaivers(storeFor(cloneKey));
       if (!read.ok) throw new Error(read.error.code);
       return read.records;
     },
-    readDecisions: (projectKey) => {
-      const read = readOwnerGateSlaDecisions(storeFor(projectKey));
+    readDecisions: (cloneKey) => {
+      const read = readOwnerGateSlaDecisions(storeFor(cloneKey));
       if (!read.ok) throw new Error(read.error.code);
       return read.value.records;
     },

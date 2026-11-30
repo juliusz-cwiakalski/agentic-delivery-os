@@ -34,15 +34,15 @@ const familyLines = (help: string): readonly string[] =>
   help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line));
 
 describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", () => {
-  test("the captured base holds 23 entries with steer last, metrics mounts at 23 of 30", () => {
+  test("the captured base holds 23 entries with steer last, metrics mounts at 23 of 32", () => {
     expect([...DELIVERED_FAMILIES].length).toBe(23);
     expect(DELIVERED_FAMILIES.at(-1)).toBe("steer");
     expect(METRICS_MOUNTED_FAMILIES).toHaveLength(24);
-    expect(MOUNTED_FAMILIES).toHaveLength(30);
+    expect(MOUNTED_FAMILIES).toHaveLength(32);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "metrics")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS[23]).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("supervise");
     expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("loop");
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
@@ -50,12 +50,12 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
   });
 
-  test("root --help lists metrics at index 23, install fourth-from-last, loop third-from-last, provider penultimate, and push last among 29 families", () => {
+  test("root --help lists metrics at index 23, install fifth-from-last, loop fourth, provider third, push penultimate, and sync last among 32 families", () => {
     const families = familyLines(renderRootHelp(SYNTHETIC_BRAND));
-    expect(families).toHaveLength(30);
+    expect(families).toHaveLength(32);
     expect(families[23]?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-7)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-6)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-9)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-8)?.trimStart().startsWith("supervise  ")).toBe(true);
     expect(families.at(-5)?.trimStart().startsWith("install  ")).toBe(true);
     expect(families.at(-4)?.trimStart().startsWith("loop  ")).toBe(true);
     expect(families.at(-3)?.trimStart().startsWith("provider  ")).toBe(true);
@@ -66,7 +66,7 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
     }
   });
 
-  test("every pinning file reads 30 and no stale 23 to 29 survives outside the declared residual", () => {
+  test("every pinning file reads 32 and no stale 23 to 31 survives outside the declared residual", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -74,11 +74,11 @@ describe("TC-METRICS-080 metrics is the twenty-fourth prompt-required family", (
         .split("\n")
         .filter((line) => !line.includes("BASE_FAMILIES") && !line.includes("MOUNTED_FAMILIES"))
         .join("\n");
-      if (/toHaveLength\(2[3456789]\)/u.test(withoutMountingFixture)) {
-        failures.push(`${file}: stale family-count pin 23, 24, 25, 26, or 27`);
+      if (/toHaveLength\((?:2[3-9]|3[01])\)/u.test(withoutMountingFixture)) {
+        failures.push(`${file}: stale family-count pin 23 to 31`);
       }
-      if (!/toHaveLength\(30\)|.toBe\(\s*30\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 30`);
+      if (!/toHaveLength\(32\)|.toBe\(\s*32\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 32`);
       }
     }
     expect(failures).toEqual([]);

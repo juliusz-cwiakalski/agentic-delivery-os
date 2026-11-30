@@ -17,7 +17,7 @@ import { sha256Hex } from "./sha256.js";
 
 /**
  * The run identity: a digest over the change ref and the sorted declared member
- * set, each element being `repoKey` plus its pull request or an explicit empty
+ * set, each element being `cloneKey` plus its pull request or an explicit empty
  * marker when the member declares none (DEC-8).
  */
 export const reviewRunId = (
@@ -25,7 +25,7 @@ export const reviewRunId = (
   members: readonly PlanMemberDeclaration[],
 ): string => {
   const elements = members
-    .map((member) => [member.repoKey, member.pullRequest ?? ""] as const)
+    .map((member) => [member.cloneKey, member.pullRequest ?? ""] as const)
     .sort((left, right) =>
       left[0] === right[0] ? (left[1] < right[1] ? -1 : 1) : left[0] < right[0] ? -1 : 1,
     );
@@ -47,7 +47,7 @@ export const reviewFlowFor = (input: {
   const verdicts: CrossRepositoryReviewFlowVerdict[] = input.members.map((member) => {
     const matched = input.observations.filter(
       (observation) =>
-        observation.repoKey === member.repoKey &&
+        observation.cloneKey === member.cloneKey &&
         member.pullRequest !== undefined &&
         observation.pullRequest === member.pullRequest,
     );
@@ -59,7 +59,7 @@ export const reviewFlowFor = (input: {
           ? "unreviewed"
           : "fail";
     return {
-      repoKey: member.repoKey,
+      repoKey: member.cloneKey,
       ...(member.pullRequest === undefined ? {} : { pullRequest: member.pullRequest }),
       verdict,
     };

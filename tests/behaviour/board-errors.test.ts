@@ -26,7 +26,7 @@ describe("TC-BOARD-052 board failure identities", () => {
 
   test("an unreadable repository state withholds the board naming the key", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
       index: "unreadable",
     });

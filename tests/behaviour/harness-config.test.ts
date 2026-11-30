@@ -42,7 +42,7 @@ const loadFixture = (name: string): Record<string, ConfigValue> =>
 
 const resolveFixture = (name: string) =>
   resolveConfig({
-    sources: [fileFacts("project-committed", loadFixture(name), 1)],
+    sources: [fileFacts("repository-committed", loadFixture(name), 1)],
   });
 
 const DECLARATION = {
@@ -135,7 +135,7 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
       expect(settings.ok).toBe(true);
       if (!settings.ok) return;
       expect(settings.value.kind).toBe(expected);
-      expect(resolved.value.origins["harness.kind"]?.layer).toBe("project-committed");
+      expect(resolved.value.origins["harness.kind"]?.layer).toBe("repository-committed");
       const calls: string[] = [];
       const instance = await select(calls, settings.value.kind);
       expect(instance.ok).toBe(true);
@@ -159,7 +159,7 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
     const resolved = resolveFixture("claude-selected.yaml");
     expect(resolved.ok).toBe(true);
     if (resolved.ok)
-      expect(resolved.value.origins["harness.kind"]?.layer).toBe("project-committed");
+      expect(resolved.value.origins["harness.kind"]?.layer).toBe("repository-committed");
   });
 });
 
@@ -183,7 +183,7 @@ describe("TC-HARN-017 harness configuration validation", () => {
     expect(wrongType.ok).toBe(false);
     if (!wrongType.ok) {
       expect(wrongType.error.code).toBe("config.value.invalid");
-      expect(wrongType.error.layer).toBe("project-committed");
+      expect(wrongType.error.layer).toBe("repository-committed");
     }
     for (const fixture of ["invalid-empty-string-store.yaml", "invalid-path-shape.yaml"]) {
       const resolved = resolveFixture(fixture);
@@ -194,7 +194,7 @@ describe("TC-HARN-017 harness configuration validation", () => {
       if (settings.ok) return;
       expect(settings.error.code).toBe("config.value.invalid");
       expect(settings.error.key).toBe("harness.stores.opencode.databasePath");
-      expect(settings.error.layer).toBe("project-committed");
+      expect(settings.error.layer).toBe("repository-committed");
     }
   });
 
@@ -385,7 +385,7 @@ describe("TC-HDA-002 catalog and generated schema admit optional", () => {
     expect(resolved.ok).toBe(false);
     if (!resolved.ok) {
       expect(resolved.error.code).toBe("config.value.invalid");
-      expect(resolved.error.layer).toBe("project-committed");
+      expect(resolved.error.layer).toBe("repository-committed");
     }
   });
 
@@ -407,7 +407,7 @@ describe("TC-HDA-019 explicit HARNESS_MODEL keeps required-entry semantics", () 
     const resolved = resolveConfig({
       sources: [
         fileFacts(
-          "project-committed",
+          "repository-committed",
           { harness: { environment: [{ name: DECLARED_MODEL_VARIABLE }] } },
           1,
         ),
@@ -471,7 +471,7 @@ describe("TC-HDA-020 existing { name } entries keep required semantics", () => {
   test("an existing entry resolves with no migration and no marker", () => {
     const resolved = resolveConfig({
       sources: [
-        fileFacts("project-committed", { harness: { environment: [{ name: CANARY }] } }, 1),
+        fileFacts("repository-committed", { harness: { environment: [{ name: CANARY }] } }, 1),
       ],
     });
     expect(resolved.ok).toBe(true);

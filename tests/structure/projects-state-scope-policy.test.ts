@@ -181,7 +181,7 @@ describe("TC-PROJ-020 exactly one state-scope policy", () => {
   it("the policy is exported from the existing root entry and declares no new subpath", () => {
     const rootEntry = readFileSync(join(ROOT, "packages/core/src/index.ts"), "utf8");
     expect(rootEntry).toContain("resolveHostStateRoot");
-    expect(rootEntry).toContain("resolveProjectScope");
+    expect(rootEntry).toContain("resolveCloneScope");
     expect(rootEntry).toContain("stateScopeRoots");
     const manifest = JSON.parse(readFileSync(join(ROOT, "packages/core/package.json"), "utf8")) as {
       exports: Record<string, unknown>;
@@ -202,7 +202,7 @@ describe("TC-PROJ-020 exactly one state-scope policy", () => {
     for (const consumer of STATE_CONSUMERS) {
       const source = readFileSync(join(ROOT, consumer), "utf8");
       const consumes =
-        source.includes("resolveProjectScope") ||
+        source.includes("resolveCloneScope") ||
         source.includes("stateScopeRoots") ||
         source.includes("resolveHostStateRoot") ||
         source.includes("resolveProjectDaemonSettings");
@@ -238,7 +238,7 @@ describe("TC-PROJ-020 exactly one state-scope policy", () => {
     expect(mcp).toContain("storeDirectory: roots.hostRoot");
     expect(mcp).toContain("stateDirectory: roots.projectRoot");
     const edge = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
-    expect(edge).toContain("resolveProjectScope");
+    expect(edge).toContain("resolveCloneScope");
     expect(edge).toContain("stateScopeRoots");
     expect(edge).toContain("readCheckoutIdentity");
   });
@@ -305,7 +305,7 @@ describe("TC-PROJ-023 the settings resolution has one call site, taking the proj
     expect(production).toContain("resolveProjectDaemonSettings(stateLocation)");
     expect(production).toContain("resolveProjectDaemonSettings(directory, { values, origins })");
     expect(production).toContain(
-      "const stateLocation = projectStateRoot(hostRoot, entry.projectKey)",
+      "const stateLocation = projectStateRoot(hostRoot, entry.cloneKey)",
     );
   });
 

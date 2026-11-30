@@ -53,7 +53,7 @@ The authoritative selection is [ADR-0003](../../decisions/ADR-0003-oss-monorepo-
 | 6 | Environment | Catalog-declared names built from `<environmentPrefix>` and dotted paths |
 | 7 | CLI | Catalog-declared flag mappings |
 
-`<configDirectoryName>` and `<environmentPrefix>` are brand-derived parameters supplied by the frozen `BrandIdentity`; no product name is committed in this document. A selected file (`--config <path>`, then `<environmentPrefix>CONFIG`, then a recognized legacy selector) occupies the project-committed slot. It is not an eighth layer. The selected file's actual path and positions are reported.
+`<configDirectoryName>` and `<environmentPrefix>` are brand-derived parameters supplied by the frozen `BrandIdentity`; no product name is committed in this document. A selected file (`--config <path>`, then `<environmentPrefix>CONFIG`, then a recognized legacy selector) occupies the repository-committed slot. It is not an eighth layer. The selected file's actual path and positions are reported.
 
 ### Prior-identity fallback
 
@@ -73,9 +73,9 @@ The fallback is exercised by the delivered **composition-time acquisition**: the
 - Discovery starts at the current directory and stops at the first git root; linked-worktree `.git` files are supported. It never searches above that root.
 - `--project-root <directory>` supplies an explicit bounded root even outside git. It does not enable a CI-disabled source.
 - Only the root files are read, never intermediate or parent decoys.
-- With `CI=true`, system, user-global and project-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-project-local-config`.
-- A selected file makes project-local `selected-config` regardless of CI, root or local enablement, with no local read.
-- Skip evidence is first-match and ordered: system and user-global (`ci-disabled`, then `missing`), project-committed (`no-git-root`, then `missing`, never when selected), project-local (`selected-config`, `ci-disabled`, `no-git-root`, `missing`). A skipped source is never read.
+- With `CI=true`, system, user-global and repository-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-repository-local-config` (the permanent alias `--enable-project-local-config` enables the same layer).
+- A selected file makes repository-local `selected-config` regardless of CI, root or local enablement, with no local read.
+- Skip evidence is first-match and ordered: system and user-global (`ci-disabled`, then `missing`), repository-committed (`no-git-root`, then `missing`, never when selected), repository-local (`selected-config`, `ci-disabled`, `no-git-root`, `missing`). A skipped source is never read.
 - A missing or unreadable selected file fails `config.value.invalid`; it is not reported as an optional skip.
 
 ### Schema and catalog
@@ -136,11 +136,11 @@ The full field contract, evaluation semantics, and defaults are documented in [P
 | 4 | Project-committed | `<repo>/<configDirectoryName>/config.yaml`, or the selected file |
 | 5 | Project-local | `<repo>/<configDirectoryName>/config.local.yaml` |
 
-The highest declaring layer wins for each value; project-local beats project-committed; record maps merge by child name, so a lower layer's sibling values survive; lists replace whole, including a chain's `entries` and a budget's `entries`; `reset` removes inherited descendants; and every effective value reports its exact winning origin. Origin grammar is unchanged: a file value reports `layer=<layer> file=<path> line=<n>`, and `config debug` / `config get <key> --show-origin` expose the same truth for the provider subtree as for any other key.
+The highest declaring layer wins for each value; repository-local beats repository-committed; record maps merge by child name, so a lower layer's sibling values survive; lists replace whole, including a chain's `entries` and a budget's `entries`; `reset` removes inherited descendants; and every effective value reports its exact winning origin. Origin grammar is unchanged: a file value reports `layer=<layer> file=<path> line=<n>`, and `config debug` / `config get <key> --show-origin` expose the same truth for the provider subtree as for any other key.
 
 A repository-layer provider document is validated before it is merged, like every other layer, so a wrong-typed or unknown provider element refuses with the delivered `config.*` identity, and a semantically invalid element refuses the provider's `provider.chain.invalid` naming the offending field. Either way the run fails and never falls back to a machine-global value. Because the environment and CLI layers declare no provider node, a provider-shaped environment name refuses `config.environment.unmapped`, a provider-shaped flag refuses `config.key.unknown`, and this feature introduces no environment variable and no flag.
 
-Under `CI=true` the project-committed document is the CI-visible provider policy: it is read, and project-local is reported `ci-disabled` with no read of it, unless `--enable-project-local-config` enables that layer independently. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the project-committed slot and makes project-local `selected-config` with no local read; it is not an eighth layer.
+Under `CI=true` the repository-committed document is the CI-visible provider policy: it is read, and repository-local is reported `ci-disabled` with no read of it, unless `--enable-repository-local-config` enables that layer independently; `--enable-project-local-config` is the permanent alias for the same layer. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the repository-committed slot and makes repository-local `selected-config` with no local read; it is not an eighth layer.
 
 One policy spanning several checkouts of one project is not expressible through these layers: each checkout resolves its own documents, and no key reads another checkout's policy. That is a declared boundary owned by the future project registry, and no `provider.projects.*` branch, key, state kind, command, or error identity exists in this feature. The product decision is recorded in [PDR-0006](../../decisions/PDR-0006-per-project-provider-policy-repository-config-layers.md) and the budget branch in [TDR-0059](../../decisions/TDR-0059-budget-ceilings-park-before-spend-injected-spend-totals.md).
 
@@ -268,8 +268,8 @@ Configuration adds the proposed Ajv and YAML runtime dependencies recorded in th
 - **Consumed by** the commit primitive ([Commit Primitive](feature-commit-primitive.md)) for the resolved `commit.phaseCommit` key that decides whether a phase completion lands its commit atomically.
 - **Consumed by** the doctor diagnostic ([Doctor](feature-doctor.md)) for the resolved provider branch only, read tolerantly so a resolution failure becomes provider-check evidence; doctor adds no keys and no doctor configuration branch.
 - **Consumed by** coordinator supervision ([Coordinator Supervision](feature-coordinator-supervision.md)) for the resolved `coordinator` branch; the six values are policy data and the branch reuses the existing configuration identities.
-- **Consumed by** verify gates ([Verify Gates](feature-verify-gates.md)) for the one `verify.suite-map` node, read from the project-committed document alone rather than from a resolved merged tree.
-- **Consumed by** the metrics report ([Metrics Report and Burn-Rate Alarms](feature-metrics.md)) for the one `metrics.burn-rate` node, read from the project-committed document alone rather than from a resolved merged tree. The node declares the threshold, basis, and window of the burn-rate alarm; absent means undeclared and no default threshold exists.
+- **Consumed by** verify gates ([Verify Gates](feature-verify-gates.md)) for the one `verify.suite-map` node, read from the repository-committed document alone rather than from a resolved merged tree.
+- **Consumed by** the metrics report ([Metrics Report and Burn-Rate Alarms](feature-metrics.md)) for the one `metrics.burn-rate` node, read from the repository-committed document alone rather than from a resolved merged tree. The node declares the threshold, basis, and window of the burn-rate alarm; absent means undeclared and no default threshold exists.
 - **Separate capability:** credential resolution is the port documented in [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md); keyring sources and sidecar transport remain later capabilities, and state storage is the separate [State Layer](feature-state-layer.md).
 
 ## Glossary & References
@@ -281,7 +281,9 @@ Configuration adds the proposed Ajv and YAML runtime dependencies recorded in th
 | DM-2 | The first-match skip-reason matrix: `selected-config`, `ci-disabled`, `no-git-root`, `missing`. |
 | Effective tree | The validated tree after all layers and resets, excluding bootstrap and directives. |
 | Origin | The winning source label for an effective leaf or collection. |
-| Selected file | The `--config`/environment/legacy file occupying project-committed priority. |
+| Selected file | The `--config`/environment/legacy file occupying repository-committed priority. |
+
+A `config debug` consumer that reads the former layer labels reads `repository-committed` and `repository-local`; the labels are a diagnostic spelling, not a resolvable name, and the files, precedence chain, and keys are unchanged.
 | Lane branch | The typed `lane.liveness-interval`, `lane.restart-budget`, `lane.worktree-root`, `lane.disable-worktrees`, `lane.disable-peak-pausing`, `lane.max-concurrent-lanes`, `lane.min-paid-balance-per-lane`, `lane.paid-balance`, and `lane.ci-wait` policy data: shipped defaults for the cadence, restart bound, cap, floor, and CI bound, an absent default for the worktree root, the pausing exception, and the paid balance, and the worktree guard that refuses a cap above `1` while worktree lanes are disabled. |
 | Queue branch | The typed `queue.lease-ttl` and `queue.park-recheck.<condition-type>` policy data with shipped defaults and existing configuration identities. |
 | Coordinator branch | The typed `coordinator.stuck-window`, `coordinator.kill-grace`, `coordinator.restart-budget`, `coordinator.resume-context-limit`, `coordinator.collection-interval`, and `coordinator.progress-bound` policy data with shipped defaults and existing configuration identities. |
@@ -315,8 +317,8 @@ The branch constrains whole-document validity only for consumers that resolve th
 merged tree; it is not a validator for this node, because it cannot express the
 identifier grammar, the length and cap bounds, or list uniqueness, and the gates
 surface never consumes its whole-document outcome for the map. The gates surface
-reads exactly that node from the project-committed document alone — never from
-the merged layer tree and never from a system, user-global, project-local,
+reads exactly that node from the repository-committed document alone — never from
+the merged layer tree and never from a system, user-global, repository-local,
 environment, or CLI source — by one bounded resolution attempt: at most one
 stat-class existence probe plus at most one bounded content read, and zero
 content reads when neither a selected nor a committed path exists. A selection
@@ -337,9 +339,9 @@ The production catalog declares a typed `metrics` branch with one key:
 Like the `verify` branch, the catalog branch constrains whole-document validity for
 consumers that resolve the merged tree; it is not the validator for this node,
 because it cannot express the positive-threshold rule or the window grammar. The
-metrics report reads exactly that node from the project-committed document alone —
+metrics report reads exactly that node from the repository-committed document alone —
 never from the merged layer tree and never from a system, user-global,
-project-local, environment, or CLI source — by one bounded acquisition. An absent
+repository-local, environment, or CLI source — by one bounded acquisition. An absent
 node is the undeclared parity path, a present but unreadable or unparseable
 document refuses before any read, and a defect outside the node is not
 interpreted. The declaration is consumed by

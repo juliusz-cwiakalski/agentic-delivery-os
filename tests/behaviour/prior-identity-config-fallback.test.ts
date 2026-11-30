@@ -288,7 +288,7 @@ describe("TC-BIN-022 repository-owned layers fall back independently", () => {
         readonly origins: Readonly<Record<string, string>>;
         readonly skippedLayers: readonly { readonly layer: string; readonly reason: string }[];
       };
-      expect(data.skippedLayers).toContainEqual({ layer: "project-committed", reason: "missing" });
+      expect(data.skippedLayers).toContainEqual({ layer: "repository-committed", reason: "missing" });
       const lane = Object.entries(data.origins).find(([key]) =>
         key.startsWith("lane.restart-budget"),
       );
@@ -320,7 +320,7 @@ describe("TC-BIN-023 an explicitly selected file disables every fallback", () =>
       };
       expect(data.loadedFiles).toEqual([selected]);
       expect(data.skippedLayers).toContainEqual({
-        layer: "project-local",
+        layer: "repository-local",
         reason: "selected-config",
       });
       expect(run.fs.readCalls).not.toContain(join(checkout.root, PRIOR_DIR, "config.yaml"));

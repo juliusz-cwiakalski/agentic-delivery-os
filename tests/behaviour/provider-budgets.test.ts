@@ -971,7 +971,7 @@ describe("TC-BUD-001 the budget declaration matrix fails closed naming the field
     const resolved = resolveConfig({
       sources: [
         fileFacts(
-          "project-committed",
+          "repository-committed",
           {
             provider: {
               entries: { sub: { class: "subscription" } },
@@ -1103,7 +1103,7 @@ describe("TC-BUD-001 the budget declaration matrix fails closed naming the field
       } else {
         // A wrong type is the configuration layer's identity; the field-level
         // refusal is the same pure rule, asserted directly below.
-        expect(result.layer, entry.label).toBe("project-committed");
+        expect(result.layer, entry.label).toBe("repository-committed");
       }
       expect(result, entry.label).not.toHaveProperty("budgets");
     }

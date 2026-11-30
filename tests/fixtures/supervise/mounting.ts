@@ -33,14 +33,18 @@ export const BASE_FAMILIES = [
 
 /**
  * The mounted set: the delivered 23 plus metrics as the twenty-fourth family
- * (GH-299), supervise as the twenty-fifth (GH-295), GH-346's `install` as the
- * twenty-sixth, GH-348's `loop` as the twenty-seventh, GH-350's `provider`
- * as the twenty-eighth, and GH-416's `push` as the twenty-ninth and last.
+ * (GH-299), supervise as the twenty-fifth (GH-295), GH-408's `products` and
+ * `clones` as the twenty-sixth and twenty-seventh, GH-346's `install` as the
+ * twenty-eighth, GH-348's `loop` as the twenty-ninth, GH-350's `provider`
+ * as the thirtieth, GH-416's `push` as the thirty-first, and GH-412's `sync`
+ * as the thirty-second and last.
  */
 export const MOUNTED_FAMILIES = [
   ...BASE_FAMILIES,
   "metrics",
   "supervise",
+  "products",
+  "clones",
   "install",
   "loop",
   "provider",

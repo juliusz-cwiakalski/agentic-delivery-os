@@ -104,11 +104,73 @@ workItemRef: GH-408
 #     the committed artifacts; the later versions changed wording only and
 #     no scope or assignment (nit 6).
 #
-# Declared paths (revision 1.4): 505 = 480 existing at the base + 25 new;
-# phase 1: 17 (4 + 13), phase 2: 244 (237 + 7), phase 3: 104 (104 + 0),
-# phase 4: 15 (10 + 5), phase 5: 125 (125 + 0). No path is declared twice.
-# Revision 1.3 declared 500 (475 + 25); revision 1.4 adds the five existing
-# pin suites to phase 2.
+# Plan revision 1.5 (delivery: the phase-2 plan-scope escalation recorded
+# in chg-GH-408-pm-notes.yaml, "Escalation for the PM (plan-scope
+# trigger)"; no phase-2 commit exists). The schema, the tier, the
+# five-phase shape, the five summaries, the phase roles and every AC and
+# TC assignment of revision 1.4 are kept, and the 505 declared paths of
+# revision 1.4 are kept unchanged. What changes:
+#   - packages/core/src/domain/plan-validate.ts is declared in phase 2: the
+#     plan member-echo boundary of the plan's own member mapping (the
+#     in-memory cloneKey declaration is echoed on the delivered repoKey
+#     field name and read back from it), proved by the plan-validate byte
+#     suites already in phase 2 (AC-F10-1..AC-F10-3);
+#   - two more suites that pin the prompt-required inventory at 30 are
+#     declared in phase 2: tests/behaviour/events-mount-help.test.ts
+#     (TC-EVT-061) and tests/structure/dispatch-attempts-composition.test.ts
+#     (TC-ATTEMPT-030). Neither names the constant, so every earlier
+#     constant-based count of the pin surface missed them;
+#   - the phase-2 pin-surface comment names the whole measured 30 -> 32
+#     pin surface, not five suites: the 17 suites of the repository's own
+#     pin list (PINNING_FILES in tests/fixtures/metrics/mounting.ts), the
+#     suites that check that list or pin beside it, the fixtures that carry
+#     the count, and the pages whose count phrase
+#     tests/checks/doc-conformance.test.ts pins. Measured at the base; no
+#     count is copied from any note;
+#   - one open plan allocation is recorded in the phase-2 doc-conformance
+#     bullet and is NOT decided here: six count-pinned pages are declared
+#     in phase 5 or in no phase while the rows that pin them are edited in
+#     phase 2 only.
+#
+# Plan revision 1.6 (the PM's decision on the plan allocation recorded in
+# revision 1.5). The schema, the tier, the five-phase shape, the five
+# summaries, the phase roles and every AC and TC assignment of revision
+# 1.5 are kept. What changes:
+#   - the six pages whose family-count phrase tests/checks/doc-conformance
+#     test.ts pins, which revision 1.5 found declared in phase 5 or in no
+#     phase while the rows that pin them are edited in phase 2 only, are
+#     declared in phase 2, so that every count pin moves in the
+#     family-addition commit. Five move from phase 5 (doc/spec/features/
+#     feature-cli-entrypoint.md, doc/spec/features/feature-metrics.md,
+#     doc/00-index.md, doc/overview/glossary.md and
+#     doc/spec/features/feature-board.md) and one is added
+#     (doc/spec/features/feature-provider-engine.md, required phrase
+#     "the 30-family mount"). A moved page is edited in one phase only, so
+#     each is reconciled in full in phase 2: its count phrase and its
+#     prose, under the reconciliation rules phase 5 states;
+#   - together with the three count-pinned pages already in phase 2, all
+#     nine move with the suite's rows in one commit; the suite is green at
+#     the phase-2 exit, phase 5 moves no count pin and does not touch the
+#     suite, and phase 5's recorded sweep still verifies the six pages
+#     (AC-F7-4; TC-PROSE-004);
+#   - phase 5's inventory figures are restated for the move; the
+#     occurrence counts are re-measured when phase 5 starts;
+#   - a correction to revision 1.5's measurement: the family-count rows pin
+#     the count or a delivery ordinal in thirteen pages, not nine. The
+#     other four stay in phase 5 and need no row edit: in
+#     doc/planning/oss-tooling/milestones/m1/commands/provider.md,
+#     doc/planning/oss-tooling/milestones/m4/backlog.md and
+#     doc/planning/oss-tooling/milestones/m4/flip-plan.md the pinned
+#     phrase is GH-350's "twenty-eighth" delivery ordinal, which phase 5
+#     restates as delivery history (the phrase stays, verbatim); in
+#     doc/spec/features/feature-supervise.md the pinned "25th family"
+#     stays true because the two new families sit after `supervise`.
+#
+# Declared paths (revision 1.6): 509 = 484 existing at the base + 25 new;
+# phase 1: 17 (4 + 13), phase 2: 253 (246 + 7), phase 3: 104 (104 + 0),
+# phase 4: 15 (10 + 5), phase 5: 120 (120 + 0). No path is declared twice.
+# Revision 1.5 declared 508 (483 + 25); revision 1.6 moves five existing
+# paths from phase 5 to phase 2 and adds one existing path to phase 2.
 #
 # Measured inventories (at the GH-408 base; re-measured by the phase that
 # moves them; no count is copied from any record or ticket):
@@ -135,9 +197,13 @@ workItemRef: GH-408
 #     the other 9 doc/tools and doc/quality files carry no hit.
 #     126 are spec, overview, planning and quality pages (53 doc/spec, 6
 #     doc/overview, 64 doc/planning including concepts, 3 doc/quality): 5
-#     are phase-2 pins, 1 belongs to the phase-3 memory-doc pin cluster,
-#     120 are declared in phase 5 (541 noun and 42 "the product"
-#     occurrences). doc/inception/**, doc/changes/** and doc/decisions/**
+#     are the phase-2 pins, 4 more are phase-2 pages since revision 1.6
+#     (feature-board.md, feature-cli-entrypoint.md, feature-metrics.md and
+#     glossary.md, whose count phrase tests/checks/doc-conformance.test.ts
+#     pins), 1 belongs to the phase-3 memory-doc pin cluster, 116 are
+#     declared in phase 5 (541 noun and 42 "the product" occurrences were
+#     measured over the 120 of revision 1.2; the 116 are re-measured when
+#     phase 5 starts). doc/inception/**, doc/changes/** and doc/decisions/**
 #     are historical and excluded. The same matcher reproduces the readiness
 #     reviewer's governed-set figure (44 hit-bearing governed files, the
 #     CLAUDE.md symlink counted once with AGENTS.md). Revision 1.1 carried
@@ -436,7 +502,12 @@ phases:
     # new in spec v1.1), AC-F10-1..AC-F10-3 (F-10, DC-7, DEC-3), AC-F11-1
     # (F-11, DEC-12), and the code half of AC-F7-2 (help and the four m2
     # reference pages use the owner's nouns and document the aliases) plus
-    # the two code-pinned guides named below.
+    # the two code-pinned guides named below. Since revision 1.6 it also
+    # owns the reconciliation of the nine count-pinned pages named in the
+    # doc-conformance bullet (their share of the reconciliation half of
+    # AC-F7-2 and of the edit half of AC-F7-4; TC-REGRESSION-001 for the
+    # moved pins; phase 5's recorded sweep of TC-PROSE-004 still verifies
+    # their prose).
     # TC ownership: TC-CLONEID-001..004, TC-CLONES-001..003, TC-FLAGS-001..004,
     # TC-PRODUCTS-001..005, TC-LOCALDECL-001..007, TC-CONFLAYER-001/002,
     # TC-EXCEPTIONS-001..003, TC-GH401-001, TC-COMPAT-001, TC-NAMEFENCE-004
@@ -478,6 +549,13 @@ phases:
     #     the persisted repoKey; the in-memory contract uses cloneKey mapped
     #     at the document boundary; new documents are written with the
     #     persisted name so older binaries keep reading them.
+    #     packages/core/src/domain/plan-validate.ts is that boundary for the
+    #     plan members (revision 1.5): the validated in-memory declarations
+    #     carry cloneKey, and the members echo of plan validate is projected
+    #     onto the delivered repoKey field name and read back from it, so
+    #     the persisted and echoed plan member bytes do not move
+    #     (tests/behaviour/plan-validate.test.ts,
+    #     tests/behaviour/plan-validate-rejections.test.ts; AC-F10-1..3).
     # Compound identifiers (F-1, F-8; AC-F8-4; ODR-0007 DC-10; revision 1.1).
     #   - The bare-token fence cannot see a compound, so the rename is
     #     explicit here: every identifier whose camel, snake or kebab segment
@@ -621,25 +699,78 @@ phases:
     #     (tests/checks/reference-page-parity.test.ts) gain the new families
     #     and their M4 reference pages while the projects and repos rows stay;
     #     the install-conformance mutants follow.
-    #     The five suites that pin the inventory itself are declared in this
-    #     phase (revision 1.4; readiness-iter-3 finding 1; TC-REGRESSION-001;
-    #     each fails the moment the inventory grows and can only be greened
-    #     by its own edit):
-    #       tests/structure/install-conformance.test.ts (line 33 plus the
-    #         exact ordered list),
-    #       tests/behaviour/ceremony-cli.test.ts (line 76),
-    #       tests/behaviour/entrypoint-two-bins.test.ts (lines 212, 219, 375),
-    #       tests/structure/daemon-production-composition.test.ts
-    #         (lines 73, 152),
-    #       tests/structure/events-production-composition.test.ts
-    #         (lines 47, 84).
-    #     PROMPT_REQUIRED_COMMANDS 30 → 32; the exact ordered list gains
-    #     `products` and `clones` ahead of the tail; the tail remains
-    #     `install`, `loop`, `provider`, `push`, `sync` in that order with
-    #     `sync` last (32nd; the tail assertions at(-1)..at(-5) keep their
-    #     meaning and the thirtieth-and-last wording retires); the five pin
-    #     suites move in the same commit as the family addition, never as a
-    #     later fix-forward.
+    #     The 30 -> 32 pin surface, measured at the base (revision 1.5; it
+    #     replaces revision 1.4's five-suite list, which was a subset;
+    #     TC-REGRESSION-001). Every member below is declared in this phase.
+    #     All of them move in the same commit as the family addition, never
+    #     as a later fix-forward.
+    #       (a) The 17 suites of the repository's own pin list, PINNING_FILES
+    #           in tests/fixtures/metrics/mounting.ts (each carries a literal
+    #           family-count pin; tests/structure/provider-mounting.test.ts
+    #           reads every one of them for it):
+    #             tests/structure/install-conformance.test.ts (line 33 plus
+    #               the exact ordered list),
+    #             tests/behaviour/ceremony-cli.test.ts (line 76),
+    #             tests/behaviour/entrypoint-two-bins.test.ts (212, 219, 375),
+    #             tests/structure/daemon-production-composition.test.ts
+    #               (lines 73, 152),
+    #             tests/structure/events-production-composition.test.ts
+    #               (lines 47, 84),
+    #             tests/structure/metrics-mounting.test.ts,
+    #             tests/structure/steer-mounting.test.ts,
+    #             tests/structure/supervision-mounting.test.ts,
+    #             tests/structure/board-mounting.test.ts,
+    #             tests/structure/loop-production-composition.test.ts,
+    #             tests/structure/loop-production-session.test.ts,
+    #             tests/structure/entrypoint-bin.test.ts (line 580, a
+    #               bare `30,` argument),
+    #             tests/behaviour/repos-help.test.ts (line 71),
+    #             tests/behaviour/board-help.test.ts (line 84),
+    #             tests/behaviour/install-family-surface.test.ts (line 157),
+    #             tests/behaviour/events-mount-help.test.ts (line 63; TC-EVT-061),
+    #             tests/structure/dispatch-attempts-composition.test.ts
+    #               (line 98; TC-ATTEMPT-030).
+    #           The last two were declared in no phase before revision 1.5.
+    #       (b) The suites that check that list or pin beside it:
+    #             tests/structure/provider-mounting.test.ts (its own 30 pins
+    #               at lines 38, 40, 60 and 83; it pins the list at exactly 17
+    #               and reads the pinning suites' text),
+    #             tests/checks/install-migration-retirement.test.ts (line 138),
+    #             tests/checks/provider-entrypoint-reachability.test.ts (line
+    #               475, and line 388: the provider-dropped mutant reads one
+    #               fewer),
+    #             tests/checks/install-conformance-mutants.test.ts (its count
+    #               message and the expected "count 29 != 30" strings),
+    #             tests/checks/provider-alias-baseline.test.ts (the alias
+    #               baseline's provenance-note clauses; it gains the GH-408
+    #               clause),
+    #             tests/checks/doc-conformance.test.ts (its family-count rows
+    #               and GH-350 truth rows; see its own bullet below).
+    #       (c) The fixtures that carry the count:
+    #             tests/fixtures/entrypoint/alias-baseline.json (the help
+    #               cell's Commands list gains one line per family; the
+    #               provenance note gains its clause),
+    #             tests/fixtures/help-guide/coverage.json,
+    #             tests/fixtures/metrics/mounting.ts (PINNING_FILES; exactly
+    #               17 entries),
+    #             tests/fixtures/supervise/mounting.ts (MOUNTED_FAMILIES,
+    #               which tests/structure/steer-mounting.test.ts asserts equal
+    #               to the live inventory).
+    #     The movement:
+    #       - PROMPT_REQUIRED_COMMANDS 30 → 32; the exact ordered list and
+    #         MOUNTED_FAMILIES gain `products` and `clones` immediately ahead
+    #         of the tail (`products` 26th, `clones` 27th), so every absolute
+    #         index pin keeps its index;
+    #       - the tail remains `install`, `loop`, `provider`, `push`, `sync`
+    #         in that order with `sync` last (32nd; the tail assertions
+    #         at(-1)..at(-5) keep their meaning and the thirtieth-and-last
+    #         wording retires); the `metrics` and `supervise` tail-relative
+    #         pins move from at(-7) and at(-6) to at(-9) and at(-8);
+    #       - every literal count pin reads 32, and the one-fewer mutant and
+    #         message derivatives read 31;
+    #       - the literal-pin detectors of the four mounting suites
+    #         (metrics, steer, supervision, provider) read 32, and their
+    #         stale-count class widens to cover 30 and 31.
     #   - reference and registry pages: the new M4 pages document the live
     #     families; the m2 projects, repos, board and queue pages document
     #     the aliases, the live flags and the retained error-code identifiers
@@ -664,6 +795,60 @@ phases:
     #     and are edited in this phase; the lifecycle spec-update phase audits
     #     them. Its remaining rows pin no retired noun or layer label
     #     (measured: the brand-inventory phrases and the retained alias).
+    #     The family-count rows pin the count or a delivery ordinal in
+    #     thirteen pages (measured in revision 1.5 for the count and
+    #     corrected to the ordinals in revision 1.6; allocated by the PM's
+    #     decision of revision 1.6). Nine are this phase's and move with
+    #     their rows in the family-addition commit, so the suite is green
+    #     at the phase-2 exit and phase 5 moves no count pin:
+    #       doc/spec/features/feature-install-lifecycle.md ("exactly 30",
+    #         "at exactly 30 families", "the twenty-sixth prompt-required
+    #         family"),
+    #       doc/planning/oss-tooling/cli-command-registry.md ("Mounted as
+    #         the 28th prompt-required family"; "the prompt-required
+    #         inventory is exactly 30 with `loop` 27th ..."),
+    #       doc/quality/test-specs/test-spec-loop-supervision.md ("the
+    #         prompt-required set at 30 families with ..."),
+    #       doc/spec/features/feature-cli-entrypoint.md ("thirty families"
+    #         and the `install`, `loop` and `provider` ordinal sentences),
+    #       doc/spec/features/feature-metrics.md ("family count (30)",
+    #         "30-family mount", "twenty-fourth prompt-required command
+    #         family"),
+    #       doc/00-index.md ("thirty-family prompt-required set", "the
+    #         twenty-sixth prompt-required `install` family"),
+    #       doc/overview/glossary.md ("thirty families"),
+    #       doc/spec/features/feature-board.md ("30-family counts"),
+    #       doc/spec/features/feature-provider-engine.md ("the
+    #         twenty-eighth prompt-required one, after `loop`", "the
+    #         twenty-eighth prompt-required family, after", "the 30-family
+    #         mount"; declared in no phase before revision 1.6).
+    #     Each page's count and ordinal phrases are restated as the
+    #     inventory measures it (32; `products` 26th and `clones` 27th;
+    #     `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, the
+    #     tail with `sync` 32nd and last), each row's required phrase
+    #     follows, and each row's stale list gains the page's 30-form. The
+    #     six pages that moved or were added in revision 1.6 are reconciled
+    #     in full here (a path is edited in one phase): their prose follows
+    #     the reconciliation rules phase 5 states, under the same matcher,
+    #     and preserves every phrase another suite pins in them. Readers of
+    #     those six pages at the base:
+    #     tests/checks/identity-docs.test.ts,
+    #     tests/checks/install-lifecycle-docs.test.ts,
+    #     tests/checks/error-table-sync.test.ts,
+    #     tests/checks/milestone-guide.test.ts,
+    #     tests/checks/namespace-doc-battery.test.ts,
+    #     tests/checks/namespace-conformance.test.ts,
+    #     tests/checks/artifact-self-containment.test.ts,
+    #     tests/checks/operation-count-pages.test.ts,
+    #     tests/structure/delivery-vocabulary.test.ts,
+    #     tests/structure/error-table.test.ts,
+    #     tests/structure/memory-lint-docs.test.ts and
+    #     tests/structure/reference-behavior.test.ts. None is edited for
+    #     these pages (identity-docs and memory-lint-docs are phase-3
+    #     suites, declared there for their own pins), and all are
+    #     re-verified in the exit below or by this phase's bun test runs.
+    #     The other four pinned pages stay in phase 5 and need no row edit;
+    #     phase 5's constraints say how their sentences are restated.
     #   - new modules that call a pre-base export whose name carries a
     #     `project` segment (for example the resolved-scope reader) do so
     #     only through a reason-bearing baseline entry in phase 4, or that
@@ -701,12 +886,18 @@ phases:
     # Exit (targeted; TMPDIR=$PWD/tmp/tmpdir; all green before the commit):
     #   pnpm typecheck
     #   bun test tests/behaviour tests/structure tests/golden
-    #     (runs the five inventory pin suites: PROMPT_REQUIRED_COMMANDS
-    #     30 → 32; the exact ordered list gains `products` and `clones`
-    #     ahead of the tail; the tail remains `install`, `loop`, `provider`,
-    #     `push`, `sync` with `sync` last (32nd); the five pin suites move
-    #     in the same commit; TC-REGRESSION-001)
+    #     (runs the whole 30 -> 32 pin surface named above:
+    #     PROMPT_REQUIRED_COMMANDS 30 → 32; the exact ordered list gains
+    #     `products` and `clones` immediately ahead of the tail; the tail
+    #     remains `install`, `loop`, `provider`, `push`, `sync` with `sync`
+    #     last (32nd); every member of the pin surface moves in the same
+    #     commit; TC-REGRESSION-001)
     #   bun test tests/checks/doc-conformance.test.ts tests/checks/help-guide-coverage.test.ts tests/checks/reference-page-parity.test.ts tests/checks/install-conformance-mutants.test.ts tests/checks/error-table-sync.test.ts tests/checks/ignore-rules.test.ts tests/checks/ignore-rules-namespace.test.ts tests/checks/namespace-tree.test.ts tests/checks/namespace-fresh-clone.test.ts tests/checks/config-default-positions.test.ts tests/checks/identity-docs.test.ts tests/checks/install-lifecycle-docs.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/owner-hold-doc.test.ts tests/structure/rename-drill-doc.test.ts
+    #   bun test tests/checks/milestone-guide.test.ts tests/checks/namespace-conformance.test.ts tests/checks/artifact-self-containment.test.ts tests/checks/operation-count-pages.test.ts tests/structure/delivery-vocabulary.test.ts
+    #     (re-verified, not edited: the readers of the six count-pinned pages
+    #     that the lines above do not already run, so every phrase they pin
+    #     in those pages is proven to survive this phase's edits; revision
+    #     1.6)
     #   bun run scripts/checks/ignore-rules.ts && bun run scripts/checks/namespace-tree.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/error-table-sync.ts && bun run scripts/checks/forbidden-literals.ts && bun run scripts/checks/new-code-naming.ts
     #     (the forbidden-literals scan is green with the two new reference
     #     pages registered: a diff of the registry against the base shows
@@ -734,8 +925,10 @@ phases:
     scope:
       files:
         - ".gitignore"
+        - "doc/00-index.md"
         - "doc/guides/migrating-to-per-repository-state.md"
         - "doc/guides/provider-conditions-and-parks.md"
+        - "doc/overview/glossary.md"
         - "doc/planning/oss-tooling/cli-command-registry.md"
         - "doc/planning/oss-tooling/milestones/m2/commands/board.md"
         - "doc/planning/oss-tooling/milestones/m2/commands/projects.md"
@@ -744,8 +937,12 @@ phases:
         - "doc/planning/oss-tooling/milestones/m4/commands/clones.md"
         - "doc/planning/oss-tooling/milestones/m4/commands/products.md"
         - "doc/quality/test-specs/test-spec-loop-supervision.md"
+        - "doc/spec/features/feature-board.md"
+        - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-config-layer.md"
         - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-provider-engine.md"
         - "packages/adapters/src/file/ceremony-declarations.ts"
         - "packages/adapters/src/file/ci-workflow.ts"
         - "packages/adapters/src/file/config-source.ts"
@@ -792,6 +989,7 @@ phases:
         - "packages/core/src/domain/closeout-members.ts"
         - "packages/core/src/domain/closeout.ts"
         - "packages/core/src/domain/plan-members.ts"
+        - "packages/core/src/domain/plan-validate.ts"
         - "packages/core/src/domain/project-groups.ts"
         - "packages/core/src/domain/queue-graph.ts"
         - "packages/core/src/domain/review-flow.ts"
@@ -839,6 +1037,7 @@ phases:
         - "tests/behaviour/entrypoint-composition.test.ts"
         - "tests/behaviour/entrypoint-help-coverage.test.ts"
         - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
         - "tests/behaviour/harness-config.test.ts"
         - "tests/behaviour/host-index-worktree-pin.test.ts"
         - "tests/behaviour/install-family-surface.test.ts"
@@ -958,6 +1157,7 @@ phases:
         - "tests/structure/cross-repository-contract.test.ts"
         - "tests/structure/daemon-production-composition.test.ts"
         - "tests/structure/declared-product-key.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
         - "tests/structure/dispatch-bash-authority.test.ts"
         - "tests/structure/dispatch-composition.test.ts"
         - "tests/structure/entrypoint-bin.test.ts"
@@ -1547,7 +1747,9 @@ phases:
     # reconciliation half of AC-F7-2
     # (reference and spec pages use product/repository/clone nouns; the
     # legacy aliases are documented as aliases; the retained error-code
-    # identifiers are listed without the project-worded runtime summaries),
+    # identifiers are listed without the project-worded runtime summaries;
+    # the nine count-pinned pages were reconciled in phase 2 and are
+    # audited here, not edited),
     # re-audits AC-F12-1 and AC-F10-1/AC-F10-2 at the head, and owns the
     # gate half of NFR-9 and the release obligations of spec section 18 and
     # Appendix E.
@@ -1588,13 +1790,20 @@ phases:
     #       hit-bearing doc/quality pages of revision 1.2 (5 noun and 1
     #       "the product": test-spec-dispatch-engine.md 1;
     #       test-spec-namespace-conformance.md 3 and 1;
-    #       test-spec-state-layer.md 1). The 5 phase-2
-    #       pins (cli-command-registry.md, the m2 board and projects pages,
-    #       feature-config-layer.md, feature-install-lifecycle.md) and the
-    #       phase-3 memory cluster page are not edited here.
+    #       test-spec-state-layer.md 1). Not edited here: the 5 phase-2
+    #       pins (cli-command-registry.md, the m2 board and projects
+    #       pages, feature-config-layer.md, feature-install-lifecycle.md),
+    #       the 4 hit-bearing pages that moved to phase 2 in revision 1.6
+    #       (feature-board.md, feature-cli-entrypoint.md,
+    #       feature-metrics.md, glossary.md) and the phase-3 memory
+    #       cluster page. 116 of the 120 hit-bearing pages remain here;
+    #       the figures above are the revision-1.2 measurement and are
+    #       re-measured when this phase starts.
     #   (ii) The revision-1.0 entry outside the spec's enumerated broader
-    #       set, kept: doc/00-index.md (hit-bearing under the same matcher,
-    #       9 occurrences; it carries the retired layer label) and the
+    #       set: doc/00-index.md (hit-bearing under the same matcher, 9
+    #       occurrences; it carries the retired layer label) moved to
+    #       phase 2 in revision 1.6 with its count-pinned peers and is not
+    #       edited here. Kept here: the
     #       pages that name a moved command, flag, payload or layer in code
     #       spans without a prose hit
     #       (doc/planning/oss-tooling/milestones/m2/entrypoint-delta.md,
@@ -1640,7 +1849,10 @@ phases:
     # names (the "until GH-408" freeze is gone); products.v1 and clones.v1
     # are documented beside their byte-frozen aliases; the retired layer
     # labels are gone from current-truth prose; the family count is stated
-    # as the inventory measures it (the thirtieth-and-last wording moves); no
+    # as the inventory measures it (the nine doc-conformance-pinned count
+    # pages moved in phase 2; here the thirtieth-and-last clause of
+    # doc/planning/oss-tooling/milestones/m1/commands/provider.md and
+    # m4/flip-plan.md moves, under the ordinal constraint below); no
     # page quotes a project-worded runtime summary; a deliverable-meaning
     # "the product" is rewritten to avoid the proxy or recorded with a
     # reason.
@@ -1683,6 +1895,25 @@ phases:
     #     phase does not touch it. A page edit that would require moving one
     #     of its rows is the tier trigger "a needed path outside the declared
     #     phase scope".
+    #     Its count rows moved in phase 2 with the nine count-pinned pages
+    #     (revision 1.6); this phase moves none of its rows. Four pages it
+    #     pins on a delivery ordinal are edited here, and the pinned phrase
+    #     is preserved verbatim:
+    #       doc/planning/oss-tooling/milestones/m1/commands/provider.md
+    #         ("the twenty-eighth prompt-required command family"),
+    #       doc/planning/oss-tooling/milestones/m4/backlog.md ("the
+    #         twenty-eighth prompt-required family") and
+    #       doc/planning/oss-tooling/milestones/m4/flip-plan.md ("twenty-
+    #         eighth prompt-required one")
+    #     keep GH-350's ordinal as delivery history: the sentence is
+    #     restated in the past tense and the current count is stated beside
+    #     it, so the clause "`sync` is the thirtieth and last" goes while
+    #     the pinned phrase stays;
+    #       doc/spec/features/feature-supervise.md
+    #     keeps "25th family", which the delivered placement leaves true
+    #     (`supervise` is 25th; `products` and `clones` are 26th and 27th).
+    #     A rewording that would drop one of those four phrases is the same
+    #     tier trigger.
     #   - every new or changed redistributable page under doc/guides/ or
     #     doc/planning reference trees declares ados_distribution in its
     #     existing front matter; no new doc area is created.
@@ -1724,11 +1955,9 @@ phases:
     #     registered; TC-BRAND-001)
     scope:
       files:
-        - "doc/00-index.md"
         - "doc/overview/01-north-star.md"
         - "doc/overview/README.md"
         - "doc/overview/architecture-overview.md"
-        - "doc/overview/glossary.md"
         - "doc/overview/tech-stack.md"
         - "doc/overview/ubiquitous-language.md"
         - "doc/planning/concepts/README.md"
@@ -1803,12 +2032,10 @@ phases:
         - "doc/spec/features/feature-agents-and-commands.md"
         - "doc/spec/features/feature-audit-ledger.md"
         - "doc/spec/features/feature-autonomous-delivery.md"
-        - "doc/spec/features/feature-board.md"
         - "doc/spec/features/feature-bootstrapper.md"
         - "doc/spec/features/feature-branding-seam.md"
         - "doc/spec/features/feature-brief.md"
         - "doc/spec/features/feature-ceremony-runner.md"
-        - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-closeout.md"
         - "doc/spec/features/feature-commit-primitive.md"
         - "doc/spec/features/feature-decision-making.md"
@@ -1824,7 +2051,6 @@ phases:
         - "doc/spec/features/feature-mcp-surface.md"
         - "doc/spec/features/feature-measurement-baseline.md"
         - "doc/spec/features/feature-memory-lint.md"
-        - "doc/spec/features/feature-metrics.md"
         - "doc/spec/features/feature-milestone-governance.md"
         - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
         - "doc/spec/features/feature-onboarding-guide.md"

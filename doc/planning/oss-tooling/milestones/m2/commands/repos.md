@@ -28,7 +28,7 @@ flip is reversible, and the handover gate block evaluated at read time. No manua
 registry is required; the host index is discovered from the checkouts.
 
 This is the flat record set contract, delivered by M2-S18. The rename rule
-moves the enumeration to `repos list`, and the deprecation alias is the
+moves the enumeration to the live `clones list` (`clones.v1`), keeps `repos list` as the permanent byte-compatible alias (`repos.v1`), and the flat alias is the
 different token `projects list --flat`, which keeps the delivered payload
 reachable until the M3 boundary. The group surface belongs to `projects` and
 has its own page at [./projects.md](./projects.md).

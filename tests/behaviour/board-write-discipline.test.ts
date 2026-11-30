@@ -112,7 +112,7 @@ const OLD_INSTANT = "2026-11-03T09:00:00Z";
 describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
   test("a no-default --all run leaves the host root and the index untouched", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "repository-a" }, { projectKey: "repository-b" }],
+      repositories: [{ cloneKey: "repository-a" }, { cloneKey: "repository-b" }],
       invokingKey: "repository-a",
       issues: {
         "repository-a": [{ number: 244, labels: ["hand-back"], updatedAt: NOW_INSTANT }],
@@ -137,7 +137,7 @@ describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
 
   test("a default-applying --all run writes only that repository's ledger", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "repository-a" }, { projectKey: "repository-b" }],
+      repositories: [{ cloneKey: "repository-a" }, { cloneKey: "repository-b" }],
       invokingKey: "repository-a",
       issues: {
         "repository-a": [{ number: 246, labels: ["hand-back"], updatedAt: NOW_INSTANT }],
@@ -168,7 +168,7 @@ describe("TC-BOARD-061 host-root write discipline (fleet)", () => {
 
   test("the index-maintenance mutant fails the snapshot check naming the index file", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "repository-a" }],
+      repositories: [{ cloneKey: "repository-a" }],
       invokingKey: "repository-a",
     });
     try {

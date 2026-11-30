@@ -25,7 +25,7 @@ export const declaredMember = (
   member: MemberFixture,
   overrides: Partial<PlanMemberDeclaration> = {},
 ): PlanMemberDeclaration => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   slice: member.slice,
   branch: member.branch,
   pullRequest: member.pullRequest,
@@ -39,7 +39,7 @@ export const pullRequestless = (
   member: MemberFixture,
   gates: readonly string[] = ["ci-green", "push-parity"],
 ): PlanMemberDeclaration => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   slice: member.slice,
   branch: member.branch,
   dependsOn: [],
@@ -116,7 +116,7 @@ export const landingObservation = (
   merged: boolean,
   landingPosition?: number,
 ): MemberLandingObservation => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   merged,
   headSha: member.headSha,
   ...(merged && landingPosition !== undefined ? { landingPosition } : {}),
@@ -127,7 +127,7 @@ export const reviewObservation = (
   member: MemberFixture,
   verdicts: readonly VerifyGatesReviewObservationVerdict[] = ["pass"],
 ): ReviewObservation => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   pullRequest: member.pullRequest,
   verdicts,
 });
@@ -158,8 +158,8 @@ export const memberGatesRuntime = (world: MemberGatesWorld): VerifyCommandRuntim
   const members: VerifyGatesCommandRuntime["members"] = {
     readMembers: () => world.members,
     readMemberReads: (member) => {
-      world.readLog?.push(member.repoKey);
-      return world.reads[member.repoKey] ?? missingReads();
+      world.readLog?.push(member.cloneKey);
+      return world.reads[member.cloneKey] ?? missingReads();
     },
     ...(world.landings === undefined ? {} : { readLandingObservations: () => world.landings }),
     ...(world.reviews === undefined ? {} : { readReviewObservations: () => world.reviews }),

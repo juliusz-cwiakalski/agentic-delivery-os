@@ -39,6 +39,8 @@ const GH416_CLAUSE =
   " Regenerated deliberately on 2026-11-27 for GH-416's lane-push family as the twenty-ninth and last: only the help cell's Commands list gained one `push` line, and every other cell is byte-unchanged.";
 const GH412_CLAUSE =
   " Regenerated deliberately on 2026-11-28 for GH-412's sync family as the thirtieth and last: only the help cell's Commands list gained one `sync` line, and every other cell is byte-unchanged.";
+const GH408_CLAUSE =
+  " Regenerated deliberately for GH-408: the help cell's Commands list gained the live `products` and `clones` lines immediately after `supervise` (the thirty-two-family set; `products` 26th, `clones` 27th), and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -174,7 +176,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     expect(working.cells.help.stderr).toBe(captured().cells.help.stderr);
   });
 
-  test("the Commands list gained loop, provider, then push, and the install row carries the deprecation", () => {
+  test("the Commands list gained products and clones after supervise, and the install row carries the deprecation", () => {
     const before = splitHelp(captured().cells.help.stdout);
     const loopBaseline = splitHelp(gh348().cells.help.stdout);
     const after = splitHelp(working.cells.help.stdout);
@@ -183,42 +185,55 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const beforeOther = withoutInstall(before.rows);
     const loopOther = withoutInstall(loopBaseline.rows);
     const afterOther = withoutInstall(after.rows);
-    // Relative to the recorded GH-346 baseline, the merged set appends GH-348's
-    // `loop` and this branch's `provider`, in that order; the install row is the
-    // one changed row (the GH-365 alias deprecation sentence).
     expect(after.prefix).toBe(before.prefix);
-    expect(afterOther).toHaveLength(beforeOther.length + 4);
-    expect(afterOther.slice(0, beforeOther.length)).toEqual([...beforeOther]);
     const installRow = after.rows.find((row) => row.startsWith("  install  "));
     expect(installRow).toContain("declared compatibility shim removed in release 0.2.0");
+    const productsSummary = helpEntryFor(["products"])?.summary;
+    const clonesSummary = helpEntryFor(["clones"])?.summary;
     const loopSummary = helpEntryFor(["loop"])?.summary;
     const providerSummary = helpEntryFor(["provider"])?.summary;
     const pushSummary = helpEntryFor(["push"])?.summary;
-    expect(loopSummary).toBeDefined();
-    expect(providerSummary).toBeDefined();
-    expect(pushSummary).toBeDefined();
     const syncSummary = helpEntryFor(["sync"])?.summary;
-    expect(syncSummary).toBeDefined();
+    for (const summary of [
+      productsSummary,
+      clonesSummary,
+      loopSummary,
+      providerSummary,
+      pushSummary,
+      syncSummary,
+    ]) {
+      expect(summary).toBeDefined();
+    }
+    // The live product and clone lines sit immediately after supervise, ahead of
+    // the unchanged install/loop/provider/push/sync tail.
+    expect(afterOther.at(-7)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
+    expect(afterOther.at(-6)).toBe(`  products  ${productsSummary ?? ""}`);
+    expect(afterOther.at(-5)).toBe(`  clones  ${clonesSummary ?? ""}`);
     expect(afterOther.at(-4)).toBe(`  loop  ${loopSummary ?? ""}`);
     expect(afterOther.at(-3)).toBe(`  provider  ${providerSummary ?? ""}`);
     expect(afterOther.at(-2)).toBe(`  push  ${pushSummary ?? ""}`);
     expect(afterOther.at(-1)).toBe(`  sync  ${syncSummary ?? ""}`);
-    // Relative to the GH-348 tip (which already carries `loop`), this branch
-    // appends exactly one provider line; every other non-install row is unchanged.
-    expect(loopOther).toHaveLength(26);
-    expect(afterOther).toHaveLength(29);
-    expect(afterOther.slice(0, loopOther.length)).toEqual([...loopOther]);
-    expect(afterOther.at(-3)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-2)).toBe(`  push  ${pushSummary ?? ""}`);
-    expect(afterOther.at(-1)).toBe(`  sync  ${syncSummary ?? ""}`);
+    // Removing the two new lines yields exactly the pre-GH-408 set.
+    const withoutNew = afterOther.filter(
+      (row) => !row.startsWith("  products  ") && !row.startsWith("  clones  "),
+    );
+    expect(withoutNew).toHaveLength(beforeOther.length + 4);
+    expect(withoutNew).toEqual([
+      ...loopOther,
+      `  provider  ${providerSummary ?? ""}`,
+      `  push  ${pushSummary ?? ""}`,
+      `  sync  ${syncSummary ?? ""}`,
+    ]);
     expect(beforeOther).toHaveLength(25);
+    expect(loopOther).toHaveLength(26);
+    expect(afterOther).toHaveLength(31);
     expect(before.rows).toHaveLength(26);
-    expect(after.rows).toHaveLength(30);
+    expect(after.rows).toHaveLength(32);
   });
 
-  test("the provenance note gained exactly the GH-350 clause", () => {
+  test("the provenance note gained exactly the GH-350, GH-416, GH-412 and GH-408 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}`,
     );
   });
 

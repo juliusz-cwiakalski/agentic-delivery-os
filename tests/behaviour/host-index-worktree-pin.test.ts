@@ -60,7 +60,7 @@ const registrationRootFrom = (checkoutIdentityCommonDir: string): string =>
   join(realpathSync(checkoutIdentityCommonDir), "..");
 
 const registration = (root: string, recordedAt: string): HostIndexRegistration => ({
-  projectKey: "repo-0123456789abcdef",
+  cloneKey: "repo-0123456789abcdef",
   projectIdentifier: "0123456789abcdef0123456789abcdef",
   root,
   stateLocation: "/host/projects/repo-0123456789abcdef",
@@ -72,7 +72,7 @@ const document = (root: string): HostIndexDocument => ({
   revision: 1,
   projects: [
     {
-      projectKey: "repo-0123456789abcdef",
+      cloneKey: "repo-0123456789abcdef",
       projectIdentifier: "0123456789abcdef0123456789abcdef",
       root,
       stateLocation: "/host/projects/repo-0123456789abcdef",
@@ -143,7 +143,7 @@ describe("TC-HOSTIDX-002 worktree removal plus maintenance keeps the live clone'
       const entry = maintained.next?.projects[0] ?? document(mainCheckout).projects[0];
       // Zero prunes: the live clone's entry is still present with its root.
       expect(entry.root).toBe(fixture.main);
-      expect(entry.projectKey).toBe("repo-0123456789abcdef");
+      expect(entry.cloneKey).toBe("repo-0123456789abcdef");
       // `repos list` keeps its row: the flat record set still holds the clone.
       const rows = (maintained.next ?? document(mainCheckout)).projects;
       expect(rows).toHaveLength(1);

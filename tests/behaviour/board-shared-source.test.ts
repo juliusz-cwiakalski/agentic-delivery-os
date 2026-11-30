@@ -95,7 +95,7 @@ describe("TC-BOARD-003 shared state-source identity", () => {
   test("the group-scoped status form does not carry the identity", async () => {
     const runtime = {
       ...statusRuntime(capSizedFacts()),
-      readProjectGroup: () => ({ ok: true as const, data: { groupKey: "delivery", members: [] } }),
+      readProjectGroup: () => ({ ok: true as const, data: { productKey: "delivery", members: [] } }),
     };
     const run = await runStatusCli(["--json", "status", "--project", "delivery"], runtime as never);
     expect(run.exitCode).toBe(0);

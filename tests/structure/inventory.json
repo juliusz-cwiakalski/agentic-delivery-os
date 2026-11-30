@@ -416,6 +416,7 @@
     "src/commands/board.ts",
     "src/commands/brief.ts",
     "src/commands/ceremony.ts",
+    "src/commands/clones.ts",
     "src/commands/closeout.ts",
     "src/commands/commit.ts",
     "src/commands/config.ts",
@@ -435,6 +436,7 @@
     "src/commands/metrics.ts",
     "src/commands/phase.ts",
     "src/commands/plan.ts",
+    "src/commands/products.ts",
     "src/commands/projects.ts",
     "src/commands/provider.ts",
     "src/commands/push.ts",
@@ -491,7 +493,11 @@
     "src/output/protocol.ts",
     "src/serve.ts"
   ],
-  "opencode": ["src/commands/index.ts", "src/index.ts", "src/output/index.ts"],
+  "opencode": [
+    "src/commands/index.ts",
+    "src/index.ts",
+    "src/output/index.ts"
+  ],
   "testkit": [
     "src/commit/git-repo.ts",
     "src/commit/index.ts",

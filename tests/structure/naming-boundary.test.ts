@@ -10,7 +10,7 @@
  * keeps the pre-rename meaning out of current instructions, and the second half
  * pins the vocabulary the rename deliberately did not touch: the identity
  * marker, the `<host root>/projects/<key>` container, the host-index
- * `projects[]`/`projectKey` fields, and `--project-root`.
+ * `projects[]`/`cloneKey` fields, and `--project-root`.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -62,7 +62,7 @@ describe("TC-GRPBOUND-001 the naming boundary holds everywhere both names appear
     const guide = read(MIGRATION_GUIDE);
     expect(guide).toContain("`repos list` is the **flat record set**");
     expect(guide).toContain("`projects list` is the **group surface**");
-    expect(guide).toContain("`projects list --flat` is the **transition alias**");
+    expect(guide).toContain("`projects list --flat` is the **permanent alias**");
   });
 
   test("no surface states the pre-rename meaning as current", () => {
@@ -102,11 +102,11 @@ describe("TC-GRPBOUND-002 the permanent repository vocabulary is unchanged", () 
     expect(contracts).toContain('PROJECTS_CONTAINER_SEGMENT = "projects"');
     expect(contracts).toContain('HOST_INDEX_ARTIFACT_NAME = "host-index.json"');
     expect(contracts).toContain('HOST_INDEX_DOCUMENT_FIELDS = ["schema", "revision", "projects"]');
-    expect(contracts).toContain('"projectKey"');
+    expect(contracts).toContain('"cloneKey"');
     const stateScope = read("packages/core/src/app/state-scope.ts");
     expect(stateScope).toContain("PROJECTS_CONTAINER_SEGMENT");
     const hostIndex = read("packages/core/src/app/host-index.ts");
-    expect(hostIndex).toContain("projectKey");
+    expect(hostIndex).toContain("cloneKey");
     expect(hostIndex).toContain("projectIdentifier");
   });
 
@@ -119,7 +119,7 @@ describe("TC-GRPBOUND-002 the permanent repository vocabulary is unchanged", () 
     expect(existsSync(join(ROOT, STATE_SCOPE_POLICY_SUITE))).toBe(true);
     const suite = read(STATE_SCOPE_POLICY_SUITE);
     expect(suite).toContain("project-identity.json");
-    expect(suite).toContain("resolveProjectScope");
+    expect(suite).toContain("resolveCloneScope");
     expect(suite).toContain("stateScopeRoots");
   });
 });
@@ -128,7 +128,9 @@ describe("TC-GRPSREAD-003 the board is never group-scoped", () => {
   test("board --project is documented as a clone identity", () => {
     const board = read(BOARD_PAGE);
     expect(board).toContain("`--project <key>` takes a clone identity");
-    expect(board).toContain("| `--project <key>` | Narrow to one clone identity. |");
+    expect(board).toContain(
+      "| `--project <key>` | The permanent legacy alias for `--clone`; supplying both is refused through `input.value.rejected`. |",
+    );
     expect(board).toContain("never enumerates groups");
   });
 
@@ -143,7 +145,7 @@ describe("TC-GRPSREAD-003 the board is never group-scoped", () => {
     };
     for (const page of referencePages()) surfaces[page] = read(page);
     const groupScopeClaims = [
-      "board --project <groupKey>",
+      "board --project <productKey>",
       "board is group-scoped",
       "board enumerates groups",
       "board takes a group key",
@@ -157,7 +159,7 @@ describe("TC-GRPSREAD-003 the board is never group-scoped", () => {
     expect(failures).toEqual([]);
     const boardHelp = allHelpEntries().filter((entry) => entry.path.includes("board"));
     for (const entry of boardHelp) {
-      expect(entry.options.map(([flag]) => flag).join(" ")).not.toContain("groupKey");
+      expect(entry.options.map(([flag]) => flag).join(" ")).not.toContain("productKey");
     }
   });
 });
@@ -176,8 +178,8 @@ describe("TC-GRPREG-002 the migration guide speaks the delivered vocabulary", ()
 
   test("the superseding record and the alias are the stated transition path", () => {
     expect(guide).toContain("ODR-0004-flat-record-set-rename-projects-to-repos.md");
-    expect(guide).toContain("alias is the transition path");
-    expect(guide).toMatch(/The alias retires at the M3\s+boundary/u);
+    expect(guide).toContain("alias is the permanent compatibility path");
+    expect(guide).toContain("The alias never retires");
   });
 
   test("no pre-rename instruction remains as current procedure", () => {

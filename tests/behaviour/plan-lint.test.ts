@@ -95,7 +95,7 @@ describe("TC-DPLAN-020 additive lint surface", () => {
 });
 
 describe("TC-XPLAN-002 member defects carry a document location", () => {
-  test("a duplicate member repoKey is reported at members[1].repoKey", async () => {
+  test("a duplicate member cloneKey is reported at members[1].cloneKey", async () => {
     const { INVALID_MEMBER_CASES } = await import("../fixtures/plan/members-invalid/cases");
     const entry = INVALID_MEMBER_CASES.at(0);
     if (entry === undefined) throw new Error("missing invalid member fixture");

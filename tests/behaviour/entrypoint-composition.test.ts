@@ -40,6 +40,8 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "steer",
   "metrics",
   "supervise",
+  "products",
+  "clones",
   "install",
   "loop",
   "provider",

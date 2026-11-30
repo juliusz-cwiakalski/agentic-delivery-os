@@ -34,8 +34,8 @@ const baseWorld = (): MemberGatesWorld => ({
     declaredMember(WEB_MEMBER, { gates: ["owner-gate"] }),
   ],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
 });
 
@@ -68,16 +68,16 @@ describe("TC-XDOD-004 absent evidence is incomplete, never unknown overall", () 
     expect(data.definitionOfDone.members[1]?.verdict).toBe("unknown");
     expect(data.definitionOfDone.status).toBe("incomplete");
     expect(data.overall).toBe("fail");
-    expect(data.blockingMembers).toContain(WEB_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(WEB_MEMBER.cloneKey);
     expect(data.gates).toHaveLength(3);
     expect(data.summary.failed).toBe(0);
     expect(data.summary.unknown).toBe(0);
     expect(data.definitionOfDone.members[0]).toEqual({
-      repoKey: API_MEMBER.repoKey,
+      repoKey: API_MEMBER.cloneKey,
       gates: { ci: "pass" },
       verdict: "pass",
     });
-    for (const record of data.gates.filter((entry) => entry.member === WEB_MEMBER.repoKey)) {
+    for (const record of data.gates.filter((entry) => entry.member === WEB_MEMBER.cloneKey)) {
       expect(record.verdict).toBe("pass");
     }
   };
@@ -87,7 +87,7 @@ describe("TC-XDOD-004 absent evidence is incomplete, never unknown overall", () 
     expectIncomplete(
       await runMemberGates({
         ...world,
-        reads: { ...world.reads, [WEB_MEMBER.repoKey]: withoutPushedHead(WEB_MEMBER) },
+        reads: { ...world.reads, [WEB_MEMBER.cloneKey]: withoutPushedHead(WEB_MEMBER) },
       }),
     );
   });
@@ -107,7 +107,7 @@ describe("TC-XDOD-004 absent evidence is incomplete, never unknown overall", () 
     expectIncomplete(
       await runMemberGates({
         ...world,
-        reads: { ...world.reads, [WEB_MEMBER.repoKey]: noRunReads(WEB_MEMBER) },
+        reads: { ...world.reads, [WEB_MEMBER.cloneKey]: noRunReads(WEB_MEMBER) },
       }),
     );
   });
@@ -121,9 +121,9 @@ describe("TC-XDOD-007 evidence ordering from injected landing observations", () 
       declaredMember(DOCS_MEMBER, { gates: ["ci-green"] }),
     ],
     reads: {
-      [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-      [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
-      [DOCS_MEMBER.repoKey]: greenMemberReads(DOCS_MEMBER),
+      [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+      [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
+      [DOCS_MEMBER.cloneKey]: greenMemberReads(DOCS_MEMBER),
     },
     landings: [
       landingObservation(DOCS_MEMBER, true, 1),
@@ -143,20 +143,20 @@ describe("TC-XDOD-007 evidence ordering from injected landing observations", () 
     const data = report(run);
     expect(data.definitionOfDone.evidence).toEqual([
       {
-        repoKey: DOCS_MEMBER.repoKey,
+        repoKey: DOCS_MEMBER.cloneKey,
         pullRequest: DOCS_MEMBER.pullRequest,
         landed: true,
         landingPosition: 1,
       },
       {
-        repoKey: API_MEMBER.repoKey,
+        repoKey: API_MEMBER.cloneKey,
         pullRequest: API_MEMBER.pullRequest,
         landed: true,
         landingPosition: 2,
       },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
     ]);
-    expect(readLog).toEqual([API_MEMBER.repoKey, WEB_MEMBER.repoKey, DOCS_MEMBER.repoKey]);
+    expect(readLog).toEqual([API_MEMBER.cloneKey, WEB_MEMBER.cloneKey, DOCS_MEMBER.cloneKey]);
 
     const replay = await runMemberGates(threeMemberWorld());
     expect(replay.stdout).toBe(run.stdout);
@@ -179,9 +179,9 @@ describe("TC-XDOD-007 evidence ordering from injected landing observations", () 
       ],
     });
     expect(report(run).definitionOfDone.evidence.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
-      DOCS_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
+      DOCS_MEMBER.cloneKey,
     ]);
   });
 
@@ -196,13 +196,13 @@ describe("TC-XDOD-007 evidence ordering from injected landing observations", () 
       ],
     });
     const evidence = report(run).definitionOfDone.evidence;
-    const web = evidence.find((entry) => entry.repoKey === WEB_MEMBER.repoKey);
+    const web = evidence.find((entry) => entry.repoKey === WEB_MEMBER.cloneKey);
     expect(web).toEqual({
-      repoKey: WEB_MEMBER.repoKey,
+      repoKey: WEB_MEMBER.cloneKey,
       pullRequest: WEB_MEMBER.pullRequest,
       landed: false,
     });
-    expect(evidence.map((entry) => entry.repoKey).at(-1)).toBe(WEB_MEMBER.repoKey);
+    expect(evidence.map((entry) => entry.repoKey).at(-1)).toBe(WEB_MEMBER.cloneKey);
   });
 });
 
@@ -214,9 +214,9 @@ describe("TC-XDOD-009 evidence element shape and the PR-less omission", () => {
       pullRequestless(DOCS_MEMBER),
     ],
     reads: {
-      [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-      [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
-      [DOCS_MEMBER.repoKey]: greenMemberReads(DOCS_MEMBER),
+      [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+      [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
+      [DOCS_MEMBER.cloneKey]: greenMemberReads(DOCS_MEMBER),
     },
     landings: [landingObservation(API_MEMBER, true, 2)],
     reviews: [reviewObservation(API_MEMBER), reviewObservation(WEB_MEMBER)],
@@ -226,28 +226,28 @@ describe("TC-XDOD-009 evidence element shape and the PR-less omission", () => {
     const run = await runMemberGates(world());
     const data = report(run);
     expect(data.definitionOfDone.members.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
-      DOCS_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
+      DOCS_MEMBER.cloneKey,
     ]);
     expect(data.definitionOfDone.members[2]?.gates.ci).toBe("absent");
     expect(data.definitionOfDone.evidence).toEqual([
       {
-        repoKey: API_MEMBER.repoKey,
+        repoKey: API_MEMBER.cloneKey,
         pullRequest: API_MEMBER.pullRequest,
         landed: true,
         landingPosition: 2,
       },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
     ]);
     expect(data.definitionOfDone.evidence).toHaveLength(2);
     expect(data.definitionOfDone.evidence.some((entry) => entry.pullRequest === "")).toBe(false);
-    expect(data.blockingMembers).toContain(DOCS_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(DOCS_MEMBER.cloneKey);
     expect(
-      data.definitionOfDone.evidence.some((entry) => entry.repoKey === DOCS_MEMBER.repoKey),
+      data.definitionOfDone.evidence.some((entry) => entry.repoKey === DOCS_MEMBER.cloneKey),
     ).toBe(false);
     expect(data.reviewFlow.verdicts[2]).toEqual({
-      repoKey: DOCS_MEMBER.repoKey,
+      repoKey: DOCS_MEMBER.cloneKey,
       verdict: "unreviewed",
     });
     expect(data.reviewFlow.complete).toBe(false);
@@ -259,11 +259,11 @@ describe("TC-XDOD-002 attribution stays with the failing member", () => {
     const world = baseWorld();
     const run = await runMemberGates({
       ...world,
-      reads: { ...world.reads, [WEB_MEMBER.repoKey]: redReads(WEB_MEMBER) },
+      reads: { ...world.reads, [WEB_MEMBER.cloneKey]: redReads(WEB_MEMBER) },
     });
     const data = report(run);
     expect(data.definitionOfDone.members[0]?.verdict).toBe("pass");
     expect(data.definitionOfDone.members[1]?.verdict).toBe("fail");
-    expect(data.blockingMembers).toEqual([WEB_MEMBER.repoKey]);
+    expect(data.blockingMembers).toEqual([WEB_MEMBER.cloneKey]);
   });
 });

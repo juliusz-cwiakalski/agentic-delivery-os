@@ -2,8 +2,8 @@
  * GH-309 TC-GRPSREAD-001..002 and the TC-GRPDOC-004 queue/status refusal steps
  * — group-scoped queue and status reads under the one aggregation clause.
  *
- * The grammar is additive: `queue list --project <groupKey>` and
- * `status --project <groupKey>` answer what one configured group has running,
+ * The grammar is additive: `queue list --project <productKey>` and
+ * `status --project <productKey>` answer what one configured group has running,
  * waiting, and parked, while the unscoped forms keep the delivered payload.
  * Each member's work is seeded into its own per-checkout state store, so the
  * read proves the state layer keeps a per-checkout scope rather than a
@@ -47,7 +47,7 @@ type Envelope = {
 };
 
 type WorkMemberJson = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly root: string;
   readonly trackerKind: string;
   readonly outcome: string;
@@ -121,7 +121,7 @@ const stateStoreFor = (host: HostFixture, checkout: MemberCheckout): StateStoreP
       workspaceId: "default",
       fenceNamespace: "cli",
       schemaVersion: STATE_SCHEMA_VERSION,
-      stateDirectory: projectStateRoot(host.hostRoot, checkout.repoKey),
+      stateDirectory: projectStateRoot(host.hostRoot, checkout.cloneKey),
     },
     { driver: "jsonl", edge: createNodeStateEdge() },
   );
@@ -141,7 +141,7 @@ const now = (): { readonly iso: string; readonly ms: number } => {
 const declare = (store: StateStorePort, checkout: MemberCheckout, ref: string): void => {
   const declared = declareQueueEntry(store, {
     ref,
-    repository: checkout.repoKey,
+    repository: checkout.cloneKey,
     repositoryRoot: checkout.root,
     recordedAt: now().iso,
     fenceToken: fence(),
@@ -178,26 +178,26 @@ const startParked = (store: StateStorePort, checkout: MemberCheckout, ref: strin
   if (!released.ok) throw new Error(`entry ${ref} was not parked: ${released.code}`);
 };
 
-const configuredDocument = (fixture: GroupFixture, groupKey = "platform"): string =>
+const configuredDocument = (fixture: GroupFixture, productKey = "platform"): string =>
   projectGroupsDocument({
-    groupKey,
+    productKey,
     workspaceRoot: `${fixture.host.hostRoot}-workspace`,
     members: [
-      { selector: "repoKey", value: fixture.a.repoKey },
-      { selector: "repoKey", value: fixture.b.repoKey },
-      { selector: "repoKey", value: fixture.c.repoKey },
+      { selector: "cloneKey", value: fixture.a.cloneKey },
+      { selector: "cloneKey", value: fixture.b.cloneKey },
+      { selector: "cloneKey", value: fixture.c.cloneKey },
     ],
   });
 
 const scopedQueue = (
   harness: ProductionProjectsHarness,
-  groupKey: string,
-): Promise<ProductionRun> => harness.run(["queue", "list", "--project", groupKey, "--json"]);
+  productKey: string,
+): Promise<ProductionRun> => harness.run(["queue", "list", "--project", productKey, "--json"]);
 
 const scopedStatus = (
   harness: ProductionProjectsHarness,
-  groupKey: string,
-): Promise<ProductionRun> => harness.run(["status", "--project", groupKey, "--json"]);
+  productKey: string,
+): Promise<ProductionRun> => harness.run(["status", "--project", productKey, "--json"]);
 
 describe("TC-GRPSREAD-001 group-scoped queue and status reads accept the group key", () => {
   test("both reads return only the group's running, waiting, and parked work at exit 0", async () => {
@@ -219,9 +219,9 @@ describe("TC-GRPSREAD-001 group-scoped queue and status reads accept the group k
       expect(dataOf(queue).groupKey).toBe("platform");
       const queueMembers = workMembersOf(queue);
       expect(queueMembers.map((member) => member.repoKey)).toEqual([
-        fixture.a.repoKey,
-        fixture.b.repoKey,
-        fixture.c.repoKey,
+        fixture.a.cloneKey,
+        fixture.b.cloneKey,
+        fixture.c.cloneKey,
       ]);
       expect(queueMembers.every((member) => member.outcome === "observed")).toBe(true);
       expect(queueMembers[0]?.running.map((entry) => entry.ref)).toEqual(["GH-901"]);
@@ -239,9 +239,9 @@ describe("TC-GRPSREAD-001 group-scoped queue and status reads accept the group k
           parked: member.parked.map((entry) => entry.ref),
         })),
       ).toEqual([
-        { repoKey: fixture.a.repoKey, running: ["GH-901"], waiting: [], parked: [] },
-        { repoKey: fixture.b.repoKey, running: [], waiting: ["GH-902"], parked: [] },
-        { repoKey: fixture.c.repoKey, running: [], waiting: [], parked: ["GH-903"] },
+        { repoKey: fixture.a.cloneKey, running: ["GH-901"], waiting: [], parked: [] },
+        { repoKey: fixture.b.cloneKey, running: [], waiting: ["GH-902"], parked: [] },
+        { repoKey: fixture.c.cloneKey, running: [], waiting: [], parked: ["GH-903"] },
       ]);
       // The aggregation keys are omitted on a clean read.
       expect(Object.hasOwn(dataOf(queue), "partial")).toBe(false);
@@ -266,7 +266,7 @@ describe("TC-GRPSREAD-002 scoped reads return only the group's work", () => {
       const status = await scopedStatus(fixture.harness, "platform");
       for (const run of [queue, status]) {
         expect(run.exitCode, run.stderr).toBe(0);
-        expect(run.stdout).not.toContain(fixture.outsider.repoKey);
+        expect(run.stdout).not.toContain(fixture.outsider.cloneKey);
         expect(run.stdout).not.toContain("GH-999");
       }
 
@@ -293,7 +293,7 @@ describe("TC-GRPAGG-001 the aggregation clause governs the scoped reads", () => 
     try {
       writeProjectGroupsConfig(fixture.harness, configuredDocument(fixture));
       // Member b's state location is a regular file: state-unavailable.
-      const unavailableState = projectStateRoot(fixture.host.hostRoot, fixture.b.repoKey);
+      const unavailableState = projectStateRoot(fixture.host.hostRoot, fixture.b.cloneKey);
       mkdirSync(join(fixture.host.hostRoot, "projects"), { recursive: true });
       writeFileSync(unavailableState, "not a state directory\n");
       // Member a stays readable and carries waiting work.
@@ -307,13 +307,13 @@ describe("TC-GRPAGG-001 the aggregation clause governs the scoped reads", () => 
         expect(run.exitCode, run.stderr).toBe(0);
         expect(dataOf(run).partial).toBe(true);
         expect(dataOf(run).degradedMembers).toEqual([
-          { repoKey: fixture.b.repoKey, outcome: "state-unavailable" },
+          { repoKey: fixture.b.cloneKey, outcome: "state-unavailable" },
         ]);
         const members = workMembersOf(run);
         const byKey = new Map(members.map((member) => [member.repoKey, member]));
-        expect(byKey.get(fixture.a.repoKey)?.outcome).toBe("observed");
-        expect(byKey.get(fixture.b.repoKey)?.outcome).toBe("state-unavailable");
-        expect(byKey.get(fixture.b.repoKey)?.waiting).toEqual([]);
+        expect(byKey.get(fixture.a.cloneKey)?.outcome).toBe("observed");
+        expect(byKey.get(fixture.b.cloneKey)?.outcome).toBe("state-unavailable");
+        expect(byKey.get(fixture.b.cloneKey)?.waiting).toEqual([]);
       }
     } finally {
       fixture.dispose();

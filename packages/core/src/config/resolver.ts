@@ -207,7 +207,7 @@ const validateSource = (
   }
   delete data.$schema;
   delete data.reset;
-  if (["system", "user-global", "project-committed", "project-local"].includes(layer)) {
+  if (["system", "user-global", "repository-committed", "repository-local"].includes(layer)) {
     const checkPositions = (node: unknown, path: string): boolean => {
       const origin = source.origins[path];
       if (

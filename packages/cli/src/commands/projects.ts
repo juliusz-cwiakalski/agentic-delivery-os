@@ -3,7 +3,7 @@
  * F-7, DM-2, DM-4).
  *
  * After the rename, the default form returns the `project-groups.v1` group
- * enumeration (`--project <groupKey>` scopes it to one configured group), while
+ * enumeration (`--project <productKey>` scopes it to one configured group), while
  * `--flat` is the deprecation alias that returns the delivered `projects.v1`
  * payload unchanged (C-2). The handler owns no stream writes and chooses no
  * exit code: it returns exactly one of the three synopsis forms, never an
@@ -17,8 +17,8 @@
 import {
   PROJECTS_LIST_VERB,
   type ProjectGroupsListData,
-  type ProjectScopedMemberWork,
-  type ProjectScopedWorkData,
+  type ProductScopedMemberWork,
+  type ProductScopedWorkData,
   type ProjectsListData,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
@@ -57,9 +57,9 @@ export type ProjectsCommandRuntime = {
   readonly readProjects: () => ProjectsRuntimeRead | Promise<ProjectsRuntimeRead>;
   /** The group enumeration over every configured group (the default form). */
   readonly readProjectGroups: () => ProjectGroupRuntimeRead | Promise<ProjectGroupRuntimeRead>;
-  /** The one-group scoped read behind `--project <groupKey>`. */
+  /** The one-group scoped read behind `--project <productKey>`. */
   readonly readProjectGroup: (
-    groupKey: string,
+    productKey: string,
   ) => ProjectGroupRuntimeRead | Promise<ProjectGroupRuntimeRead>;
 };
 
@@ -70,11 +70,11 @@ export type ProjectsCommandRuntime = {
  * `projects.scope-unavailable` (exit 2).
  */
 export type ProjectGroupWorkRead =
-  | { readonly ok: true; readonly data: ProjectScopedWorkData }
+  | { readonly ok: true; readonly data: ProductScopedWorkData }
   | { readonly ok: false; readonly code: string; readonly summary?: string };
 
 /** Whether one command payload is the group-scoped work projection. */
-export const isProjectScopedWorkData = (value: unknown): value is ProjectScopedWorkData => {
+export const isProductScopedWorkData = (value: unknown): value is ProductScopedWorkData => {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   return typeof record.groupKey === "string" && Array.isArray(record.members);
@@ -87,11 +87,11 @@ export const isProjectScopedWorkData = (value: unknown): value is ProjectScopedW
  * records still renders its classification, so a degraded member never
  * silently vanishes from the text form.
  */
-export const renderProjectScopedWorkText = (data: ProjectScopedWorkData): string => {
+export const renderProductScopedWorkText = (data: ProductScopedWorkData): string => {
   const columns = ["GROUP", "MEMBER", "TRACKER", "OUTCOME", "BUCKET", "REF", "STATE"];
   const rows: string[] = [columns.join("\t")];
   for (const member of data.members) {
-    const buckets: readonly (readonly [string, ProjectScopedMemberWork["running"]])[] = [
+    const buckets: readonly (readonly [string, ProductScopedMemberWork["running"]])[] = [
       ["running", member.running],
       ["waiting", member.waiting],
       ["parked", member.parked],
@@ -146,8 +146,8 @@ export const createProjectsCommandDefinition = (
   runtime: ProjectsCommandRuntime,
 ): CommandDefinition => ({
   positionals: { max: 2 },
-  flags: ["--flat"],
-  requiresValue: ["--project"],
+  flags: ["--flat", "--product"],
+  requiresValue: ["--project", "--product"],
   humanText: (data: unknown): string =>
     isProjectGroupsListData(data)
       ? renderProjectGroupsText(data)
@@ -156,16 +156,30 @@ export const createProjectsCommandDefinition = (
     const [verb, ...extra] = invocation.positionals;
     if (verb !== PROJECTS_LIST_VERB || extra.length > 0) return refusal(verb);
     const flat = invocation.flags["--flat"] === true;
-    const groupKey = invocation.flags["--project"];
+    const projectFlag = invocation.flags["--project"];
+    const productFlag = invocation.flags["--product"];
+    // GH-408 F-3: the live flag and the legacy alias are never resolved by
+    // silent precedence; supplying both is refused through the shared
+    // user-validation identity.
+    if (typeof projectFlag === "string" && typeof productFlag === "string") {
+      return {
+        error: {
+          kind: "input",
+          code: "input.value.rejected",
+          summary: "--product and --project are mutually exclusive; choose one",
+        },
+      };
+    }
+    const productKey = typeof productFlag === "string" ? productFlag : projectFlag;
     // OQ-2: the alias takes no group scoping. The combination is refused at
     // exit 1 under the shared broken-invocation identity, never coerced.
-    if (flat && typeof groupKey === "string") {
+    if (flat && typeof productKey === "string") {
       return {
         error: {
           kind: "input",
           code: "input.value.rejected",
           summary:
-            "--flat and --project are mutually exclusive; the flat alias takes no group scoping",
+            "--flat and --product/--project are mutually exclusive; the flat alias takes no group scoping",
         },
       };
     }
@@ -188,8 +202,8 @@ export const createProjectsCommandDefinition = (
       };
     }
     const read =
-      typeof groupKey === "string"
-        ? await runtime.readProjectGroup(groupKey)
+      typeof productKey === "string"
+        ? await runtime.readProjectGroup(productKey)
         : await runtime.readProjectGroups();
     if (!read.ok) {
       return {

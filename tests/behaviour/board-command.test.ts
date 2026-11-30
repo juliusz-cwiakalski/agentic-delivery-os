@@ -133,9 +133,9 @@ describe("TC-SLA-016 board command grammar and surface", () => {
     }
   });
 
-  test("the definition declares no command flags and no positionals", () => {
+  test("the definition declares the delivered selection flags and no positionals", () => {
     const source = readFileSync(join(ROOT, "packages/cli/src/commands/board.ts"), "utf8");
-    expect(source).toContain('flags: ["--all", "--project"],');
+    expect(source).toContain('flags: ["--all", "--project", "--clone", "--product"],');
     expect(source).toContain("positionals: { max: 0 },");
     expect(source).not.toContain("--watch");
   });
@@ -196,7 +196,7 @@ describe("TC-SLA-023 brand neutrality", () => {
 describe("TC-BOARD-051 grammar before any read", () => {
   test("every violation answers fallback.invocation at exit 1 with no read", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
     });
     try {

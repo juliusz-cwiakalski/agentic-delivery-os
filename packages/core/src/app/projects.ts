@@ -145,13 +145,13 @@ export const daemonReasonFor = (facts: DaemonProbeFacts): DaemonReachabilityReas
 
 /** Build one row with exactly the five contract fields (AC-F3-1). */
 export const projectListEntry = (input: {
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly root: string;
   readonly stateLocation: string;
   readonly daemonReachable: DaemonReachability;
   readonly handoverState: HandoverState;
 }): ProjectsListEntry => ({
-  projectKey: input.projectKey,
+  projectKey: input.cloneKey,
   root: input.root,
   stateLocation: input.stateLocation,
   daemonReachable: input.daemonReachable,
@@ -168,7 +168,7 @@ export const orderProjectEntries = (
 
 /** Build one flat repo row with exactly the five renamed contract fields (F-7). */
 export const repoListEntry = (input: {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly root: string;
   readonly stateLocation: string;
   readonly daemonReachable: DaemonReachability;
@@ -176,7 +176,7 @@ export const repoListEntry = (input: {
   readonly reversible: boolean;
   readonly handoverGate: ReposHandoverGate;
 }): ReposListEntry => ({
-  repoKey: input.repoKey,
+  repoKey: input.cloneKey,
   root: input.root,
   stateLocation: input.stateLocation,
   daemonReachable: input.daemonReachable,
@@ -213,7 +213,7 @@ export const reposListDataOf = (
   repos: orderRepoEntries(
     data.projects.map((entry) =>
       repoListEntry({
-        repoKey: entry.projectKey,
+        cloneKey: entry.projectKey,
         root: entry.root,
         stateLocation: entry.stateLocation,
         daemonReachable: entry.daemonReachable,
@@ -300,14 +300,14 @@ export const projectMemberHealth = (input: {
 
 /** Build one group member entry with exactly the DM-2 fields (declared order preserved). */
 export const projectGroupMemberEntry = (input: {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly root: string;
   readonly trackerKind: string;
   readonly state: HandoverState;
   readonly health: ProjectMemberHealth;
   readonly daemonReachable: DaemonReachability;
 }): ProjectGroupMemberEntry => ({
-  repoKey: input.repoKey,
+  repoKey: input.cloneKey,
   root: input.root,
   trackerKind: input.trackerKind,
   state: input.state,
@@ -317,12 +317,12 @@ export const projectGroupMemberEntry = (input: {
 
 /** Build one group entry with exactly the DM-2 fields; workspaceRoot is optional. */
 export const projectGroupEntry = (input: {
-  readonly groupKey: string;
+  readonly productKey: string;
   readonly name: string;
   readonly workspaceRoot?: string;
   readonly members: readonly ProjectGroupMemberEntry[];
 }): ProjectGroupEntry => ({
-  groupKey: input.groupKey,
+  groupKey: input.productKey,
   name: input.name,
   ...(input.workspaceRoot === undefined ? {} : { workspaceRoot: input.workspaceRoot }),
   members: input.members,
@@ -331,7 +331,7 @@ export const projectGroupEntry = (input: {
 /** One clone the workspace scan located for a declared member selector. */
 export type WorkspaceLocatedMember = {
   readonly root: string;
-  readonly repoKey?: string;
+  readonly cloneKey?: string;
 };
 
 /**
@@ -344,12 +344,12 @@ export type WorkspaceLocatedMember = {
 export type ProjectGroupMemberResolution =
   | {
       readonly state: "located";
-      readonly repoKey: string;
+      readonly cloneKey: string;
       readonly root: string;
     }
   | {
       readonly state: "unlocated";
-      readonly repoKey?: string;
+      readonly cloneKey?: string;
       readonly root: string;
     };
 
@@ -368,7 +368,7 @@ export const resolveProjectGroupMember = (input: {
   readonly member: ProjectGroupMemberSelected;
   readonly index: readonly HostIndexEntry[];
   readonly workspace: readonly WorkspaceLocatedMember[];
-  readonly markerRepoKey?: string;
+  readonly markerCloneKey?: string;
 }): ProjectGroupMemberResolution => {
   if (input.member.kind === "root") {
     const declaredRoot = input.member.root;
@@ -376,29 +376,29 @@ export const resolveProjectGroupMember = (input: {
       (entry) => normalizeMemberRoot(entry.root) === normalizeMemberRoot(declaredRoot),
     );
     if (indexEntry !== undefined) {
-      return { state: "located", repoKey: indexEntry.projectKey, root: indexEntry.root };
+      return { state: "located", cloneKey: indexEntry.cloneKey, root: indexEntry.root };
     }
     const located = input.workspace.find(
       (candidate) =>
-        candidate.repoKey !== undefined &&
+        candidate.cloneKey !== undefined &&
         normalizeMemberRoot(candidate.root) === normalizeMemberRoot(declaredRoot),
     );
-    if (located?.repoKey !== undefined) {
-      return { state: "located", repoKey: located.repoKey, root: located.root };
+    if (located?.cloneKey !== undefined) {
+      return { state: "located", cloneKey: located.cloneKey, root: located.root };
     }
-    if (input.markerRepoKey !== undefined) {
-      return { state: "located", repoKey: input.markerRepoKey, root: declaredRoot };
+    if (input.markerCloneKey !== undefined) {
+      return { state: "located", cloneKey: input.markerCloneKey, root: declaredRoot };
     }
     return { state: "unlocated", root: declaredRoot };
   }
-  const declaredKey = input.member.repoKey;
-  const indexEntry = input.index.find((entry) => entry.projectKey === declaredKey);
+  const declaredKey = input.member.cloneKey;
+  const indexEntry = input.index.find((entry) => entry.cloneKey === declaredKey);
   if (indexEntry !== undefined) {
-    return { state: "located", repoKey: declaredKey, root: indexEntry.root };
+    return { state: "located", cloneKey: declaredKey, root: indexEntry.root };
   }
-  const located = input.workspace.find((candidate) => candidate.repoKey === declaredKey);
+  const located = input.workspace.find((candidate) => candidate.cloneKey === declaredKey);
   if (located !== undefined) {
-    return { state: "located", repoKey: declaredKey, root: located.root };
+    return { state: "located", cloneKey: declaredKey, root: located.root };
   }
-  return { state: "unlocated", repoKey: declaredKey, root: "" };
+  return { state: "unlocated", cloneKey: declaredKey, root: "" };
 };

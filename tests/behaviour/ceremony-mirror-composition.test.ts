@@ -50,19 +50,19 @@ const makeWorld = (
     mkdirSync(targetRoot, { recursive: true });
     targetRoots.set(target, targetRoot);
     members.push(
-      `    - root: ${JSON.stringify(targetRoot)}\n      repoKey: ${JSON.stringify(target)}\n      trackerKind: github`,
+      `    - root: ${JSON.stringify(targetRoot)}\n      cloneKey: ${JSON.stringify(target)}\n      trackerKind: github`,
     );
   }
   if (options.withAbsentTarget === true) {
     const absentRoot = join(root, "absent-checkout");
     targetRoots.set("github.com/example/absent", absentRoot);
     members.push(
-      `    - root: ${JSON.stringify(absentRoot)}\n      repoKey: "github.com/example/absent"\n      trackerKind: github`,
+      `    - root: ${JSON.stringify(absentRoot)}\n      cloneKey: "github.com/example/absent"\n      trackerKind: github`,
     );
   }
   writeFileSync(
     join(gitRoot, ".delivery", "projects.yaml"),
-    `groups:\n  - groupKey: factory\n    name: Factory\n    members:\n${members.join("\n")}\n`,
+    `groups:\n  - productKey: factory\n    name: Factory\n    members:\n${members.join("\n")}\n`,
     "utf8",
   );
   const runtime = createCeremonyCommandRuntime({

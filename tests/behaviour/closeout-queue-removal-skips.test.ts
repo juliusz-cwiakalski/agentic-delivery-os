@@ -112,8 +112,8 @@ describe("GH-310 member-mode skip discloses one member without touching the othe
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
-      const webRef = memberRef(WEB_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
+      const webRef = memberRef(WEB_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       seedQueueEntry(harness, webRef, "host/owner/web");
       const result = await harness.run();
@@ -124,7 +124,7 @@ describe("GH-310 member-mode skip discloses one member without touching the othe
         { outcome: "skipped", skipReason: "no-merge-truth", ref: webRef },
       ]);
       expect(
-        result.data.members?.find((entry) => entry.repoKey === WEB_MEMBER.repoKey)?.landed,
+        result.data.members?.find((entry) => entry.repoKey === WEB_MEMBER.cloneKey)?.landed,
       ).toBe(false);
       const fold = readQueueFold(harness.store);
       expect(fold.ok).toBe(true);

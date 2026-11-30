@@ -252,13 +252,13 @@ describe("TC-CONFIG-015/018 debug, get and human payloads", () => {
     };
     expect(payload.config["x-test"].nested.first).toBe("file-first");
     expect(payload.origins["x-test.nested.first"]).toBe(
-      `layer=project-committed file=${FILES.committed} line=3`,
+      `layer=repository-committed file=${FILES.committed} line=3`,
     );
     expect(payload.loadedFiles).toEqual([FILES.committed]);
     expect(payload.skippedLayers).toEqual([
       { layer: "system", reason: "missing" },
       { layer: "user-global", reason: "missing" },
-      { layer: "project-local", reason: "missing" },
+      { layer: "repository-local", reason: "missing" },
     ]);
     const alias = await run(["--debug", "--project-root", REPO], options);
     expect(alias.stdout).toBe(debug.stdout);
@@ -590,7 +590,7 @@ describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-d
     };
     expect(normalPayload.loadedFiles).toContain(FILES.local);
     expect(normalPayload.skippedLayers).not.toContainEqual({
-      layer: "project-local",
+      layer: "repository-local",
       reason: "ci-disabled",
     });
 
@@ -606,7 +606,7 @@ describe("GH-365 TC-ROOT-004 the project-local overlay is read normally and ci-d
     };
     expect(ciPayload.loadedFiles).not.toContain(FILES.local);
     expect(ciPayload.skippedLayers).toContainEqual({
-      layer: "project-local",
+      layer: "repository-local",
       reason: "ci-disabled",
     });
   });

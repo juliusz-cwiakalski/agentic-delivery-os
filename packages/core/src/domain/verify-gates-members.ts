@@ -115,7 +115,7 @@ export const evaluateCrossRepositoryMember = (input: {
     const entry = input.batteryEntries.find((candidate) => candidate.id === id);
     if (entry === undefined) {
       unresolvable = true;
-      return unresolvableRecord(input.changeRef, input.member.repoKey, id);
+      return unresolvableRecord(input.changeRef, input.member.cloneKey, id);
     }
     const evaluated = evaluateDeclaredBattery(input.facts, [entry]).gates[0];
     const record: VerifyGateRecord = evaluated ?? {
@@ -130,7 +130,7 @@ export const evaluateCrossRepositoryMember = (input: {
         reasons: ["read-failed"],
       },
     };
-    return { ...record, member: input.member.repoKey };
+    return { ...record, member: input.member.cloneKey };
   });
   const ci = memberCiReading(input.member.pullRequest, input.facts);
   return {
@@ -158,10 +158,10 @@ const landedPosition = (observation: MemberLandingObservation | undefined): numb
 };
 
 const landingObservations = (
-  repoKey: string,
+  cloneKey: string,
   landings: readonly MemberLandingObservation[],
 ): MemberLandingObservation | undefined =>
-  landings.find((observation) => observation.repoKey === repoKey);
+  landings.find((observation) => observation.cloneKey === cloneKey);
 
 /** Landing order: landed by ascending position, then unlanded, ties declared. */
 const evidenceFor = (
@@ -171,7 +171,7 @@ const evidenceFor = (
   const declared = outcomes.flatMap((outcome, index) => {
     const pullRequest = outcome.member.pullRequest;
     if (pullRequest === undefined) return [];
-    const position = landedPosition(landingObservations(outcome.member.repoKey, landings));
+    const position = landedPosition(landingObservations(outcome.member.cloneKey, landings));
     return [{ outcome, index, pullRequest, position }];
   });
   const landed = declared
@@ -182,7 +182,7 @@ const evidenceFor = (
     });
   const unlanded = declared.filter((entry) => entry.position === undefined);
   return [...landed, ...unlanded].map((entry) => ({
-    repoKey: entry.outcome.member.repoKey,
+    repoKey: entry.outcome.member.cloneKey,
     pullRequest: entry.pullRequest,
     landed: entry.position !== undefined,
     ...(entry.position === undefined ? {} : { landingPosition: entry.position }),
@@ -193,7 +193,7 @@ const membersOf = (
   outcomes: readonly CrossRepositoryMemberOutcome[],
 ): readonly CrossRepositoryVerifyGatesMember[] =>
   outcomes.map((outcome) => ({
-    repoKey: outcome.member.repoKey,
+    repoKey: outcome.member.cloneKey,
     gates: { ci: outcome.ci },
     verdict: outcome.verdict,
   }));
@@ -215,7 +215,7 @@ const statusOf = (
 export const blockingMembersOf = (
   outcomes: readonly CrossRepositoryMemberOutcome[],
 ): readonly string[] =>
-  outcomes.filter((outcome) => outcome.verdict !== "pass").map((outcome) => outcome.member.repoKey);
+  outcomes.filter((outcome) => outcome.verdict !== "pass").map((outcome) => outcome.member.cloneKey);
 
 /** Assemble the additive cross-repository report (DM-11, DEC-18). */
 export const crossRepositoryReport = (input: {

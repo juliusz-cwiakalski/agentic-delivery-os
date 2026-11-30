@@ -13,7 +13,7 @@ export const reviewFor = (
   member: MemberFixture,
   verdicts: readonly VerifyGatesReviewObservationVerdict[] = ["pass"],
 ): ReviewObservation => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   pullRequest: member.pullRequest,
   verdicts,
 });

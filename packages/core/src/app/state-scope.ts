@@ -20,16 +20,17 @@ import {
   PROJECT_IDENTIFIER_HEX_LENGTH,
   PROJECT_IDENTITY_MARKER_NAME,
   PROJECT_IDENTITY_SCHEMA,
-  PROJECT_KEY_DISCRIMINATOR_HEX_LENGTH,
-  PROJECT_KEY_FALLBACK_BASENAME,
-  PROJECT_KEY_MAX_BASENAME_LENGTH,
+  PRODUCT_IDENTITY_SCHEMA,
+  CLONE_KEY_DISCRIMINATOR_HEX_LENGTH,
+  CLONE_KEY_FALLBACK_BASENAME,
+  CLONE_KEY_MAX_BASENAME_LENGTH,
   PROJECT_KEY_PATTERN,
   PROJECT_UNBOUND_SEGMENT,
   PROJECTS_CONTAINER_SEGMENT,
   PROJECTS_ERROR_CODES,
   type ProjectIdentityMarker,
   type ProjectIdentityMarkerRead,
-  type ProjectScope,
+  type CloneScope,
   STATE_MIGRATION_NOTE_PATH,
 } from "../contracts/projects.js";
 import { laneWorktreePath, resolveLaneWorktreeRoot } from "../domain/lane-worktree-plan.js";
@@ -269,8 +270,8 @@ export const unboundStateRoot = (hostRoot: string): string =>
   `${trimTrailingSeparators(hostRoot)}/${PROJECT_UNBOUND_SEGMENT}`;
 
 /** The derived project state root: always from the key, never recorded (F-2). */
-export const projectStateRoot = (hostRoot: string, projectKey: string): string =>
-  `${projectsContainerPath(hostRoot)}/${projectKey}`;
+export const projectStateRoot = (hostRoot: string, cloneKey: string): string =>
+  `${projectsContainerPath(hostRoot)}/${cloneKey}`;
 
 /**
  * Sanitise one checkout directory name (F-1, DEC-3): lowercased, every run
@@ -283,9 +284,9 @@ export const sanitizeProjectBasename = (directoryName: string): string => {
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "-")
     .replace(/^-+|-+$/gu, "");
-  const bounded = collapsed.slice(0, PROJECT_KEY_MAX_BASENAME_LENGTH).replace(/-+$/u, "");
+  const bounded = collapsed.slice(0, CLONE_KEY_MAX_BASENAME_LENGTH).replace(/-+$/u, "");
   if (bounded.length === 0 || bounded === PROJECT_UNBOUND_SEGMENT) {
-    return PROJECT_KEY_FALLBACK_BASENAME;
+    return CLONE_KEY_FALLBACK_BASENAME;
   }
   return bounded;
 };
@@ -299,10 +300,10 @@ export const checkoutDirectoryName = (checkoutRoot: string): string => {
 
 /** The discriminator: the first eight lowercase hex of the identifier (DEC-3). */
 export const projectDiscriminator = (projectIdentifier: string): string =>
-  projectIdentifier.slice(0, PROJECT_KEY_DISCRIMINATOR_HEX_LENGTH);
+  projectIdentifier.slice(0, CLONE_KEY_DISCRIMINATOR_HEX_LENGTH);
 
 /** Mint the key shape `<sanitised basename>-<discriminator>`. */
-export const projectKeyFor = (basename: string, projectIdentifier: string): string =>
+export const cloneKeyFor = (basename: string, projectIdentifier: string): string =>
   `${basename}-${projectDiscriminator(projectIdentifier)}`;
 
 /** Serialize one marker payload (deterministic field order, newline-terminated). */
@@ -310,7 +311,7 @@ export const serializeProjectIdentityMarker = (marker: ProjectIdentityMarker): s
   `${JSON.stringify(
     {
       schema: marker.schema,
-      projectKey: marker.projectKey,
+      projectKey: marker.cloneKey,
       projectIdentifier: marker.projectIdentifier,
       basename: marker.basename,
     },
@@ -336,7 +337,7 @@ export const parseProjectIdentityMarker = (text: string): ProjectIdentityMarker 
   }
   if (!isRecord(parsed)) return undefined;
   const { schema, projectKey, projectIdentifier, basename } = parsed;
-  if (schema !== PROJECT_IDENTITY_SCHEMA) return undefined;
+  if (schema !== PROJECT_IDENTITY_SCHEMA && schema !== PRODUCT_IDENTITY_SCHEMA) return undefined;
   if (
     typeof projectKey !== "string" ||
     typeof projectIdentifier !== "string" ||
@@ -346,9 +347,11 @@ export const parseProjectIdentityMarker = (text: string): ProjectIdentityMarker 
   }
   if (!PROJECT_IDENTIFIER_PATTERN.test(projectIdentifier)) return undefined;
   if (!PROJECT_KEY_PATTERN.test(projectKey)) return undefined;
-  const expectedKey = projectKeyFor(sanitizeProjectBasename(basename), projectIdentifier);
+  const expectedKey = cloneKeyFor(sanitizeProjectBasename(basename), projectIdentifier);
   if (projectKey !== expectedKey) return undefined;
-  return { schema: PROJECT_IDENTITY_SCHEMA, projectKey, projectIdentifier, basename };
+  const resolvedSchema =
+    schema === PRODUCT_IDENTITY_SCHEMA ? PRODUCT_IDENTITY_SCHEMA : PROJECT_IDENTITY_SCHEMA;
+  return { schema: resolvedSchema, cloneKey: projectKey, projectIdentifier, basename };
 };
 
 /**
@@ -359,7 +362,7 @@ export const parseProjectIdentityMarker = (text: string): ProjectIdentityMarker 
 const lenientIdentityFields = (
   text: string,
 ): {
-  readonly projectKey?: string;
+  readonly cloneKey?: string;
   readonly projectIdentifier?: string;
 } => {
   try {
@@ -367,7 +370,7 @@ const lenientIdentityFields = (
     if (!isRecord(parsed)) return {};
     const { projectKey, projectIdentifier } = parsed;
     return {
-      ...(typeof projectKey === "string" ? { projectKey } : {}),
+      ...(typeof projectKey === "string" ? { cloneKey: projectKey } : {}),
       ...(typeof projectIdentifier === "string" ? { projectIdentifier } : {}),
     };
   } catch {
@@ -377,8 +380,8 @@ const lenientIdentityFields = (
 
 const markerNaming = (text: string): string => {
   const fields = lenientIdentityFields(text);
-  if (fields.projectKey === undefined && fields.projectIdentifier === undefined) return "";
-  const key = fields.projectKey === undefined ? "" : `key ${fields.projectKey}`;
+  if (fields.cloneKey === undefined && fields.projectIdentifier === undefined) return "";
+  const key = fields.cloneKey === undefined ? "" : `key ${fields.cloneKey}`;
   const identifier =
     fields.projectIdentifier === undefined ? "" : `identifier ${fields.projectIdentifier}`;
   return ` (${[key, identifier].filter((part) => part.length > 0).join(", ")})`;
@@ -398,7 +401,7 @@ export type StateScopeRoots = {
 };
 
 /** Select the host root and the project root from one resolved scope. */
-export const stateScopeRoots = (outcome: ProjectScopeOutcome): StateScopeRoots => ({
+export const stateScopeRoots = (outcome: CloneScopeOutcome): StateScopeRoots => ({
   hostRoot: outcome.scope.hostRoot,
   projectRoot: outcome.scope.stateLocation,
 });
@@ -457,20 +460,20 @@ export type CheckoutIdentityFacts =
     };
 
 /** The narrowed identity outcome carried in a success result (DEC-17). */
-export type ProjectScopeOutcome =
+export type CloneScopeOutcome =
   | {
       readonly outcome: "existing";
-      readonly scope: ProjectScope;
+      readonly scope: CloneScope;
       readonly hostRootSelection: HostRootSelection;
     }
   | {
       readonly outcome: "mint";
-      readonly scope: ProjectScope;
+      readonly scope: CloneScope;
       readonly hostRootSelection: HostRootSelection;
     }
   | {
       readonly outcome: "unbound";
-      readonly scope: ProjectScope;
+      readonly scope: CloneScope;
       readonly hostRootSelection: HostRootSelection;
     };
 
@@ -503,7 +506,7 @@ export type ProjectIdentityPorts = {
 };
 
 /** The complete policy input: injected facts plus the marker seam. */
-export type ProjectScopeInput = HostStateRootInput & {
+export type CloneScopeInput = HostStateRootInput & {
   readonly checkout: CheckoutIdentityFacts;
   readonly ports: ProjectIdentityPorts;
   /**
@@ -526,23 +529,22 @@ const stateFailure = (summary: string): ProjectsScopeFailure => ({
   summary,
 });
 
-const projectScopeOf = (
+const cloneScopeOf = (
   hostRoot: string,
   checkoutRoot: string,
   marker: ProjectIdentityMarker,
   outcome: "existing" | "mint",
   hostRootSelection: HostRootSelection,
-): ProjectScopeOutcome => ({
+): CloneScopeOutcome => ({
   outcome,
   hostRootSelection,
   scope: {
     kind: "project",
     hostRoot,
-    projectKey: marker.projectKey,
-    cloneKey: marker.projectKey,
+    cloneKey: marker.cloneKey,
     projectIdentifier: marker.projectIdentifier,
     checkoutRoot,
-    stateLocation: projectStateRoot(hostRoot, marker.projectKey),
+    stateLocation: projectStateRoot(hostRoot, marker.cloneKey),
   },
 });
 
@@ -555,9 +557,9 @@ const projectScopeOf = (
  * cannot be created is a state-location failure, never a path-derived
  * substitute key.
  */
-export const resolveProjectScope = (
-  input: ProjectScopeInput,
-): Result<ProjectScopeOutcome, ProjectsScopeFailure> => {
+export const resolveCloneScope = (
+  input: CloneScopeInput,
+): Result<CloneScopeOutcome, ProjectsScopeFailure> => {
   const rootFacts =
     input.defaultRootExists === undefined && input.probeDefaultRoot !== undefined
       ? (() => {
@@ -635,7 +637,7 @@ export const resolveProjectScope = (
     }
     return {
       ok: true,
-      value: projectScopeOf(root, checkout.checkoutRoot, marker, "existing", selection.value),
+      value: cloneScopeOf(root, checkout.checkoutRoot, marker, "existing", selection.value),
     };
   }
   const projectIdentifier = input.ports.newProjectIdentifier();
@@ -649,8 +651,8 @@ export const resolveProjectScope = (
   }
   const basename = sanitizeProjectBasename(checkoutDirectoryName(checkout.checkoutRoot));
   const minted: ProjectIdentityMarker = {
-    schema: PROJECT_IDENTITY_SCHEMA,
-    projectKey: projectKeyFor(basename, projectIdentifier),
+    schema: PRODUCT_IDENTITY_SCHEMA,
+    cloneKey: cloneKeyFor(basename, projectIdentifier),
     projectIdentifier,
     basename,
   };
@@ -679,6 +681,6 @@ export const resolveProjectScope = (
   }
   return {
     ok: true,
-    value: projectScopeOf(root, checkout.checkoutRoot, winner, "mint", selection.value),
+    value: cloneScopeOf(root, checkout.checkoutRoot, winner, "mint", selection.value),
   };
 };

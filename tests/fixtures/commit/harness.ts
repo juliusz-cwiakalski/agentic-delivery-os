@@ -471,7 +471,7 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
 
   const planPhase = (): Record<string, unknown> | undefined => {
     if (planText === undefined) return undefined;
-    const parsed = parseConfigYaml(planText, "project-committed", "plan.yaml");
+    const parsed = parseConfigYaml(planText, "repository-committed", "plan.yaml");
     if (!parsed.ok) return undefined;
     const phases = parsed.facts.values.phases;
     if (!Array.isArray(phases)) return undefined;

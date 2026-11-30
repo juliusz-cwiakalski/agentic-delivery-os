@@ -27,9 +27,9 @@ import {
   validateYamlFixture,
 } from "../fixtures/plan/harness/index";
 import {
-  ACCEPTED_REPO_KEYS,
+  ACCEPTED_CLONE_KEYS,
   acceptedPlan,
-  REJECTED_REPO_KEYS,
+  REJECTED_CLONE_KEYS,
   rejectedPlan,
 } from "../fixtures/plan/members-grammar/cases";
 import { INVALID_MEMBER_CASES } from "../fixtures/plan/members-invalid/cases";
@@ -73,7 +73,7 @@ describe("TC-XPLAN-001 two-member declaration", () => {
     expect(verdict.readyForDevelopment).toBe(true);
     expect(verdict.members).toEqual([
       {
-        repoKey: API_MEMBER.repoKey,
+        repoKey: API_MEMBER.cloneKey,
         slice: API_MEMBER.slice,
         branch: API_MEMBER.branch,
         pullRequest: API_MEMBER.pullRequest,
@@ -81,11 +81,11 @@ describe("TC-XPLAN-001 two-member declaration", () => {
         gates: ["ci-green", "push-parity", "owner-gate"],
       },
       {
-        repoKey: WEB_MEMBER.repoKey,
+        repoKey: WEB_MEMBER.cloneKey,
         slice: WEB_MEMBER.slice,
         branch: WEB_MEMBER.branch,
         pullRequest: WEB_MEMBER.pullRequest,
-        dependsOn: [API_MEMBER.repoKey],
+        dependsOn: [API_MEMBER.cloneKey],
         gates: ["ci-green", "push-parity"],
       },
     ]);
@@ -256,16 +256,16 @@ describe("TC-XPLAN-006 required fields and empty values", () => {
   });
 });
 
-describe("TC-XPLAN-007 repoKey grammar", () => {
-  test.each(REJECTED_REPO_KEYS)("$name is rejected naming members[0].repoKey", (entry) => {
+describe("TC-XPLAN-007 cloneKey grammar", () => {
+  test.each(REJECTED_CLONE_KEYS)("$name is rejected naming members[0].cloneKey", (entry) => {
     const verdict = declared(rejectedPlan(entry.name));
     expect(verdict.verdict).toBe("invalid");
     expect(verdict.errors.some((error) => error.field === "members[0].repoKey")).toBe(true);
   });
 
-  test.each(ACCEPTED_REPO_KEYS)("$name is accepted and echoed verbatim", (entry) => {
+  test.each(ACCEPTED_CLONE_KEYS)("$name is accepted and echoed verbatim", (entry) => {
     const verdict = declared(acceptedPlan(entry.name));
     expect(verdict.verdict).toBe("valid");
-    expect(verdict.members?.[0]?.repoKey).toBe(entry.repoKey);
+    expect(verdict.members?.[0]?.repoKey).toBe(entry.cloneKey);
   });
 });

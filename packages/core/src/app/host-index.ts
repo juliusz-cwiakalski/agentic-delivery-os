@@ -19,7 +19,8 @@ import {
   HOST_INDEX_INITIAL_REVISION,
   HOST_INDEX_MAX_ENTRIES,
   HOST_INDEX_SCHEMA,
-  PROJECT_KEY_MAX_BASENAME_LENGTH,
+  PRODUCT_HOST_INDEX_SCHEMA,
+  CLONE_KEY_MAX_BASENAME_LENGTH,
   PROJECT_KEY_PATTERN,
   type HostIndexConflict,
   type HostIndexDocument,
@@ -79,14 +80,14 @@ const isNonEmptyString = (value: unknown): value is string =>
  * key, so `.`, `..`, or any other segment-shaped value would escape the project
  * container. An unparsable key makes the whole document corrupt.
  */
-const isMintedProjectKey = (key: string): boolean => {
+const isMintedCloneKey = (key: string): boolean => {
   if (!PROJECT_KEY_PATTERN.test(key)) return false;
   // The key is `<sanitised basename>-<eight hex>`; the basename part must obey
   // the mint bounds exactly, so an over-long or unsanitised key is corrupt.
   const basename = key.slice(0, key.length - 9);
   return (
     basename.length >= 1 &&
-    basename.length <= PROJECT_KEY_MAX_BASENAME_LENGTH &&
+    basename.length <= CLONE_KEY_MAX_BASENAME_LENGTH &&
     sanitizeProjectBasename(basename) === basename
   );
 };
@@ -104,7 +105,9 @@ export const parseHostIndexDocument = (text: string): HostIndexDocument | undefi
     return undefined;
   }
   if (!isRecord(parsed)) return undefined;
-  if (parsed.schema !== HOST_INDEX_SCHEMA) return undefined;
+  if (parsed.schema !== HOST_INDEX_SCHEMA && parsed.schema !== PRODUCT_HOST_INDEX_SCHEMA) {
+    return undefined;
+  }
   const revision = parsed.revision;
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) return undefined;
   const projects = parsed.projects;
@@ -123,20 +126,22 @@ export const parseHostIndexDocument = (text: string): HostIndexDocument | undefi
     ) {
       return undefined;
     }
-    if (!isMintedProjectKey(projectKey)) return undefined;
-    entries.push({ projectKey, projectIdentifier, root, stateLocation, lastWrittenAt });
+    if (!isMintedCloneKey(projectKey)) return undefined;
+    entries.push({ cloneKey: projectKey, projectIdentifier, root, stateLocation, lastWrittenAt });
   }
-  return { schema: HOST_INDEX_SCHEMA, revision, projects: entries };
+  const schema =
+    parsed.schema === PRODUCT_HOST_INDEX_SCHEMA ? PRODUCT_HOST_INDEX_SCHEMA : HOST_INDEX_SCHEMA;
+  return { schema, revision, projects: entries };
 };
 
 /** Serialize one index document (stable field order, newline-terminated). */
 export const serializeHostIndexDocument = (document: HostIndexDocument): string =>
   `${JSON.stringify(
     {
-      schema: document.schema,
+      schema: PRODUCT_HOST_INDEX_SCHEMA,
       revision: document.revision,
       projects: document.projects.map((entry) => ({
-        projectKey: entry.projectKey,
+        projectKey: entry.cloneKey,
         projectIdentifier: entry.projectIdentifier,
         root: entry.root,
         stateLocation: entry.stateLocation,
@@ -152,7 +157,7 @@ export const corruptHostIndexSiblingName = (recordedAt: string): string =>
   `${HOST_INDEX_ARTIFACT_NAME}.${recordedAt.replace(/[^0-9A-Za-z]+/gu, "-")}${HOST_INDEX_CORRUPT_SUFFIX}`;
 
 const byKey = (left: HostIndexEntry, right: HostIndexEntry): number =>
-  left.projectKey < right.projectKey ? -1 : left.projectKey > right.projectKey ? 1 : 0;
+  left.cloneKey < right.cloneKey ? -1 : left.cloneKey > right.cloneKey ? 1 : 0;
 
 const ordered = (entries: readonly HostIndexEntry[]): readonly HostIndexEntry[] =>
   [...entries].sort(byKey).slice(0, HOST_INDEX_MAX_ENTRIES);
@@ -169,7 +174,7 @@ const sameContent = (
     const other = b[index];
     return (
       other !== undefined &&
-      entry.projectKey === other.projectKey &&
+      entry.cloneKey === other.cloneKey &&
       entry.projectIdentifier === other.projectIdentifier &&
       entry.root === other.root &&
       entry.stateLocation === other.stateLocation
@@ -191,7 +196,7 @@ export const maintainHostIndex = (input: HostIndexMaintenanceInput): HostIndexMa
       revision: HOST_INDEX_INITIAL_REVISION + 1,
       projects: [
         {
-          projectKey: registration.projectKey,
+          cloneKey: registration.cloneKey,
           projectIdentifier: registration.projectIdentifier,
           root: registration.root,
           stateLocation: registration.stateLocation,
@@ -216,7 +221,7 @@ export const maintainHostIndex = (input: HostIndexMaintenanceInput): HostIndexMa
   const warnings: string[] = [];
 
   // DEC-18: a key already held under another identifier is never adopted.
-  const held = existing.find((entry) => entry.projectKey === registration.projectKey);
+  const held = existing.find((entry) => entry.cloneKey === registration.cloneKey);
   if (held !== undefined && held.projectIdentifier !== registration.projectIdentifier) {
     return {
       outcome: "conflict",
@@ -224,11 +229,11 @@ export const maintainHostIndex = (input: HostIndexMaintenanceInput): HostIndexMa
       revision,
       entries: existing,
       warnings: [
-        `project key ${registration.projectKey} is already registered to another checkout ` +
+        `project key ${registration.cloneKey} is already registered to another checkout ` +
           `(${held.root} and ${registration.root}); the existing entry is kept unchanged`,
       ],
       conflict: {
-        projectKey: registration.projectKey,
+        cloneKey: registration.cloneKey,
         existingIdentifier: held.projectIdentifier,
         existingRoot: held.root,
         candidateIdentifier: registration.projectIdentifier,
@@ -249,23 +254,23 @@ export const maintainHostIndex = (input: HostIndexMaintenanceInput): HostIndexMa
 
   // Always re-derive every reported state location from its key (F-2, DEC-4).
   const rewritten = kept.map((entry) => {
-    const derived = projectStateRoot(hostRoot, entry.projectKey);
+    const derived = projectStateRoot(hostRoot, entry.cloneKey);
     if (entry.stateLocation === derived) return entry;
     warnings.push(
-      `project ${entry.projectKey} recorded state location ${entry.stateLocation} disagrees with ` +
+      `project ${entry.cloneKey} recorded state location ${entry.stateLocation} disagrees with ` +
         "the location derived from its key; the derived location is reported",
     );
     return { ...entry, stateLocation: derived };
   });
 
   const candidate: HostIndexEntry = {
-    projectKey: registration.projectKey,
+    cloneKey: registration.cloneKey,
     projectIdentifier: registration.projectIdentifier,
     root: registration.root,
     stateLocation: registration.stateLocation,
     lastWrittenAt: registration.recordedAt,
   };
-  const currentIndex = rewritten.findIndex((entry) => entry.projectKey === registration.projectKey);
+  const currentIndex = rewritten.findIndex((entry) => entry.cloneKey === registration.cloneKey);
   const nextEntries = [...rewritten];
   if (currentIndex < 0) {
     nextEntries.push(candidate);

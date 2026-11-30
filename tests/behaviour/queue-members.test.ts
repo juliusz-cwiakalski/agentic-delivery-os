@@ -33,16 +33,16 @@ describe("TC-XQUEUE-001 one entry and one lane per declared member", () => {
     // A replay is the delivered noop: nothing new is materialized.
     expect(data(added.stdout).result).toBe("noop");
     expect(data(added.stdout).members).toEqual([
-      { ref: MEMBER_REFS.api, repoKey: API_MEMBER.repoKey, lane: MEMBER_REFS.api },
-      { ref: MEMBER_REFS.web, repoKey: WEB_MEMBER.repoKey, lane: MEMBER_REFS.web },
+      { ref: MEMBER_REFS.api, cloneKey: API_MEMBER.cloneKey, lane: MEMBER_REFS.api },
+      { ref: MEMBER_REFS.web, cloneKey: WEB_MEMBER.cloneKey, lane: MEMBER_REFS.web },
     ]);
 
     const listed = await world.harness.run(["queue", "list", "--json"]);
     expect(listed.exitCode).toBe(0);
     const listedEntries = entries(listed.stdout);
     expect(listedEntries.map((entry) => entry.ref)).toEqual([MEMBER_REFS.api, MEMBER_REFS.web]);
-    expect(listedEntries[0]?.repository).toBe(API_MEMBER.repoKey);
-    expect(listedEntries[1]?.repository).toBe(WEB_MEMBER.repoKey);
+    expect(listedEntries[0]?.repository).toBe(API_MEMBER.cloneKey);
+    expect(listedEntries[1]?.repository).toBe(WEB_MEMBER.cloneKey);
     expect(listedEntries.some((entry) => entry.ref === CHANGE_REF)).toBe(false);
     // The auto-declared declared edge rides the delivered dependency field.
     expect(listedEntries[1]?.deps).toEqual([MEMBER_REFS.api]);
@@ -181,7 +181,7 @@ describe("TC-XQUEUE-006 release addresses exactly one member ref", () => {
     expect(released.exitCode).toBe(0);
     expect(data(released.stdout).result).toBe("released");
     expect((data(released.stdout).lease as Record<string, unknown>).repository).toBe(
-      WEB_MEMBER.repoKey,
+      WEB_MEMBER.cloneKey,
     );
 
     const listed = await world.harness.run(["queue", "list", "--json"]);
@@ -190,7 +190,7 @@ describe("TC-XQUEUE-006 release addresses exactly one member ref", () => {
       MEMBER_REFS.web,
     ]);
     const leases = data(listed.stdout).leases as Array<Record<string, unknown>>;
-    expect(leases.map((lease) => lease.repository)).toEqual([API_MEMBER.repoKey]);
+    expect(leases.map((lease) => lease.repository)).toEqual([API_MEMBER.cloneKey]);
     expect(leases[0]?.holder).toBe(apiLease.holder);
     expect(leases[0]?.leaseId).toBe(apiLease.leaseId);
 

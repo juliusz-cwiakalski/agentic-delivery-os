@@ -88,8 +88,8 @@ describe("config human goldens", () => {
     expect(payload.skippedLayers).toEqual([
       { layer: "system", reason: "missing" },
       { layer: "user-global", reason: "missing" },
-      { layer: "project-committed", reason: "missing" },
-      { layer: "project-local", reason: "missing" },
+      { layer: "repository-committed", reason: "missing" },
+      { layer: "repository-local", reason: "missing" },
     ]);
   });
 });

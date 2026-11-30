@@ -20,7 +20,7 @@ const omit = (key: keyof MemberSpec): MemberSpec => {
 };
 
 export const REQUIRED_MEMBER_CASES: readonly RequiredMemberCase[] = [
-  { name: "missing repoKey", plan: only(omit("repoKey")), field: "members[0].repoKey" },
+  { name: "missing repoKey", plan: only(omit("cloneKey")), field: "members[0].repoKey" },
   { name: "missing slice", plan: only(omit("slice")), field: "members[0].slice" },
   { name: "missing branch", plan: only(omit("branch")), field: "members[0].branch" },
   { name: "missing gates", plan: only(omit("gates")), field: "members[0].gates" },

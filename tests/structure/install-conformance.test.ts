@@ -30,7 +30,7 @@ const coverage = JSON.parse(
 
 describe("TC-INST-100 the composed set is exactly 30 by name and order", () => {
   test("push is last, provider is immediately before it, loop three from last, install four from last, and supervise five from last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(30);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(32);
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
     expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("push");
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
@@ -63,6 +63,8 @@ describe("TC-INST-100 the composed set is exactly 30 by name and order", () => {
       "steer",
       "metrics",
       "supervise",
+      "products",
+      "clones",
       "install",
       "loop",
       "provider",

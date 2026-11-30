@@ -860,7 +860,7 @@ const desiredEntry = (
   const repository = request.repository ?? current?.repository;
   const repositoryRoot = request.repositoryRoot ?? current?.repositoryRoot;
   // A declared member entry binds the member repository key only (GH-310
-  // DEC-2, DM-6): the plan carries the member `repoKey`, never that member's
+  // DEC-2, DM-6): the plan carries the member `cloneKey`, never that member's
   // checkout root, and the delivered root is the declaring checkout's own. The
   // pair-or-absent rule is unchanged for every delivered ref.
   if (!isMemberRef(ref) && (repository === undefined) !== (repositoryRoot === undefined)) {

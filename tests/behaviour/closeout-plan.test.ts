@@ -480,9 +480,9 @@ describe("TC-XCLOSE-004 member plan shape rides the delivered step ids", () => {
   test("member facts produce the same twelve steps plus ordered member projections", () => {
     const plan = buildCloseoutPlan(memberCloseoutFacts(observations));
     expect(plan.steps.map((step) => step.stepId)).toEqual(EXPECTED_STEP_IDS);
-    expect(plan.members?.map((entry) => entry.observation.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+    expect(plan.members?.map((entry) => entry.observation.cloneKey)).toEqual([
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
     expect(plan.members?.every((entry) => entry.cleanup === "would-apply")).toBe(true);
     expect(plan.members?.every((entry) => entry.issueClosure === "would-apply")).toBe(true);

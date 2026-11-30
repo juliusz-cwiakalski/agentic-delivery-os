@@ -9,7 +9,7 @@ import { createSelectionHarness } from "../fixtures/board/selection";
 describe("TC-BOARD-050 envelope and exit projection", () => {
   test("a produced board and a refusal keep the five-field envelope", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
     });
     try {

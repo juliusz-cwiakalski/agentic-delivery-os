@@ -164,7 +164,7 @@ export const readMetricsBaselineLog = (input: MetricsBaselineReadInput): Metrics
   } catch {
     return { ok: false, state: "unreadable" };
   }
-  const parsed = parseConfigYaml(text, "project-committed", path);
+  const parsed = parseConfigYaml(text, "repository-committed", path);
   if (!parsed.ok) return { ok: false, state: "unparseable" };
   return validateMetricsBaselineDocument(parsed.facts.values);
 };

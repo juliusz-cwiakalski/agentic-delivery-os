@@ -44,7 +44,11 @@ const pageFor = (command: string): string =>
                             ? `${M4_PAGE_ROOT}/push.md`
                             : command === "sync"
                               ? `${M4_PAGE_ROOT}/sync.md`
-                              : `${PAGE_ROOT}/${command}.md`;
+                              : command === "products"
+                                ? `${M4_PAGE_ROOT}/products.md`
+                                : command === "clones"
+                                  ? `${M4_PAGE_ROOT}/clones.md`
+                                  : `${PAGE_ROOT}/${command}.md`;
 const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };

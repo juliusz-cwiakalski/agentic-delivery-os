@@ -22,8 +22,9 @@ export const CURRENT_LAYER = ".jaiship/config.yaml";
 export const RUNTIME_PROJECT_FILES = [
   ".jaiship/config.local.yaml",
   ".jaiship/projects.yaml",
+  ".jaiship/products.local.yaml",
 ] as const;
-const RUNTIME_PROJECT_PATTERN = /(^|\/)[^/]*(?:config\.local\.yaml|projects\.yaml)$/;
+const RUNTIME_PROJECT_PATTERN = /(^|\/)[^/]*(?:config\.local\.yaml|projects\.yaml|products\.local\.yaml)$/;
 
 type DeclaredShim = {
   readonly id: string;
@@ -200,7 +201,7 @@ const probeIgnoreRules = (root: string): { readonly failures: string[] } => {
       }).status === 0;
     for (const path of RUNTIME_PROJECT_FILES) {
       if (!ignored(path)) {
-        failures.push(`runtime-written project file is not ignored: ${path}`);
+        failures.push(`runtime-written repository file is not ignored: ${path}`);
       }
     }
     if (ignored(CURRENT_LAYER)) {
@@ -279,7 +280,7 @@ export const scanTree = (root: string, options: TreeOptions = {}): TreeOutcome =
     detail: trackedRuntime.map((entry) => entry.path).join(", "),
   });
   for (const entry of trackedRuntime) {
-    failures.push(`tracked runtime-written project file: ${entry.path}`);
+    failures.push(`tracked runtime-written repository file: ${entry.path}`);
   }
 
   return { failures, priorRootPrefixes: reportedPrefixes, checks };

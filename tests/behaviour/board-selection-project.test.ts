@@ -9,7 +9,7 @@ import { createSelectionHarness } from "../fixtures/board/selection";
 describe("TC-BOARD-013/014 --project selection", () => {
   test("a managed key narrows and reads no other repository", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }, { projectKey: "delivery-b" }],
+      repositories: [{ cloneKey: "delivery-a" }, { cloneKey: "delivery-b" }],
       invokingKey: "delivery-a",
     });
     try {
@@ -26,7 +26,7 @@ describe("TC-BOARD-013/014 --project selection", () => {
 
   test("an unmanaged key, including a group key, is board.repository-unknown", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
     });
     try {
@@ -42,7 +42,7 @@ describe("TC-BOARD-013/014 --project selection", () => {
 
   test("grammar refusals are fallback.invocation before any read", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: "delivery-a",
     });
     try {

@@ -64,7 +64,7 @@ import {
   brandOf,
   createHostFixture,
   type HostFixture,
-  projectScopeFor,
+  cloneScopeFor,
   stateOverrideVariable,
 } from "./state-scope";
 
@@ -84,7 +84,7 @@ export type ProductionProjectsHarness = {
   readonly home: string;
   readonly checkout: string;
   readonly workingDirectory: string;
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly stateLocation: string;
   readonly store: StateStorePort;
   /** The observability-only index counters (reads, writes, lists). */
@@ -239,7 +239,7 @@ export const createProductionProjectsHarness = (
   // answers through the classified refusal program, which the suite asserts.
   const resolved = (() => {
     try {
-      return projectScopeFor({
+      return cloneScopeFor({
         cwd: options.workingDirectory,
         hostRoot: host.hostRoot,
         home: host.home,
@@ -306,11 +306,11 @@ export const createProductionProjectsHarness = (
     home: host.home,
     checkout: options.workingDirectory,
     workingDirectory: options.workingDirectory,
-    projectKey:
+    cloneKey:
       resolved === undefined
         ? ""
         : resolved.scope.kind === "project"
-          ? resolved.scope.projectKey
+          ? resolved.scope.cloneKey
           : resolved.scope.stateLocation,
     stateLocation: resolved?.scope.stateLocation ?? stateDirectory,
     store,
@@ -371,14 +371,14 @@ export const removeDirectoryTree = (directory: string): void => {
  * a fixture seeds through this same derived location so the assertion is about
  * the projection rather than about a hand-made directory.
  */
-export const projectStoreFor = (hostRoot: string, projectKey: string) =>
+export const projectStoreFor = (hostRoot: string, cloneKey: string) =>
   createStateStore(
     {
       level: "local",
       workspaceId: "default",
       fenceNamespace: "cli",
       schemaVersion: STATE_SCHEMA_VERSION,
-      stateDirectory: projectStateRoot(hostRoot, projectKey),
+      stateDirectory: projectStateRoot(hostRoot, cloneKey),
     },
     { driver: "jsonl", edge: createNodeStateEdge() },
   );
@@ -386,12 +386,12 @@ export const projectStoreFor = (hostRoot: string, projectKey: string) =>
 /** Make one project's state root `ready` and seed attempts through the ledger. */
 export const seedProjectAttempts = (
   hostRoot: string,
-  projectKey: string,
+  cloneKey: string,
   records: readonly DispatchAttemptRecord[],
 ): void => {
-  const store = projectStoreFor(hostRoot, projectKey);
+  const store = projectStoreFor(hostRoot, cloneKey);
   for (const record of records) {
-    const appended = appendDispatchAttempt(store, `fixture-${projectKey}`, record);
+    const appended = appendDispatchAttempt(store, `fixture-${cloneKey}`, record);
     if (!appended.ok) throw new Error(`attempt seed failed: ${appended.code}`);
   }
 };
@@ -399,12 +399,12 @@ export const seedProjectAttempts = (
 /** Seed divergences into the same project store. */
 export const seedProjectDivergences = (
   hostRoot: string,
-  projectKey: string,
+  cloneKey: string,
   records: readonly DispatchDivergenceRecord[],
 ): void => {
-  const store = projectStoreFor(hostRoot, projectKey);
+  const store = projectStoreFor(hostRoot, cloneKey);
   for (const record of records) {
-    const appended = appendDispatchDivergence(store, `fixture-${projectKey}`, record);
+    const appended = appendDispatchDivergence(store, `fixture-${cloneKey}`, record);
     if (!appended.ok) throw new Error(`divergence seed failed: ${appended.code}`);
   }
 };
@@ -445,14 +445,14 @@ const payloadOfAttempt = (record: DispatchAttemptRecord): StateJsonValue => {
  */
 export const seedProjectAttemptsLedger = (
   hostRoot: string,
-  projectKey: string,
+  cloneKey: string,
   records: readonly DispatchAttemptRecord[],
 ): void => {
-  const store = projectStoreFor(hostRoot, projectKey);
+  const store = projectStoreFor(hostRoot, cloneKey);
   const read = store.readRecords();
   if (!read.ok) throw new Error(`store path unavailable: ${read.error.code}`);
   const ledgerPath = read.value.evidence.storePath;
-  const stateDirectory = projectStateRoot(hostRoot, projectKey);
+  const stateDirectory = projectStateRoot(hostRoot, cloneKey);
   mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
   writeFileSync(
     join(stateDirectory, "header.default.json"),

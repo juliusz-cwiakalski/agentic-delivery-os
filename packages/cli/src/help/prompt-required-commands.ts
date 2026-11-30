@@ -34,6 +34,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "steer",
   "metrics",
   "supervise",
+  // GH-408 appends the live product and clone families ahead of the tail.
+  "products",
+  "clones",
   // GH-346 appends the install lifecycle family as the twenty-sixth.
   "install",
   // GH-348 appends the loop supervision family as the twenty-seventh.

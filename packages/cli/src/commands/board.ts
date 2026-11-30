@@ -83,17 +83,39 @@ const failure = (kind: string, code: string, summary?: string): BoardFailure => 
 
 /** Build the board command definition over the injected selection and reads. */
 export const createBoardCommandDefinition = (runtime: BoardCommandRuntime): CommandDefinition => ({
-  flags: ["--all", "--project"],
-  requiresValue: ["--project"],
-  conflicts: [["--all", "--project"]],
+  flags: ["--all", "--project", "--clone", "--product"],
+  requiresValue: ["--project", "--clone", "--product"],
+  conflicts: [
+    ["--all", "--project"],
+    ["--all", "--clone"],
+  ],
   positionals: { max: 0 },
   humanText: (data: unknown, brand: BrandIdentity): string =>
     renderBoardHuman(data as BoardData, brand),
   handler: async (invocation) => {
     // Grammar refusals are the delivered `fallback.invocation` (DEC-17) and
     // happen before any source is read.
+    // GH-408 F-3: the board stays per-clone and is never product-scoped.
+    if (invocation.flags["--product"] !== undefined) {
+      return failure(
+        "input",
+        "input.value.rejected",
+        "the board is per-clone: --product is refused; use --clone or --project",
+      );
+    }
+    const cloneFlag = invocation.flags["--clone"];
     const projectFlag = invocation.flags["--project"];
-    if (projectFlag !== undefined && typeof projectFlag !== "string") {
+    if (typeof cloneFlag === "string" && typeof projectFlag === "string") {
+      return failure(
+        "input",
+        "input.value.rejected",
+        "--clone and --project are mutually exclusive; choose one",
+      );
+    }
+    if (
+      (cloneFlag !== undefined && typeof cloneFlag !== "string") ||
+      (projectFlag !== undefined && typeof projectFlag !== "string")
+    ) {
       return failure(
         "fallback",
         "fallback.invocation",

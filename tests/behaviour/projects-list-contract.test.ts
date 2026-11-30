@@ -19,6 +19,8 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
+import type { HostIndexEntry } from "../../packages/core/src/contracts/projects";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { parseHostIndexDocument } from "../../packages/core/src/app/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
 import {
@@ -95,12 +97,9 @@ const harnessFor = (host: ReturnType<typeof createHostFixture>, label: string, c
     originUrl: `https://github.com/owner/${label}.git`,
   });
 
-const writeIndex = (hostRoot: string, projects: readonly Record<string, unknown>[]): void => {
+const writeIndex = (hostRoot: string, projects: readonly HostIndexEntry[]): void => {
   mkdirSync(hostRoot, { recursive: true });
-  writeFileSync(
-    hostIndexDocumentPath(hostRoot),
-    `${JSON.stringify({ schema: HOST_INDEX_SCHEMA, revision: 7, projects }, null, 2)}\n`,
-  );
+  writeFileSync(hostIndexDocumentPath(hostRoot), hostIndexDocumentTextOf(projects, 7));
 };
 
 describe("TC-PROJ-011 envelope shape", () => {
@@ -231,7 +230,7 @@ describe("TC-PROJ-013 exit matrix, DEC-16 naming, and the three identities", () 
       const g = harnessFor(host, "gamma", gamma);
       harnesses.push(a, b, g);
       for (const harness of [a, b, g]) await register(harness);
-      const keys = { a: a.projectKey, b: b.projectKey, g: g.projectKey };
+      const keys = { a: a.cloneKey, b: b.cloneKey, g: g.cloneKey };
 
       // Step 1: healthy host.
       const healthy = await a.run(["projects", "list", "--flat", "--json"]);
@@ -402,8 +401,8 @@ describe("TC-PROJ-041 projects list writes nothing", () => {
       expect(hostIndexEntriesOf(host.hostRoot)).toHaveLength(2);
       // No state root created, removed, or pruned: the populated one survives and
       // the never-written one is still absent.
-      expect(existsSync(projectStateRoot(host.hostRoot, a.projectKey))).toBe(true);
-      expect(existsSync(projectStateRoot(host.hostRoot, b.projectKey))).toBe(false);
+      expect(existsSync(projectStateRoot(host.hostRoot, a.cloneKey))).toBe(true);
+      expect(existsSync(projectStateRoot(host.hostRoot, b.cloneKey))).toBe(false);
 
       // Lifecycle cell (b): after store-opening invocations the host root holds
       // exactly the index and the project container.
@@ -498,7 +497,7 @@ describe("TC-PROJ-042 cells 1 and 3 — first use and a present-but-unreadable r
       const firstUse = await a.run(["projects", "list", "--flat", "--json"]);
       expect(firstUse.exitCode).toBe(0);
       expect(firstUse.stderr).not.toContain("migration");
-      const row = entriesOf(firstUse).find((entry) => entry.projectKey === a.projectKey);
+      const row = entriesOf(firstUse).find((entry) => entry.projectKey === a.cloneKey);
       expect(row?.handoverState).toBe("shell");
       const daemon = row?.daemonReachable as { readonly reason?: string } | undefined;
       expect(daemon?.reason).toBe("daemon-not-mounted");
@@ -507,11 +506,11 @@ describe("TC-PROJ-042 cells 1 and 3 — first use and a present-but-unreadable r
       expect((await a.run(["queue", "add", REF, "--priority", "1", "--json"])).exitCode).toBe(0);
       expect(existsSync(a.stateLocation)).toBe(true);
       const after = await a.run(["projects", "list", "--flat", "--json"]);
-      const rowAfter = entriesOf(after).find((entry) => entry.projectKey === a.projectKey);
+      const rowAfter = entriesOf(after).find((entry) => entry.projectKey === a.cloneKey);
       expect(rowAfter?.handoverState).toBe("shell");
 
       // Cell 3: a present but unreadable state location.
-      const location = projectStateRoot(host.hostRoot, b.projectKey);
+      const location = projectStateRoot(host.hostRoot, b.cloneKey);
       removeDirectory(location);
       mkdirSync(dirname(location), { recursive: true });
       writeFileSync(location, "opaque\n");
@@ -521,7 +520,7 @@ describe("TC-PROJ-042 cells 1 and 3 — first use and a present-but-unreadable r
         | { readonly code?: string; readonly summary?: string }
         | undefined;
       expect(error?.code).toBe("repos.state-unavailable");
-      expect(error?.summary ?? "").toContain(b.projectKey);
+      expect(error?.summary ?? "").toContain(b.cloneKey);
       expect(error?.summary ?? "").toContain(location);
       expect(failed.envelope?.data).toBeUndefined();
 
@@ -565,7 +564,7 @@ describe("F-1 a tampered index key is corruption, never a traversed path", () =>
       ];
       for (const [label, key] of badKeys) {
         writeIndex(host.hostRoot, [
-          { ...baseEntry, projectKey: key, stateLocation: `${host.hostRoot}/projects/${key}` },
+          { ...baseEntry, cloneKey: key, stateLocation: `${host.hostRoot}/projects/${key}` },
         ]);
         const run = await harness.run(["projects", "list", "--flat", "--json"]);
         expect(run.exitCode, label).toBe(2);
@@ -704,7 +703,7 @@ describe("F-9 a present but unreadable directory is classified, not discovered l
       const harness = harnessFor(host, "unreadable", checkout);
       harnesses.push(harness);
       await register(harness);
-      const location = projectStateRoot(host.hostRoot, harness.projectKey);
+      const location = projectStateRoot(host.hostRoot, harness.cloneKey);
       mkdirSync(location, { recursive: true, mode: 0o700 });
       chmodSync(location, 0o100);
       try {
@@ -714,7 +713,7 @@ describe("F-9 a present but unreadable directory is classified, not discovered l
           | { readonly code?: string; readonly summary?: string }
           | undefined;
         expect(error?.code).toBe("repos.state-unavailable");
-        expect(error?.summary ?? "").toContain(harness.projectKey);
+        expect(error?.summary ?? "").toContain(harness.cloneKey);
         expect(error?.summary ?? "").toContain(location);
         expect(run.envelope?.data).toBeUndefined();
       } finally {
@@ -744,8 +743,8 @@ describe("TC-DPKUI-001 the amended group-table headers (GH-406)", () => {
       writeProjectGroupsConfig(
         harness,
         projectGroupsDocument({
-          groupKey: "platform",
-          members: [{ selector: "repoKey", value: member.repoKey }],
+          productKey: "platform",
+          members: [{ selector: "cloneKey", value: member.cloneKey }],
         }),
       );
 
@@ -768,11 +767,11 @@ describe("TC-DPKUI-001 the amended group-table headers (GH-406)", () => {
         expect(lines[0]?.includes(legacy), legacy).toBe(false);
       }
 
-      // The PRODUCT column carries the product's own key (groupKey); the
+      // The PRODUCT column carries the product's own key (productKey); the
       // REPOSITORY column carries the member declaration's locator.
       const cells = lines[1]?.split(/\s{2,}/u) ?? [];
       expect(cells[0]).toBe("platform");
-      expect(cells[1]).toBe(member.repoKey);
+      expect(cells[1]).toBe(member.cloneKey);
     } finally {
       harness.dispose();
       removeDirectory(workspace);

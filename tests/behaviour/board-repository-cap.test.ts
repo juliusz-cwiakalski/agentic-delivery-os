@@ -6,9 +6,9 @@ import { describe, expect, test } from "bun:test";
 import { BOARD_MAX_REPOSITORIES } from "../../packages/core/src/contracts/index";
 import { createSelectionHarness } from "../fixtures/board/selection";
 
-const keys = (count: number): readonly { readonly projectKey: string }[] =>
+const keys = (count: number): readonly { readonly cloneKey: string }[] =>
   Array.from({ length: count }, (_, index) => ({
-    projectKey: `repository-${String(index).padStart(3, "0")}`,
+    cloneKey: `repository-${String(index).padStart(3, "0")}`,
   }));
 
 describe("TC-BOARD-064 repository cap", () => {

@@ -60,7 +60,7 @@ const memberPlanWorld = (planText: string): PlanWorld => ({
   },
 });
 
-/** A syntactically valid member plan whose two entries duplicate a repoKey. */
+/** A syntactically valid member plan whose two entries duplicate a cloneKey. */
 const invalidMemberPlan = (): string =>
   planYaml({
     members: [memberSpec(API_MEMBER), memberSpec(API_MEMBER, { branch: "feat/GH-310/dup" })],
@@ -96,8 +96,8 @@ describe("TC-XCTR-002 plan validation writes nothing on valid and invalid member
 const twoMemberWorld = (): MemberGatesWorld => ({
   members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
 });
 
@@ -106,7 +106,7 @@ const eightMembers = (): readonly PlanMemberDeclaration[] => {
   const generated = Array.from({ length: 6 }, (_, index): PlanMemberDeclaration => {
     const suffix = `${String(index + 3).padStart(2, "0")}000000`;
     return {
-      repoKey: `svc-${String(index)}-${suffix}`,
+      cloneKey: `svc-${String(index)}-${suffix}`,
       slice: `packages/svc-${String(index)} — slice`,
       branch: `feat/GH-310/svc-${String(index)}`,
       pullRequest: String(320 + index),
@@ -118,12 +118,12 @@ const eightMembers = (): readonly PlanMemberDeclaration[] => {
 };
 
 const memberFixtureOf = (member: PlanMemberDeclaration): MemberFixture => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   slice: member.slice,
   branch: member.branch,
   pullRequest: member.pullRequest ?? "",
   headSha: "0123456789abcdef0123456789abcdef01234567",
-  label: member.repoKey,
+  label: member.cloneKey,
 });
 
 const eightMemberWorld = (): MemberGatesWorld => {
@@ -131,7 +131,7 @@ const eightMemberWorld = (): MemberGatesWorld => {
   return {
     members,
     reads: Object.fromEntries(
-      members.map((member) => [member.repoKey, greenMemberReads(memberFixtureOf(member))]),
+      members.map((member) => [member.cloneKey, greenMemberReads(memberFixtureOf(member))]),
     ),
   };
 };
@@ -226,9 +226,9 @@ describe("TC-XCTR-002 closeout plan mode over a member plan writes nothing", () 
     const data = closeoutData(run.envelope);
     expect(data.mode).toBe("plan");
     expect(data.members?.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
-      DOCS_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
+      DOCS_MEMBER.cloneKey,
     ]);
     expect(run.state.records).toEqual([]);
     expect(run.state.fence.acquired).toBe(0);
@@ -249,7 +249,7 @@ describe("TC-XBOUND-004 the eight-member report fits the machine bound and names
       members,
       reads: Object.fromEntries(
         members.map((member, index) => [
-          member.repoKey,
+          member.cloneKey,
           index === 0
             ? greenMemberReads(memberFixtureOf(member))
             : greenMemberReads(memberFixtureOf(member), {
@@ -275,7 +275,7 @@ describe("TC-XBOUND-004 the eight-member report fits the machine bound and names
     expect(data.overall).toBe("fail");
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.definitionOfDone.members).toHaveLength(members.length);
-    expect(data.blockingMembers).toEqual(members.slice(1).map((member) => member.repoKey));
+    expect(data.blockingMembers).toEqual(members.slice(1).map((member) => member.cloneKey));
     expect(Buffer.byteLength(JSON.stringify(data), "utf8")).toBeLessThanOrEqual(
       VERIFY_GATES_MAX_MACHINE_BYTES,
     );

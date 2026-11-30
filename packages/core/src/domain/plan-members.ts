@@ -4,7 +4,7 @@
  *
  * No I/O, clock, randomness, or configuration access: gate identifiers are
  * shape-checked only and capability resolution belongs to `verify gates`. The
- * module is the single source of the `<canonicalChangeRef>@<repoKey>` identity
+ * module is the single source of the `<canonicalChangeRef>@<cloneKey>` identity
  * reused by the queue.
  */
 import {
@@ -47,19 +47,19 @@ export const canonicalChangeRef = (value: string): string | undefined => {
   return canonical.length <= QUEUE_MAX_REF_CHARS ? canonical : undefined;
 };
 
-/** The derived member ref `<canonicalChangeRef>@<repoKey>` (DEC-2). */
-export const memberRefFor = (changeRef: string, repoKey: string): string =>
-  `${changeRef}${MEMBER_REF_SEPARATOR}${repoKey}`;
+/** The derived member ref `<canonicalChangeRef>@<cloneKey>` (DEC-2). */
+export const memberRefFor = (changeRef: string, cloneKey: string): string =>
+  `${changeRef}${MEMBER_REF_SEPARATOR}${cloneKey}`;
 
-/** One parsed member ref: the canonical change ref and the preserved repoKey. */
+/** One parsed member ref: the canonical change ref and the preserved cloneKey. */
 export type ParsedMemberRef = {
   readonly changeRef: string;
-  readonly repoKey: string;
+  readonly cloneKey: string;
 };
 
 /**
  * Recognize a member ref. The change-ref part canonicalizes exactly as the
- * delivered form does; the repoKey is preserved verbatim and must match the
+ * delivered form does; the cloneKey is preserved verbatim and must match the
  * delivered repo-key grammar. Anything else is `undefined`.
  */
 export const parseMemberRef = (value: string): ParsedMemberRef | undefined => {
@@ -67,10 +67,10 @@ export const parseMemberRef = (value: string): ParsedMemberRef | undefined => {
   const at = text.indexOf(MEMBER_REF_SEPARATOR);
   if (at <= 0 || at !== text.lastIndexOf(MEMBER_REF_SEPARATOR)) return undefined;
   const changeRef = canonicalChangeRef(text.slice(0, at));
-  const repoKey = text.slice(at + 1);
-  if (changeRef === undefined || !PROJECT_KEY_PATTERN.test(repoKey)) return undefined;
-  return memberRefFor(changeRef, repoKey).length <= QUEUE_MAX_REF_CHARS
-    ? { changeRef, repoKey }
+  const cloneKey = text.slice(at + 1);
+  if (changeRef === undefined || !PROJECT_KEY_PATTERN.test(cloneKey)) return undefined;
+  return memberRefFor(changeRef, cloneKey).length <= QUEUE_MAX_REF_CHARS
+    ? { changeRef, cloneKey }
     : undefined;
 };
 
@@ -124,7 +124,7 @@ const parseDependencyList = (raw: unknown, field: string): StringListParse => {
   for (const entry of raw.slice(0, PLAN_MAX_MEMBER_DEPENDS_ON)) {
     const value = nonEmptyString(entry);
     if (value === undefined) {
-      errors.push(memberError(field, "invalid", "expected a non-empty repoKey"));
+      errors.push(memberError(field, "invalid", "expected a non-empty cloneKey"));
       continue;
     }
     values.push(value);
@@ -168,7 +168,7 @@ export const parsePlanMembers = (
         errors.push(memberError(`${position}.${key}`, "invalid", "unknown member field"));
       }
     }
-    const repoKey = nonEmptyString(value.repoKey);
+    const cloneKey = nonEmptyString(value.repoKey);
     const slice = nonEmptyString(value.slice);
     const branch = nonEmptyString(value.branch);
     const pullRequest =
@@ -178,7 +178,7 @@ export const parsePlanMembers = (
         errors.push(memberError(`${position}.${required}`, "missing", "required member field"));
       }
     }
-    if (Object.hasOwn(value, "repoKey") && repoKey === undefined) {
+    if (Object.hasOwn(value, "repoKey") && cloneKey === undefined) {
       errors.push(memberError(`${position}.repoKey`, "invalid", "expected a non-empty string"));
     }
     if (Object.hasOwn(value, "slice") && slice === undefined) {
@@ -190,18 +190,18 @@ export const parsePlanMembers = (
     if (value.pullRequest !== undefined && pullRequest === undefined) {
       errors.push(memberError(`${position}.pullRequest`, "invalid", "expected a non-empty string"));
     }
-    if (repoKey !== undefined && !PROJECT_KEY_PATTERN.test(repoKey)) {
+    if (cloneKey !== undefined && !PROJECT_KEY_PATTERN.test(cloneKey)) {
       errors.push(
         memberError(`${position}.repoKey`, "invalid", "expected the delivered repo-key grammar"),
       );
     }
-    if (repoKey !== undefined && declared.has(repoKey)) {
-      errors.push(memberError(`${position}.repoKey`, "invalid", "duplicate member repoKey"));
+    if (cloneKey !== undefined && declared.has(cloneKey)) {
+      errors.push(memberError(`${position}.cloneKey`, "invalid", "duplicate member cloneKey"));
     }
-    if (repoKey !== undefined) declared.add(repoKey);
-    if (repoKey !== undefined) {
+    if (cloneKey !== undefined) declared.add(cloneKey);
+    if (cloneKey !== undefined) {
       const canonical = canonicalChangeRef(changeRef) ?? changeRef;
-      if (memberRefFor(canonical, repoKey).length > QUEUE_MAX_REF_CHARS) {
+      if (memberRefFor(canonical, cloneKey).length > QUEUE_MAX_REF_CHARS) {
         errors.push(
           memberError(`${position}.repoKey`, "invalid", "derived member ref is too long"),
         );
@@ -215,7 +215,7 @@ export const parsePlanMembers = (
         : parseDependencyList(value.dependsOn, `${position}.dependsOn`);
     if (dependsOn !== undefined) errors.push(...dependsOn.errors);
     entries.push({
-      repoKey: repoKey ?? "",
+      cloneKey: cloneKey ?? "",
       slice: slice ?? "",
       branch: branch ?? "",
       ...(pullRequest === undefined ? {} : { pullRequest }),
@@ -226,7 +226,7 @@ export const parsePlanMembers = (
 
   // Dependency targets, self edges, and cycles are checked against the whole
   // declared set, so a forward reference is not a defect.
-  const declaredKeys = new Set(entries.map((entry) => entry.repoKey).filter((key) => key !== ""));
+  const declaredKeys = new Set(entries.map((entry) => entry.cloneKey).filter((key) => key !== ""));
   const edges = new Map<string, readonly string[]>();
   bounded.forEach((value, index) => {
     if (!isRecord(value) || value.dependsOn === undefined) return;
@@ -252,7 +252,7 @@ export const parsePlanMembers = (
     }
   });
   for (const member of cycleMembers(edges)) {
-    const index = entries.findIndex((entry) => entry.repoKey === member);
+    const index = entries.findIndex((entry) => entry.cloneKey === member);
     if (index < 0) continue;
     errors.push(memberError(`members[${index}].dependsOn`, "invalid", "dependency cycle"));
   }

@@ -122,9 +122,9 @@ describe("TC-PROJ-001 two checkouts, one ref: disjoint phase and queue state", (
       });
       harnesses.push(a, b);
 
-      expect(a.projectKey).not.toBe(b.projectKey);
+      expect(a.cloneKey).not.toBe(b.cloneKey);
       expect(a.stateLocation).not.toBe(b.stateLocation);
-      for (const key of [a.projectKey, b.projectKey]) {
+      for (const key of [a.cloneKey, b.cloneKey]) {
         expect(key).not.toContain("/");
         expect([".", ".."]).not.toContain(key);
       }
@@ -291,7 +291,7 @@ describe("TC-PROJ-002 no read surface observes the other checkout", () => {
         [b, a],
       ] as const) {
         for (const text of outputs.get(mine) ?? []) {
-          expect(text).not.toContain(other.projectKey);
+          expect(text).not.toContain(other.cloneKey);
           expect(text).not.toContain(other.stateLocation);
           expect(text).not.toContain(other.checkout);
         }

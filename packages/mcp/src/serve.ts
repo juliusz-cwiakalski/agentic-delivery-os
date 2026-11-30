@@ -35,7 +35,7 @@ import {
 } from "@delivery-os/adapters/repo";
 import {
   resolveOwnerHoldFact,
-  resolveProjectScope,
+  resolveCloneScope,
   type StateScopeRoots,
   stateScopeRoots,
   suiteMapReadOfDocument,
@@ -298,7 +298,7 @@ export type ServeState =
  * two surfaces cannot disagree about where a repository's state lives.
  */
 export const composeServeState = (facts: ServeStateFacts): ServeState => {
-  const scope = resolveProjectScope({
+  const scope = resolveCloneScope({
     environment: facts.environment,
     environmentPrefix: facts.brand.environmentPrefix,
     stateDirectoryName: facts.brand.stateDirectoryName,

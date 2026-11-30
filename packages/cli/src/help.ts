@@ -141,10 +141,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["status"],
     "Collect the nine-section delivery digest",
-    ["<binary> status [--repo <path>]", "<binary> status --project <groupKey>"],
+    ["<binary> status [--repo <path>]", "<binary> status --project <productKey>"],
     [
       ["--repo", "Target repository path (repeatable)"],
-      ["--project <groupKey>", "Scope the read to one configured project group"],
+      ["--project <productKey>", "Scope the read to one configured project group"],
     ],
     [
       "<binary> status",
@@ -168,7 +168,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [
       "<binary> queue <list|plan|add|prioritize|dep|claim|release|remove|reconcile> [options]",
       "<binary> queue dep [add|remove] <ref> <on-ref>",
-      "<binary> queue list --project <groupKey>",
+      "<binary> queue list --project <productKey>",
     ],
     [
       ["--next <n>", "Limit the planned next actions"],
@@ -179,7 +179,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--until <iso>", "Provider-window expiry for a park"],
       ["--reason <reason>", "Removal reason: landed | abandoned | superseded | reconciled"],
       ["--ref <ref>", "Reconcile a single entry"],
-      ["--project <groupKey>", "Scope `queue list` to one configured project group"],
+      ["--project <productKey>", "Scope `queue list` to one configured project group"],
       ["--watch", "Watch the queue (requires the resident daemon)"],
     ],
     [
@@ -197,8 +197,8 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["queue", "list"],
     "List observed queue entries",
-    ["<binary> queue list", "<binary> queue list --project <groupKey>"],
-    [["--project <groupKey>", "Scope the read to one configured project group"]],
+    ["<binary> queue list", "<binary> queue list --project <productKey>"],
+    [["--project <productKey>", "Scope the read to one configured project group"]],
     [
       "<binary> queue list",
       "<binary> queue list --json",
@@ -893,8 +893,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     summary: "Project groups: the declared repositories and their aggregate health",
     usage: ["<binary> projects <list> [options]"],
     options: [
-      ["--flat", "Return the delivered flat projects.v1 payload (deprecation alias)"],
-      ["--project <groupKey>", "Scope the read to one configured project group"],
+      ["--flat", "Return the delivered flat projects.v1 payload (permanent alias)"],
+      ["--product <productKey>", "Scope the read to one declared product"],
+      ["--project <productKey>", "Legacy alias for --product on this command"],
       ...GLOBAL_OPTIONS,
     ],
     examples: ["<binary> projects list", "<binary> projects list --json"],
@@ -903,10 +904,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   {
     path: ["projects", "list"],
     summary: "List the configured project groups, or the delivered flat payload alias",
-    usage: ["<binary> projects list [--flat] [--project <groupKey>] [options]"],
+    usage: ["<binary> projects list [--flat] [--project <productKey>] [options]"],
     options: [
       ["--flat", "Return the delivered flat projects.v1 payload (deprecation alias)"],
-      ["--project <groupKey>", "Scope the read to one configured project group"],
+      ["--project <productKey>", "Scope the read to one configured project group"],
       ...GLOBAL_OPTIONS,
     ],
     examples: [
@@ -1081,6 +1082,48 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> supervise", "<binary> supervise --json"],
   ),
+  {
+    path: ["products"],
+    summary: "Products: the declared repositories and their aggregate health",
+    usage: ["<binary> products <list> [options]"],
+    options: [
+      ["--product <productKey>", "Scope the read to one declared product"],
+      ...GLOBAL_OPTIONS,
+    ],
+    examples: ["<binary> products list", "<binary> products list --json"],
+    seeAlso: [pageIn(M4_REFERENCE_ROOT, "products")],
+  },
+  {
+    path: ["products", "list"],
+    summary: "List the declared products and their member repositories",
+    usage: ["<binary> products list [--product <productKey>] [options]"],
+    options: [
+      ["--product <productKey>", "Scope the read to one declared product"],
+      ...GLOBAL_OPTIONS,
+    ],
+    examples: [
+      "<binary> products list",
+      "<binary> products list --json",
+      "<binary> products list --product platform",
+    ],
+    seeAlso: [pageIn(M4_REFERENCE_ROOT, "products")],
+  },
+  {
+    path: ["clones"],
+    summary: "The flat record set of delivery-managed checkouts on the host",
+    usage: ["<binary> clones <list> [options]"],
+    options: [...GLOBAL_OPTIONS],
+    examples: ["<binary> clones list", "<binary> clones list --json"],
+    seeAlso: [pageIn(M4_REFERENCE_ROOT, "clones")],
+  },
+  {
+    path: ["clones", "list"],
+    summary: "List every managed checkout with its state and handover",
+    usage: ["<binary> clones list [options]"],
+    options: [...GLOBAL_OPTIONS],
+    examples: ["<binary> clones list", "<binary> clones list --json"],
+    seeAlso: [pageIn(M4_REFERENCE_ROOT, "clones")],
+  },
 
   m4PageEntry("install")(
     ["install"],
