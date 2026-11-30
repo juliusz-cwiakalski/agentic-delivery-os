@@ -12,7 +12,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-30T23:09:46.515Z }
   delivery_planning: { started: null, completed: 2026-11-30T23:10:12.766Z }
   dor_check: { started: null, completed: 2026-11-30T23:11:49.580Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -260,45 +260,46 @@ notes:
     type: info
     date: "2026-12-01"
   - text: "Delivery plan-phase evidence (recorded by the PM from @coder's completion
-      report). P1 commit 0c8ad094: `bun test tests/gate/battery-durations-render.test.ts`
-      28 pass / 0 fail; the seven delivered pin suites 81 pass / 0 fail;
-      `pnpm typecheck` pass; TDR-0081 verified tracked and its index row Proposed.
-      P2 commit cad91ae34: `tests/gate/battery-durations-run.test.ts` 18 pass / 0
-      fail; wrapper + four re-pinned + three aggregate + build-artifact-entry 105
-      pass / 0 fail; `script-surface` OK; `pnpm typecheck` pass; aggregate `check`
+      report). P1 commit 0c8ad094: `bun test
+      tests/gate/battery-durations-render.test.ts` 28 pass / 0 fail; the seven
+      delivered pin suites 81 pass / 0 fail; `pnpm typecheck` pass; TDR-0081
+      verified tracked and its index row Proposed. P2 commit cad91ae34:
+      `tests/gate/battery-durations-run.test.ts` 18 pass / 0 fail; wrapper +
+      four re-pinned + three aggregate + build-artifact-entry 105 pass / 0 fail;
+      `script-surface` OK; `pnpm typecheck` pass; aggregate `check`
       byte-unchanged; `test` = `bun run scripts/gate/battery-durations.ts run`.
       P3 commit fcc2ec3c: declaration + selector suites 29 pass / 0 fail; four
       re-pinned suites 33 pass / 0 fail; `pnpm typecheck` pass. P4 commit
       fa3ffb48: the single full measurement `TMPDIR=$PWD/tmp/tmpdir pnpm test`
-      exit 0 with 13 754 pass / 0 fail across 13 758 tests and 1 618 files in
-      1 187.71 s; the first table's footer read `target unset`; the median
-      per-file duration was 23 ms, rounded up to 5 s, written as
-      `budgetMs: 5000`; the re-render from the same timing file printed footer
-      `target = 0.1m`; the two new phase-4 suites 33 pass / 0 fail; all
-      `tests/gate` 108 pass / 0 fail; the re-pinned/aggregate/pretest pins 87
-      pass / 0 fail; the hand-run declaration exited 0 with 57 changed paths, 12
-      affected test files, and 38 unplaced paths (all `tests/fixtures/gate/**`
-      plus `.ai/rules/testing-strategy.md`), announcing the whole-battery
-      fallback; the selective run was not executed (its plan is the whole
-      battery). The map carries 15 entries."
+      exit 0 with 13 754 pass / 0 fail across 13 758 tests and 1 618 files in 1
+      187.71 s; the first table's footer read `target unset`; the median
+      per-file duration was 23 ms, rounded up to 5 s, written as `budgetMs:
+      5000`; the re-render from the same timing file printed footer `target =
+      0.1m`; the two new phase-4 suites 33 pass / 0 fail; all `tests/gate` 108
+      pass / 0 fail; the re-pinned/aggregate/pretest pins 87 pass / 0 fail; the
+      hand-run declaration exited 0 with 57 changed paths, 12 affected test
+      files, and 38 unplaced paths (all `tests/fixtures/gate/**` plus
+      `.ai/rules/testing-strategy.md`), announcing the whole-battery fallback;
+      the selective run was not executed (its plan is the whole battery). The
+      map carries 15 entries."
     type: info
     date: "2026-12-01"
   - text: "Delivery deviations recorded, none accepted silently: (1) the delivery
-      commits carry the commit primitive's generated subjects
-      (`chore(GH-424): update <path>`), not the plan's stated intents; the
-      primitive derives the type from the last completed lifecycle phase
-      (`dor_check`), and the coder did not hand-compose messages. (2) test plan
-      TC-RENDER-003 step 7 says the unset arm has 'no ok', while the plan and the
-      delivered renderer mark every row `ok`; the plan was followed and the test
-      plan text is stale. (3) test plan TC-GMAP-002 step 3 forbids a trailing `/`
-      in prefixes, while Appendix A and the delivered map use `doc/` and
-      `scripts/gate/`; matching normalizes the boundary and the suite passes.
-      (4) `tests/fixtures/gate/maps/malformed-variants.ts` exports an
+      commits carry the commit primitive's generated subjects (`chore(GH-424):
+      update <path>`), not the plan's stated intents; the primitive derives the
+      type from the last completed lifecycle phase (`dor_check`), and the coder
+      did not hand-compose messages. (2) test plan TC-RENDER-003 step 7 says the
+      unset arm has 'no ok', while the plan and the delivered renderer mark
+      every row `ok`; the plan was followed and the test plan text is stale. (3)
+      test plan TC-GMAP-002 step 3 forbids a trailing `/` in prefixes, while
+      Appendix A and the delivered map use `doc/` and `scripts/gate/`; matching
+      normalizes the boundary and the suite passes. (4)
+      `tests/fixtures/gate/maps/malformed-variants.ts` exports an
       `equalLengthAmbiguous` variant the delivered loader does not exercise
-      because the tie rule was retired; harmless unused fixture data. (5)
-      `git diff --check` flagged a trailing blank line at the end of
-      `scripts/gate/battery-durations.ts` introduced by the P2 commit; a targeted
-      one-line remediation was delegated to @coder before the delivery
+      because the tie rule was retired; harmless unused fixture data. (5) `git
+      diff --check` flagged a trailing blank line at the end of
+      `scripts/gate/battery-durations.ts` introduced by the P2 commit; a
+      targeted one-line remediation was delegated to @coder before the delivery
       checkpoint."
     type: info
     date: "2026-12-01"
