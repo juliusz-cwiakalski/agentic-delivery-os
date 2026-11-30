@@ -2,18 +2,25 @@
 # GH-441: Identifiers — the register and the lint (structured change
 # artifacts, T0 of epic #440).
 #
-# Sources read in full before this plan was authored (the single source of
+# Plan revision: v1.1 (2026-11-30) — DoR iteration-1 remediation after
+# readiness-review/readiness-iter-1.md (NOT_READY), authored against the
+# corrected spec v1.3 and the corrected test plan v1.1 (34 cases,
+# TC-IDREG-001..TC-IDREG-034, including the new TC-IDREG-034). Phase ids and
+# order are unchanged from v1.0; only their content, paths and ownership
+# moved. The DoR remediation decisions are recorded in the pm-notes.
+#
+# Sources read in full before this revision was authored (the single source of
 # truth for every phase, path, AC and case below):
-#   chg-GH-441-spec.md (v1.1, the binding input): F-1..F-7, DM-1..DM-6,
-#   NFR-1..NFR-8, RSK-1..RSK-7, DEC-1..DEC-10, sections 7 (scope),
-#   8.3 (data model), 8.5 (backward compatibility), 9 (NFRs), 16 (affected
-#   components), 17 (22 acceptance criteria AC-F1-1..AC-F7-2 and the
-#   measurable Definition of Done), 18 (rollout), 19 (seeding), 22
-#   (maintenance), appendices A-E (row, grandfather and finding shapes plus
-#   the inventory method and the C-/NFR- evidence);
-#   chg-GH-441-test-plan.md (v1.0): 33 cases TC-IDREG-001..TC-IDREG-033,
-#   the 22-AC coverage map (3.1), the DM-1..DM-6 map (3.2), the NFR-1..NFR-8
-#   map (3.3), the scenario index (5.1), the scenario details (5.2), the
+#   chg-GH-441-spec.md (v1.3, the binding input): F-1..F-7, DM-1..DM-6,
+#   NFR-1..NFR-8, RSK-1..RSK-7, DEC-1..DEC-17, sections 7 (scope), 8.3 (data
+#   model), 8.5 (backward compatibility), 9 (NFRs), 16 (affected components),
+#   17 (22 acceptance criteria AC-F1-1..AC-F7-2 and the measurable Definition
+#   of Done), 18 (rollout), 19 (seeding), 22 (maintenance), appendices A-E (row
+#   and grandfather shapes, the inventory method, the C-/NFR- evidence, the
+#   ticket's "Done when" mapping);
+#   chg-GH-441-test-plan.md (v1.1): 34 cases TC-IDREG-001..TC-IDREG-034, the
+#   22-AC coverage map (3.1), the DM-1..DM-6 map (3.2), the NFR-1..NFR-8 map
+#   (3.3), the scenario index (5.1), the scenario details (5.2), the
 #   environment/isolation/fixture rules (6) and the case-to-file map (7.1);
 #   .ai/rules/testing-strategy.md (invariant authoring, the aggregate gate,
 #   the mixed-change module-to-test mapping).
@@ -22,19 +29,28 @@
 #   `# Exit criteria:` comments, exact file scope, one final declaration-only
 #   phase, and a remediation phase appended only when review reports).
 #
-# Loader home (DEC-6, F-7, AC-F7-1, AC-F7-2; PM-flagged and decided here):
+# Loader home (DEC-6, DEC-16, F-7, AC-F7-1, AC-F7-2, AC-F6-3):
 #   The single register loader for T0 lives at
-#   `scripts/checks/id-prefix-register-loader.ts`. It is the one and only
+#   `scripts/checks/id-prefix/register-loader.ts`. It is the one and only
 #   parse/derive seam: it reads the register with the repository's pinned
 #   `yaml` parser, validates the schema major, rejects duplicate keys, and
-#   derives the row facts (identifies/kind, scope, body style, width, R12
-#   applicability, allocatability) by prefix. `scripts/checks/id-prefix-register.ts`
-#   imports it and never parses YAML itself; no other module parses the
-#   register (TC-IDREG-032). T1 (#434) and T2 (#435) consume the same module
-#   for allocation and for the contract lint and must never introduce a second
-#   copy. When T1/T2 need a typed package-side surface they promote this
-#   module in their own change (moving it under `packages/**` in that change,
-#   with its own version impact); T0 does not pre-create that surface.
+#   derives the row facts (identifies/kind, homes/scope, body style, allocation
+#   and accepted widths, forms, R12 applicability, allocatability) by prefix.
+#   `scripts/checks/id-prefix-register.ts` imports it and never parses YAML
+#   itself; no other module parses the register (TC-IDREG-032).
+#   The `scripts/checks/id-prefix/` subdirectory is deliberate: the topology
+#   meta-test (`scripts/checks/ci-topology.ts`) validates `scripts/checks/*.ts`
+#   with a NON-RECURSIVE readdir and requires every such basename to be named
+#   by the aggregate chain or a named CI job. A loader in the subdirectory is
+#   skipped by that readdir, so `ci-topology.ts` needs no edit (phase 4 states
+#   this reason again). The loader is not independently invocable and is not a
+#   check; it is a module the check (and T1/T2) import.
+#   T1 (#434) and T2 (#435) consume the same module for allocation and for the
+#   contract lint and must never introduce a second copy (DEC-6, DEC-17). When
+#   T1/T2 need a typed package-side surface they promote this module in their
+#   own change (moving it under `packages/**` in that change, with its own
+#   version impact); T0 does not pre-create that surface and does not move the
+#   loader out of the subdirectory without the ci-topology remedy.
 #   No `packages/**` file and no changeset is declared by this plan, and that
 #   is deliberate: the spec records `version_impact: none`, the register is
 #   repository data outside any package surface, and the lint is a repository
@@ -62,40 +78,46 @@
 #   top-level `describe`/`test` names of that file, so the pin's `checkNames`
 #   entry for it gains exactly one name at the end.
 #   Reviewed and deliberately NOT edited, with the reason stated in phase 4:
-#   scripts/checks/ci-topology.ts (the job-id set is unchanged; the rule is
-#   additions-only inside an existing job), scripts/checks/ci-bindingness.ts
-#   (generic `ts-` job scanner; the new line simply must carry no bypass
-#   construct), scripts/checks/boundary-ci-parity.ts (binds only the
-#   `ts-boundaries` build-before-cruise order), scripts/checks/script-surface.ts
-#   (pins the five named checks and one ordered aggregate; a new `check:*`
-#   script is not one of the alternate-aggregate names).
+#   scripts/checks/ci-topology.ts (the job-id set is unchanged and the check is
+#   additions-only inside an existing job; the non-recursive readdir over
+#   `scripts/checks/*.ts` skips the `scripts/checks/id-prefix/` subdirectory
+#   that holds the loader), scripts/checks/ci-bindingness.ts (generic `ts-`
+#   job scanner; the new line simply must carry no bypass construct),
+#   scripts/checks/boundary-ci-parity.ts (binds only the `ts-boundaries`
+#   build-before-cruise order), scripts/checks/script-surface.ts (pins the five
+#   named checks and one ordered aggregate; a new `check:*` script is not one
+#   of the alternate-aggregate names).
 #
 # Live-prefix inventory (F-4, AC-F4-1, RSK-2; the evidence, not a committed
 # census, is the output):
-#   Phase 1 applies the catalog's audit expression (the `rg` prefix census in
-#   "Uniqueness mechanics", item 7) over `doc/**`, plus a one-letter pass, and
-#   classifies every distinct prefix as a registered row, an evidenced
-#   grandfather entry, or a reasoned exemption. The census over the current
-#   tree surfaces live families beyond the catalog's rows (for example `DC-`,
-#   `SC-`, `BRD-`, `UQ-`, `INV-`, `FX-`, `PD-`, `TP-`, `RD-`, `RV-`, the
-#   external `CG-`, and segmented forms such as `INV-DM-3` or `SC-M1-14`), so
-#   the classification is real delivery work, not a formality. Where a
-#   segmented form belongs to a registered prefix it is read under R12 and
-#   cited in full; where the corpus establishes a meaning it becomes a row
-#   with cited evidence; where it does not, it becomes a grandfather entry
-#   with `semantics: none-recorded`; where it is external or a non-identifier
-#   token it becomes a reasoned exemption. No meaning is invented, no live
-#   identifier is renamed or renumbered (NG-4, NG-6, DEC-8), and the
-#   unaccounted count reaches zero.
+#   Phase 1 applies the catalog's one-time audit expression (the `rg` prefix
+#   census in "Uniqueness mechanics", item 7) over `doc/**` including change
+#   folders, plus a one-letter pass, and classifies every distinct prefix as a
+#   registered row, an evidenced grandfather entry, or a reasoned exemption.
+#   That one-time `doc/**` inventory is EVIDENCE recorded in the register; the
+#   permanent lint scans only the declared design-set corpus (below), so a
+#   later change folder writing a prose word like `HIGH-LEVEL` cannot break
+#   CI. The inventory surfaces live families beyond the catalog's rows (for
+#   example `DC-`, `SC-`, `BRD-`, `UQ-`, `INV-`, `FX-`, `PD-`, `TP-`, `RD-`,
+#   `RV-`, the external `CG-`, and segmented forms such as `INV-DM-3`,
+#   `SC-M1-14` or `CEO-D-…`), so the classification is real delivery work, not
+#   a formality. Where a segmented form belongs to a registered prefix it is
+#   read under R12 (or the row's declared allowance) and cited in full; where
+#   the corpus establishes a meaning it becomes a row with cited evidence;
+#   where it does not, it becomes a grandfather entry with
+#   `semantics: none-recorded`; where it is external, a `not-adopted` design
+#   space, or a non-identifier token it becomes a reasoned exemption. No
+#   meaning is invented, no live identifier is renamed or renumbered (NG-4,
+#   NG-6, DEC-8), and the unaccounted count reaches zero.
 #
 # Phase order
 #   1 the register, its rules as data, and the live-prefix inventory (the
 #     machine truth; nothing can be read or checked before it exists);
 #   2 the single loader and the lint (the executable seam and the three rule
-#     families over the declared scan scope, green on the delivered tree);
-#   3 the three suites and the fixtures (the evidence for the register, the
-#     rule families, the exemptions, grandfathering, the inventory,
-#     determinism and the loader seam);
+#     families over the declared scan corpus, green on the delivered tree);
+#   3 the two suites and the fixtures (the evidence for the register, the rule
+#     families, the exemptions, grandfathering, the inventory, determinism and
+#     the loader seam);
 #   4 the binding: the aggregate chain, the CI step and the wiring meta-tests
 #     (a check that is not bound is not the ticket's requirement);
 #   5 code review (analysis; authors no production code);
@@ -120,10 +142,10 @@ workItemRef: GH-441
 tier:
   name: full
   escalationTriggers:
-    - "A second register parser or a second loader copy appears, a catalog rule (the R5 condition or minimum, the R11 abbreviation list, a width, a scope value, an exemption) is held as a constant in the check, or a `packages/**` file or a changeset turns out to be required (DEC-6, AC-F7-1, AC-F7-2, version_impact: none): stop and report as a spec gap."
+    - "A second register parser or a second loader copy appears, a catalog rule (the R5 condition or minimum, the R11 abbreviation list, a width, a scope value, an exemption) is held as a constant in the check, the loader is moved out of `scripts/checks/id-prefix/` without the `ci-topology.ts` remedy, or a `packages/**` file or a changeset turns out to be required (DEC-6, DEC-16, DEC-17, AC-F7-1, AC-F7-2, version_impact: none): stop and report as a spec gap."
     - "A live prefix cannot be classified as a registered row, an evidenced grandfather entry, or a reasoned exemption without inventing a meaning or renaming a live identifier (DEC-4, DEC-8, AC-F4-1, AC-F4-2, AC-F4-3, NG-4, NG-6, RSK-2): stop and report."
     - "A register-only mutation fails to flip a rule family, or a planted R5, R11 or grammar case passes the lint (AC-F2-5, AC-F6-2, NFR-7): stop and report."
-    - "The declared scan scope is narrowed or an exclusion loses its reason, or a scanned document outside the scope produces a finding (DEC-5, AC-F3-3, RSK-7): stop and report."
+    - "The declared scan corpus is narrowed or an exclusion loses its reason, or a scanned document outside the corpus produces a finding (DEC-5, DEC-14, AC-F3-3, RSK-7): stop and report."
     - "Any bypass construct appears (`continue-on-error`, `|| true`, `set +e`, an `exit 0` wrap), or a CI job is added, removed or renamed (AC-F6-1, NFR-3, NFR-8): stop and report."
     - "An existing check is removed or reordered, or an existing identifier, row or cited example is renamed (NFR-8, NG-6): stop and report."
     - "A finding on the delivered tree is cleared by weakening the check, deleting a row or widening an exemption instead of by a reasoned register change (NFR-4, spec section 22): stop and report."
@@ -140,15 +162,15 @@ phases:
     # AC: AC-F1-1, AC-F1-2, AC-F1-3 (the register rows and the single R12
     # declaration), AC-F4-2 and AC-F4-3 (evidence-bearing legacy rows and the
     # grandfather-entry shape), the register-data arm of AC-F3-1, AC-F3-2 and
-    # AC-F3-3 (the declared scan scope, its reasoned exclusions and the empty
+    # AC-F3-3 (the declared scan corpus, its reasoned exclusions and the empty
     # contracts seam), the inventory arm of AC-F4-1, the declared-exemption
     # arm of AC-F5-1 and AC-F5-2, and the added-row arm of AC-F1-4 (a new row
     # is visible with no code change). Their executable evidence lands in
     # phase 3; the loader arm of AC-F1-4 is phase 2's.
     # TC ownership: none. This phase authors the register data that
     # TC-IDREG-001, TC-IDREG-002, TC-IDREG-003, TC-IDREG-004, TC-IDREG-016
-    # (scope half), TC-IDREG-022, TC-IDREG-023 and TC-IDREG-024 assert; those
-    # cases are authored and owned by phase 3.
+    # (scope half), TC-IDREG-022, TC-IDREG-023, TC-IDREG-024 and
+    # TC-IDREG-034 assert; those cases are authored and owned by phase 3.
     #
     # The register (new): doc/planning/concepts/id-prefix-register.yaml,
     # schema `id-prefix-register.v1`, `artifact: id-prefix-register`, exactly
@@ -158,52 +180,95 @@ phases:
     #   - `rules`, all as data (DEC-3, NFR-7): the grammar (prefix length
     #     range, segment alphabet and case, separator, numeric width rule) as
     #     the catalog states it; `r5` ({min_length, confusable: strict-prefix
-    #     or one-character-difference}); `r11` (the catalog's well-known
-    #     abbreviation list with each abbreviation's meaning);
-    #     `r12` ({scoped: true, citation: full}); `exemptions` (DM-5 entries,
-    #     each `kind` + `value`/pattern + `reason`); `scan` ({registers,
-    #     documents, contracts: [], exclude: [{path, reason}]}).
-    #   - `rows`, one row per prefix, never a grouped cell (DEC-2): every
-    #     prefix of the base registry with the catalog's grouped cells expanded
-    #     (the five decision-record prefixes and the TC-/OQ-/DEC-/ALT-/F-/NG-/
-    #     API-/EVT-/DM- groups each become their own row where scope, body or
-    #     width differs; `API-`/`EVT-` are `slug`/code-native with no numeric
-    #     width, `F-` and `C-` are one-letter `status: live-only`), the six
+    #     or one-character-difference, and a data-borne `baseline`/`admitted`
+    #     set naming the catalog's own base-registry prefixes — the
+    #     decision-record family `ADR`/`PDR`/`TDR`/`BDR`/`ODR`, `TC`/`AC`, and
+    #     `F`/`C` — with the reason "the catalog's own base registry"
+    #     (DEC-12); a baseline-vs-baseline pair is admitted, a newly added row
+    #     is still compared against every row); `r11` (entries of
+    #     `{value, meaning, admitted: [<registered prefixes>], reason}`; the
+    #     catalog's `API` and `RTC` entries admit the registered `API-` and
+    #     `RTC-` rows; no free-text meaning comparison, DEC-13); `r12`
+    #     ({scoped: true, citation: full}); `exemptions` (DM-5 entries, each
+    #     `kind` + `value`/pattern + `reason`); `scan` ({registers,
+    #     documents, contracts: [], exclude: [{path, reason}]}); `extract`
+    #     (the declared extraction predicate, below).
+    #   - `rows`, one row per prefix, never a grouped cell (DEC-2), each with
+    #     the DM-2 shape: `prefix`, `identifies`, one or more `homes`
+    #     (`{scope, allocator}` pairs), `bodyStyle`, `widths`
+    #     (`{allocation, accepted}`), an explicit boolean `scoped`, a `forms`
+    #     list where the prefix has two shapes, `status`, `evidence` and
+    #     `notes`. Every base-registry prefix has its own row (the five
+    #     decision-record prefixes and the TC/OQ/DEC/ALT/F/NG/API/EVT/DM
+    #     groups expanded wherever scope, body or width differs;
+    #     `API-`/`EVT-` are `slug`/code-native with no numeric width), the six
     #     change-local rows of decision 47 (`AC`, `PROOF`, `VFACT`, `PH`,
     #     `RSK`, `RFIND`; numeric width 2; `PH` scoped true), the legacy `C`
-    #     and `NFR` rows of decision 73 with their cited evidence, `RTC-`
-    #     (numeric x3), and the tracker-key and story-code entries in the form
-    #     the exemption model requires (never as allocatable rows).
+    #     and `NFR` rows of decision 73, the `MET-` row ODR-0002 adopted
+    #     (allocator `doc/planning/oss-tooling/measurement-baseline.yaml`,
+    #     slug body, repo-local, NOT an exemption and NOT a grandfather
+    #     entry), the live-only `CEO-` row, `RTC-` (numeric x3), and the
+    #     tracker-key and story-code entries in the form the exemption model
+    #     requires (never as allocatable rows).
+    #   - the widths and homes the catalog's own live identifiers require
+    #     (DEC-11): `NFR-` homes = the change folder AND the decision record,
+    #     `widths.allocation: 2`, `widths.accepted: [1, 2, 3]`, `scoped: true`
+    #     (because `NFR-1`..`NFR-10` and `NFR-TOOL-001` are live);
+    #     `TC-` `widths.accepted: [2, 3]` with `forms` `TC-<nn>` (width 2,
+    #     change-local) and `TC-<FEATURE>-<nnn>` (width 3, the suite's own
+    #     identifier, scoped, cited); `C-` homes = the change folder AND the
+    #     decision record, `widths.allocation: 2`, `widths.accepted: [1]`,
+    #     `scoped: false`, status `live-only` (because `C-1`..`C-6` are live).
+    #     A live identifier whose width is in `accepted` is valid and is never
+    #     renumbered or re-minted; a new allocation uses `allocation`.
     #   - `C` and `NFR` evidence exactly as appendix D establishes it:
     #     `chg-GH-47-plan.md` C-1..C-3 plus a decision record's C-6 for
-    #     "constraint"; `chg-GH-26-spec.md` NFR-1..NFR-5 plus
+    #     "constraint"; `chg-GH-26-spec.md` NFR-1..NFR-10 plus
     #     `doc/spec/nonfunctional.md` NFR-TOOL-001 for "non-functional
     #     requirement". `identifies` states no more than the cited artifacts
     #     establish (AC-F1-3, AC-F4-2). Neither cited artifact is edited.
-    #   - `grandfathered`, the DM-4 shape per entry: prefix, observedScope,
-    #     observedAllocator, observedBodyStyle, observedWidth,
+    #   - `grandfathered`, the DM-4 shape per entry: prefix, observed `homes`,
+    #     observed `bodyStyle` and observed `widths`,
     #     `semantics: none-recorded`, evidence (or an explicit no-evidence
-    #     statement), liveExamples, reason; never an allocation source
+    #     statement), `liveExamples`, `reason`; never an allocation source
     #     (AC-F4-3, DEC-4).
-    #   - exemptions per F-5 and DEC-10: tracker keys (`GH-` and product
-    #     keys), registered story codes (`M<n>-S<n>`, prefix carries a digit),
-    #     scoped identifiers (checked under R12 and cited in full), code-native
+    #   - exemptions per F-5, DEC-10, DEC-14 and DEC-15: tracker keys (`GH-`
+    #     and product keys), registered story codes (`M<n>-S<n>`, prefix
+    #     carries a digit), one-letter live-only rows (`F-`, `C-`), scoped
+    #     identifiers (checked under R12 and cited in full), code-native
     #     `API-`/`EVT-` names, declared non-identifier tokens (`UTF-8`,
-    #     `ISO-8601`, `SHA-256` and whatever the inventory adds), and external
-    #     `CG-` (minted outside this repository, so neither a row nor a
-    #     grandfather entry).
-    #   - `scan.documents` names the catalog, the structured-change-artifacts
-    #     design chapters, its `schemas/` and its `examples/`; `scan.exclude`
-    #     names the design pack's historical review and working records
-    #     (`HANDOVER-*`, `REVIEW-*`, the delivery study and the evidence
-    #     chapter) with a recorded reason (DEC-5); `scan.contracts` is present
-    #     and empty, which is the whole T2 seam (AC-F3-2, RSK-5).
-    #   - the inventory itself: the census plus a one-letter pass over `doc/**`,
-    #     each distinct prefix classified and recorded; the register is the
-    #     recorded result and the unaccounted count is zero (AC-F4-1). Where a
-    #     segmented live form (`INV-DM-3`, `SC-M1-14`, `NFR-TOOL-001`,
-    #     `CEO-D-…`) belongs to a registered prefix, the row's `scoped` and
-    #     width govern it and it is cited in full; the inventory reads only
+    #     `ISO-8601`, `SHA-256`, the deliberate malformed `PH-` example, and
+    #     whatever the inventory adds), external `CG-` (minted outside this
+    #     repository, so neither a row nor a grandfather entry), and the new
+    #     `not-adopted` kind for the design-named product spaces this
+    #     repository has not adopted (`INVAR-`, `PRC-`, `JR-`, `SPEC-<AREA>-`,
+    #     `INS-`, `QUE-`, `HYP-`, `MILE-`, `UNK-`), each with a reason; NG-5
+    #     stands and no `not-adopted` space is registered.
+    #   - the `CEO-` one-character allowance is DATA on the `CEO-` row (a
+    #     declared allowance for this live space), never a blanket
+    #     one-character grammar rule (DEC-15).
+    #   - `scan.documents` is a declared document list, not a glob: the
+    #     register itself, the catalog narrative
+    #     `doc/planning/concepts/id-prefix-catalog.md`, the identifier-bearing
+    #     chapters of the structured-change-artifacts design pack, and its
+    #     `schemas/` and `examples/`. `scan.exclude` names `doc/changes/**`,
+    #     `01-analysis.md`, `09-open-points.md` (point-in-time answered
+    #     questions), `18-delivery-study.md`, and `HANDOVER-*`/`REVIEW-*`
+    #     records, each with a recorded reason (DEC-5, DEC-14).
+    #     `scan.contracts` is present and empty, which is the whole T2 seam
+    #     (AC-F3-2, RSK-5). `scan.extract` is the catalog grammar
+    #     `\b[A-Z]{2,5}-[A-Z0-9_]+(?:-[A-Z0-9_]+)*\b`, first hyphen splits the
+    #     prefix, Markdown prose/inline/fenced code read, URLs and file paths
+    #     skipped, plus the declared `non-identifier` exemption list.
+    #   - the inventory itself: the one-time census plus a one-letter pass over
+    #     `doc/**` including change folders, each distinct prefix classified
+    #     and recorded; the register is the recorded result and the unaccounted
+    #     count is zero (AC-F4-1). That `doc/**` census is EVIDENCE in the
+    #     register, not a permanent scan: TC-IDREG-025 asserts the register
+    #     accounts for the declared census. Where a segmented live form
+    #     (`INV-DM-3`, `SC-M1-14`, `NFR-TOOL-001`, `CEO-D-…`) belongs to a
+    #     registered prefix, the row's `scoped`/`forms`/allowance and accepted
+    #     widths govern it and it is cited in full; the inventory reads only
     #     committed documents (no clock, no network) and edits no evidence
     #     record.
     #
@@ -226,18 +291,29 @@ phases:
     #     `yaml` parser under the declared schema version;
     #   - every required prefix has exactly one row: the base registry (grouped
     #     cells expanded, scalar values only), the six change-local prefixes,
-    #     `C`/`NFR` with their cited evidence, `RTC-`, and no duplicate key;
-    #   - every row carries prefix, identifies, scope, allocator, bodyStyle,
-    #     width (positive integer for numeric, absent for slug) and an explicit
-    #     boolean `scoped`, with R12 declared once in `rules` (AC-F1-2);
-    #   - the rules block holds the grammar, R5 parameters, the R11 list with
-    #     meanings, R12, every exemption with a reason, and the scan scope,
-    #     including `contracts: []` and a reason for every exclusion;
-    #   - every grandfather entry carries the full observed shape,
-    #     `semantics: none-recorded` and evidence or an explicit no-evidence
-    #     statement, and no grandfather prefix is allocatable;
-    #   - the inventory over `doc/**` leaves zero unaccounted prefixes, and no
-    #     live identifier is renamed or renumbered;
+    #     `C`/`NFR` with their cited evidence, the `MET-` row ODR-0002 adopted,
+    #     the live-only `CEO-` row, `RTC-`, and no duplicate key;
+    #   - every row carries prefix, identifies, one or more homes, bodyStyle,
+    #     `widths` (allocation plus accepted), an explicit boolean `scoped`,
+    #     and `forms` where the prefix has two shapes, with R12 declared once
+    #     in `rules` (AC-F1-2);
+    #   - `NFR-` and `C-` each carry two homes (change folder and decision
+    #     record), `NFR-` allocation 2 with accepted [1,2,3], `C-` allocation 2
+    #     with accepted [1], and `TC-` carries both forms and accepted [2,3]
+    #     (DEC-11);
+    #   - the rules block holds the grammar and extraction predicate, the R5
+    #     `min_length`/confusability plus the data-borne baseline/admitted set
+    #     (ADR/PDR/TDR/BDR/ODR, TC/AC, F/C) with its reason, the R11 entries
+    #     with `admitted` sets (API/RTC admit their rows), R12, every exemption
+    #     with a reason (including `not-adopted` and the `CEO-` allowance),
+    #     and the scan corpus as a document list with `contracts: []` and a
+    #     reason for every exclusion;
+    #   - every grandfather entry carries the full observed shape (homes, body
+    #     style, widths), `semantics: none-recorded` and evidence or an
+    #     explicit no-evidence statement, and no grandfather prefix is
+    #     allocatable;
+    #   - the one-time inventory over `doc/**` leaves zero unaccounted
+    #     prefixes, and no live identifier is renamed or renumbered;
     #   - the catalog gains only the pointer sentence(s); its narrative rows
     #     are byte-unchanged;
     #   - only the two declared files changed; no `packages/**`, no changeset,
@@ -257,67 +333,90 @@ phases:
     summary: "deliver the one loader seam and the R5/R11/grammar lint"
     # AC: AC-F1-4 (the loader refuses an unknown schema major with a typed
     # diagnostic); AC-F2-1, AC-F2-2, AC-F2-3, AC-F2-4, AC-F2-5 (R5
-    # strict-prefix and one-character collisions, R11, the grammar, zero
-    # findings on the tree, and a register-only flip per rule family);
-    # AC-F3-1, AC-F3-2, AC-F3-3 (scan-scope execution, the contracts seam, and
-    # no finding outside the scope or for a declared token); AC-F5-1,
-    # AC-F5-2 (exemptions applied); AC-F7-1, AC-F7-2 (one loader, row-derived
-    # facts, no catalog constant, added row visible, unknown major refused).
-    # The evidence for all of them is phase 3's; the binding is phase 4's.
+    # baseline/admitted and non-admitted collisions, R11 admitted sets, the
+    # grammar width against `accepted`, zero findings on the tree, and a
+    # register-only flip per rule family); AC-F3-1, AC-F3-2, AC-F3-3 (the
+    # declared corpus, the contracts seam, and no finding outside the corpus or
+    # for a declared token); AC-F5-1, AC-F5-2 (exemptions applied, including
+    # `not-adopted`, the `CEO-` allowance, external and non-identifier);
+    # AC-F7-1, AC-F7-2 (one loader, row-derived facts, no catalog constant,
+    # added row visible, unknown major refused). The evidence for all of them
+    # is phase 3's; the binding is phase 4's.
     # TC ownership: none. This phase delivers the behaviour that
     # TC-IDREG-005 through TC-IDREG-015, TC-IDREG-017 through TC-IDREG-021,
-    # TC-IDREG-025, TC-IDREG-026, TC-IDREG-027, TC-IDREG-032 and
-    # TC-IDREG-033 assert; those cases are authored and owned by phase 3.
+    # TC-IDREG-025, TC-IDREG-026, TC-IDREG-027, TC-IDREG-032, TC-IDREG-033 and
+    # TC-IDREG-034 assert; those cases are authored and owned by phase 3.
     #
-    # The loader (new): scripts/checks/id-prefix-register-loader.ts. One parse
+    # The loader (new): scripts/checks/id-prefix/register-loader.ts. One parse
     # and one derive seam for the whole check and for T1/T2 later:
     #   - reads the register with the pinned `yaml` parser only (no second
     #     parser, no ambient configuration, no network, no writes);
     #   - validates the schema major (`id-prefix-register.v1`), refuses an
-    #     unknown major, a duplicate key, a missing required field or a
-    #     non-boolean `scoped` with a typed diagnostic naming the field, the
-    #     document and the expected major;
-    #   - exposes row facts by prefix: identifies/kind, scope, allocator,
-    #     bodyStyle, width, scoped, status, and whether the prefix is
-    #     allocatable (a grandfather entry never is); a new row is visible with
-    #     no code change (AC-F1-4, AC-F7-2, NFR-6);
+    #     unknown major, a duplicate key, a missing required field, a
+    #     non-boolean `scoped` or malformed `homes`/`widths`/`forms` with a
+    #     typed diagnostic naming the field, the document and the expected
+    #     major;
+    #   - exposes row facts by prefix: identifies/kind, homes/scope, allocator,
+    #     bodyStyle, `widths.allocation`, `widths.accepted`, `scoped`, `forms`,
+    #     status, and whether the prefix is allocatable (a grandfather entry or
+    #     a `not-adopted` space never is); a new row is visible with no code
+    #     change (AC-F1-4, AC-F7-2, NFR-6);
     #   - never falls back, guesses, or passes vacuously on an unreadable
     #     register (fail closed, spec 21).
+    #   The `scripts/checks/id-prefix/` subdirectory is required: the
+    #   `ci-topology.ts` readdir over `scripts/checks/*.ts` is non-recursive and
+    #   skips it, so this module needs no aggregate/CI line of its own and
+    #   `ci-topology.ts` needs no edit. The loader is not itself a check and is
+    #   not independently invoked. A future promotion to `packages/**` is
+    #   T1/T2's own change (DEC-16).
     #
     # The check (new): scripts/checks/id-prefix-register.ts. A repository
     # invariant in the same family as its siblings: offline, read-only,
     # deterministic, no clock, no ambient configuration, non-zero on any
-    # finding, `OK id-prefix-register: ...` on success.
+    # finding, `OK id-prefix-register: ...` on success. It parses no YAML:
+    # every fact comes through the loader, and the loader is the only parse
+    # path in the repository (TC-IDREG-032).
     #   - R5: pairwise comparison of registered prefixes under the register's
     #     own condition (strict prefix of another, or one-character difference)
-    #     and the register's minimum length, suppressed only for a row marked
-    #     live-only (AC-F2-1, TC-IDREG-018).
-    #   - R11: comparison against the register's abbreviation list; a
-    #     different meaning is a finding, the same meaning is allowed
-    #     (AC-F2-2).
+    #     and the register's minimum length; a pair both named in
+    #     `r5.baseline` is admitted for the catalog's own base registry, a
+    #     newly added row is still compared against every row, and the
+    #     minimum-length rule is suppressed only for a row marked live-only
+    #     (AC-F2-1, DEC-12, TC-IDREG-007, TC-IDREG-008).
+    #   - R11: each registered prefix is compared with the register's
+    #     abbreviation entries by their `value`; a prefix equal to a `value`
+    #     is flagged unless it is in that entry's `admitted` set; free-text
+    #     meanings are never compared (AC-F2-2, DEC-13, TC-IDREG-009).
     #   - grammar: applies the register's prefix/segment/case/width rules to
-    #     the identifiers found in the declared scan scope, using the width
-    #     and body style of the row the identifier names (never a hard-coded
-    #     width), including the wrong-prefix-length, lowercase, bad-segment,
-    #     wrong-width and extra-separator defects (AC-F2-3).
-    #   - scan scope: every register named in `scan.registers`, every document
-    #     in `scan.documents`, the register in `scan.contracts` (empty at
-    #     delivery), `scan.exclude` honoured with its reason; an unregistered
-    #     prefix in a scanned artifact is a finding that names the prefix
-    #     (AC-F3-1, AC-F3-2).
+    #     identifiers found in the declared scan corpus (documents plus the
+    #     declared registers/contracts), using the row's `accepted` width set
+    #     and `forms` (never a hard-coded width), including the
+    #     wrong-prefix-length, lowercase, bad-segment, width-outside-accepted
+    #     and extra-separator defects (AC-F2-3, DEC-11, TC-IDREG-010).
+    #   - scan scope: every document in `scan.documents`, the register itself,
+    #     the entries in `scan.contracts` (empty at delivery), `scan.exclude`
+    #     honoured with its reason; an unregistered prefix in a scanned
+    #     artifact is a finding that names the prefix (AC-F3-1, AC-F3-2,
+    #     TC-IDREG-014, TC-IDREG-016).
+    #   - extraction: the declared `extract` predicate — the catalog grammar,
+    #     first hyphen splits the prefix, prose/inline/fenced code read, URLs
+    #     and file paths skipped, the declared non-identifier list honoured
+    #     (AC-F3-3, TC-IDREG-015).
     #   - exemptions by kind, from data: tracker keys, registered story codes,
-    #     live-only one-letter rows, scoped identifiers under R12, code-native
-    #     `API-`/`EVT-` names, declared non-identifier tokens, external `CG-`
-    #     (AC-F5-1, AC-F5-2).
+    #     live-only one-letter rows, scoped identifiers under R12 (including
+    #     `CEO-` under its row-declared one-character allowance), code-native
+    #     `API-`/`EVT-` names, declared non-identifier tokens, external `CG-`,
+    #     and the `not-adopted` design spaces (AC-F5-1, AC-F5-2, DEC-14,
+    #     DEC-15).
     #   - diagnostics: every finding carries `ruleId` (R5, R11, grammar or the
     #     scan-scope rule), the offending token, its location
     #     (`path:line`) and a non-empty message; no bare failure (NFR-2).
     #   - performance and purity: no finding on the delivered tree, two runs
     #     identical, no filesystem write, no network module imported, wall
     #     clock <= 5 s (NFR-1, NFR-4).
-    # No rule, width, abbreviation, scope value, exemption token or scan root
-    # is a constant in either file; all of it is read from the register
-    # (DEC-3, AC-F7-1, NFR-7).
+    # No rule, baseline, abbreviation/admitted set, width, scope value,
+    # exemption token or scan root is a constant in either file; all of it is
+    # read from the register (DEC-3, AC-F7-1, NFR-7).
     #
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/id-prefix-register.ts
@@ -327,16 +426,23 @@ phases:
     # Exit criteria:
     #   - every verify line exits 0 and the check prints its single OK line
     #     with zero findings on the delivered tree;
-    #   - the check imports the loader and parses no YAML itself; no other
-    #     module parses the register;
+    #   - the check imports the loader at scripts/checks/id-prefix/ and parses
+    #     no YAML itself; no other module parses the register; the loader is
+    #     the only parse path;
+    #   - the loader sits under the `scripts/checks/id-prefix/` subdirectory the
+    #     non-recursive `ci-topology.ts` readdir skips, so the topology check is
+    #     green with no `ci-topology.ts` edit;
     #   - an unknown schema major, a duplicate key, a missing row field and an
     #     unreadable register each fail with a typed diagnostic and a non-zero
     #     exit;
-    #   - R5, R11 and grammar each read every parameter from the register, and
-    #     a register-only change flips that family's verdict;
-    #   - an unregistered prefix in a scanned register or concept document is
-    #     reported by prefix; an excluded document and a declared token produce
-    #     nothing;
+    #   - R5 reads its condition, minimum and baseline from the register and
+    #     admits only the declared baseline pair; R11 reads each `admitted` set
+    #     and flags only an unadmitted collision; the grammar applies the row's
+    #     `accepted` widths and `forms`; a register-only change flips that
+    #     family's verdict;
+    #   - an unregistered prefix in a scanned document is reported by prefix;
+    #     an excluded document, a document outside the declared corpus and a
+    #     declared non-identifier/`not-adopted` token produce nothing;
     #   - every finding names rule, token and location;
     #   - the loader and the check import only Node built-ins and the pinned
     #     `yaml`, add no package edge (the boundary cruise and the
@@ -345,11 +451,11 @@ phases:
     #   - only the two declared files changed; no `packages/**`, no changeset.
     scope:
       files:
-        - scripts/checks/id-prefix-register-loader.ts
+        - scripts/checks/id-prefix/register-loader.ts
         - scripts/checks/id-prefix-register.ts
     interactions:
       - kind: contract-file
-        target: scripts/checks/id-prefix-register-loader.ts
+        target: scripts/checks/id-prefix/register-loader.ts
         role: producer
       - kind: contract-file
         target: scripts/checks/id-prefix-register.ts
@@ -365,21 +471,23 @@ phases:
     # and AC-F7-2, plus the negative-fixture arm of AC-F6-2 and NFR-1..NFR-5
     # and NFR-7. AC-F6-1 and AC-F6-3 are phase 4's.
     # TC ownership: TC-IDREG-001 through TC-IDREG-027, TC-IDREG-030,
-    # TC-IDREG-032 and TC-IDREG-033 (30 cases), split by suite as the test
-    # plan's section 7.1 fixes it:
-    #   - tests/checks/id-prefix-register.test.ts: TC-IDREG-001, TC-IDREG-002,
-    #     TC-IDREG-003, TC-IDREG-004, TC-IDREG-016 (scope half plus the
-    #     contracts seam), TC-IDREG-017, TC-IDREG-018, TC-IDREG-019,
-    #     TC-IDREG-020, TC-IDREG-021, TC-IDREG-022, TC-IDREG-023,
-    #     TC-IDREG-024, TC-IDREG-025, TC-IDREG-026, TC-IDREG-027 and
-    #     TC-IDREG-032 (17 cases);
-    #   - tests/checks/id-prefix-register-mutants.test.ts: TC-IDREG-005,
-    #     TC-IDREG-006, TC-IDREG-007, TC-IDREG-008, TC-IDREG-009,
-    #     TC-IDREG-010, TC-IDREG-011, TC-IDREG-012, TC-IDREG-013,
-    #     TC-IDREG-014, TC-IDREG-015, TC-IDREG-016 (contracts population
-    #     half), TC-IDREG-030 and TC-IDREG-033 (14 cases, one file,
-    #     table-driven where the plan says so);
+    # TC-IDREG-032, TC-IDREG-033 and TC-IDREG-034 (31 cases), split by suite
+    # as the test plan's section 7.1 fixes it:
+    #   - tests/checks/id-prefix-register.test.ts (18 cases): TC-IDREG-001,
+    #     TC-IDREG-002, TC-IDREG-003, TC-IDREG-004, TC-IDREG-016 (the scope
+    #     half plus the contracts seam), TC-IDREG-017, TC-IDREG-018,
+    #     TC-IDREG-019, TC-IDREG-020, TC-IDREG-021, TC-IDREG-022,
+    #     TC-IDREG-023, TC-IDREG-024, TC-IDREG-025, TC-IDREG-026,
+    #     TC-IDREG-027, TC-IDREG-032 and TC-IDREG-034 (the new case: the
+    #     `not-adopted` spaces, the `MET-` row, the `CEO-` allowance and
+    #     NG-5);
+    #   - tests/checks/id-prefix-register-mutants.test.ts (13 cases):
+    #     TC-IDREG-005, TC-IDREG-006, TC-IDREG-007, TC-IDREG-008,
+    #     TC-IDREG-009, TC-IDREG-010, TC-IDREG-011, TC-IDREG-012,
+    #     TC-IDREG-013, TC-IDREG-014, TC-IDREG-015, TC-IDREG-030 and
+    #     TC-IDREG-033 (one file, table-driven where the plan says so);
     #   - TC-IDREG-028, TC-IDREG-029 and TC-IDREG-031 belong to phase 4.
+    # Every one of the 34 cases is owned exactly once across phases 3 and 4.
     #
     # The suites are permanent tree-invariant suites: they assert properties of
     # the current tree or of a temporary workspace, never a diff against a
@@ -395,24 +503,30 @@ phases:
     #
     # The fixture corpus (new folder): tests/fixtures/id-prefix-register/,
     # committed case definitions only, never `*.test.ts` so they are not
-    # discovered as suites: a base register excerpt per rule family, one
-    # planted case per rule family (R5 strict prefix, R5 one-character,
-    # R11), the table-driven grammar defects (short prefix, lowercase, bad
-    # segment, wrong width, extra separator) with their controls, one case per
-    # exemption kind (tracker key, story code, one-letter live-only, scoped,
-    # code-native, non-identifier token, external `CG-`), one grandfather
-    # entry, one excluded-document case, one added-row case, and the
-    # contracts-seam case. Planted tokens are synthetic and reserved
-    # (`PR`/`PRC`, `PRJ`/`PRC`, `MS`, the malformed `PH-` variants, `ZZ`) and
-    # never collide with a real repository identifier.
+    # discovered as suites: a base register excerpt per rule family; one
+    # planted case per rule family (R5 strict prefix, R5 one-character, R11);
+    # an R5 baseline control (the real `ADR`/`PDR` pair admitted) and a
+    # non-baseline pair that must fail; an R11 `admitted`-set case (the real
+    # `API`/`RTC` rows admitted) and an unadmitted collision that must fail;
+    # the table-driven grammar defects (short prefix, lowercase, bad segment, a
+    # width outside `accepted`, extra separator) with their accepted-width
+    # controls (`NFR-1`, `NFR-10`, `NFR-TOOL-001`, `C-1`, `TC-01`,
+    # `TC-SCAN-006`); one case per exemption kind (tracker key, story code,
+    # one-letter live-only, scoped, code-native, non-identifier token, external
+    # `CG-`); one `not-adopted`/`MET-`/`CEO-` case; one grandfather entry; one
+    # excluded-document case; one declared-corpus/outside-corpus case; one
+    # added-row case; and the contracts-seam case. Planted tokens are synthetic
+    # and reserved (`PR`/`PRC` with `PRC` admitted in the temporary
+    # `r5.baseline`, `PRJ`/`PRC`, an unadmitted `MS`, the malformed `PH-`
+    # variants, `ZZ`) and never collide with a real repository identifier.
     #
     # The hardest cells, named so a dropped assertion fails loudly:
     #   - TC-IDREG-003 asserts catalog-to-register coverage (a catalog prefix
     #     with no register row fails) and that no row value needs a consumer to
     #     split a cell;
     #   - TC-IDREG-010 is table-driven: each defect names the identifier, the
-    #     `grammar` rule and the document location, and a well-formed control
-    #     from the same row passes;
+    #     `grammar` rule and the document location, and an accepted-width
+    #     control from the same row passes;
     #   - TC-IDREG-011/012/013 change only register data between two runs and
     #     assert the verdict flips with no code file differing;
     #   - TC-IDREG-021 adds a new prose token to a temporary register and
@@ -420,13 +534,20 @@ phases:
     #     look-alike still fails (the list is not a wildcard);
     #   - TC-IDREG-023 asserts a grandfather prefix is not allocatable and an
     #     attempted allocation fails with a typed diagnostic;
+    #   - TC-IDREG-025 asserts the register's declared census (the one-time
+    #     `doc/**` evidence) is fully accounted for, not a live rescan of every
+    #     change folder;
     #   - TC-IDREG-030 plants R5, R11 and grammar in temporary workspaces and
     #     asserts each names its rule while the delivered tree still exits 0 in
     #     the same run;
-    #   - TC-IDREG-032 scans the check and loader source for hard-coded catalog
-    #     literals (R5 conditions, widths, the R11 list, scope values,
-    #     exemption tokens) and asserts none appears, and that a row change
-    #     changes the derived value with no code edit.
+    #   - TC-IDREG-032 asserts row-derived values change when the register
+    #     changes, no string constant equals a registered prefix or exemption
+    #     value, no width literal lives outside the loader, and the loader is
+    #     the only parse path;
+    #   - TC-IDREG-034 asserts every `not-adopted` pattern produces no finding,
+    #     `MET` is a row (not an exemption), the `CEO-` one-character allowance
+    #     is data on that row and not a blanket rule, and NG-5 holds (no new
+    #     space is registered).
     #
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/id-prefix-register.test.ts tests/checks/id-prefix-register-mutants.test.ts
@@ -436,8 +557,8 @@ phases:
     # Exit criteria:
     #   - every verify line exits 0, both suites pass, and the live-tree
     #     invocation still prints zero findings;
-    #   - all 30 owned cases exist and are green, and each names the rule or
-    #     field it proves in its failure message;
+    #   - all 31 owned cases exist and are green, each owned exactly once and
+    #     each naming the rule or field it proves in its failure message;
     #   - the fixtures are data files under tests/fixtures/id-prefix-register/,
     #     none named `*.test.ts`, and no test mutates the live repository;
     #   - the determinism case compares two ordered runs, asserts no write and
@@ -463,11 +584,15 @@ phases:
     summary: "bind the lint in the aggregate gate and the CI job and pin it"
     # AC: AC-F6-1 (member of the aggregate gate and a step of `ts-invariants`,
     # and a wiring meta-test fails on removal, rename or bypass), AC-F6-2 (the
-    # negative-fixture suite runs in the same battery as the lint while the
-    # delivered tree stays green — its planted cases are TC-IDREG-030 in phase
-    # 3), AC-F6-3 (inventory, topology and bindingness meta-tests updated and
-    # green, no existing check removed or reordered), with NFR-3 and NFR-8.
+    # negative-fixture suite runs in the same CI run as the lint — the lint in
+    # `ts-invariants`, the suite in `ts-test`, both under `pnpm check` locally —
+    # while the delivered tree stays green; its planted cases are TC-IDREG-030
+    # in phase 3), AC-F6-3 (inventory, topology and bindingness meta-tests
+    # updated and green, no existing check removed or reordered), with NFR-3
+    # and NFR-8.
     # TC ownership: TC-IDREG-028, TC-IDREG-029 and TC-IDREG-031 (3 cases).
+    # TC-IDREG-030 remains phase 3's; phases 3 and 4 together own all 34 TCs
+    # exactly once.
     #
     # Production wiring, two edits:
     #   - package.json: the aggregate `check` chain gains exactly one member,
@@ -506,8 +631,10 @@ phases:
     # tests/checks/ci-wiring.test.ts: one more assertion inside its existing
     # describe (no pin change): the aggregate chain and the `ts-invariants`
     # step both name `scripts/checks/id-prefix-register.ts`, the script and the
-    # loader exist at their declared paths, and the negative-fixture suite runs
-    # in the same battery (`pnpm test` / `ts-test`).
+    # loader exist at their declared paths (`scripts/checks/id-prefix-register.ts`
+    # and `scripts/checks/id-prefix/register-loader.ts`), and the
+    # negative-fixture suite runs in the same CI run (`ts-test`, co-gated under
+    # the aggregate `pnpm check`).
     # The binding suite (new): tests/checks/id-prefix-register-binding.test.ts,
     # TC-IDREG-028 (both memberships and the file existence), TC-IDREG-029
     # (removal, rename and each bypass construct in temporary copies fail with
@@ -517,8 +644,13 @@ phases:
     #   - scripts/checks/ci-topology.ts: TS_JOBS/BASH_JOBS are unchanged and the
     #     validator checks job presence and the two dedicated scan/tree jobs;
     #     adding a line inside an existing job is exactly what its
-    #     additions-only rule admits. TC-IDREG-031's topology arm is satisfied
-    #     by the suite re-running it green.
+    #     additions-only rule admits. Its `scripts/checks/*.ts` naming rule uses
+    #     a NON-RECURSIVE readdir, so the loader at
+    #     `scripts/checks/id-prefix/register-loader.ts` is skipped and needs no
+    #     aggregate/CI line of its own; the check file itself is named. That is
+    #     the whole reason the loader lives in the subdirectory (DEC-16).
+    #     TC-IDREG-031's topology arm is satisfied by the suite re-running it
+    #     green.
     #   - scripts/checks/ci-bindingness.ts: a generic scanner over every `ts-`
     #     job; the new line simply must carry no `continue-on-error`, `|| true`,
     #     `set +e`, `if: always()` or `exit 0` wrap. No code change, and it
@@ -547,6 +679,9 @@ phases:
     #     declared position, with no bypass string and no new alias;
     #   - `ts-invariants` invokes the check by name, the job set and step order
     #     are unchanged, and the job carries no suppression construct;
+    #   - the loader at `scripts/checks/id-prefix/register-loader.ts` passes the
+    #     unchanged `ci-topology.ts` (non-recursive readdir skips the
+    #     subdirectory), and no `ci-topology.ts` edit is made;
     #   - a temporary copy that drops the member, renames the script, or adds a
     #     bypass construct fails the binding test or the bindingness scan with
     #     a diagnostic naming the construct;
@@ -577,21 +712,27 @@ phases:
     # TC ownership: none. The review authors a verdict, not a test case.
     #
     # Analysis only, and data-only: the reviewer audits the diff against spec
-    # v1.1, test plan v1.0 and this plan, and records one verdict in the change
+    # v1.3, test plan v1.1 and this plan, and records one verdict in the change
     # folder's `code-review` folder (the declared folder). No source, test,
     # document or plan file is authored by this phase.
-    # The review checks the declared invariants specifically: one loader and one
-    # parse path; no catalog rule, width, abbreviation, scope value, exemption
-    # token or scan root as a code constant; the register-only flip for each of
-    # the three rule families; the scan scope's reasoned exclusions and the
-    # empty contracts seam; grandfather entries carry `semantics:
-    # none-recorded` and are never allocatable; every live prefix is accounted
-    # for and none is renamed; zero findings on the delivered tree; every
-    # finding names rule, token and location; the check is read-only, offline,
-    # deterministic and under 5 s; the aggregate and `ts-invariants` binding
-    # with zero bypass constructs and the four exact-chain pins moved with it;
-    # no existing check removed or reordered; no `packages/**` file and no
-    # changeset (version_impact: none).
+    # The review checks the declared invariants specifically: one loader at
+    # `scripts/checks/id-prefix/register-loader.ts` and one parse path; no
+    # catalog rule, R5 baseline, R11 abbreviation/admitted set, width, scope
+    # value, exemption token or scan root as a code constant; the row model
+    # carries homes, body style, allocation and accepted widths, forms and
+    # explicit `scoped`; the register-only flip for each of the three rule
+    # families; the declared document list (not a glob), its reasoned
+    # exclusions, the extraction predicate and the empty contracts seam;
+    # `not-adopted`, external `CG-` and non-identifier exemptions applied; the
+    # `CEO-` one-character allowance as data on the row; grandfather entries
+    # carry `semantics: none-recorded` and are never allocatable; `MET-` is a
+    # row; every live prefix is accounted for and none is renamed; zero
+    # findings on the delivered tree; every finding names rule, token and
+    # location; the check is read-only, offline, deterministic and under 5 s;
+    # the aggregate and `ts-invariants` binding with zero bypass constructs and
+    # the four exact-chain pins moved with it; the loader's subdirectory keeps
+    # `ci-topology.ts` unchanged and green; no existing check removed or
+    # reordered; no `packages/**` file and no changeset (version_impact: none).
     # A FAIL appends a remediation phase with its own exact file scope at that
     # time (the GH-413 pattern); the phase ids and order below are preserved.
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/id-prefix-register.test.ts tests/checks/id-prefix-register-mutants.test.ts tests/checks/id-prefix-register-binding.test.ts
@@ -616,7 +757,7 @@ phases:
     summary: "declare the release, the phase-7 handoff, and the pull request"
     # AC: the Definition of Done of spec section 17.8 is verified here, from
     # evidence rather than assertion; no new AC is implemented.
-    # TC ownership: none (all 33 cases are owned by phases 3 and 4).
+    # TC ownership: none (all 34 cases are owned by phases 3 and 4).
     #
     # Declaration only. This phase authors no file itself: it names the
     # lifecycle phase-7 documentation handoff, the pull request, and the
@@ -630,22 +771,34 @@ phases:
     #     scheme and repository catalog": adopt R12, the six change-local rows
     #     (`AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`, `RFIND-`), the legacy
     #     `C-`/`NFR-` rows, the machine-readable register at
-    #     doc/planning/concepts/id-prefix-register.yaml and the lint over R5,
-    #     R11 and the grammar, in the page's existing current-truth voice. Its
-    #     R1-R11 adoption sentence and every required phrase stay; only the
-    #     scope of adoption moves.
+    #     doc/planning/concepts/id-prefix-register.yaml and the lint over R5
+    #     (with its data-borne baseline), R11 (with its admitted sets) and the
+    #     grammar, in the page's existing current-truth voice. Its R1-R11
+    #     adoption sentence and every required phrase stay; only the scope of
+    #     adoption moves.
     #   - doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md: revise
     #     it IN PLACE (it is `Proposed`, so in-place revision is legitimate; an
     #     accepted record would need a new superseding record instead) to adopt
     #     R12, the six rows, the register and the lint, with one document-history
-    #     row. This is the declared choice of the two the spec allows ("updated
-    #     or paired with a companion/superseding record"): no unknown,
-    #     minted-later ODR path is planned, so the scope stays deterministic.
-    #     If review concludes a companion record is required instead, that is a
-    #     new scoped remediation phase appended at that time.
-    #   - doc/overview/glossary.md: add the register, registered row,
-    #     grandfather entry, R5, R11, R12, exemption and lint scan scope as the
-    #     spec section 23 defines them, matching the existing table's voice.
+    #     row. The revision must ALSO record, as DEC-17 requires: (a) the
+    #     register path `doc/planning/concepts/id-prefix-register.yaml` and the
+    #     schema version `id-prefix-register.v1`; and (b) the single-loader,
+    #     never-fork, additive-rows consumption contract for T1 (#434) and
+    #     T2 (#435) — one loader at
+    #     `scripts/checks/id-prefix/register-loader.ts` (promoted, never
+    #     copied, with its own version impact when a package surface is
+    #     needed), rows additive with an immutable prefix key, a repository
+    #     register extending never forking the base, and a schema change as a
+    #     new version rather than an in-place mutation. This is the declared
+    #     choice of the two the spec allows ("updated or paired with a
+    #     companion/superseding record"): no unknown, minted-later ODR path is
+    #     planned, so the scope stays deterministic. If review concludes a
+    #     companion record is required instead, that is a new scoped remediation
+    #     phase appended at that time.
+    #   - doc/overview/glossary.md: add the register, registered row, homes,
+    #     accepted width, R5 baseline, R11 admitted set, `not-adopted`, R12,
+    #     exemption and lint scan corpus as the spec section 23 defines them,
+    #     matching the existing table's voice.
     #   - doc/spec/features/feature-monorepo-scaffold-toolchain.md (the page
     #     that enumerates the check battery; verified against
     #     feature-quality-gates-and-pr.md, which describes `/check` only and is
@@ -654,7 +807,8 @@ phases:
     #     position; the `ts-invariants` paragraph names the identifier lint
     #     among the static invariants; and the check table row for
     #     `scripts/checks/*.ts` names it. The job list at line ~210 is
-    #     unchanged (no job was added).
+    #     unchanged (no job was added), and the loader's subdirectory is not a
+    #     check and is not enumerated.
     # The gate, once, at the lifecycle quality_gates phase (never in a plan
     # phase):
     #   TMPDIR=$PWD/tmp/tmpdir pnpm check
@@ -664,20 +818,28 @@ phases:
     # or with a reasoned SKIP/ERROR that is never reported as a pass.
     # The pull request targets `main-tools` and stays open for owner review.
     # Done (spec section 17.8), verified from evidence:
-    #   - all 22 ACs are proven by their named cases (test plan section 3.1);
+    #   - all 22 ACs are proven by their named cases (test plan section 3.1),
+    #     and all 34 TCs are owned exactly once and green (18 + 13 in phase 3,
+    #     3 in phase 4);
     #   - the register represents 100% of the base registry, the six
-    #     change-local prefixes and the `C-`/`NFR-` rows, and the live-prefix
+    #     change-local prefixes, the `C-`/`NFR-` rows, the `MET-` row ODR-0002
+    #     adopted and the live-only `CEO-` row, and the one-time live-prefix
     #     inventory leaves zero unaccounted prefixes;
-    #   - the lint exits zero on the delivered tree, and the negative-fixture
-    #     suite plants an R5, an R11 and a grammar case in temporary fixtures,
-    #     asserts each names its rule, and stays green on the tree;
+    #   - the lint exits zero on the delivered tree with the base-registry
+    #     `r5.baseline` pairs admitted and the R11 `admitted` sets in force, and
+    #     the negative-fixture suite plants an R5, an R11 and a grammar case in
+    #     temporary fixtures, asserts each names its rule, and stays green on
+    #     the tree in the same CI run;
     #   - a register-only mutation flips each of the three rule families;
     #   - the check is present and binding in the aggregate chain and the
-    #     `ts-invariants` job, with the inventory, topology and bindingness
-    #     meta-tests green and no existing check removed or reordered;
-    #   - phase 7 reconciled ODR-0002 and the decision-records feature spec (and
-    #     the glossary and the check-battery page) with R12, the six rows, the
-    #     register and the lint.
+    #     `ts-invariants` job, the loader sits under
+    #     `scripts/checks/id-prefix/` so the topology check is green, and the
+    #     inventory, topology and bindingness meta-tests are green with no
+    #     existing check removed or reordered;
+    #   - phase 7 reconciled ODR-0002 (including the register path, schema
+    #     version and T1/T2 consumption contract) and the decision-records
+    #     feature spec (and the glossary and the check-battery page) with R12,
+    #     the six rows, the register and the lint.
     # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-441
     # Verify: git diff --check
     # Verify (once, at the lifecycle quality_gates phase, after the last edit):
@@ -686,12 +848,14 @@ phases:
     #   - the aggregate `pnpm check` is green with every suite executed, and
     #     the commit-range verdict is recorded in the pm-notes evidence;
     #   - the phase-7 handoff above is complete and `@doc-syncer` reports no
-    #     unresolved gap;
+    #     unresolved gap, including the ODR-0002 register path, schema version
+    #     and T1/T2 consumption contract;
     #   - every plan phase is complete with its pm-notes `notes:` evidence;
     #   - the pull request against `main-tools` is open and carries the release
-    #     note (the register, the lint, the three rule families, the exemption
-    #     model, the empty contracts seam for T2, and the phase-7
-    #     reconciliation);
+    #     note (the register, the per-row homes/widths/forms model, the lint,
+    #     the three rule families with the baseline and admitted sets, the
+    #     `not-adopted`/`MET-`/`CEO-` handling, the exemption model, the empty
+    #     contracts seam for T2, and the phase-7 reconciliation);
     #   - only declared paths changed, no `packages/**` file and no changeset
     #     exist, and no progress is recorded in this plan (progress is a
     #     pm-notes entry).
