@@ -1056,6 +1056,17 @@ export const ERROR_TABLE = [
     summary: "The tracker work item for the change could not be resolved.",
   },
   {
+    code: "merge.landing-subject-unusable",
+    domainKind: "merge",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Shorten the delivery request's title or its scope so the landing subject fits the 100-character Conventional Commits header, then re-run; nothing landed.",
+    projectionClass: "user-validation",
+    summary: "The landing subject cannot be reduced to a conforming commit header.",
+  },
+  {
     code: "verify.deploy.trace-missing",
     domainKind: "verify",
     category: "user",

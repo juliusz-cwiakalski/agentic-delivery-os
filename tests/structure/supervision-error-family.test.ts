@@ -110,6 +110,10 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
       "queue.sync-budget-exhausted",
       "dispatch.multi-repository-unsupported",
     ]);
+    // GH-445 adds the landing-subject refusal row; it is excluded like the
+    // other additive sets so the positional comparison stays against the
+    // pre-change capture.
+    const NEW_GH445_CODES = new Set(["merge.landing-subject-unusable"]);
     const baselineCodes = new Set(baseline.rows.map((row) => row[0]));
     const live = entries.filter(
       (entry) =>
@@ -120,7 +124,8 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         !NEW_GH349_CODES.has(entry.code) &&
         !NEW_GH366_CODES.has(entry.code) &&
         !NEW_GH413_CODES.has(entry.code) &&
-        !NEW_GH412_CODES.has(entry.code),
+        !NEW_GH412_CODES.has(entry.code) &&
+        !NEW_GH445_CODES.has(entry.code),
     );
     expect(live).toHaveLength(150);
     expect(live.map(tupleOf)).toEqual(baseline.rows.map((row) => [...row]));

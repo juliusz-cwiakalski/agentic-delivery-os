@@ -93,6 +93,8 @@ describe("TC-QLC-085 the additive boundary holds", () => {
       "@changesets/cli",
       "@commitlint/cli",
       "@commitlint/config-conventional",
+      "@commitlint/lint",
+      "@commitlint/load",
       "@delivery-os/adapters",
       "@delivery-os/cli",
       "@delivery-os/core",

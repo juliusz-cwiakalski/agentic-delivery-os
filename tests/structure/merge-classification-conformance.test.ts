@@ -91,7 +91,7 @@ describe("TC-ENGINE-054 the emittable declaration is total and non-vacuous", () 
     expect(counts.get("config")).toBe(10);
     expect(counts.get("state")).toBe(9);
     expect(counts.get("provider")).toBe(16);
-    expect(counts.get("merge")).toBe(12);
+    expect(counts.get("merge")).toBe(13);
     expect([...DOMAIN_KINDS]).toContain("config");
     expect([...DOMAIN_KINDS]).not.toContain("handover");
     for (const row of ERROR_TABLE) {
@@ -189,6 +189,7 @@ describe("TC-F2-007/F1 the emittable declaration is exhaustive over its refusal 
   test("the declaration carries the two additive rows and keeps the reserved one", () => {
     expect(members).toContain("merge.sync-required");
     expect(members).toContain("merge.mergeability-unknown");
+    expect(members).toContain("merge.landing-subject-unusable");
     expect(members).toContain("merge.rebase-conflict");
   });
 

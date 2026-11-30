@@ -978,6 +978,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_GATE_VERIFICATION_RECORD_KIND",
     "MERGE_GATE_VERIFICATION_SCHEMA",
     "MERGE_GIT_OPERATIONS",
+    "MERGE_LANDING_SUBJECT_REFUSAL_REASONS",
     "MERGE_MAX_CONFLICT_PATHS",
     "MERGE_MAX_EVIDENCE_NAME_CHARS",
     "MERGE_MAX_EVIDENCE_NAMES",
@@ -1011,6 +1012,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_WAIVER_SCHEMA",
     "DISPATCH_LANE_MERGE_MERGED",
     "DISPATCH_LANE_MERGE_FAILED",
+  ],
+  "core/src/domain/merge-landing-subject.ts": [
+    "LANDING_SUBJECT_CONTRACT",
+    "assertLandingSubjectReason",
+    "decideLandingSubject",
+    "evaluateLandingSubject",
+    "parseLandingHeader",
   ],
   "core/src/contracts/verify-deploy.ts": [
     "DEPLOY_EVIDENCE_CAUSES",
