@@ -61,6 +61,16 @@ entries:
     license: "MIT"
     uses: [{owner: package.json, field: devDependencies, version: "21.2.4"}]
     verdict: approved
+  - package: "@commitlint/lint"
+    version: "21.2.4"
+    license: "MIT"
+    uses: [{owner: package.json, field: devDependencies, version: "21.2.4"}]
+    verdict: approved
+  - package: "@commitlint/load"
+    version: "21.2.4"
+    license: "MIT"
+    uses: [{owner: package.json, field: devDependencies, version: "21.2.4"}]
+    verdict: approved
   - package: "@types/bun"
     version: "1.4.4"
     license: "MIT"

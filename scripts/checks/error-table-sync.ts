@@ -185,6 +185,9 @@ export const RESERVED_TWO_SEGMENT_CODES = new Set([
   "merge.branch-unresolved",
   "merge.request-unresolved",
   "merge.work-item-unresolved",
+  // GH-445 adds the landing-subject refusal identity; it is a kind-first
+  // two-segment code, so it joins the exact allowlist with no wildcard.
+  "merge.landing-subject-unusable",
   // GH-236 pins the spend read-side identity exactly; it is a two-segment code.
   "spend.telemetry-absent",
   // GH-237 pins the four two-segment queue identities exactly.

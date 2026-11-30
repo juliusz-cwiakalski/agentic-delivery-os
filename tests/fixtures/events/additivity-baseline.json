@@ -42,6 +42,8 @@
       "@changesets/cli": "3.0.3",
       "@commitlint/cli": "21.2.4",
       "@commitlint/config-conventional": "21.2.4",
+      "@commitlint/lint": "21.2.4",
+      "@commitlint/load": "21.2.4",
       "@delivery-os/adapters": "workspace:*",
       "@delivery-os/cli": "workspace:*",
       "@delivery-os/core": "workspace:*",
@@ -57,7 +59,7 @@
     }
   },
   "effectKinds": ["tracker-transition", "tracker-comment", "commit"],
-  "lockfileSha256": "63871da9d9ad7a21e57844b300e007ffea317f969342cf18fae19e902feaa3e4",
+  "lockfileSha256": "4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951",
   "stateFiles": [
     "action-registry.ts",
     "artifact-boundary.ts",

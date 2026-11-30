@@ -1,0 +1,671 @@
+change_id: GH-445
+title: "Normalize the merge landing subject to the commitlint contract"
+branch: fix/GH-445/merge-subject-normalization
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-29T20:47:59.683Z }
+  specification: { started: null, completed: 2026-11-29T21:58:28.061Z }
+  test_planning: { started: null, completed: 2026-11-29T21:58:47.261Z }
+  delivery_planning: { started: null, completed: 2026-11-29T21:59:05.787Z }
+  dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
+  delivery: { started: null, completed: 2026-11-29T23:52:05.549Z }
+  system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
+  review_fix: { started: null, completed: 2026-11-30T04:33:00.115Z }
+  quality_gates: { started: null, completed: 2026-11-30T04:33:20.776Z }
+  dod_check: { started: null, completed: 2026-11-30T04:35:06.984Z }
+  pr_creation: { started: null, completed: 2026-11-30T04:38:39.145Z }
+decisions:
+  - text: "Milestone: the GitHub issue has no milestone.
+      doc/planning/oss-tooling/delivery-master-plan.md declares A1 = #445 with
+      milestone 'none', and the owner-authored delivery comment confirms A1
+      ('the first lane, and nothing merges before it'). No milestone is created,
+      invented, or attached; the change proceeds under that declared exemption."
+    date: "2026-11-29"
+  - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
+      lane for GH-445 (attempt attempt-GH-445-1795984964391-..., harness
+      opencode), so the session continues the recorded lane rather than starting
+      a second dispatch."
+    date: "2026-11-29"
+  - text: "Scope is the owner's five-rule decision recorded on the ticket (issue
+      comment, 2026-11-29): a landing subject must satisfy
+      @commitlint/config-conventional (Conventional Commit header, <= 100
+      characters, not sentence/start/pascal/upper case); a compliant provider
+      title is transmitted unchanged; a non-compliant one is normalized by
+      keeping the type(scope) prefix, lower-casing the first description
+      character, replacing em/en dashes with a hyphen, collapsing whitespace,
+      and truncating at the last word boundary within 100 characters after
+      stripping a trailing comma, colon, or hyphen; an absent Conventional
+      Commit header uses the delivered merge(<ref>): squash <sourceRef>
+      fallback; a subject that cannot be normalized is refused before the
+      provider call. Acceptance includes the exact 121-character failing subject
+      of 2e00eb268 proving the normalized subject passes commitlint."
+    date: "2026-11-29"
+  - text: "The two red tests named in the ticket body (the GH-404 cap-truncation
+      scenario and TC-DAEMON-121 stop latency) are declared by the owner's
+      comment to pass on a quiet host at the green tip c6de50704 (run
+      46299977131, all 24 jobs SUCCESS). This change therefore targets the
+      remaining defect, the landing-subject rule, and does not re-open those
+      tests."
+    date: "2026-11-29"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start: this worktree is the recorded live lane
+      for GH-445 (dispatch status active, probe live, attempt
+      attempt-GH-445-1795984964391-be90ca55-9e5d-4151-b2cd-2d830dcac9f2, harness
+      opencode, worktreePath equal to this session's working directory). HEAD
+      was detached at c6de50704 = origin/main-tools (0 ahead, 0 behind after
+      fetch), worktree clean. No GH-445 branch (local or remote), no change
+      folder, no phase records (phase list GH-445 returned phases {}), no pull
+      request, and dispatch attempts reported 0 terminal attempts. Branch
+      fix/GH-445/merge-subject-normalization was created from that tip. This is
+      a fresh lifecycle start, not a resume of prior work."
+    type: info
+    date: "2026-11-29"
+  - text: "System-spec cross-check for clarify_scope.
+      doc/spec/features/feature-merge-verify-deploy.md (the 'One landing
+      mechanism' section) currently states that the crafted title is the
+      provider-asserted title 'verbatim' and that the fallback is merge(<ref>):
+      squash <sourceRef>. packages/core/src/domain/merge-transaction.ts
+      landingTitleFor implements that verbatim rule, and
+      tests/behaviour/merge-landing-metadata.test.ts pins it (TC-F1-006/007).
+      The ticket changes this behaviour, so the feature spec and the test plan
+      must be reconciled in phase 7; no other current-truth page contradicts the
+      change."
+    type: info
+    date: "2026-11-29"
+  - text: "Doc-risk inventory for phase 7:
+      doc/spec/features/feature-merge-verify-deploy.md (the crafted-metadata
+      paragraph), doc/quality/test-specs/ for the merge suite (TC-F1-006/007
+      wording), and any page that repeats the verbatim-title claim. AGENTS.md
+      and the guides state no landing-subject rule. A changeset under
+      .changeset/ is required before the first gate run because packages/
+      changes."
+    type: info
+    date: "2026-11-29"
+  - text: "Specification accepted at PM validation. chg-GH-445-spec.md v1.1: 493
+      lines, 27 sections, F-1..F-6, 21 ACs (AC-F1/F2/F3/F4/F5/F6, AC-NFR-1-1,
+      AC-NFR-6-1, AC-DM-4-1), DEC-1..DEC-10, RSK-1..RSK-9, NFR-1..NFR-8, no open
+      questions. It decides: the contract is the eight header-relevant
+      commitlint rules read from the installed @commitlint/config-conventional
+      21.2.4; normalization order trim/collapse, parse with the existing HEADER
+      grammar, preserve the type(scope): prefix byte-for-byte, U+2013/U+2014 ->
+      hyphen, locale-independent first-character lower-casing, collapse,
+      100-code-unit word-boundary truncation with trailing comma/colon/hyphen
+      stripped, re-evaluate; a leading space is trimmed and normalized (the
+      delivered TC-F1-006 cell pinned a red landing); a non-contract type or
+      uppercase type is 'no header' and takes the delivered fallback; an
+      unusable subject refuses merge.landing-subject-unusable (user,
+      non-retryable, not_landed, exit 1) with the closed reasons
+      prefix-over-budget, description-unfittable, residual-non-conforming;
+      exactly one minor changeset. The exact 2e00eb268 subject normalizes to
+      feat(GH-412): m4-S41 parallel lanes - a lease per lane, a per-repository
+      cap, admission, and sync (97 code units), measured accepted by the
+      installed rule engine."
+    type: info
+    date: "2026-11-29"
+  - text: "PM correction round before acceptance: spec v1.1 scopes G-1, the success
+      metric, and NFR-4 to subjects derived from a provider-asserted title, and
+      declares the delivered fallback merge(<ref>): squash <sourceRef> as the
+      single declared residual (DEC-7, RSK-6). The fallback's type 'merge' is
+      outside commitlint type-enum, so a fallback landing is still red; the
+      owner's rule 4 says the fallback applies unchanged, so this change
+      preserves it byte-for-byte and reports the residual to the owner with a
+      recommended decision rather than silently rewriting the commit vocabulary.
+      This is a recorded PM decision, not a scope omission."
+    type: decision
+    date: "2026-11-29"
+  - text: "Specification reopened after PM validation found a code-truth error:
+      DEC-8 and AC-DM-4-1 claimed that merge.landing-subject-unusable stays out
+      of the reserved two-segment allowlist. The code is kind-first two-segment
+      (one dot), so it must join RESERVED_TWO_SEGMENT_CODES in
+      scripts/checks/error-table-sync.ts and in the structural suite's duplicate
+      set, moving that allowlist 75 -> 76 (merge 12 -> 13) and the machine and
+      documented identity totals 176 -> 177. The phase was reopened with that
+      reason, the spec is being corrected to v1.2, and the phase will be
+      re-completed before test planning resumes."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: a spec that restated an error-register count (the two-segment
+      allowlist stays unchanged) was wrong in the same way this repository has
+      been bitten before: the count was reasoned from the code's shape rather
+      than read from the two pinned sets and the structural suite's length
+      assertions. It was caught before the plan because the PM re-read the exact
+      pins, but after the specification phase had already completed, so it cost
+      a reopen and a re-complete. Lesson: any spec sentence of the form 'count X
+      stays unchanged' must cite the file and length assertion that measures X,
+      and a new error row must state whether it is two- or three-segment."
+    type: retro
+    date: "2026-11-29"
+  - text: "Specification re-completed at commit ddb850dde after the v1.2 correction.
+      Test plan authored: chg-GH-445-test-plan.md, 38 cases (34 new across
+      TC-CONTRACT, TC-NORMALIZE, TC-LANDBYTES, TC-REFUSE, TC-PRIVACY,
+      TC-DETERMINISM, TC-ERRTABLE, TC-REGRESS, plus four delivered cells), all
+      20 spec ACs covered, no TODO. PM validation corrections to v1.1: spec v1.2
+      references, the spec-correction open question closed as history, the fifth
+      doc-conformance page added, and the baseline arithmetic made explicit."
+    type: info
+    date: "2026-11-29"
+  - text: "Phase-7 documentation scope is wider than spec section 16.2. The
+      error-table totals and the two-segment allowlist size are pinned as
+      required phrases by tests/checks/doc-conformance.test.ts on FIVE pages:
+      doc/spec/features/feature-result-contract.md, feature-ceremony-runner.md,
+      feature-metrics.md, feature-install-lifecycle.md, and feature-supervise.md
+      (the last pins '75-member allowlist' -> '76-member allowlist'; its '25th
+      family' phrase does not move). The implementation plan and @doc-syncer
+      must move all five plus the doc-conformance required/stale phrase lists,
+      or the conformance gate fails by page name."
+    type: risk
+    date: "2026-11-29"
+  - text: "Error-register arithmetic to land: machine entries 176 -> 177, documented
+      rows 176 -> 177, delivered-rows metric 175 -> 176, merge kind 12 -> 13,
+      two-segment allowlist 75 -> 76. The frozen BASELINE_ROWS array inside
+      tests/checks/error-table-sync.test.ts does NOT gain the new row, so the
+      documented expression moves BASELINE_ROWS.length + 142 -> +143; the events
+      fixture tests/fixtures/events/error-table-baseline.json gains exactly one
+      entry for the new code and changes no pre-existing entry. The allowlist is
+      duplicated in scripts/checks/error-table-sync.ts and
+      tests/structure/error-table.test.ts; both move, and the structural suite's
+      toHaveLength pins (75 and 176) move with them."
+    type: info
+    date: "2026-11-29"
+  - text: "Rule-engine access decision for delivery: tests must compare the
+      predicate with the repository's loaded commitlint rules. @commitlint/lint
+      is not a root dependency (only @commitlint/cli and
+      @commitlint/config-conventional are declared at 21.2.4), so the plan adds
+      @commitlint/lint at 21.2.4 to root devDependencies and updates
+      pnpm-lock.yaml via pnpm install; the fallback is the repository's
+      commitlint binary over stdin. PM preference: the in-process library, for a
+      fast deterministic corpus and no process-spawn flakiness, unless the plan
+      proves the dependency cannot be pinned cleanly."
+    type: decision
+    date: "2026-11-29"
+  - text: "Implementation plan accepted at PM validation: chg-GH-445-plan.yaml, 4
+      phases, tier full, plan validate verdict=valid and
+      readyForDevelopment=true. Phase map: 1 the pure landing-subject decision
+      (new packages/core/src/domain/merge-landing-subject.ts), the merge wiring,
+      the refusal identity's complete register edit-set (row, emittable set,
+      both allowlist copies, all pinned totals, the five doc-conformance pages
+      and both phrase sets), the delivered leading-space cell revision, and the
+      one minor changeset; 2 the behaviour/refusal/privacy/rule-engine
+      conformance suites and the @commitlint/lint@21.2.4 root devDependency with
+      pnpm-lock.yaml; 3 code review (analysis only, writes the code-review
+      verdict); 4 finalize/release (declaration only: phase-7 handoff, pull
+      request, aggregate gate). The intentional overlaps (merge-landing-metadata
+      in phases 1 and 2, feature-result-contract in phases 1 and 4) run in
+      sequence and are declared."
+    type: info
+    date: "2026-11-29"
+  - text: "PM accepts the proposed refusal row strings: summary 'The landing subject
+      cannot be reduced to a conforming commit header.'; remediation 'Shorten
+      the delivery request's title or its scope so the landing subject fits the
+      100-character Conventional Commits header, then re-run; nothing landed.'
+      They are the machine and documented row's exact strings."
+    type: decision
+    date: "2026-11-29"
+  - text: "Pre-check evidence (read-only): the commit-range gate already returns
+      PASS over the 4 delivered commits (base origin/main-tools, merge-base
+      c6de50704, 0 offending, commitlint from repository-local
+      node_modules/.bin), so the identical truncated 'docs(GH-445): update
+      doc/changes/...' subjects are valid and no history rewrite is needed.
+      @commitlint/lint@21.2.4 is not resolvable at the root (only present in the
+      pnpm store), confirming the phase-2 dependency addition is required."
+    type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      3 critical, 6 major, 6 minor/advisory). C1: the plan's header presence is
+      defined on the raw line, so a leading space or a newline routes to the red
+      fallback while AC-F3-3/AC-F3-5/DEC-6 require trim/normalize; the raw and
+      candidate lines must be distinguished. C2: TC-CONTRACT-004 demands
+      rule-set agreement on no-header lines (leading space, rejected type) where
+      the predicate returns no rule set and the engine returns rules; the
+      conformance contract must cover header-bearing lines only and assert
+      fallback routing separately. C3:
+      tests/structure/supervision-error-family.test.ts builds a second 150-row
+      positional baseline from
+      tests/fixtures/supervise/error-table-baseline.json, so the new merge row
+      makes live 151 and the test fails; neither file is in any phase scope.
+      Major: RSK-6/DEC-7/metric understate the residual (the fallback also fires
+      for provider-asserted uppercase/non-contract headers and lands red);
+      feat(): x is engine-valid (empty scope) but the reused grammar rejects it;
+      the predicate must mirror subject-full-stop's ... exception and
+      subject-case's startsWithLetterRegex/quote ordering; TC-NORMALIZE-005
+      whitespace fixtures may already be compliant; the 'no waiver record' claim
+      is false on a waived run; TC-PRIVACY-002 reads a nonexistent
+      envelope.error.evidence. Minor: pinned-site enumeration, events-baseline
+      additive sets, merge-suite-obligations GREEN inventory, Turkish-I wording,
+      TC-LANDBYTES-005 fallback lint, AC count and --offline dependency."
+    type: decision
+    date: "2026-11-29"
+  - text: "Remediation for DoR iteration 1: reopen specification, test_planning, and
+      delivery_planning. Spec v1.3: distinguish the whitespace-normalized
+      candidate (header detection) from the asserted title (byte-identity),
+      align header detection with the engine including an empty scope, mirror
+      the engine's exact subject-full-stop/subject-case semantics, correct the
+      fallback residual reach and the success metric, scope the waiver claim,
+      and replace the pinned-site line-number enumeration with the pin class.
+      Test plan v1.2: conformance agreement only over header-bearing lines, add
+      the engine-exception cells, make the whitespace cells non-compliant by
+      construction, read the refusal reason from the rendered summary, correct
+      the Turkish-I wording, and lint only the normalized case. Plan v1.1: the
+      candidate/asserted decision order, add supervision-error-family.test.ts
+      and its fixture to phase 1 scope (with a NEW_GH445_CODES exclusion set),
+      state the merge-privacy observation method, add the events-baseline
+      additive sets, and require --offline with a frozen-lockfile-green check.
+      Re-run dor_check (iteration 2)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: the planning chain produced an unsatisfiable conformance test and
+      a routing contradiction that the adversarial DoR caught, because the
+      normalization order was described from the owner's prose rather than
+      replayed against the engine's actual rule implementations and the raw
+      versus candidate line. Lesson: any conformance test that claims 'predicate
+      and engine agree on every case' must first partition the cases into
+      evaluated and routed, and any decision that trims before parsing must
+      state which line is evaluated for byte-identity."
+    type: retro
+    date: "2026-11-29"
+  - text: "Correction to the AC count: the spec declared 20 ACs at v1.2 (the earlier
+      '21 ACs' in the specification-accepted note was a miscount), and spec v1.3
+      adds AC-F1-4 (empty-scope feat(): x), AC-F1-5 (candidate-based detection
+      of a leading space/newline) and AC-F2-2 (byte identity for a compliant
+      double-space or uppercase-scope title), for 23 ACs. Test plan v1.2 covers
+      all 23 with 42 TCs."
+    type: info
+    date: "2026-11-29"
+  - text: "DoR iteration-1 remediation results. Spec v1.3: two-line decision
+      (asserted title for byte identity, whitespace-normalized candidate for
+      detection/normalization), engine-compatible header parse incl. empty scope
+      (DEC-11 keeps the shared parseHeader untouched; the landing module carries
+      the one-delta parse), exact engine semantics (subject-full-stop ... and
+      trailing-colon exemptions; subject-case cased-letter guard and quote
+      ordering), corrected fallback residual reach, scoped waiver claim, and a
+      pin-class enumeration plus the second positional baseline. Test plan v1.2:
+      42 TCs, conformance agreement only over header-bearing candidates, the
+      engine-exception cells, non-compliant-by-construction whitespace cells,
+      error.summary observability, Turkish-I correction, normalized-only lint,
+      TC-REFUSE-006 waived refusal, and the events fixture left byte-unchanged
+      with the new code in the additive sets. Plan v1.1 (in progress): the
+      two-line order, the parser-home change, the supervision exclusion set, the
+      events additive sets, merge-privacy via harness.landings, and the
+      @commitlint/lint + @commitlint/load 21.2.4 offline dependency."
+    type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      1 critical, 2 major, 7 minor). Iteration-1 C2 (conformance corpus) and C3
+      (second positional baseline scope) are closed; C1 is partially closed (the
+      leading-space half is fixed, the newline half remains). New B1 critical:
+      F-1 step 4 applies header-max-length to the candidate, so a title 101 code
+      units as asserted but 100 as a candidate (a double/tab run) is judged
+      compliant and the 101-byte asserted form lands red. B2 major: step 4 has
+      no one-line condition, so a lowercase internal-newline title (engine
+      accepts it as multi-line) can be transmitted byte-for-byte. B3 major:
+      TC-CONTRACT-005 asserts the type-enum order equals COMMIT_TYPES; the
+      orders differ, so the requirement is set equality. Advisories: corpus
+      precondition 24, events delivered population 150 vs 153, out-of-vocabulary
+      reason token reachability/render-time validation, header-trim exercise,
+      determinism locale wording, plan test-plan version references."
+    type: decision
+    date: "2026-11-29"
+  - text: "DoR iteration-2 remediation plan: reopen specification, test_planning,
+      delivery_planning. Spec v1.4: F-1 step 4 evaluates compliance on the
+      asserted title's own header (single line, equals its trimmed form, matches
+      the contract header, its own length <= 100, its own description rules) and
+      uses the candidate only for detection/normalization; add the raw-101/
+      candidate-100 and lowercase-newline cells/ACs; state header-trim is
+      exercised on the asserted line. Test plan v1.4: add the raw/candidate
+      length-split and lowercase-newline cells, compare the type-enum as sorted
+      sets, and close the five test-plan advisories. Plan v1.2: the asserted-
+      compliance wording, the new cell ownership, and a render-time
+      landingSubjectReason validator against the closed reason set; update the
+      test-plan version reference. Re-run dor_check (iteration 3)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: iteration 2 found a subtler version of the same class of error as
+      iteration 1: the spec named the right two lines but applied the length
+      rule to the wrong one. The lesson is narrower than 'check the engine':
+      every rule must name the line it is measured on, and a cell that exercises
+      a rule must be constructed to fail if the rule is applied to the other
+      line. The reviewer's raw-101/candidate-100 and lowercase-newline cells are
+      the right shape."
+    type: retro
+    date: "2026-11-29"
+  - text: "DoR iteration-2 remediation results. Spec v1.4 (24 ACs): F-1 step 4
+      measures all five conditions on the asserted line (no line break,
+      trim-clean, its own header, its own length <= 100, its own description
+      rules); the candidate is only for detection/normalization. AC-F1-6 is the
+      raw-101/candidate-100 split; AC-F1-5 is extended for the lowercase
+      newline; AC-F2-2 is scoped to the short byte-identity cell; NFR-6 records
+      the three conformance modes and the asserted-line header-trim cell. Test
+      plan v1.4/1.5 (24 ACs, 43 TCs, corpus floor >= 25): TC-NORMALIZE-010
+      (raw/candidate split), the lowercase-newline cell in TC-NORMALIZE-005,
+      TC-CONTRACT-005 sorted-set type comparison, TC-REFUSE-003's render-time
+      validator, both events delivered populations, and the locale-wording fix.
+      Plan v1.2 (valid): the asserted-line wording, AC-F1-6/TC ownership, and
+      the exported render-time assertLandingSubjectReason validator against
+      MERGE_LANDING_SUBJECT_REFUSAL_REASONS. Phase 1 remains a 31-file
+      indivisible register edit-set. Re-run dor_check (iteration 3)."
+    type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md), 0
+      blocking findings. All three iteration-2 blockers are closed: B1
+      asserted-line measurement (F-1 five conditions; TC-NORMALIZE-010
+      discriminates raw-101/candidate-100), B2 the one-line condition
+      (TC-NORMALIZE-005 lowercase-newline cell), B3 type-enum sorted-set
+      equality (TC-CONTRACT-005). Seven non-blocking advisories recorded:
+      AC-NFR-6-1's 'two modes' wording vs its three items; the plan's
+      conformance-mode list omits predicate-only; TC-CONTRACT-004 does not
+      explicitly execute the candidate-vs-asserted table; the plan cites test
+      plan v1.4 rather than v1.5; TC-REFUSE-003 says
+      'landingSubjectReason'/'four exported names' while the plan exports
+      assertLandingSubjectReason and five names; the spec says
+      evaluateLandingSubject 'takes both lines' while the plan derives the
+      candidate internally; TC-NORMALIZE-005's 'only non-compliance' wording.
+      None affects a blocking decision; the delivery follows the plan's
+      five-export validator and its internally derived candidate. The DoR gate
+      is cleared and delivery may start."
+    type: decision
+    date: "2026-11-29"
+  - text: "Plan phase 1 complete (delivery): the pure landing-subject decision
+      (packages/core/src/domain/merge-landing-subject.ts with the five exported
+      names LANDING_SUBJECT_CONTRACT, parseLandingHeader,
+      evaluateLandingSubject, decideLandingSubject, assertLandingSubjectReason),
+      the merge-transaction wiring and the pre-landing refusal, the
+      error-register row and every pinned total/allowlist/positional-baseline
+      site (177/177/176, allowlist 76, merge 13, +143; both positional fixtures
+      byte-unchanged with the three additive exclusion sets), the five
+      doc-conformance pages and both phrase sets, the one minor changeset, and
+      the delivered TC-F1-006 cell-3 revision landed in commit
+      8f7abe97756aa4ebb09884f5035c4a1e2a1374bb. Verify: packages and tests
+      typecheck green, the phase-1 bun suites 501 pass / 0 fail, pnpm
+      check:boundaries green, jaiship plan validate GH-445 verdict=valid, git
+      diff --check clean. The exact 2e00eb268 subject evaluates non-compliant
+      with exactly {header-max-length, subject-case} and normalizes to the
+      declared 97-code-unit value. Deviation recorded: decideLandingSubject
+      takes {changeRef, sourceRef, title}; the plan's signature omitted
+      sourceRef although the byte-exact fallback form requires it."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 2 complete (delivery): the behaviour, refusal, privacy and
+      rule-engine conformance suites plus the corpus landed in commit
+      de3f326a622c07f0eb0bdf40bb0c8579a05b3e29 — tests/behaviour/
+      merge-landing-subject.test.ts, merge-landing-subject-refusal.test.ts, the
+      extended merge-landing-metadata.test.ts and merge-privacy.test.ts,
+      tests/checks/merge-landing-contract.test.ts, and
+      tests/fixtures/merge/landing-subject-corpus.ts (36 cases, floor >= 25);
+      @commitlint/lint@21.2.4 and @commitlint/load@21.2.4 are root
+      devDependencies with pnpm-lock.yaml updated offline. Verify: pnpm
+      typecheck green, the contract suite 17/17, subject 32/32, refusal 12/12,
+      metadata 11/11, privacy 12/12, the delivered merge/control suites 71/71,
+      the combined phase-2 regression line 472/472, pnpm install
+      --frozen-lockfile green, jaiship plan validate verdict=valid, git diff
+      --check clean. Evidence: the exact 121-code-unit subject normalizes at the
+      port to the 97-code-unit value and lints clean with the loaded parserOpts;
+      the corpus mutation controls (header-max-length 72, subject-case dropped,
+      a twelfth type) each break a named case while the unmutated run stays
+      green."
+    type: info
+    date: "2026-11-29"
+  - text: "Delivery lifecycle phase completed at commit
+      a46201b7357969728c53299eb7281c9063b664f (phase state plus the rewrapped
+      pm-notes), after plan phase 1 (8f7abe977) and plan phase 2 (de3f326a6).
+      All plan Verify lines are green. Deviations recorded by @coder, all
+      accepted: (1) decideLandingSubject takes {changeRef, sourceRef, title}
+      because the byte-exact fallback needs sourceRef (the plan's signature
+      omitted it); (2) TC-REFUSE-001 does not force a refusal for a
+      one-character description, because the spec's description-unfittable means
+      'no non-empty word-bounded description fits' and a one-character
+      description is non-empty; (3) a 101-code-unit header with no whitespace
+      refuses description-unfittable rather than normalizing, which AC-F1-2
+      permits; (4) the corpus has 36 cases, above the >= 25 floor."
+    type: info
+    date: "2026-11-29"
+  - text: "Blocker published by @coder: q-921cceb1-23e2-47ad-b0ef-35b1893dd6f4
+      (decision-needed). The phase-2 dependency addition makes ts-license-audit
+      fail closed with four missing-registry findings for @commitlint/lint and
+      @commitlint/load, and doc/legal/dependency-licenses.yaml is outside every
+      declared plan scope. This is a real delivery gap: the aggregate pnpm check
+      (lifecycle phase 9) would be red. The coder did not edit the registry, to
+      avoid scope drift. Remediation: reopen delivery, amend the plan with a
+      scoped remediation phase whose exact scope is
+      doc/legal/dependency-licenses.yaml, register the two MIT packages (and any
+      new transitive closure the audit names) at 21.2.4, re-run the license
+      audit, commit, and re-complete delivery."
+    type: blocker
+    date: "2026-11-29"
+  - text: "retro: the plan's dependency phase added two devDependencies but omitted
+      the license registry and the license audit from its scope and Verify line.
+      The DoR and plan validation did not catch it because the license audit is
+      a gate input, not a plan cell. Lesson: any phase that adds a dependency
+      must name the license registry and run the license audit in the same
+      scope."
+    type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 5 complete (remediation): registered the two missing direct
+      devDependency rows in doc/legal/dependency-licenses.yaml —
+      @commitlint/lint 21.2.4 and @commitlint/load 21.2.4, both MIT, uses
+      [{owner: package.json, field: devDependencies, version: 21.2.4}], verdict
+      approved — alphabetically after @commitlint/config-conventional. Only that
+      file changed in the phase; no transitive row, schema, policy list,
+      package.json, or lockfile edit. Commit
+      1006e397628a6a1f6f0b51a35edaefed8b88b57f. Verify: bun run
+      scripts/checks/license-audit.ts prints 'OK license-audit: direct
+      development/runtime dependencies and locked runtime closure registered and
+      allow-listed' and exits 0; the two license-audit suites are 27 pass / 0
+      fail; jaiship plan validate GH-445 verdict=valid readyForDevelopment=true;
+      git diff --check clean."
+    type: info
+    date: "2026-11-29"
+  - text: "Phase 7 (system_spec_update) doc-syncer report: 4 current-truth pages
+      changed — doc/spec/features/feature-merge-verify-deploy.md (the crafted
+      metadata rule, the declared residual, the error-identity 12 -> 13 and the
+      new row, invariants, quality evidence), feature-adapter-ports.md (the
+      DeliveryRequest.title evaluation/normalization), the merge test
+      specification (landing mechanism, error-identity stability), and
+      doc/overview/glossary.md (the crafted-metadata term). Reviewed and
+      expected-unchanged: feature-adapter-reference-behavior.md and
+      feature-provider-client-seeds.md (the adapter still transmits verbatim).
+      The five mechanically pinned pages are verified moved (177/176/76/+143,
+      thirteen merge rows) with no pin loosened. Gate results: error-table-sync
+      PASS (177/177), doc-conformance + structure error-table 208 pass / 0 fail,
+      git diff --check clean, extra doc suites green. Residual documentation
+      gaps: none. The M1 planning page retains the pre-change narrative as
+      history."
+    type: info
+    date: "2026-11-29"
+  - text: "Doc-syncer found a second delivery gap:
+      tests/checks/license-policy.test.ts TC-LICREG-003 fails because phase 5
+      added the two @commitlint registry rows without updating that test's
+      expected entry set. This is a delivery defect (the phase-5 scope was the
+      registry only, missing the test that pins it), not a documentation gap;
+      the aggregate pnpm check would be red. Remediation: add plan phase 6 (kind
+      delivery) scoped to tests/checks/license-policy.test.ts, update the
+      expected set for the two new rows, run the license-policy and
+      license-audit suites, commit, and re-complete delivery before the review."
+    type: blocker
+    date: "2026-11-29"
+  - text: "retro: the license-registry remediation was scoped to the registry file
+      only, and the test that pins the registry's exact entry set
+      (license-policy.test.ts TC-LICREG-003) was missed. The lesson from the
+      first license gap repeats one level down: a remediation that changes a
+      pinned data file must also name the suite that pins it."
+    type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 6 complete (remediation): updated the committed registry
+      snapshot tests/fixtures/license/registry-preserved.json with the two
+      @commitlint entries phase 5 registered — @commitlint/lint 21.2.4 and
+      @commitlint/load 21.2.4, both MIT, uses [{field: devDependencies, owner:
+      package.json, version: 21.2.4}], verdict approved — alphabetically after
+      @commitlint/config-conventional. Only entries grew (18 rows); _comment,
+      allow_list, scope, c2_determination and schema_version_preserved are
+      byte-unchanged, and license-policy.test.ts needed no edit (TC-LICREG-003
+      reads the snapshot). Commit e40ae555fed844788e6abdfe479fa1c4521bb9fe.
+      Verify: bun test license-policy + license-audit + license-audit-exit = 39
+      pass / 0 fail (TC-LICREG-003 included); bun run
+      scripts/checks/license-audit.ts prints the OK line and exits 0; git diff
+      --check clean."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml; 7 blocking, 4
+      non-blocking). The decision/refusal/register logic is sound and all ACs
+      are evidenced, but the aggregate pnpm check is red on four structural
+      tests, plus scope gaps. B-F1:
+      tests/fixtures/events/additivity-baseline.json lacks the two new root
+      devDependencies and the new lockfile hash (event-additivity-inventory
+      TC-EVT-074). B-F2: queue-additivity.test.ts expected root devDependencies
+      list is stale. B-F3: merge-landing-subject.ts kind 'refused' is flagged by
+      event-taxonomy-single-source; register the module in NON_TAXONOMY_GROUPS
+      with kindValues ['refused'] and its allowlist. B-F4: the new
+      'f1.new-refusal-site-covered' assertion tag is undeclared in DEFECT_SUITES
+      (defect-suite-presence). B-F5: the doc-syncer changed
+      doc/overview/glossary.md outside every plan phase scope. B-F6: the four
+      files plus the additivity fixture are in no phase scope. B-F7: the phase
+      Verify lines are targeted suites only, never pnpm check. Non-blocking:
+      error-table-sync test name still says +142; contracts index export
+      reordering churn; TC-PRIVACY-001 says five flows but exercises four
+      canaries; the determinism cell does not run 'refused' 20 times."
+    type: decision
+    date: "2026-11-29"
+  - text: "Review iteration-1 remediation: reopen delivery; append plan phase 7
+      (kind delivery) scoped to tests/fixtures/events/additivity-baseline.json,
+      tests/structure/queue-additivity.test.ts,
+      tests/structure/event-taxonomy-single-source.test.ts,
+      tests/structure/defect-f1-merge-refusal-containment.test.ts,
+      tests/structure/defect-suite-presence.test.ts, and
+      doc/overview/glossary.md; add the two dependency rows and the lockfile
+      hash to the additivity baseline, insert the two packages in the sorted
+      queue-additivity list, register the landing-subject module in
+      NON_TAXONOMY_GROUPS, declare the F1 assertion, and declare the glossary in
+      scope. The phase Verify must include the aggregate pnpm check (not only
+      targeted suites), the license audit, and git diff --check. Fix the
+      low-cost non-blocking F-8 (test name +143), F-10 (five flows wording), and
+      F-11 (refused 20 runs) if they are in the same suites. Re-run the review
+      (iteration 2)."
+    type: decision
+    date: "2026-11-29"
+  - text: "retro: the delivery plan's Verify lines were targeted suites, so four
+      aggregate structural pins (dependency additivity, queue additivity, event
+      taxonomy single-source, defect-suite presence) stayed red until the
+      reviewer ran pnpm check. The DoR and plan validation did not require the
+      aggregate gate in a delivery phase. Lesson: any phase that adds a
+      dependency or a domain module must include the additivity/taxonomy/defect
+      meta-tests and a pnpm check in its Verify line."
+    type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 7 complete (remediation of review iteration 1, FAIL): aligned
+      the aggregate structural pins and the review fixes in commit
+      241a2ae21f1be0497f6866bb5e0b51780ab0b7cc. F-1 additivity baseline gains
+      @commitlint/lint/@commitlint/load 21.2.4 and lockfileSha256
+      4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951; F-2
+      queue-additivity expected root devDependencies; F-3
+      merge-landing-subject.ts registered in NON_TAXONOMY_GROUPS (kindValues
+      [refused]); F-4 f1.new-refusal-site-covered declared in DEFECT_SUITES; F-5
+      glossary declaration recorded (edit already landed, no re-edit); F-8
+      error-table-sync test name +143; F-10 privacy wording four flows; F-11
+      determinism covers the refusal outcome over 20 runs. Verify: pnpm check
+      exit 0 on retry (first run had one transient
+      credential-composition-proof.test.ts 5s timeout; it passed alone and on
+      the retry) with 13,444 pass / 4 skip / 0 fail over 13,448 tests in 1,599
+      files; commit-range gate PASS (25 commits, 0 offending); plan validate
+      valid/readyForDevelopment; git diff --check clean. The glossary edit and
+      the untracked code-review folder were already present from the reviewer
+      and the doc-syncer; the phase-7 commit carries them as declared scope /
+      capsule evidence."
+    type: info
+    date: "2026-11-30"
+  - text: "Resumed after the 01:00-04:00Z peak pause. State: HEAD 270d2933, clean
+      tree, delivery complete at 23:52:05Z, system_spec_update complete,
+      review_fix open. review-iter-2.yaml is absent (the iteration-2 reviewer
+      was cancelled by the pause). The phase-7 remediation is green: the coder's
+      aggregate pnpm check on this HEAD was 13,444 pass / 4 skip / 0 fail, and
+      the first reviewer re-run failed only on a transient TC-PRIVACY-008 ENOENT
+      for packages/core/delivery-os-core-0.0.0.tgz (a concurrent attw --pack
+      tarball created and removed during the scan; environment, not logic). A
+      clean aggregate run is in flight; the iteration-2 review will be finalized
+      on its green log."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull-request title decision (owner direction): the PR title itself is a
+      compliant Conventional Commit subject, at most 100 characters and not
+      sentence-case, because the bootstrap merge of this ticket still runs on
+      the installed binary, which transmits the provider title verbatim. Chosen:
+      'fix(GH-445): normalize the merge landing subject to the commitlint
+      contract' (73 characters, lowercase description)."
+    type: decision
+    date: "2026-11-30"
+  - text: "Review iteration 2: PASS (code-review/review-iter-2.yaml; 0 blocking, 3
+      non-blocking advisories: F-9 contracts/index.ts export reordering churn,
+      F-12 a plan comment says F-9 was not raised, F-13 phase 7 declares 9 files
+      and edits 7 — both untouched files legitimate). The capsule ingester reads
+      [{1: FAIL}, {2: PASS}], unreadable []. Spec compliance PASS, plan
+      compliance PASS, all plan phases 1-7 complete with evidence, zero open
+      phases / evidence-missing / scope-deviation. Production code unchanged
+      since iteration 1 (git diff 576b3cf6..HEAD touches only 3 change artifacts
+      and 7 test files), so the iteration-1 positive findings hold. Evidence:
+      the clean aggregate log tmp/review-probe/pnpm-check-clean.log (13,444 pass
+      / 4 skip / 0 fail, 13,448 tests, 1,599 files, 0 ELIFECYCLE), the four
+      structural suites 25/25, the three merge-landing suites 62/62, the exact
+      121-code-unit and 97-code-unit cells, the recomputed lockfile digest
+      4a8673...c951, and the 48-path scope probe with 0 undeclared."
+    type: decision
+    date: "2026-11-30"
+  - text: "Quality gates (phase 9) evidence at HEAD 270d2933, clean tree:
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 — 13,444 pass / 4 skip / 0
+      fail, 121,938 expect() calls, 13,448 tests across 1,599 files; lint,
+      format, typecheck/build, boundaries (ambient-globals 269,
+      workspace-entrypoints, secret-read 503), allowlist-tripwire, memory,
+      forbidden-literals 7/7, new-code-naming 2,601/0, namespace-tree,
+      prompt-conformance 5, help-guide coverage, exports-parity 5 all OK.
+      Commit-range gate: VERDICT PASS, base origin/main-tools (explicit),
+      merge-base c6de507046ee15c9ecbbce0ab1ab5345378c7251, head
+      270d29337b24aef9fa5dab49f2001b32a9569f88, 27 commits in range, 0
+      offending, 0 distinct rules hit, mode none, commitlint binary
+      node_modules/.bin/commitlint (repository-local). git diff --check clean.
+      The earlier aggregate failure was the transient TC-PRIVACY-008 ENOENT; the
+      isolated suite is 39/39 and the clean aggregate is green."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 3 (code review) complete: review iteration 1 FAIL at 576b3cf6
+      (code-review/review-iter-1.yaml), phase-7 remediation, review iteration 2
+      PASS at 270d293 (code-review/review-iter-2.yaml, committed in 55f6a0df).
+      Evidence: the four structural suites 25/25, the three merge-landing suites
+      62/62, the exact 121- and 97-code-unit cells, the aggregate 13,444/4/0,
+      and the range gate PASS."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 (finalize and release) complete: declaration-only, no file
+      authored. The phase-7 documentation handoff was committed in 480581031;
+      the aggregate gate is green and the range gate PASS (phase 9); the pull
+      request is created in phase 11 with the compliant title 'fix(GH-445):
+      normalize the merge landing subject to the commitlint contract'."
+    type: info
+    date: "2026-11-30"
+  - text: "Phase 10 Definition of Done: all nine prior lifecycle phases are complete
+      (clarify_scope, specification, test_planning, delivery_planning,
+      dor_check, delivery, system_spec_update, review_fix, quality_gates). All
+      seven declared plan phases have evidence (1 8f7abe97, 2 de3f326a, 3 review
+      PASS 55f6a0df, 4 finalize declaration, 5 1006e397, 6 e40ae555, 7 241a2ae).
+      All 24 ACs are proven (review-iteration-2 spec compliance PASS, exact
+      121->97 acceptance, refusal/register/doc evidence). Current-truth docs are
+      reconciled with no residual gap (doc-syncer; four pages changed, two
+      reviewed unchanged, five pinned pages verified). The delivered behaviour
+      that must not move is unchanged (fixed message, fallback bytes as the
+      declared residual, squash union, head guard, mergeability, read budget,
+      flag set, delivered refusals/exits, answer shape). The two ticket-named
+      red tests are untouched. DoD check PASSED."
+    type: decision
+    date: "2026-11-30"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/447 (number
+      447, base main-tools, head fix/GH-445/merge-subject-normalization at
+      70b465004ffaeccd0284d6dd778362360f0611dc, title 'fix(GH-445): normalize
+      the merge landing subject to the commitlint contract' — a compliant
+      Conventional Commit subject at 73 characters with a lowercase
+      description). The sync answer before the PR was up-to-date with
+      consumed=false (30 ahead, 0 behind, base c6de50704), so the keyed evidence
+      sequence ran none of the three acts; the 30-commit range gate was
+      nevertheless re-run and is PASS. Owner review and merge authority; the
+      lane does not merge, enable auto-merge, or reopen a phase. Target
+      main-tools."
+    type: info
+    date: "2026-11-30"

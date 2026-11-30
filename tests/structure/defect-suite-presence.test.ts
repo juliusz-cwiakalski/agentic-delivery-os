@@ -52,6 +52,7 @@ const DEFECT_SUITES: readonly DefectSuite[] = [
       "f1.declaration-exhaustive-over-emitted-family",
       "f1.gate-family-code-kind-exit",
       "f1.two-additive-rows-declared",
+      "f1.new-refusal-site-covered",
       "f1.members-resolve-to-their-own-kind",
       "f1.containment-absent-from-live-outcome",
       "f1.mismatch-control-still-contains",

@@ -1,0 +1,232 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-445
+branch: fix/GH-445/merge-subject-normalization
+status: PASS
+summary: >-
+  Iteration 1 (FAIL on 576b3cf6) is fully remediated and the change satisfies
+  its Definition of Done. Plan phase 7 (commit 241a2ae21, completion 270d293)
+  changed only seven test files plus change artifacts; production code under
+  packages/, tools/, scripts/, .opencode/ and .ai/ is byte-unchanged since the
+  iteration-1 head, so every iteration-1 positive finding (the five-condition
+  asserted-line decision, the exact 121 -> 97 result at the port, refusal
+  semantics, register arithmetic 177/176/76/+143, preservation, untouched
+  ticket-named tests) still holds. DoD item 6 is now met: a clean aggregate
+  `pnpm check` on this HEAD reports 13,444 pass / 4 skip / 0 fail over 13,448
+  tests in 1,599 files and runs all 13 chained gates to the final
+  `exports-parity` line with 0 ELIFECYCLE; independently, the four structural
+  suites are 25 pass / 0 fail, the three merge-landing suites 62 pass / 0 fail,
+  the commit-range gate PASS (27 commits, 0 offending), `plan validate` valid,
+  and `git diff --check` clean. No blocking finding; three non-blocking
+  advisories (one carried low, two info) require no remediation phase.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-9
+    severity: low
+    confidence: high
+    category: quality
+    location: packages/core/src/contracts/index.ts:1165
+    carried_from_iteration: 1
+    message: >-
+      Carried from iteration 1, unchanged and still open (non-blocking): the
+      contracts barrel reorders five unrelated existing export lines
+      (`DispatchLaneFetchActOutcome`, `DISPATCH_LANE_MERGE_MERGED`,
+      `DISPATCH_LANE_MERGE_FAILED`, `DispatchLaneMergeOutcome`,
+      `VerifyGatesHeadReport`) in addition to adding the two GH-445 exports
+      (`MERGE_LANDING_SUBJECT_REFUSAL_REASONS`,
+      `MergeLandingSubjectRefusalReason`); the file diff is 7 insertions / 5
+      deletions against main-tools. Harmless (exports-parity is green in the
+      clean aggregate) but avoidable diff noise. Phase 7 intentionally did not
+      touch production code, which is the correct scope discipline.
+    suggestion: >-
+      Optional: move only the two GH-445 exports. Can be taken in a follow-up
+      or left as is; it does not affect this verdict.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:1093
+    message: >-
+      The plan phase 7 rationale comment states "F-9 was not raised; the
+      applicable findings are F-1..F-8, F-10, and F-11", but
+      `code-review/review-iter-1.yaml` does raise F-9 (low severity). The
+      comment-only misstatement does not affect the verdict; it could mislead a
+      later DoD or re-review reader into believing F-9 does not exist.
+    suggestion: >-
+      If the plan comment is ever revised, word it as "F-9 was raised as low
+      severity and is not addressed by this phase". No action required now.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:1154
+    message: >-
+      Plan phase 7 declares nine files; seven were edited in 576b3cf6..HEAD.
+      The two declared-but-untouched files are legitimate:
+      `tests/structure/defect-f1-merge-refusal-containment.test.ts` because F-4
+      was an either/or and the declaration branch was taken, and
+      `doc/overview/glossary.md` because its edit pre-dated the declaration
+      (F-5 needed only the scope entry). Declaring a superset is not a scope
+      deviation: every changed non-change-folder path (48 of 56) is declared in
+      some phase scope.
+    suggestion: >-
+      No action required; recorded so a reader who counts seven edits against
+      the "nine declared files" exit criterion is not confused.
+    suppressed: false
+    published_url: null
+    published_at: null
+closed_findings:
+  - id: F-1
+    iter1_severity: high
+    resolution: fixed
+    location: tests/fixtures/events/additivity-baseline.json:45
+    evidence: >-
+      Root `delivery-os` dependency map gains `@commitlint/lint: 21.2.4` and
+      `@commitlint/load: 21.2.4` in sorted position (matching root package.json
+      :36-37) and `lockfileSha256` is
+      `4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951`;
+      reviewer recomputed `sha256sum pnpm-lock.yaml` at HEAD and in the working
+      tree: identical. TC-EVT-074 green in the aggregate.
+  - id: F-2
+    iter1_severity: high
+    resolution: fixed
+    location: tests/structure/queue-additivity.test.ts:96
+    evidence: >-
+      Both `@commitlint/*` keys inserted into the sorted expected root
+      devDependencies array. TC-QLC-085 green in the aggregate.
+  - id: F-3
+    iter1_severity: high
+    resolution: fixed
+    location: tests/structure/event-taxonomy-single-source.test.ts:85
+    evidence: >-
+      `packages/core/src/domain/merge-landing-subject.ts` registered in
+      `NON_TAXONOMY_GROUPS` with reason "landing-subject decision discriminant,
+      not an event kind" and `kindValues: ["refused"]`, mirroring the
+      `merge-transaction.ts` entry. The exemption is exact (one module, one
+      value) and does not weaken the guard for any other module. TC-EVT-006
+      green in the aggregate.
+  - id: F-4
+    iter1_severity: high
+    resolution: fixed
+    location: tests/structure/defect-suite-presence.test.ts:55
+    evidence: >-
+      `f1.new-refusal-site-covered` declared in the F1 `assertions` list. The
+      reviewer confirmed the tag at
+      `defect-f1-merge-refusal-containment.test.ts:314` is a genuine F1
+      regression (the new `merge.landing-subject-unusable` refusal site is
+      emitted, declared, a merge-kind row, projected to exit 1, and resolves to
+      its own code), so declaring it was the right branch of the either/or. The
+      meta-check asserts only `assertions.length >= 5`, so no count needed
+      updating. TC-F7-005 green in the aggregate.
+  - id: F-5
+    iter1_severity: medium
+    resolution: fixed
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:1161
+    evidence: >-
+      `doc/overview/glossary.md` is declared in plan phase 7 `scope.files`. A
+      programmatic check of every changed path in `main-tools...HEAD` against
+      every phase's declared `scope.files`/`scope.folders` reports 0 undeclared
+      non-change-folder paths (iteration 1 reported this file as the sole one).
+  - id: F-6
+    iter1_severity: medium
+    resolution: fixed
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:1144
+    evidence: >-
+      Plan phase 7 (kind delivery) declares the gate-maintenance files and the
+      fixture; its Verify lines are the aggregate `pnpm check`, the commit-range
+      gate, `jaiship plan validate GH-445` and `git diff --check`; its exit
+      criteria require a green aggregate with a PASS (never an unrecorded
+      SKIP/ERROR) from the range gate. All seven files edited in
+      576b3cf6..HEAD are inside its scope: no SCOPE_DEVIATION.
+  - id: F-7
+    iter1_severity: medium
+    resolution: fixed
+    location: tmp/review-probe/pnpm-check-clean.log:767
+    evidence: >-
+      DoD item 6 met. The clean aggregate on HEAD 270d293 (log written
+      2026-11-30 05:25:41 +0100, after the 00:52:15 +0100 commit) reads
+      13444 pass / 4 skip / 0 fail, 121941 expect() calls, 13448 tests across
+      1599 files; 0 occurrences of ELIFECYCLE, "Command failed", "error:" or
+      "(fail)". Exit 0 is established structurally: the `check` script is a
+      13-step `&&` chain and the log shows every step reached, ending with
+      `OK exports-parity: 5 publishables pass attw --pack --profile esm-only`.
+      Arithmetic agrees with iteration 1 (13439 pass + 4 fail + 4 skip = 13447
+      -> 13444 + 0 + 4 = 13448): the four former fails flipped to pass and
+      exactly one test (F-11) was added to an existing file.
+  - id: F-8
+    iter1_severity: low
+    resolution: fixed
+    location: tests/checks/error-table-sync.test.ts:1874
+    evidence: Test name now reads "the arithmetic +143"; no assertion change.
+  - id: F-10
+    iter1_severity: info
+    resolution: fixed
+    location: tests/behaviour/merge-privacy.test.ts:185
+    evidence: Describe title now reads "across the four flows"; no canary change.
+  - id: F-11
+    iter1_severity: info
+    resolution: fixed
+    location: tests/behaviour/merge-landing-subject.test.ts:452
+    evidence: >-
+      New test "the refusal identity and reason are stable over 20 runs":
+      `feat(GH-1): ` + one unbroken 120-code-unit word yields exactly one
+      distinct `merge.landing-subject-unusable:description-unfittable` pair
+      over 20 runs. Selected by `-t` and green.
+plan_audit:
+  plan_format: yaml
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  phase_7_evidence: >-
+    pm-notes `notes:` entry "Plan phase 7 complete" names the commit
+    241a2ae21f1be0497f6866bb5e0b51780ab0b7cc, the aggregate result
+    (13,444 / 4 / 0 over 13,448 tests in 1,599 files), the range gate, plan
+    validate and git diff --check. Lifecycle `delivery` re-completed
+    2026-11-29T23:52:05.549Z; `review_fix` open pending this verdict.
+  plan_validate: "verdict=valid artifact=yaml:chg-GH-445-plan.yaml tier=full readyForDevelopment=true"
+reviewed_at: 2026-11-30T04:31:21Z
+reviewed_head: 270d29337b24aef9fa5dab49f2001b32a9569f88
+review_environment_note: >-
+  This iteration 2 replaces the iteration-2 reviewer session cancelled by the
+  peak pause; no earlier review-iter-2 artifact existed. The verdict applies to
+  the committed HEAD above (diff of record `git diff main-tools...HEAD`, 56
+  files). The working tree carries one uncommitted change, the pm-notes (two
+  PM bookkeeping notes: the post-pause resume state and the PR-title decision);
+  it is outside the diff of record and has no test surface. The diff since the
+  iteration-1 head, `576b3cf6..HEAD`, is 10 files: three change-folder
+  artifacts plus seven test files, with no change under packages/, tools/,
+  scripts/, .opencode/ or .ai/.
+next_step: PROCEED
+commands_run:
+  - "git rev-parse HEAD -> 270d29337b24aef9fa5dab49f2001b32a9569f88; branch fix/GH-445/merge-subject-normalization"
+  - "git status --porcelain -> only ' M chg-GH-445-pm-notes.yaml' (PM bookkeeping); no untracked files"
+  - "git diff --name-status 576b3cf6..HEAD -> 10 files (3 change artifacts, 7 tests); 0 under packages/ tools/ scripts/ .opencode/ .ai/"
+  - "git diff 576b3cf6..HEAD -- tests/ -> reviewed hunk by hunk; each maps to exactly one iteration-1 finding"
+  - "sha256sum pnpm-lock.yaml and git show HEAD:pnpm-lock.yaml | sha256sum -> 4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951 (both)"
+  - "tmp/review-probe/pnpm-check-clean.log -> lines 767-771: 13444 pass / 4 skip / 0 fail / 121941 expect() calls / Ran 13448 tests across 1599 files; grep -c ELIFECYCLE|Command failed|error: -> 0; grep -c '(fail)' -> 0; final gate line OK exports-parity"
+  - "TMPDIR=tmp/tmpdir bun test tests/structure/{queue-additivity,event-taxonomy-single-source,defect-suite-presence,event-additivity-inventory}.test.ts -> 25 pass / 0 fail (iteration 1: 21 pass / 4 fail)"
+  - "TMPDIR=tmp/tmpdir bun test tests/behaviour/{merge-landing-subject,merge-landing-subject-refusal,merge-landing}.test.ts -> 62 pass / 0 fail (iteration 1: 61; +1 is the F-11 test)"
+  - "bun test tests/behaviour/merge-landing-subject.test.ts -t '121-code-unit' -> TC-CONTRACT-001, 1 test, 0 fail"
+  - "bun test tests/behaviour/merge-landing-subject.test.ts -t '97' -> TC-NORMALIZE-001 (exactly one landing, subject === NORMALIZED_SUBJECT, length 97, no violations), 1 test, 0 fail"
+  - "bun test tests/behaviour/merge-landing-subject.test.ts -t 'refusal identity and reason are stable' -> F-11 test, 1 test, 0 fail"
+  - "TMPDIR=tmp/tmpdir ./scripts/lint-commit-range.sh --base origin/main-tools -> VERDICT: PASS, 27 commits in range, 0 offending, 0 distinct rules (merge-base c6de50704)"
+  - "TMPDIR=tmp/tmpdir jaiship plan validate GH-445 -> verdict=valid readyForDevelopment=true"
+  - "git diff --check -> clean (exit 0)"
+  - "programmatic scope probe (tmp/review-probe/scope-iter2.ts, read-only, gitignored): changed=56 nonChangeFolder=48 undeclared=0 declaredFiles=51 declaredFolders=1"
+  - "git diff main-tools...HEAD -- packages/core/src/contracts/index.ts -> 7 insertions / 5 deletions: F-9 still present (carried, low)"
+  - "packages/core/src/domain/capsule.ts ingestReviewArtifacts read: iterates /^review-iter-.*\\.yaml$/ in code-review/ and takes the first column-0 iteration/status lines; this file keeps both at the top"
+  - "NOT re-run (by instruction): full aggregate pnpm check; the clean log above is the aggregate evidence of record"

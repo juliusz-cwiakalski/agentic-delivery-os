@@ -1,0 +1,257 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-445
+branch: fix/GH-445/merge-subject-normalization
+status: FAIL
+summary: >-
+  The functional core is faithful to the spec: the five-condition asserted-line
+  decision, the whitespace-normalized candidate used only for detection and
+  normalization, the exact 121 -> 97 result at the port and in the production
+  composition (linting clean with the loaded parserOptions), the empty-scope
+  `feat(): x` header, the engine's `...`/trailing-colon/cased-letter/quote
+  semantics, the fallback selection (including a provider title with no contract
+  header, correctly not asserted clean), the pre-landing
+  `merge.landing-subject-unusable` refusal with its closed three reasons, zero
+  landing calls, no transaction record, only the run's declared waiver, the
+  render-validated `subject-reason=` line and no title bytes in any output, and
+  the register move (177/177, delivered 176, allowlist 76, merge 13, +143, frozen
+  fixture byte-unchanged with three additive exclusion sets). The targeted
+  suites pass (merge-landing-subject 61/61 with contract+refusal; the register
+  suite 436/436; merge-metadata/privacy/license/inventory/ports/exports 93/93;
+  `error-table-sync` 177/177; `plan validate` valid; commit-range gate PASS).
+  However the change DOES NOT satisfy its own Definition of Done: the aggregate
+  `pnpm check` is RED — four structural tests fail because the delivery missed
+  the gate-maintenance edits that its own new dependency and new domain module
+  require. It also edited `doc/overview/glossary.md` outside every declared plan
+  phase scope. Status is FAIL on those blocking findings; the code decision
+  itself was found sound.
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 3
+  low: 2
+  info: 2
+spec_compliance: FAIL
+plan_compliance: FAIL
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: tests/structure/event-additivity-inventory.test.ts:59
+    message: >-
+      TC-EVT-074 fails: the composite additivity baseline was not updated for
+      this change. `tests/fixtures/events/additivity-baseline.json` still lists
+      the pre-change root dependency set (missing `@commitlint/lint` and
+      `@commitlint/load`) and the pre-change `lockfileSha256`, so
+      `pnpm check` (spec DoD item 6) is red. This is a delivery omission, not a
+      test defect: the two devDependencies are an intentional part of the change.
+    suggestion: >-
+      In `tests/fixtures/events/additivity-baseline.json` add
+      `"@commitlint/lint": "21.2.4"` and `"@commitlint/load": "21.2.4"` to the
+      root `delivery-os` dependency map (alphabetically after
+      `@commitlint/config-conventional`) and set `lockfileSha256` to the current
+      `sha256(pnpm-lock.yaml)` = `4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951`.
+      Declare the fixture in the remediation phase scope (it is in no current
+      phase). Re-run `bun test tests/structure/event-additivity-inventory.test.ts`.
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: tests/structure/queue-additivity.test.ts:90
+    message: >-
+      TC-QLC-085 fails: the additive-boundary guard's expected root
+      `devDependencies` key list still holds the pre-change set, so it rejects
+      the two new `@commitlint/*` entries and `pnpm check` is red.
+    suggestion: >-
+      Insert `"@commitlint/lint"` and `"@commitlint/load"` into the sorted
+      expected array at `tests/structure/queue-additivity.test.ts:90-96`
+      (after `"@commitlint/config-conventional"`). Declare this test file in the
+      remediation phase scope. Re-run `bun test tests/structure/queue-additivity.test.ts`.
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/merge-landing-subject.ts:104
+    message: >-
+      TC-EVT-006 fails: the new domain module carries a `kind` discriminant whose
+      value `refused` is one of the declared event-kind names, and the module is
+      not registered in `NON_TAXONOMY_GROUPS`, so the event-taxonomy single-source
+      guard reports `packages/core/src/domain/merge-landing-subject.ts: kind:
+      refused (allowed )` and `pnpm check` is red.
+    suggestion: >-
+      Register the module in `NON_TAXONOMY_GROUPS` in
+      `tests/structure/event-taxonomy-single-source.test.ts:44`, mirroring the
+      existing `merge-transaction.ts` / `dispatch-lane-push.ts` entries, e.g.
+      `{ reason: "landing-subject decision discriminant, not an event kind",
+      kindValues: ["refused"] }`, and declare that test file in the remediation
+      phase scope. Re-run `bun test tests/structure/event-taxonomy-single-source.test.ts`.
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: correctness
+    location: tests/structure/defect-f1-merge-refusal-containment.test.ts:314
+    message: >-
+      TC-F7-005 (defect-suite presence meta-check) fails: the new assertion marker
+      `// assertion: f1.new-refusal-site-covered` is not declared in the F1 entry
+      of `DEFECT_SUITES` in `tests/structure/defect-suite-presence.test.ts`, so
+      the meta-check reports it as undeclared and `pnpm check` is red.
+    suggestion: >-
+      Either add `"f1.new-refusal-site-covered"` to the F1 `assertions` array in
+      `tests/structure/defect-suite-presence.test.ts` (update the header's
+      assertion count if stated), or remove the `// assertion:` tag if the new
+      test is not a declared F1 regression. `defect-suite-presence.test.ts` is in
+      no current phase scope, so declare it in the remediation phase scope.
+      Re-run `bun test tests/structure/defect-suite-presence.test.ts`.
+    suppressed: false
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: doc/overview/glossary.md:471
+    message: >-
+      `doc/overview/glossary.md` was changed (the "Crafted squash metadata" term
+      now describes evaluation/normalization/fallback/refusal) but is declared in
+      NO phase of `chg-GH-445-plan.yaml` and is absent from spec §16.2's
+      reconciliation list. A programmatic check of every changed non-change-folder
+      path against the plan's declared `scope.files`/`scope.folders` flags it as
+      the sole undeclared file. The plan's declaration discipline ("every phase
+      lists every file it edits") and its tier escalation trigger ("an undeclared
+      file lands outside every phase scope: stop and report") both make this a
+      blocking plan gap, and the commit primitive's scope check would disclose it
+      as drift. The edit content is correct; only the declaration is missing.
+    suggestion: >-
+      Add `doc/overview/glossary.md` to the doc phase (phase 4) or to the new
+      remediation phase's declared file scope, and optionally name it in spec
+      §16.2. This keeps the capsule's plan/file audit consistent.
+    suppressed: false
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:764
+    message: >-
+      The four gate-maintenance files that F-1..F-4 must edit
+      (`tests/structure/event-additivity-inventory.test.ts`,
+      `tests/structure/queue-additivity.test.ts`,
+      `tests/structure/event-taxonomy-single-source.test.ts`,
+      `tests/structure/defect-suite-presence.test.ts`) plus the fixture
+      `tests/fixtures/events/additivity-baseline.json` are in NO phase scope. The
+      plan's phase Verify lines were targeted `bun test` commands and never the
+      aggregate `pnpm check`, so these regressions slipped through delivery.
+    suggestion: >-
+      Append a remediation phase (kind delivery) whose exact scope is the four
+      test files plus `tests/fixtures/events/additivity-baseline.json`, whose
+      Verify line is the four suites plus `pnpm check`, and whose exit criterion
+      is a green aggregate gate.
+    suppressed: false
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization/chg-GH-445-plan.yaml:727
+    message: >-
+      DoD item 6 (aggregate `pnpm check` green) is unmet as a whole, not by a
+      single test: `pnpm check` exits 1 with `pnpm test` reporting
+      13439 pass / 4 skip / 4 fail across 1599 files, so the pipeline stops before
+      `check:boundaries`, `allowlist-tripwire`, `memory-lint`,
+      `new-code-naming`, `namespace-tree`, `prompt-conformance`,
+      `help-guide-coverage`, and `exports-parity`. I ran those later gates
+      individually and they are green, so F-1..F-4 are the only red steps; this
+      finding records that the delivery's "all Verify lines green" claim is true
+      only for the targeted subset and does not establish DoD item 6.
+    suggestion: >-
+      Treat the aggregate `pnpm check` as a mandatory delivery Verify line for
+      every phase that adds a dependency or a new domain module, not only the
+      targeted suites. After F-1..F-4, run `pnpm check` and record its verdict.
+    suppressed: false
+  - id: F-8
+    severity: low
+    confidence: high
+    category: quality
+    location: tests/checks/error-table-sync.test.ts:1874
+    message: >-
+      The test name still reads "...the arithmetic +142..." while the body
+      asserts `BASELINE_ROWS.length + 143`; the name was not moved with the value.
+    suggestion: Rename the test to say `+143`.
+    suppressed: false
+  - id: F-9
+    severity: low
+    confidence: medium
+    category: quality
+    location: packages/core/src/contracts/index.ts:1165
+    message: >-
+      The contracts barrel reorders several unrelated existing exports
+      (`DispatchLaneFetchActOutcome`, `DISPATCH_LANE_MERGE_MERGED/FAILED`,
+      `VerifyGatesHeadReport`) in addition to adding the two GH-445 exports. This
+      is harmless (exports-parity is green) but is avoidable diff noise in a
+      file whose only required change is the two new merge-subject exports.
+    suggestion: >-
+      Keep the reordering out of this change and move only
+      `MERGE_LANDING_SUBJECT_REFUSAL_REASONS` and `MergeLandingSubjectRefusalReason`.
+    suppressed: false
+  - id: F-10
+    severity: info
+    confidence: medium
+    category: testing
+    location: tests/behaviour/merge-privacy.test.ts:185
+    message: >-
+      TC-PRIVACY-001's heading claims "five flows" but the cell exercises four
+      canaries (compliant, normalized, fallback, refused); flow B' (whitespace
+      defects) is folded into the normalized path rather than named. It is not a
+      coverage hole (B' shares the normalized surface), but the wording does not
+      match the plan.
+    suggestion: Either add a whitespace-defect canary or reword to four flows.
+    suppressed: false
+  - id: F-11
+    severity: info
+    confidence: medium
+    category: testing
+    location: tests/behaviour/merge-landing-subject.test.ts:439
+    message: >-
+      TC-DETERMINISM-001 asserts 20-run byte equality for the subject and that a
+      changed title differs, but does not exercise the refused outcome over 20
+      runs as the test plan's cell states. The pure function is deterministic by
+      construction, so this is a wording/coverage nit, not a defect.
+    suggestion: Add a 20-run stability loop for one refusal fixture, or narrow the cell wording.
+    suppressed: false
+reviewed_at: 2026-11-29T23:10:00Z
+reviewed_head: 576b3cf6ab3249bcf4e0fcfba049af0da9dd421d
+review_environment_note: >-
+  This verdict applies to the committed HEAD above (the diff reviewed was
+  `git diff main-tools...HEAD`). During the review an EXTERNAL process modified
+  the working tree with uncommitted remediation touching the four gate files,
+  the additivity fixture, two test files, and the plan/pm-notes; those edits are
+  NOT part of this iteration and were not reviewed as the change of record. A
+  read-only run of the four failing suites against that dirty tree reports
+  25 pass / 0 fail, which indicates the fixes are effective but must be
+  committed and re-reviewed (iteration 2) before PASS.
+next_step: EXECUTE_REMEDIATION_PHASE
+commands_run:
+  - "git status --porcelain (clean)"
+  - "git diff --stat main-tools...HEAD (51 files, +7545/-191)"
+  - "TMPDIR bun test tests/behaviour/merge-landing-subject.test.ts merge-landing-subject-refusal.test.ts merge-landing-contract.test.ts -> 61 pass / 0 fail"
+  - "TMPDIR bun test 13 register/refusal/doc-conformance suites -> 436 pass / 0 fail"
+  - "TMPDIR bun test merge-landing-metadata, merge-privacy, license-policy, license-audit, license-audit-exit, content-inventory, port-contract-inventory, exports-parity -> 93 pass / 0 fail"
+  - "bun run scripts/checks/error-table-sync.ts -> 177/177 OK"
+  - "jaiship plan validate GH-445 -> verdict=valid readyForDevelopment=true"
+  - "bash scripts/lint-commit-range.sh --base main-tools -> PASS (25 commits, 0 offending)"
+  - "git diff --check -> clean"
+  - "pnpm lint -> exit 0; pnpm format:check -> clean"
+  - "pnpm typecheck (build/tsc) -> green (per pnpm check log)"
+  - "pnpm check:boundaries -> green (depcruise, ambient-globals, workspace-entrypoints, secret-read-boundary)"
+  - "bun run scripts/checks/{allowlist-tripwire,memory-lint,forbidden-literals,new-code-naming,namespace-tree,prompt-conformance,help-guide-coverage,exports-parity}.ts -> all exit 0"
+  - "pnpm check -> RED (exit 1): pnpm test -> 13439 pass / 4 skip / 4 fail across 1599 files; the 4 fails are TC-F7-005, TC-EVT-074, TC-QLC-085, TC-EVT-006"
+  - "isolated reproduction: bun test defect-suite-presence, event-additivity-inventory, queue-additivity, event-taxonomy-single-source -> 21 pass / 4 fail"
+  - "predicate-vs-engine differential probes: 53 descriptions (subject-case) + 170 single-line headers (full compliance) -> 0 divergences"

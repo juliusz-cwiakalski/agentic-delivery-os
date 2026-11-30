@@ -515,6 +515,9 @@ export const MERGE_COMPOSITION_EMITTABLE_CODES = [
   "merge.branch-unresolved",
   "merge.request-unresolved",
   "merge.work-item-unresolved",
+  // GH-445 adds the landing-subject refusal: the subject cannot be reduced to a
+  // conforming commit header, so nothing lands.
+  "merge.landing-subject-unusable",
 ] as const;
 
 /**

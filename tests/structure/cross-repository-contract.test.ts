@@ -527,6 +527,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       "queue.budget-unmet",
       "queue.sync-budget-exhausted",
       "dispatch.multi-repository-unsupported",
+      // GH-445 adds the landing-subject refusal row; the pre-change snapshot
+      // is never edited for an additive row.
+      "merge.landing-subject-unusable",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

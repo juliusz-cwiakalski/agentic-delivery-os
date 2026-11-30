@@ -82,6 +82,12 @@ const NON_TAXONOMY_GROUPS: Readonly<Record<string, KindGroupAllowance>> = {
     reason: "merge-transaction result discriminant",
     kindValues: ["refused"],
   },
+  // The landing-subject decision's `refused` outcome discriminant, not an event
+  // kind (GH-445).
+  "packages/core/src/domain/merge-landing-subject.ts": {
+    reason: "landing-subject decision discriminant, not an event kind",
+    kindValues: ["refused"],
+  },
   // The lane-push structural resolution discriminant, not an event kind.
   "packages/core/src/domain/dispatch-lane-push.ts": {
     reason: "lane-push resolution discriminant",
