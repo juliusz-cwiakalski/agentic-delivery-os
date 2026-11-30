@@ -700,3 +700,46 @@ notes:
       touched for this."
     type: info
     date: "2026-11-30"
+  - text: "Phase-2 format remediation (PM-authorized) committed at
+      9f22a557fbb7285dc6eb29681a8abb5de51d09cd. pnpm format:check failed at the
+      phase-4 head on 32 files, all inside the plan's declared scope (31 in
+      phase 2 and 1 in phase 1, the capture harness
+      tests/fixtures/projects/legacy-payload-capture.ts); no file outside the
+      plan union was touched. biome format --write was applied only to those
+      files (in two passes, 20 then 12, because the formatter reports up to 20
+      files per run); no other edit was made. Files: packages/adapters/src/
+      file/projects-config.ts; packages/cli/src/commands/clones.ts;
+      packages/cli/src/commands/products.ts; packages/cli/src/edge.ts;
+      packages/cli/src/production.ts;
+      packages/core/src/domain/plan-validate.ts;
+      packages/core/src/domain/project-groups.ts;
+      packages/core/src/domain/verify-gates-members.ts;
+      scripts/checks/ignore-rules.ts; scripts/checks/namespace-tree.ts;
+      tests/behaviour/board-selection-all.test.ts;
+      tests/behaviour/board-shared-source.test.ts;
+      tests/behaviour/clones-list-contract.test.ts;
+      tests/behaviour/config-lane.test.ts;
+      tests/behaviour/config-resolver.test.ts;
+      tests/behaviour/config-restrictions.test.ts;
+      tests/behaviour/engine-first-cross-surface.test.ts;
+      tests/behaviour/local-product-declaration.test.ts;
+      tests/behaviour/prior-identity-config-fallback.test.ts;
+      tests/behaviour/products-list-contract.test.ts;
+      tests/behaviour/projects-flat-alias.test.ts;
+      tests/behaviour/projects-identity.test.ts;
+      tests/behaviour/projects-performance.test.ts;
+      tests/behaviour/projects-scope-mcp.test.ts;
+      tests/behaviour/repos-handover-gate.test.ts;
+      tests/behaviour/repos-list-contract.test.ts;
+      tests/checks/doc-conformance.test.ts;
+      tests/fixtures/ports/v1-contract-inventory.json;
+      tests/fixtures/projects/host-index.ts;
+      tests/fixtures/projects/legacy-payload-capture.ts;
+      tests/structure/inventory.json;
+      tests/structure/projects-groups-envelope.test.ts. After the edits
+      pnpm format:check exits 0 (3313 files checked, no fixes applied). A
+      whitespace-only smoke over the 18 affected behaviour/checks/structure
+      suites passed (210 pass, 0 fail) and scripts/checks/ignore-rules.ts and
+      namespace-tree.ts exit 0."
+    type: info
+    date: "2026-11-30"
