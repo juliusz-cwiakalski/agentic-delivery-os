@@ -232,12 +232,12 @@ describe("TC-GRPWORK-002 the same group without a workspace reads identically", 
       expect(unregistered.exitCode, unregistered.stderr).toBe(0);
 
       const baseline = membersOf(registered).map((member) => ({
-        cloneKey: member.cloneKey,
+        repoKey: member.repoKey,
         health: member.health,
         state: member.state,
       }));
       const parity = membersOf(unregistered).map((member) => ({
-        cloneKey: member.cloneKey,
+        repoKey: member.repoKey,
         health: member.health,
         state: member.state,
       }));
@@ -293,7 +293,7 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
     let server: BoundServer | undefined;
     try {
       for (const member of [fixture.a, fixture.b]) {
-        const stateDirectory = projectStateRoot(fixture.host.hostRoot, member.repoKey);
+        const stateDirectory = projectStateRoot(fixture.host.hostRoot, member.cloneKey);
         mkdirSync(stateDirectory, { recursive: true });
         chmodSync(stateDirectory, 0o700);
       }
@@ -314,7 +314,7 @@ describe("TC-GRPSURF-001 the group envelope carries member mechanics and closed 
       const run = await scopedList(fixture.harness, "platform");
       expect(run.exitCode, run.stderr).toBe(0);
       const members = membersOf(run);
-      expect(members.map((member) => member.cloneKey)).toEqual([
+      expect(members.map((member) => member.repoKey)).toEqual([
         fixture.b.cloneKey,
         fixture.a.cloneKey,
       ]);

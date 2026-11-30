@@ -11,7 +11,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-30T13:44:17.905Z }
   delivery_planning: { started: null, completed: 2026-11-30T13:44:38.059Z }
   dor_check: { started: null, completed: 2026-11-30T13:49:18.822Z }
-  delivery: { started: null, completed: 2026-11-30T17:57:33.324Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: 2026-11-30T18:26:52.634Z }
   review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
   quality_gates: { started: null, completed: null }
@@ -895,5 +895,38 @@ notes:
       skip, 1 fail (TC-GRPSURF-001 environmental 120-byte unix-socket path; 8/9
       in isolation; not weakened). Iteration 2 PASS with 0 blocking/major; F-4
       carried as non-blocking wording only. The review_fix gate may complete."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates iteration 1 (2026-11-30): commit-range lint PASS (33
+      commits, 0 offending). Full battery at the standard TMPDIR: 13,509 pass, 4
+      skip, 1 fail (TC-GRPSURF-001, environmental 122-byte unix-socket path).
+      The /tmp-TMPDIR run added two EXDEV-environmental reds (closeout write and
+      ci-baseline clone --local across devices) and left the socket red. A short
+      same-filesystem checkout (/home/juliusz/g/gh408, 101-byte socket) exposed
+      a REAL test defect masked by the length:
+      tests/behaviour/projects-groups-list.test.ts:296 uses `member.repoKey`,
+      but the renamed MemberCheckout fixture exposes `cloneKey`, so it creates
+      `projects/undefined` and the bind fails ENOENT. The same short run also
+      showed tests/checks/cross-repository-hermetic.test.ts failing only because
+      TMPDIR was inside the checkout (environmental; it passes when TMPDIR is
+      outside the checkout's parent). Reopening delivery for the one-line test
+      fix; the product code is correct. Retro: the rename left a fixture-field
+      typo that the typechecker cannot see (tests/** is outside the tsconfig
+      projects) and the standard checkout's socket-length failure masked it; the
+      quality gate must run the socket suite in a short checkout to expose it."
+    type: retro
+    date: "2026-11-30"
+  - text: "Quality gates iteration 1 correction (2026-11-30): the TC-GRPSURF-001
+      `listen EINVAL` was not merely a path-length environmental limit. The
+      fixture loop created `projects/undefined` from `member.repoKey` while the
+      bind used `projects/<cloneKey>`, so the socket's parent directory did not
+      exist; Node reported EINVAL at the long path and ENOENT at a short one.
+      With line 296 corrected to `member.cloneKey` and the three payload field
+      accesses repaired to the frozen `member.repoKey` (the phase-2 rename had
+      made the parity and order assertions vacuous on `undefined`), the suite
+      passes 9/9 in the standard checkout with 71 expects and no EINVAL/ENOENT/
+      `projects/undefined`. The /tmp cross-device failures remain environmental;
+      the standard TMPDIR run is the gate. Delivery is re-closed after the fix
+      commit and quality gates re-run."
     type: info
     date: "2026-11-30"
