@@ -42,7 +42,7 @@ change:
 
 The repository's aggregate gate is `package.json` `check`. On a developer host it measured **1 707 seconds** (about 28.5 minutes), and **27.8 minutes of that is the `test` step** (`pnpm test` = `pretest` build, then `bun test`); `typecheck` is 0.30 s, `exports-parity` 0.18 s, and each other step at most 0.08 s. The chain prints one total duration. A lane therefore knows the gate is slow but cannot see which test files carry the time, cannot run only the suites its change affects while it iterates, and has no target to work against.
 
-This change adds repository-internal tooling under `scripts/gate/`, wired through the `test` script, that does three things. First, **one** battery run prints a per-file duration table: the `test` entry point truncates a scratch timing file before the run, invokes `bun test` once with `--timings=<scratch> --update-timings`, renders the table on every outcome (green or red), prints every test file's duration and the ten slowest in minutes with a target column, and exits with the test run's own code. Second, a **declaration** command prints the changed paths against a base and the test files they affect before any test runs, read through one declared path-prefix map that mirrors the module-to-test mapping in `.ai/rules/testing-strategy.md`; a **selective run** executes `bun test --changed=<base>` and then the declared affected test files it did not run, and fails open to the full battery when a path, the map, or the base cannot be placed or resolved. Third, one declared per-file **budget** feeds a report-only target column; over-budget files are marked and visible and never change the gate's verdict, and the lane chooses which files it targets from the measured list.
+This change adds repository-internal tooling under `scripts/gate/`, wired through the `test` script, that does three things. First, **one** battery run prints a per-file duration table: the `test` entry point truncates a scratch timing file before the run, invokes `bun test` once with `--timings=<scratch> --update-timings`, renders the table on every outcome (green or red), prints every test file's duration present in the timing file (the files this run executed) and the ten slowest in minutes with a target column, and exits with the test run's own code. Second, a **declaration** command prints the changed paths against a base and the test files they affect before any test runs, read through one declared path-prefix map that mirrors the module-to-test mapping in `.ai/rules/testing-strategy.md`; a **selective run** executes `bun test --changed=<base>` and then the declared affected test files it did not run, and fails open to the full battery when a path, the map, or the base cannot be placed or resolved. Third, one declared per-file **budget** feeds a report-only target column; over-budget files are marked and visible and never change the gate's verdict, and the lane chooses which files it targets from the measured list.
 
 **This change does not claim to reduce the full-battery wall time.** The 1 707 seconds and the 27.8-minute test step are the measured baseline, stated so the report has a denominator. The speedup this change delivers is the *selective iteration run* a lane uses while it works; the full `pnpm check` battery stays the gate, once, at the end. The report rides that same execution: no second run, no per-file sweep, no XML parser, and no new dependency.
 
@@ -80,7 +80,7 @@ Because the `pnpm check` chain prints one total and its `test` step is 97.5 per 
 
 ## 4. GOALS
 
-- **G-1**: One battery run produces a per-file duration table — every test file's duration, the ten slowest named with their minutes, and a target column — from the same execution that decides pass or fail.
+- **G-1**: One battery run produces a per-file duration table — every test file's duration present in the timing file (the files this run executed), the ten slowest named with their minutes, and a target column — from the same execution that decides pass or fail.
 - **G-2**: Before it starts, a lane can name the changed paths and the test files its change affects, and while it iterates it can run exactly that affected set (the union of `--changed` and the declared map), with the full battery once at the gate.
 - **G-3**: One declared per-file budget feeds a report-only target; over-budget files are marked and visible, never blocking, and the lane chooses which files it targets from the measured list.
 - **G-4**: The measurement is honest and free: one test execution, no second run, no per-file sweep, no XML parser, no new dependency, and the run's pass/fail verdict and exit code are preserved on green and red.
@@ -124,7 +124,7 @@ Because the `pnpm check` chain prints one total and its `test` step is 97.5 per 
 
 ### 5.1 Capability Details
 
-**F-1 One battery run, one table, always rendered.** The `test` entry point runs the test step exactly once, through Bun's own runner, with a scratch timing file (`--timings=<scratch path> --update-timings`). It truncates the scratch file before the run so no stale entry survives, renders the table after the run on **every** outcome including a red one, prints every test file's duration and names the ten slowest with their minutes, and exits with the test run's own code. The renderer reads Bun's timing file as its binding input; there is no second test execution, no per-file re-run, no XML parser, and no new dependency. An absent, unparseable, unknown-version, or non-integer timing file is a fail-loud refusal that names the observed shape and prints no partial table; the table is measured evidence from one run, not a performance contract.
+**F-1 One battery run, one table, always rendered.** The `test` entry point runs the test step exactly once, through Bun's own runner, with a scratch timing file (`--timings=<scratch path> --update-timings`). It truncates the scratch file before the run so no stale entry survives, renders the table after the run on **every** outcome including a red one, prints every test file's duration present in the timing file (the files this run executed) and names the ten slowest with their minutes, and exits with the test run's own code. The renderer reads Bun's timing file as its binding input; there is no second test execution, no per-file re-run, no XML parser, and no new dependency. An absent, unparseable, unknown-version, or non-integer timing file is a fail-loud refusal that names the observed shape and prints no partial table; the table is measured evidence from one run, not a performance contract.
 
 **F-2 Declared affected set, unioned selection, fail-open safety.** A declaration command reads the changed paths from a local git diff against a base plus the working tree, maps each path through **one** declared path-prefix-to-suite map that mirrors `.ai/rules/testing-strategy.md` §Module-to-test mapping, and prints the changed paths, the affected test files, and every path it could not place. It executes no test. That print is the lane's pre-start declaration and is the answer to acceptance criterion 2. The selective run selects with `bun test --changed=<base>` and then runs every declared affected test file it did not run — the union is required because `--changed` selects nothing for a changed data file and positional filters do not union with `--changed`. Any unplaceable path, an absent or unparseable map, an unknown map version, or a base git cannot resolve runs the whole battery and prints the reason; a declaration that places no test file (a documentation-only change) says so rather than implying a test run is pending. The full `pnpm check` battery stays the gate.
 
@@ -142,7 +142,7 @@ developer / lane -> pnpm check
        -> tool "run":
             truncate scratch timing file (canonical empty)
             one child: bun test --timings=<scratch> --update-timings
-            always render the table (all files, ten slowest in minutes, target column)
+            always render the table (every file in the timing file, ten slowest in minutes, target column)
             print the table even when the child is red
             exit with the child's exit code
   -> check:boundaries, invariant checks, exports-parity
@@ -237,8 +237,8 @@ None. No announcement, event, state record, or message is added. The tool's obse
 |----|---------|-------------|
 | DM-1 | Bun timing file (input contract) | A JSON object with `version` (observed `1`) and `files`, a map from a repository-relative test-file path to an integer millisecond duration. The shape is binding: an absent file, unparseable JSON, an unknown `version`, or any `files` value that is not a non-negative integer is a fail-loud refusal that names the observed shape and prints no partial table. The file is merged across runs, so it is truncated to a fresh state before each battery run; a red run still writes it. |
 | DM-2 | Renderer output (table contract) | One table over every file in the timing file, sorted by raw duration descending and then by path ascending (deterministic). Columns: rank, repository-relative file path, duration in minutes to one decimal, and target status. The first ten rows are the ten slowest and are named as such; with fewer than ten files, all are named. The target column shows the declared budget in minutes; a row whose raw duration exceeds the budget is marked `over` and remains visible. No absolute path, timestamp, or unstable ordering appears. |
-| DM-3 | Declared data file (`scripts/gate/affected-tests.yaml`) | One YAML document with `version`, `budgetMs`, and `entries`. Each entry has a `prefix` and a `suites` array of `bun test` path filters. A changed path is placed by the **longest matching prefix** (a path equals the prefix or starts with `prefix + "/"`; ties broken lexicographically). An entry with `suites: []` places a path as "no bun suite" (the documentation/template area) rather than unplaceable. The map mirrors `.ai/rules/testing-strategy.md` §Module-to-test mapping row by row and names the rule as its authority. Fail-open arms: absent file, unparseable file, unknown `version`, or any changed path with no matching entry. It lives beside the tool because `.ai/rules/README.md` restricts `.ai/rules/` to `.md` rule files; the rule names this file as the canonical mapping data. |
-| DM-4 | Selector contract | Declaration: local git diff of the base plus the working tree, mapped through DM-3, printing changed paths, affected test files (sorted, deduped), and unplaced paths, executing no test. Selection: step 1 `bun test --changed=<base>` with a truncated per-invocation timing file; the executed set is the files recorded in that timing file; step 2 `bun test` over the declared affected set minus the executed set. If the step-1 timing file is unreadable, step 2 runs the whole declared set (never fewer). Printed reasons: which condition caused a whole-battery fallback (unplaced path, absent map, unparseable map, unknown version, unresolvable base); the executed and declared-remainder counts; and "nothing selected" when both sets are empty. The union is two invocations because positional filters do not union with `--changed`. |
+| DM-3 | Declared data file (`scripts/gate/affected-tests.yaml`) | One YAML document with `version`, `budgetMs`, and `entries`. Each entry has a `prefix` and a `suites` array of `bun test` path filters. A changed path is placed by the **longest matching prefix** (a path equals the prefix or starts with `prefix + "/"`; ties broken lexicographically). An entry with `suites: []` places a path as "no bun suite" (the documentation, template, bash tool, and bash script areas) rather than unplaceable. **Self-selection:** a changed path that is itself a `*.test.ts` file is added to the affected set directly and is treated as placed, so editing a test file always runs that file without a broad `tests/` entry. **Deliberately unplaced:** `tests/fixtures/**` has no entry, so a changed fixture falls open to the whole battery, because it is a runtime-read data file whose suite is not statically knowable and running more is the safe direction. The map mirrors `.ai/rules/testing-strategy.md` §Module-to-test mapping row by row and names the rule as its authority. Fail-open arms: the map-side subset of DM-4's five fail-open arms — absent file, unparseable file, unknown `version`, and a changed path with no matching prefix that is not self-selected. It lives beside the tool because `.ai/rules/README.md` restricts `.ai/rules/` to `.md` rule files; the rule names this file as the canonical mapping data. |
+| DM-4 | Selector contract | Declaration: local git diff of the base plus the working tree, mapped through DM-3 (with `*.test.ts` paths self-selected), printing changed paths, affected test files (sorted, deduped), and unplaced paths, executing no test. Selection: step 1 `bun test --changed=<base>` with a truncated per-invocation timing file; the executed set is the files recorded in that timing file; step 2 `bun test` over the declared affected set minus the executed set. If the step-1 timing file is unreadable, step 2 runs the whole declared set (never fewer). Printed reasons: which of the **five** fail-open conditions caused a whole-battery fallback — the four map-side arms (unplaced path, absent map, unparseable map, unknown version) and the execution-side arm (unresolvable base); the executed and declared-remainder counts; and "nothing selected" when both sets are empty. The union is two invocations because positional filters do not union with `--changed`. |
 | DM-5 | Budget declaration and override | `budgetMs` is a required positive integer in DM-3. It is seeded from this change's first full battery run as the median of the measured per-file durations rounded up to the nearest 5 seconds, and the concrete value is recorded in the data file as delivery evidence (no fabricated number is pinned in this specification). The table's target column reads it. A `--budget <ms>` flag overrides it for one invocation, for display only; an override never writes the data file and never changes a test result or the gate. Over-budget is a mark, never a failure. |
 | DM-6 | Wiring and entry points | `package.json` `test` becomes `bun run scripts/gate/battery-durations.ts run`; the `pretest: pnpm build` hook is retained so the build still precedes the test step. New entry points: `test:affected` (the declaration) and `test:affected:run` (the selective run). The aggregate `check` chain is byte-unchanged and still contains the literal `pnpm test`, so `script-surface`'s five-in-order rule and all three aggregate pins hold. `run` owns the scratch `--timings`/`--update-timings` flags, forwards any other positional argument to the child (so `pnpm test <path>` still narrows), and refuses a caller-supplied timing flag. Its exit code is always the child's exit code; if it fails before spawning, it exits non-zero (fail closed); if a green child leaves an unrenderable timing file, it prints a loud diagnostic but does not change the child's exit code. |
 | DM-7 | Scratch timing file name and lifetime | `tmp/tmpdir/gate-battery-timings.json`. The tool creates `tmp/tmpdir` if absent, truncates the file to a fresh state (the canonical empty document `{"version":1,"files":{}}`, or removal) before each wrapper run, and leaves it in place for the renderer. It is under the git-ignored `tmp/` tree, is never committed, and lives for one battery invocation. The standalone `render` entry point reads it, or a path passed with `--timings`, for the red-battery-after-stop case. |
@@ -350,8 +350,8 @@ None at specification time. The three defaults TDR-0081 left are settled here as
 
 | ID | Criterion | Linked |
 |----|-----------|--------|
-| AC-F1-1 | **Given** one battery run (`pnpm check`, whose `test` step is one `bun test` execution over the whole tree), **when** the test step completes on a green run, **then** the run prints a per-file duration table listing every test file's duration and naming the ten slowest test files with their minutes (ticket AC-1). | F-1, NFR-1, NFR-4 |
-| AC-F1-2 | **Given** a test run in which at least one test fails, **when** the test step completes, **then** the table is still printed (all files, ten slowest in minutes, target column) from the timing file the red run wrote, and the wrapper exits with the child's non-zero code (ticket required behaviour 1; red-run path). | F-1, NFR-6 |
+| AC-F1-1 | **Given** one battery run (`pnpm check`, whose `test` step is one `bun test` execution over the whole tree), **when** the test step completes on a green run, **then** the run prints a per-file duration table listing every test file present in the timing file (the files this run executed) and naming the ten slowest test files with their minutes (ticket AC-1). | F-1, NFR-1, NFR-4 |
+| AC-F1-2 | **Given** a test run in which at least one test fails, **when** the test step completes, **then** the table is still printed (every file in the timing file, ten slowest in minutes, target column) from the timing file the red run wrote, and the wrapper exits with the child's non-zero code (ticket required behaviour 1; red-run path). | F-1, NFR-6 |
 | AC-F1-3 | **Given** a timing file that holds an entry for a test file not executed in the current invocation, **when** the battery run starts, **then** the scratch file is truncated to a fresh state before the child runs and the stale entry does not appear in the table. | F-1, DM-1, DM-7, NFR-4 |
 | AC-F1-4 | **Given** a timing file that is absent, unparseable, has an unknown `version`, or holds a `files` value that is not a non-negative integer, **when** the renderer reads it, **then** it refuses with a diagnostic that names the observed shape and prints no partial or empty table. | F-1, DM-1, NFR-6 |
 | AC-F1-5 | **Given** the rewired `test` script and the byte-unchanged aggregate `check` chain, **when** the invariant suites run, **then** `scripts.test` invokes the tool that runs Bun's own test runner over the whole tree, no bypass token (`\|\| true`, `--passWithNoTests`, `--filter`, `--bail`) appears in `test` or `check`, the exact aggregate string is unchanged, and `script-surface` reports no failure. | F-1, DM-6, NFR-8 |
@@ -359,7 +359,7 @@ None at specification time. The three defaults TDR-0081 left are settled here as
 | AC-F2-2 | **Given** a changed data file that a suite reads at runtime and for which `--changed` selects no test file, **when** the lane runs the selective run against the base, **then** the declared mapped suite is executed in the declared remainder even though the `--changed` step selected nothing. | F-2, DM-4, NFR-7 |
 | AC-F2-3 | **Given** any one of an unplaceable changed path, an absent map, an unparseable map, an unknown map version, or a base git cannot resolve, **when** the selective run starts, **then** it prints the specific reason and runs the whole battery, and no zero-test selective run is reported as a pass. | F-2, DM-3, DM-4, NFR-7 |
 | AC-F2-4 | **Given** a change whose paths are placed entirely by entries with an empty suite list (a documentation-only change), **when** the declaration runs, **then** it states that no test file is affected rather than implying that a test run is pending. | F-2, DM-3 |
-| AC-F2-5 | **Given** the declared data file and `.ai/rules/testing-strategy.md` §Module-to-test mapping, **when** the consistency test compares them, **then** every documented module area has a matching prefix entry and the rule names the data file as the canonical mapping. | F-2, DM-3 |
+| AC-F2-5 | **Given** the declared data file and `.ai/rules/testing-strategy.md` §Module-to-test mapping, **when** the consistency test compares them, **then** every documented module area in the rule's table (including `doc/`, `tools/`, `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, and the root workspace configs) has a matching placement — a prefix entry, or the `*.test.ts` self-selection rule for a changed test file — and the rule names the data file as the canonical mapping; a `tests/fixtures/**` path is deliberately unplaced and falls open. | F-2, DM-3 |
 | AC-F3-1 | **Given** a timing file and the declared `budgetMs`, **when** the table renders, **then** it carries a target column showing the budget in minutes and visibly marks every file whose raw duration exceeds the budget as over. | F-3, DM-2, DM-5 |
 | AC-F3-2 | **Given** a file over the declared budget, **when** the battery runs, **then** the exit code and the pass/fail verdict are unchanged (a green run stays green at exit 0 and a red run stays red at its non-zero code). | F-3, NFR-6 |
 | AC-F3-3 | **Given** the measured table, **when** the lane chooses which slow files to target, **then** the choice is a lane judgement recorded from the measured list and the tool enforces no hard over-budget failure. | F-3, DM-5 |
@@ -433,7 +433,7 @@ None. There is no persisted record, schema identifier, or stored document to mig
 | Gate battery | The repository's aggregate `check` chain (`pnpm check`), measured at 1 707 s on a developer host |
 | Test step | The `test` entry of the battery (`pnpm test`: `pretest` build, then `bun test`) |
 | Timing file | Bun's `--timings` JSON document: `{version, files: {path: integer ms}}`, merged across runs |
-| Per-file table | The printed report of every test file's duration, sorted slowest first |
+| Per-file table | The printed report of the duration of every test file present in the timing file (the files this run executed), sorted slowest first |
 | Ten slowest | The first ten rows of the table, named with their minutes |
 | Target | The declared per-file budget shown in the table; a lane judgement, not a gate threshold |
 | Over-budget | A file whose measured duration exceeds the declared budget; marked, never blocking |
@@ -447,33 +447,60 @@ None. There is no persisted record, schema identifier, or stored document to mig
 
 ## 24. APPENDICES
 
-### Appendix A: Declared data file sketch
+### Appendix A: Declared data file (authoritative sketch)
 
-The canonical entries are derived row by row from `.ai/rules/testing-strategy.md` §Module-to-test mapping; the sketch below is illustrative of the format, not the authoritative list.
+The entries below are the complete map, derived row by row from `.ai/rules/testing-strategy.md` §Module-to-test mapping. The rule remains the authority and the consistency test (AC-F2-5) compares the two. Order is not semantically significant: placement is by the longest matching prefix.
 
 ```yaml
 version: 1
 budgetMs: 300000        # seeded from the first full run: median per-file duration, up to the next 5 s
 entries:
+  # Documentation and templates: static/diff and content checks only, no bun suite.
   - prefix: "doc/"
-    suites: []          # documentation and templates: static/content checks, no bun suite
+    suites: []
+  # Bash tool and bash script tests run outside bun.
   - prefix: "tools/"
-    suites: []          # bash tool tests run separately from bun
+    suites: []
+  - prefix: "scripts/"
+    suites: []          # scripts/.tests bash suites are not bun suites; the longer prefixes below win
+  # Longer prefixes outrank "scripts/": invariant checks and the gate tool.
   - prefix: "scripts/checks/"
     suites: ["tests/checks"]
   - prefix: "scripts/gate/"
     suites: ["tests/gate"]
+  # TypeScript workspace layers.
   - prefix: "packages/"
     suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
   - prefix: "packages/testkit/src/conformance/"
     suites: ["tests/conformance", "tests/structure/conformance-coverage.test.ts"]
   - prefix: "tests/conformance/"
     suites: ["tests/conformance", "tests/checks/conformance-workflow.test.ts"]
+  # CI workflow definitions and the boundary rule.
   - prefix: ".github/workflows/"
     suites: ["tests/checks"]
   - prefix: ".dependency-cruiser.cjs"
     suites: ["tests/boundaries"]
+  # Root workspace configs resolve to the TypeScript workspace layers.
+  - prefix: "package.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.base.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "biome.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "bunfig.toml"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
 ```
+
+Placement rules:
+
+- **Longest prefix wins.** A path equals an entry's `prefix` or starts with `prefix + "/"`; the longest matching prefix governs, so `scripts/checks/` and `scripts/gate/` outrank `scripts/`, and `packages/testkit/src/conformance/` outranks `packages/`.
+- **Self-selection.** A changed path that is itself a `*.test.ts` file is added to the affected set directly, whether it lives under `tests/` or beside a package. Editing a test file therefore always runs that file without a broad `tests/` entry.
+- **`tests/fixtures/**` is deliberately unplaced.** A changed fixture is a runtime-read data file whose suite cannot be placed statically, so it falls open to the whole battery; running more than the changed file needs is the safe direction required by TDR-0081 C-5.
+- **Root workspace configs are exact file names.** The root `tsconfig*.json` set is enumerated as `tsconfig.json` and `tsconfig.base.json`; any other `tsconfig*.json` path that is not enumerated falls open rather than being guessed.
+- **Empty suites are a placement, not a gap.** `doc/`, `tools/`, and `scripts/` are placed as "no bun suite" because the rule maps them to static/content or bash checks; they are not unplaced and do not trigger the whole-battery fallback.
+
 
 ### Appendix B: Timing file contract
 
@@ -534,7 +561,7 @@ Minutes are one decimal, sorted by raw milliseconds descending, ties by path asc
 
 The change is done when every bullet below is true and evidenced; each bullet names the acceptance criteria or NFRs that prove it.
 
-1. One `pnpm check` (or `pnpm test`) run prints a per-file duration table with every file and the ten slowest in minutes, from the single `bun test` execution. [AC-F1-1, NFR-1, NFR-4]
+1. One `pnpm check` (or `pnpm test`) run prints a per-file duration table with every file in the timing file (the files this run executed) and the ten slowest in minutes, from the single `bun test` execution. [AC-F1-1, NFR-1, NFR-4]
 2. A red test run still prints the table and exits with the child's non-zero code. [AC-F1-2, NFR-6]
 3. The scratch timing file is truncated before each run; a seeded stale entry does not appear. [AC-F1-3, DM-7]
 4. An absent, unparseable, unknown-version, or non-integer timing file is refused by name with no partial table. [AC-F1-4, DM-1]
@@ -554,6 +581,9 @@ The change is done when every bullet below is true and evidenced; each bullet na
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-11-30 | `@spec-writer` | Initial specification for GH-424; renders TDR-0081 D1–D4 into F-1..F-3 and fourteen acceptance criteria; settles the map home/format, the scratch file, the budget derivation, the wiring arm A, and the AC-2 reading; records the ticket typo and the superseded JUnit pm-notes line as findings |
+| 1.1 | 2026-11-30 | `@spec-writer` | Revision after test-plan findings: SF-1 completes Appendix A into an authoritative map (all documented rule areas, the root workspace configs, `*.test.ts` self-selection, and `tests/fixtures/**` deliberately unplaced) and aligns AC-F2-5; SF-2 makes the fail-open enumeration consistent (five total, four map-side in DM-3, the unresolvable base named execution-side in DM-4); SF-3 scopes AC-F1-1 and §5.1 F-1 to the files present in the timing file. No AC renumbering, no scope, and no TDR-0081 re-decision |
+
+**Revision note (v1.1).** Three findings from the test plan are applied without changing scope or the ID scheme: the map is now complete and authoritative and its consistency criterion matches it (SF-1), the fail-open arms are counted once as five everywhere (SF-2), and the table's population is named exactly — the files this run executed, not every file in the repository (SF-3). The ten-slowest requirement is unchanged.
 
 ---
 
