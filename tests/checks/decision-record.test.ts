@@ -182,3 +182,61 @@ describe("TC-PEAK-027 TDR-0077 states the dispatch-owned watch and the one new r
     expect(record.toLowerCase()).toContain("dispatch-owned");
   });
 });
+
+const ODR_0007 = "doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md";
+const REGISTER = "doc/decisions/00-register.md";
+
+/** The four earlier records this change must leave unedited. */
+const EARLIER_RECORDS = [
+  "doc/decisions/ODR-0003-cli-command-naming-v1-lock.md",
+  "doc/decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md",
+  "doc/decisions/ODR-0006-delivery-vocabulary.md",
+  "doc/decisions/TDR-0074-project-groups-document-operator-local-overlay.md",
+] as const;
+
+describe("TC-ODR-001 the GH-408 record ships with its rows and the earlier records stay unedited", () => {
+  test("ODR-0007 is a tracked Proposed record with a null decision date", () => {
+    expect(existsSync(join(ROOT, ODR_0007)), `${ODR_0007} must exist`).toBe(true);
+    const body = read(ODR_0007);
+    expect(body).toContain("id: ODR-0007");
+    expect(body).toContain("decision_type: odr");
+    expect(body).toContain("status: Proposed");
+    expect(body).toContain("decision_date: null");
+    expect(body).toContain("superseded_by: []");
+  });
+
+  test("the record names every clause it supersedes, and ODR-0006 is not one of them", () => {
+    const body = read(ODR_0007);
+    const supersedes = /^ {2}supersedes: \[(.*)\]$/m.exec(body)?.[1] ?? "";
+    for (const id of ["ODR-0003", "ODR-0004", "TDR-0074"]) {
+      expect(supersedes, `links.supersedes must name ${id}`).toContain(id);
+    }
+    expect(supersedes).not.toContain("ODR-0006");
+  });
+
+  test("the index carries the record row with its Proposed status", () => {
+    const index = read(INDEX);
+    expect(index).toContain("(ODR-0007-mechanical-rename-product-vocabulary.md)");
+    const row = index
+      .split("\n")
+      .find((line) => line.includes("(ODR-0007-mechanical-rename-product-vocabulary.md)"));
+    expect(row ?? "").toContain("Proposed");
+  });
+
+  test("the register carries the record row and its scoped supersession", () => {
+    const register = read(REGISTER);
+    expect(register).toContain("ODR-0007");
+    expect(register).toContain("(ODR-0007-mechanical-rename-product-vocabulary.md)");
+    expect(register).toContain("scoped supersession");
+  });
+
+  test("the four earlier records are unedited, Proposed, and never superseded", () => {
+    for (const relative of EARLIER_RECORDS) {
+      expect(existsSync(join(ROOT, relative)), `${relative} must exist`).toBe(true);
+      const body = read(relative);
+      expect(body, `${relative} status`).toContain("status: Proposed");
+      const supersededBy = /^ {2}superseded_by: \[(.*)\]$/m.exec(body)?.[1] ?? "";
+      expect(supersededBy.trim(), `${relative} superseded_by must stay empty`).toBe("");
+    }
+  });
+});

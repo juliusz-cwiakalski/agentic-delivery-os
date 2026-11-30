@@ -1,0 +1,10 @@
+{
+  "code": "projects.registry-corrupt",
+  "summary": "The host index is present but cannot be parsed.",
+  "remediationHint": "Run a state-opening command inside a checkout to repair the host index (the corrupt bytes are preserved as a timestamped sibling), then retry the listing; the failed read changed nothing.",
+  "category": "platform",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "platform-provider",
+  "exitCode": 2
+}

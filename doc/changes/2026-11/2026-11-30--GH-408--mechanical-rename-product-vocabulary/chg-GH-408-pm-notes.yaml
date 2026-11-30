@@ -379,3 +379,46 @@ notes:
       the primitive uses them verbatim."
     type: retro
     date: "2026-11-30"
+  - text: "Plan phase 1 (record, register rows, changeset, pre-change byte captures)
+      executed at the GH-408 base. GH-408 base for the phase-4 fence re-point:
+      51923fbf1b3e186c64d73f1b31aebf075d555502, the lane's merge-base with
+      main-tools at delivery start; the lane carries no TypeScript change
+      between that base and the pre-delivery tree, so the fence's file
+      existence set is identical at both."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 1 captures produced by
+      tests/fixtures/projects/legacy-payload-capture.ts at the base tree, run
+      twice with byte-identical SHA-256 per file: the delivered repos.v1
+      (tests/golden/fixtures/repos-list.json, REPOS_ENTRY_FIELDS verbatim,
+      hostIndexRevision 7 on the fixed two-key fixture), project-groups.v1
+      (tests/golden/fixtures/project-groups-list.json, the delivered group and
+      member field order), and the nine error objects under
+      tests/fixtures/projects/error-objects/ with code, summary,
+      remediationHint, category, retryable, consequence, projectionClass and
+      exitCode. Eight objects were forced through the legacy CLI aliases
+      (projects list, projects list --project, repos list, queue list); the
+      sixth projects.* identity projects.registry-corrupt has no CLI producer at
+      the base (grep of packages/*/src finds the row in the error table and the
+      identity array only, and no command reads it), so its object is read from
+      the same delivered ERROR_TABLE row the envelope is built from and its exit
+      code from the delivered projection (2). That is recorded as a known,
+      honest limitation of the capture, not a weakened assertion. The
+      projects.v1 alias golden tests/golden/fixtures/projects-flat-alias.json is
+      re-confirmed by its suite and not regenerated."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 1 exit, all green with TMPDIR=$PWD/tmp/tmpdir: bun test
+      tests/checks/decision-record.test.ts (17 pass, 0 fail; the suite now
+      reads ODR-0007: tracked record, Proposed, null decision date, index and
+      register rows, links.supersedes naming ODR-0003, ODR-0004 and TDR-0074,
+      and ODR-0003, ODR-0004, ODR-0006 and TDR-0074 unedited, Proposed, no
+      superseded_by); bun test tests/structure/changeset-additivity.test.ts (12
+      pass); bun run scripts/checks/changesets-group.ts (exactly one fixed group
+      of five, testkit excluded); the capture harness run twice byte-identically;
+      bun test tests/behaviour/projects-flat-alias.test.ts (6 pass). The
+      changeset .changeset/gh-408-mechanical-rename-product-vocabulary-minor.md
+      declares the five-package lockstep minor. The record and its index and
+      register rows were re-verified against ODR-0007 and left unedited."
+    type: info
+    date: "2026-11-30"

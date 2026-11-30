@@ -1,0 +1,10 @@
+{
+  "code": "projects.config-invalid",
+  "summary": "the project configuration document at <repo-root-controller>/.delivery-os/projects.yaml is invalid: the document is not parsable YAML",
+  "remediationHint": "Correct the named configuration document so its declared groups and members are self-consistent (one selector per member, unique non-empty group keys, at least one member per group), then retry; a contradictory document is never rendered as an empty group.",
+  "category": "user",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "user-validation",
+  "exitCode": 1
+}

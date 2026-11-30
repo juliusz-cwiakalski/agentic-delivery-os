@@ -1,0 +1,10 @@
+{
+  "code": "repos.state-unavailable",
+  "summary": "project beta-repo-5e6f7a8b has a state location that is not a readable directory (<host-root>/projects/beta-repo-5e6f7a8b)",
+  "remediationHint": "Repair the named repository state location or the named identity marker path and retry; the flat listing answers honestly or fails, and never fabricates a row or a handover state.",
+  "category": "platform",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "platform-provider",
+  "exitCode": 2
+}

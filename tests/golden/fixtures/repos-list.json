@@ -1,0 +1,73 @@
+{
+  "repos": [
+    {
+      "repoKey": "alpha-repo-1a2b3c4d",
+      "root": "<repo-root-alpha>",
+      "stateLocation": "<host-root>/projects/alpha-repo-1a2b3c4d",
+      "daemonReachable": {
+        "reachable": false,
+        "reason": "daemon-not-mounted"
+      },
+      "handoverState": "shell",
+      "reversible": false,
+      "handoverGate": {
+        "verdict": "ineligible",
+        "conditions": [
+          {
+            "condition": "truth",
+            "status": "met"
+          },
+          {
+            "condition": "coverage",
+            "status": "open"
+          },
+          {
+            "condition": "floor",
+            "status": "open"
+          },
+          {
+            "condition": "corroboration",
+            "status": "met"
+          }
+        ],
+        "countedDeliveries": 0,
+        "cleanDispatches": 0
+      }
+    },
+    {
+      "repoKey": "beta-repo-5e6f7a8b",
+      "root": "<repo-root-beta>",
+      "stateLocation": "<host-root>/projects/beta-repo-5e6f7a8b",
+      "daemonReachable": {
+        "reachable": false,
+        "reason": "daemon-not-mounted"
+      },
+      "handoverState": "shell",
+      "reversible": false,
+      "handoverGate": {
+        "verdict": "ineligible",
+        "conditions": [
+          {
+            "condition": "truth",
+            "status": "met"
+          },
+          {
+            "condition": "coverage",
+            "status": "open"
+          },
+          {
+            "condition": "floor",
+            "status": "open"
+          },
+          {
+            "condition": "corroboration",
+            "status": "met"
+          }
+        ],
+        "countedDeliveries": 0,
+        "cleanDispatches": 0
+      }
+    }
+  ],
+  "hostIndexRevision": 7
+}

@@ -1,0 +1,33 @@
+{
+  "groups": [
+    {
+      "groupKey": "platform",
+      "name": "Fixture Group",
+      "workspaceRoot": "<workspace>",
+      "members": [
+        {
+          "repoKey": "<member-a-key>",
+          "root": "<member-a-root>",
+          "trackerKind": "github",
+          "state": "shell",
+          "health": "degraded",
+          "daemonReachable": {
+            "reachable": false,
+            "reason": "daemon-not-mounted"
+          }
+        },
+        {
+          "repoKey": "<member-b-key>",
+          "root": "<member-b-root>",
+          "trackerKind": "github",
+          "state": "shell",
+          "health": "degraded",
+          "daemonReachable": {
+            "reachable": false,
+            "reason": "daemon-not-mounted"
+          }
+        }
+      ]
+    }
+  ]
+}
