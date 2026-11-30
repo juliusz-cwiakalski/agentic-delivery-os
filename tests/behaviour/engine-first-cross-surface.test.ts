@@ -111,7 +111,7 @@ const fleetFor = async (label: string, repository: string): Promise<Fleet> => {
     workingDirectory: root,
     originUrl: `https://github.com/${repository.split("/").slice(1).join("/")}.git`,
   });
-  mkdirSync(projectStateRoot(host.hostRoot, harness.projectKey), { recursive: true, mode: 0o700 });
+  mkdirSync(projectStateRoot(host.hostRoot, harness.cloneKey), { recursive: true, mode: 0o700 });
   const registered = await harness.run(["queue", "list", "--json"]);
   if (registered.exitCode !== 0) throw new Error(`registration failed: ${registered.stderr}`);
   return {
@@ -126,12 +126,12 @@ const fleetFor = async (label: string, repository: string): Promise<Fleet> => {
   };
 };
 
-const rowOf = (run: ProductionRun, repoKey: string): Record<string, unknown> => {
+const rowOf = (run: ProductionRun, cloneKey: string): Record<string, unknown> => {
   const repos = (run.envelope as { data?: { repos?: readonly Record<string, unknown>[] } })?.data
     ?.repos;
   if (repos === undefined) throw new Error("no repos data");
-  const row = repos.find((entry) => entry.repoKey === repoKey);
-  if (row === undefined) throw new Error(`no row for ${repoKey}`);
+  const row = repos.find((entry) => entry.repoKey === cloneKey);
+  if (row === undefined) throw new Error(`no row for ${cloneKey}`);
   return row;
 };
 
@@ -151,7 +151,7 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
         originUrl: `https://github.com/${shortName}.git`,
       });
       try {
-        mkdirSync(projectStateRoot(host.hostRoot, harness.projectKey), {
+        mkdirSync(projectStateRoot(host.hostRoot, harness.cloneKey), {
           recursive: true,
           mode: 0o700,
         });
@@ -161,11 +161,11 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
         if (family.overBound === true) {
           seedProjectAttemptsLedger(
             host.hostRoot,
-            harness.projectKey,
+            harness.cloneKey,
             buildAttempts(overBoundAttempts(repository)),
           );
         } else {
-          seedProjectAttempts(host.hostRoot, harness.projectKey, buildAttempts(specs));
+          seedProjectAttempts(host.hostRoot, harness.cloneKey, buildAttempts(specs));
         }
 
         const summaryRun = await harness.run([
@@ -180,14 +180,14 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
         const summary = (summaryRun.envelope as { data?: DispatchSummaryData }).data;
         if (summary === undefined) throw new Error(`${family.name}: no summary`);
 
-        const ledgerBefore = readDispatchHandover(harness.store, harness.projectKey);
-        const afterSummary = readDispatchHandover(harness.store, harness.projectKey);
+        const ledgerBefore = readDispatchHandover(harness.store, harness.cloneKey);
+        const afterSummary = readDispatchHandover(harness.store, harness.cloneKey);
         if (!ledgerBefore.ok || !afterSummary.ok) throw new Error("ledger read failed");
         // The summary read appends nothing.
         expect(afterSummary.records.length, family.name).toBe(ledgerBefore.records.length);
         const beforeFleet = afterSummary.records.length;
         const fleetRun = await harness.run(["repos", "list", "--json"]);
-        const afterFleet = readDispatchHandover(harness.store, harness.projectKey);
+        const afterFleet = readDispatchHandover(harness.store, harness.cloneKey);
         if (!afterFleet.ok) throw new Error("ledger read failed");
         // The fleet read appends nothing either.
         expect(afterFleet.records.length, family.name).toBe(beforeFleet);
@@ -197,7 +197,7 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
           throw new Error(`${family.name}: no handover data: ${handoverRun.stdout}`);
         }
 
-        const row = rowOf(fleetRun, harness.projectKey);
+        const row = rowOf(fleetRun, harness.cloneKey);
         const gate = row.handoverGate as Record<string, unknown>;
 
         expect(handover.conditions, family.name).toEqual(summary.conditions);
@@ -249,16 +249,13 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
 
         // Only the handover operation may append, and only when it records a
         // flip; every read above appended nothing.
-        const ledgerAfter = readDispatchHandover(harness.store, harness.projectKey);
+        const ledgerAfter = readDispatchHandover(harness.store, harness.cloneKey);
         expect(ledgerBefore.ok && ledgerAfter.ok, family.name).toBe(true);
         if (ledgerBefore.ok && ledgerAfter.ok) {
           const appended = ledgerAfter.records.length - ledgerBefore.records.length;
           expect(appended, family.name).toBe(handover.recorded ? 1 : 0);
           // The row now reflects the recorded fact.
-          const rowAfter = rowOf(
-            await harness.run(["repos", "list", "--json"]),
-            harness.projectKey,
-          );
+          const rowAfter = rowOf(await harness.run(["repos", "list", "--json"]), harness.cloneKey);
           expect(rowAfter.reversible, family.name).toBe(handover.reversible);
         }
         // The handover cell is an evidence-reading outcome, never a --revert noop.
@@ -278,7 +275,7 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
     try {
       seedProjectAttempts(
         fleet.host.hostRoot,
-        fleet.harness.projectKey,
+        fleet.harness.cloneKey,
         buildAttempts(
           eligibleSpecs({ repository, prefix: "xs" }).map((spec) => ({ ...spec, repository })),
         ),
@@ -301,7 +298,7 @@ describe("TC-ENGINE-095 the three surfaces agree on one ledger", () => {
       const handover = (handoverRun.envelope as { data?: DispatchHandoverData }).data;
       const row = rowOf(
         await fleet.harness.run(["repos", "list", "--json"]),
-        fleet.harness.projectKey,
+        fleet.harness.cloneKey,
       );
       expect(handover?.conditions).toEqual(summary.conditions);
       expect((row.handoverGate as Record<string, unknown>).conditions).toEqual(summary.conditions);

@@ -127,6 +127,13 @@ export {
 } from "./queue.js";
 export type { ReposCommandRuntime, ReposRuntimeRead } from "./repos.js";
 export { createReposCommandDefinition } from "./repos.js";
+export { createClonesCommandDefinition } from "./clones.js";
+export {
+  createProductsCommandDefinition,
+  type ProductsCommandRuntime,
+  type ProductsRuntimeRead,
+} from "./products.js";
+export type { ClonesCommandRuntime, ClonesRuntimeRead } from "./clones.js";
 export type { RetroCommandRuntime } from "./retro.js";
 export { createRetroCommandDefinition } from "./retro.js";
 export type { SpendCommandRuntime } from "./spend.js";

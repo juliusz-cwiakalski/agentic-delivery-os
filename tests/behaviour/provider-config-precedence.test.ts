@@ -215,7 +215,7 @@ const skipOf = (run: ConfigRun, layer: string): string | undefined =>
 
 /* --------------------------- independent origins -------------------------- */
 
-type FileLayer = "system" | "user-global" | "project-committed" | "project-local";
+type FileLayer = "system" | "user-global" | "repository-committed" | "repository-local";
 
 const layerOrigins = (text: string, layer: FileLayer, file: string): Map<string, string> => {
   const parsed = parseConfigYaml(text, layer, file);
@@ -643,11 +643,11 @@ describe("TC-CFG-001 every provider element resolves to its highest declaring la
         ],
         [
           "provider.profiles.profiles.p-committed.tier",
-          `layer=project-committed file=${tree.committed} line=${lineOf(COMMITTED_MATRIX, "tier: t-committed")}`,
+          `layer=repository-committed file=${tree.committed} line=${lineOf(COMMITTED_MATRIX, "tier: t-committed")}`,
         ],
         [
           "provider.profiles.watch.w-local.mapping",
-          `layer=project-local file=${tree.local} line=${lineOf(LOCAL_MATRIX, "mapping: coding-plan-windows")}`,
+          `layer=repository-local file=${tree.local} line=${lineOf(LOCAL_MATRIX, "mapping: coding-plan-windows")}`,
         ],
         [
           "provider.budgets.b-user.ceiling",
@@ -748,7 +748,7 @@ describe("TC-CFG-002 project-local beats project-committed for every element kin
       expect(budgets.cap?.ceiling).toBe(40);
 
       const localOrigin = (needle: string): string =>
-        `layer=project-local file=${tree.local} line=${lineOf(LOCAL_FIVE_KINDS, needle)}`;
+        `layer=repository-local file=${tree.local} line=${lineOf(LOCAL_FIVE_KINDS, needle)}`;
       expect(origins["provider.entries.p.class"]).toBe(localOrigin("class: subscription"));
       expect(origins["provider.chains.ch.entries[0]"]).toBe(localOrigin("- p"));
       expect(origins["provider.profiles.profiles.prof.tier"]).toBe(localOrigin("tier: t"));
@@ -777,10 +777,10 @@ describe("TC-CFG-003 records merge by name, lists replace whole, reset removes i
       expect(entries.a).toEqual({ class: "pay-per-token", enabled: true });
       expect(entries.b).toEqual({ class: "subscription" });
       expect(origins["provider.entries.a.class"]).toBe(
-        `layer=project-local file=${tree.local} line=${lineOf(MERGE_LOCAL, "class: pay-per-token")}`,
+        `layer=repository-local file=${tree.local} line=${lineOf(MERGE_LOCAL, "class: pay-per-token")}`,
       );
       expect(origins["provider.entries.a.enabled"]).toBe(
-        `layer=project-committed file=${tree.committed} line=${lineOf(MERGE_COMMITTED, "enabled: true")}`,
+        `layer=repository-committed file=${tree.committed} line=${lineOf(MERGE_COMMITTED, "enabled: true")}`,
       );
       const chains = providerOf(run).chains as Record<string, Record<string, unknown>>;
       expect(chains.c?.entries).toEqual(["x"]);
@@ -801,7 +801,7 @@ describe("TC-CFG-003 records merge by name, lists replace whole, reset removes i
       expect(entries.b).toEqual({ class: "pay-per-token" });
       expect(providerOrigins(run)["provider.entries.a.class"]).toBeUndefined();
       expect(providerOrigins(run)["provider.entries.b.class"]).toBe(
-        `layer=project-local file=${tree.local} line=${lineOf(RESET_LOCAL, "class: pay-per-token")}`,
+        `layer=repository-local file=${tree.local} line=${lineOf(RESET_LOCAL, "class: pay-per-token")}`,
       );
     } finally {
       tree.dispose();
@@ -821,8 +821,8 @@ describe("TC-CFG-004 every effective provider leaf reports its winning origin", 
       const origins = providerOrigins(run);
       const leaves = leafPaths(providerOf(run));
       const expected = expectedOrigins([
-        { text: MERGE_COMMITTED, layer: "project-committed", file: tree.committed },
-        { text: MERGE_LOCAL, layer: "project-local", file: tree.local },
+        { text: MERGE_COMMITTED, layer: "repository-committed", file: tree.committed },
+        { text: MERGE_LOCAL, layer: "repository-local", file: tree.local },
       ]);
 
       expect(leaves.length).toBeGreaterThan(0);
@@ -851,7 +851,7 @@ describe("TC-CFG-004 every effective provider leaf reports its winning origin", 
       const layers = new Set(
         leaves.map((path) => origins[path]?.split(" ")[0]?.replace("layer=", "") ?? ""),
       );
-      expect([...layers].sort()).toEqual(["defaults", "project-committed", "project-local"]);
+      expect([...layers].sort()).toEqual(["defaults", "repository-committed", "repository-local"]);
     } finally {
       tree.dispose();
     }
@@ -907,8 +907,8 @@ describe("TC-CFG-006 no project-keyed provider surface exists", () => {
     const cases: readonly [string, (tree: Scratch) => string][] = [
       ["system", (tree) => tree.systemFile],
       ["user-global", (tree) => tree.userFile],
-      ["project-committed", (tree) => tree.committed],
-      ["project-local", (tree) => tree.local],
+      ["repository-committed", (tree) => tree.committed],
+      ["repository-local", (tree) => tree.local],
     ];
     for (const [layer, pathOf] of cases) {
       const tree = scratch(`projects-${layer}`);
@@ -980,7 +980,7 @@ const CI_LOCAL = `provider:
 `;
 
 describe("TC-CFG-007 under CI=true the committed policy wins and local is skipped unread", () => {
-  test("chain A and ceiling 40 win, project-local is ci-disabled, and the file is never opened", async () => {
+  test("chain A and ceiling 40 win, repository-local is ci-disabled, and the file is never opened", async () => {
     const tree = scratch("ci");
     try {
       tree.write(tree.committed, CI_COMMITTED);
@@ -990,10 +990,10 @@ describe("TC-CFG-007 under CI=true the committed policy wins and local is skippe
       const providers = providerOf(run);
       expect(providers.defaultChain).toBe("chA");
       expect((providers.budgets as Record<string, Record<string, unknown>>).cap?.ceiling).toBe(40);
-      expect(skipOf(run, "project-local")).toBe("ci-disabled");
+      expect(skipOf(run, "repository-local")).toBe("ci-disabled");
       expect(everyAccess(fs)).not.toContain(tree.local);
       expect(providerOrigins(run)["provider.budgets.cap.ceiling"]).toBe(
-        `layer=project-committed file=${tree.committed} line=${lineOf(CI_COMMITTED, "ceiling: 40")}`,
+        `layer=repository-committed file=${tree.committed} line=${lineOf(CI_COMMITTED, "ceiling: 40")}`,
       );
     } finally {
       tree.dispose();
@@ -1016,9 +1016,9 @@ describe("TC-CFG-008 --enable-project-local-config restores local participation 
       const providers = providerOf(run);
       expect(providers.defaultChain).toBe("chB");
       expect((providers.budgets as Record<string, Record<string, unknown>>).cap?.ceiling).toBe(90);
-      expect(skipOf(run, "project-local")).not.toBe("ci-disabled");
+      expect(skipOf(run, "repository-local")).not.toBe("ci-disabled");
       expect(providerOrigins(run)["provider.budgets.cap.ceiling"]).toBe(
-        `layer=project-local file=${tree.local} line=${lineOf(CI_LOCAL, "ceiling: 90")}`,
+        `layer=repository-local file=${tree.local} line=${lineOf(CI_LOCAL, "ceiling: 90")}`,
       );
     } finally {
       tree.dispose();
@@ -1047,7 +1047,7 @@ const SELECTED_LOCAL = `provider:
 `;
 
 describe("TC-CFG-009 a selected file occupies the committed slot and suppresses the local read", () => {
-  test("the selected chain C wins, project-local is selected-config, and local is never read", async () => {
+  test("the selected chain C wins, repository-local is selected-config, and local is never read", async () => {
     const tree = scratch("selected");
     try {
       tree.write(tree.selected, SELECTED_TEXT);
@@ -1059,10 +1059,10 @@ describe("TC-CFG-009 a selected file occupies the committed slot and suppresses 
       expect((providers.entries as Record<string, Record<string, unknown>>).p?.class).toBe(
         "subscription",
       );
-      expect(skipOf(run, "project-local")).toBe("selected-config");
+      expect(skipOf(run, "repository-local")).toBe("selected-config");
       expect(everyAccess(fs)).not.toContain(tree.local);
       expect(providerOrigins(run)["provider.defaultChain"]).toBe(
-        `layer=project-committed file=${tree.selected} line=${lineOf(SELECTED_TEXT, "defaultChain: chC")}`,
+        `layer=repository-committed file=${tree.selected} line=${lineOf(SELECTED_TEXT, "defaultChain: chC")}`,
       );
     } finally {
       tree.dispose();
@@ -1142,7 +1142,7 @@ describe("TC-CFG-010 every element kind is validated before merge; CI and workst
         } else {
           const run = await runConfig(tree);
           expect(run.error?.code, arm.label).toBe(arm.code);
-          expect(run.error?.layer, arm.label).toBe("project-committed");
+          expect(run.error?.layer, arm.label).toBe("repository-committed");
           expect(run.data, arm.label).toBeUndefined();
         }
       } finally {
@@ -1166,15 +1166,15 @@ describe("TC-CFG-010 every element kind is validated before merge; CI and workst
 
       const localLeaves = new Set(
         leafPaths(providerOf(workstation)).filter((path) =>
-          providerOrigins(workstation)[path]?.startsWith("layer=project-local "),
+          providerOrigins(workstation)[path]?.startsWith("layer=repository-local "),
         ),
       );
       expect([...localLeaves].sort()).toEqual([
         "provider.entries.local.class",
         "provider.entries.p.class",
       ]);
-      expect(skipOf(ci, "project-local")).toBe("ci-disabled");
-      expect(skipOf(localAbsent, "project-local")).toBe("missing");
+      expect(skipOf(ci, "repository-local")).toBe("ci-disabled");
+      expect(skipOf(localAbsent, "repository-local")).toBe("missing");
     } finally {
       tree.dispose();
     }
@@ -1327,7 +1327,7 @@ describe("TC-INDEP-004 every policy input is a typed configuration value holding
       const rejected = resolveConfig({
         sources: [
           fileFacts(
-            "project-committed",
+            "repository-committed",
             {
               provider: {
                 credentials: {

@@ -11,7 +11,7 @@ import { fileFacts } from "./facts";
 
 export const laneSource = (
   lane: ConfigValue,
-  layer: "project-committed" | "user-global" = "project-committed",
+  layer: "repository-committed" | "user-global" = "repository-committed",
 ): ConfigSourceFacts => fileFacts(layer, { lane }, 21);
 
 export type InvalidLaneCase = {

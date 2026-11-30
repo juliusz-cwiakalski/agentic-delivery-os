@@ -98,7 +98,7 @@ export const readLocalPmContext = (input: {
   } catch {
     return { ok: false, reason: "malformed", path: input.path };
   }
-  const parsed = parseConfigYaml(text, "project-local", input.path);
+  const parsed = parseConfigYaml(text, "repository-local", input.path);
   if (!parsed.ok) return { ok: false, reason: "malformed", path: input.path };
   const values = parsed.facts.values;
 

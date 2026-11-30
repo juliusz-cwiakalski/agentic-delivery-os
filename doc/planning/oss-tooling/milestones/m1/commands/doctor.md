@@ -83,5 +83,5 @@ surfaces.
 The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 `<host root>/owner-hold`, where the host root is an absolute `<PREFIX>_STATE_DIR`
 when set and otherwise `<home>/<stateDirectoryName>`; there is no marker-path
-override, and the hold never narrows to one project. The hold does not relocate
+override, and the hold never narrows to one product. The hold does not relocate
 the store and adds no flag or exit code.

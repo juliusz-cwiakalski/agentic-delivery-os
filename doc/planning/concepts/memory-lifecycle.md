@@ -44,7 +44,7 @@ already has closeout captures; this is the memory step inside it:
 1. Validate capsule completeness (artifacts, events, PM notes phases).
 2. Identify candidates: facts, lessons, skill candidates, tacit
    fragments observed in the change.
-3. Dedup against existing project memory.
+3. Dedup against existing repository memory.
 4. Link evidence and verdict for each candidate.
 5. Replay or verify where possible (a lesson claiming "X works" cites
    the test that proves it).
@@ -52,7 +52,7 @@ already has closeout captures; this is the memory step inside it:
 7. Archive the capsule; rebuild the index.
 8. Emit telemetry (memory writes are events in the event log).
 
-The retro ceremony covers the same loop at project timescale, plus the
+The retro ceremony covers the same loop at product timescale, plus the
 meta step: the procedure itself learns (which capture rules produced
 value, which produced noise).
 
@@ -186,7 +186,7 @@ Humans and agents share the same homes with class-dependent ownership
 
 ## What "adopted" looks like
 
-A project has the memory model adopted when: the layout exists, the
+A product has the memory model adopted when: the layout exists, the
 closeout ceremony promotes candidates, the index is generated and
 covered, lint runs in the gates, the doctor runs on the audit cadence,
 and the retro tracks capture quality. Before the CLI exists, all of

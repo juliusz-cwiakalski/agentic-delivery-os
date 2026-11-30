@@ -28,7 +28,7 @@ Ticket references are added when the story tickets are created.
 - Ticket: GH-336 (milestone M3)
 - Goal: Jira work items drive the same lifecycle primitives.
 - Tasks: Jira MCP integration (issue, transitions, comments, links);
-  configurable per-project workflow mapping validated at startup; primitive
+  configurable per-product workflow mapping validated at startup; primitive
   adapter over the existing client seeds; env-only credentials; capability
   matrix; parity scenarios.
 - AC: a Jira-tracked work item completes the full lifecycle with typed errors
@@ -68,11 +68,11 @@ Ticket references are added when the story tickets are created.
   without lifecycle changes.
 - Depends on: M0-S20.
 
-### M3-S6 Multi-tracker per project
+### M3-S6 Multi-tracker per product
 - Ticket: GH-340 (milestone M3)
-- Goal: one project can carry more than one tracker (migration scenarios)
+- Goal: one product can carry more than one tracker (migration scenarios)
   without ambiguity.
-- Tasks: work-item references carry tracker identity; per-project tracker
+- Tasks: work-item references carry tracker identity; per-product tracker
   composition; routing rules per tracker; Jira + GitHub Issues side by side;
   tracker identity in events and history.
 - AC: every work item resolves to exactly one tracker; ambiguous operations

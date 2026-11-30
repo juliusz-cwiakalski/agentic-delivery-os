@@ -267,11 +267,11 @@ classifier change cannot fork the projection.
 
 The projection draws on the shared delivery-result vocabulary; no
 dispatch-session-class completion token exists. Three outcomes (`completed`,
-`completed` with a reported tool failure, and `premature-end`) project the
+`completed` with a reported tool failure, and `premature-end`) render the
 verify-class tokens `finished` and `partial`; refusal and timeout reuse the
 dispatch-session tokens `noop-lane-permission` and `max-restarts`. The token
 alone is deliberately lossy: `premature-end` and `completed` with a reported
-tool failure both project `partial`, so the `outcome` field is required to
+tool failure both render `partial`, so the `outcome` field is required to
 disambiguate them and a `partial` token never identifies which occurred. From
 the harness path, `noop-lane-permission` means the harness refused the spawn
 before a session existed; it does not assert a lane-permission policy verdict.

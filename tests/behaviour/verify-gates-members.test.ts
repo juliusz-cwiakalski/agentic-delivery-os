@@ -43,8 +43,8 @@ const twoMembers = (): MemberGatesWorld => ({
     declaredMember(WEB_MEMBER, { gates: ["ci-green", "push-parity"] }),
   ],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
   landings: [landingObservation(API_MEMBER, false), landingObservation(WEB_MEMBER, false)],
   reviews: [reviewObservation(API_MEMBER, ["pass"]), reviewObservation(WEB_MEMBER, ["pass"])],
@@ -52,9 +52,9 @@ const twoMembers = (): MemberGatesWorld => ({
 
 const recordsFor = (
   data: CrossRepositoryVerifyGatesReport,
-  repoKey: string,
+  cloneKey: string,
 ): readonly CrossRepositoryVerifyGateRecord[] =>
-  data.gates.filter((record) => record.member === repoKey);
+  data.gates.filter((record) => record.member === cloneKey);
 
 describe("TC-XDOD-001 both members pass", () => {
   test("green, pass, one record per pair, matching summary, exit 0", async () => {
@@ -67,26 +67,26 @@ describe("TC-XDOD-001 both members pass", () => {
     expect(data.definitionOfDone.status).toBe("green");
     expect(data.blockingMembers).toEqual([]);
     expect(data.definitionOfDone.members).toEqual([
-      { repoKey: API_MEMBER.repoKey, gates: { ci: "pass" }, verdict: "pass" },
-      { repoKey: WEB_MEMBER.repoKey, gates: { ci: "pass" }, verdict: "pass" },
+      { repoKey: API_MEMBER.cloneKey, gates: { ci: "pass" }, verdict: "pass" },
+      { repoKey: WEB_MEMBER.cloneKey, gates: { ci: "pass" }, verdict: "pass" },
     ]);
     expect(data.gates.map((record) => `${record.member}:${record.id}`)).toEqual([
-      `${API_MEMBER.repoKey}:ci-green`,
-      `${API_MEMBER.repoKey}:push-parity`,
-      `${API_MEMBER.repoKey}:owner-gate`,
-      `${WEB_MEMBER.repoKey}:ci-green`,
-      `${WEB_MEMBER.repoKey}:push-parity`,
+      `${API_MEMBER.cloneKey}:ci-green`,
+      `${API_MEMBER.cloneKey}:push-parity`,
+      `${API_MEMBER.cloneKey}:owner-gate`,
+      `${WEB_MEMBER.cloneKey}:ci-green`,
+      `${WEB_MEMBER.cloneKey}:push-parity`,
     ]);
     expect(data.gates.every((record) => record.verdict === "pass")).toBe(true);
     expect(data.summary).toEqual({ gates: 5, passed: 5, failed: 0, unknown: 0 });
     expect(data.definitionOfDone.evidence).toEqual([
-      { repoKey: API_MEMBER.repoKey, pullRequest: API_MEMBER.pullRequest, landed: false },
-      { repoKey: WEB_MEMBER.repoKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
+      { repoKey: API_MEMBER.cloneKey, pullRequest: API_MEMBER.pullRequest, landed: false },
+      { repoKey: WEB_MEMBER.cloneKey, pullRequest: WEB_MEMBER.pullRequest, landed: false },
     ]);
     expect(data.reviewFlow.complete).toBe(true);
     expect(data.reviewFlow.verdicts.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
   });
 });
@@ -94,7 +94,7 @@ describe("TC-XDOD-001 both members pass", () => {
 describe("TC-XDOD-002 a member failure blocks the change", () => {
   const variantA = (): MemberGatesWorld => {
     const world = twoMembers();
-    return { ...world, reads: { ...world.reads, [WEB_MEMBER.repoKey]: redReads(WEB_MEMBER) } };
+    return { ...world, reads: { ...world.reads, [WEB_MEMBER.cloneKey]: redReads(WEB_MEMBER) } };
   };
 
   test("variant A: a failing gate record blocks, attributes, exits 1", async () => {
@@ -104,9 +104,9 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
     expect(run.envelope?.error).toBeUndefined();
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.overall).toBe("fail");
-    expect(data.blockingMembers).toEqual([WEB_MEMBER.repoKey]);
+    expect(data.blockingMembers).toEqual([WEB_MEMBER.cloneKey]);
     expect(data.definitionOfDone.members.map((entry) => entry.verdict)).toEqual(["pass", "fail"]);
-    const web = recordsFor(data, WEB_MEMBER.repoKey);
+    const web = recordsFor(data, WEB_MEMBER.cloneKey);
     expect(web.length).toBe(2);
     expect(web.some((record) => record.verdict === "fail")).toBe(true);
     expect(data.summary.gates).toBe(5);
@@ -125,7 +125,7 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
       members: [world.members[0] as never, declaredMember(WEB_MEMBER, { gates: ["push-parity"] })],
       reads: {
         ...world.reads,
-        [WEB_MEMBER.repoKey]: {
+        [WEB_MEMBER.cloneKey]: {
           ...greenMemberReads(WEB_MEMBER),
           checkRuns: redReads(WEB_MEMBER).checkRuns,
         },
@@ -138,11 +138,11 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
     const web = data.definitionOfDone.members[1];
     expect(web?.gates.ci).toBe("fail");
     expect(web?.verdict).toBe("fail");
-    expect(recordsFor(data, WEB_MEMBER.repoKey).every((record) => record.verdict === "pass")).toBe(
+    expect(recordsFor(data, WEB_MEMBER.cloneKey).every((record) => record.verdict === "pass")).toBe(
       true,
     );
     expect(data.summary.failed).toBe(0);
-    expect(data.blockingMembers).toContain(WEB_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(WEB_MEMBER.cloneKey);
   });
 
   test("variant C: blocked wins over incomplete and names both blockers", async () => {
@@ -152,7 +152,7 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
       members: [
         ...world.members,
         {
-          repoKey: DOCS_MEMBER.repoKey,
+          cloneKey: DOCS_MEMBER.cloneKey,
           slice: DOCS_MEMBER.slice,
           branch: DOCS_MEMBER.branch,
           dependsOn: [],
@@ -161,8 +161,8 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
       ],
       reads: {
         ...world.reads,
-        [WEB_MEMBER.repoKey]: redReads(WEB_MEMBER),
-        [DOCS_MEMBER.repoKey]: greenMemberReads(DOCS_MEMBER),
+        [WEB_MEMBER.cloneKey]: redReads(WEB_MEMBER),
+        [DOCS_MEMBER.cloneKey]: greenMemberReads(DOCS_MEMBER),
       },
     });
     const data = report(run);
@@ -170,7 +170,7 @@ describe("TC-XDOD-002 a member failure blocks the change", () => {
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.overall).toBe("fail");
     expect(data.definitionOfDone.members[2]?.gates.ci).toBe("absent");
-    expect(data.blockingMembers).toEqual([WEB_MEMBER.repoKey, DOCS_MEMBER.repoKey]);
+    expect(data.blockingMembers).toEqual([WEB_MEMBER.cloneKey, DOCS_MEMBER.cloneKey]);
   });
 });
 
@@ -185,7 +185,7 @@ describe("TC-XDOD-003 unavailable CI never reads green", () => {
       ],
       reads: {
         ...world.reads,
-        [WEB_MEMBER.repoKey]: {
+        [WEB_MEMBER.cloneKey]: {
           ...greenMemberReads(WEB_MEMBER),
           checkRuns: unavailableReads(),
         },
@@ -196,12 +196,12 @@ describe("TC-XDOD-003 unavailable CI never reads green", () => {
     const web = data.definitionOfDone.members[1];
     expect(web?.gates.ci).toBe("unavailable");
     expect(web?.verdict).toBe("unknown");
-    expect(recordsFor(data, WEB_MEMBER.repoKey).every((record) => record.verdict === "pass")).toBe(
+    expect(recordsFor(data, WEB_MEMBER.cloneKey).every((record) => record.verdict === "pass")).toBe(
       true,
     );
     expect(data.summary.failed).toBe(0);
     expect(data.summary.unknown).toBe(0);
-    expect(data.blockingMembers).toContain(WEB_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(WEB_MEMBER.cloneKey);
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.overall).toBe("fail");
     expect(run.envelope?.data).toBeDefined();
@@ -214,7 +214,7 @@ describe("TC-XDOD-003 unavailable CI never reads green", () => {
       ],
       reads: {
         ...world.reads,
-        [WEB_MEMBER.repoKey]: {
+        [WEB_MEMBER.cloneKey]: {
           ...greenMemberReads(WEB_MEMBER),
           checkRuns: unavailableReads(),
         },
@@ -233,14 +233,14 @@ describe("TC-XDOD-005 no cross-member CI reuse", () => {
       members: world.members,
       readLog,
       reads: {
-        [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-        [WEB_MEMBER.repoKey]: {
+        [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+        [WEB_MEMBER.cloneKey]: {
           ...greenMemberReads(WEB_MEMBER),
           checkRuns: unavailableReads(),
         },
       },
     });
-    expect(readLog).toEqual([API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+    expect(readLog).toEqual([API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
     const data = report(run);
     expect(data.definitionOfDone.members.map((entry) => entry.gates.ci)).toEqual([
       "pass",
@@ -252,10 +252,10 @@ describe("TC-XDOD-005 no cross-member CI reuse", () => {
     ]);
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.overall).toBe("fail");
-    expect(data.blockingMembers).toEqual([WEB_MEMBER.repoKey]);
+    expect(data.blockingMembers).toEqual([WEB_MEMBER.cloneKey]);
     expect(run.exitCode).toBe(1);
     for (const member of [API_MEMBER, WEB_MEMBER]) {
-      const headShas = recordsFor(data, member.repoKey)
+      const headShas = recordsFor(data, member.cloneKey)
         .filter((record) => record.id === "ci-green")
         .map((record) => record.citation.identity.headSha);
       expect(headShas).toEqual([member.headSha]);
@@ -282,7 +282,7 @@ describe("TC-XDOD-006/008 an unresolvable declared identifier never passes", () 
     const web = data.definitionOfDone.members[1];
     expect(web?.verdict).toBe("unknown");
     expect(data.definitionOfDone.status).toBe("blocked");
-    expect(data.blockingMembers).toContain(WEB_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(WEB_MEMBER.cloneKey);
     expect(run.envelope?.error).toBeUndefined();
     expect(data.gates.some((record) => record.id === "not-a-declared-gate")).toBe(true);
   });
@@ -296,7 +296,7 @@ describe("TC-XDOD-006/008 an unresolvable declared identifier never passes", () 
     expect(synthetic).toHaveLength(1);
     expect(synthetic[0]).toEqual({
       id: "not-a-declared-gate",
-      member: WEB_MEMBER.repoKey,
+      member: WEB_MEMBER.cloneKey,
       verdict: "unknown",
       reason: "read-failed",
       citation: {
@@ -313,7 +313,7 @@ describe("TC-XDOD-006/008 an unresolvable declared identifier never passes", () 
     expect(data.summary.passed + data.summary.failed + data.summary.unknown).toBe(
       data.summary.gates,
     );
-    expect(recordsFor(data, WEB_MEMBER.repoKey).some((record) => record.verdict === "pass")).toBe(
+    expect(recordsFor(data, WEB_MEMBER.cloneKey).some((record) => record.verdict === "pass")).toBe(
       true,
     );
     for (const record of data.gates) {
@@ -323,7 +323,7 @@ describe("TC-XDOD-006/008 an unresolvable declared identifier never passes", () 
     expect(data.definitionOfDone.members[1]?.verdict).toBe("unknown");
     expect(data.definitionOfDone.status).toBe("blocked");
     expect(data.overall).toBe("fail");
-    expect(data.blockingMembers).toContain(WEB_MEMBER.repoKey);
+    expect(data.blockingMembers).toContain(WEB_MEMBER.cloneKey);
     expect(run.exitCode).toBe(1);
 
     const replay = await runMemberGates(
@@ -341,17 +341,17 @@ describe("TC-XDOD-008 summary counts the synthetic record exactly once", () => {
       members: [
         ...world.members,
         {
-          repoKey: DOCS_MEMBER.repoKey,
+          cloneKey: DOCS_MEMBER.cloneKey,
           slice: DOCS_MEMBER.slice,
           branch: DOCS_MEMBER.branch,
           dependsOn: [],
           gates: ["also-not-a-declared-gate"],
         },
       ],
-      reads: { ...world.reads, [DOCS_MEMBER.repoKey]: greenMemberReads(DOCS_MEMBER) },
+      reads: { ...world.reads, [DOCS_MEMBER.cloneKey]: greenMemberReads(DOCS_MEMBER) },
     });
     const data = report(run);
-    const synthetic = data.gates.filter((record) => record.member === DOCS_MEMBER.repoKey);
+    const synthetic = data.gates.filter((record) => record.member === DOCS_MEMBER.cloneKey);
     expect(synthetic).toHaveLength(1);
     expect(synthetic[0]?.citation.sources).toEqual([]);
     expect(synthetic[0]?.citation.names).toEqual([]);
@@ -413,7 +413,7 @@ describe("TC-XDOD-001/002 the durable append is the delivered ledger projection 
       const world = twoMembers();
       const runtime = memberGatesRuntime({
         ...world,
-        reads: { ...world.reads, [WEB_MEMBER.repoKey]: redReads(WEB_MEMBER) },
+        reads: { ...world.reads, [WEB_MEMBER.cloneKey]: redReads(WEB_MEMBER) },
       });
       const gates = runtime.gates;
       if (gates === undefined) throw new Error("missing gates runtime");
@@ -472,7 +472,7 @@ describe("TC-XDOD-001/002 the durable append is the delivered ledger projection 
       // i.e. the shape the delivered closed-key validation must refuse.
       const unprojected = {
         ...projected,
-        gates: projected.gates.map((gate) => ({ ...gate, member: API_MEMBER.repoKey })),
+        gates: projected.gates.map((gate) => ({ ...gate, member: API_MEMBER.cloneKey })),
       } as unknown as MergeGateVerificationRecord;
       const appended = appendMergeGateVerification(fixture.store, {
         record: unprojected,

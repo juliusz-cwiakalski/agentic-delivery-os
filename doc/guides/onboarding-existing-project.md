@@ -4,13 +4,13 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/onboarding-existing-project.md
 ados_distribution: redistributable
 ---
-# Onboarding an Existing Project to ADOS
+# Onboarding an Existing Repository to ADOS
 
-> **Audience:** Engineers and tech leads adopting Agentic Delivery OS (ADOS) in an existing project.
+> **Audience:** Engineers and tech leads adopting Agentic Delivery OS (ADOS) in an existing repository.
 >
 > **Goal:** Step-by-step guide to set up the minimum viable ADOS configuration, with clear distinction between mandatory and optional artifacts.
 
-> Part of the [ADOS process map](ados-processes.md) — Project Onboarding is the brownfield counterpart of Project Inception.
+> Part of the [ADOS process map](ados-processes.md) — Repository Onboarding is the brownfield counterpart of Repository Inception.
 
 Onboarding at a glance — install ADOS, meet the prerequisites, pick an automated or manual path, land the mandatory artifacts, then ship your first change through the [11-phase lifecycle](change-lifecycle.md):
 
@@ -38,7 +38,7 @@ flowchart TD
 ---
 
 <!-- TOC -->
-* [Onboarding an Existing Project to ADOS](#onboarding-an-existing-project-to-ados)
+* [Onboarding an Existing Repository to ADOS](#onboarding-an-existing-repository-to-ados)
   * [Getting ADOS](#getting-ados)
     * [Keeping ADOS Updated](#keeping-ados-updated)
   * [Prerequisites](#prerequisites)
@@ -47,7 +47,7 @@ flowchart TD
   * [Automated Bootstrap](#automated-bootstrap)
   * [Manual Setup (Step-by-Step)](#manual-setup-step-by-step)
     * [Step 1: Mandatory Artifacts](#step-1-mandatory-artifacts)
-    * [1.1 `AGENTS.md` (Project Root)](#11-agentsmd-project-root)
+    * [1.1 `AGENTS.md` (Repository Root)](#11-agentsmd-repository-root)
     * [1.2 `.ai/agent/pm-instructions.md`](#12-aiagentpm-instructionsmd)
       * [Mandatory Sections](#mandatory-sections)
       * [Recommended Extensions](#recommended-extensions)
@@ -58,11 +58,11 @@ flowchart TD
     * [1.3 `doc/documentation-handbook.md`](#13-docdocumentation-handbookmd)
   * [Step 2: Recommended Artifacts (Optional)](#step-2-recommended-artifacts-optional)
     * [2.1 `doc/00-index.md` — Documentation Landing Page](#21-doc00-indexmd--documentation-landing-page)
-    * [2.2 `doc/overview/` — Project Overview](#22-docoverview--project-overview)
+    * [2.2 `doc/overview/` — Repository Overview](#22-docoverview--repository-overview)
     * [2.3 `doc/spec/features/` — Feature Specifications](#23-docspecfeatures--feature-specifications)
     * [2.4 `doc/templates/` — Document Templates](#24-doctemplates--document-templates)
     * [2.5 `doc/decisions/` — Decision Records](#25-docdecisions--decision-records)
-    * [2.6 `doc/guides/` — Project-Specific Guides](#26-docguides--project-specific-guides)
+    * [2.6 `doc/guides/` — Repository-Specific Guides](#26-docguides--repository-specific-guides)
   * [Step 3: Decision Records Setup](#step-3-decision-records-setup)
   * [Step 4: First Change Walkthrough](#step-4-first-change-walkthrough)
     * [Using Autopilot (Recommended)](#using-autopilot-recommended)
@@ -79,7 +79,7 @@ flowchart TD
 
 ## Getting ADOS
 
-**One-liner global install** (recommended — gives you ADOS agents in every project):
+**One-liner global install** (recommended — gives you ADOS agents in every repository):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
@@ -87,13 +87,13 @@ curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery
 
 This clones ADOS to `~/.ados/repo/` and installs all agent and command definitions globally.
 
-**Then set up a specific project:**
+**Then set up a specific repository:**
 
 ```bash
 ~/.ados/repo/scripts/install.sh --local
 ```
 
-This copies all ADOS framework artifacts into your project: documentation handbook, guides, templates, decision record stubs, AI rules index, and creates required directory structure. Re-running updates everything to the latest ADOS version.
+This copies all ADOS framework artifacts into your repository: documentation handbook, guides, templates, decision record stubs, AI rules index, and creates required directory structure. Re-running updates everything to the latest ADOS version.
 
 **Alternative — manual clone:**
 
@@ -117,7 +117,7 @@ Re-run `install.sh --local` to update all framework artifacts to the latest ADOS
 This automatically:
 - Fetches the latest ADOS from GitHub (skip with `--no-fetch`)
 - Updates guides, templates, handbook, and other framework files
-- Preserves your project-specific files (PM instructions, custom rules)
+- Preserves your repository-specific files (PM instructions, custom rules)
 
 To review changes before accepting them:
 
@@ -133,7 +133,7 @@ Interactive mode shows a diff for each changed file and lets you accept or skip 
 
 Before starting, ensure you have:
 
-- A **git repository** for your project
+- A **git repository** for your repository
 - **[OpenCode](https://opencode.ai)** — the AI coding agent that ADOS currently targets. OpenCode provides the agent/command framework that ADOS definitions use. Other tools (Claude Code CLI, Cursor, Windsurf) may work with manual configuration but are not officially tested.
 - An **AI provider API key** — OpenCode requires access to an LLM provider (e.g., Anthropic API key for Claude). See [OpenCode docs](https://opencode.ai) for setup.
 - Basic familiarity with ADOS concepts (see [Agents & Commands Guide](opencode-agents-and-commands-guide.md))
@@ -189,26 +189,26 @@ See [doc/guides/adding-tool-support.md](adding-tool-support.md) for extending AD
 
 ## Artifact Checklist
 
-ADOS is both a framework you adopt **and** a system that uses itself. Some artifacts are generic (copy as-is from the ADOS repo), while others must be written specifically for your project. Use this table to plan your setup:
+ADOS is both a framework you adopt **and** a system that uses itself. Some artifacts are generic (copy as-is from the ADOS repo), while others must be written specifically for your repository. Use this table to plan your setup:
 
 | Artifact | Path | Action | Notes |
 |----------|------|--------|-------|
 | **Mandatory** | | | |
-| AGENTS.md | `AGENTS.md` | Copy & customize | Customize project description, repo structure, key references |
+| AGENTS.md | `AGENTS.md` | Copy & customize | Customize repository description, repo structure, key references |
 | PM instructions | `.ai/agent/pm-instructions.md` | Auto-installed, customize | `install.sh --local` creates stub; customize for your tracker |
 | Documentation handbook | `doc/documentation-handbook.md` | Auto-installed | `install.sh --local` installs and keeps updated |
 | **Recommended** | | | |
 | Documentation index | `doc/00-index.md` | Auto-installed, customize | Update links to match your docs |
 | Document templates | `doc/templates/` | Auto-installed | Core ADOS templates + optional profile-aware strategy/register templates |
 | Decision records dir | `doc/decisions/` | Auto-installed | README.md + 00-index.md stubs |
-| AI rules index | `.ai/rules/README.md` | Auto-installed, customize | Add project-specific rules to routing table |
+| AI rules index | `.ai/rules/README.md` | Auto-installed, customize | Add repository-specific rules to routing table |
 | ADOS guides | `doc/guides/` | Auto-installed | 9 framework guides — change lifecycle, conventions, etc. |
 | **Optional (create as needed)** | | | |
-| Project overview | `doc/overview/` | Create & customize | North star, architecture, glossary |
+| Repository overview | `doc/overview/` | Create & customize | North star, architecture, glossary |
 | Feature specs | `doc/spec/features/` | Create & customize | Current-truth feature descriptions |
 | Coding rules | `.ai/rules/<topic>.md` | Create & customize | Language/framework-specific coding standards |
 | Testing strategy | `.ai/rules/testing-strategy.md` | Create & customize | Required before `@test-plan-writer` can run |
-| Project guides | `doc/guides/` | Create & customize | Dev setup, debugging, deployment, etc. |
+| Repository guides | `doc/guides/` | Create & customize | Dev setup, debugging, deployment, etc. |
 
 > **Decision management:** All decisions (architecture, product, technical, business, operational) go in `doc/decisions/` — see the [Decision Records Management Guide](decision-records-management.md).
 
@@ -248,23 +248,23 @@ After bootstrap completes, jump to [First Change Walkthrough](#step-4-first-chan
 
 These three files are **required** for ADOS to function. Without them, agents cannot orchestrate changes.
 
-### 1.1 `AGENTS.md` (Project Root)
+### 1.1 `AGENTS.md` (Repository Root)
 
-The bootstrap file that AI agents read first. It tells agents what your project is, how the delivery process works, and where to find everything.
+The bootstrap file that AI agents read first. It tells agents what your repository is, how the delivery process works, and where to find everything.
 
 **Setup:**
 
 1. Copy `AGENTS.md` from the ADOS repository as a starting point
-2. Customize the following sections for your project:
-   - **"What this repo is"** — describe your project, not ADOS
+2. Customize the following sections for your repository:
+   - **"What this repo is"** — describe your repository, not ADOS
    - **"Repo structure"** — match your actual directory layout
-   - **"Key references"** — update paths to your project's docs
+   - **"Key references"** — update paths to your repository's docs
 3. Keep the **Delivery process**, **Agent team**, and **Commands** sections as-is (they describe ADOS capabilities)
 4. Update agent/command counts if you add custom agents
 
 **Key content:**
 
-- Project description and purpose
+- Repository description and purpose
 - Delivery process overview (11-phase workflow)
 - Agent team inventory
 - Commands table
@@ -275,13 +275,13 @@ The bootstrap file that AI agents read first. It tells agents what your project 
 
 Configures the `@pm` agent for your specific issue tracker and workflow.
 
-> **What goes here:** PM instructions contain ONLY information that is specific to your project and tracker. Do not repeat the standard ADOS change lifecycle (that lives in `doc/guides/change-lifecycle.md`). The goal is a lean file: the less you repeat, the less drifts.
+> **What goes here:** PM instructions contain ONLY information that is specific to your repository and tracker. Do not repeat the standard ADOS change lifecycle (that lives in `doc/guides/change-lifecycle.md`). The goal is a lean file: the less you repeat, the less drifts.
 
 #### Mandatory Sections
 
 | Section | Purpose |
 |---------|---------|
-| **Tracker Configuration** | Which tracker is canonical (GitHub Issues / Jira / local markdown backlog), connection details, project keys |
+| **Tracker Configuration** | Which tracker is canonical (GitHub Issues / Jira / local markdown backlog), connection details, tracker keys |
 | **Workflow States Mapping** | How ADOS lifecycle phases map to your tracker's statuses or labels |
 | **Label Taxonomy** | Which labels the PM agent should use — at minimum `change` for all ADOS-managed items |
 | **Backlog Source of Truth** | Explicit statement of where the backlog lives to prevent duplicate sources |
@@ -303,7 +303,7 @@ Configures the `@pm` agent for your specific issue tracker and workflow.
 #### What NOT to include
 
 - Do not repeat the standard ADOS change lifecycle — reference `doc/guides/change-lifecycle.md`
-- Do not embed build/test commands — those belong in quality gate scripts or the project README
+- Do not embed build/test commands — those belong in quality gate scripts or the repository README
 - Do not duplicate content across repos — if 5 repos share identical tracker config, extract it into a shared file
 - Do not include volatile delivery schedules or backlogs — use separate planning docs
 - Do not embed tool bug workarounds — document those in tool docs or fix them upstream
@@ -490,7 +490,7 @@ The canonical documentation standard. **Auto-installed** by `install.sh --local`
 
 **Setup:**
 
-1. Copy `doc/documentation-handbook.md` from ADOS into your project's `doc/` directory
+1. Copy `doc/documentation-handbook.md` from ADOS into your repository's `doc/` directory
 2. Do NOT customize — keep it identical across repos (see §1 of the handbook)
 3. This ensures all agents and humans follow the same documentation conventions
 
@@ -500,22 +500,22 @@ The canonical documentation standard. **Auto-installed** by `install.sh --local`
 
 > **Note:** If you used `install.sh --local`, most recommended artifacts below are already installed. This section is for manual setup or understanding what each artifact does.
 
-These artifacts improve the ADOS experience but are not strictly required. Set them up incrementally as your project grows.
+These artifacts improve the ADOS experience but are not strictly required. Set them up incrementally as your repository grows.
 
 ### 2.1 `doc/00-index.md` — Documentation Landing Page
 
-A table of contents for your project's documentation. Helps humans and agents navigate.
+A table of contents for your repository's documentation. Helps humans and agents navigate.
 
-**Setup:** Copy from ADOS and update links to match your project's actual docs.
+**Setup:** Copy from ADOS and update links to match your repository's actual docs.
 
-### 2.2 `doc/overview/` — Project Overview
+### 2.2 `doc/overview/` — Repository Overview
 
-High-level project context:
+High-level repository context:
 
 - `01-north-star.md` — Vision, mission, and product direction
 - `02-roadmap.md` — High-level phases and milestones
 - `architecture-overview.md` — System architecture diagrams
-- `glossary.md` — Terms and acronyms used in the project
+- `glossary.md` — Terms and acronyms used in the repository
 
 ### 2.3 `doc/spec/features/` — Feature Specifications
 
@@ -547,7 +547,7 @@ Set up the decision records directory:
 2. Create `doc/decisions/00-index.md` (empty index)
 3. See [Decision Records Management Guide](decision-records-management.md) for the full standard
 
-### 2.6 `doc/guides/` — Project-Specific Guides
+### 2.6 `doc/guides/` — Repository-Specific Guides
 
 Add guides as needed:
 
@@ -560,7 +560,7 @@ Add guides as needed:
 
 ## Step 3: Decision Records Setup
 
-If your project makes architectural, product, or technical decisions, set up decision records:
+If your repository makes architectural, product, or technical decisions, set up decision records:
 
 1. Create `doc/decisions/` directory with `README.md` and `00-index.md`
 2. Read the [Decision Records Management Guide](decision-records-management.md) for:
@@ -677,7 +677,7 @@ This follows the principle of least privilege — only agents that need tracker 
 }
 ```
 
-**Jira setup** (in `~/.config/opencode/opencode.jsonc` — global, or per-project):
+**Jira setup** (in `~/.config/opencode/opencode.jsonc` — global, or per-repository):
 
 ```jsonc
 {
@@ -713,7 +713,7 @@ This follows the principle of least privilege — only agents that need tracker 
 
 **Key points:**
 
-- **Global vs project config:** MCP servers can be declared in the global config (`~/.config/opencode/opencode.jsonc`) and shared across projects, or per-project in `.opencode/opencode.jsonc`. Tool permissions (`"tools"` and `"agent"` blocks) are always per-project.
+- **Global vs repository config:** MCP servers can be declared in the global config (`~/.config/opencode/opencode.jsonc`) and shared across repositories, or per-repository in `.opencode/opencode.jsonc`. Tool permissions (`"tools"` and `"agent"` blocks) are always per-repository.
 - **Multiple Jira instances:** If you work across multiple Jira instances, declare each with a unique MCP name (e.g., `jira-projecta-mcp`, `jira-projectb-mcp`) in the global config. Each can have different credentials and URLs.
 - **Why `@pr-manager` needs access:** It reads ticket descriptions and comments to enrich PR descriptions with the "why" behind changes. Without MCP access, PRs will still be created but without ticket context.
 - **Environment variables:** Store API tokens in environment variables (e.g., `GITHUB_API_TOKEN`, `JIRA_API_TOKEN`), not directly in config files. OpenCode resolves `{env:VAR_NAME}` at runtime.

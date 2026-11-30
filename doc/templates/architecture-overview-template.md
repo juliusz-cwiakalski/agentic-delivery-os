@@ -38,7 +38,7 @@ _Within each container, name the key components/modules and their responsibiliti
 _The rules that govern the modules above — where new code belongs, which dependencies are permitted, and what crosses each boundary — so an AI delivery team can place code deterministically and mock the right seams. Omit any subsection if it is trivial for a small repo._
 ### Module-residence rules
 _Where each capability type of code should live (resolve capability-type → owning module/path, instead of guessing)._
-<!-- Example rows — replace with your project's modules/components. Keep one <...> placeholder row as a model. -->
+<!-- Example rows — replace with your repository's modules/components. Keep one <...> placeholder row as a model. -->
 | Capability type | Owning module / path pattern | Notes |
 |---|---|---|
 | new API endpoint | `src/<component>/api/` | HTTP entrypoints |
@@ -50,7 +50,7 @@ Rule: place new code by capability type, not by guess; if a capability type is u
 _Which modules may depend on which. Example tiers — adapt to your architecture._
 Tiers (example): presentation → application → domain → infrastructure.
 Invariant: no dependency may point upward or sideways across tiers; the matrix below specifies which downward dependencies are permitted.
-<!-- Example rows — replace with your project's modules/components. Keep one <...> placeholder row as a model. -->
+<!-- Example rows — replace with your repository's modules/components. Keep one <...> placeholder row as a model. -->
 | From → To | presentation | application | domain | infrastructure |
 |---|---|---|---|---|
 | presentation | — | ✓ | ✗ | ✗ |
@@ -58,10 +58,10 @@ Invariant: no dependency may point upward or sideways across tiers; the matrix b
 | domain | ✗ | ✗ | — | ✗ |
 | infrastructure | ✗ | ✗ | ✗ | — |
 | <your tier> | <...> | <...> | <...> | <...> |
-Example: "API layer may import domain layer; domain layer may NOT import API layer." (Here "API layer" maps to the application/edge tier; map your project's real layer names to the tiers above.)
+Example: "API layer may import domain layer; domain layer may NOT import API layer." (Here "API layer" maps to the application/edge tier; map your repository's real layer names to the tiers above.)
 ### Internal interface contracts
 _Lightweight contracts for what crosses each module boundary (signature + return/error shape — not a versioned registry)._
-<!-- Example rows — replace with your project's modules/components. Keep one <...> placeholder row as a model. -->
+<!-- Example rows — replace with your repository's modules/components. Keep one <...> placeholder row as a model. -->
 | Boundary (A → B) | Operation | Signature | Returns | Errors |
 |---|---|---|---|---|
 | cart → inventory | checkAvailability | `checkAvailability(sku, qty)` | `AvailabilityResult{ available: bool, onHand: int }` | `ItemNotFound` |
@@ -69,7 +69,7 @@ _Lightweight contracts for what crosses each module boundary (signature + return
 Scope: signature + return/error shape only.
 ### Feature → component ownership map (OPTIONAL)
 _One-hop lookup from a feature to its owning component(s). Omit for small repos where the Components table above suffices._
-<!-- Example rows — replace with your project's modules/components. Keep one <...> placeholder row as a model. -->
+<!-- Example rows — replace with your repository's modules/components. Keep one <...> placeholder row as a model. -->
 | Feature | Owning component(s) |
 |---|---|
 | Checkout | cart, inventory, pricing |

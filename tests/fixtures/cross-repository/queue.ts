@@ -18,7 +18,7 @@ import { API_MEMBER, CHANGE_REF, memberRef, WEB_MEMBER } from "./constants";
 /** The declared member plan this fixture feeds the queue composition. */
 export const memberDeclarations: readonly PlanMemberDeclaration[] = [
   {
-    repoKey: API_MEMBER.repoKey,
+    cloneKey: API_MEMBER.cloneKey,
     slice: API_MEMBER.slice,
     branch: API_MEMBER.branch,
     pullRequest: API_MEMBER.pullRequest,
@@ -26,19 +26,19 @@ export const memberDeclarations: readonly PlanMemberDeclaration[] = [
     gates: ["ci-green", "push-parity"],
   },
   {
-    repoKey: WEB_MEMBER.repoKey,
+    cloneKey: WEB_MEMBER.cloneKey,
     slice: WEB_MEMBER.slice,
     branch: WEB_MEMBER.branch,
     pullRequest: WEB_MEMBER.pullRequest,
-    dependsOn: [API_MEMBER.repoKey],
+    dependsOn: [API_MEMBER.cloneKey],
     gates: ["ci-green", "push-parity"],
   },
 ];
 
 /** The two member refs in declared order. */
 export const MEMBER_REFS = {
-  api: memberRef(API_MEMBER.repoKey),
-  web: memberRef(WEB_MEMBER.repoKey),
+  api: memberRef(API_MEMBER.cloneKey),
+  web: memberRef(WEB_MEMBER.cloneKey),
 } as const;
 
 type MutableFacts = {

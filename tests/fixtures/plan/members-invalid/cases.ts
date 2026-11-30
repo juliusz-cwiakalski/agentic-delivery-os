@@ -15,13 +15,13 @@ export type InvalidMemberCase = {
 const base = (members: readonly MemberSpec[]): string => planYaml({ members });
 
 const api = memberSpec(API_MEMBER, { dependsOn: [] });
-const web = memberSpec(WEB_MEMBER, { dependsOn: [API_MEMBER.repoKey] });
+const web = memberSpec(WEB_MEMBER, { dependsOn: [API_MEMBER.cloneKey] });
 
 export const INVALID_MEMBER_CASES: readonly InvalidMemberCase[] = [
   {
-    name: "duplicate repoKey",
-    plan: base([api, { ...web, repoKey: API_MEMBER.repoKey }]),
-    field: "members[1].repoKey",
+    name: "duplicate cloneKey",
+    plan: base([api, { ...web, cloneKey: API_MEMBER.cloneKey }]),
+    field: "members[1].cloneKey",
   },
   {
     name: "unknown dependency target",
@@ -30,14 +30,14 @@ export const INVALID_MEMBER_CASES: readonly InvalidMemberCase[] = [
   },
   {
     name: "self edge",
-    plan: base([api, { ...web, dependsOn: [WEB_MEMBER.repoKey] }]),
+    plan: base([api, { ...web, dependsOn: [WEB_MEMBER.cloneKey] }]),
     field: "members[1].dependsOn",
   },
   {
     name: "dependency cycle",
     plan: base([
-      { ...api, dependsOn: [WEB_MEMBER.repoKey] },
-      { ...web, dependsOn: [API_MEMBER.repoKey] },
+      { ...api, dependsOn: [WEB_MEMBER.cloneKey] },
+      { ...web, dependsOn: [API_MEMBER.cloneKey] },
     ]),
     field: "members[0].dependsOn",
   },

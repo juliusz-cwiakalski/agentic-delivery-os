@@ -95,8 +95,10 @@ const groupsOf = (run: ProductionRun): readonly GroupJson[] => {
   return groups as readonly GroupJson[];
 };
 
-const scopedList = (harness: ProductionProjectsHarness, groupKey: string): Promise<ProductionRun> =>
-  harness.run(["projects", "list", "--project", groupKey, "--json"]);
+const scopedList = (
+  harness: ProductionProjectsHarness,
+  productKey: string,
+): Promise<ProductionRun> => harness.run(["projects", "list", "--project", productKey, "--json"]);
 
 type BoundServer = {
   readonly server: Server;
@@ -150,7 +152,7 @@ describe("TC-GRPSURF-001 the DM-2 group contract is exact", () => {
     ]);
 
     const member = projectGroupMemberEntry({
-      repoKey: "member-a-1a2b3c4d",
+      cloneKey: "member-a-1a2b3c4d",
       root: "/fixture/member-a",
       trackerKind: "github",
       state: "shell",
@@ -160,7 +162,7 @@ describe("TC-GRPSURF-001 the DM-2 group contract is exact", () => {
     expect(Object.keys(member)).toEqual([...PROJECT_GROUP_MEMBER_FIELDS]);
 
     const withWorkspace = projectGroupEntry({
-      groupKey: "platform",
+      productKey: "platform",
       name: "Platform",
       workspaceRoot: "/fixture/workspace",
       members: [member],
@@ -168,7 +170,7 @@ describe("TC-GRPSURF-001 the DM-2 group contract is exact", () => {
     expect(Object.keys(withWorkspace)).toEqual([...PROJECT_GROUP_FIELDS]);
 
     const withoutWorkspace = projectGroupEntry({
-      groupKey: "platform",
+      productKey: "platform",
       name: "Platform",
       members: [member],
     });
@@ -183,22 +185,22 @@ describe("TC-GRPSURF-001 group enumeration preserves declared order", () => {
       schema: "delivery.projects.groups.v1",
       groups: [
         {
-          groupKey: "alpha",
+          productKey: "alpha",
           name: "Alpha",
           workspaceRoot: "/fixture/alpha-workspace",
           members: [{ root: "/fixture/alpha-a", trackerKind: "github" }],
         },
         {
-          groupKey: "beta",
+          productKey: "beta",
           name: "Beta",
-          members: [{ repoKey: "beta-b-1a2b3c4d", trackerKind: "jira" }],
+          members: [{ cloneKey: "beta-b-1a2b3c4d", trackerKind: "jira" }],
         },
       ],
     });
     if (!validated.ok) throw new Error("fixture configuration must validate");
     const config = validated.config;
-    expect(selectProjectGroups(config).map((group) => group.groupKey)).toEqual(["alpha", "beta"]);
-    expect(selectProjectGroups(config, "beta").map((group) => group.groupKey)).toEqual(["beta"]);
+    expect(selectProjectGroups(config).map((group) => group.productKey)).toEqual(["alpha", "beta"]);
+    expect(selectProjectGroups(config, "beta").map((group) => group.productKey)).toEqual(["beta"]);
     expect(selectProjectGroups(config, "missing")).toEqual([]);
     expect(selectProjectGroups({ state: "empty" })).toEqual([]);
     if (config.state !== "loaded") throw new Error("fixture configuration must be loaded");
@@ -207,11 +209,11 @@ describe("TC-GRPSURF-001 group enumeration preserves declared order", () => {
     if (alpha === undefined || beta === undefined) throw new Error("both groups must be present");
     expect(projectGroupMemberSelectors(alpha)).toEqual({
       roots: ["/fixture/alpha-a"],
-      repoKeys: [],
+      cloneKeys: [],
     });
     expect(projectGroupMemberSelectors(beta)).toEqual({
       roots: [],
-      repoKeys: ["beta-b-1a2b3c4d"],
+      cloneKeys: ["beta-b-1a2b3c4d"],
     });
   });
 });
@@ -359,13 +361,13 @@ describe("TC-GRPWORK-003 the scan admits declared members only, at any depth", (
     };
     const located = scanDeclaredWorkspaceMembers({
       workspaceRoot: "/workspace",
-      declared: [{ repoKey: "member-a-1a2b3c4d" }, { root: "/workspace/deep/nested" }],
-      repoKeyOf: (root) => keys[root],
+      declared: [{ cloneKey: "member-a-1a2b3c4d" }, { root: "/workspace/deep/nested" }],
+      cloneKeyOf: (root) => keys[root],
       fs: { list: (path) => tree[path] ?? [] },
     });
     expect(located).toEqual([
-      { root: "/workspace/deep/nested", repoKey: "nested-declared-12345678" },
-      { root: "/workspace/member-a", repoKey: "member-a-1a2b3c4d" },
+      { root: "/workspace/deep/nested", cloneKey: "nested-declared-12345678" },
+      { root: "/workspace/member-a", cloneKey: "member-a-1a2b3c4d" },
     ]);
     expect(located.map((candidate) => candidate.root)).not.toContain("/workspace/intruder");
     expect(located.map((candidate) => candidate.root)).not.toContain("/workspace/member-a/nested");
@@ -373,16 +375,16 @@ describe("TC-GRPWORK-003 the scan admits declared members only, at any depth", (
 
     const withoutDeclaredIdentity = scanDeclaredWorkspaceMembers({
       workspaceRoot: "/workspace",
-      declared: [{ repoKey: "member-a-1a2b3c4d" }],
-      repoKeyOf: () => undefined,
+      declared: [{ cloneKey: "member-a-1a2b3c4d" }],
+      cloneKeyOf: () => undefined,
       fs: { list: (path) => tree[path] ?? [] },
     });
     expect(withoutDeclaredIdentity).toEqual([]);
     expect(
       scanDeclaredWorkspaceMembers({
         workspaceRoot: "/absent",
-        declared: [{ repoKey: "member-a-1a2b3c4d" }],
-        repoKeyOf: () => "member-a-1a2b3c4d",
+        declared: [{ cloneKey: "member-a-1a2b3c4d" }],
+        cloneKeyOf: () => "member-a-1a2b3c4d",
         fs: { list: (path) => tree[path] ?? [] },
       }),
     ).toEqual([]);
@@ -412,7 +414,7 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
       writeProjectGroupsConfig(
         harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           members: [
             { selector: "root", value: unavailable.root },
             { selector: "root", value: missingUnsupported, trackerKind: "jira" },
@@ -424,14 +426,14 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
       );
 
       for (const member of [healthy, degraded]) {
-        const stateDirectory = projectStateRoot(host.hostRoot, member.repoKey);
+        const stateDirectory = projectStateRoot(host.hostRoot, member.cloneKey);
         mkdirSync(stateDirectory, { recursive: true });
         chmodSync(stateDirectory, 0o700);
       }
-      const unavailableState = projectStateRoot(host.hostRoot, unavailable.repoKey);
+      const unavailableState = projectStateRoot(host.hostRoot, unavailable.cloneKey);
       mkdirSync(join(host.hostRoot, "projects"), { recursive: true });
       writeFileSync(unavailableState, "not a state directory\n");
-      const healthyState = projectStateRoot(host.hostRoot, healthy.repoKey);
+      const healthyState = projectStateRoot(host.hostRoot, healthy.cloneKey);
       server = await bindSocket(socketSettingsFor(healthyState).socketPath);
 
       const run = await scopedList(harness, "platform");
@@ -483,13 +485,13 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
         members.map((member) => projectMemberOutcomeOfHealth(member.health as ProjectMemberHealth)),
       ).toEqual(["state-unavailable", "not-yet-supported", "unregistered", "observed", "observed"]);
       // An unlocated root-selected member carries its declaration in `root` and
-      // an empty `repoKey`, mirroring the repoKey-selected member's empty root
-      // (GH-309 F-7): `repoKey` never carries a filesystem path.
+      // an empty `cloneKey`, mirroring the cloneKey-selected member's empty root
+      // (GH-309 F-7): `cloneKey` never carries a filesystem path.
       expect(members[2]?.repoKey).toBe("");
       expect(members[2]?.root).toBe(missingUnregistered);
       expect(dataOf(run).partial).toBe(true);
       expect(dataOf(run).degradedMembers).toEqual([
-        { repoKey: unavailable.repoKey, outcome: "state-unavailable" },
+        { repoKey: unavailable.cloneKey, outcome: "state-unavailable" },
       ]);
       expect(members[0]?.trackerKind).toBe("github");
       expect(members[1]?.trackerKind).toBe("jira");
@@ -537,9 +539,9 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
       writeProjectGroupsConfig(
         harness,
         projectGroupsDocument({
-          groupKey: "platform",
+          productKey: "platform",
           workspaceRoot: workspace,
-          members: [{ selector: "repoKey", value: member.repoKey }],
+          members: [{ selector: "cloneKey", value: member.cloneKey }],
         }),
       );
 

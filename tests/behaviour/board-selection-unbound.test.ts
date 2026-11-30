@@ -9,7 +9,7 @@ import { createSelectionHarness } from "../fixtures/board/selection";
 describe("TC-BOARD-015 unbound scope", () => {
   test("an underivable invoking checkout renders an honestly labelled empty board", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }],
+      repositories: [{ cloneKey: "delivery-a" }],
       invokingKey: undefined,
     });
     try {

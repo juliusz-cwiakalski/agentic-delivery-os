@@ -14,7 +14,7 @@ import {
 const ROOT = process.cwd();
 const fixture = (name: string): unknown => {
   const text = readFileSync(join(ROOT, `tests/fixtures/plan/summary/${name}.yaml`), "utf8");
-  const parsed = parseConfigYaml(text, "project-committed", `${name}.yaml`);
+  const parsed = parseConfigYaml(text, "repository-committed", `${name}.yaml`);
   if (!parsed.ok) throw new Error(`fixture ${name} is not parseable`);
   return parsed.facts.values;
 };

@@ -4,7 +4,7 @@ ados_distribution: redistributable
 
 # Coordinator Memory Wiring Template
 
-Template for the agent-memory block rendered into a project's installed coordinator instructions (`.ai/agent/pm-instructions.md`). It gives the coordinating role the capture bar, the promotion path, and the curation mandate.
+Template for the agent-memory block rendered into a repository's installed coordinator instructions (`.ai/agent/pm-instructions.md`). It gives the coordinating role the capture bar, the promotion path, and the curation mandate.
 
 ## Rendered content
 

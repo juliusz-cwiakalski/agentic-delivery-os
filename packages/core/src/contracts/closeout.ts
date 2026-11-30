@@ -320,7 +320,7 @@ export type CloseoutMemberIssueFact = (typeof CLOSEOUT_MEMBER_ISSUE_FACTS)[numbe
  * beyond the injection is deferred (OQ-6).
  */
 export type CrossRepositoryCloseoutObservation = {
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly pullRequest: string;
   readonly merged: boolean;
   readonly headSha?: string;

@@ -17,7 +17,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
     * [Verify](#verify)
     * [Manual install](#manual-install)
     * [For AI Agent Integration](#for-ai-agent-integration)
-    * [System Tool vs. Per-Project Dependency](#system-tool-vs-per-project-dependency)
+    * [System Tool vs. Per-Repository Dependency](#system-tool-vs-per-repository-dependency)
   * [Provider Setup](#provider-setup)
     * [OpenAI](#openai)
     * [Stability AI](#stability-ai)
@@ -91,7 +91,7 @@ The tool is designed to be invoked by humans, shell scripts, CI/CD pipelines, an
 
 ## Installation
 
-`text-to-image` is a **system-level CLI tool** designed to be installed once and shared across multiple projects. It is not a per-project dependency.
+`text-to-image` is a **system-level CLI tool** designed to be installed once and shared across multiple repositories. It is not a per-repository dependency.
 
 ### One-liner install (recommended)
 
@@ -133,17 +133,17 @@ On first run, the tool creates `~/.ai/text-to-image/` (permissions `700`) for co
 
 > **IMPORTANT: PATH installation is required for AI agent usage.**
 >
-> AI agents like `@image-generator` invoke `text-to-image` as a system command, not a project-relative path. You must add the `tools/` directory to your PATH for AI agents to discover and use this tool.
+> AI agents like `@image-generator` invoke `text-to-image` as a system command, not a repository-relative path. You must add the `tools/` directory to your PATH for AI agents to discover and use this tool.
 
-### System Tool vs. Per-Project Dependency
+### System Tool vs. Per-Repository Dependency
 
-| Aspect | System Tool (this tool) | Per-Project Dependency |
+| Aspect | System Tool (this tool) | Per-Repository Dependency |
 |--------|------------------------|------------------------|
-| Installation location | One central location (e.g., `~/.local/bin/`) | Inside project's `node_modules/` or `vendor/` |
-| Version management | Manual (single version) | Per-project lockfile |
-| Updates | Re-run installer or `git pull` | Isolated per project |
+| Installation location | One central location (e.g., `~/.local/bin/`) | Inside the repository's `node_modules/` or `vendor/` |
+| Version management | Manual (single version) | Per-repository lockfile |
+| Updates | Re-run installer or `git pull` | Isolated per repository |
 | PATH requirement | **Required** | Usually integrated by package manager |
-| AI agent access | Automatic (PATH lookup) | Requires project-relative path |
+| AI agent access | Automatic (PATH lookup) | Requires repository-relative path |
 
 This tool follows the **system tool** pattern: install once, use everywhere.
 

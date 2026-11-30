@@ -97,7 +97,7 @@ describe("TC-XPLAN-004 closed member field set", () => {
     );
   });
 
-  test("the required set is repoKey, slice, branch and gates", () => {
+  test("the required set is cloneKey, slice, branch and gates", () => {
     expect([...PLAN_MEMBER_REQUIRED_FIELDS].sort()).toEqual(
       ["branch", "gates", "repoKey", "slice"].sort(),
     );
@@ -117,7 +117,7 @@ describe("TC-XPLAN-001 members are declaration data only", () => {
     });
     const document = planDocumentFromValidateData(verdict);
     if (document === undefined) throw new Error("the two-member plan must validate");
-    expect(document.members?.map((member) => member.repoKey)).toEqual(
+    expect(document.members?.map((member) => member.cloneKey)).toEqual(
       verdict.members?.map((member) => member.repoKey),
     );
     expect(document.phases[0]?.scope.files).toEqual(["doc/changes/chg-GH-310-plan.yaml"]);
@@ -142,8 +142,8 @@ describe("TC-XPLAN-001 members are declaration data only", () => {
 const twoMemberGatesWorld = (): MemberGatesWorld => ({
   members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
   },
   reviews: [],
 });
@@ -210,8 +210,8 @@ describe("TC-XCTR-001 every touched surface keeps the five-field envelope", () =
     const blocked = await runMemberGates({
       ...twoMemberGatesWorld(),
       reads: {
-        [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-        [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER, {
+        [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+        [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER, {
           checkRuns: { ok: true, value: { items: [], pageItemCount: 0 } },
         }),
       },
@@ -285,8 +285,8 @@ describe("TC-XCTR-003 exercised refusals resolve to delivered identities only", 
     const world: MemberGatesWorld = {
       ...twoMemberGatesWorld(),
       reads: {
-        [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-        [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER, {
+        [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+        [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER, {
           checkRuns: {
             ok: false,
             reason: "read-failed",
@@ -348,15 +348,15 @@ describe("TC-XCTR-004 additive member fields are consumable by key, never by pos
       members: (data.members ?? []).map((member) => ({ ...member, future: "ignored" })),
       steps: data.steps.map((step) => ({ ...step, future: "ignored" })),
     };
-    const view = consumeMemberCloseout(withFuture, [API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+    const view = consumeMemberCloseout(withFuture, [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
     expect(view.violations).toEqual([]);
     expect(Object.keys(view.members).sort()).toEqual(
-      [API_MEMBER.repoKey, WEB_MEMBER.repoKey].sort(),
+      [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey].sort(),
     );
     expect(Object.keys(view.steps).sort()).toEqual(data.steps.map((step) => step.stepId).sort());
   });
 
-  test("the shared-verdict consumer resolves each member by repoKey and tolerates additive fields", async () => {
+  test("the shared-verdict consumer resolves each member by cloneKey and tolerates additive fields", async () => {
     const run = await runMemberGates(twoMemberGatesWorld());
     const data = (
       parseJson(run.stdout) as {
@@ -372,10 +372,10 @@ describe("TC-XCTR-004 additive member fields are consumable by key, never by pos
         members: data.definitionOfDone.members.map((member) => ({ ...member, future: "ignored" })),
       },
     };
-    const view = consumeMemberGates(withFuture, [API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+    const view = consumeMemberGates(withFuture, [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
     expect(view.violations).toEqual([]);
     expect(Object.keys(view.members).sort()).toEqual(
-      [API_MEMBER.repoKey, WEB_MEMBER.repoKey].sort(),
+      [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey].sort(),
     );
   });
 
@@ -392,10 +392,10 @@ describe("TC-XCTR-004 additive member fields are consumable by key, never by pos
       members: [...(data.members ?? [])].reverse(),
       steps: data.steps,
     };
-    const view = consumeMemberCloseout(reversed, [API_MEMBER.repoKey, WEB_MEMBER.repoKey]);
+    const view = consumeMemberCloseout(reversed, [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey]);
     expect(view.violations.some((violation) => violation.includes("member order"))).toBe(true);
     expect(Object.keys(view.members).sort()).toEqual(
-      [API_MEMBER.repoKey, WEB_MEMBER.repoKey].sort(),
+      [API_MEMBER.cloneKey, WEB_MEMBER.cloneKey].sort(),
     );
   });
 
@@ -403,7 +403,7 @@ describe("TC-XCTR-004 additive member fields are consumable by key, never by pos
     const view = consumeMemberCloseout({
       steps: [],
       members: [
-        { repoKey: API_MEMBER.repoKey, branch: API_MEMBER.branch },
+        { cloneKey: API_MEMBER.cloneKey, branch: API_MEMBER.branch },
       ] as unknown as readonly CloseoutMemberReport[],
     });
     expect(view.violations.some((violation) => violation.includes("missing"))).toBe(true);
@@ -462,10 +462,10 @@ describe("TC-XCTR-005 closed vocabularies and bounds are exported once", () => {
     expect(QUEUE_MEMBER_REF_SEPARATOR).toBe("@");
     expect(QUEUE_MAX_REF_CHARS).toBe(64);
     const changeRef = canonicalChangeRef(CHANGE_REF) ?? CHANGE_REF;
-    const repoKey = `${"a".repeat(48)}-0123abcd`;
-    const fit = `${changeRef}@${repoKey}`;
+    const cloneKey = `${"a".repeat(48)}-0123abcd`;
+    const fit = `${changeRef}@${cloneKey}`;
     expect(fit.length).toBe(QUEUE_MAX_REF_CHARS);
-    expect(parseMemberRef(fit)?.repoKey).toBe(repoKey);
+    expect(parseMemberRef(fit)?.cloneKey).toBe(cloneKey);
     expect(parseMemberRef(`${fit}a`)).toBeUndefined();
 
     const declarations = contractFiles().flatMap((text) =>
@@ -605,7 +605,7 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // An unprojected record is refused, so the shape cannot be asserted valid.
       const unprojected = {
         ...projected,
-        gates: projected.gates.map((gate) => ({ ...gate, member: API_MEMBER.repoKey })),
+        gates: projected.gates.map((gate) => ({ ...gate, member: API_MEMBER.cloneKey })),
       };
       const refused = appendMergeGateVerification(fixture.store, {
         record: unprojected as never,

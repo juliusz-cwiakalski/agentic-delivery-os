@@ -11,7 +11,8 @@ repositories, health, and state.
 
 ```
 <binary> projects list [--json]
-<binary> projects list --project <groupKey> [--json]
+<binary> projects list [--project <productKey>] [--json]
+<binary> products list [--product <productKey>] [--json]
 <binary> projects list --flat [--json]
 <binary> projects --help
 <binary> projects list --help
@@ -35,14 +36,14 @@ undeclared clone.
 
 The naming boundary is fixed: `repos` is the flat record set, and `projects`
 groups it. The flat page is [./repos.md](./repos.md), and the rename rule that
-pins the transition and the `projects list --flat` alias is stated once in
+pins the live `products` family and the permanent `projects` alias (both its product enumeration and its `--flat` flat form) are stated once in
 [../contracts.md](../contracts.md#naming-boundary-and-the-rename-rule).
 
 This surface is registered at the root listing. The group contract is
 `project-groups.v1`, the configuration document
-is `<configDirectoryName>/projects.yaml` (schema
+is `<configDirectoryName>/products.local.yaml` (schema `delivery.products.local.v1`, live) or its permanent legacy read `<configDirectoryName>/projects.yaml` (schema
 `delivery.projects.groups.v1`), and the aggregation behaviour is declared in
-the project-scoped aggregation clause; all three are in
+the product-scoped aggregation clause; all three are in
 [../contracts.md](../contracts.md). See
 [../entrypoint-delta.md](../entrypoint-delta.md) for the root listing delta.
 
@@ -51,8 +52,9 @@ the project-scoped aggregation clause; all three are in
 | Option | Meaning |
 |---|---|
 | `list` | Render configured groups with their members. |
-| `--project <groupKey>` | Scope the read to one group. |
-| `--flat` | The deprecation alias defined by the rename rule: return the delivered flat payload instead of groups. |
+| `--product <productKey>` | Scope the read to one declared product (live flag; also on `products list`). |
+| `--project <productKey>` | The permanent per-command legacy alias for `--product`. Supplying both is refused through `input.value.rejected`. |
+| `--flat` | The permanent alias, only on `projects`: return the delivered `projects.v1` flat payload instead of the products enumeration. |
 | `--json` | Emit the machine envelope instead of the human table. |
 | `--help` | Print command or verb help and exit without reading state, git, configuration, or the network. |
 | `--version` | Print the binary's version and build identity and exit without reading state, git, configuration, or the network. |
@@ -130,7 +132,7 @@ change, or prune an index entry, a phase document, a queue record, or any
 other store content.
 
 Outside the projects family itself, only queue and status are group-scoped.
-`board --project` stays a clone identity and is never group-scoped, and this
+`board --project` stays a clone identity (`--clone` is the live flag) and is never product-scoped, and this
 page makes no group-scoped board claim.
 
 The repository vocabulary is permanent: the `project-identity.json` marker,
@@ -139,8 +141,9 @@ the `<host root>/projects/<key>` container, the host index's `projects[]` and
 the marker's and the index's key fields denote the clone identity - until a
 code change renames them.
 
-`projects list --flat` is only the deprecation alias defined by the rename
-rule: it returns the delivered flat payload and is not restated here.
+`projects list --flat` is the permanent byte-compatible legacy alias defined by
+the rename rule (ODR-0007), offered only on `projects` and never on `products`:
+it returns the delivered `projects.v1` flat payload and is not restated here.
 
 ## ERRORS
 

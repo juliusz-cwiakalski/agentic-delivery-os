@@ -1,0 +1,10 @@
+{
+  "code": "projects.scope-unavailable",
+  "summary": "the project configuration document at <repo-root-controller>/.delivery-os/projects.yaml cannot be read",
+  "remediationHint": "Run the read inside a checkout whose scope and configuration document can be read, then retry; the group answer is refused rather than silently empty.",
+  "category": "platform",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "platform-provider",
+  "exitCode": 2
+}

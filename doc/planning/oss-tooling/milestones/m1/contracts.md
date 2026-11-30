@@ -357,7 +357,7 @@ exit-code projection; secret redaction; bounded output.
   the asking connection; ids correlate within a connection); the daemon
   is a multi-connection single event loop; mutations serialize through
   the single-writer state layer under fence tokens with idempotency keys
-  (at-most-once); one daemon per state dir (per project scope), so
+  (at-most-once); one daemon per state dir (per clone scope), so
   multiple agents and multiple projects on one host are isolated by
   scope; every request has a bounded timeout that degrades instead of
   blocking.

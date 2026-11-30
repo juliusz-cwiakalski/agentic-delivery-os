@@ -18,9 +18,9 @@ links:
 
 ## Overview
 
-The privacy and no-cloud guard keeps project-private content, secret-shaped content, and hosted-only terms out of committed files and out of the metadata envelopes that later become public provider artifacts. It has two parts that share one rule definition set:
+The privacy and no-cloud guard keeps repository-private content, secret-shaped content, and hosted-only terms out of committed files and out of the metadata envelopes that later become public provider artifacts. It has two parts that share one rule definition set:
 
-- A binding repository invariant (`scripts/checks/privacy-literals.ts`) scans every text file in the current working tree. It applies seven committed generic rules for secret-shaped and private-identifier-shaped content and matches project-configured literals through a committed, schema-versioned registry of domain-separated SHA-256 digests.
+- A binding repository invariant (`scripts/checks/privacy-literals.ts`) scans every text file in the current working tree. It applies seven committed generic rules for secret-shaped and private-identifier-shaped content and matches repository-configured literals through a committed, schema-versioned registry of domain-separated SHA-256 digests.
 - A required, injected, pure content policy at `serializeEnvelope` scans the exact compact JSON representation that would be embedded in a metadata carrier and returns a fail-closed `content-policy-violation` serialization failure carrying a rule or entry id only.
 
 The registry is the single authority for scan scope, enabled generic rule ids, hashed-entry classes and entries, the reason-bearing allowlist, reason-bearing exclusions, and the fixed caps. The guard never commits a raw private literal, hosted-product term, salt, or key. Violation output names an id, file, line, and identifier-only fingerprint, never matched content, so public CI logs cannot become the leak channel.
@@ -293,12 +293,12 @@ Maintainers own four guarded surfaces: the generic rule set (code and corpus tun
 
 | Term | Definition |
 |------|------------|
-| Privacy-literal guard | The binding repository invariant that scans committed content for generic secret/private shapes and project-configured hashed literals. |
+| Privacy-literal guard | The binding repository invariant that scans committed content for generic secret/private shapes and repository-configured hashed literals. |
 | Guarded content | A value the guard is designed to detect: a private literal, a secret-shaped value, or a hosted-only term. |
 | Generic rule | A committed code definition that recognizes a class of secret-shaped or private-identifier-shaped content by id. |
-| Hashed-literal registry | The schema-versioned registry that stores only domain-separated digests, classes, lengths, ids, and reasons for project-configured literals. |
+| Hashed-literal registry | The schema-versioned registry that stores only domain-separated digests, classes, lengths, ids, and reasons for repository-configured literals. |
 | Hashed literal entry | A registry record of `{ id, class, algorithm, hash, length, reason }`; it never contains the raw literal. |
-| `private-literal` | The hashed-entry class for project-private content that must never be committed. |
+| `private-literal` | The hashed-entry class for repository-private content that must never be committed. |
 | `cloud-term` | The hashed-entry class for hosted-product or cloud terms that must never be committed raw. |
 | Normalized literal | The literal after trimming and lowercasing, used identically for hashing and candidate-window comparison. |
 | Candidate window | A fixed-length span of scanned text, normalized and digested for comparison with a registered length. |

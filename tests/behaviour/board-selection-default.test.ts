@@ -9,7 +9,7 @@ import { createSelectionHarness } from "../fixtures/board/selection";
 describe("TC-BOARD-010 default selection", () => {
   test("scope, selection, key set, zero index reads, and no foreign read", async () => {
     const harness = createSelectionHarness({
-      repositories: [{ projectKey: "delivery-a" }, { projectKey: "delivery-b" }],
+      repositories: [{ cloneKey: "delivery-a" }, { cloneKey: "delivery-b" }],
       invokingKey: "delivery-a",
     });
     try {

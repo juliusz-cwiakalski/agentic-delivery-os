@@ -351,7 +351,7 @@ declared (TDR-0029).
   changes a payload schema version, or introduces a migration, backfill, or seed.
 - No new control wire type, frame field outside `data`, codec rule, protocol
   version, subscription-buffer semantics, or at-most-once behaviour is added.
-- The peak-pause kinds project the scheduling engine's durable `queue.park`
+- The peak-pause kinds render the scheduling engine's durable `queue.park`
   episode records; a peak park or resume episode adds no new record family and
   the projection writes nothing ([Provider Peak Pausing](feature-peak-pausing.md)).
 - The `events` family adds no `--watch` topic to `queue` or `lanes`; the four
@@ -367,7 +367,7 @@ declared (TDR-0029).
   `delivery.result.v1` envelope, the `events` error kind, and the `{0, 1, 2}`
   exit projection.
 - [Scheduling Engine](feature-scheduling-engine.md) — the queue, lease,
-  dependency, removal, and park ledgers the `queue.graph` kinds project.
+  dependency, removal, and park ledgers the `queue.graph` kinds product.
 - [Dispatch Engine](feature-dispatch-engine.md) — the attempt ledger and lane
   records the `dispatch.attempt` topic projects.
 - [Provider Peak Pausing](feature-peak-pausing.md) — the episode behavior the

@@ -4,11 +4,11 @@ ados_distribution: redistributable
 
 # Memory Doctor Checklist Template
 
-Template for the manual memory-health checklist installed into a bootstrapped project. Documentation only: it prescribes an audit cadence and performs nothing — no script, gate, or automation ships with it. A project whose gates run the memory invariant gets these areas checked mechanically; otherwise this checklist is the audit path. The memory invariant is a repository check of the delivery repository; the bootstrap template set installs this checklist, not the invariant.
+Template for the manual memory-health checklist installed into a bootstrapped repository. Documentation only: it prescribes an audit cadence and performs nothing — no script, gate, or automation ships with it. A repository whose gates run the memory invariant gets these areas checked mechanically; otherwise this checklist is the audit path. The memory invariant is a repository check of the delivery repository; the bootstrap template set installs this checklist, not the invariant.
 
 ## Cadence
 
-Run the audit per retro (after each retrospective) or on a periodic cadence the project fixes (for example monthly). Findings are fixed or filed as retro notes.
+Run the audit per retro (after each retrospective) or on a periodic cadence the repository fixes (for example monthly). Findings are fixed or filed as retro notes.
 
 ## The six audit areas
 

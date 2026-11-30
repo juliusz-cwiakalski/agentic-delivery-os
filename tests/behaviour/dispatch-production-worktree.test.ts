@@ -106,7 +106,7 @@ import {
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
-import { projectScopeFor } from "../fixtures/projects/state-scope";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
 import {
   DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
   PROVIDER_PROFILES_CONFIG_FILE,
@@ -183,7 +183,7 @@ const makeHarness = (
 
   const home = mkdtempSync(join(tmpdir(), `gh404-prod-home-${label}-`));
   const hostRoot = join(home, BRAND.stateDirectoryName);
-  const stateDirectory = projectScopeFor({
+  const stateDirectory = cloneScopeFor({
     cwd: repo,
     hostRoot,
     home,
@@ -717,7 +717,7 @@ const makeLifecycleWorld = (
 
   const home = mkdtempSync(join(tmpdir(), `gh404-e2e-home-${label}-`));
   const hostRoot = join(home, BRAND.stateDirectoryName);
-  const stateDirectory = projectScopeFor({
+  const stateDirectory = cloneScopeFor({
     cwd: repo,
     hostRoot,
     home,

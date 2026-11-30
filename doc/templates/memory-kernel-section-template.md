@@ -4,11 +4,11 @@ ados_distribution: redistributable
 
 # AGENTS.md Memory Kernel Section Template
 
-Template for the memory section rendered into a project's `AGENTS.md` at bootstrap. It carries all twelve content classes of the memory conventions, routes to the installed conventions instead of duplicating them, and contains no record-schema fields.
+Template for the memory section rendered into a repository's `AGENTS.md` at bootstrap. It carries all twelve content classes of the memory conventions, routes to the installed conventions instead of duplicating them, and contains no record-schema fields.
 
 ## Rendered section
 
-Copy the block between the markers below into the project's `AGENTS.md` as its `## Agent memory` section, verbatim.
+Copy the block between the markers below into the repository's `AGENTS.md` as its `## Agent memory` section, verbatim.
 
 <!-- BEGIN rendered section -->
 
@@ -37,6 +37,6 @@ Keep the rendered section around 200 lines or fewer (target ≤ 200): hard facts
 
 ## Rendering rules
 
-- Mirror the source conventions exactly; add nothing beyond the resident agent roles of the target project.
+- Mirror the source conventions exactly; add nothing beyond the resident agent roles of the target repository.
 - No record-schema fields: no record property beyond dated, evidence-linked, and supersede-never-rewrite is presented as a required field or a schema table.
 - Keep `.ai/local/**` declared outside the committed tree.

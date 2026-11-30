@@ -95,9 +95,9 @@ created (after plan approval).
 - Depends on: M4-S1, M4-S2.
 
 ### M4-S4 Declarative provider policy — **delivered (GH-350)**
-- Goal: Quota-aware routing as product configuration, not shell logic.
+- Goal: Quota-aware routing as repository configuration, not shell logic.
 - Tasks: quota watch targets, peak windows, chains/fallbacks, pacing goals and
-  rungs, per-project overrides, budgets and alarms; policy simulation;
+  rungs, per-product overrides, budgets and alarms; policy simulation;
   removal of shell-hook dependency from the delivery path.
 - Delivered: the zone-aware engine and profile policy on one bounded expiry
   derivation; the typed `provider.budgets` ceilings with one ref-scoped spend
@@ -112,16 +112,16 @@ created (after plan approval).
 - Depends on: M4-S2.
 - Ticket: GH-350 (milestone M4)
 
-### M4-S5 Project-scoped queues and parallel projects
+### M4-S5 product-scoped queues and parallel products
 - Goal: Multiple projects, isolated queues, one operator.
-- Tasks: project definition (named set of repositories; a project may have
+- Tasks: product definition (named set of repositories; a product may have
   several repositories and a work item may produce several repository tracks);
-  per-project backlog view, priorities, queue, pacing overrides; concurrent
-  delivery; project identity on every event; history/audit filtering by project
-  or list; per-project brief/status; nullable project and runner attribution on
+  per-product backlog view, priorities, queue, pacing overrides; concurrent
+  delivery; product identity on every event; history/audit filtering by product
+  or list; per-product brief/status; nullable product and runner attribution on
   records that can carry them.
 - AC: two projects deliver in parallel with no queue interference; every event
-  is project-attributable; filters return exact sets.
+  is product-attributable; filters return exact sets.
 - Depends on: M4-S3, M3-S6.
 - Ticket: GH-367 (milestone M4)
 
@@ -165,10 +165,10 @@ created (after plan approval).
 - Goal: delivery activity is attributable to a stable runner identity.
 - Tasks: stable runner id created at install (not hostname or path); lifecycle
   and health with last-seen; attribute sessions, queue claims, lane records,
-  provider parks, and spend to runner and project; `runners list|show --json`;
+  provider parks, and spend to runner and product; `runners list|show --json`;
   nullable attribution, never invented.
 - AC: two runners on one host have distinct ids; sessions and spend carry
-  runner and project attribution; restart preserves the id; health and
+  runner and product attribution; restart preserves the id; health and
   last-seen are reported; no machine name is used as identity.
 - Depends on: M4-S5, M3-S1.
 - Ticket: GH-358 (milestone M4)
@@ -187,14 +187,14 @@ created (after plan approval).
 - Ticket: GH-359 (milestone M4)
 
 ### M4-S15 Human question inbox completion
-- Goal: a cross-project, restart-safe question inbox with real answer
+- Goal: a cross-product, restart-safe question inbox with real answer
   hand-back.
 - Tasks: blocking versus non-blocking, urgency and impact, answered/deferred/
   superseded history, correlation to project/work item/session, survival across
   restarts and offline periods, answer resumes the waiting dispatch,
   `blockers list --json` filters.
 - AC: a question survives a restart and stays answerable; an answer resumes the
-  work or is recorded as consumed; cross-project listing returns exact sets;
+  work or is recorded as consumed; cross-product listing returns exact sets;
   deferred and superseded are distinguishable; nothing is silently dropped.
 - Depends on: M4-S9, M4-S5.
 - Ticket: GH-360 (milestone M4)

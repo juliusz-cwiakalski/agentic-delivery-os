@@ -35,7 +35,7 @@ under a worktree lane the battery is run from the lane's worktree, not from the
 main checkout ([Dispatch Engine](feature-dispatch-engine.md#lane-worktrees)).
 
 The command performs no merge, auto-merge, or provider mutation. It performs bounded local reads (ledger, repository HEAD/branch, CI workflow,
-and the project-committed configuration document) and at most one bounded page
+and the repository-committed configuration document) and at most one bounded page
 or item per provider source: one open-PR page, one matched detail read, one
 check-run page, and one work-item read. Those provider reads travel through the injected transport, which the production composition may supply as the GitHub CLI transport, so the command itself spawns no process of its own. One bounded configuration-document
 resolution attempt is the only added access: at most one stat-class existence
@@ -273,7 +273,7 @@ suite set and which suite set the local gate evaluates. It is the optional
 `verify.suite-map` configuration branch (schema
 `delivery.verify.suite-map.v1`) whose shape, default, and refusal semantics are
 specified in [Configuration Layer](feature-config-layer.md); its one home is the
-document occupying the project-committed configuration layer slot. One bounded
+document occupying the repository-committed configuration layer slot. One bounded
 resolution attempt reads only that document. An absent document — no
 `${environmentPrefix}CONFIG` selection in play and no committed document — and a
 document without the node are undeclared, and the run keeps its report, human

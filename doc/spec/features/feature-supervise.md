@@ -231,7 +231,7 @@ A run that detects and parks a stall is a successful run: the parked state rides
 - **No lane delivery or composition.** The battery launches no session, runs no phase, makes no commit, performs no delivery work, and auto-requeues or auto-reopens nothing.
 - **No record kind, schema bump, or event change.** The battery folds delivered kinds and appends only through the delivered park, restart, exhaustion, and typed-question paths; no append creates a second active park for a ref; the only new schema identity is `delivery.supervision.v1`; no event topic or kind joins the taxonomy.
 - **Battery-written-only supervised-stall cause.** `liveness-stall` is the one park cause only the supervision battery writes. The operator `queue release --park liveness-stall` path is refused by name through the delivered containment identity at exit `1` before any read or write, whatever flags accompany it; the operator-writable alternative set is the five delivered causes. The battery writer always supplies `until`, and both append seams refuse a `provider-window`-mapped park whose expiry is empty or missing, so the append-only ledger never receives a record its own read validator rejects ([Scheduling Engine](feature-scheduling-engine.md)).
-- **Single repository per run.** The battery is per-repository by contract; host-wide and grouped views belong to the board and project-group surfaces.
+- **Single repository per run.** The battery is per-repository by contract; host-wide and grouped views belong to the board and product surfaces.
 - **Delivered mechanisms unchanged.** The daemon lock, heartbeat fold, coordinator ledger lease, per-ref single-flight, restart economics, and watchdog probes behave exactly as delivered; composition is additive.
 
 ## 7. Testing

@@ -67,7 +67,7 @@ real commits.
   regex filter as the recommended fix.
 - Harness-native (OpenCode, Claude Code): commit-message generation
   runs as an in-session or subagent pattern that pays session context
-  and project prefill; no established cheaper native path exists.
+  and repository prefill; no established cheaper native path exists.
   Supports core-direct transport first, harness one-shot as fallback.
 - Local/fine-tuned tiny models (CommitLLM, community Ollama fine-tunes)
   are a viable zero-API-key lane later; they slot into the provider
@@ -124,8 +124,8 @@ transport interface with two implementers, tried in order:
    typed core, no harness session. Cheapest (~1-5k tokens). Used when
    an API key path is configured for the provider route.
 2. Harness one-shot: `opencode run` (or the Claude Code headless
-   equivalent) in a temporary empty project directory, so no delivery
-   session or project context is loaded. Reuses coding-plan
+   equivalent) in a temporary empty repository directory, so no delivery
+   session or repository context is loaded. Reuses coding-plan
    subscription auth where no plain API key exists. Costs session
    bootstrap (~5-15k tokens) but needs no new credentials.
 
@@ -191,11 +191,11 @@ requests per commit where this design pays one.
   plan-phase data plus a capped diff suffices; revisit only if
   single-call quality disappoints (relates to the parked
   MultiModelFanout research candidate).
-- Whether the phase/type table lives in the plan schema, project
+- Whether the phase/type table lives in the plan schema, product
   configuration, or core defaults.
 - How `message-source` participates in quality gates: template-share
   ceiling per change, per fleet, or report-only (start report-only,
   feed M1-S19).
 - Whether the harness one-shot transport needs a dedicated
-  HarnessSession mode (headless, empty project) or stays a CLI-level
+  HarnessSession mode (headless, empty product) or stays a CLI-level
   detail.

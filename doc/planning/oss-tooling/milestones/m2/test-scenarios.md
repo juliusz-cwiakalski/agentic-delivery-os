@@ -136,17 +136,17 @@ Assert: the merge reports zero conflicts and `index.data.records` contains both 
 
 ## M2-S9 Memory conventions in bootstrap
 
-### SC-M2-S9-01 Bootstrapped project starts with the memory layout
+### SC-M2-S9-01 Bootstrapped repository starts with the memory layout
 
-Given a project bootstrapped from the template, when the new tree is listed,
+Given a repository bootstrapped from the template, when the new tree is listed,
 then it contains the memory index, the lessons area, and one entry point per
 agent role, each with the capture bar stated.
 
 Assert: the bootstrapped tree lists the memory index, the lessons area, and one entry point per agent role.
 
-### SC-M2-S9-02 Bootstrapped project carries capture and promotion rules
+### SC-M2-S9-02 Bootstrapped product carries capture and promotion rules
 
-Given a bootstrapped project, when the coordinator instructions are read, then
+Given a bootstrapped product, when the coordinator instructions are read, then
 they state the capture bar and the promotion path, and the retro ceremony
 references both rather than duplicating them.
 
@@ -366,7 +366,7 @@ park fields and the ledger carries stop, park, and resume events.
 
 Assert: `status` and `brief` each show `parkedCount`, `reason`, and `until`, and the ledger holds stop, park, and resume events for the lane.
 
-## M2-S18 Project groups
+## M2-S18 product groups
 
 The shipped `projects list` surface is the delivered flat record set; the
 rename rule records the split, and the seeds below read the future group

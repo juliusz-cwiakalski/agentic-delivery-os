@@ -10,7 +10,7 @@ across managed repository checkouts.
 ## SYNOPSIS
 
 ```
-<binary> board [--all] [--project <key>] [--json]
+<binary> board [--all] [--clone <cloneKey>] [--json]
 ```
 
 ## DESCRIPTION
@@ -30,7 +30,7 @@ checkout. The board is a host view over clone identities; it is not
 group-scoped, and no board surface enumerates groups.
 
 The production entrypoint composes `board` unconditionally and advertises it
-as the 21st prompt-required family. The five sections project from the shared
+as the 21st prompt-required family. The five sections render from the shared
 `delivery.status-facts.v1` bundle, the delivered lane/phase fold, and the
 repository's own action registry, and the
 repository set resolves through the delivered multi-repository state scope and
@@ -44,7 +44,9 @@ the root delta and [../contracts.md](../contracts.md) for the contract.
 | `--help` | Print this page's help from the static inventory and exit 0 |
 | `--version` | Print the binary version and exit 0 |
 | `--all` | Span every managed repository on the host. |
-| `--project <key>` | Narrow to one clone identity. |
+| `--clone <cloneKey>` | Narrow to one clone identity (live flag). |
+| `--project <key>` | The permanent legacy alias for `--clone`; supplying both is refused through `input.value.rejected`. |
+| `--product <productKey>` | Refused through `input.value.rejected`: the board is per-clone and never product-scoped. |
 | `--json` | Emit the machine envelope instead of the human board. |
 
 ## OUTPUT
@@ -119,7 +121,8 @@ $ <binary> board --project delivery-a-1a2b3c4d --json
 | `board.repository-unknown` | The requested clone identity is not in the managed set | 1 |
 | `board.state-unavailable` | A host index, repository state location, or required source cannot be read | 2 |
 | `status.collector.<id>.unavailable` | A required collector is unavailable | 2 |
-| `fallback.invocation` | A grammar violation: `--all` with `--project`, an unknown flag, a positional, or `--project` with no value | 1 |
+| `fallback.invocation` | A grammar violation: `--all` with `--project`/`--clone`, an unknown flag, a positional, or a value flag with no value | 1 |
+| `input.value.rejected` | Supplying both `--clone` and `--project`, or any `--product` on the board | 1 |
 
 ## SEE ALSO
 

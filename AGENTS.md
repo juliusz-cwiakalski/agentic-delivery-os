@@ -11,7 +11,7 @@ Quick-reference for AI coding agents and human contributors working in this repo
 
 Agentic Delivery OS is a spec-driven software delivery system: a team of AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow.
 
-The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the product**. A degraded prompt degrades everything downstream — treat them with the same rigor as production code. The delivery process is used to deliver improvements to itself.
+The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the tool**. A degraded prompt degrades everything downstream — treat them with the same rigor as production code. The delivery process is used to deliver improvements to itself.
 
 > **New to ADOS?** See [doc/guides/onboarding-existing-project.md](doc/guides/onboarding-existing-project.md) or run `/bootstrap` to get started.
 
@@ -19,7 +19,7 @@ The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/comm
 
 The repository is in a tooling transition. Until the owner approves a public release:
 
-- `main` is the frozen public baseline and stays the GitHub default branch so visitors see the public project.
+- `main` is the frozen public baseline and stays the GitHub default branch so visitors see the public repository.
 - `main-tools` is the integration branch and the effective main for tooling delivery.
 - Create feature branches from `main-tools`.
 - All pull requests for tooling work target `main-tools`, not `main`, even though `main` is the default branch.
@@ -63,7 +63,7 @@ Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 - `decision-critic` — independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK)
 
 ### Onboarding
-- `bootstrapper` — run ADOS project inception for new or legacy projects
+- `bootstrapper` — run ADOS repository inception for new or legacy repositories
 
 ### Artifact creation
 - `spec-writer` — author change specifications
@@ -101,7 +101,7 @@ Full definitions: `.opencode/agent/*.md` | Inventory: [.opencode/README.md](.ope
 | Command | Purpose |
 |---------|---------|
 | `/apply-review-feedback` | Classify and apply accepted PR/MR review feedback locally |
-| `/bootstrap` | Scaffold ADOS artifacts for an existing project |
+| `/bootstrap` | Scaffold ADOS artifacts for an existing repository |
 | `/plan-change` | Interactive planning session (prep context for /write-spec) |
 | `/write-spec <ref>` | Generate change specification |
 | `/write-test-plan <ref>` | Generate test plan |
@@ -300,7 +300,7 @@ Generated source links point at `main-tools` until the public release. Set `GITH
 ### Where headers are NOT required
 
 - `doc/changes/` — change artifacts (spec, plan, test-plan, pm-notes) are temporary working files
-- `doc/decisions/` — decision records are project-specific
+- `doc/decisions/` — decision records are repository-specific
 - `doc/planning/` — internal planning notes other than `doc/planning/concepts/`
 - `.ai/` — configuration and ephemeral state
 
@@ -369,7 +369,7 @@ scripts/add-header-location.sh doc/guides
 | [doc/guides/opencode-agents-and-commands-guide.md](doc/guides/opencode-agents-and-commands-guide.md) | How to use agents and commands (manual + autopilot) |
 | [doc/guides/unified-change-convention-tracker-agnostic-specification.md](doc/guides/unified-change-convention-tracker-agnostic-specification.md) | Change naming convention (workItemRef, folders, branches) |
 | [.ai/agent/pm-instructions.md](.ai/agent/pm-instructions.md) | PM tracker configuration (GitHub/Jira setup) |
-| [.ai/agent/decision-instructions.md](.ai/agent/decision-instructions.md) | Project-local decision configuration (tracking conventions + strategic context) |
+| [.ai/agent/decision-instructions.md](.ai/agent/decision-instructions.md) | Repository-local decision configuration (tracking conventions + strategic context) |
 | [.ai/agent/pr-instructions.md](.ai/agent/pr-instructions.md) | PR/MR platform configuration (GitHub/GitLab setup) |
 | [doc/guides/pr-platform-integration.md](doc/guides/pr-platform-integration.md) | PR/MR platform integration guide |
 | [.ai/rules/bash.md](.ai/rules/bash.md) | Bash coding rules - always read before creating or editing bash scripts |

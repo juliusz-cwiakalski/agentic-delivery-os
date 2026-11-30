@@ -46,6 +46,6 @@ Reading notes:
 | 14 | M2-S15 Queue lifecycle completion | M1-S9, M1-S17, M1-S18, M2-S13 | Queue engine and event taxonomy exist; completion hardens the lifecycle before engine-first operations |
 | 15 | M2-S16 Engine-first delivery operations | M1-S9, M1-S18, M1-S21, M2-S12, M2-S13, and the owner-hold hook change (#280) | Evidence inspection and taxonomy exist; the engine line is hardened before provider pausing |
 | 16 | M2-S17 Provider-aware peak pausing | M1-S15, M1-S18, M1-S21, M1-S22, M2-S14, and the owner-hold semantics (#280) | Needs telemetry v2 and provider profiles; the cost-control story closes the M2 engine line |
-| 17 | M2-S18 Project groups | M2-S11 | Depends on multi-repository workstations; groups extend the flat record set after the rename boundary |
+| 17 | M2-S18 product groups | M2-S11 | Depends on multi-repository workstations; groups extend the flat record set after the rename boundary |
 | 18 | M2-S19 Cross-repository changes | M2-S11, M2-S18, M1-S17 | Depends on workstations and groups; the cross-repository lifecycle is the last planned M2 delivery |
 | 19 | M2-S20 Milestone-first planning and delivery | none | Depends on nothing; the planning rule lands after the engine line so the corpus repair describes delivered scope |

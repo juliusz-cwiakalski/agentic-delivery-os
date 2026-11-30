@@ -95,7 +95,7 @@ Validation:
 - `status` must be "Proposed" on creation
 - `change.milestone` is required: the tracker milestone title verbatim
   (`M<n>: <outcome phrase>`), equal to the pm-notes `milestone` value
-- the literal `none` is permitted only where the project's tracker instructions
+- the literal `none` is permitted only where the repository's tracker instructions
   declare no milestone construct; it is never a per-change choice
   </front_matter_rules>
 

@@ -70,10 +70,12 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       ciWaitMs: 1800000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({
-      layer: "project-committed",
-      file: "fixtures/project-committed.yaml",
+      layer: "repository-committed",
+      file: "fixtures/repository-committed.yaml",
     });
-    expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "project-committed" });
+    expect(resolved.origins["lane.restart-budget"]).toMatchObject({
+      layer: "repository-committed",
+    });
   });
 
   test("the key paths are the declared spellings with units", () => {
@@ -135,7 +137,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
     if (!disabled.ok) return;
     expect(disabled.lane.disablePeakPausing).toBe(true);
     expect(disabled.origins["lane.disable-peak-pausing"]).toMatchObject({
-      layer: "project-committed",
+      layer: "repository-committed",
     });
   });
 });

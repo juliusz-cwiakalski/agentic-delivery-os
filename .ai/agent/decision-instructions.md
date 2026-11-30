@@ -5,15 +5,15 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/.ai/
 ---
 # Decision Instructions
 
-Repository-level configuration for the decision-making workflow. `@decision-advisor` and `@decision-critic` read this file to ground recommendations in THIS project's tracking conventions and strategic priorities. This file supplements the generic [Decision-Making Guide](../../doc/guides/decision-making.md) and [Decision Records Management Guide](../../doc/guides/decision-records-management.md) with project-specific details.
+Repository-level configuration for the decision-making workflow. `@decision-advisor` and `@decision-critic` read this file to ground recommendations in THIS repository's tracking conventions and strategic priorities. This file supplements the generic [Decision-Making Guide](../../doc/guides/decision-making.md) and [Decision Records Management Guide](../../doc/guides/decision-records-management.md) with repository-specific details.
 
 ## Strategic Context
 
-Read this section to calibrate decision drivers to what THIS project cares about.
+Read this section to calibrate decision drivers to what THIS repository cares about.
 
 ### Mission
 
-Agentic Delivery OS (ADOS) is a spec-driven software delivery system: AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow. The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the product**.
+Agentic Delivery OS (ADOS) is a spec-driven software delivery system: AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow. The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the tool**.
 
 ### Core priorities (ranked)
 
@@ -37,7 +37,7 @@ Agentic Delivery OS (ADOS) is a spec-driven software delivery system: AI agents 
 - **License**: Apache-2.0 (open source). No proprietary dependencies without explicit decision.
 - **Team**: Solo developer + AI agents. Decisions must be executable by one person orchestrating AI.
 - **Multi-tool**: ADOS maintains a single source of truth for OpenCode + Claude Code. Changes must work across both.
-- **Redistributable**: ADOS is installed into other projects. Agent/command/guide content must not reference repo-specific ticket numbers or internal issue trackers.
+- **Redistributable**: ADOS is installed into other repositories. Agent/command/guide content must not reference repo-specific ticket numbers or internal issue trackers.
 
 ## Operational: Decision Tracking
 

@@ -98,8 +98,8 @@ describe("TC-XDEP-002 cycles are refused at the earliest surface", () => {
   test("a plan-declared cycle is plan.schema.invalid before any queue write", () => {
     const text = planYaml({
       members: [
-        memberSpec(API_MEMBER, { dependsOn: [WEB_MEMBER.repoKey] }),
-        memberSpec(WEB_MEMBER, { dependsOn: [API_MEMBER.repoKey] }),
+        memberSpec(API_MEMBER, { dependsOn: [WEB_MEMBER.cloneKey] }),
+        memberSpec(WEB_MEMBER, { dependsOn: [API_MEMBER.cloneKey] }),
       ],
     });
     const verdict = validatePlan({

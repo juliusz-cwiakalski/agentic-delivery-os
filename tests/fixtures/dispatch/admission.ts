@@ -33,7 +33,7 @@ import {
   STATE_SCHEMA_VERSION,
 } from "../../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../harness/harness-io";
-import { projectScopeFor } from "../projects/state-scope";
+import { cloneScopeFor } from "../projects/state-scope";
 import { writeProviderProfilesConfig } from "../queue/production/harness";
 
 const ROOT = process.cwd();
@@ -194,7 +194,7 @@ export const createAdmissionHarness = (options: AdmissionHarnessOptions = {}): A
   const home = mkdtempSync(join(base, options.label ?? "gh279-admission-"));
   const checkout = createCheckout(home, "checkout", options.originUrl ?? GITHUB_ORIGIN);
   // The store opens at the checkout's derived project root, not the host root.
-  const stateDirectory = projectScopeFor({
+  const stateDirectory = cloneScopeFor({
     cwd: checkout,
     hostRoot: join(home, brand.stateDirectoryName),
     home,

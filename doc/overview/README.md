@@ -5,12 +5,12 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 ---
 # Overview
 
-High-level project context for this repository: the operational file set that
-orients readers (human and AI) on the project's direction and domain. Create each
-file as it becomes relevant to your project; classify it before producing it.
+High-level repository context for this repository: the operational file set that
+orients readers (human and AI) on the product's direction and domain. Create each
+file as it becomes relevant to your product; classify it before producing it.
 
 > Run inception to author this file set: see the
-> [Project Inception guide](../guides/project-inception.md) and the
+> [Repository Inception guide](../guides/project-inception.md) and the
 > "Inception Artifact Catalog" section of the
 > [Documentation Handbook](../documentation-handbook.md).
 
@@ -29,9 +29,9 @@ file as it becomes relevant to your project; classify it before producing it.
 | File | Template | Activation condition |
 |------|----------|----------------------|
 | `opportunity-solution-tree.md` | `doc/templates/opportunity-solution-tree-template.md` | Conditional — product has been through discovery |
-| `user-journeys.md` | `doc/templates/user-journey-template.md` | Conditional — UI-bearing project |
-| `screen-inventory.md` | `doc/templates/screen-inventory-template.md` | Conditional — UI-bearing project |
-| `ux-guidance.md` | `doc/templates/ux-guidance-template.md` | Conditional — UI-bearing project |
+| `user-journeys.md` | `doc/templates/user-journey-template.md` | Conditional — UI-bearing product |
+| `screen-inventory.md` | `doc/templates/screen-inventory-template.md` | Conditional — UI-bearing product |
+| `ux-guidance.md` | `doc/templates/ux-guidance-template.md` | Conditional — UI-bearing product |
 
 ## Optional
 
@@ -41,5 +41,5 @@ file as it becomes relevant to your project; classify it before producing it.
 
 ## Getting Started
 
-Create the documents listed above as they become relevant to your project. See
+Create the documents listed above as they become relevant to your product. See
 `doc/documentation-handbook.md` §4.2 for detailed guidance on each file.

@@ -140,8 +140,8 @@ export const acquireFileConfig = (input: FileAcquisitionInput): ConfigAcquisitio
   const selectedFacts: ConfigSourceFacts[] = [];
   if (selected !== undefined) {
     if (selected.length === 0 || !input.fs.exists(selected))
-      return { ok: false, error: unreadable("project-committed", selected) };
-    const failure = readLayer("project-committed", selected, selectedFacts);
+      return { ok: false, error: unreadable("repository-committed", selected) };
+    const failure = readLayer("repository-committed", selected, selectedFacts);
     if (failure) return { ok: false, error: failure };
   }
 
@@ -180,7 +180,7 @@ export const acquireFileConfig = (input: FileAcquisitionInput): ConfigAcquisitio
       : under(root, input.priorConfigurationDirectoryName, name);
 
   const readEligibleLayer = (
-    layer: "project-committed" | "project-local",
+    layer: "repository-committed" | "repository-local",
     name: string,
   ): ConfigFailure | undefined => {
     if (root === undefined) return undefined;
@@ -207,21 +207,21 @@ export const acquireFileConfig = (input: FileAcquisitionInput): ConfigAcquisitio
   if (selected !== undefined) {
     sources.push(...selectedFacts);
   } else if (root === undefined) {
-    skips.push(skipped("project-committed", "no-git-root"));
+    skips.push(skipped("repository-committed", "no-git-root"));
   } else {
-    const failure = readEligibleLayer("project-committed", "config.yaml");
+    const failure = readEligibleLayer("repository-committed", "config.yaml");
     if (failure) return { ok: false, error: failure };
   }
 
   // Project-local: selection > ci-disabled > no-git-root > missing.
   if (hasSelection) {
-    skips.push(skipped("project-local", "selected-config"));
+    skips.push(skipped("repository-local", "selected-config"));
   } else if (ci && !input.enableProjectLocalConfig) {
-    skips.push(skipped("project-local", "ci-disabled"));
+    skips.push(skipped("repository-local", "ci-disabled"));
   } else if (root === undefined) {
-    skips.push(skipped("project-local", "no-git-root"));
+    skips.push(skipped("repository-local", "no-git-root"));
   } else {
-    const failure = readEligibleLayer("project-local", "config.local.yaml");
+    const failure = readEligibleLayer("repository-local", "config.local.yaml");
     if (failure) return { ok: false, error: failure };
   }
 
@@ -257,7 +257,7 @@ export const readCommittedConfigDocument = (
     } catch {
       return { ok: false, state: "unreadable" };
     }
-    const parsed = parseConfigYaml(text, "project-committed", file);
+    const parsed = parseConfigYaml(text, "repository-committed", file);
     if (!parsed.ok) return { ok: false, state: "unparseable" };
     return { ok: true, state: "parsed", document: parsed.facts.values };
   };

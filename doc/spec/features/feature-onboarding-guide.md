@@ -13,14 +13,14 @@ links:
   related_changes: ["GH-32"]
   guides:
     - "doc/guides/onboarding-existing-project.md"
-summary: "Step-by-step guide for adopting ADOS in an existing project, covering mandatory and optional artifacts, tracker configuration, decision records setup, and first change walkthrough."
+summary: "Step-by-step guide for adopting ADOS in an existing repository, covering mandatory and optional artifacts, tracker configuration, decision records setup, and first change walkthrough."
 ---
 
-# Feature: Onboarding Guide for Existing Projects
+# Feature: Onboarding Guide for Existing Repositories
 
 ## Overview
 
-`doc/guides/onboarding-existing-project.md` provides a structured, step-by-step guide for engineers and tech leads adopting ADOS in an existing project. It clearly distinguishes mandatory artifacts (required for ADOS to function) from optional artifacts (recommended for a better experience), and includes configuration walkthroughs for both GitHub Issues and Jira tracker setups.
+`doc/guides/onboarding-existing-project.md` provides a structured, step-by-step guide for engineers and tech leads adopting ADOS in an existing product. It clearly distinguishes mandatory artifacts (required for ADOS to function) from optional artifacts (recommended for a better experience), and includes configuration walkthroughs for both GitHub Issues and Jira tracker setups.
 
 The guide serves as the manual adoption path, complementing the automated `/bootstrap` command.
 
@@ -77,7 +77,7 @@ The guide references and links to:
 - `.ai/agent/pm-instructions.md` — PM tracker configuration
 - `doc/documentation-handbook.md` — documentation standard
 - `doc/00-index.md` — documentation landing page
-- `doc/overview/` — project overview documents
+- `doc/overview/` — product overview documents
 - `doc/spec/features/` — feature specifications
 - `doc/templates/` — document templates (7 files)
 - `doc/decisions/` — decision records directory

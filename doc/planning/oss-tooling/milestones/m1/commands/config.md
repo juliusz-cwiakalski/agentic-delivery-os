@@ -14,8 +14,8 @@ Status: M0 shipped (M0-S4). Shipped behavior summarized.
 
 ## DESCRIPTION
 
-Layered chain (built-in, system, user-global, project committed,
-project local, environment, CLI flags); maps merge recursively, lists
+Layered chain (built-in, system, user-global, repository committed,
+repository local, environment, CLI flags); maps merge recursively, lists
 replace; secrets environment-only. `config debug` names the layer,
 file, and line behind every key.
 

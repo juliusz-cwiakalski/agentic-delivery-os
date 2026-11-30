@@ -44,8 +44,8 @@ const dataOf = (run: ProductionRun): { readonly projects: readonly Record<string
   return data as { readonly projects: readonly Record<string, unknown>[] };
 };
 
-const handoverOf = (run: ProductionRun, projectKey: string): unknown =>
-  dataOf(run).projects.find((entry) => entry.projectKey === projectKey)?.handoverState;
+const handoverOf = (run: ProductionRun, cloneKey: string): unknown =>
+  dataOf(run).projects.find((entry) => entry.projectKey === cloneKey)?.handoverState;
 
 const register = async (harness: ProductionProjectsHarness): Promise<void> => {
   const run = await harness.run(["queue", "list", "--json"]);
@@ -67,10 +67,10 @@ const appendTruth = (
   operation: DispatchHandoverOperation,
   recordedAt: string,
 ): void => {
-  const record = handoverRecord(`github.com/owner/${harness.projectKey}`, operation, recordedAt);
+  const record = handoverRecord(`github.com/owner/${harness.cloneKey}`, operation, recordedAt);
   const result = appendDispatchHandover(
     harness.store,
-    `fence-${harness.projectKey}-${recordedAt}`,
+    `fence-${harness.cloneKey}-${recordedAt}`,
     record,
   );
   if (!result.ok) throw new Error(`handover append failed: ${result.code}`);
@@ -80,10 +80,10 @@ const writeView = (
   harness: ProductionProjectsHarness,
   authority: "authoritative" | "dual-run",
 ): void => {
-  const repository = `github.com/owner/${harness.projectKey}`;
+  const repository = `github.com/owner/${harness.cloneKey}`;
   const result = writeDispatchAuthority(
     harness.store,
-    `fence-view-${harness.projectKey}`,
+    `fence-view-${harness.cloneKey}`,
     makeAuthorityView({ repository, authority, recordedAt: "2026-11-11T09:00:00.000Z" }),
   );
   if (!result.ok) throw new Error(`authority write failed: ${result.code}`);
@@ -179,19 +179,19 @@ describe("TC-PROJ-014 and TC-PROJ-015 the eight-cell handover matrix", () => {
         [reversal, "in-transition"],
       ];
       for (const [harness, state] of expected) {
-        expect(handoverOf(listed, harness.projectKey), harness.projectKey).toBe(state);
+        expect(handoverOf(listed, harness.cloneKey), harness.cloneKey).toBe(state);
       }
 
       // The malformed sub-case: valid JSON with a wrong schema is malformed too.
       writeRawAuthority(g, "{ not json");
       const reparsed = await a.run(["projects", "list", "--flat", "--json"]);
       expect(reparsed.exitCode).toBe(0);
-      expect(handoverOf(reparsed, g.projectKey)).toBe("in-transition");
+      expect(handoverOf(reparsed, g.cloneKey)).toBe("in-transition");
 
       // Rewriting the view catches the shell up: the reversal cell becomes shell.
       writeView(reversal, "dual-run");
       const caughtUp = await a.run(["projects", "list", "--flat", "--json"]);
-      expect(handoverOf(caughtUp, reversal.projectKey)).toBe("shell");
+      expect(handoverOf(caughtUp, reversal.cloneKey)).toBe("shell");
 
       // No fourth value is ever produced across the matrix.
       for (const run of [listed, reparsed, caughtUp]) {
@@ -263,11 +263,11 @@ describe("TC-PROJ-016 no invented handover state; unreadable state location is a
 
       const listed = await agree.run(["projects", "list", "--flat", "--json"]);
       expect(listed.exitCode).toBe(0);
-      expect(handoverOf(listed, agree.projectKey)).toBe("engine");
-      expect(handoverOf(listed, disagreeAbsent.projectKey)).toBe("in-transition");
+      expect(handoverOf(listed, agree.cloneKey)).toBe("engine");
+      expect(handoverOf(listed, disagreeAbsent.cloneKey)).toBe("in-transition");
 
       // Replace the blocked project's derived state location with a regular file.
-      const blockedLocation = projectStateRoot(host.hostRoot, blocked.projectKey);
+      const blockedLocation = projectStateRoot(host.hostRoot, blocked.cloneKey);
       removeDirectory(blockedLocation);
       mkdirSync(join(blockedLocation, ".."), { recursive: true });
       writeFileSync(blockedLocation, "opaque\n");

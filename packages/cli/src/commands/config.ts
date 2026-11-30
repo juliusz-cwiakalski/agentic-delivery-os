@@ -109,6 +109,7 @@ export const createConfigCommandDefinition = (
     "--show-origin",
     "--enable-system-config",
     "--enable-user-config",
+    "--enable-repository-local-config",
     "--enable-project-local-config",
   ];
   const valueFlags = [

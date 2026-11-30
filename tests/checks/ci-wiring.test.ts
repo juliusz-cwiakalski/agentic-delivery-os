@@ -33,4 +33,14 @@ describe("ci checks wiring", () => {
       expect(readFileSync(join(ROOT, file), "utf8").length).toBeGreaterThan(0);
     }
   });
+
+  test("the prose vocabulary scan rides the aggregate gate and has its suite", () => {
+    expect(manifest.scripts.check).toContain("pnpm check:vocabulary-prose");
+    expect(manifest.scripts["check:vocabulary-prose"]).toBe(
+      "bun run scripts/checks/vocabulary-prose.ts",
+    );
+    expect(
+      readFileSync(join(ROOT, "tests/checks/vocabulary-prose.test.ts"), "utf8").length,
+    ).toBeGreaterThan(0);
+  });
 });

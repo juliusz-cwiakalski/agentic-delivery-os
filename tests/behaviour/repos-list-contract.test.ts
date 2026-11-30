@@ -20,6 +20,7 @@ import {
   REPOS_LIST_DATA_FIELDS,
 } from "../../packages/core/src/contracts/projects";
 import { DISPATCH_HANDOVER_CONDITIONS } from "../../packages/core/src/contracts/dispatch";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { snapshotDifferences, snapshotTree } from "../fixtures/projects/host-root";
 import { seedProjectAttempts } from "../fixtures/projects/production";
 import { setOriginRemote, writeDispatchIdentityBinding } from "../fixtures/projects/temp-repos";
@@ -120,7 +121,7 @@ describe("TC-GRPREN-001 repos list returns repos.v1 with exact renamed fields", 
       mkdirSync(host.hostRoot, { recursive: true });
       writeFileSync(
         hostIndexDocumentPath(host.hostRoot),
-        `${JSON.stringify({ schema: HOST_INDEX_SCHEMA, revision: 7, projects: [...recorded].reverse() }, null, 2)}\n`,
+        hostIndexDocumentTextOf([...recorded].reverse(), 7),
       );
       const reordered = await a.run(["repos", "list", "--json"]);
       expect(reordered.exitCode, reordered.stderr).toBe(0);
@@ -204,11 +205,11 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
       await register(readyHarness);
       await register(unusedHarness);
 
-      const readyState = projectStateRoot(host.hostRoot, readyHarness.projectKey);
+      const readyState = projectStateRoot(host.hostRoot, readyHarness.cloneKey);
       mkdirSync(readyState, { recursive: true, mode: 0o700 });
       seedProjectAttempts(
         host.hostRoot,
-        readyHarness.projectKey,
+        readyHarness.cloneKey,
         buildAttempts(eligibleSpecs({ repository: "github.com/owner/ready" })),
       );
 
@@ -241,8 +242,8 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
         "handoverGate",
       ]);
 
-      const readyRow = entries.find((entry) => entry.repoKey === readyHarness.projectKey);
-      const unusedRow = entries.find((entry) => entry.repoKey === unusedHarness.projectKey);
+      const readyRow = entries.find((entry) => entry.repoKey === readyHarness.cloneKey);
+      const unusedRow = entries.find((entry) => entry.repoKey === unusedHarness.cloneKey);
       if (readyRow === undefined || unusedRow === undefined) throw new Error("missing row");
       const readyGate = readyRow.handoverGate as Record<string, unknown>;
       expect(Object.keys(readyGate)).toEqual([
@@ -266,9 +267,7 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
 
       // The first-use row: the empty-window evaluation, no store, no write.
       const unusedGate = unusedRow.handoverGate as Record<string, unknown>;
-      expect(unusedRow.stateLocation).toBe(
-        projectStateRoot(host.hostRoot, unusedHarness.projectKey),
-      );
+      expect(unusedRow.stateLocation).toBe(projectStateRoot(host.hostRoot, unusedHarness.cloneKey));
       expect(existsSync(unusedRow.stateLocation as string)).toBe(false);
       expect(unusedGate.verdict).toBe("ineligible");
       expect(unusedGate.countedDeliveries).toBe(0);
@@ -304,22 +303,22 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
       const harness = harnessFor(host, "scope", checkout);
       harnesses.push(harness);
       await register(harness);
-      mkdirSync(projectStateRoot(host.hostRoot, harness.projectKey), {
+      mkdirSync(projectStateRoot(host.hostRoot, harness.cloneKey), {
         recursive: true,
         mode: 0o700,
       });
       const repository = "github.com/owner/scope";
       seedProjectAttempts(
         host.hostRoot,
-        harness.projectKey,
+        harness.cloneKey,
         buildAttempts(eligibleSpecs({ repository })),
       );
       const first = await harness.run(["repos", "list", "--json"]);
-      const before = reposOf(first).find((entry) => entry.repoKey === harness.projectKey);
+      const before = reposOf(first).find((entry) => entry.repoKey === harness.cloneKey);
       if (before === undefined) throw new Error("no row");
       const beforeGate = before.handoverGate as Record<string, unknown>;
 
-      seedProjectAttempts(host.hostRoot, harness.projectKey, [
+      seedProjectAttempts(host.hostRoot, harness.cloneKey, [
         ...buildAttempts([
           {
             token: "pr-open",
@@ -332,17 +331,17 @@ describe("TC-ENGINE-020 the row carries the two additive fields in the declared 
       ]);
       const afterControlled = await harness.run(["repos", "list", "--json"]);
       const controlled = reposOf(afterControlled).find(
-        (entry) => entry.repoKey === harness.projectKey,
+        (entry) => entry.repoKey === harness.cloneKey,
       );
       expect(controlled?.handoverGate).toEqual(beforeGate);
 
       seedProjectAttempts(
         host.hostRoot,
-        harness.projectKey,
+        harness.cloneKey,
         buildAttempts([{ token: "pr-open", id: "pilot-1", day: 21, repository }]),
       );
       const afterPilot = await harness.run(["repos", "list", "--json"]);
-      const pilot = reposOf(afterPilot).find((entry) => entry.repoKey === harness.projectKey);
+      const pilot = reposOf(afterPilot).find((entry) => entry.repoKey === harness.cloneKey);
       const pilotGate = pilot?.handoverGate as Record<string, unknown>;
       expect(pilotGate.countedDeliveries).toBe(21);
       expect(pilotGate.cleanDispatches).toBe(16);
@@ -391,11 +390,8 @@ describe("TC-GRPREN-002 the flat surface's failures carry the moved repos.* iden
       expect(statSync(hostIndexDocumentPath(host.hostRoot)).mtimeMs).toBe(indexMtime);
 
       // State: a present-but-unreadable state location.
-      writeFileSync(
-        hostIndexDocumentPath(host.hostRoot),
-        `${JSON.stringify({ schema: HOST_INDEX_SCHEMA, revision: 4, projects: recorded }, null, 2)}\n`,
-      );
-      const blockedLocation = projectStateRoot(host.hostRoot, healthy.projectKey);
+      writeFileSync(hostIndexDocumentPath(host.hostRoot), hostIndexDocumentTextOf(recorded, 4));
+      const blockedLocation = projectStateRoot(host.hostRoot, healthy.cloneKey);
       removeDirectory(blockedLocation);
       mkdirSync(dirname(blockedLocation), { recursive: true });
       writeFileSync(blockedLocation, "not a directory\n");

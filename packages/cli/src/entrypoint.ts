@@ -248,7 +248,8 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] =>
  * and must not maintain the host index.
  */
 const isGroupScopedInvocation = (command: string, argv: readonly string[]): boolean =>
-  (command === "queue" || command === "status") && argv.includes("--project");
+  (command === "queue" || command === "status") &&
+  (argv.includes("--project") || argv.includes("--product"));
 
 /** Build the entrypoint surface without composing any command runtime. */
 export const createEntrypoint = (options: EntrypointOptions): Entrypoint => ({

@@ -18,10 +18,10 @@ summary: "Combined inception persona + JTBD — the lightweight project-level vi
 
 # Persona & JTBD (Inception)
 
-_Conditional — for UI-bearing or multi-user projects. A lightweight combined persona+JTBD used at project level (overview/north-star context) to keep inception outcome-oriented._
+_Conditional — for UI-bearing or multi-user repositories. A lightweight combined persona+JTBD used at repository level (overview/north-star context) to keep inception outcome-oriented._
 
 > **Relationship to other templates.** This is the lightweight inception combined
-> view used in the `doc/overview/` / north-star context at project level. For
+> view used in the `doc/overview/` / north-star context at repository level. For
 > business-profile deep dives use `persona-template.md` and
 > `jobs-to-be-done-template.md` separately.
 

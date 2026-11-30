@@ -8,6 +8,7 @@
  */
 import type {
   DaemonReachability,
+  ProductsListData,
   ProjectGroupsListData,
   ProjectsListData,
 } from "@delivery-os/core/contracts";
@@ -62,6 +63,33 @@ export const renderProjectGroupsText = (data: ProjectGroupsListData): string => 
         [
           group.groupKey,
           member.repoKey,
+          member.trackerKind,
+          member.state,
+          member.health,
+          daemonCell(member.daemonReachable),
+        ].join(SEPARATOR),
+      );
+    }
+  }
+  return `${[GROUP_HEADER.join(SEPARATOR), ...rows].join("\n")}\n`;
+};
+
+/** Whether a payload is the live `products.v1` product listing (GH-408 F-4). */
+export const isProductsListData = (data: unknown): data is ProductsListData =>
+  typeof data === "object" &&
+  data !== null &&
+  !Array.isArray(data) &&
+  Array.isArray((data as { readonly products?: unknown }).products);
+
+/** Render the live product surface under the PRODUCT / REPOSITORY headers (F-4). */
+export const renderProductsText = (data: ProductsListData): string => {
+  const rows: string[] = [];
+  for (const product of data.products) {
+    for (const member of product.members) {
+      rows.push(
+        [
+          product.productKey,
+          member.cloneKey,
           member.trackerKind,
           member.state,
           member.health,

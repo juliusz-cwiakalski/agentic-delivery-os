@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "vocabulary-prose.registry.v1",
+  "tokens": [
+    {
+      "kind": "machine-token",
+      "text": "project-generated",
+      "reason": "The ados_distribution enum value `project-generated` is a machine token (NG-6, ODR-0007 DC-7); it is a distribution contract value, never prose, and is never rewritten."
+    }
+  ]
+}

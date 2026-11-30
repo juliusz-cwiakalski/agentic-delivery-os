@@ -18,10 +18,10 @@ summary: "Inception assumption register — assumptions tagged by the four risks
 
 # Assumption Register (Inception)
 
-_All projects. Key assumptions tagged by risk type and tracked through validation. Produced in Phase 2; lives at `doc/inception/analysis/assumptions.md`._
+_All repositories. Key assumptions tagged by risk type and tracked through validation. Produced in Phase 2; lives at `doc/inception/analysis/assumptions.md`._
 
 > **Relationship to other templates.** This is the inception **four-risk**
-> (Value / Usability / Feasibility / Viability) register for project inception.
+> (Value / Usability / Feasibility / Viability) register for repository inception.
 > For business-profile strategic assumptions use
 > `strategic-assumptions-template.md`.
 

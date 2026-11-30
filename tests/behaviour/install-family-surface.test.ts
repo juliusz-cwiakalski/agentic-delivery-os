@@ -147,14 +147,14 @@ describe("TC-INST-001 six lifecycle entry points resolve through both composed p
 });
 
 describe("TC-INST-002 root help and each entry's own help come from the static inventory", () => {
-  test("root help lists the family as the twenty-sixth, and each entry has its five sections", () => {
+  test("root help lists the family as the twenty-eighth, and each entry has its five sections", () => {
     const brand = brandOf("jaiship");
     const help = renderRootHelp(brand);
     const families = help
       .split("\n")
       .filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line))
       .map((line) => line.trimStart().split("  ")[0]);
-    expect(families).toHaveLength(30);
+    expect(families).toHaveLength(32);
     expect(families.at(-4)).toBe("loop");
     expect(families.at(-3)).toBe("provider");
     expect(families.at(-2)).toBe("push");

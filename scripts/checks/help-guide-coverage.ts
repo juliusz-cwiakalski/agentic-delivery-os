@@ -53,6 +53,10 @@ const pageFor = (command: string): string => {
   if (command === "push") return `${M4_PAGE_ROOT}/push.md`;
   // GH-412: the sync command documents itself in the M4 root.
   if (command === "sync") return `${M4_PAGE_ROOT}/sync.md`;
+  // GH-408: the live product and clone families document themselves in the
+  // M4 root; the M1 snapshot root must never serve them.
+  if (command === "products") return `${M4_PAGE_ROOT}/products.md`;
+  if (command === "clones") return `${M4_PAGE_ROOT}/clones.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

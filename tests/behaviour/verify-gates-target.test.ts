@@ -87,8 +87,8 @@ describe("TC-XDOD-002 per-member target resolution", () => {
         declaredMember(WEB_MEMBER, { gates: ["ci-green", "push-parity"] }),
       ],
       reads: {
-        [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-        [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+        [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+        [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
       },
     };
     const result = await runMemberGates(world);
@@ -96,10 +96,10 @@ describe("TC-XDOD-002 per-member target resolution", () => {
     const data = result.envelope?.data as CrossRepositoryVerifyGatesReport;
     expect(data.gates).toHaveLength(4);
     expect(data.gates.map((record) => record.member)).toEqual([
-      API_MEMBER.repoKey,
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
     expect(data.gates.map((record) => record.citation.identity.headSha)).toEqual([
       API_MEMBER.headSha,

@@ -141,7 +141,7 @@ proofs:
       case: the 48 seat bodies and both peakWindows branches equal the declared values
     - id: TC-LAYER-001
       path: tests/structure/namespace-layer.test.ts
-      case: TC-LAYER-001 committed project layer
+      case: TC-LAYER-001 committed repository layer
 work:
   phases:
     - id: PH-01

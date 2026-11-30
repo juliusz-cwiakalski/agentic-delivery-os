@@ -20,7 +20,7 @@ import {
   readProjectIdentityMarker,
 } from "../../../packages/adapters/src/file/project-identity";
 import { nodeRepositoryIo, readCheckoutIdentity } from "../../../packages/adapters/src/repo/index";
-import { resolveProjectScope, stateScopeRoots } from "../../../packages/core/src/app/state-scope";
+import { resolveCloneScope, stateScopeRoots } from "../../../packages/core/src/app/state-scope";
 import { resolveDaemonSettings } from "../../../packages/core/src/config/index";
 import type { BrandIdentity } from "../../../packages/core/src/contracts/index";
 import {
@@ -510,7 +510,7 @@ export const productionStateRoot = (input: {
   readonly homeDirectory: string;
   readonly brand: BrandIdentity;
 }): string => {
-  const scope = resolveProjectScope({
+  const scope = resolveCloneScope({
     environment: input.environment,
     environmentPrefix: input.brand.environmentPrefix,
     stateDirectoryName: input.brand.stateDirectoryName,

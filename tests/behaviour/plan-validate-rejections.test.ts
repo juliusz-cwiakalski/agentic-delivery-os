@@ -102,7 +102,7 @@ describe("TC-XPLAN-002 members is a validated key, not an ignored one", () => {
     const verdict = validatePlanValue({
       schemaVersion: "delivery.plan.v1",
       tier: { name: "full" },
-      members: { repoKey: "api-service-1a2b3c4d" },
+      members: { cloneKey: "api-service-1a2b3c4d" },
       phases: [
         {
           id: 1,

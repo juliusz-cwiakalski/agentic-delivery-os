@@ -27,7 +27,7 @@ import {
 } from "../fixtures/projects/production";
 import {
   createHostFixture,
-  projectScopeFor,
+  cloneScopeFor,
   type HostFixture,
 } from "../fixtures/projects/state-scope";
 import { removeDirectory } from "../fixtures/projects/temp-repos";
@@ -66,7 +66,7 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
   test("the resolved scope's cloneKey matches the marker and the host index", async () => {
     const fixture = createCloneFixture("serve");
     try {
-      const outcome = projectScopeFor({
+      const outcome = cloneScopeFor({
         cwd: fixture.checkout.root,
         hostRoot: fixture.host.hostRoot,
         home: fixture.host.home,
@@ -77,17 +77,17 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
 
       // The marker side: the minted marker's key is the served identity.
       const marker = parseProjectIdentityMarker(markerTextOf(fixture.commonDir));
-      expect(marker?.projectKey).toBe(cloneKey);
+      expect(marker?.cloneKey).toBe(cloneKey);
 
       // The host-index side: one state-opening read registers the clone, and
       // the entry carries the same identity under the delivered field name.
       const run = await fixture.harness.run(["status", "--json"]);
       expect(run.exitCode).toBe(0);
       const entries = hostIndexEntriesOf(fixture.host.hostRoot);
-      expect(entries.some((entry) => entry.projectKey === cloneKey)).toBe(true);
+      expect(entries.some((entry) => entry.cloneKey === cloneKey)).toBe(true);
 
-      // The flat payload side: the row's repoKey carries the identity.
-      expect(fixture.checkout.repoKey).toBe(cloneKey);
+      // The flat payload side: the row's cloneKey carries the identity.
+      expect(fixture.checkout.cloneKey).toBe(cloneKey);
     } finally {
       fixture.dispose();
     }
@@ -102,9 +102,9 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
       expect([...HOST_INDEX_ENTRY_FIELDS]).toContain("projectIdentifier");
 
       // The marker payload parses with the delivered field names, and the
-      // flat payload's field name stays `repoKey`.
+      // flat payload's field name stays `cloneKey`.
       const marker = parseProjectIdentityMarker(markerTextOf(fixture.commonDir));
-      expect(marker?.projectKey).toBe(fixture.checkout.repoKey);
+      expect(marker?.cloneKey).toBe(fixture.checkout.cloneKey);
     } finally {
       fixture.dispose();
     }
@@ -114,7 +114,7 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
     const fixture = createCloneFixture("served");
     try {
       const resolve = (): string => {
-        const outcome = projectScopeFor({
+        const outcome = cloneScopeFor({
           cwd: fixture.checkout.root,
           hostRoot: fixture.host.hostRoot,
           home: fixture.host.home,
@@ -131,7 +131,7 @@ describe("TC-DPKACC-001 behaviour half the production path serves the clone iden
       const second = resolve();
 
       expect(second).toBe(first);
-      expect(first).toBe(fixture.checkout.repoKey);
+      expect(first).toBe(fixture.checkout.cloneKey);
       expect(hostIndexTextOf(fixture.host.hostRoot)).toBe(indexBefore);
       expect(hostIndexRevisionOf(fixture.host.hostRoot)).toBe(revisionBefore);
       expect(markerTextOf(fixture.commonDir)).toBe(markerBefore);

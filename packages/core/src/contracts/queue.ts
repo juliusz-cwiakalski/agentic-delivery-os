@@ -849,7 +849,7 @@ export type QueueDependencyRemovalData = {
  */
 export type QueueMemberEntry = {
   readonly ref: string;
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly lane: string;
 };
 

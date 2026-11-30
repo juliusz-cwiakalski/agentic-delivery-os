@@ -41,7 +41,7 @@ import {
   createHostFixture,
   type HostFixture,
   nonCheckoutDirectory,
-  projectScopeFor,
+  cloneScopeFor,
 } from "../fixtures/projects/state-scope";
 import {
   addWorktree,
@@ -53,20 +53,20 @@ import {
   seedOrigin,
 } from "../fixtures/projects/temp-repos";
 
-const KEY_AND_LOCATION = (scope: ReturnType<typeof projectScopeFor>): string =>
+const KEY_AND_LOCATION = (scope: ReturnType<typeof cloneScopeFor>): string =>
   JSON.stringify([
-    scope.scope.kind === "project" ? scope.scope.projectKey : null,
+    scope.scope.kind === "project" ? scope.scope.cloneKey : null,
     scope.scope.stateLocation,
   ]);
 
-const keyOf = (scope: ReturnType<typeof projectScopeFor>): string => {
+const keyOf = (scope: ReturnType<typeof cloneScopeFor>): string => {
   if (scope.scope.kind !== "project") throw new Error("a fixture checkout must resolve a project");
-  return scope.scope.projectKey;
+  return scope.scope.cloneKey;
 };
 
-const locationOf = (scope: ReturnType<typeof projectScopeFor>): string => scope.scope.stateLocation;
+const locationOf = (scope: ReturnType<typeof cloneScopeFor>): string => scope.scope.stateLocation;
 
-const rootOf = (scope: ReturnType<typeof projectScopeFor>): string => {
+const rootOf = (scope: ReturnType<typeof cloneScopeFor>): string => {
   if (scope.scope.kind !== "project") throw new Error("a fixture checkout must resolve a project");
   return scope.scope.checkoutRoot;
 };
@@ -91,14 +91,14 @@ describe("TC-PROJ-003 identity matrix", () => {
       const worktree = addWorktree(repository, parentA, "matrix-worktree");
       const inner = createRepository(join(repository, "vendor"), "inner");
 
-      const atRoot = projectScopeFor({ cwd: repository, hostRoot: host.hostRoot, home: host.home });
-      const atNested = projectScopeFor({ cwd: nested, hostRoot: host.hostRoot, home: host.home });
-      const atWorktree = projectScopeFor({
+      const atRoot = cloneScopeFor({ cwd: repository, hostRoot: host.hostRoot, home: host.home });
+      const atNested = cloneScopeFor({ cwd: nested, hostRoot: host.hostRoot, home: host.home });
+      const atWorktree = cloneScopeFor({
         cwd: worktree,
         hostRoot: host.hostRoot,
         home: host.home,
       });
-      const atInner = projectScopeFor({ cwd: inner, hostRoot: host.hostRoot, home: host.home });
+      const atInner = cloneScopeFor({ cwd: inner, hostRoot: host.hostRoot, home: host.home });
 
       // Cells 1-3 agree on the key and the state location.
       expect(KEY_AND_LOCATION(atNested)).toBe(KEY_AND_LOCATION(atRoot));
@@ -115,7 +115,7 @@ describe("TC-PROJ-003 identity matrix", () => {
       // Cell 4: a rename in place keeps the key and moves only the reported root.
       const renamed = `${parentA}/matrix-repo-renamed`;
       renameSync(repository, renamed);
-      const atRenamed = projectScopeFor({ cwd: renamed, hostRoot: host.hostRoot, home: host.home });
+      const atRenamed = cloneScopeFor({ cwd: renamed, hostRoot: host.hostRoot, home: host.home });
       expect(KEY_AND_LOCATION(atRenamed)).toBe(KEY_AND_LOCATION(atRoot));
       expect(rootOf(atRenamed)).toBe(renamed);
 
@@ -123,7 +123,7 @@ describe("TC-PROJ-003 identity matrix", () => {
       mkdirSync(parentB, { recursive: true });
       renameSync(renamed, join(parentB, "matrix-repo-renamed"));
       const moved = join(parentB, "matrix-repo-renamed");
-      const atMoved = projectScopeFor({ cwd: moved, hostRoot: host.hostRoot, home: host.home });
+      const atMoved = cloneScopeFor({ cwd: moved, hostRoot: host.hostRoot, home: host.home });
       expect(KEY_AND_LOCATION(atMoved)).toBe(KEY_AND_LOCATION(atRoot));
       expect(rootOf(atMoved)).toBe(moved);
 
@@ -150,11 +150,11 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       const worktreeA2 = addWorktree(cloneA, join(base, "a"), "clone-a-wt2");
       const worktreeB1 = addWorktree(cloneB, join(base, "b"), "clone-b-wt1");
 
-      const a = projectScopeFor({ cwd: cloneA, hostRoot: host.hostRoot, home: host.home });
-      const a1 = projectScopeFor({ cwd: worktreeA1, hostRoot: host.hostRoot, home: host.home });
-      const a2 = projectScopeFor({ cwd: worktreeA2, hostRoot: host.hostRoot, home: host.home });
-      const b = projectScopeFor({ cwd: cloneB, hostRoot: host.hostRoot, home: host.home });
-      const b1 = projectScopeFor({ cwd: worktreeB1, hostRoot: host.hostRoot, home: host.home });
+      const a = cloneScopeFor({ cwd: cloneA, hostRoot: host.hostRoot, home: host.home });
+      const a1 = cloneScopeFor({ cwd: worktreeA1, hostRoot: host.hostRoot, home: host.home });
+      const a2 = cloneScopeFor({ cwd: worktreeA2, hostRoot: host.hostRoot, home: host.home });
+      const b = cloneScopeFor({ cwd: cloneB, hostRoot: host.hostRoot, home: host.home });
+      const b1 = cloneScopeFor({ cwd: worktreeB1, hostRoot: host.hostRoot, home: host.home });
 
       expect(keyOf(a)).toMatch(PROJECT_KEY_PATTERN);
       expect(keyOf(a)).not.toBe(keyOf(b));
@@ -188,7 +188,7 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       expect((parsed.projectIdentifier ?? "").length).toBeGreaterThan(0);
 
       for (let index = 0; index < 4; index += 1) {
-        projectScopeFor({ cwd: cloneA, hostRoot: host.hostRoot, home: host.home });
+        cloneScopeFor({ cwd: cloneA, hostRoot: host.hostRoot, home: host.home });
       }
       expect(markerStatOf(common)).toEqual(before);
       expect(markerTextOf(common)).toBe(beforeText);
@@ -208,16 +208,16 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
     try {
       const first = createRepository(base, "first-repo");
       const second = createRepository(base, "second-repo");
-      const firstScope = projectScopeFor({ cwd: first, hostRoot: host.hostRoot, home: host.home });
+      const firstScope = cloneScopeFor({ cwd: first, hostRoot: host.hostRoot, home: host.home });
       copyMarker(join(first, ".git"), join(second, ".git"));
-      const copied = projectScopeFor({ cwd: second, hostRoot: host.hostRoot, home: host.home });
+      const copied = cloneScopeFor({ cwd: second, hostRoot: host.hostRoot, home: host.home });
       // A copied marker is accepted as the recorded identity: the key travels
       // with the marker until maintenance's DEC-18 guard refuses to share it.
       expect(keyOf(copied)).toBe(keyOf(firstScope));
 
       writeRawMarker(join(second, ".git"), "{ not json");
       expect(() =>
-        projectScopeFor({ cwd: second, hostRoot: host.hostRoot, home: host.home }),
+        cloneScopeFor({ cwd: second, hostRoot: host.hostRoot, home: host.home }),
       ).toThrow(/identity-unreadable/u);
     } finally {
       removeDirectory(base);
@@ -233,8 +233,8 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       seedOrigin(base, origin);
       const fresh = cloneRepository(origin, base, "clone-race");
       const script = [
-        'import { projectScopeFor } from "./tests/fixtures/projects/state-scope";',
-        "const scope = projectScopeFor({",
+        'import { cloneScopeFor } from "./tests/fixtures/projects/state-scope";',
+        "const scope = cloneScopeFor({",
         "  cwd: process.env.GH288_CWD,",
         "  hostRoot: process.env.GH288_HOST,",
         "  home: process.env.HOME,",
@@ -254,10 +254,10 @@ describe("TC-PROJ-004 clones, worktrees, and marker discipline", () => {
       const firstOut = await new Response(first.stdout).text();
       const secondOut = await new Response(second.stdout).text();
       expect({ firstExit, secondExit }).toEqual({ firstExit: 0, secondExit: 0 });
-      const firstKey = (JSON.parse(firstOut.trim()) as { scope: { projectKey: string } }).scope
-        .projectKey;
-      const secondKey = (JSON.parse(secondOut.trim()) as { scope: { projectKey: string } }).scope
-        .projectKey;
+      const firstKey = (JSON.parse(firstOut.trim()) as { scope: { cloneKey: string } }).scope
+        .cloneKey;
+      const secondKey = (JSON.parse(secondOut.trim()) as { scope: { cloneKey: string } }).scope
+        .cloneKey;
       expect(firstKey).toBe(secondKey);
       expect(markerCountIn(join(fresh, ".git"))).toBe(1);
       const leftovers = readdirSync(join(fresh, ".git")).filter((name) =>
@@ -316,7 +316,7 @@ const register040 = async (harness: ProductionProjectsHarness): Promise<void> =>
   if (run.exitCode !== 0) throw new Error(`registration failed: ${run.stderr}`);
 };
 
-const projectKeyOfHarness = (harness: ProductionProjectsHarness): string => harness.projectKey;
+const cloneKeyOfHarness = (harness: ProductionProjectsHarness): string => harness.cloneKey;
 
 describe("TC-PROJ-005 the declared unbound scope outside any work tree", () => {
   test("exit unchanged, one warning, no registration, no project root, no path-derived key", async () => {
@@ -358,7 +358,7 @@ describe("TC-PROJ-005 the declared unbound scope outside any work tree", () => {
       const warningLines = unbound.stderr.split("\n").filter((line) => line.includes("unbound"));
       expect(warningLines).toHaveLength(1);
       expect(unbound.stderr).toContain("not repository-scoped");
-      expect(unbound.envelope?.data as Record<string, unknown>).not.toHaveProperty("projectKey");
+      expect(unbound.envelope?.data as Record<string, unknown>).not.toHaveProperty("cloneKey");
 
       // The index is byte- and revision-identical and no project root appeared.
       expect(hostIndexTextOf(host.hostRoot)).toBe(indexBefore);
@@ -390,13 +390,13 @@ describe("TC-PROJ-005 the declared unbound scope outside any work tree", () => {
         | undefined;
       const rows = listedData?.projects ?? [];
       expect(rows).toHaveLength(2);
-      for (const row of rows) expect(row.projectKey).not.toBe("unbound");
+      for (const row of rows) expect(row.cloneKey).not.toBe("unbound");
       // No value derived from the outside directory's name appears in the
       // overview, and the unbound scope exposes no project key.
       const basename = outside.split("/").at(-1) ?? "";
       expect(listed.stdout + listed.stderr).not.toContain(basename);
-      expect(unbound.stderr + unbound.stdout).not.toContain("projectKey");
-      const unboundScope = projectScopeFor({
+      expect(unbound.stderr + unbound.stdout).not.toContain("cloneKey");
+      const unboundScope = cloneScopeFor({
         cwd: outside,
         hostRoot: host.hostRoot,
         home: host.home,
@@ -427,8 +427,8 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       const a = harness040(host, "frontend-a", first);
       const b = harness040(host, "frontend-b", second);
       harnesses.push(a, b);
-      const keyA = projectKeyOfHarness(a);
-      const keyB = projectKeyOfHarness(b);
+      const keyA = cloneKeyOfHarness(a);
+      const keyB = cloneKeyOfHarness(b);
       for (const key of [keyA, keyB]) {
         expect(key).toMatch(PROJECT_KEY_PATTERN);
         expect(key).not.toContain("/");
@@ -461,21 +461,21 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       // Step 3: renaming to a different basename keeps the key and the root.
       const renamed = `${work}/frontend-renamed`;
       renameSync(first, renamed);
-      const renamedScope = projectScopeFor({
+      const renamedScope = cloneScopeFor({
         cwd: renamed,
         hostRoot: host.hostRoot,
         home: host.home,
       });
-      expect(
-        renamedScope.scope.kind === "project" ? renamedScope.scope.projectKey : undefined,
-      ).toBe(keyA);
+      expect(renamedScope.scope.kind === "project" ? renamedScope.scope.cloneKey : undefined).toBe(
+        keyA,
+      );
       expect(renamedScope.scope.stateLocation).toBe(a.stateLocation);
 
       // Step 5: a basename that sanitises to nothing falls back to `project`.
       const separators = createRepository(join(`${host.hostRoot}-repos`, "fallback"), "---");
       const fallbackHarness = harness040(host, "fallback", separators);
       harnesses.push(fallbackHarness);
-      expect(projectKeyOfHarness(fallbackHarness)).toMatch(/^project-[0-9a-f]{8}$/);
+      expect(cloneKeyOfHarness(fallbackHarness)).toMatch(/^project-[0-9a-f]{8}$/);
 
       // Step 6: `unbound` is refused as a basename.
       const unboundName = createRepository(
@@ -484,7 +484,7 @@ describe("TC-PROJ-040 same-basename checkouts and the DEC-18 collision guard", (
       );
       const unboundHarness = harness040(host, "unbound-name", unboundName);
       harnesses.push(unboundHarness);
-      expect(projectKeyOfHarness(unboundHarness).startsWith("unbound-")).toBe(false);
+      expect(cloneKeyOfHarness(unboundHarness).startsWith("unbound-")).toBe(false);
 
       // Step 4: the collision guard. A byte-for-byte copied marker carries B's
       // own identifier, so the key's discriminator matches it and DEC-18 cannot

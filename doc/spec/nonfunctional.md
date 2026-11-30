@@ -38,7 +38,7 @@ declaration-only; the baseline CLI has no `bin`; the MCP package serves three re
 over local stdio; the typed OpenCode entry remains a placeholder. The current
 tree declares two CLI executables — `delivery-os` (the compatibility alias) and
 `jaiship` — over one shared launcher composition beside the `main` composition
-entry; the product install copies the compiled `dist/<binary-name>` artifact to the
+entry; the tool install copies the compiled `dist/<binary-name>` artifact to the
 brand install path and the shell installer registers a `jaiship` launcher there only
 while nothing but the delivered launcher is at that path. See
 [CLI Entrypoint and Self-Description](features/feature-cli-entrypoint.md) and

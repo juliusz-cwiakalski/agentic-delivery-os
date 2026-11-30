@@ -31,7 +31,7 @@ The Definition of Done is the **post-implementation acceptance gate** (`dod_chec
 DoD is applied in two layers during verification:
 
 1. **Generic DoD (code-quality heuristics)** — applied by `@reviewer` in phase 8 (`review_fix`): the implementation matches the spec/plan, tests cover the AC, and code-quality heuristics pass.
-2. **Project-specific DoD** — `@reviewer` reads `.ai/agent/code-review-instructions.md` for project-local customization (review priorities, checklists, conventions). That file is the project's tailor-made quality bar; where present, it extends the generic heuristics.
+2. **Repository-specific DoD** — `@reviewer` reads `.ai/agent/code-review-instructions.md` for repository-local customization (review priorities, checklists, conventions). That file is the repository's tailor-made quality bar; where present, it extends the generic heuristics.
 
 The final `dod_check` (phase 10, run by `@pm`) then confirms the whole checklist holds before `pr_creation`.
 
@@ -56,7 +56,7 @@ The lifecycle has two gated acceptance checks that bracket delivery:
 | Gate | Phase | Agent | Command | Authority |
 |------|-------|-------|---------|-----------|
 | **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | [definition-of-ready.md](definition-of-ready.md) (mirror); `.opencode/agent/readiness-reviewer.md` is authoritative |
-| **Definition of Done** (after code) | `dod_check` | `@reviewer` → `@pm` | `/review`, then final check | this guide (mirror); `.ai/agent/code-review-instructions.md` extends it project-locally |
+| **Definition of Done** (after code) | `dod_check` | `@reviewer` → `@pm` | `/review`, then final check | this guide (mirror); `.ai/agent/code-review-instructions.md` extends it repository-locally |
 
 ## Related
 

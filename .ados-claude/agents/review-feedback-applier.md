@@ -77,7 +77,7 @@ table mapping each abstract operation (list PRs, fetch diff, publish comment, et
 concrete CLI or MCP command. Use it as the single source of truth for all platform interactions.
 
 If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
-"Missing `.ai/agent/pr-instructions.md`. This file is required for platform access. Copy a blueprint from `doc/templates/blueprints/` and customize for your project. See `doc/guides/pr-platform-integration.md` for setup instructions."
+"Missing `.ai/agent/pr-instructions.md`. This file is required for platform access. Copy a blueprint from `doc/templates/blueprints/` and customize for your repository. See `doc/guides/pr-platform-integration.md` for setup instructions."
 </platform_access>
 
 <pre_flight>

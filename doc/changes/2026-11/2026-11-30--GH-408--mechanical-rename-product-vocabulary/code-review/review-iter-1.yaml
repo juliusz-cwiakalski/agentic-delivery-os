@@ -1,0 +1,156 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-408
+branch: feat/GH-408/mechanical-rename-product-vocabulary
+status: FAIL
+summary: >
+  Iteration 1 of the mechanical product-vocabulary rename, reviewed against spec
+  v1.4 (37 ACs, Appendix E DoD), plan v1.9 (513 unique paths in 514
+  declarations), test plan v1.6 (49-50 TCs), ODR-0007 v1.4 and the delivered
+  code at HEAD 9f6652827 (base 51923fbf). The functional delivery is strong and
+  matches the spec on every boundary I could exercise: the four scans are green
+  (new-code-naming 0 violations / 59-entry v2 baseline with the base re-pointed
+  to 51923fbf; vocabulary-prose 0 unlisted over the exact 82-file governed set;
+  forbidden-literals 0 violations / 7-7 classes; error-table-sync 177/177), the
+  byte-compat, schema-id, local-declaration and flag suites pass, the generated
+  plugin is fresh (16/16), the doc-distribution guard is green (96 in-scope docs,
+  no drift), and ODR-0007 is Proposed with a null decision date, listed in the
+  index/register, with ODR-0003/0004/0006 and TDR-0074 unedited and still
+  Proposed. All twelve capabilities and thirty-seven ACs have delivered evidence,
+  so spec_compliance is PASS and the five plan phases all landed with recorded
+  commit hash + test result. However, the tree at HEAD is NOT green: the
+  phase-7 system_spec_update commit ef588ac10 rewrapped doc/.../m2/commands/
+  repos.md and split the pinned phrase "The group surface belongs to `projects`"
+  across a newline, which makes the pre-existing tests/structure/naming-boundary
+  .test.ts TC-GRPBOUND-001 fail. The recorded "13,509 pass / 1 fail" gate was
+  captured at the delivery boundary 94f555a3 (before ef588ac10), so it no longer
+  describes HEAD; the real HEAD now carries this regression plus the known
+  environmental TC-GRPSURF-001. One blocking, one minor, two info findings.
+  Verdict: FAIL — remediate the doc wrap (and record the one undeclared doc edit)
+  then re-run the naming-boundary suite.
+severity_breakdown:
+  blocking: 1
+  major: 0
+  minor: 1
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: blocking
+    confidence: high
+    category: correctness
+    location: doc/planning/oss-tooling/milestones/m2/commands/repos.md:34-35
+    message: >
+      The phase-7 system_spec_update commit ef588ac10 rewrapped this paragraph
+      and split the pinned phrase. Line 34 now ends "…never on `products`. The
+      group surface" and line 35 begins "belongs to `projects` and has its own
+      page…", so the file no longer contains the contiguous substring "The group
+      surface belongs to `projects`". tests/structure/naming-boundary.test.ts
+      TC-GRPBOUND-001 (line 54, `expect(repos).toContain(...)`) therefore fails
+      deterministically at HEAD; I reproduced it in isolation (12 pass, 1 fail)
+      and across the whole tests/structure tree (2,100 pass, 1 fail, 221 files).
+      This is the only non-environmental red at HEAD and it makes `pnpm check`
+      and CI red, so the change cannot pass quality_gates as delivered. The
+      pm-notes "13,509 pass / 4 skip / 1 fail" evidence was recorded at the
+      delivery boundary 94f555a3, which precedes ef588ac10, so the recorded gate
+      no longer describes HEAD (the delivery-boundary gate itself was green
+      except the environmental TC-GRPSURF-001). The substantive content of the
+      ef588ac10 rewrite is correct (the alias is permanent, not "until the M3
+      boundary"); only the line-wrapping broke the pin.
+    suggestion: >
+      Rewrap doc/planning/oss-tooling/milestones/m2/commands/repos.md lines 33-35
+      so the sentence "The group surface belongs to `projects` and has its own
+      page at [./projects.md](./projects.md)." is contiguous on one line (this
+      file is already a declared phase-2 path, plan line 1019). Do NOT relax the
+      test — the plan's escalation trigger forbids weakening an assertion. Then
+      re-run `TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/naming-boundary.test.ts`
+      (expect 13 pass, 0 fail) and refresh the pm-notes gate record at the new HEAD.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    severity: minor
+    confidence: high
+    category: plan-compliance
+    location: doc/guides/engine-first-operations.md
+    message: >
+      The same phase-7 commit ef588ac10 edited doc/guides/engine-first-operations.md
+      (two hunks changing `repos list --json` to `clones list --json` and rewording
+      the flip-reversal sentence). The plan explicitly declares this file NOT to be
+      edited: plan v1.9 lines 1343-1348 state "doc/guides/engine-first-operations.md
+      (a link target path and the English verb) [is] dropped from the scope …
+      A governed file with no hit is not declared and is not edited." The file is
+      not among the 513 declared paths; a branch-wide diff shows it is the only
+      content file changed outside the plan union. The edit content is accurate
+      (`clones list` is now the live command) and nothing fails because of it, but
+      it contradicts the plan's explicit scope statement and the change's own
+      "513 authoritative paths" inventory, and the plan's escalation trigger treats
+      an undeclared path as a stop-and-re-declare condition.
+    suggestion: >
+      Record doc/guides/engine-first-operations.md in a plan revision (or a pm-notes
+      scope note) as a declared phase-7 doc-sync path and re-run `plan validate`, or
+      revert the two phase-7 hunks in that file. Keeping the accurate content is the
+      better outcome; make it declared so the inventory is truthful.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-pm-notes.yaml
+    message: >
+      The tree was not clean at review start: chg-GH-408-pm-notes.yaml carries an
+      uncommitted 13-line addition recording the temporary paid-fallback reviewer
+      seat decision. This is a legitimate PM-authored change-artifact record (not a
+      source/contract change) and does not affect the review, but it means the
+      "clean tree" precondition stated for this review was not literally met. Note
+      only; no action required beyond committing it with the review artifact per
+      the phase's commit flow.
+    suggestion: >
+      Commit the pm-notes reviewer-seat record together with this review artifact
+      (or as the PM's own evidence commit) so the harness tree is clean before
+      quality_gates.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-4
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md:136
+    message: >
+      Spec F-5 states the reader "treats a document with neither schema id as the
+      malformed path (`projects.config-invalid`)". The delivered validator
+      (packages/core/src/domain/project-groups.ts:205-212) accepts an ABSENT
+      `schema` field and only refuses a schema that is PRESENT and is neither
+      `delivery.projects.groups.v1` nor `delivery.products.local.v1`. I probed it:
+      a schema-less document with valid `products[]` validates as loaded, while a
+      `schema: other.v1` document is refused. This is the delivered GH-309
+      behaviour, preserved unchanged by GH-408 (the base at 51923fbf has the same
+      `schema !== undefined &&` guard), and refusing absent schemas would risk
+      breaking existing operator declarations that omit the line, which NG-1
+      forbids. So this is a spec-wording precision issue, not a code defect.
+    suggestion: >
+      No code change. At the phase-7 doc reconciliation, tighten the F-5 sentence
+      to say a document whose schema is PRESENT but is neither recognized id is the
+      malformed path (and that an absent schema is still read as today), so the
+      spec text matches the preserved delivered behaviour.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-11-30T18:45:00Z
+next_step: >
+  EXECUTE_REMEDIATION_PHASE — apply the F-1 doc rewrap and re-run the
+  naming-boundary suite; make F-2's engineered edit declared or revert it; commit
+  the pm-notes record (F-3). F-4 needs no code change. Then re-review iteration 2.

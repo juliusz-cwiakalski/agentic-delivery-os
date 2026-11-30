@@ -30,8 +30,8 @@ atomically **by default** — both land or neither — computed from the
 working tree and the plan scope the lifecycle phase maps to (`delivery`
 covers every delivery-kind plan phase; a lifecycle phase with no plan-phase
 correspondence degrades to `plan-absent`). `--no-commit` records the
-transition alone for that call, and the project key
-`commit.phaseCommit: false` disables the commit for the project. A
+transition alone for that call, and the `commit.phaseCommit` key
+`commit.phaseCommit: false` disables the commit per product. A
 completion with no stageable pending work lands the transition alone; an
 already-completed phase is a no-op that appends nothing and creates no
 commit. A re-run after an interruption converges on the durable
@@ -62,7 +62,7 @@ repaired by a command.
 - `<ref>` - change reference whose ledger is read or written.
 - `<phase>` - canonical lifecycle phase id.
 - `--no-commit` - record the completion without landing a commit (per
-  call; it never overrides an explicit project disable).
+  call; it never overrides an explicit product disable).
 - `<reason>` - reopen reason, required and non-empty.
 
 ## OUTPUT

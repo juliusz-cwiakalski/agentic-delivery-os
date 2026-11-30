@@ -38,7 +38,7 @@ type AuditFixture = {
   readonly host: HostFixture;
   readonly workspace: string;
   readonly controller: ProductionProjectsHarness;
-  readonly repoKeys: readonly [string, string];
+  readonly cloneKeys: readonly [string, string];
   readonly stale: string;
   readonly staleName: string;
   readonly dispose: () => void;
@@ -60,22 +60,22 @@ const createAuditFixture = (label: string): AuditFixture => {
   writeProjectGroupsConfig(
     controller,
     projectGroupsDocument({
-      groupKey: "platform",
+      productKey: "platform",
       workspaceRoot: workspace,
       members: [
-        { selector: "repoKey", value: a.repoKey },
-        { selector: "repoKey", value: b.repoKey },
+        { selector: "cloneKey", value: a.cloneKey },
+        { selector: "cloneKey", value: b.cloneKey },
       ],
     }),
   );
   // A ready state root for each observed member; one carries a leftover temp.
   const stale = join(
-    projectStateRoot(host.hostRoot, a.repoKey),
+    projectStateRoot(host.hostRoot, a.cloneKey),
     "documents.default",
     "dispatch-authority.json.stale.tmp",
   );
   for (const member of [a, b]) {
-    const state = projectStateRoot(host.hostRoot, member.repoKey);
+    const state = projectStateRoot(host.hostRoot, member.cloneKey);
     mkdirSync(state, { recursive: true, mode: 0o700 });
     mkdirSync(join(state, "documents.default"), { recursive: true, mode: 0o700 });
   }
@@ -84,9 +84,9 @@ const createAuditFixture = (label: string): AuditFixture => {
     host,
     workspace,
     controller,
-    repoKeys: [a.repoKey, b.repoKey],
+    cloneKeys: [a.cloneKey, b.cloneKey],
     stale,
-    staleName: `${a.repoKey}/documents.default/dispatch-authority.json.stale.tmp`,
+    staleName: `${a.cloneKey}/documents.default/dispatch-authority.json.stale.tmp`,
     dispose: () => {
       controller.dispose();
       removeDirectory(workspace);

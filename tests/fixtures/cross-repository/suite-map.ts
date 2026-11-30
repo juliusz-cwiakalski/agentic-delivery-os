@@ -22,13 +22,13 @@ export const suiteMapDeclaration = (): VerifySuiteMap => validEqualityMap();
 export const suiteMapMemberWorld = (): MemberGatesWorld => ({
   members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
   reads: {
-    [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER, {
+    [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER, {
       checkRuns: {
         ok: true,
         value: { items: EXPECTED_JOBS.map((name) => run(name, "succeeded")), pageItemCount: 23 },
       },
     }),
-    [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER, {
+    [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER, {
       checkRuns: {
         ok: true,
         value: { items: EXPECTED_JOBS.map((name) => run(name, "succeeded")), pageItemCount: 23 },

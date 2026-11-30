@@ -79,8 +79,8 @@ floats behind it.
 ### M0-S4 Config layer (DEC-4)
 - Ticket: GH-173 (milestone M0)
 - Goal: Configuration that is layered, validated, and traceable per key, so behavior differences are explainable and secrets never sit in files.
-- Tasks: layered chain built-in defaults < system < user-global < project
-  committed (.<product>/config.yaml) < project local (config.local.yaml) <
+- Tasks: layered chain built-in defaults < system < user-global < product
+  committed (.<product>/config.yaml) < repository local (config.local.yaml) <
   environment (legacy env prefix) < CLI flags; maps merge recursively, lists replace;
   per-key origin via `config debug`; one schema validating each layer and
   the merged result; unknown keys error with the x- vendor namespace
@@ -100,7 +100,7 @@ floats behind it.
   append-only JSONL plus SQLite indexes; schema-versioned; atomic replace;
   single-writer; key-set assertions on read;   POSIX 0700/0600 with a Windows
   ACL equivalent; retention starts at forever; planned levels local,
-  project (shared), maybe global; workspace and fence identifiers
+  product (shared), maybe global; workspace and fence identifiers
   (single-writer lock tokens) scoped as local fields to generalize
   before shared state.
 - AC: torn state is detected and reported, never silently read as zeros;
@@ -245,7 +245,7 @@ floats behind it.
 - Ticket: GH-184 (milestone M0)
 - Goal: Privacy and no-cloud guards in CI so private or hosted-only content can never land in committed files.
 - Tasks: privacy-literal guard built from two parts - generic pattern
-  rules in committed code plus a project-configurable hashed-literal
+  rules in committed code plus a repository-configurable hashed-literal
   list (raw private literals are never committed; only their hashes
   are); no-cloud-in-committed-files check; no secrets or private
   identifiers in embedded tooling metadata; wired into CI.
@@ -268,7 +268,7 @@ floats behind it.
 - Tasks: decision records for layout, config precedence, the adapter
   contract (providers and harnesses), state schema, release model, and
   the ID prefix scheme: the base registry from
-  ../concepts/id-prefix-catalog.md adopted, with the project
+  ../concepts/id-prefix-catalog.md adopted, with the repository
   customization model (per-type versus single-sequence decision ranges)
   recorded; the
   command naming convention locked before M0 ends via the man-page v1

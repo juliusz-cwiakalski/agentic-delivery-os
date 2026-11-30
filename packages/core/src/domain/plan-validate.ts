@@ -29,6 +29,7 @@ import {
   type PlanDoneArtifacts,
   type PlanInteraction,
   type PlanMember,
+  type PlanMemberDeclaration,
   type PlanPhaseKind,
   type PlanPhaseVerdict,
   type PlanScopeEcho,
@@ -378,7 +379,7 @@ type ValidatedDocument = {
   readonly tier?: string;
   readonly tierDeclaration?: PlanTierDeclaration;
   readonly perPhase: readonly PlanPhaseVerdict[];
-  readonly members?: readonly PlanMember[];
+  readonly members?: readonly PlanMemberDeclaration[];
   readonly errors: readonly PlanValidationError[];
 };
 
@@ -653,7 +654,9 @@ export const validatePlan = (input: PlanValidateInput): PlanValidateData => {
       ...(validated.tierDeclaration === undefined
         ? {}
         : { tierDeclaration: validated.tierDeclaration }),
-      ...(validated.members === undefined ? {} : { members: validated.members }),
+      ...(validated.members === undefined
+        ? {}
+        : { members: validated.members.map(echoOfDeclaration) }),
     };
   }
   return invalid(validated.errors, {
@@ -666,6 +669,26 @@ export const validatePlan = (input: PlanValidateInput): PlanValidateData => {
     perPhase: validated.perPhase,
   });
 };
+
+/** Project one in-memory declaration onto the delivered echo field names. */
+const echoOfDeclaration = (member: PlanMemberDeclaration): PlanMember => ({
+  repoKey: member.cloneKey,
+  slice: member.slice,
+  branch: member.branch,
+  ...(member.pullRequest === undefined ? {} : { pullRequest: member.pullRequest }),
+  ...(member.dependsOn === undefined ? {} : { dependsOn: member.dependsOn }),
+  gates: member.gates,
+});
+
+/** Recover one in-memory declaration from the delivered echo field names. */
+const declarationOfEcho = (member: PlanMember): PlanMemberDeclaration => ({
+  cloneKey: member.repoKey,
+  slice: member.slice,
+  branch: member.branch,
+  ...(member.pullRequest === undefined ? {} : { pullRequest: member.pullRequest }),
+  ...(member.dependsOn === undefined ? {} : { dependsOn: member.dependsOn }),
+  gates: member.gates,
+});
 
 /**
  * Recover the declared document shape from a valid verdict for downstream
@@ -691,6 +714,6 @@ export const planDocumentFromValidateData = (data: PlanValidateData): PlanDocume
       ...(phase.weightClass === undefined ? {} : { weightClass: phase.weightClass }),
       leases: phase.leases,
     })),
-    ...(data.members === undefined ? {} : { members: data.members }),
+    ...(data.members === undefined ? {} : { members: data.members.map(declarationOfEcho) }),
   };
 };

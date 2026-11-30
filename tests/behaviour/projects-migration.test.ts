@@ -34,7 +34,7 @@ import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
 } from "../fixtures/projects/production";
-import { createHostFixture, projectScopeFor } from "../fixtures/projects/state-scope";
+import { createHostFixture, cloneScopeFor } from "../fixtures/projects/state-scope";
 import { createRepository, removeDirectory } from "../fixtures/projects/temp-repos";
 import {
   createTestEdge,
@@ -141,7 +141,7 @@ describe("TC-PROJ-026 migration preserves bytes, modes, the audit chain, and the
     const harnesses: ProductionProjectsHarness[] = [];
     try {
       const checkout = createRepository(base, "migration-repo");
-      const scope = projectScopeFor({ cwd: checkout, hostRoot: host.hostRoot, home: host.home });
+      const scope = cloneScopeFor({ cwd: checkout, hostRoot: host.hostRoot, home: host.home });
       if (scope.scope.kind !== "project") throw new Error("expected a project scope");
       const projectRoot = scope.scope.stateLocation;
 
@@ -242,7 +242,7 @@ describe("TC-PROJ-027 legacy detection warns once and moves nothing", () => {
       expect(second.stderr.split(STATE_MIGRATION_NOTE_PATH).length - 1).toBe(1);
 
       // Migrated: the project root holds the store, the host root holds none.
-      const scope = projectScopeFor({ cwd: checkout, hostRoot: host.hostRoot, home: host.home });
+      const scope = cloneScopeFor({ cwd: checkout, hostRoot: host.hostRoot, home: host.home });
       if (scope.scope.kind !== "project") throw new Error("expected a project scope");
       mkdirSync(scope.scope.stateLocation, { recursive: true, mode: 0o700 });
       for (const name of Object.keys(before)) {
@@ -325,7 +325,7 @@ describe("TC-PROJ-028 the migration note is registered and distributed", () => {
       "Every other checkout starts fresh",
       "The owner-hold marker stays at the host root",
       "uses the declared `unbound`\nscope",
-      "Move the artifacts back from the project root to the host root",
+      "Move the artifacts back from the clone state root to the host root",
       "The delivery\nstore begins honouring that override in this change",
     ]) {
       expect(note, fragment).toContain(fragment.replace("\n", "\n"));

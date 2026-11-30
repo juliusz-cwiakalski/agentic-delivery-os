@@ -45,7 +45,7 @@ const writeCoverage = (root: string, coverage: Coverage): void => {
 export const familyViolations = (actual: readonly string[]): readonly string[] => {
   const failures: string[] = [];
   const expected = [...PROMPT_REQUIRED_COMMANDS];
-  if (actual.length !== 30) failures.push(`count ${actual.length} != 30`);
+  if (actual.length !== 32) failures.push(`count ${actual.length} != 32`);
   for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
   for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
   if (actual.at(-1) !== "sync") failures.push("tail is not sync");
@@ -96,10 +96,10 @@ describe("TC-INST-104 each conformance gate fails by name on an injected fixture
     // count, and the `provider` removal control keeps its own.
     const withoutLoop = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "loop");
     expect(familyViolations(withoutLoop)).toContain("missing loop");
-    expect(familyViolations(withoutLoop)).toContain("count 29 != 30");
+    expect(familyViolations(withoutLoop)).toContain("count 31 != 32");
     const withoutProvider = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "provider");
     expect(familyViolations(withoutProvider)).toContain("missing provider");
-    expect(familyViolations(withoutProvider)).toContain("count 29 != 30");
+    expect(familyViolations(withoutProvider)).toContain("count 31 != 32");
   });
 
   test("the help-entry mutant names the missing entry", () => {

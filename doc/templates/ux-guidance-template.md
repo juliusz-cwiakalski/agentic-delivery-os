@@ -18,7 +18,7 @@ summary: "UX design guidance — design system, accessibility, interaction patte
 
 # UX Design Guidance
 
-_Conditional — for UI-bearing projects. Sets the project-level UX baseline that per-change UX work builds on._
+_Conditional — for UI-bearing repositories. Sets the repository-level UX baseline that per-change UX work builds on._
 
 ## Design system / component library
 _The chosen design system and component library, and how to extend it._
@@ -55,7 +55,7 @@ _Colour, typography, spacing tokens, dark mode, and branding constraints._
 - Dark mode / branding: <constraints>
 
 ## Relationship to per-change conventions
-_Project-level guidance lives here. Per-change UX conventions (component tweaks, one-off patterns) live in `.ai/rules/ux-conventions.md`. Keep both aligned; do not duplicate project baseline into per-change rules._
+_Repository-level guidance lives here. Per-change UX conventions (component tweaks, one-off patterns) live in `.ai/rules/ux-conventions.md`. Keep both aligned; do not duplicate repository baseline into per-change rules._
 
-- Project-level (here): <UX baseline token>
+- Repository-level (here): <UX baseline token>
 - Per-change (`.ai/rules/ux-conventions.md`): <one-off pattern token>

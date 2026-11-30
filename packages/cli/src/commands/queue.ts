@@ -61,9 +61,9 @@ import {
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
-  isProjectScopedWorkData,
+  isProductScopedWorkData,
   type ProjectGroupWorkRead,
-  renderProjectScopedWorkText,
+  renderProductScopedWorkText,
 } from "./projects.js";
 import { collectStatusFacts, type StatusCommandRuntime } from "./status.js";
 
@@ -263,11 +263,11 @@ export type QueueCommandRuntime = {
   /** The delivered ready-only definition, preserved byte-for-byte. */
   readonly readyDefinition?: CommandDefinition;
   /**
-   * The group-scoped work read behind `queue list --project <groupKey>`
+   * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6). Absent means group scoping is not composed.
    */
   readonly readProjectGroup?: (
-    groupKey: string,
+    productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
   /** The additive live watch stream (GH-238 F-13); absent stays truthful. */
   readonly watch?: () => AsyncIterable<string>;
@@ -525,6 +525,7 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     "--reason",
     "--ref",
     "--project",
+    "--product",
     "--watch",
   ],
   ...(runtime.watch === undefined
@@ -543,11 +544,12 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     "--reason",
     "--ref",
     "--project",
+    "--product",
   ],
   positionals: { max: QUEUE_READY_MAX_POSITIONALS },
   humanText: (data: unknown): string =>
-    isProjectScopedWorkData(data)
-      ? renderProjectScopedWorkText(data)
+    isProductScopedWorkData(data)
+      ? renderProductScopedWorkText(data)
       : renderQueueHuman(data as never),
   humanFailureText: (): string => humanFailure(),
   handler: async (invocation) => {
@@ -563,8 +565,18 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     }
     // `--project` belongs to `queue list` only (GH-309 F-6, NG-3): no other
     // queue verb gains group scoping.
-    if (invocation.flags["--project"] !== undefined && subcommand !== "list") {
+    if (
+      (invocation.flags["--project"] !== undefined ||
+        invocation.flags["--product"] !== undefined) &&
+      subcommand !== "list"
+    ) {
       return fullGrammarRejection("project-unsupported");
+    }
+    if (
+      typeof invocation.flags["--project"] === "string" &&
+      typeof invocation.flags["--product"] === "string"
+    ) {
+      return invocationRefusal("product-project-conflict");
     }
     if (subcommand === "ready") {
       if (runtime.readyDefinition === undefined) {
@@ -576,14 +588,17 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     if (subcommand === "list") {
       if (first !== undefined) return fullGrammarRejection("list-positionals");
       // The additive group form (GH-309 F-6): `queue list --project
-      // <groupKey>` applies the one aggregation clause; the unscoped form is
+      // <productKey>` applies the one aggregation clause; the unscoped form is
       // untouched.
-      const groupKey = invocation.flags["--project"];
-      if (groupKey !== undefined) {
-        if (typeof groupKey !== "string" || runtime.readProjectGroup === undefined) {
+      const productKey =
+        typeof invocation.flags["--product"] === "string"
+          ? invocation.flags["--product"]
+          : invocation.flags["--project"];
+      if (productKey !== undefined) {
+        if (typeof productKey !== "string" || runtime.readProjectGroup === undefined) {
           return invocationRefusal("project-scope-unavailable");
         }
-        const scoped = await runtime.readProjectGroup(groupKey);
+        const scoped = await runtime.readProjectGroup(productKey);
         if (!scoped.ok) {
           return {
             error: {

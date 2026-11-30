@@ -13,7 +13,7 @@ it never edits the working tree it is run from.
 The drill replaces the working-name values in the branding resolver and the
 legacy compatibility adapter mapping inside a temporary copy, then runs the full
 verification battery. A green run proves the rename is one seam swap: the CLI,
-the runtime, and the product directory follow the branding values without any
+the runtime, and the tool directory follow the branding values without any
 other name literal.
 
 ## Procedure
@@ -29,7 +29,7 @@ other name literal.
 | RD-7 | Run the package publish dry-run. | `pnpm -r publish --dry-run --no-git-checks` |
 | RD-8 | Compare the frozen MCP tool-list snapshot with the branding projection: the committed fixture stays unchanged, and a second brand changes only the served-name prefix while catalog order, descriptions, and schemas stay fixed. | `bun test tests/structure/mcp-contract.test.ts`; regenerate only with `bun run tests/fixtures/mcp/regenerate.ts --write` and review the fixture diff |
 | RD-9 | Capture the OpenCode tool-list snapshot from the host integration and compare it with the frozen snapshot. | OpenCode tool-list snapshot diff |
-| RD-10 | Assert rename survival: the root `.gitignore` still matches the renamed project-local config path, and every root workspace file is name-free or derived from branding. | `git check-ignore -q "$CONFIG_DIR/config.local.yaml"` plus a review of the root workspace files |
+| RD-10 | Assert rename survival: the root `.gitignore` still matches the renamed repository-local config path, and every root workspace file is name-free or derived from branding. | `git check-ignore -q "$CONFIG_DIR/config.local.yaml"` plus a review of the root workspace files |
 | RD-11 | Record the run and its result in the change that triggers the drill. | Execution obligation |
 
 ## MCP tool-list snapshot (RD-8)
@@ -38,8 +38,8 @@ The frozen artifact is `tests/fixtures/mcp/tool-list.snapshot.json`. It is the c
 
 ## Rename-survival assertions (RD-10)
 
-1. The root `.gitignore` still matches the renamed project-local config path
-   (`config.local.yaml` under the renamed product directory).
+1. The root `.gitignore` still matches the renamed repository-local config path
+   (`config.local.yaml` under the renamed brand configuration directory).
 2. Every root workspace file is name-free or derived from branding.
 
 ## Execution obligation

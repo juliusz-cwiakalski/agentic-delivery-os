@@ -236,7 +236,7 @@ import {
   resolveMergeGateSet,
   resolveMetricsBurnRate,
   resolveMetricsWindow,
-  resolveProjectScope,
+  resolveCloneScope,
   resolveQueueSettings,
   resolveQueueWeight,
   resumeCeremony,
@@ -609,6 +609,14 @@ import {
   toQueueReadData,
 } from "./commands/queue.js";
 import { createReposCommandDefinition, type ReposCommandRuntime } from "./commands/repos.js";
+import { createClonesCommandDefinition, type ClonesCommandRuntime } from "./commands/clones.js";
+import { renderClonesText } from "./output/repos-text.js";
+import { isProductsListData, renderProductsText } from "./output/projects-text.js";
+import type { ClonesListData } from "@delivery-os/core/contracts";
+import {
+  createProductsCommandDefinition,
+  type ProductsCommandRuntime,
+} from "./commands/products.js";
 import {
   createRetroCommandDefinition,
   type RetroCommandRuntimeWithActions,
@@ -909,7 +917,7 @@ const readPlanContext = (
   if (!artifact.ok || artifact.artifact.kind !== "yaml") {
     return { planPresent: false, phases: [] };
   }
-  const parsed = parseConfigYaml(artifact.text, "project-committed", artifact.artifact.path);
+  const parsed = parseConfigYaml(artifact.text, "repository-committed", artifact.artifact.path);
   return parsed.ok
     ? { planPresent: true, phases: planPhasesOf(parsed.facts.values) }
     : { planPresent: true, phases: [] };
@@ -1738,7 +1746,7 @@ const stateDirectoryFor = (options: EdgeOptions): string | undefined => {
   const environment = options.environment ?? {};
   const home = options.homeDirectory === undefined ? {} : { homeDirectory: options.homeDirectory };
   if (options.cwd !== undefined) {
-    const scope = resolveProjectScope({
+    const scope = resolveCloneScope({
       environment,
       environmentPrefix: options.brand.environmentPrefix,
       stateDirectoryName: options.brand.stateDirectoryName,
@@ -1868,11 +1876,11 @@ export type StatusComposition = {
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
   /**
-   * The group-scoped work read behind `status --project <groupKey>`
+   * The group-scoped work read behind `status --project <productKey>`
    * (GH-309 F-5, F-6); absent leaves the digest-only surface.
    */
   readonly readProjectGroup?: (
-    groupKey: string,
+    productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
 };
 
@@ -3746,7 +3754,7 @@ export const createPlanCommandRuntime = (options: PlanRuntimeOptions): PlanComma
   readDiff:
     options.readDiff ?? ((workItemRef) => ({ ok: false, reason: "unreadable", workItemRef })),
   parseYaml: (text) => {
-    const parsed = parseConfigYaml(text, "project-committed", "plan.yaml");
+    const parsed = parseConfigYaml(text, "repository-committed", "plan.yaml");
     return parsed.ok
       ? { ok: true, value: parsed.facts.values }
       : { ok: false, reason: "unparseable" };
@@ -3811,7 +3819,7 @@ export type BoardComposition = {
   readonly hostIndexPath?: () => string;
   readonly parseHostIndex?: (text: string) => BoardHostIndexDocument | undefined;
   readonly rootExists?: (root: string) => boolean;
-  readonly stateLocationFor?: (projectKey: string) => string;
+  readonly stateLocationFor?: (cloneKey: string) => string;
   readonly openStore?: (stateLocation: string) => StateStorePort;
   /**
    * GH-412: the bounded behind resolver over one repository's lane records, read
@@ -3847,7 +3855,7 @@ export type BoardHostIndexRead =
 /** The parsed host-index facts the board selection consumes. */
 export type BoardHostIndexDocument = {
   readonly projects: readonly {
-    readonly projectKey: string;
+    readonly cloneKey: string;
     readonly root: string;
     readonly stateLocation: string;
   }[];
@@ -3901,7 +3909,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     if (identity.kind !== "resolved") return undefined;
     const markerRead = readProjectIdentityMarker(identity.commonDir);
     if (markerRead.state !== "present") return undefined;
-    return parseProjectIdentityMarker(markerRead.text)?.projectKey;
+    return parseProjectIdentityMarker(markerRead.text)?.cloneKey;
   };
 
   const readTrackerFor = async (
@@ -3989,13 +3997,13 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         readonly keys: readonly string[];
         readonly entries: ReadonlyMap<
           string,
-          { readonly projectKey: string; readonly root: string; readonly stateLocation: string }
+          { readonly cloneKey: string; readonly root: string; readonly stateLocation: string }
         >;
       }
     | { readonly ok: false; readonly summary: string } => {
     const entries = new Map<
       string,
-      { readonly projectKey: string; readonly root: string; readonly stateLocation: string }
+      { readonly cloneKey: string; readonly root: string; readonly stateLocation: string }
     >();
     const keys = new Set<string>();
     const read = composition.readHostIndex?.();
@@ -4012,9 +4020,9 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
       }
       for (const entry of document.projects) {
         if (!(composition.rootExists?.(entry.root) ?? true)) continue;
-        if (keys.has(entry.projectKey)) continue;
-        keys.add(entry.projectKey);
-        entries.set(entry.projectKey, entry);
+        if (keys.has(entry.cloneKey)) continue;
+        keys.add(entry.cloneKey);
+        entries.set(entry.cloneKey, entry);
       }
     }
     if (invoking !== undefined && !keys.has(invoking)) {
@@ -4067,7 +4075,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         readonly selection: string;
         readonly entries: ReadonlyMap<
           string,
-          { readonly projectKey: string; readonly root: string; readonly stateLocation: string }
+          { readonly cloneKey: string; readonly root: string; readonly stateLocation: string }
         >;
       }
     | undefined;
@@ -4288,9 +4296,11 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     resolve: (invocation) => {
       const invoking = composition.repositoryKey ?? deriveRepositoryKey(composition.repository.cwd);
       const projectFlag =
-        typeof invocation.flags["--project"] === "string"
-          ? (invocation.flags["--project"] as string)
-          : undefined;
+        typeof invocation.flags["--clone"] === "string"
+          ? (invocation.flags["--clone"] as string)
+          : typeof invocation.flags["--project"] === "string"
+            ? (invocation.flags["--project"] as string)
+            : undefined;
       const all = invocation.flags["--all"] === true;
       if (!all && projectFlag === undefined) {
         // The default form performs ZERO host-index reads and uses only the
@@ -4645,6 +4655,8 @@ export type ConfigProgramOptions = {
   readonly metrics?: MetricsCompositionOptions;
   readonly projects?: ProjectsCommandRuntime;
   readonly repos?: ReposCommandRuntime;
+  readonly clones?: ClonesCommandRuntime;
+  readonly products?: ProductsCommandRuntime;
   readonly events?: EventsCommandRuntime;
 };
 
@@ -5316,7 +5328,7 @@ const validateProviderMigrateProposal = (
   yaml: string,
   catalog: ConfigCatalog,
 ): { readonly ok: true } | { readonly ok: false; readonly detail: string } => {
-  const parsed = parseConfigYaml(yaml, "project-committed", "migration proposal");
+  const parsed = parseConfigYaml(yaml, "repository-committed", "migration proposal");
   if (!parsed.ok) return { ok: false, detail: "the proposal is not a parseable document" };
   const values: Record<string, unknown> = { ...parsed.facts.values };
   const schemaReference = values.$schema;
@@ -5430,7 +5442,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
       ...(selectedConfig === undefined ? {} : { selectedConfig }),
       enableSystemConfig: flags["--enable-system-config"] === true,
       enableUserConfig: flags["--enable-user-config"] === true,
-      enableProjectLocalConfig: flags["--enable-project-local-config"] === true,
+      enableProjectLocalConfig:
+        flags["--enable-repository-local-config"] === true ||
+        flags["--enable-project-local-config"] === true,
       configurationDirectoryName: brand.configDirectoryName,
       ...(options.priorConfigurationDirectoryName === undefined
         ? {}
@@ -5976,6 +5990,20 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.repos !== undefined) {
     commands.repos = createReposCommandDefinition(options.repos);
+  }
+  if (options.clones !== undefined) {
+    const definition = createClonesCommandDefinition(options.clones);
+    commands.clones = {
+      ...definition,
+      humanText: (data: unknown) => renderClonesText(data as ClonesListData),
+    };
+  }
+  if (options.products !== undefined) {
+    const definition = createProductsCommandDefinition(options.products);
+    commands.products = {
+      ...definition,
+      humanText: (data: unknown) => (isProductsListData(data) ? renderProductsText(data) : ""),
+    };
   }
   // The taxonomy reference surface (GH-290 F-2, DEC-F): registered when the edge
   // is given the runtime, which is the declaration itself.
@@ -6924,11 +6952,11 @@ export type QueueComposition = {
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
   /**
-   * The group-scoped work read behind `queue list --project <groupKey>`
+   * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6); absent leaves the repository-scoped read only.
    */
   readonly readProjectGroup?: (
-    groupKey: string,
+    productKey: string,
   ) => ProjectGroupWorkRead | Promise<ProjectGroupWorkRead>;
   /**
    * The per-item tracker delivery-state read for `queue reconcile` (GH-292
@@ -7366,7 +7394,7 @@ const watchStreamFor = (
 /** One resolved add target for a declared member (GH-310 DEC-21, DM-6). */
 type QueueMemberTarget = {
   readonly ref: string;
-  readonly repoKey: string;
+  readonly cloneKey: string;
   readonly edges: readonly string[];
 };
 
@@ -7391,11 +7419,11 @@ const declaredMemberTargets = (
   const selected =
     parsed === undefined
       ? declared
-      : declared.filter((member) => member.repoKey === parsed.repoKey);
+      : declared.filter((member) => member.cloneKey === parsed.cloneKey);
   if (selected.length === 0) return undefined;
   return selected.map((member, index) => ({
-    ref: memberRefFor(changeRef, member.repoKey),
-    repoKey: member.repoKey,
+    ref: memberRefFor(changeRef, member.cloneKey),
+    cloneKey: member.cloneKey,
     edges: [
       ...(member.dependsOn ?? []).map((dependency) => memberRefFor(changeRef, dependency)),
       ...(index === 0 ? (cliDeps ?? []) : []),
@@ -7476,7 +7504,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
       for (const target of targets) {
         const declared = declareQueueEntry(composition.store, {
           ref: target.ref,
-          repository: target.repoKey,
+          repository: target.cloneKey,
           ...(input.priority === undefined ? {} : { priority: input.priority }),
           ...(target.edges.length === 0 ? {} : { edges: target.edges }),
           recordedAt: composition.nowIso(),
@@ -7508,7 +7536,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         result: memberAddResult(outcomes),
         members: targets.map((target) => ({
           ref: target.ref,
-          repoKey: target.repoKey,
+          cloneKey: target.cloneKey,
           lane: target.ref,
         })),
       };

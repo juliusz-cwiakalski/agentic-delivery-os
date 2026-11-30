@@ -21,17 +21,17 @@ machine names.
 
 | Capability | State today | Assessment |
 |---|---|---|
-| Cross-project portfolio selection | Projects contract exists (`packages/core/src/contracts/projects.ts`); no cross-project read surface | Partial - M4-S5 adds project-scoped views; S13 adds runner attribution |
+| Cross-product portfolio selection | Projects contract exists (`packages/core/src/contracts/projects.ts`); no cross-product read surface | Partial - M4-S5 adds product-scoped views; S13 adds runner attribution |
 | Priority order and why | Queue, leases, attempts, and dispatch admission exist; priority-change history is not retained | Partial - record queue plan snapshots and reasons with timestamps |
 | Timeline, planned vs actual | Ledger events and phase records carry timestamps; scheduling intent is not persisted separately | Partial - M4-S6 must separate planned from observed |
-| Ticket versus repository work | A project maps to a workspace; a work item spanning several repositories is not representable | **Gap** - project model must allow multiple repositories per project |
+| Ticket versus repository work | A product maps to a workspace; a work item spanning several repositories is not representable | **Gap** - product model must allow multiple repositories per product |
 | Provider, quota, usage over time | `provider resolve|quota|parks|watch` and `spend` exist; telemetry in flight (M3-S1); no retained timeline | Partial - F2 plus retention in M4-S6 |
 | Tracker deep links | Adapters own issue identity; no navigable URL projection on work items | **Gap (cheap)** - add an external URL to the work-item projection |
 | Issue browser | Tracker read adapters exist | UI-side; no core gap beyond URL and links |
-| Sprints and milestones | Milestones used in this repository; no generic iteration mapping | Partial - optional mapping in project config |
+| Sprints and milestones | Milestones used in this repository; no generic iteration mapping | Partial - optional mapping in repository config |
 | Delivery analytics | Spend, metrics, telemetry (M3-S1) | Partial - retention and correlation in M4-S6 |
 | CI run and wait analysis | Platform adapters read checks and pipelines | Partial - store run id, attempt, timestamps, conclusion |
-| Question inbox | `blockers list|answer` exists; cross-project durability unverified | Partial - M4-S15 |
+| Question inbox | `blockers list|answer` exists; cross-product durability unverified | Partial - M4-S15 |
 | Artifact library | No delivery-evidence references | **Gap** - M4-S14 (references only; binaries stay out of Git) |
 | Image/video annotation | None, and none needed in the core | UI-owned; the core accepts a reference plus feedback |
 | AI visual review, optional gates | Blockers and gates exist | UI-owned; optional gate expressed through existing workflow |
@@ -42,7 +42,7 @@ machine names.
 
 These are constraints on work already planned, not new subsystems:
 
-1. **Nullable attribution on every versioned record.** Project, runner, session,
+1. **Nullable attribution on every versioned record.** product, runner, session,
    agent role, provider, and model fields exist where a record can carry them.
    Unknown is `null` or absent, never invented.
 2. **Planned and actual are separate.** Queue plans are recorded with a reason
@@ -50,7 +50,7 @@ These are constraints on work already planned, not new subsystems:
    surface may present a plan as history.
 3. **Additive-only machine schemas.** Every read surface has `--json`, schemas
    are versioned, and additive fields are ignored by older readers.
-4. **Multiple repositories per project.** The project model must not assume one
+4. **Multiple repositories per product.** The product model must not assume one
    repository; a work item may produce several repository tracks.
 5. **External tracker identity and URL** are projected on work items so any
    consumer can navigate without re-implementing tracker logic.
@@ -76,7 +76,7 @@ provider-specific quota probes beyond declared adapters.
 
 | Capability | Story |
 |---|---|
-| Cross-project views, project-scoped queues | GH-337 era work; M4-S5 |
+| Cross-product views, product-scoped queues | GH-337 era work; M4-S5 |
 | Runner identity and topology | GH-358 (M4-S13) |
 | Artifact references | GH-359 (M4-S14) |
 | Question inbox durability | GH-360 (M4-S15) |

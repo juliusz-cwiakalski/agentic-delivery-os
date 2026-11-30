@@ -45,9 +45,9 @@ const applied = (result: Awaited<ReturnType<typeof runMemberCloseout>>["result"]
   return result.data;
 };
 
-const memberOf = (data: CloseoutData, repoKey: string): CloseoutMemberReport => {
-  const member = data.members?.find((entry) => entry.repoKey === repoKey);
-  if (member === undefined) throw new Error(`missing member ${repoKey}`);
+const memberOf = (data: CloseoutData, cloneKey: string): CloseoutMemberReport => {
+  const member = data.members?.find((entry) => entry.repoKey === cloneKey);
+  if (member === undefined) throw new Error(`missing member ${cloneKey}`);
   return member;
 };
 
@@ -66,8 +66,8 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
     expect(data.mode).toBe("applied");
     expect(data.members).toHaveLength(2);
     expect(data.members?.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
     for (const entry of data.members ?? []) {
       expect(Object.keys(entry).sort()).toEqual([...MEMBER_FIELDS].sort());
@@ -75,15 +75,15 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
       expect(CLOSEOUT_MEMBER_ISSUE_APPLY_OUTCOMES).toContain(entry.issueClosure as never);
       expect(entry.landed).toBe(true);
     }
-    expect(memberOf(data, API_MEMBER.repoKey)).toEqual({
-      repoKey: API_MEMBER.repoKey,
+    expect(memberOf(data, API_MEMBER.cloneKey)).toEqual({
+      repoKey: API_MEMBER.cloneKey,
       branch: API_MEMBER.branch,
       cleanup: "applied",
       pullRequest: API_MEMBER.pullRequest,
       issueClosure: "applied",
       landed: true,
     });
-    expect(memberOf(data, WEB_MEMBER.repoKey).cleanup).toBe("applied");
+    expect(memberOf(data, WEB_MEMBER.cloneKey).cleanup).toBe("applied");
   });
 
   test("the twelve delivered step ids and the aggregate outcomes are unchanged", async () => {
@@ -124,12 +124,12 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
         })
       ).result,
     );
-    expect(memberOf(data, API_MEMBER.repoKey)).toMatchObject({
+    expect(memberOf(data, API_MEMBER.cloneKey)).toMatchObject({
       cleanup: "applied",
       issueClosure: "satisfied",
     });
     // `web`'s branch is already absent: satisfied, and no tracked issue: noop.
-    expect(memberOf(data, WEB_MEMBER.repoKey)).toMatchObject({
+    expect(memberOf(data, WEB_MEMBER.cloneKey)).toMatchObject({
       cleanup: "satisfied",
       issueClosure: "skipped-noop",
     });
@@ -146,11 +146,11 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
         })
       ).result,
     );
-    expect(memberOf(gap, API_MEMBER.repoKey)).toMatchObject({
+    expect(memberOf(gap, API_MEMBER.cloneKey)).toMatchObject({
       cleanup: "applied",
       issueClosure: "skipped-gap",
     });
-    expect(memberOf(gap, WEB_MEMBER.repoKey)).toMatchObject({
+    expect(memberOf(gap, WEB_MEMBER.cloneKey)).toMatchObject({
       cleanup: "applied",
       issueClosure: "applied",
     });
@@ -166,8 +166,8 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
-      const webRef = memberRef(WEB_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
+      const webRef = memberRef(WEB_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       seedQueueEntry(harness, webRef, "host/owner/web");
       const result = await harness.run();
@@ -191,9 +191,9 @@ describe("TC-XCLOSE-001 both merged: ordered six-field entries and apply-column 
     expect(CLOSEOUT_MAX_MEMBERS).toBe(8);
     const plan = buildCloseoutPlan(memberCloseoutFacts(bothMerged()));
     expect(plan.members).toHaveLength(2);
-    expect(plan.members?.map((entry) => entry.observation.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+    expect(plan.members?.map((entry) => entry.observation.cloneKey)).toEqual([
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
   });
 });
@@ -211,9 +211,9 @@ describe("TC-XCLOSE-002 partial landing: nothing claims an unlanded member", () 
     const report = applied(
       (await runMemberCloseout({ observations, apply: true, factsOverrides: branches })).result,
     );
-    expect(memberOf(report, API_MEMBER.repoKey).landed).toBe(true);
-    expect(memberOf(report, WEB_MEMBER.repoKey).landed).toBe(false);
-    expect(memberOf(report, WEB_MEMBER.repoKey).issueClosure).toBe("skipped-noop");
+    expect(memberOf(report, API_MEMBER.cloneKey).landed).toBe(true);
+    expect(memberOf(report, WEB_MEMBER.cloneKey).landed).toBe(false);
+    expect(memberOf(report, WEB_MEMBER.cloneKey).issueClosure).toBe("skipped-noop");
     // The change-level transition is still planned and applied.
     expect(stepOutcome(report, "ticket-to-done")).toBe("applied");
     expect(stepOutcome(report, "branch-cleanup")).toBe("applied");
@@ -224,8 +224,8 @@ describe("TC-XCLOSE-002 partial landing: nothing claims an unlanded member", () 
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
-      const webRef = memberRef(WEB_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
+      const webRef = memberRef(WEB_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       seedQueueEntry(harness, webRef, "host/owner/web");
       const result = await harness.run();
@@ -252,8 +252,8 @@ describe("TC-XCLOSE-002 partial landing: nothing claims an unlanded member", () 
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
-      const webRef = memberRef(WEB_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
+      const webRef = memberRef(WEB_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       seedQueueEntry(harness, webRef, "host/owner/web");
       seedQueueLease(harness, { holder: "dispatch", ref: apiRef });
@@ -280,7 +280,7 @@ describe("TC-XCLOSE-002 partial landing: nothing claims an unlanded member", () 
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       const first = await harness.run();
       expect(first.ok).toBe(true);
@@ -314,8 +314,8 @@ describe("TC-XCLOSE-003 unsafe squash predicate: refused without deleting or dis
     });
     const data = applied(harness.result);
     expect(data.mode).toBe("plan");
-    expect(memberOf(data, WEB_MEMBER.repoKey).cleanup).toBe("would-refuse");
-    expect(memberOf(data, API_MEMBER.repoKey).cleanup).toBe("would-apply");
+    expect(memberOf(data, WEB_MEMBER.cloneKey).cleanup).toBe("would-refuse");
+    expect(memberOf(data, API_MEMBER.cloneKey).cleanup).toBe("would-apply");
     for (const entry of data.members ?? []) {
       expect(CLOSEOUT_MEMBER_CLEANUP_PLAN_OUTCOMES).toContain(entry.cleanup as never);
       expect(CLOSEOUT_MEMBER_ISSUE_PLAN_OUTCOMES).toContain(entry.issueClosure as never);
@@ -381,8 +381,8 @@ describe("TC-XCLOSE-001/002 DEC-23 fold, the member issue identity, and the chan
     expect(targets).toEqual(["183", API_MEMBER.issue, WEB_MEMBER.issue]);
     for (const target of targets) {
       expect(target).not.toContain("@");
-      expect(target).not.toBe(memberRef(API_MEMBER.repoKey));
-      expect(target).not.toBe(memberRef(WEB_MEMBER.repoKey));
+      expect(target).not.toBe(memberRef(API_MEMBER.cloneKey));
+      expect(target).not.toBe(memberRef(WEB_MEMBER.cloneKey));
     }
     expect(stepOutcome(data, "ticket-to-done")).toBe("applied");
   });
@@ -398,7 +398,7 @@ describe("TC-XCLOSE-001/002 DEC-23 fold, the member issue identity, and the chan
       provider: { knownEntityIds: ["183", WEB_MEMBER.issue] },
     });
     const data = applied(harness.result);
-    expect(memberOf(data, API_MEMBER.repoKey).issueClosure).toBe("skipped-noop");
+    expect(memberOf(data, API_MEMBER.cloneKey).issueClosure).toBe("skipped-noop");
     const targets = harness.provider.calls
       .filter((call) => call.kind === "transitionWorkItem")
       .map((call) => call.target);
@@ -457,8 +457,8 @@ describe("TC-XCLOSE-004 plan mode writes nothing and reports the member shape", 
     const data = closeoutData(run.envelope);
     expect(data.mode).toBe("plan");
     expect(data.members?.map((entry) => entry.repoKey)).toEqual([
-      API_MEMBER.repoKey,
-      WEB_MEMBER.repoKey,
+      API_MEMBER.cloneKey,
+      WEB_MEMBER.cloneKey,
     ]);
     for (const entry of data.members ?? []) {
       expect(Object.keys(entry).sort()).toEqual([...MEMBER_FIELDS].sort());

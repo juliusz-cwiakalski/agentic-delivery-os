@@ -795,7 +795,7 @@ test_local_dry_run() {
 
 test_local_requires_git_dir() {
   # Deterministic: create a real git repo and run --local from a subdirectory
-  # (no .git in CWD). This reliably hits the "Not a project root" branch
+  # (no .git in CWD). This reliably hits the "Not a repository root" branch
   # regardless of where TMPDIR lives. (Previously the result depended on
   # whether TMPDIR itself sat inside a git repo.)
   local repo="${_test_tmpdir}/repo"
@@ -810,7 +810,7 @@ test_local_requires_git_dir() {
   )" || exit_code=$?
 
   assert_exit_code 2 "${exit_code}" "Should fail when not at git root"
-  assert_contains "${stdout}" "Not a project root" "Should mention not a project root"
+  assert_contains "${stdout}" "Not a repository root" "Should mention not a repository root"
 }
 
 # ============================================================================

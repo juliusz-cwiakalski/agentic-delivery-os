@@ -58,7 +58,7 @@ export const compareText = (left: string, right: string): number => {
 /**
  * Canonical queue-ref identity: uppercase the ASCII prefix and normalize the
  * numeric suffix so `GH-010` and `GH-10` are one identity. A declared member
- * ref `<canonicalChangeRef>@<repoKey>` canonicalizes its change-ref part exactly
+ * ref `<canonicalChangeRef>@<cloneKey>` canonicalizes its change-ref part exactly
  * the same way and preserves the declared repository key (GH-310 DEC-2, DM-6).
  * Returns `undefined` for a value outside either declared grammar or the length
  * bound.
@@ -66,7 +66,7 @@ export const compareText = (left: string, right: string): number => {
 export const canonicalQueueRef = (value: string): string | undefined => {
   const text = value.trim();
   const member = parseMemberRef(text);
-  if (member !== undefined) return memberRefFor(member.changeRef, member.repoKey);
+  if (member !== undefined) return memberRefFor(member.changeRef, member.cloneKey);
   const match = REF_PARTS.exec(text);
   if (match === null) return undefined;
   const prefix = (match[1] ?? "").toUpperCase();

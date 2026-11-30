@@ -2,7 +2,7 @@
  * The `repos list` command (GH-309 F-7, DM-3, ODR-0004).
  *
  * The flat record set under its delivered name: `repos list [--json]` returns
- * the renamed `repos.v1` payload (`data.repos[]` with `repoKey`, `root`,
+ * the renamed `repos.v1` payload (`data.repos[]` with `cloneKey`, `root`,
  * `stateLocation`, `daemonReachable`, `handoverState`, plus
  * `hostIndexRevision`). The handler owns no stream writes and chooses no exit
  * code: a classified failure carries the identity its table row projects. The

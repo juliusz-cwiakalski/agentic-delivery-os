@@ -176,7 +176,7 @@ The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 `<host root>/owner-hold`, where the host root is an absolute `<PREFIX>_STATE_DIR`
 when set and otherwise `<home>/<stateDirectoryName>`; there is no marker-path
 override, existing state is never migrated, and the hold is never narrowed to
-one project.
+one product.
 
 ### Evidence model
 
@@ -427,7 +427,7 @@ One run performs at most two network reads, one configuration resolve, and one v
 | Closed-evidence rule | An unobserved, failed, or unattempted read is never an `ok` verdict and never a fabricated detail; verified-empty and observed-empty are the only zero-claim paths. |
 | Wiring-neutral park | An active provider park whose cause is capacity, environment, or loop-cap (`peak-window`, `quota-exhausted`, `provider-outage`, `chain-exhausted`, `reevaluation-cap`); reported in detail with cause, expiry, and a `provider quota` directive, but not a wiring defect. |
 | Credential-caused park | An active provider park with cause `credential-missing` or `credential-rejected`; a recorded wiring defect that fails the provider check. |
-| Doctor-unable-to-run | Failures outside per-check execution (composition, aggregation, envelope assembly, serialization) classified through the existing chain; platform-category outcomes project exit `2`. |
+| Doctor-unable-to-run | Failures outside per-check execution (composition, aggregation, envelope assembly, serialization) classified through the existing chain; platform-category outcomes map to exit `2`. |
 | Failure summary | The deterministic one-line summary on the `doctor.check.failed` envelope naming every failing check with its verdict and fix hint in fixed area order. |
 | Doctor report | The `delivery.doctor.v1` success payload: schema version, generation time, repository binding, five checks, and summary counts. |
 

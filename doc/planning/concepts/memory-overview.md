@@ -42,9 +42,9 @@ The master invariant (everything else follows from it):
 Different memories need different rules of truth and forgetting. ADOS
 uses nine content types. The table is the mental model; the right column
 shows where each type already lives, or will live, in an ADOS-driven
-project.
+product.
 
-| Type | What it holds | Example | Home in an ADOS project | Forgetting rule |
+| Type | What it holds | Example | Home in an ADOS product | Forgetting rule |
 |---|---|---|---|---|
 | Working state | Current plan, next step, blockers | "schema done, tests remain" | `.ai/local/**` session state, `chg-<ref>-pm-notes.yaml` | Ephemeral by design |
 | Episode | One trajectory and its outcome | The ticket, the attempts, the review verdict | `doc/changes/<ref>/**` (the change capsule) | Rank decay; archive on merge |
@@ -78,7 +78,7 @@ flowchart TD
 ```
 
 Each scope answers a different question: session = "what am I doing",
-change = "what happened on this ticket", project = "what is true and how
+change = "what happened on this ticket", product = "what is true and how
 we work here", fleet = "what is true and how we work everywhere".
 Promotion is rare and upward; nothing durable stays only at the bottom,
 and nothing speculative jumps straight to the top.
@@ -161,7 +161,7 @@ and promotion engine at every scope.
 
 ## Adoption in two tracks
 
-- **Practices now** (no tooling required): any ADOS-driven project can
+- **Practices now** (no tooling required): any ADOS-driven product can
   adopt the layout, the capture bar, and the promotion rules today. See
   [memory-practices.md](memory-practices.md).
 - **Tooling by milestone**: lint and layout land with the quality gates,

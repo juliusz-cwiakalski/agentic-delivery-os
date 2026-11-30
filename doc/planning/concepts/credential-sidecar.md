@@ -89,7 +89,7 @@ executes it and streams stdout, stderr, and the exit code back.
   answers them via a credential-helper hook that asks the sidecar.
 - **Configurable policy**: which tools are shimmed versus considered
   safe for direct execution with stdio pass-through is a policy list
-  (per contract or per project): deterministic, credential-free tools
+  (per contract or per product): deterministic, credential-free tools
   run natively in the delivery container; anything touching a
   provider goes through the shim.
 - **The command line is an injection surface**: forwarded argv is
@@ -159,7 +159,7 @@ acceptable cost.
 
 - Bash era (today): keys live in the coordinator environment; per-op
   policy checks are the scripts. The sidecar arrives with the CLI.
-- CLI era: sidecar per host (or per project), delivery containers
+- CLI era: sidecar per host (or per product), delivery containers
   zero-key, traps seeded, token revocation wired to demotion and
   veto.
 - Exceptions: anything that genuinely needs a direct credential
@@ -191,7 +191,7 @@ without redesign:
 
 1. Token shape and rotation cadence (per delivery vs per session vs
    per N minutes) and the revocation fan-out latency budget.
-2. Sidecar scope: per host shared across projects versus per project
+2. Sidecar scope: per host shared across projects versus per product
    (isolation versus operational overhead).
 3. Offline and degraded mode: sidecar unreachable means no external
    operations - align with fail-closed (acceptable) but define what

@@ -11,15 +11,15 @@ export const CONFIG_LAYERS = [
   "defaults",
   "system",
   "user-global",
-  "project-committed",
-  "project-local",
+  "repository-committed",
+  "repository-local",
   "environment",
   "cli",
 ] as const;
 export type ConfigLayer = (typeof CONFIG_LAYERS)[number];
 export type ConfigFileLayer = Extract<
   ConfigLayer,
-  "system" | "user-global" | "project-committed" | "project-local"
+  "system" | "user-global" | "repository-committed" | "repository-local"
 >;
 export type ConfigPosition = { readonly line: number; readonly column?: number };
 export type ConfigLocation = {

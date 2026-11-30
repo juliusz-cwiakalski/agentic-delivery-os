@@ -14,6 +14,7 @@ import {
   hostIndexDocumentPath,
   readHostIndexFile,
 } from "../../packages/adapters/src/file/host-index-store";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { appendDispatchHandover } from "../../packages/core/src/app/dispatch-ledger";
 import { maintainHostIndex } from "../../packages/core/src/app/host-index";
 import { projectStateRoot } from "../../packages/core/src/app/state-scope";
@@ -119,25 +120,22 @@ describe("TC-PROJ-037 bounded work", () => {
 
       // Seed a 200-entry index and 200 materialized empty project roots.
       const seeded = Array.from({ length: 200 }, (_, index) => {
-        const projectKey = `seeded-${String(index).padStart(3, "0")}-00000000`;
-        const stateLocation = projectStateRoot(host.hostRoot, projectKey);
+        const cloneKey = `seeded-${String(index).padStart(3, "0")}-00000000`;
+        const stateLocation = projectStateRoot(host.hostRoot, cloneKey);
         mkdirSync(stateLocation, { recursive: true, mode: 0o700 });
         // A recorded checkout root must exist or the row is not reported, so the
         // seeded host mirrors real checkouts with the checkout directory present.
         const checkoutRoot = join(base, `seeded-root-${String(index)}`);
         mkdirSync(checkoutRoot, { recursive: true });
         return {
-          projectKey,
+          cloneKey,
           projectIdentifier: `${String(index).padStart(8, "0")}${"0".repeat(24)}`,
           root: checkoutRoot,
           stateLocation,
           lastWrittenAt: "2026-11-11T08:00:00.000Z",
         };
       });
-      writeFileSync(
-        hostIndexDocumentPath(host.hostRoot),
-        `${JSON.stringify({ schema: HOST_INDEX_SCHEMA, revision: 5, projects: seeded }, null, 2)}\n`,
-      );
+      writeFileSync(hostIndexDocumentPath(host.hostRoot), hostIndexDocumentTextOf(seeded, 5));
 
       expect(exitOf(await harness.run(["projects", "list", "--flat", "--json"]))).toBe(0);
       const samples: number[] = [];
@@ -186,7 +184,7 @@ describe("TC-PROJ-037 bounded work", () => {
                   },
             corrupt: false,
             registration: {
-              projectKey: harness.projectKey,
+              cloneKey: harness.cloneKey,
               projectIdentifier: `${"a".repeat(8)}${"0".repeat(24)}`,
               root: harness.checkout,
               stateLocation: harness.stateLocation,

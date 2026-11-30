@@ -193,8 +193,8 @@ The mapping is construction data: no configuration key, file format, settings ty
 
 ## Deliberate limitations
 
-- `backlog` and `canceled` are not representable from the seed. A project that needs `backlog` supplies a row through the injected map; `canceled` needs an additive representation decision first.
-- A project whose completion signal is a label rather than issue closure cannot inject a map with a `label-swap` `done` row: the validator refuses it because the delivered closeout terminal write is a state-only `field-update`.
+- `backlog` and `canceled` are not representable from the seed. A product that needs `backlog` supplies a row through the injected map; `canceled` needs an additive representation decision first.
+- A product whose completion signal is a label rather than issue closure cannot inject a map with a `label-swap` `done` row: the validator refuses it because the delivered closeout terminal write is a state-only `field-update`.
 - The two evidence reads have fixed caps and no caller-tunable bound, no pagination, no retry, and no archive download.
-- The mapping is not operator-configurable yet. Until the configuration story lands, a project supplies the map as construction data.
+- The mapping is not operator-configurable yet. Until the configuration story lands, a repository supplies the map as construction data.
 - Transport selection is a composition decision. There is no per-request transport-in-use declaration, no `cli-only` proof mode, and no automatic re-issue of a write on the other transport.

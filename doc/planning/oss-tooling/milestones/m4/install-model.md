@@ -15,7 +15,7 @@ earlier draft are superseded by that family, and the decision records
   checkout.
 - Per-user install, no `sudo`, no system-wide paths.
 - Only Jaiship namespaces: `~/.jaiship/`, `~/.jaiship-state/`, and the optional
-  project-local `<repo>/.jaiship/`. Never legacy pre-Jaiship config or state paths.
+  repository-local `<repo>/.jaiship/`. Never legacy pre-Jaiship config or state paths.
 - Upgrade is explicit; replace is atomic; uninstall is clean and reversible
   until purged.
 

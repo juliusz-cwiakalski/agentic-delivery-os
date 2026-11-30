@@ -31,7 +31,7 @@ import {
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
-import { projectScopeFor } from "../fixtures/projects/state-scope";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
 import { makeCheckout } from "../fixtures/queue/production/harness";
 
 const WORKING_NAME = "delivery-os";
@@ -108,7 +108,7 @@ const createHarness = (input: {
   // The store opens at the checkout's derived project root (GH-288 F-1); the
   // owner-hold marker stays at the host root and is read there.
   const hostRoot = join(home, brand.stateDirectoryName);
-  const stateDirectory = projectScopeFor({
+  const stateDirectory = cloneScopeFor({
     cwd: checkout.directory,
     hostRoot,
     home,

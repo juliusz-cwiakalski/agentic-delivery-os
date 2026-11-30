@@ -57,9 +57,9 @@ const reposOf = (run: ProductionRun): readonly Record<string, unknown>[] => {
   return repos as readonly Record<string, unknown>[];
 };
 
-const rowFor = (run: ProductionRun, repoKey: string): Record<string, unknown> => {
-  const row = reposOf(run).find((entry) => entry.repoKey === repoKey);
-  if (row === undefined) throw new Error(`no row for ${repoKey}`);
+const rowFor = (run: ProductionRun, cloneKey: string): Record<string, unknown> => {
+  const row = reposOf(run).find((entry) => entry.repoKey === cloneKey);
+  if (row === undefined) throw new Error(`no row for ${cloneKey}`);
   return row;
 };
 
@@ -108,16 +108,14 @@ const fleet = (label: string, options: { readonly bindings: "marker" | "remote" 
     base,
     alphaRoot,
     betaRoot,
-    alphaKey: alpha.projectKey,
-    betaKey: beta.projectKey,
+    alphaKey: alpha.cloneKey,
+    betaKey: beta.cloneKey,
     alphaRepository:
       options.bindings === "marker"
-        ? `github.com/owner/${alpha.projectKey}`
+        ? `github.com/owner/${alpha.cloneKey}`
         : "github.com/owner/alpha",
     betaRepository:
-      options.bindings === "marker"
-        ? `github.com/owner/${beta.projectKey}`
-        : "github.com/owner/beta",
+      options.bindings === "marker" ? `github.com/owner/${beta.cloneKey}` : "github.com/owner/beta",
     alpha,
     beta,
     dispose: () => {
@@ -160,9 +158,9 @@ const handoverRecord = (
  * Append one handover record to a project's own store through the delivered
  * writer (F-19): the fold is only as trustworthy as the writer that seeds it.
  */
-const appendHandover = (value: Fleet, projectKey: string, record: DispatchHandoverRecord): void => {
+const appendHandover = (value: Fleet, cloneKey: string, record: DispatchHandoverRecord): void => {
   const appended = appendDispatchHandover(
-    projectStoreFor(value.host.hostRoot, projectKey),
+    projectStoreFor(value.host.hostRoot, cloneKey),
     `fixture-handover-${record.repository}-${record.recordedAt}`,
     record,
   );
@@ -678,7 +676,7 @@ describe("TC-ENGINE-094 the fleet read re-evaluates and writes nothing", () => {
         harnesses.push(harness);
         const registered = await harness.run(["queue", "list", "--json"]);
         if (registered.exitCode !== 0) throw new Error("registration failed");
-        seedProjectAttempts(host.hostRoot, harness.projectKey, []);
+        seedProjectAttempts(host.hostRoot, harness.cloneKey, []);
       }
       const driver = harnesses[0];
       if (driver === undefined) throw new Error("no harness");

@@ -22,9 +22,9 @@ import {
   readCheckoutIdentity,
 } from "../../../packages/adapters/src/repo/index";
 import {
-  type ProjectScopeInput,
-  type ProjectScopeOutcome,
-  resolveProjectScope,
+  type CloneScopeInput,
+  type CloneScopeOutcome,
+  resolveCloneScope,
 } from "../../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../../packages/core/src/branding/index";
 import type { BrandIdentity } from "../../../packages/core/src/contracts/index";
@@ -174,14 +174,14 @@ export const createHostFixture = (
  * adapter seam (the same call the composition makes). Nothing is injected: the
  * key comes from the marker, the root from the override.
  */
-export const projectScopeFor = (input: {
+export const cloneScopeFor = (input: {
   readonly cwd: string;
   readonly hostRoot: string;
   readonly home?: string;
   readonly brand?: BrandIdentity;
-}): ProjectScopeOutcome => {
+}): CloneScopeOutcome => {
   const brand = input.brand ?? brandOf();
-  const scopeInput: ProjectScopeInput = {
+  const scopeInput: CloneScopeInput = {
     environment: {
       ...(input.home === undefined ? {} : { HOME: input.home }),
       [stateOverrideVariable(brand)]: input.hostRoot,
@@ -196,7 +196,7 @@ export const projectScopeFor = (input: {
       newProjectIdentifier: () => globalThis.crypto.randomUUID().replace(/-/gu, ""),
     },
   };
-  const scope = resolveProjectScope(scopeInput);
+  const scope = resolveCloneScope(scopeInput);
   if (!scope.ok) throw new Error(`scope resolution failed: ${scope.error.code}`);
   return scope.value;
 };

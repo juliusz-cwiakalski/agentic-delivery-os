@@ -33,8 +33,8 @@ export type CloseoutMemberOutcomeIndex = Readonly<
 export type CloseoutMemberReportMode = "plan" | "applied";
 
 /** The delivered member-ref form shared with the queue identity (GH-310 DEC-2). */
-export const closeoutMemberRef = (changeRef: string, repoKey: string): string =>
-  `${changeRef}${QUEUE_MEMBER_REF_SEPARATOR}${repoKey}`;
+export const closeoutMemberRef = (changeRef: string, cloneKey: string): string =>
+  `${changeRef}${QUEUE_MEMBER_REF_SEPARATOR}${cloneKey}`;
 
 const executed = (value: CloseoutMemberOperationOutcome | undefined): "applied" | "satisfied" =>
   value === "applied" ? "applied" : "satisfied";
@@ -165,7 +165,7 @@ export const projectCloseoutMember = (
   const issueOutcome =
     member.issueOperationId === undefined ? undefined : outcomes[member.issueOperationId];
   return {
-    repoKey: observation.repoKey,
+    repoKey: observation.cloneKey,
     branch: observation.branch,
     cleanup: projectCloseoutMemberCleanup(member.cleanup, mode, cleanupOutcome),
     pullRequest: observation.pullRequest,

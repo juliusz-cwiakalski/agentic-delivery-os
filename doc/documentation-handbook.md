@@ -271,7 +271,7 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
   - For the full set of overview files with Recommended / Conditional / Optional
     classification (including product-discovery and UX artifacts), see the
     **Inception Artifact Catalog** section below and the
-    [Project Inception guide](guides/project-inception.md).
+    [Repository Inception guide](guides/project-inception.md).
 
 - **`/spec/`**:
   The coherent, up-to-date description of the system **after** applying accepted changes. Split into `features/`,
@@ -770,14 +770,14 @@ If only validation wording is incorrect, update/revert the validation subsection
 
 ## 18) Inception Artifact Catalog
 
-Project inception produces the knowledge base that AI delivery agents operate
+Repository inception produces the knowledge base that AI delivery agents operate
 against. This section is the discoverability surface for the inception artifact
 catalog and the conditional matrix. For the complete, human-executable process,
-see the [Project Inception guide](guides/project-inception.md).
+see the [Repository Inception guide](guides/project-inception.md).
 
-### Always-produced (all projects)
+### Always-produced (all repositories)
 
-> This is a condensed quick-reference. The [Project Inception guide](guides/project-inception.md) holds the complete artifact catalog, including testing strategy, CI baseline, dev-environment guide, NFRs, repo analysis, and tribal knowledge.
+> This is a condensed quick-reference. The [Repository Inception guide](guides/project-inception.md) holds the complete artifact catalog, including testing strategy, CI baseline, dev-environment guide, NFRs, repo analysis, and tribal knowledge.
 
 | Artifact | Template |
 |---|---|
@@ -797,8 +797,8 @@ documentation handbook, and the templates set — are generated/installed by
 
 ### Conditional artifacts matrix
 
-Phase 0 detects project characteristics and activates the appropriate subset of
-conditional artifacts. Use the five project-type columns to decide which apply.
+Phase 0 detects repository characteristics and activates the appropriate subset of
+conditional artifacts. Use the five repository-type columns to decide which apply.
 
 | Artifact | CLI/API only | Library | Web app new | Web app legacy | Business repo |
 |---|---|---|---|---|---|
@@ -809,7 +809,7 @@ conditional artifacts. Use the five project-type columns to decide which apply.
 | UX guidance | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Repo analysis | ❌ | ❌ | ❌ | ✅ | ❌ |
 | Tribal knowledge | ❌ | ❌ | ❌ | ✅ | ❌ |
-| Project PRD | ❌ | ❌ | Optional | Optional | Optional |
+| Product PRD | ❌ | ❌ | Optional | Optional | Optional |
 | Assumption register | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Risk register | Optional | Optional | ✅ | ✅ | Optional |
 
@@ -833,13 +833,13 @@ doc/inception/
 ```
 
 **Lifecycle:** staged at Phase 0, populated through Phase 7, retained as the
-project's inception record. Templates live under `doc/templates/`; instances
+repository's inception record. Templates live under `doc/templates/`; instances
 (`inception-state.yaml`, `inception-summary.md`, and the analysis files) are
-written into this workspace only when a project runs inception.
+written into this workspace only when a repository runs inception.
 
 ### Forward pointer
 
-Run inception end to end with the [Project Inception guide](guides/project-inception.md).
+Run inception end to end with the [Repository Inception guide](guides/project-inception.md).
 
 ---
 

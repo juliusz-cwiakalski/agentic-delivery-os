@@ -36,7 +36,12 @@ const winners = {
 
 describe("TC-CONFIG-001/002 real production resolver with typed catalog", () => {
   test("every one of seven layers wins, with recursive maps and replaced lists", () => {
-    const fileLayers = ["system", "user-global", "project-committed", "project-local"] as const;
+    const fileLayers = [
+      "system",
+      "user-global",
+      "repository-committed",
+      "repository-local",
+    ] as const;
     const sources = fileLayers.map((layer, index) =>
       fileFacts(
         layer,
@@ -124,7 +129,7 @@ describe("TC-CONFIG-001/002 real production resolver with typed catalog", () => 
       4,
     );
     const higher = fileFacts(
-      "project-local",
+      "repository-local",
       { "x-test": { nested: { first: "higher" }, list: [3] } },
       10,
       ["x-test.nested", "x-test.list"],
@@ -143,7 +148,7 @@ describe("TC-CONFIG-001/002 real production resolver with typed catalog", () => 
     ]) {
       const failed = resolveConfig({
         catalog: winners,
-        sources: [lower, fileFacts("project-local", {}, 10, reset)],
+        sources: [lower, fileFacts("repository-local", {}, 10, reset)],
       });
       expect(failed.ok).toBe(false);
       if (!failed.ok) expect(failed.error.code).toBe("config.reset.invalid");

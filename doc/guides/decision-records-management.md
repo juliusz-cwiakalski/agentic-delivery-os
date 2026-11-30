@@ -30,7 +30,7 @@ Decision records capture the **context, drivers, alternatives, and rationale** b
 - Provide change triggers when underlying assumptions evolve
 - Support onboarding by explaining the current state's origins
 
-This guide defines the decision **record artifact** standard for ADOS-managed repositories (naming, front matter, sections, lifecycle, governance). It is **tracker-agnostic** — the same conventions work whether your project uses GitHub Issues, Jira, Linear, or any other tracker. For the decision *process* (when to record, how much ceremony, who decides), see the [Decision-Making Guide](decision-making.md).
+This guide defines the decision **record artifact** standard for ADOS-managed repositories (naming, front matter, sections, lifecycle, governance). It is **tracker-agnostic** — the same conventions work whether your repository uses GitHub Issues, Jira, Linear, or any other tracker. For the decision *process* (when to record, how much ceremony, who decides), see the [Decision-Making Guide](decision-making.md).
 
 ---
 
@@ -345,9 +345,9 @@ In `/plan-decision`, hard requirements (constraints) are elicited as a **distinc
 - `@spec-writer`: References decision records in change spec `links.decisions`
 - `@plan-writer`: References decision records as context for implementation plans
 
-### Project-local conventions
+### Repository-local conventions
 
-This guide defines the **generic** record-artifact standard. Each project can create `.ai/agent/decision-instructions.md` to specify project-specific tracking conventions (tracker integration, identifier scheme, labels, status workflow) and strategic context (priorities, values, decision principles). See the [Decision-Making Guide §11](decision-making.md) and the [blueprint template](../templates/blueprints/decision-instructions--example.md).
+This guide defines the **generic** record-artifact standard. Each repository can create `.ai/agent/decision-instructions.md` to specify repository-specific tracking conventions (tracker integration, identifier scheme, labels, status workflow) and strategic context (priorities, values, decision principles). See the [Decision-Making Guide §11](decision-making.md) and the [blueprint template](../templates/blueprints/decision-instructions--example.md).
 
 ---
 

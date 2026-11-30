@@ -145,7 +145,7 @@ describe("TC-WFRESH-001 maxAgeSeconds has one declared default and one declared 
 
   test("a coerced string is refused by the configuration schema", () => {
     const result = resolveConfig({
-      sources: [fileFacts("project-committed", boundaryConfig("900"), 6)],
+      sources: [fileFacts("repository-committed", boundaryConfig("900"), 6)],
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("config.value.invalid");
@@ -153,19 +153,19 @@ describe("TC-WFRESH-001 maxAgeSeconds has one declared default and one declared 
 
   test("an omitted bound carries no defaults-layer origin; a declared one names its layer", () => {
     const omitted = resolveConfig({
-      sources: [fileFacts("project-committed", boundaryConfig(), 6)],
+      sources: [fileFacts("repository-committed", boundaryConfig(), 6)],
     });
     expect(omitted.ok).toBe(true);
     if (!omitted.ok) return;
     expect(omitted.value.origins["provider.profiles.watch.t.maxAgeSeconds"]).toBeUndefined();
     const declared = resolveConfig({
-      sources: [fileFacts("project-committed", boundaryConfig(120), 6)],
+      sources: [fileFacts("repository-committed", boundaryConfig(120), 6)],
     });
     expect(declared.ok).toBe(true);
     if (!declared.ok) return;
     expect(declared.value.origins["provider.profiles.watch.t.maxAgeSeconds"]).toEqual({
-      layer: "project-committed",
-      file: "fixtures/project-committed.yaml",
+      layer: "repository-committed",
+      file: "fixtures/repository-committed.yaml",
       line: 6,
     });
   });

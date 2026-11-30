@@ -215,8 +215,8 @@ describe("GH-310 per-member landing removal inside the closeout fence", () => {
       members: observations,
     });
     try {
-      const apiRef = memberRef(API_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
-      const webRef = memberRef(WEB_MEMBER.repoKey, CLOSEOUT_WORK_ITEM_REF);
+      const apiRef = memberRef(API_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
+      const webRef = memberRef(WEB_MEMBER.cloneKey, CLOSEOUT_WORK_ITEM_REF);
       seedQueueEntry(harness, apiRef, "host/owner/api");
       seedQueueEntry(harness, webRef, "host/owner/web");
       const result = await harness.run();

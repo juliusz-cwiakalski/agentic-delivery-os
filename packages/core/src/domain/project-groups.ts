@@ -9,6 +9,7 @@
  * value. Absent and empty configurations are the valid empty listing.
  */
 import {
+  PRODUCTS_LOCAL_CONFIG_SCHEMA,
   PROJECT_GROUPS_CONFIG_SCHEMA,
   type ProjectConfigInvalidReason,
   type ProjectDegradedMember,
@@ -23,7 +24,7 @@ import {
 /** One declared-member selector shape: exactly one of the two keys carries a non-empty string. */
 type MemberSelectorShape =
   | { readonly kind: "root"; readonly value: string }
-  | { readonly kind: "repoKey"; readonly value: string }
+  | { readonly kind: "cloneKey"; readonly value: string }
   | { readonly kind: "both" }
   | { readonly kind: "neither" };
 
@@ -43,11 +44,39 @@ const schemaFailure = (
 /** Narrow one declared member's selector without interpreting the values. */
 const selectorShapeOf = (member: ProjectGroupMemberDeclaration): MemberSelectorShape => {
   const hasRoot = nonEmptyString(member.root);
-  const hasRepoKey = nonEmptyString(member.repoKey);
-  if (hasRoot && hasRepoKey) return { kind: "both" };
+  const hasCloneKey = nonEmptyString(member.cloneKey);
+  if (hasRoot && hasCloneKey) return { kind: "both" };
   if (hasRoot) return { kind: "root", value: member.root ?? "" };
-  if (hasRepoKey) return { kind: "repoKey", value: member.repoKey ?? "" };
+  if (hasCloneKey) return { kind: "cloneKey", value: member.cloneKey ?? "" };
   return { kind: "neither" };
+};
+
+/**
+ * The member locator's one internal spelling (GH-408 F-5): the live `cloneKey`
+ * and the legacy `repoKey` map to the same selector at this single boundary. A
+ * member that carries both spellings is refused, never resolved by precedence.
+ */
+const locatorShapeOf = (
+  member: Record<string, unknown>,
+):
+  | { readonly ok: true; readonly member: ProjectGroupMemberDeclaration }
+  | { readonly ok: false } => {
+  const memberClone = member.cloneKey;
+  const memberLegacy = member.repoKey;
+  if (memberClone !== undefined && memberLegacy !== undefined) return { ok: false };
+  const cloneKey = nonEmptyString(memberClone)
+    ? memberClone
+    : nonEmptyString(memberLegacy)
+      ? memberLegacy
+      : undefined;
+  return {
+    ok: true,
+    member: {
+      ...(typeof member.root === "string" ? { root: member.root } : {}),
+      ...(cloneKey === undefined ? {} : { cloneKey }),
+      trackerKind: typeof member.trackerKind === "string" ? member.trackerKind : "",
+    },
+  };
 };
 
 /** Trailing separators are insignificant when comparing root selectors (F-6). */
@@ -61,7 +90,7 @@ const normalizeSelectorRoot = (root: string): string => root.replace(/[\\/]+$/u,
 const selectorKeyOf = (member: ProjectGroupMemberSelected): string =>
   member.kind === "root"
     ? `root:${normalizeSelectorRoot(member.root)}`
-    : `repoKey:${member.repoKey}`;
+    : `cloneKey:${member.cloneKey}`;
 
 /**
  * Validate one declared group's members against the pinned OQ-1 rules: at
@@ -70,39 +99,43 @@ const selectorKeyOf = (member: ProjectGroupMemberSelected): string =>
  * kind is valid here (NG-5).
  */
 const validateMembers = (
-  groupKey: string,
+  productKey: string,
   members: readonly unknown[],
 ):
   | { readonly ok: true; readonly members: readonly ProjectGroupMemberSelected[] }
   | { readonly ok: false; readonly reason: ProjectConfigInvalidReason } => {
   if (members.length === 0) {
-    return { ok: false, reason: { case: "empty-members", groupKey } };
+    return { ok: false, reason: { case: "empty-members", productKey } };
   }
   const selected: ProjectGroupMemberSelected[] = [];
   const seen = new Set<string>();
   for (let index = 0; index < members.length; index += 1) {
     const value = members[index];
     if (!isRecord(value)) {
-      return schemaFailure(`group ${groupKey} member ${index} is not a mapping`);
+      return schemaFailure(`group ${productKey} member ${index} is not a mapping`);
     }
-    const member = value as ProjectGroupMemberDeclaration;
+    const locator = locatorShapeOf(value);
+    if (!locator.ok) {
+      return { ok: false, reason: { case: "member-both-locators", productKey, index } };
+    }
+    const member = locator.member;
     const shape = selectorShapeOf(member);
     if (shape.kind === "both") {
-      return { ok: false, reason: { case: "member-both-selectors", groupKey, index } };
+      return { ok: false, reason: { case: "member-both-selectors", productKey, index } };
     }
     if (shape.kind === "neither") {
-      return { ok: false, reason: { case: "member-no-selector", groupKey, index } };
+      return { ok: false, reason: { case: "member-no-selector", productKey, index } };
     }
     if (!nonEmptyString(member.trackerKind)) {
-      return schemaFailure(`group ${groupKey} member ${index} has no declared trackerKind`);
+      return schemaFailure(`group ${productKey} member ${index} has no declared trackerKind`);
     }
     const candidate: ProjectGroupMemberSelected =
       shape.kind === "root"
         ? { kind: "root", root: shape.value, trackerKind: member.trackerKind }
-        : { kind: "repoKey", repoKey: shape.value, trackerKind: member.trackerKind };
+        : { kind: "cloneKey", cloneKey: shape.value, trackerKind: member.trackerKind };
     const key = selectorKeyOf(candidate);
     if (seen.has(key)) {
-      return { ok: false, reason: { case: "member-duplicate-selector", groupKey, index } };
+      return { ok: false, reason: { case: "member-duplicate-selector", productKey, index } };
     }
     seen.add(key);
     selected.push(candidate);
@@ -112,19 +145,19 @@ const validateMembers = (
 
 /** Validate one declared group: non-empty key, declared name, validated members. */
 const validateGroup = (
-  groupKey: string,
+  productKey: string,
   declaration: Record<string, unknown>,
 ):
   | { readonly ok: true; readonly group: ProjectGroupValidated }
   | { readonly ok: false; readonly reason: ProjectConfigInvalidReason } => {
   if (!nonEmptyString(declaration.name)) {
-    return schemaFailure(`group ${groupKey} has no declared name`);
+    return schemaFailure(`group ${productKey} has no declared name`);
   }
   const members = declaration.members;
   if (!Array.isArray(members)) {
-    return schemaFailure(`group ${groupKey} has no declared members list`);
+    return schemaFailure(`group ${productKey} has no declared members list`);
   }
-  const validated = validateMembers(groupKey, members);
+  const validated = validateMembers(productKey, members);
   if (!validated.ok) return validated;
   const declaredWorkspaceRoot = declaration.workspaceRoot;
   // A withheld optional field is valid; a present-but-malformed declared field
@@ -132,14 +165,14 @@ const validateGroup = (
   let workspaceRoot: string | undefined;
   if (declaredWorkspaceRoot !== undefined) {
     if (!nonEmptyString(declaredWorkspaceRoot)) {
-      return schemaFailure(`group ${groupKey} workspaceRoot is not a non-empty string`);
+      return schemaFailure(`group ${productKey} workspaceRoot is not a non-empty string`);
     }
     workspaceRoot = declaredWorkspaceRoot;
   }
   return {
     ok: true,
     group: {
-      groupKey,
+      productKey,
       name: declaration.name,
       ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
       members: validated.members,
@@ -170,28 +203,50 @@ export const validateProjectGroupsDocument = (
     return schemaFailure("the configuration document is not a mapping");
   }
   const schema = document.schema;
-  if (schema !== undefined && schema !== PROJECT_GROUPS_CONFIG_SCHEMA) {
+  if (
+    schema !== undefined &&
+    schema !== PROJECT_GROUPS_CONFIG_SCHEMA &&
+    schema !== PRODUCTS_LOCAL_CONFIG_SCHEMA
+  ) {
     return schemaFailure("the configuration document names a different schema");
   }
-  const groups = document.groups;
-  if (groups === undefined) {
+  const liveProducts = document.products;
+  const legacyGroups = document.groups;
+  if (liveProducts !== undefined && legacyGroups !== undefined) {
+    return schemaFailure("the configuration document declares both products and groups");
+  }
+  const products = document.products ?? document.groups;
+  if (products === undefined) {
     return { ok: true, config: { state: "empty" } };
   }
-  if (!Array.isArray(groups)) {
-    return schemaFailure("the configuration groups value is not a list");
+  if (!Array.isArray(products)) {
+    return schemaFailure("the configuration products value is not a list");
   }
   const seen = new Set<string>();
   const validatedGroups: ProjectGroupValidated[] = [];
-  for (const entry of groups) {
-    if (!isRecord(entry) || !nonEmptyString(entry.groupKey)) {
-      return schemaFailure("a declared group has no non-empty groupKey");
+  for (const entry of products) {
+    if (!isRecord(entry)) {
+      return schemaFailure("a declared product is not a mapping");
     }
-    const groupKey = entry.groupKey;
-    if (seen.has(groupKey)) {
-      return { ok: false, reason: { case: "duplicate-groupKey", groupKey } };
+    const liveKey = entry.productKey;
+    const legacyKey = entry.groupKey;
+    if (liveKey !== undefined && legacyKey !== undefined) {
+      return schemaFailure("a declared product carries both productKey and groupKey");
     }
-    seen.add(groupKey);
-    const validated = validateGroup(groupKey, entry);
+    const declaredKey = nonEmptyString(liveKey)
+      ? liveKey
+      : nonEmptyString(legacyKey)
+        ? legacyKey
+        : undefined;
+    if (declaredKey === undefined) {
+      return schemaFailure("a declared product has no non-empty productKey");
+    }
+    const productKey = declaredKey;
+    if (seen.has(productKey)) {
+      return { ok: false, reason: { case: "duplicate-productKey", productKey } };
+    }
+    seen.add(productKey);
+    const validated = validateGroup(productKey, entry);
     if (!validated.ok) return validated;
     validatedGroups.push(validated.group);
   }
@@ -201,8 +256,8 @@ export const validateProjectGroupsDocument = (
 };
 
 /** Whether the validated configuration declares the requested group key. */
-export const projectGroupDeclared = (config: ProjectGroupsConfig, groupKey: string): boolean =>
-  config.state === "loaded" && config.groups.some((group) => group.groupKey === groupKey);
+export const projectGroupDeclared = (config: ProjectGroupsConfig, productKey: string): boolean =>
+  config.state === "loaded" && config.groups.some((group) => group.productKey === productKey);
 
 /**
  * Enumerate the validated groups in declared order (GH-309 F-4, NFR-3). With no
@@ -212,11 +267,11 @@ export const projectGroupDeclared = (config: ProjectGroupsConfig, groupKey: stri
  */
 export const selectProjectGroups = (
   config: ProjectGroupsConfig,
-  groupKey?: string,
+  productKey?: string,
 ): readonly ProjectGroupValidated[] => {
   if (config.state === "empty") return [];
-  if (groupKey === undefined) return config.groups;
-  const group = config.groups.find((candidate) => candidate.groupKey === groupKey);
+  if (productKey === undefined) return config.groups;
+  const group = config.groups.find((candidate) => candidate.productKey === productKey);
   return group === undefined ? [] : [group];
 };
 
@@ -229,10 +284,12 @@ export const projectGroupMemberSelectors = (
   group: ProjectGroupValidated,
 ): {
   readonly roots: readonly string[];
-  readonly repoKeys: readonly string[];
+  readonly cloneKeys: readonly string[];
 } => ({
   roots: group.members.flatMap((member) => (member.kind === "root" ? [member.root] : [])),
-  repoKeys: group.members.flatMap((member) => (member.kind === "repoKey" ? [member.repoKey] : [])),
+  cloneKeys: group.members.flatMap((member) =>
+    member.kind === "cloneKey" ? [member.cloneKey] : [],
+  ),
 });
 
 /**
@@ -252,7 +309,7 @@ export const projectMemberOutcomeOfHealth = (health: ProjectMemberHealth): Proje
  * Defined once and applied to the group surface and the scoped queue/status
  * reads: one `state-unavailable` member degrades the result, never fails it —
  * `partial` is true and `degradedMembers[]` names the degraded member by its
- * `repoKey` and outcome, while every readable member is still returned. A
+ * `cloneKey` and outcome, while every readable member is still returned. A
  * `not-yet-supported` member contributes no records and never degrades the
  * read; an `unregistered` member stays classified in `members[]` and likewise
  * never fails the read. The keys are omitted entirely when no member degraded,

@@ -37,7 +37,7 @@ import {
   brandOf,
   createHostFixture,
   type HostFixture,
-  projectScopeFor,
+  cloneScopeFor,
   stateOverrideVariable,
 } from "../projects/state-scope";
 import { createRepository, git, removeDirectory } from "../projects/temp-repos";
@@ -304,7 +304,7 @@ export const createVerifyGatesProductionHarness = (
     status: 0,
     timedOut: false,
   });
-  const scope = projectScopeFor({
+  const scope = cloneScopeFor({
     cwd: checkout.root,
     hostRoot: host.hostRoot,
     home: host.home,

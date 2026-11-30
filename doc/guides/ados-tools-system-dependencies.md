@@ -29,7 +29,7 @@ Each tool is marked **required** (hard failure if missing) or **optional** (grac
 | `printf` | required | all 4 | Structured log output (`log_info`, `log_warn`, `log_err`, `log_debug`) |
 | `mktemp` | required | `text-to-image`, `add-header-location.sh` | Create temporary files for curl stderr capture, format conversion staging, awk processing |
 | `rm` | required | all 4 | Remove files and directories (cache cleanup, temp files, uninstall) |
-| `mkdir` | required | `text-to-image`, `install.sh` | Create config/cache/log directories and project directory stubs |
+| `mkdir` | required | `text-to-image`, `install.sh` | Create config/cache/log directories and repository directory stubs |
 | `cp` | required | `install.sh`, `add-header-location.sh`, `text-to-image` | Copy files during install, replace processed files, store in cache |
 | `chmod` | required | `text-to-image` | Set restrictive `700` permissions on config/cache directories |
 | `date` | required | `text-to-image` | Timestamps for YAML sidecars, structured logs, version-check cache, JWT token expiry |
@@ -87,7 +87,7 @@ Each tool is marked **required** (hard failure if missing) or **optional** (grac
 | `dirname` | required | `text-to-image`, `install.sh` | Get parent directory for output path validation and `mkdir -p` |
 | `ls` | required | `uninstall.sh` | Check if directories are empty before removing (`ls -A`) |
 | `rmdir` | required | `uninstall.sh` | Remove empty directories (safer than `rm -rf`) |
-| `pwd` | required | `install.sh`, `uninstall.sh` | Display current project path |
+| `pwd` | required | `install.sh`, `uninstall.sh` | Display current repository path |
 
 ### Hashing
 

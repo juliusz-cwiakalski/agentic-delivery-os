@@ -422,9 +422,9 @@ flowchart TB
   mutating request carries a client id usable as an idempotency key
   (at-most-once application).
 - **Scoping.** State dir scopes the world: one daemon per state dir
-  (one project scope), socket path derived from it, single-instance per
+  (one clone scope), socket path derived from it, single-instance per
   scope. Multiple projects delivering on one host run one daemon each;
-  cross-project coordination happens above the tooling (the coordinator
+  cross-product coordination happens above the tooling (the coordinator
   reads multiple scopes), not by merging scopes.
 - **Bounded waiting.** Every request carries a bounded response timeout;
   on timeout or unreachable transport the CLI degrades to its

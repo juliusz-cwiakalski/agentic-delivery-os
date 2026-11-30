@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { resolveProjectScope } from "../../packages/core/src/app/state-scope";
+import { resolveCloneScope } from "../../packages/core/src/app/state-scope";
 import {
   runThroughComposition,
   SHAPES,
@@ -25,9 +25,9 @@ const CURRENT_ROOT = ".jaiship-state";
 const identifier = "0123456789abcdef0123456789abcdef";
 
 /** The seeded prior host root: the delivered artifact shape plus one project. */
-const seededPrior = (projectKey: string): Record<string, string> => ({
+const seededPrior = (cloneKey: string): Record<string, string> => ({
   [`${PRIOR_ROOT}/host-index.json`]: '{"schemaVersion":"delivery.host-index.v1","projects":[]}\n',
-  [`${PRIOR_ROOT}/projects/${projectKey}/edge.log`]: '{"kind":"delivery.seed"}\n',
+  [`${PRIOR_ROOT}/projects/${cloneKey}/edge.log`]: '{"kind":"delivery.seed"}\n',
 });
 
 const withTrees = async <T>(
@@ -53,7 +53,7 @@ const listing = (root: string): readonly string[] =>
 
 describe("TC-BIN-030 the prior host root is effective when the current root is absent", () => {
   test("prior-root: the policy selects the prior root over injected facts", () => {
-    const selected = resolveProjectScope({
+    const selected = resolveCloneScope({
       environment: { HOME: "/srv/operator" },
       environmentPrefix: "JAISHIP_",
       stateDirectoryName: CURRENT_ROOT,

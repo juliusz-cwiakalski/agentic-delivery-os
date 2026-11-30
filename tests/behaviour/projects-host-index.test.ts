@@ -20,9 +20,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { hostIndexDocumentPath } from "../../packages/adapters/src/file/host-index-store";
+import { hostIndexDocumentTextOf } from "../fixtures/projects/host-index";
 import { readQueueEntries } from "../../packages/core/src/app/queue";
 import {
-  projectKeyFor,
+  cloneKeyFor,
   projectsContainerPath,
   sanitizeProjectBasename,
   serializeProjectIdentityMarker,
@@ -75,8 +76,8 @@ const seedPmNotes = (checkout: string): void => {
   writeFileSync(join(folder, `chg-${REF}-pm-notes.yaml`), PM_NOTES);
 };
 
-const projectKeyOf = (harness: ProductionProjectsHarness): string =>
-  harness.projectKey.startsWith("/") ? "unbound" : harness.projectKey;
+const cloneKeyOf = (harness: ProductionProjectsHarness): string =>
+  harness.cloneKey.startsWith("/") ? "unbound" : harness.cloneKey;
 
 describe("TC-PROJ-009 pruning is index-only", () => {
   test("a vanished root and a re-keyed root are pruned; both state roots survive", async () => {
@@ -117,9 +118,9 @@ describe("TC-PROJ-009 pruning is index-only", () => {
         expect(phased.exitCode).toBe(0);
       }
 
-      const goneKey = projectKeyOf(goneHarness);
-      const rekeyedKey = projectKeyOf(rekeyedHarness);
-      const stableKey = projectKeyOf(stableHarness);
+      const goneKey = cloneKeyOf(goneHarness);
+      const rekeyedKey = cloneKeyOf(rekeyedHarness);
+      const stableKey = cloneKeyOf(stableHarness);
       const goneStateLocation = goneHarness.stateLocation;
       const rekeyedStateLocation = rekeyedHarness.stateLocation;
       expect(hostIndexKeysOf(host.hostRoot)).toEqual([goneKey, rekeyedKey, stableKey].sort());
@@ -135,7 +136,7 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       // P-rekeyed: the root stays, but its identity marker now carries another
       // identifier, so the recorded entry resolves to a different project.
       const replacementIdentifier = globalThis.crypto.randomUUID().replace(/-/gu, "");
-      const replacementKey = projectKeyFor(
+      const replacementKey = cloneKeyFor(
         sanitizeProjectBasename("rekeyed-repo"),
         replacementIdentifier,
       );
@@ -143,7 +144,7 @@ describe("TC-PROJ-009 pruning is index-only", () => {
         join(rekeyed, ".git"),
         serializeProjectIdentityMarker({
           schema: "delivery.projects.identity.v1",
-          projectKey: replacementKey,
+          cloneKey: replacementKey,
           projectIdentifier: replacementIdentifier,
           basename: sanitizeProjectBasename("rekeyed-repo"),
         }),
@@ -170,7 +171,7 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       const restoredHarness = harnessFor("restored", gone);
       const restored = await restoredHarness.run(["queue", "list", "--json"]);
       expect(restored.exitCode).toBe(0);
-      expect(projectKeyOf(restoredHarness)).toBe(goneKey);
+      expect(cloneKeyOf(restoredHarness)).toBe(goneKey);
       expect(restoredHarness.stateLocation).toBe(goneStateLocation);
       const restoredEntry = hostIndexEntryOf(host.hostRoot, goneKey);
       expect(restoredEntry?.root).toBe(gone);
@@ -180,8 +181,8 @@ describe("TC-PROJ-009 pruning is index-only", () => {
 
       // The marker — not the path — governs identity: the re-keyed key changed.
       const rekeyedScope = harnessFor("rekeyed-after", rekeyed);
-      expect(projectKeyOf(rekeyedScope)).toBe(replacementKey);
-      expect(projectKeyOf(rekeyedScope)).not.toBe(rekeyedKey);
+      expect(cloneKeyOf(rekeyedScope)).toBe(replacementKey);
+      expect(cloneKeyOf(rekeyedScope)).not.toBe(rekeyedKey);
     } finally {
       removeDirectory(base);
       host.dispose();
@@ -224,11 +225,11 @@ describe("TC-PROJ-009 pruning is index-only", () => {
       }
 
       const document = hostIndexOf(host.hostRoot);
-      expect(document?.schema).toBe("delivery.projects.host-index.v1");
+      expect(document?.schema).toBe("delivery.products.host-index.v1");
       expect(document?.projects).toHaveLength(1);
       const entry = document?.projects[0];
       expect(Object.keys(entry ?? {}).sort()).toEqual(
-        ["lastWrittenAt", "projectIdentifier", "projectKey", "root", "stateLocation"].sort(),
+        ["lastWrittenAt", "projectIdentifier", "cloneKey", "root", "stateLocation"].sort(),
       );
       expect(entry?.root).toBe(checkout);
       expect(entry?.stateLocation).toBe(harness.stateLocation);
@@ -297,7 +298,7 @@ describe("TC-PROJ-006 an absent index is an ordinary first run", () => {
       const document = hostIndexOf(host.hostRoot);
       expect(document?.revision).toBe(1);
       expect(document?.projects).toHaveLength(1);
-      expect(document?.projects[0]?.projectKey).toBe(harness.projectKey);
+      expect(document?.projects[0]?.cloneKey).toBe(harness.cloneKey);
       expect(document?.projects[0]?.stateLocation).toBe(harness.stateLocation);
       expect(existsSync(harness.stateLocation)).toBe(false);
 
@@ -361,9 +362,9 @@ describe("TC-PROJ-007 discovery without a registry", () => {
       expect(new Set(keys).size).toBe(2);
       const byKey = new Map(entries.map((entry) => [entry.projectKey as string, entry]));
       for (const harness of [a, b]) {
-        const entry = byKey.get(harness.projectKey);
+        const entry = byKey.get(harness.cloneKey);
         expect(entry?.root).toBe(harness.checkout);
-        expect(entry?.stateLocation).toBe(`${host.hostRoot}/projects/${harness.projectKey}`);
+        expect(entry?.stateLocation).toBe(`${host.hostRoot}/projects/${harness.cloneKey}`);
       }
       expect(typeof dataOf(fromA).hostIndexRevision).toBe("number");
     } finally {
@@ -416,7 +417,7 @@ describe("TC-PROJ-008 a corrupt index refuses honestly, then recovers preserving
       expect(readFileSync(join(host.hostRoot, siblings[0] as string), "utf8")).toBe(corruptBytes);
       const fresh = hostIndexOf(host.hostRoot);
       expect(fresh?.revision).toBe(1);
-      expect(fresh?.projects.map((entry) => entry.projectKey)).toEqual([harness.projectKey]);
+      expect(fresh?.projects.map((entry) => entry.cloneKey)).toEqual([harness.cloneKey]);
       expect(existsSync(harness.stateLocation)).toBe(true);
 
       const recovered = await outsideHarness.run(["projects", "list", "--flat", "--json"]);
@@ -504,19 +505,19 @@ describe("TC-PROJ-010 revision, re-derived state location, and the recorded-valu
       const injected = "/tmp/gh288-not-a-project";
       const document = hostIndexOf(host.hostRoot);
       const tampered = (document?.projects ?? []).map((entry) =>
-        entry.projectKey === harness.projectKey ? { ...entry, stateLocation: injected } : entry,
+        entry.cloneKey === harness.cloneKey ? { ...entry, stateLocation: injected } : entry,
       );
       writeFileSync(
         hostIndexDocumentPath(host.hostRoot),
-        `${JSON.stringify({ schema: document?.schema, revision: document?.revision, projects: tampered }, null, 2)}\n`,
+        hostIndexDocumentTextOf(tampered, document?.revision ?? 0, document?.schema),
       );
       const tamperedList = await harness.run(["projects", "list", "--flat", "--json"]);
       expect(tamperedList.exitCode).toBe(0);
       const rows = dataOf(tamperedList).projects as readonly Record<string, unknown>[];
-      const row = rows.find((entry) => entry.projectKey === harness.projectKey);
+      const row = rows.find((entry) => entry.projectKey === harness.cloneKey);
       expect(row?.stateLocation).toBe(harness.stateLocation);
       expect(row?.stateLocation).not.toBe(injected);
-      expect(tamperedList.stderr).toContain(harness.projectKey);
+      expect(tamperedList.stderr).toContain(harness.cloneKey);
       expect(tamperedList.stderr).toContain("disagree");
       expect(existsSync(injected)).toBe(false);
 
@@ -526,7 +527,7 @@ describe("TC-PROJ-010 revision, re-derived state location, and the recorded-valu
       const afterRepair = counter();
       expect(afterRepair.writes - beforeRepair.writes).toBe(1);
       expect(afterRepair.revision).toBe(beforeRepair.revision + 1);
-      expect(hostIndexEntryOf(host.hostRoot, harness.projectKey)?.stateLocation).toBe(
+      expect(hostIndexEntryOf(host.hostRoot, harness.cloneKey)?.stateLocation).toBe(
         harness.stateLocation,
       );
 
@@ -536,24 +537,24 @@ describe("TC-PROJ-010 revision, re-derived state location, and the recorded-valu
       const restoredDocument = hostIndexTextOf(host.hostRoot);
       const current = hostIndexOf(host.hostRoot);
       const vanishedRoot = (current?.projects ?? []).map((entry) =>
-        entry.projectKey === harness.projectKey ? { ...entry, root: "/nowhere/at/all" } : entry,
+        entry.cloneKey === harness.cloneKey ? { ...entry, root: "/nowhere/at/all" } : entry,
       );
       writeFileSync(
         hostIndexDocumentPath(host.hostRoot),
-        `${JSON.stringify({ schema: current?.schema, revision: current?.revision, projects: vanishedRoot }, null, 2)}\n`,
+        hostIndexDocumentTextOf(vanishedRoot, current?.revision ?? 0, current?.schema),
       );
       const changed = await harness.run(["projects", "list", "--flat", "--json"]);
       expect(changed.exitCode).toBe(0);
       const changedRow = (dataOf(changed).projects as readonly Record<string, unknown>[]).find(
-        (entry) => entry.projectKey === harness.projectKey,
+        (entry) => entry.cloneKey === harness.cloneKey,
       );
       expect(changedRow).toBeUndefined();
-      expect(hostIndexEntryOf(host.hostRoot, harness.projectKey)?.root).toBe("/nowhere/at/all");
+      expect(hostIndexEntryOf(host.hostRoot, harness.cloneKey)?.root).toBe("/nowhere/at/all");
 
       writeFileSync(hostIndexDocumentPath(host.hostRoot), restoredDocument ?? "");
       const restoredRun = await harness.run(["projects", "list", "--flat", "--json"]);
       const restoredRow = (dataOf(restoredRun).projects as readonly Record<string, unknown>[]).find(
-        (entry) => entry.projectKey === harness.projectKey,
+        (entry) => entry.projectKey === harness.cloneKey,
       );
       expect(restoredRow?.stateLocation).toBe(harness.stateLocation);
     } finally {

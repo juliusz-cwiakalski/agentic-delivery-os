@@ -36,8 +36,11 @@ const coverage: Array<{ label: string; patterns: string[] }> = [
   { label: "workspace dependency dirs", patterns: ["node_modules/"] },
   { label: "build output", patterns: ["dist/", "packages/*/dist/"] },
   { label: "local ephemeral state", patterns: [".ai/local/"] },
-  { label: "project-local config", patterns: [".*/config.local.yaml"] },
-  { label: "runtime-written project files", patterns: [".*/projects.yaml"] },
+  { label: "repository-local config", patterns: [".*/config.local.yaml"] },
+  {
+    label: "runtime-written repository files",
+    patterns: [".*/projects.yaml", ".*/products.local.yaml"],
+  },
 ];
 for (const entry of coverage) {
   for (const pattern of entry.patterns) {
@@ -48,8 +51,9 @@ for (const entry of coverage) {
 // 2. Brand-free globs. Neither pattern may name the current brand or a specific
 // product: a rename must keep matching the same path shape.
 const brandFree = [
-  { label: "project-local config pattern", pattern: ".*/config.local.yaml" },
-  { label: "runtime-written project pattern", pattern: ".*/projects.yaml" },
+  { label: "repository-local config pattern", pattern: ".*/config.local.yaml" },
+  { label: "runtime-written repository pattern", pattern: ".*/projects.yaml" },
+  { label: "runtime-written product pattern", pattern: ".*/products.local.yaml" },
 ];
 for (const entry of brandFree) {
   const fileName = entry.pattern.slice(entry.pattern.lastIndexOf("/") + 1);
@@ -125,7 +129,9 @@ try {
   expectIgnored(".ai/local/state.json", true);
   expectIgnored(".example-app/config.local.yaml", true);
   expectIgnored(".example-app/projects.yaml", true);
+  expectIgnored(".example-app/products.local.yaml", true);
   expectIgnored("packages/x/projects.yaml", false);
+  expectIgnored("packages/x/products.local.yaml", false);
   expectIgnored("packages/core/.nested/config.local.yaml", false);
 
   // Positive control: a committed layer is never matched by the runtime rules.

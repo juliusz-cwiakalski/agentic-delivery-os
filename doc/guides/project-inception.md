@@ -11,23 +11,23 @@ owners: ["engineering"]
 summary: "Standalone, human-executable 8-phase process guide for running ADOS project inception by hand."
 ---
 
-# Project Inception Guide
+# Repository Inception Guide
 
-This guide tells you how to run **project inception** end to end, by hand, using
+This guide tells you how to run **repository inception** end to end, by hand, using
 only the committed templates and this document. Inception produces the
 **knowledge base** — overview, spec, rules, and decision docs — that AI delivery
 agents operate against. The deeper and more structured the knowledge base, the
 more autonomously agents can deliver changes later.
 
 After reading this guide a person who has never seen any internal research notes
-can incept a project: stage inputs, pick the right artifacts for the project
-type, run the 8 phases, hit every human gate, and hand off an incepted project.
+can incept a repository: stage inputs, pick the right artifacts for the repository
+type, run the 8 phases, hit every human gate, and hand off an incepted repository.
 
-> Part of the [ADOS process map](ados-processes.md) — Project Inception is the greenfield setup path; its outputs feed the [Change Lifecycle](change-lifecycle.md).
+> Part of the [ADOS process map](ados-processes.md) — Repository Inception is the greenfield setup path; its outputs feed the [Change Lifecycle](change-lifecycle.md).
 
 > **Templates referenced here** live under `doc/templates/`. **Instances** are
-> written into a project's `doc/overview/`, `doc/inception/`, `doc/spec/`, and
-> `doc/decisions/` only when that project runs inception.
+> written into a repository's `doc/overview/`, `doc/inception/`, `doc/spec/`, and
+> `doc/decisions/` only when that repository runs inception.
 
 ## Philosophy
 
@@ -103,9 +103,9 @@ flowchart TB
 
 ## Inception artifact catalog
 
-The catalog below is the authoritative list of what makes a project "incepted".
+The catalog below is the authoritative list of what makes a repository "incepted".
 Use the **conditional matrix** (later in this guide) to decide which conditional
-artifacts apply to your project type. Phase 0 detects project characteristics
+artifacts apply to your repository type. Phase 0 detects repository characteristics
 and activates the right subset.
 
 - **Templated here** = a template ships under `doc/templates/` (this change,
@@ -129,7 +129,7 @@ and activates the right subset.
 | Tech stack | `doc/overview/tech-stack.md` | `doc/templates/tech-stack-template.md` | Templated here |
 | Architecture overview | `doc/overview/architecture-overview.md` | `doc/templates/architecture-overview-template.md` | Templated here |
 | Glossary | `doc/overview/glossary.md` | `doc/templates/glossary-template.md` | Templated here |
-| AGENTS.md | project root | — | Produced by @bootstrapper |
+| AGENTS.md | repository root | — | Produced by @bootstrapper |
 | PM instructions | `.ai/agent/pm-instructions.md` | — | Produced by @bootstrapper |
 | PR instructions | `.ai/agent/pr-instructions.md` | — | Produced by @bootstrapper |
 | Decision instructions | `.ai/agent/decision-instructions.md` | — | Produced by @bootstrapper |
@@ -138,7 +138,7 @@ and activates the right subset.
 | Documentation handbook | `doc/documentation-handbook.md` | — | Auto-installed standard |
 | Inception summary | `doc/inception/inception-summary.md` | `doc/templates/inception-summary-template.md` | Templated here |
 
-### Conditionally-produced (based on project characteristics or need)
+### Conditionally-produced (based on repository characteristics or need)
 
 | Artifact | Location | Template | Produced by |
 |---|---|---|---|
@@ -158,7 +158,7 @@ and activates the right subset.
 | Tribal knowledge | `doc/inception/analysis/tribal-knowledge.md` | `doc/templates/tribal-knowledge-template.md` | Produced by tribal-knowledge extraction |
 | Initial feature specs | `doc/spec/features/` | `doc/templates/feature-spec-template.md` | Reuse existing template |
 | Initial decision records | `doc/decisions/` | `doc/templates/decision-record-template.md` | Reuse existing template |
-| Project PRD | `doc/overview/prd.md` | `doc/templates/project-prd-template.md` | Templated here |
+| Product PRD | `doc/overview/prd.md` | `doc/templates/project-prd-template.md` | Templated here |
 
 ## The 8-phase process (0–7)
 
@@ -185,8 +185,8 @@ Apply these practices without replacing the phase-specific outputs below:
   monotonic `OPEN-Q<N>` IDs within the phase; statuses are `OPEN`, `ANSWERED`,
   or `DEFERRED`. Human answers go under `### Answer`; fold answered questions
   into artifacts and avoid stale `OPEN` items.
-- **Project-derived cross-cutting coverage:** in Phase 2 and Phase 7, derive the
-  concern set from the project's domain and risk register, scaled to complexity.
+- **Repository-derived cross-cutting coverage:** in Phase 2 and Phase 7, derive the
+  concern set from the repository's domain and risk register, scaled to complexity.
   Each concern needs a dedicated ticket or explicit acceptance criteria;
   “included in each story” is not representation.
 - **PR-per-phase (default delivery mode):** use one phase = one branch from
@@ -362,7 +362,7 @@ flowchart TD
 
 ### Phase 0 — Intake & material scan
 
-Determine the project shape and inventory the materials you have to work with.
+Determine the repository shape and inventory the materials you have to work with.
 
 ```mermaid
 flowchart LR
@@ -451,13 +451,13 @@ flowchart LR
     style RepoIngest fill:#FF9800,color:#fff
 ```
 
-**Legend**: green = new-project flow; orange = legacy flow / repo ingestion; purple = conditional artifacts activated by detected project characteristics; dashed = legacy-only path.
+**Legend**: green = new-repository flow; orange = legacy flow / repo ingestion; purple = conditional artifacts activated by detected repository characteristics; dashed = legacy-only path.
 
 #### Activities
 
-1. Determine flow: new project vs. legacy.
+1. Determine flow: new repository vs. legacy.
 2. Classify repository profile (engineering-repo / business-strategy-repo / mixed, per the documentation profile).
-3. Detect project characteristics: UI-bearing? multi-user? complex domain? code project? Each activates a subset of conditional artifacts (see the conditional matrix).
+3. Detect repository characteristics: UI-bearing? multi-user? complex domain? code repository? Each activates a subset of conditional artifacts (see the conditional matrix).
 4. Scan `doc/inception/inputs/` for user-provided materials.
 5. Build the material inventory: a file list with types, a mapping of each input to the phase it informs, and extracted key elements/concepts.
 6. For legacy: begin repo ingestion (whole-repo analysis).
@@ -468,7 +468,7 @@ None (intake phase).
 
 #### Human gate
 
-Confirm the flow type, repo profile, project characteristics, and the material inventory before proceeding.
+Confirm the flow type, repo profile, repository characteristics, and the material inventory before proceeding.
 
 #### Outputs
 
@@ -485,7 +485,7 @@ Author the compass document (and, conditionally, the discovery artifacts).
 1. **Socratic planning session** — use the material inventory as input; ask structured questions about vision, users, problem, and metrics.
 2. Draft the north star using `doc/templates/north-star-template.md`, enriched with: strategic-pyramid context (mission → vision → strategy → outcome); an outcome definition (a measurable business goal, not a feature list); the North Star Metric (the ONE metric capturing user value, with guardrails); target users with JTBD; a problem statement (pain → consequence); guiding principles (product-specific, tension-creating); and a decision filter (ordered prioritisation rules).
 3. If product discovery has been done: draft the Opportunity Solution Tree mapping Outcome → Opportunities → Solutions → Experiments using `doc/templates/opportunity-solution-tree-template.md`.
-4. If non-trivial product: optionally draft the Project PRD (Working Backwards / press-release format) using `doc/templates/project-prd-template.md`.
+4. If non-trivial product: optionally draft a Product PRD (Working Backwards / press-release format) using `doc/templates/project-prd-template.md`.
 5. If UI-bearing or multi-user: capture the persona + JTBD using `doc/templates/persona-jtbd-template.md` (a section of the north star or a companion doc).
 
 #### Anti-sycophancy technique
@@ -513,13 +513,13 @@ Define the current milestone and capture the risks and assumptions behind it.
 
 #### Activities
 
-1. Define current-milestone scope. New project: MVP scope (first viable release) — what is IN, what is explicitly OUT, and success criteria. Legacy project: next-milestone scope (the next ADOS-managed deliverable) — same structure. Do not call legacy scope "MVP"; the product already exists.
+1. Define current-milestone scope. New repository: MVP scope (first viable release) — what is IN, what is explicitly OUT, and success criteria. Legacy repository: next-milestone scope (the next ADOS-managed deliverable) — same structure. Do not call legacy scope "MVP"; the deliverable already exists.
 2. Draft the engineering roadmap using `doc/templates/roadmap-engineering-template.md`: Completed Milestones (empty at inception), Current Milestone (detailed scope), Future Milestones (rough).
 3. For each milestone: deliverables; success metrics (outcomes, not outputs); dependencies; a validation approach (how you will know it succeeded); and OST/discovery linkage (link each outcome to the Opportunity Solution Tree when discovery has been done).
 4. If UI-bearing: draft the screen inventory using `doc/templates/screen-inventory-template.md` and user journey maps using `doc/templates/user-journey-template.md` for key flows.
 5. Draft the assumption register using `doc/templates/assumption-register-template.md` — key assumptions tagged by risk type (Value/Usability/Feasibility/Viability) and validation status.
 6. Draft the risk register using `doc/templates/risk-register-template.md` — a four-risk assessment for the current milestone.
-7. Derive cross-cutting concerns from the domain and risk register; give each concern a dedicated ticket or explicit acceptance criteria, scaled to project complexity.
+7. Derive cross-cutting concerns from the domain and risk register; give each concern a dedicated ticket or explicit acceptance criteria, scaled to repository complexity.
 
 #### Anti-sycophancy technique
 
@@ -547,7 +547,7 @@ Review and approve the roadmap, screen inventory, user journeys, assumptions, an
 
 ### Phase 3 — Tech stack & architecture
 
-Decide how the product will be built and stress-test those decisions.
+Decide how the deliverable will be built and stress-test those decisions.
 
 #### Activities
 
@@ -555,9 +555,9 @@ Decide how the product will be built and stress-test those decisions.
 2. Draft the tech-stack doc using `doc/templates/tech-stack-template.md`.
 3. **Architecture planning session** — design the system architecture.
 4. Draft the architecture overview using `doc/templates/architecture-overview-template.md` (C4 context + container diagrams, components, module governance — residence rules, dependency-direction/layering, internal interface contracts, optional feature→component ownership, boundary heuristics — data flow, external dependencies, deployment topology, key decisions, and uncertainty flags).
-5. **Full-Stack Environment audit** — verify the project meets the 10 attributes of AI-friendly projects: explicit typing; SRP modules; conventions over configuration; semantic naming; automated tests; linters & formatters; readable Git history; contextual comments; popular tech stack; AI instructions/rules files.
+5. **Full-Stack Environment audit** — verify the repository meets the 10 attributes of AI-friendly repositories: explicit typing; SRP modules; conventions over configuration; semantic naming; automated tests; linters & formatters; readable Git history; contextual comments; popular tech stack; AI instructions/rules files.
 6. **Four-risk check on architecture decisions** — assess the architecture across Value (will users want it?), Usability (can they use it?), Feasibility (can we build it?), and Viability (does it make business sense?).
-7. New project: design from scratch. Legacy: reconstruct from code.
+7. New repository: design from scratch. Legacy: reconstruct from code.
 8. Seed initial decision records (ADRs) using `doc/templates/decision-record-template.md` for precedent-setting choices.
 9. If non-trivial: draft the NFRs (performance, security, accessibility, compliance) at `doc/spec/nonfunctional.md`.
 
@@ -589,7 +589,7 @@ Capture the domain language and establish the engineering quality baseline.
 #### Activities
 
 1. **Domain modeling:** draft the glossary using `doc/templates/glossary-template.md`; if the domain is complex, draft the ubiquitous language using `doc/templates/ubiquitous-language-template.md`.
-2. **Rules files generation:** testing strategy, language/framework conventions, and (if UI-bearing) UX conventions. Project-level UX guidance is drafted using `doc/templates/ux-guidance-template.md`.
+2. **Rules files generation:** testing strategy, language/framework conventions, and (if UI-bearing) UX conventions. Repository-level UX guidance is drafted using `doc/templates/ux-guidance-template.md`.
 3. **CI baseline setup:** lint + typecheck + test on every push.
 4. **Dev environment documentation:** a setup guide and a `.env.example` listing all required env vars (no values).
 5. **Security baseline:** a secret-management approach (no secrets in the repo) and a dependency-audit baseline.
@@ -599,7 +599,7 @@ Capture the domain language and establish the engineering quality baseline.
 
 **Unknown-unknowns.** Run this before the gate:
 
-> What inception artifacts does this project need that we haven't produced?
+> What inception artifacts does this repository need that we haven't produced?
 > What are we missing?
 
 #### Human gate
@@ -616,11 +616,11 @@ Review and approve the glossary, rules files, CI, dev-environment docs, and UX g
 
 ### Phase 5 — ADOS framework integration
 
-Wire the project into the ADOS delivery system.
+Wire the repository into the ADOS delivery system.
 
 #### Activities
 
-1. Generate `AGENTS.md` (project-specific version).
+1. Generate `AGENTS.md` (repository-specific version).
 2. Generate `.ai/agent/pm-instructions.md`, `.ai/agent/pr-instructions.md`, `.ai/agent/decision-instructions.md`, and `.ai/agent/code-review-instructions.md`.
 3. Set `doc/documentation-profile.md` (engineering / business / mixed).
 4. Install `doc/documentation-handbook.md` and `doc/templates/` (from ADOS source).
@@ -642,7 +642,7 @@ Review and approve all ADOS framework files. The single Phase 5 approval covers 
 
 The bootstrapper may ONLY write files to these paths:
 
-- `AGENTS.md` (project root)
+- `AGENTS.md` (repository root)
 - `.ai/agent/pm-instructions.md`
 - `.ai/agent/pr-instructions.md`
 - `.ai/agent/decision-instructions.md`
@@ -680,7 +680,7 @@ Verify the knowledge base is complete and consistent before handoff.
 #### Activities
 
 1. **Artifact catalog completeness** — verify all applicable artifacts from the catalog exist.
-2. **Memory wiring verification** — verify the memory artifacts are present: the memory index at `.ai/memory/README.md`, one entry-point README per resident agent role, the `.ai/memory/lessons/` area, the `.ai/memory/tacit/` area, the rendered `AGENTS.md` memory section, and the coordinator/companion memory wiring. Incomplete memory artifacts FAIL readiness and reopen Phase 5 rather than signing off a project without the learning loop.
+2. **Memory wiring verification** — verify the memory artifacts are present: the memory index at `.ai/memory/README.md`, one entry-point README per resident agent role, the `.ai/memory/lessons/` area, the `.ai/memory/tacit/` area, the rendered `AGENTS.md` memory section, and the coordinator/companion memory wiring. Incomplete memory artifacts FAIL readiness and reopen Phase 5 rather than signing off a repository without the learning loop.
 3. **Cross-document consistency** — overview ↔ spec ↔ rules ↔ decisions align.
 4. **Full-Stack Environment verification** — all 10 attributes are addressed.
 5. **Four-risk coverage** — Value, Usability, Feasibility, and Viability are all assessed for the current milestone.
@@ -708,8 +708,8 @@ Record what was decided, what was deferred, and how confident you are.
 #### Activities
 
 1. Generate the inception summary using `doc/templates/inception-summary-template.md`: decisions made (with rationale); deferred items (with reasons); confidence-scored artifacts (which are high-confidence, which need refinement); and process-improvement notes (what worked, what didn't).
-2. Produce initial feature specs using `doc/templates/feature-spec-template.md`: for a new project from the current-milestone scope; for a legacy project from code analysis reconciled with existing behavior.
-3. Verify initial backlog coverage for project-derived cross-cutting concerns.
+2. Produce initial feature specs using `doc/templates/feature-spec-template.md`: for a new repository from the current-milestone scope; for a legacy repository from code analysis reconciled with existing behavior.
+3. Verify initial backlog coverage for repository-derived cross-cutting concerns.
 4. Final human sign-off.
 
 #### Anti-sycophancy technique
@@ -718,7 +718,7 @@ None (handoff phase).
 
 #### Human gate
 
-Final approval — the project is now "incepted" and ready for autonomous ADOS delivery.
+Final approval — the repository is now "incepted" and ready for autonomous ADOS delivery.
 
 #### Outputs
 
@@ -732,11 +732,11 @@ The legacy flow shares the same back-half (Phases 5–7) but has a different
 front-half (Phases 0–4). The table below and the comparison diagram show the
 differences.
 
-| Phase | New project | Legacy |
+| Phase | New repository | Legacy |
 |---|---|---|
 | **0** | Material scan of `doc/inception/inputs/` | Material scan + **repo ingestion** (whole-repo analysis via a large-context model). Also run **tribal-knowledge extraction** if repo docs or git history exist. |
 | **1** | Author north star from scratch (Socratic session) | **Extract or author** the north star from existing docs + repo analysis + interview. If vision/mission is already documented, reconcile rather than rewrite. |
-| **2** | Define MVP scope | Define **next-milestone scope** for ADOS-managed work. NOT "MVP" — the product already exists. Use the roadmap's "Current Milestone" with next-deliverable framing. |
+| **2** | Define MVP scope | Define **next-milestone scope** for ADOS-managed work. NOT "MVP" — the deliverable already exists. Use the roadmap's "Current Milestone" with next-deliverable framing. |
 | **3** | Design architecture from scratch | **Reconstruct architecture** from code: component map, data flow, dependency graph, external integrations. Mark areas of uncertainty for human confirmation. |
 | **4** | Set up domain/conventions from scratch | **Audit existing conventions** against the Full-Stack Environment checklist. Document ACTUAL (not ideal) conventions. Flag gaps. |
 
@@ -802,13 +802,13 @@ flowchart LR
     style Shared fill:#E3F2FD
 ```
 
-**Legend**: green-tinted = new-project front-half; orange-tinted = legacy front-half; blue-tinted = shared back-half (Phases 5–7) where both flows converge.
+**Legend**: green-tinted = new-repository front-half; orange-tinted = legacy front-half; blue-tinted = shared back-half (Phases 5–7) where both flows converge.
 
 ## Conditional artifacts matrix
 
-Phase 0 detects project characteristics and activates the appropriate artifacts.
-Use this matrix to decide which conditional artifacts apply to your project type.
-The five project-type columns are the no-parenthesis canonical names.
+Phase 0 detects repository characteristics and activates the appropriate artifacts.
+Use this matrix to decide which conditional artifacts apply to your repository type.
+The five repository-type columns are the no-parenthesis canonical names.
 
 | Artifact | CLI/API only | Library | Web app new | Web app legacy | Business repo |
 |---|---|---|---|---|---|
@@ -828,7 +828,7 @@ The five project-type columns are the no-parenthesis canonical names.
 | NFRs | Optional | Optional | ✅ | ✅ | ❌ |
 | Repo analysis | ❌ | ❌ | ❌ | ✅ | ❌ |
 | Tribal knowledge | ❌ | ❌ | ❌ | ✅ | ❌ |
-| Project PRD | ❌ | ❌ | Optional | Optional | Optional |
+| Product PRD | ❌ | ❌ | Optional | Optional | Optional |
 | Assumption register | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Risk register | Optional | Optional | ✅ | ✅ | Optional |
 
@@ -846,7 +846,7 @@ framework-integration, readiness-check, and handoff phases respectively).
 | 2 (Scope) | Four-risk check | "For this scope, assess: Value risk (will users want it?), Usability risk (can they use it?), Feasibility risk (can we build it?), Viability risk (does it make business sense?)" |
 | 3 (Tech stack) | Alternative comparison | "Present 3 alternative tech-stack approaches with a comparison table: costs, scalability, trade-offs, when to choose each." |
 | 3 (Architecture) | Pre-mortem | "This architecture failed at scale. What broke first?" |
-| 4 (Domain) | Unknown-unknowns | "What inception artifacts does this project need that we haven't produced? What are we missing?" |
+| 4 (Domain) | Unknown-unknowns | "What inception artifacts does this repository need that we haven't produced? What are we missing?" |
 
 > The Phase 4 prompt intentionally appends "What are we missing?" to the baseline
 > unknown-unknowns question — a deliberate enrichment, not drift from the source.
@@ -878,9 +878,9 @@ latest `main`.
 
 ## The `doc/inception/` workspace
 
-`doc/inception/` is the committed home for a project's inception work. It holds
+`doc/inception/` is the committed home for a repository's inception work. It holds
 inputs, intermediate analysis, state, and the summary — separate from the
-templates (under `doc/templates/`) and from the per-project overview content
+templates (under `doc/templates/`) and from the per-repository overview content
 (under `doc/overview/`).
 
 ```text
@@ -894,7 +894,7 @@ doc/inception/
 ```
 
 **Lifecycle:** the workspace is staged at Phase 0 (inputs scanned, material
-inventory built), populated through Phase 7, and retained as the project's
+inventory built), populated through Phase 7, and retained as the repository's
 inception record.
 
 **Inputs vs. analysis split:** `inputs/` holds materials provided by humans
@@ -904,7 +904,7 @@ agent-produced intermediate artifacts (`material-inventory.md`,
 `assumptions.md`, `risks.md`, `repo-analysis.md`, `tribal-knowledge.md`).
 
 Templates live under `doc/templates/`; instances are written into this workspace
-only when a project runs inception. `inception-state.yaml` and
+only when a repository runs inception. `inception-state.yaml` and
 `inception-summary.md` are instantiated from
 `doc/templates/inception-state-template.yaml` and
 `doc/templates/inception-summary-template.md`.
@@ -935,5 +935,5 @@ Inception captures the OUTPUTS of these activities (if provided in
 6. **Product Trio alignment** — the north star and architecture serve PM, Design, and Tech perspectives simultaneously.
 7. **AI as reviewer, not author** — anti-sycophancy is built into every decision-dense phase. The agent proposes; the human decides.
 8. **Capture depth enables delivery autonomy** — the richer the knowledge base produced during inception, the more autonomously agents can deliver later.
-9. **Conditional artifacts** — not every project needs every artifact. Phase 0 activates the right subset.
+9. **Conditional artifacts** — not every repository needs every artifact. Phase 0 activates the right subset.
 10. **Living documents** — the north star is a compass (rarely changes); the roadmap is living (evolves); assumptions get validated/invalidated over time.

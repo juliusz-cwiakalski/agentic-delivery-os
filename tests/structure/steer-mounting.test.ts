@@ -50,11 +50,11 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     expect(BASE_FAMILIES).toHaveLength(23);
     expect(STEER_MOUNTED_FAMILIES).toEqual([...BASE_FAMILIES.slice(0, 22), "steer"]);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([...MOUNTED_FAMILIES]);
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(30);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(32);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "steer")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS[22]).toBe("steer");
     expect(PROMPT_REQUIRED_COMMANDS[23]).toBe("metrics");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("supervise");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("supervise");
     expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("loop");
     expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
@@ -65,11 +65,11 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
   test("root --help lists steer at index 22, metrics at 23, install fourth-from-last, loop third-from-last, provider penultimate, and push last among 29 family lines", () => {
     const help = renderRootHelp(SYNTHETIC_BRAND);
     const families = familyLines(help);
-    expect(families).toHaveLength(30);
+    expect(families).toHaveLength(32);
     expect(families[22]?.trimStart().startsWith("steer  ")).toBe(true);
     expect(families[23]?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-7)?.trimStart().startsWith("metrics  ")).toBe(true);
-    expect(families.at(-6)?.trimStart().startsWith("supervise  ")).toBe(true);
+    expect(families.at(-9)?.trimStart().startsWith("metrics  ")).toBe(true);
+    expect(families.at(-8)?.trimStart().startsWith("supervise  ")).toBe(true);
     expect(families.at(-5)?.trimStart().startsWith("install  ")).toBe(true);
     expect(families.at(-4)?.trimStart().startsWith("loop  ")).toBe(true);
     expect(families.at(-3)?.trimStart().startsWith("provider  ")).toBe(true);
@@ -80,7 +80,7 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
     }
   });
 
-  test("every family-count pin reads 30 and no stale 22..29 remains outside the declared residual", () => {
+  test("every family-count pin reads 32 and no stale 22..31 remains outside the declared residual", () => {
     const failures: string[] = [];
     for (const file of PINNING_FILES) {
       const text = readFileSync(join(ROOT, file), "utf8");
@@ -95,13 +95,13 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
             !line.includes("STEER_MOUNTED_FAMILIES"),
         )
         .join("\n");
-      for (const staleCount of [23, 24, 25, 26, 27, 28, 29]) {
+      for (const staleCount of [23, 24, 25, 26, 27, 28, 29, 30, 31]) {
         if (pins.includes(`toHaveLength(${String(staleCount)})`)) {
           failures.push(`${file}: stale family-count pin ${String(staleCount)}`);
         }
       }
-      if (!/toHaveLength\(30\)|.toBe\(\s*30\s*,?\s*\)/su.test(text)) {
-        failures.push(`${file}: no family-count pin 30`);
+      if (!/toHaveLength\(32\)|.toBe\(\s*32\s*,?\s*\)/su.test(text)) {
+        failures.push(`${file}: no family-count pin 32`);
       }
     }
     expect(failures).toEqual([]);

@@ -236,7 +236,7 @@ the M1 redefinition).
   verdicts; one stream with the telemetry concept) and a candidates/
   directory for memory promotion candidates; wire the memory step into
   closeout: validate capsule, identify candidates, dedup against
-  project memory, link evidence, promote accepted items to exactly one
+  repository memory, link evidence, promote accepted items to exactly one
   canonical home, archive the capsule (concepts/memory-lifecycle.md);
   capsules stay self-contained through phases 1 to 10 (no cross-change
   writes), which is what later makes preparation phases safely
@@ -298,7 +298,7 @@ the M1 redefinition).
   emitter); phase-transition integration: the historical phase-complete command performs
   the record plus commit atomically for the completed phase's pending
   work, **on by default** (`--no-commit` opts out per call; config
-  disables per project) - the PM's ledger transitions and the coder's
+  disables per product) - the PM's ledger transitions and the coder's
   plan-phase completions trigger the commit automatically, with no
   agent iteration spent on the commit act; idempotent re-run; respects
   the repository commitlint configuration. The design follows

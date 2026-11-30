@@ -1,0 +1,10 @@
+{
+  "code": "repos.identity-unreadable",
+  "summary": "the git metadata of checkout <checkout> is unusable (<checkout>/.git has no resolvable git directory)",
+  "remediationHint": "Repair the named checkout's identity: resolve the named `.git` metadata or restore a readable, internally consistent identity marker, then retry; no path-derived key is ever substituted.",
+  "category": "user",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "user-validation",
+  "exitCode": 1
+}

@@ -39,7 +39,7 @@ Note: OpenCode upstream docs use `.opencode/agents/` and `.opencode/commands/`. 
 
 - `decision-advisor`: decisions of all types (architecture, product, business, technical, operating); decision record authoring (ADR/PDR/TDR/BDR/ODR); delegates bounded evidence gathering to `@external-researcher` for selection decisions
 - `decision-critic`: independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK)
-- `bootstrapper`: run ADOS inception for new or legacy projects
+- `bootstrapper`: run ADOS inception for new or legacy repositories
 - `ceo`: autonomous executive for ADOS delivery (Mode A) — manages the backlog, delivers tickets, verifies PM finalization, and merges approved PRs as the inner decision agent of `scripts/ceo-loop.sh`
 - `ceo-assistant`: low-cost executor for `@ceo`: one briefed task per run (research, evidence, housekeeping, tracker work) that returns a short evidence report; the CEO's access and none of its decision authority
 - `coder`: implement plan phases by writing code for a change
@@ -66,7 +66,7 @@ Note: OpenCode upstream docs use `.opencode/agents/` and `.opencode/commands/`. 
 ## Commands
 
 - `/apply-review-feedback`: classify and apply accepted PR/MR review feedback locally (via `@review-feedback-applier`)
-- `/bootstrap`: run ADOS project inception
+- `/bootstrap`: run ADOS repository inception
 - `/check`: run quality gates (no fixes)
 - `/check-fix`: run quality gates and fix failures
 - `/check-readiness`: run the Definition of Ready gate for a change (via `@readiness-reviewer`)

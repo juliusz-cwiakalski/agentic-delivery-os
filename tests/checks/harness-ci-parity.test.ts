@@ -32,4 +32,12 @@ describe("TC-HARN-031 wiring and CI parity", () => {
       "bun run scripts/checks/forbidden-literals.ts",
     );
   });
+
+  test("the aggregate job runs pnpm check with the prose vocabulary scan wired in", () => {
+    expect(jobBlock("ts-aggregate")).toContain("pnpm check");
+    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(manifest.scripts.check).toContain("pnpm check:vocabulary-prose");
+  });
 });

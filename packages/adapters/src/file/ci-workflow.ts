@@ -46,7 +46,7 @@ export const readCiWorkflowJobNames = (input: {
   if (text.length > VERIFY_GATES_WORKFLOW_MAX_BYTES) {
     return { path, outcome: "failed", names: [] };
   }
-  const parsed = parseConfigYaml(text, "project-committed", file);
+  const parsed = parseConfigYaml(text, "repository-committed", file);
   if (!parsed.ok) return { path, outcome: "failed", names: [] };
   const jobs = parsed.facts.values.jobs;
   if (!isRecord(jobs)) return { path, outcome: "failed", names: [] };

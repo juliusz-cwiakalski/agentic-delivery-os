@@ -15,14 +15,20 @@ import type { QueueEntryProjection } from "./queue.js";
 /** The git-common-directory marker holding one checkout's minted identity. */
 export const PROJECT_IDENTITY_MARKER_NAME = "project-identity.json" as const;
 
-/** The persisted identity-marker schema identity (DM-1). */
+/** The persisted identity-marker schema identity, accepted on read (DM-1). */
 export const PROJECT_IDENTITY_SCHEMA = "delivery.projects.identity.v1" as const;
+
+/** The identity-marker schema id a newly minted marker carries (GH-408 F-1). */
+export const PRODUCT_IDENTITY_SCHEMA = "delivery.products.identity.v1" as const;
 
 /** The host-level index document name inside the host root (F-2, DEC-1). */
 export const HOST_INDEX_ARTIFACT_NAME = "host-index.json" as const;
 
-/** The host-index document schema identity (F-2, DEC-1). */
+/** The host-index document schema identity, accepted on read (F-2, DEC-1). */
 export const HOST_INDEX_SCHEMA = "delivery.projects.host-index.v1" as const;
+
+/** The host-index schema id a maintenance rewrite emits (GH-408 F-1). */
+export const PRODUCT_HOST_INDEX_SCHEMA = "delivery.products.host-index.v1" as const;
 
 /** The container segment under the host root holding one root per project. */
 export const PROJECTS_CONTAINER_SEGMENT = "projects" as const;
@@ -37,13 +43,13 @@ export const PROJECT_UNBOUND_SEGMENT = "unbound" as const;
 export const STATE_MIGRATION_NOTE_PATH = "doc/guides/migrating-to-per-repository-state.md" as const;
 
 /** The inclusive basename bound applied after sanitisation (F-1, DEC-3). */
-export const PROJECT_KEY_MAX_BASENAME_LENGTH = 32 as const;
+export const CLONE_KEY_MAX_BASENAME_LENGTH = 32 as const;
 
 /** The basename that replaces one which sanitises to nothing (F-1, DEC-3). */
-export const PROJECT_KEY_FALLBACK_BASENAME = "project" as const;
+export const CLONE_KEY_FALLBACK_BASENAME = "project" as const;
 
 /** The discriminator length: the first eight lowercase hex of the identifier. */
-export const PROJECT_KEY_DISCRIMINATOR_HEX_LENGTH = 8 as const;
+export const CLONE_KEY_DISCRIMINATOR_HEX_LENGTH = 8 as const;
 
 /** The random project identifier length in lowercase hex characters (128 bits). */
 export const PROJECT_IDENTIFIER_HEX_LENGTH = 32 as const;
@@ -130,7 +136,7 @@ export type HostIndexMaintenanceOutcome = (typeof HOST_INDEX_MAINTENANCE_OUTCOME
 
 /** One registration fact the maintenance fold upserts (F-2, DM-2). */
 export type HostIndexRegistration = {
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly projectIdentifier: string;
   readonly root: string;
   readonly stateLocation: string;
@@ -143,7 +149,7 @@ export type HostIndexRegistration = {
  * advances; the colliding checkout does not adopt that state root.
  */
 export type HostIndexConflict = {
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly existingIdentifier: string;
   readonly existingRoot: string;
   readonly candidateIdentifier: string;
@@ -235,15 +241,15 @@ export type DaemonReachability =
  * discriminator derives from (DEC-3).
  */
 export type ProjectIdentityMarker = {
-  readonly schema: typeof PROJECT_IDENTITY_SCHEMA;
-  readonly projectKey: string;
+  readonly schema: typeof PROJECT_IDENTITY_SCHEMA | typeof PRODUCT_IDENTITY_SCHEMA;
+  readonly cloneKey: string;
   readonly projectIdentifier: string;
   readonly basename: string;
 };
 
 /** One maintained host-index entry (F-2, DM-2). */
 export type HostIndexEntry = {
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly projectIdentifier: string;
   readonly root: string;
   readonly stateLocation: string;
@@ -252,12 +258,12 @@ export type HostIndexEntry = {
 
 /** The host-index document as read: revision plus the maintained entries. */
 export type HostIndexDocument = {
-  readonly schema: typeof HOST_INDEX_SCHEMA;
+  readonly schema: typeof HOST_INDEX_SCHEMA | typeof PRODUCT_HOST_INDEX_SCHEMA;
   readonly revision: number;
   readonly projects: readonly HostIndexEntry[];
 };
 
-/** One `projects list` row: exactly the five contract fields (F-3, AC-F3-1). */
+/** One `projects list` row: the delivered `projects.v1` wire shape (F-3, AC-F3-1). */
 export type ProjectsListEntry = {
   readonly projectKey: string;
   readonly root: string;
@@ -277,11 +283,10 @@ export type ProjectsListData = {
  * declared `unbound` scope for an invocation outside every work tree. The
  * `stateLocation` is always derived from the key, never read from the index.
  */
-export type ProjectScope =
+export type CloneScope =
   | {
       readonly kind: "project";
       readonly hostRoot: string;
-      readonly projectKey: string;
       /**
        * The served read of the clone identity (GH-406 F-4, DM-3): the same
        * value the marker and the host index persist under the delivered
@@ -319,8 +324,14 @@ export type ProjectIdentityMarkerRead =
  */
 export const PROJECT_GROUPS_CONFIG_SCHEMA = "delivery.projects.groups.v1" as const;
 
-/** The configuration document's artifact name inside the config directory. */
+/** The legacy configuration document's artifact name (permanent read alias). */
 export const PROJECT_GROUPS_CONFIG_ARTIFACT_NAME = "projects.yaml" as const;
+
+/** The live local product declaration schema id (GH-408 F-5). */
+export const PRODUCTS_LOCAL_CONFIG_SCHEMA = "delivery.products.local.v1" as const;
+
+/** The live local product declaration's artifact name (GH-408 F-5). */
+export const PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME = "products.local.yaml" as const;
 
 /**
  * The tracker kinds with an implemented adapter (GH-309 NG-5): only GitHub is
@@ -330,16 +341,16 @@ export const PROJECT_GROUPS_CONFIG_ARTIFACT_NAME = "projects.yaml" as const;
 export const IMPLEMENTED_TRACKER_KINDS = ["github"] as const;
 export type ImplementedTrackerKind = (typeof IMPLEMENTED_TRACKER_KINDS)[number];
 
-/** One declared member: exactly one of `root` or `repoKey`, plus a kind. */
+/** One declared member: exactly one of `root` or `cloneKey`, plus a kind. */
 export type ProjectGroupMemberDeclaration = {
   readonly root?: string;
-  readonly repoKey?: string;
+  readonly cloneKey?: string;
   readonly trackerKind: string;
 };
 
 /** One declared group in the configuration document (DM-1). */
 export type ProjectGroupDeclaration = {
-  readonly groupKey: string;
+  readonly productKey: string;
   readonly name: string;
   readonly workspaceRoot?: string;
   readonly members: readonly ProjectGroupMemberDeclaration[];
@@ -352,11 +363,11 @@ export type ProjectGroupDeclaration = {
  */
 export type ProjectGroupMemberSelected =
   | { readonly kind: "root"; readonly root: string; readonly trackerKind: string }
-  | { readonly kind: "repoKey"; readonly repoKey: string; readonly trackerKind: string };
+  | { readonly kind: "cloneKey"; readonly cloneKey: string; readonly trackerKind: string };
 
 /** One validated group in declared order (OQ-1: non-empty unique key, non-empty members). */
 export type ProjectGroupValidated = {
-  readonly groupKey: string;
+  readonly productKey: string;
   readonly name: string;
   readonly workspaceRoot?: string;
   readonly members: readonly ProjectGroupMemberSelected[];
@@ -375,15 +386,16 @@ export type ProjectGroupsConfig =
  */
 export type ProjectConfigInvalidReason =
   | { readonly case: "schema"; readonly detail: string }
-  | { readonly case: "duplicate-groupKey"; readonly groupKey: string }
-  | { readonly case: "member-both-selectors"; readonly groupKey: string; readonly index: number }
-  | { readonly case: "member-no-selector"; readonly groupKey: string; readonly index: number }
+  | { readonly case: "duplicate-productKey"; readonly productKey: string }
+  | { readonly case: "member-both-selectors"; readonly productKey: string; readonly index: number }
+  | { readonly case: "member-both-locators"; readonly productKey: string; readonly index: number }
+  | { readonly case: "member-no-selector"; readonly productKey: string; readonly index: number }
   | {
       readonly case: "member-duplicate-selector";
-      readonly groupKey: string;
+      readonly productKey: string;
       readonly index: number;
     }
-  | { readonly case: "empty-members"; readonly groupKey: string };
+  | { readonly case: "empty-members"; readonly productKey: string };
 
 /** The classified configuration-error identities of the group surface (GH-309 F-2). */
 export const PROJECT_GROUP_ERROR_CODES = [
@@ -473,7 +485,7 @@ export type ProjectGroupsListData = {
  * outcome is not `observed` contributes no records — its three collections stay
  * empty rather than vanishing from `members[]`.
  */
-export type ProjectScopedMemberWork = {
+export type ProductScopedMemberWork = {
   readonly repoKey: string;
   readonly root: string;
   readonly trackerKind: string;
@@ -485,14 +497,14 @@ export type ProjectScopedMemberWork = {
 };
 
 /**
- * The group-scoped work payload behind `queue list --project <groupKey>` and
- * `status --project <groupKey>` (F-5, F-6): per-member work in declared order
+ * The group-scoped work payload behind `queue list --project <productKey>` and
+ * `status --project <productKey>` (F-5, F-6): per-member work in declared order
  * plus the same aggregation keys the group surface carries. Every new key lives
  * under `data`; no top-level envelope key is added.
  */
-export type ProjectScopedWorkData = {
+export type ProductScopedWorkData = {
   readonly groupKey: string;
-  readonly members: readonly ProjectScopedMemberWork[];
+  readonly members: readonly ProductScopedMemberWork[];
   readonly partial?: boolean;
   readonly degradedMembers?: readonly ProjectDegradedMember[];
 };
@@ -533,6 +545,110 @@ export const REPOS_ENTRY_FIELDS = [
 
 /** The exact flat `data` field set, in output order; no new top-level key (F-7). */
 export const REPOS_LIST_DATA_FIELDS = ["repos", "hostIndexRevision"] as const;
+
+/** The live flat record set's family name (GH-408 F-2). */
+export const CLONES_COMMAND_FAMILY = "clones" as const;
+
+/** The live family's only verb. */
+export const CLONES_LIST_VERB = PROJECTS_LIST_VERB;
+
+/** The live flat record set's schema identity (GH-408 F-2). */
+export const CLONES_LIST_SCHEMA = "clones.v1" as const;
+
+/** The live flat entry field set, in output order (GH-408 F-2). */
+export const CLONES_ENTRY_FIELDS = [
+  "cloneKey",
+  "root",
+  "stateLocation",
+  "daemonReachable",
+  "handoverState",
+  "reversible",
+  "handoverGate",
+] as const;
+
+/** The live flat `data` field set, in output order (GH-408 F-2). */
+export const CLONES_LIST_DATA_FIELDS = ["clones", "hostIndexRevision"] as const;
+
+/** The live product surface's family name (GH-408 F-4). */
+export const PRODUCTS_COMMAND_FAMILY = "products" as const;
+
+/** The live family's only verb. */
+export const PRODUCTS_LIST_VERB = PROJECTS_LIST_VERB;
+
+/** The live product surface's schema identity (GH-408 F-4). */
+export const PRODUCTS_LIST_SCHEMA = "products.v1" as const;
+
+/** The live product entry field set, in output order; optional members are last (F-4). */
+export const PRODUCTS_ENTRY_FIELDS = [
+  "productKey",
+  "name",
+  "workspaceRoot",
+  "members",
+  "partial",
+  "degradedMembers",
+] as const;
+
+/** The live product member entry field set, in output order (GH-408 F-4). */
+export const PRODUCTS_MEMBER_FIELDS = [
+  "cloneKey",
+  "root",
+  "trackerKind",
+  "state",
+  "health",
+  "daemonReachable",
+] as const;
+
+/** The live product `data` field set, in output order (GH-408 F-4). */
+export const PRODUCTS_LIST_DATA_FIELDS = ["products", "hostIndexRevision"] as const;
+
+/** One `clones list` row: the live flat wire shape (GH-408 F-2). */
+export type ClonesListEntry = {
+  readonly cloneKey: string;
+  readonly root: string;
+  readonly stateLocation: string;
+  readonly daemonReachable: DaemonReachability;
+  readonly handoverState: HandoverState;
+  readonly reversible: boolean;
+  readonly handoverGate: ReposHandoverGate;
+};
+
+/** The live `clones.v1` machine payload (GH-408 F-2). */
+export type ClonesListData = {
+  readonly clones: readonly ClonesListEntry[];
+  readonly hostIndexRevision: number;
+};
+
+/** One degraded product member (live spelling): the member key and its outcome. */
+export type ProductDegradedMember = {
+  readonly cloneKey: string;
+  readonly outcome: ProjectMemberOutcome;
+};
+
+/** One member of the live product surface (GH-408 F-4). */
+export type ProductsListMember = {
+  readonly cloneKey: string;
+  readonly root: string;
+  readonly trackerKind: string;
+  readonly state: HandoverState;
+  readonly health: ProjectMemberHealth;
+  readonly daemonReachable: DaemonReachability;
+};
+
+/** One `products list` row: the live product wire shape (GH-408 F-4). */
+export type ProductsListEntry = {
+  readonly productKey: string;
+  readonly name: string;
+  readonly workspaceRoot?: string;
+  readonly members: readonly ProductsListMember[];
+  readonly partial?: boolean;
+  readonly degradedMembers?: readonly ProductDegradedMember[];
+};
+
+/** The live `products.v1` machine payload (GH-408 F-4). */
+export type ProductsListData = {
+  readonly products: readonly ProductsListEntry[];
+  readonly hostIndexRevision: number;
+};
 
 /**
  * The read-time gate block on one flat row (GH-293 F-3, DM-4, DM-7).

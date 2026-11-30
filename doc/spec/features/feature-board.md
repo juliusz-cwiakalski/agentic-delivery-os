@@ -6,7 +6,7 @@ created: 2026-11-16
 last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only `board` command and its bounded delivery.board.v1 payload: the delivered four sections (active lanes, open gates, owner asks, parked work) plus the additive actions section, in declared order from the one shared delivery.status-facts.v1 bundle, the repository's own action registry, and the shipped lane/phase fold; the preserved owner-gate SLA as the gates section; the additive optional lane-row worktree path and `behind` fact, contributed by a (repository, ref)-keyed join over the newest dispatch lane record and a bounded lane-sync family read that never mints rows; repository selection (invoking checkout, `--project <repoKey>`, `--all`) over the managed set with the 128-included-repository cap and counted overflow; the additive `repositories[]`, `stateSource`, `scope`, `selection`, `ownerHold`, and `omittedBySection` members; per-section row identity, ordering, bounds, and the declared byte-guard drop order; the deterministic five-section human screen; exit `0`/`1`/`2` with `board.repository-unknown`, `board.state-unavailable`, the delivered collector family, and `fallback.invocation`; the read-only carve-out for the idempotent owner-gate decision record; and the mount as the 21st prompt-required family."
+summary: "The read-only `board` command and its bounded delivery.board.v1 payload: the delivered four sections (active lanes, open gates, owner asks, parked work) plus the additive actions section, in declared order from the one shared delivery.status-facts.v1 bundle, the repository's own action registry, and the shipped lane/phase fold; the preserved owner-gate SLA as the gates section; the additive optional lane-row worktree path and `behind` fact, contributed by a (repository, ref)-keyed join over the newest dispatch lane record and a bounded lane-sync family read that never mints rows; repository selection (invoking checkout, `--clone <cloneKey>` with `--project` as its per-command alias, `--all`) over the managed set with the 128-included-repository cap and counted overflow; `--product` refused because the board is never product-scoped; the additive `repositories[]`, `stateSource`, `scope`, `selection`, `ownerHold`, and `omittedBySection` members; per-section row identity, ordering, bounds, and the declared byte-guard drop order; the deterministic five-section human screen; exit `0`/`1`/`2` with `board.repository-unknown`, `board.state-unavailable`, the delivered collector family, and `fallback.invocation`; the read-only carve-out for the idempotent owner-gate decision record; and the mount as the 21st prompt-required family."
 links:
   related_changes: ["GH-229", "GH-237", "GH-230", "GH-288", "GH-294", "GH-309", "GH-297", "GH-296", "GH-287", "GH-295", "GH-404", "GH-412", "GH-413"]
   related_decisions: ["PDR-0003", "ODR-0004"]
@@ -24,7 +24,7 @@ links:
 
 The board reads from one named shared state source plus the repository's own action registry. `GATES`, `ASKS`, and `PARKED` read the same per-repository status facts (`delivery.status-facts.v1`) that `collectStatusFacts` composes for `status` and `brief` — tracker work items, the blocker ledger, and the park projection — and the payload names that source as `stateSource: "delivery.status-facts.v1"`. `LANES` reads the shipped lane/phase state, declared as the `lanes` collector in the payload's per-repository collector evidence. `ACTIONS` reads the repository's own action registry through one bounded read, declared as the `actions` collector in the same evidence. The same `stateSource` identity is carried additively on the `status` and `brief` payloads, so "board, brief, and status share one state source" is a runtime equality across three payloads, not a prose claim.
 
-Repository scope is repository-keyed and never group-scoped. The default is the invoking checkout; `--project <repoKey>` narrows to one managed repository; `--all` spans every managed repository on the host, bounded to 128 included repositories with the overflow counted. The delivered owner-gate SLA is preserved verbatim as the gates section: the same collector mapping, 24 h escalation and 72 h default-on-expiry with `>=` boundaries, the PDR-0003 two-row policy map, waiver recording, ranking, gate cap, and append-only idempotent decision record ([Owner-Gate SLA](feature-owner-gate-sla.md)).
+Repository scope is repository-keyed and never product-scoped. The default is the invoking checkout; `--clone <cloneKey>` narrows to one managed repository (`--project` is its permanent per-command alias); `--all` spans every managed repository on the host, bounded to 128 included repositories with the overflow counted. `--product` is refused, so the board never enumerates a product. The delivered owner-gate SLA is preserved verbatim as the gates section: the same collector mapping, 24 h escalation and 72 h default-on-expiry with `>=` boundaries, the PDR-0003 two-row policy map, waiver recording, ranking, gate cap, and append-only idempotent decision record ([Owner-Gate SLA](feature-owner-gate-sla.md)).
 
 A board is a bounded summary, not a replacement for `lanes list`, `queue list`, or `blockers list`. Every drop — a row or a repository — is counted, so a short screen never implies a complete fleet.
 
@@ -39,7 +39,7 @@ A board is a bounded summary, not a replacement for `lanes list`, `queue list`, 
 ### Goals
 
 - Render the coordination sections on one deterministic, bounded screen.
-- Project those sections from one named state source shared with `status` and `brief`.
+- Render those sections from one named state source shared with `status` and `brief`.
 - Span managed repositories without mixing their state, under a declared cap.
 - Preserve the delivered owner-gate SLA rather than re-implement it.
 - Fail closed: an unreadable source withholds the board with a classified identity; within a produced board every omission is counted.
@@ -49,14 +49,15 @@ A board is a bounded summary, not a replacement for `lanes list`, `queue list`, 
 
 ### Command surface
 
-The command is exactly `<binary> board [--all] [--project <key>] [--json]`. `--all` takes no value; `--project` requires one; `--json` is the global machine-output switch. Zero positionals are accepted.
+The command is exactly `<binary> board [--all] [--clone <cloneKey>] [--json]`. `--all` takes no value; `--clone` requires one; `--project` is the permanent per-command alias for `--clone`; `--json` is the global machine-output switch. Zero positionals are accepted.
 
-A grammar violation — an unknown flag, any positional, `--all` together with `--project`, or `--project` with no value — is refused through the delivered containment identity `fallback.invocation` at exit `1` before any source is read. The command handler owns no stream writes and chooses no exit code.
+A grammar violation — an unknown flag, any positional, `--all` together with `--clone` (or `--project`), `--clone`/`--project` with no value, both `--clone` and `--project`, or `--product` (the board is per-clone) — is refused at exit `1` before any source is read: the conflicts and the `--product` refusal use `input.value.rejected`, and an unknown flag or a value-less flag uses the delivered containment identity `fallback.invocation`. The command handler owns no stream writes and chooses no exit code.
 
 | Invocation | Meaning |
 |---|---|
 | `board` | The invoking checkout alone; zero host-index reads |
-| `board --project <repoKey>` | One managed repository by clone identity (the delivered `repoKey` field) |
+| `board --clone <cloneKey>` | One managed repository by clone identity (the delivered payload keeps `selection: "project"`) |
+| `board --project <cloneKey>` | The permanent alias for `--clone`, with the same per-clone meaning |
 | `board --all` | Every managed repository on the host, under the 128 cap |
 | `board --json` | The machine envelope instead of the human screen |
 
@@ -88,29 +89,29 @@ Every row names its repository key, its ref (or the source's declared absence), 
 
 The board's lanes read is not part of that bundle: it is the shipped lane/queue fold, which reads the same per-repository state layer and is named per included repository in `collectors[]` as `{ collector: "lanes", outcome: "available", repository }`. The tracker read appears beside it as `{ collector: "tracker", ... }`. No section reads a source outside the shared bundle plus the shipped lane/phase fold, and the board declares no parallel state vocabulary, second state layer, or duplicate tracker read model.
 
-The group-scoped `status --project <groupKey>` form is a different payload and carries no `stateSource`; only the repository-scoped digest, the brief, and the board carry the identity.
+The product-scoped `status --product <productKey>` form is a different payload and carries no `stateSource`; only the repository-scoped digest, the brief, and the board carry the identity.
 
 ### Repository selection
 
-Selection is repository-keyed throughout. The board never enumerates a project group and has no group-scoped form.
+Selection is repository-keyed throughout. The board never enumerates a product and has no product-scoped form.
 
 | Selection | `scope` | `selection` | Included repositories | Host-index reads |
 |---|---|---|---|---|
 | `board` | `repository` | `current` | Exactly the invoking checkout's repository key | 0 |
-| `board --project <repoKey>` | `repository` | `project` | Exactly the requested key | 1 |
+| `board --clone <cloneKey>` (or `--project`) | `repository` | `project` | Exactly the requested key | 1 |
 | `board --all` | `repository` | `all` | The retained managed set, ascending, ≤ 128 keys | 1 |
 
 The managed set is the host index's recorded checkouts whose root still exists, plus the invoking checkout when it is bound and not already recorded; the index record wins on a key collision. A recorded checkout whose root is absent is not a board repository. An absent host index means the managed set is the invoking checkout alone (or empty when unbound) and is not an error; a present but unreadable or unparsable index is `board.state-unavailable` at exit `2`.
 
-`--project <repoKey>` resolves against the full managed set, not the retained subset, so a key beyond the ascending cap is still a valid target. A key outside that set is refused as `board.repository-unknown` at exit `1`, with no section or repository row rendered.
+`--clone <cloneKey>` (or its `--project` alias) resolves against the full managed set, not the retained subset, so a key beyond the ascending cap is still a valid target. A key outside that set is refused as `board.repository-unknown` at exit `1`, with no section or repository row rendered.
 
-The default form reads no host index. When the invocation is outside any work tree, or its clone identity cannot be derived, the board resolves the declared `unbound` scope: `scope: "unbound"`, `repositories: []`, empty sections, the delivered bounded unbound-scope warning where the invocation resolves outside a work tree, and exit `0` — never an error, never a host-index fallback, and never a claim about a repository. `--all` and `--project` always report `scope: "repository"`, even when `repositories[]` is empty.
+The default form reads no host index. When the invocation is outside any work tree, or its clone identity cannot be derived, the board resolves the declared `unbound` scope: `scope: "unbound"`, `repositories: []`, empty sections, the delivered bounded unbound-scope warning where the invocation resolves outside a work tree, and exit `0` — never an error, never a host-index fallback, and never a claim about a repository. `--all` and the one-repository form always report `scope: "repository"`, even when `repositories[]` is empty.
 
 ### Repository cap and retained set
 
-`BOARD_MAX_REPOSITORIES` is 128 included repositories per board. `repositories[]` ascends by key, is unique, and always includes the selected repository — the invoking checkout for the default form and, when the invocation is bound, for `--all`; the requested key for `--project`.
+`BOARD_MAX_REPOSITORIES` is 128 included repositories per board. `repositories[]` ascends by key, is unique, and always includes the selected repository — the invoking checkout for the default form and, when the invocation is bound, for `--all`; the requested key for `--clone`/`--project`.
 
-When the managed set exceeds 128, the retained set is the first 128 keys ascending if the invoking key is among them, or if the invocation is unbound; otherwise it is the first 127 keys ascending plus the invoking key, re-sorted ascending. `truncated` is `true` and `omittedBySection.repositories` equals the number of managed keys not retained. A `--project` target beyond the cap is still reached because `--project` resolves against the managed set, not the retained subset. The board reads only included repositories.
+When the managed set exceeds 128, the retained set is the first 128 keys ascending if the invoking key is among them, or if the invocation is unbound; otherwise it is the first 127 keys ascending plus the invoking key, re-sorted ascending. `truncated` is `true` and `omittedBySection.repositories` equals the number of managed keys not retained. A `--clone`/`--project` target beyond the cap is still reached because it resolves against the managed set, not the retained subset. The board reads only included repositories.
 
 At the 41-character key bound the repository list stays under 9% of the payload byte cap, which leaves the row budget intact.
 
@@ -124,7 +125,7 @@ board.data = {
   audience: "owner" | "coordinator",
   scope: "repository" | "unbound",
   selection: "current" | "project" | "all",
-  repositories: ["<repoKey>", ...],
+  repositories: ["<cloneKey>", ...],
   lanes:   [{ repository, ref, laneId, state, phase, phaseUnknownReason?, holder, leaseId?, reason?, owner, ownerSource, worktreePath?, behind? }],
   gates:   [{ repository, id, kind, ref, age, ageUnknownReason?, slaState, default, waivedBy, condition, owner, ownerSource }],
   asks:    [{ repository, id, type, ref, lane, question, askedAt, age, status, owner, ownerSource, drawnDefault, defaultState }],
@@ -184,7 +185,7 @@ Every cap drop increments `omitted` and its `omittedBySection` counter and sets 
 | Outcome | Envelope | Exit |
 |---|---|---|
 | Board produced, including empty sections and the `unbound` scope | Success envelope, `delivery.board.v1` `data` | `0` |
-| `--project` key outside the managed set | Error envelope, `board.repository-unknown` | `1` |
+| `--clone`/`--project` key outside the managed set | Error envelope, `board.repository-unknown` | `1` |
 | Grammar violation | Error envelope, `fallback.invocation` (delivered) | `1` |
 | A required collector unavailable | Error envelope, `status.collector.<id>.unavailable` (delivered) | `2` |
 | Host index, repository state location, or a required source unreadable | Error envelope, `board.state-unavailable`, naming the repository key | `2` |
@@ -203,7 +204,7 @@ The board is the 21st prompt-required command family. The production composition
 
 ### Actions surface (GH-287)
 
-The actions rows project from the repository's own action registry through one
+The actions rows render from the repository's own action registry through one
 bounded read per repository; a failed read discloses the `actions` collector
 evidence as `unavailable` and fabricates no row. Each row carries the action
 identity, repository, owner, level, age in milliseconds, derived aging state
@@ -221,7 +222,7 @@ counted. See [Retro Action Registry](feature-retro-action-registry.md).
 | `packages/core/src/contracts/owner-gate-sla.ts` | The `delivery.board.v1` vocabulary: schema id, the delivered gate SLA vocabulary, the section row types including the additive actions row, `scope`/`selection`, the closed lane-state, phase-absence, owner-source, ask-default-state, and parked-reason sets, `stateSource`, the caps, the collector ids, and the projection input/output types. Types and `as const` data only. |
 | `packages/core/src/domain/owner-gate-sla.ts` | The pure gate evaluator and the `projectBoard` and `renderBoardHuman` projection: per-repository gate evaluation, lane/ask/action/parked projection, drawn-default join, deterministic repository-then-section ordering, omission accounting, the machine byte guard, and the bounded human screen. No I/O, clock, randomness, or ambient environment. |
 | `packages/core/src/contracts/status.ts` | Declares `STATUS_FACTS_SCHEMA_VERSION` (`delivery.status-facts.v1`), the one identity carried as `stateSource` on the board, status, and brief payloads. |
-| `packages/cli/src/commands/board.ts` | The `board` command definition over injected repository resolution, per-repository loads, decision append, owner hold, policy, and clock; declares `--all`, `--project`, the conflict pair, and zero positionals; owns no stream writes or exit-code choice. |
+| `packages/cli/src/commands/board.ts` | The `board` command definition over injected repository resolution, per-repository loads, decision append, owner hold, policy, and clock; declares `--all`, `--clone`, `--project` (the alias), `--product` (refused), the `--all`/`--clone` and `--all`/`--project` conflict pairs, and zero positionals; owns no stream writes or exit-code choice. |
 | `packages/cli/src/edge.ts` | The board edge composition: managed-set resolution, per-repository read set (shared status facts, lane/phase fold, parks, decisions), phase resolution, park classification, decision append, and the board runtime seam. |
 | `packages/cli/src/production.ts` | Composes the board unconditionally and joins the read-only `maintainsIndex` exception set. |
 | `packages/cli/src/entrypoint.ts`, `help.ts`, `help/prompt-required-commands.ts` | The prompt-set entry, unconditional composition, and the root and family help entries. |
@@ -241,7 +242,7 @@ counted. See [Retro Action Registry](feature-retro-action-registry.md).
 - **`projectBoard(input: BoardProjectionInput): BoardProjection`** — the only board projection; returns the bounded payload and the per-repository decisions the edge must append.
 - **`renderBoardHuman(data, brand): string`** — the only human renderer; reads no source and uses the injected brand binary name.
 - **`evaluateOwnerGateSla(input)` / `toBoardData(...)`** — the delivered gate evaluation and gate payload projection the gates section composes; see [Owner-Gate SLA](feature-owner-gate-sla.md).
-- **`createBoardCommandDefinition(runtime: BoardCommandRuntime): CommandDefinition`** — declares `flags: ["--all", "--project"]`, `requiresValue: ["--project"]`, the `--all`/`--project` conflict, `positionals.max: 0`, the human renderer, and a handler over `resolve`, `loadRepository`, `appendDecision`, `ownerHold`, `policy`, `nowIso`, and `nowMs`, plus the optional `dispatchWorktreePaths` join source, keyed `(repository, ref)` (absent leaves the delivered payload byte-identical; a store read failure contributes an empty map).
+- **`createBoardCommandDefinition(runtime: BoardCommandRuntime): CommandDefinition`** — declares `flags: ["--all", "--project", "--clone", "--product"]`, `requiresValue: ["--project", "--clone", "--product"]`, the `--all`/`--clone` and `--all`/`--project` conflicts, the `--product` refusal as `input.value.rejected`, the `--clone`/`--project` mutual exclusion, `positionals.max: 0`, the human renderer, and a handler over `resolve`, `loadRepository`, `appendDecision`, `ownerHold`, `policy`, `nowIso`, and `nowMs`, plus the optional `dispatchWorktreePaths` join source, keyed `(repository, ref)` (absent leaves the delivered payload byte-identical; a store read failure contributes an empty map).
 
 The contracts and domain import only the shared contracts; the CLI command composes the core root and the edge types. No new package, subpath, or runtime-API location is introduced.
 
@@ -254,7 +255,7 @@ The contracts and domain import only the shared contracts; the CLI command compo
 | Lane lease holder | Additive optional `leaseHolder` on the shipped `delivery.lanes.v1` projection; present exactly when a live lease exists; every delivered lane field and the human lane text unchanged |
 | Lane worktree path | Additive optional `worktreePath` on the board lane row, contributed by a `(repository, ref)`-keyed join over each included repository's own newest `dispatch.lane` record from that repository's one bounded retained-window read, re-keyed onto the board's repository identity; the newest record decides, absent on a lane with no worktree context, and the join never mints a row |
 | Decision record | The delivered `delivery.owner-gate.decision.v1` payload under `owner-gate.decisions:<gateId>`; the only durable write |
-| Host index | The shipped `delivery.projects.host-index.v1` document, read once for `--all`/`--project` and never maintained by the board |
+| Host index | The host index document (`delivery.projects.host-index.v1`, or `delivery.products.host-index.v1` after a maintenance rewrite), read once for `--all`/`--clone` (or `--project`) and never maintained by the board |
 
 ## Security and Boundaries
 
@@ -275,7 +276,7 @@ The contracts and domain import only the shared contracts; the CLI command compo
 | Shared source | `board.data.stateSource` equals `status.data.stateSource` and `brief.data.stateSource` on every successful repository-scoped run; 0 sections read an unnamed source. |
 | Row identity and containment | 0 duplicate identities per section; two repositories holding one ref produce 2 rows; row counts equal the sum of the included per-repository boards before byte-guard drops, with every drop counted. |
 | Bounds | Per-repository caps 8 gates / 20 lanes / 8 asks / 8 actions / 8 parked; 128 included repositories with counted overflow; `data` ≤ 65 536 UTF-8 bytes; human ≤ 24 lines / 4 096 bytes; ≤ 400 bytes per line; every drop or clamp marked. |
-| Read cost | One bounded pass per included repository — one tracker page (100 items), one delivery-request page (100), one CI page (20), one blocker read, one queue ledger read, one park read, one action-registry read, one local-context read, one spend read, at most one phase read per active lane, at most one decision-history read (shared by the ask join), and one bounded retained-window dispatch-lane read per included repository for the lane-row worktree join; no pagination, retry, or duplicate client stack; one host-index read per `--all`/`--project` run and 0 for the default form. |
+| Read cost | One bounded pass per included repository — one tracker page (100 items), one delivery-request page (100), one CI page (20), one blocker read, one queue ledger read, one park read, one action-registry read, one local-context read, one spend read, at most one phase read per active lane, at most one decision-history read (shared by the ask join), and one bounded retained-window dispatch-lane read per included repository for the lane-row worktree join; no pagination, retry, or duplicate client stack; one host-index read per `--all`/`--clone` run and 0 for the default form. |
 | Write discipline | ≤ 1 appended decision record per newly defaulted gate and 0 when one exists; 0 index maintenance, 0 prune, 0 edit or delete; exactly the 2 delivered store-opening side effects. |
 | Purity | 0 LLM calls, 0 non-GET provider requests, 0 timers or loops, 0 hardcoded product or binary names. |
 | Responsiveness | Pure projection and render of a cap-sized two-repository board completes inside 50 ms (warm median of 5 runs, I/O excluded). |
@@ -285,8 +286,8 @@ The contracts and domain import only the shared contracts; the CLI command compo
 
 | Level | Scope | Evidence |
 |---|---|---|
-| Structure | Contract data pinned exactly (sections, row fields, closed vocabularies, caps, `stateSource`, collector ids); pure-domain import confinement; inventory registration; production composition and prompt-set membership; the 30-family counts | `tests/structure/board-contract.test.ts`, `board-mounting.test.ts`, `board-nonregression.test.ts` |
-| Behaviour | Section order and rows, shared-source equality, lane provenance, gates SLA preservation, asks join, actions projection and aging disclosure, parked population and owner hold, repository selection (default, project, all, unbound), the 128 cap and retained set, byte guard, bounds, determinism, privacy, purity, read cost, write discipline, classified errors | `tests/behaviour/board-sections.test.ts`, `board-rows.test.ts`, `board-lanes.test.ts`, `board-gates-sla.test.ts`, `board-asks.test.ts`, `board-actions.test.ts`, `board-parked.test.ts`, `board-shared-source.test.ts`, `board-selection-*.test.ts`, `board-repository-cap.test.ts`, `board-bounds.test.ts`, `board-byte-guard.test.ts`, `board-errors.test.ts`, `board-identity.test.ts`, `board-envelope.test.ts`, `board-command.test.ts`, `board-determinism.test.ts`, `board-read-cost.test.ts`, `board-performance.test.ts`, `board-privacy.test.ts`, `board-purity.test.ts`, `board-write-discipline.test.ts`, and the delivered `board-aging`, `board-escalation`, `board-defaults`, `board-defaults-idempotency`, `board-records`, `board-waiver-recording`, `board-collectors`, `board-never-silence`, `board-output`, and `board-corpus` suites |
+| Structure | Contract data pinned exactly (sections, row fields, closed vocabularies, caps, `stateSource`, collector ids); pure-domain import confinement; inventory registration; production composition and prompt-set membership; the 32-family counts | `tests/structure/board-contract.test.ts`, `board-mounting.test.ts`, `board-nonregression.test.ts` |
+| Behaviour | Section order and rows, shared-source equality, lane provenance, gates SLA preservation, asks join, actions projection and aging disclosure, parked population and owner hold, repository selection (default, `--clone`/`--project`, all, unbound), the 128 cap and retained set, byte guard, bounds, determinism, privacy, purity, read cost, write discipline, classified errors | `tests/behaviour/board-sections.test.ts`, `board-rows.test.ts`, `board-lanes.test.ts`, `board-gates-sla.test.ts`, `board-asks.test.ts`, `board-actions.test.ts`, `board-parked.test.ts`, `board-shared-source.test.ts`, `board-selection-*.test.ts`, `board-repository-cap.test.ts`, `board-bounds.test.ts`, `board-byte-guard.test.ts`, `board-errors.test.ts`, `board-identity.test.ts`, `board-envelope.test.ts`, `board-command.test.ts`, `board-determinism.test.ts`, `board-read-cost.test.ts`, `board-performance.test.ts`, `board-privacy.test.ts`, `board-purity.test.ts`, `board-write-discipline.test.ts`, and the delivered `board-aging`, `board-escalation`, `board-defaults`, `board-defaults-idempotency`, `board-records`, `board-waiver-recording`, `board-collectors`, `board-never-silence`, `board-output`, and `board-corpus` suites |
 | Mounting and help | Root and family help, reference-page coverage, coverage-inventory row, unmounted-mutant detection | `tests/behaviour/board-help.test.ts`, `tests/behaviour/entrypoint-help-coverage.test.ts`, `tests/checks/reference-page-parity.test.ts` |
 | Golden | A committed full-board envelope plus human screen with an explicit regeneration path, byte-identical repeats, and permutation independence | `tests/golden/board-full.test.ts` with `tests/fixtures/board/golden/full-envelope.json`, `full-grid.txt`; `tests/golden/board-grid.test.ts` with the delivered gate goldens |
 | Contract | Error table, structural mirror, sync check, and classifier agree on the board rows and the closed allowlist | `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts`, `tests/structure/board-contract.test.ts` |
@@ -298,7 +299,7 @@ All suites inject facts through the shared board harness and selection fixtures;
 
 ### Configuration
 
-The board adds no configuration key. `BOARD_MAX_REPOSITORIES`, the per-section caps, the field caps, the section order, the closed vocabularies, the collector ids, and the shared-source identity are contract data. The host root and per-repository state scope come from the delivered state-scope resolution; `--all` and `--project` require no additional configuration.
+The board adds no configuration key. `BOARD_MAX_REPOSITORIES`, the per-section caps, the field caps, the section order, the closed vocabularies, the collector ids, and the shared-source identity are contract data. The host root and per-repository state scope come from the delivered state-scope resolution; `--all` and `--clone` (or `--project`) require no additional configuration.
 
 ### Observability
 
@@ -306,13 +307,13 @@ The payload is the observability surface: the standard envelope's `runId` and `t
 
 ### Cost and read cost
 
-One invocation performs one bounded pass per included repository, one bounded action-registry read per repository, one host-index read for `--all`/`--project`, and at most one decision-history read per repository; each applied default adds one fenced append. There is no retry loop, pagination crawl, daemon, or new runtime dependency. The 128-repository cap bounds the worst-case read set.
+One invocation performs one bounded pass per included repository, one bounded action-registry read per repository, one host-index read for `--all`/`--clone`, and at most one decision-history read per repository; each applied default adds one fenced append. There is no retry loop, pagination crawl, daemon, or new runtime dependency. The 128-repository cap bounds the worst-case read set.
 
 ### Maintenance
 
 - Changing a section, row field, or cap is a contract-data change plus projection, renderer, tests, goldens, and documentation.
 - Changing the delivered SLA vocabulary is owned by [Owner-Gate SLA](feature-owner-gate-sla.md) and consumed here; the board never forks the evaluator.
-- Adding a repository-selection form is a grammar and contract change; the board stays repository-keyed and never group-scoped.
+- Adding a repository-selection form is a grammar and contract change; the board stays repository-keyed and never product-scoped.
 - A surface that starts maintaining the host index must leave the read-only `maintainsIndex` exception set and revisit this document.
 
 ## Dependencies & Risks
@@ -335,12 +336,12 @@ One invocation performs one bounded pass per included repository, one bounded ac
 | Term | Definition |
 |---|---|
 | Board | The bounded fleet screen and `delivery.board.v1` payload: lanes, gates, asks, actions, and parked work. |
-| Shared state source | The `delivery.status-facts.v1` fact bundle that status, brief, and the board's gates, asks, and parked sections project. |
+| Shared state source | The `delivery.status-facts.v1` fact bundle that status, brief, and the board's gates, asks, and parked sections render. |
 | Active lane | A shipped lane-fold lane in `delivering` or `failed`; the only lane population on the board. |
 | Owner ask | An open `owner`-audience typed question with its computed age and its drawn default. |
 | Drawn default | The delivered PDR-0003 policy default for a defaultable gate on the ask's ref, or a declared `none`. |
 | Parked work | An open lane park episode (`peak-window` or `owner-hold`) with its reason and `until`, or the classified owner-hold absence. |
-| Managed set | The host index's live recorded checkouts plus the bound invoking checkout; the only source of `--all` and `--project` targets. |
+| Managed set | The host index's live recorded checkouts plus the bound invoking checkout; the only source of `--all` and `--clone` targets. |
 | Retained set | The at-most-128 ascending repository keys a board actually includes, with the overflow counted. |
 | `unbound` scope | The declared no-repository scope of a default-form invocation outside a work tree or without a derivable identity; exit `0`, never an error. |
 | Omission counter | `omitted` and `omittedBySection`, stating exactly how many rows or repositories a bounded board did not show. |

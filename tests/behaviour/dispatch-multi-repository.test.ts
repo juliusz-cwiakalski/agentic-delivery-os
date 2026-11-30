@@ -257,7 +257,7 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
     );
     expect(parsed.errors).toEqual([]);
     expect(parsed.members).toHaveLength(1);
-    expect(new Set(parsed.members?.map((member) => member.repoKey)).size).toBe(1);
+    expect(new Set(parsed.members?.map((member) => member.cloneKey)).size).toBe(1);
   });
 
   test("the production detection refuses a two-member plan and admits one member", () => {
@@ -295,6 +295,6 @@ describe("TC-MULTIREPO-003 the grammar and the one-member boundary", () => {
       "GH-301",
     );
     expect(parsed.errors).toEqual([]);
-    expect(new Set(parsed.members?.map((member) => member.repoKey)).size).toBe(2);
+    expect(new Set(parsed.members?.map((member) => member.cloneKey)).size).toBe(2);
   });
 });

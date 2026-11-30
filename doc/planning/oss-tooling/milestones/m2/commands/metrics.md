@@ -7,7 +7,7 @@ ados_distribution: redistributable
 `metrics` produces one read-only report per invocation. It folds the committed
 measurement baseline log, the delivered telemetry record families, the
 `phase.transition` history, ceremony run/step records, committed change
-documents, and the project-committed `metrics.burn-rate` declaration into the
+documents, and the repository-committed `metrics.burn-rate` declaration into the
 `delivery.metrics.v1` payload.
 
 ## Usage

@@ -11,9 +11,9 @@
  * amendment's vocabulary (comment 7138707234): the declared-term sense is the
  * product key, the tracker sense reads "Jira project", and a clone identity
  * presented as the product or as a product key flags. The four named
- * exceptions are frozen until GH-408; the reserved segment `projects` and the
- * exceptions are state-layout/command-surface identifiers, not model
- * vocabulary. Negative proofs live entirely in synthetic in-memory
+ * exceptions are permanent legacy names beside the live products and clones
+ * nouns; the reserved segment `projects` and the exceptions are state-layout/
+ * command-surface identifiers, not model vocabulary. Negative proofs live entirely in synthetic in-memory
  * inputs and test-created temp trees — no violation is ever written into the
  * committed tree.
  */
@@ -49,7 +49,7 @@ const DECLARED_TERM = /declared product[ -]keys?/gi;
  * findings keep reporting real lines. The collapse must not widen the named
  * exceptions: no rule is whitespace-sensitive in a way the normalization
  * newly fires, and the R3 sense exemptions are evaluated against the
- * original line at the match's start (see `projectKeyExempt`).
+ * original line at the match's start (see `cloneIdentityExempt`).
  */
 const buildNormalized = (
   text: string,
@@ -89,7 +89,7 @@ const buildNormalized = (
  * text (declared spans and the config-key lookahead), with the line-shaped
  * exemptions read from the ORIGINAL line at the match's start.
  */
-const projectKeyExempt = (
+const cloneIdentityExempt = (
   normalized: string,
   originalLines: readonly string[],
   lineNumber: number,
@@ -134,7 +134,7 @@ export const scanText = (text: string): Finding[] => {
   }
   for (const match of normalized.matchAll(PROJECT_KEY)) {
     const at = match.index ?? 0;
-    if (projectKeyExempt(normalized, originalLines, lineAt[at] ?? 1, at, match[0])) continue;
+    if (cloneIdentityExempt(normalized, originalLines, lineAt[at] ?? 1, at, match[0])) continue;
     findings.push({
       rule: "project-key-as-clone-identity",
       line: lineAt[at] ?? 1,
@@ -222,7 +222,7 @@ describe("TC-DPKCONF-001 the clean tree passes the narrowed sweep", () => {
   test("every declared documentation surface is clean and the full commands glob is walked", () => {
     const outcome = scanTreeDocs(ROOT);
     expect(outcome.findings).toEqual([]);
-    expect(outcome.commandPages).toBe(44);
+    expect(outcome.commandPages).toBe(46);
     expect(outcome.filesScanned).toBeGreaterThan(42);
   });
 

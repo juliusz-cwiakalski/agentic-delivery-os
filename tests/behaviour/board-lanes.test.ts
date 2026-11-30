@@ -310,7 +310,7 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
     });
     const harness = createSelectionHarness({
       label: "gh412-board-behind",
-      repositories: [{ projectKey: "alpha" }, { projectKey: "beta" }],
+      repositories: [{ cloneKey: "alpha" }, { cloneKey: "beta" }],
       invokingKey: "alpha",
       behindByLane: closures.board,
     });
@@ -356,7 +356,7 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
     });
     const harness = createSelectionHarness({
       label: "gh412-board-behind-no-path",
-      repositories: [{ projectKey: "beta" }],
+      repositories: [{ cloneKey: "beta" }],
       invokingKey: "beta",
       behindByLane: closures.board,
     });

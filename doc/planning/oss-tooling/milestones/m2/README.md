@@ -28,7 +28,7 @@ deliberate and the generic table is left unchanged until milestone exit.
 |---|---|
 | `README.md` | Pack index: how to read, story-to-artifact map, deviation note |
 | [architecture.md](architecture.md) | C4 context, containers, and components for the M2 end state, the three-level domain model, the eight key flows, including the S17 park/resume flow and the cross-repository change flow, persistence and concurrency deltas, boundary invariants |
-| [contracts.md](contracts.md) | Shared contract continuity plus `repos.v1`, the group contract `project-groups.v1`, the delivered `projects.v1` payload, the project configuration document, the cross-repository change plan shape, `attempts.v1`, event taxonomy v1, `telemetry.v1`, queue lifecycle mutations, `spend` v2, and the provider-profile and peak-window additions |
+| [contracts.md](contracts.md) | Shared contract continuity plus `repos.v1`, the group contract `project-groups.v1`, the delivered `projects.v1` payload, the product configuration document, the cross-repository change plan shape, `attempts.v1`, event taxonomy v1, `telemetry.v1`, queue lifecycle mutations, `spend` v2, and the provider-profile and peak-window additions |
 | [test-scenarios.md](test-scenarios.md) | `SC-M2-*` scenario seeds for stories S2 through S20, the inherited starting point for each story's test plan |
 | [journeys.md](journeys.md) | Operator journeys: multi-repository morning overview, evidence before handover, retro on telemetry, steering a running delivery, the S17 cost-control journey |
 | [entrypoint-delta.md](entrypoint-delta.md) | Root entry listing delta, the M2-planned additions, and the closed daemon registration gap |
@@ -39,7 +39,7 @@ deliberate and the generic table is left unchanged until milestone exit.
 | [commands/spend.md](commands/spend.md) | Spend v2 breakdown contract |
 | [commands/queue.md](commands/queue.md) | Queue lifecycle verb contract |
 | [commands/board.md](commands/board.md) | Full M2 board contract, including the additive `ACTIONS` section (GH-287, M2-S10) |
-| [commands/ceremony.md](commands/ceremony.md) | Delivered ceremony runner contract: four verbs, declaration vocabularies, six built-ins, project declarations, catch-up, tiered intake, and the measurement record |
+| [commands/ceremony.md](commands/ceremony.md) | Delivered ceremony runner contract: four verbs, declaration vocabularies, six built-ins, product declarations, catch-up, tiered intake, and the measurement record |
 | [commands/retro.md](commands/retro.md) | Delivered retro contract: the M1-S8 evidence pipeline plus the additive `retro action file\|close\|list` group over the action registry (GH-287, M2-S10) |
 | [commands/steer.md](commands/steer.md) | Delivered steer contract: the four verbs, the shared typed message record, drawn defaults, the boundary read point, receipts and TTL expiry, the asks batch, artifact-ref completion, and exit codes |
 | [commands/metrics.md](commands/metrics.md) | Delivered metrics contract: the one report invocation, the four metric entries, the dispatch parity block, burn-rate alarms and the declaration node, the comparison view, the bounds, the absence postures, and the exit table (GH-299, M2-S6) |
@@ -49,7 +49,7 @@ deliberate and the generic table is left unchanged until milestone exit.
 | Story | Architecture flow | Contract surface | Scenario seeds |
 |---|---|---|---|
 | M2-S2 Supervise | none in this pack | none in this pack | SC-M2-S2-01, SC-M2-S2-02 |
-| M2-S3 Ceremony runner | none in this pack | [commands/ceremony.md](commands/ceremony.md) (delivered: four verbs, the declaration contract, six built-ins, project declarations, catch-up, tiered intake, records, comparison) | SC-M2-S3-01, SC-M2-S3-02 |
+| M2-S3 Ceremony runner | none in this pack | [commands/ceremony.md](commands/ceremony.md) (delivered: four verbs, the declaration contract, six built-ins, product declarations, catch-up, tiered intake, records, comparison) | SC-M2-S3-01, SC-M2-S3-02 |
 | M2-S4 Board | multi-repository overview | `projects.v1` delivered payload; the board consumes repository keys and the host index | SC-M2-S4-01, SC-M2-S4-02 |
 | M2-S5 Steer | none in this pack | [commands/steer.md](commands/steer.md) (delivered: the shared typed message record, the boundary read point, receipts and TTL expiry, the asks batch, artifact-ref completion, and the 23rd prompt-required mount); `phase.state` topic (advisory: consumed at delivery; the owning story declared the edge) | SC-M2-S5-01, SC-M2-S5-02 |
 | M2-S6 Metrics and spend | telemetry attribution | [commands/metrics.md](commands/metrics.md) (delivered: the `delivery.metrics.v1` report, the dispatch parity block, the burn-rate alarms and declaration node, the comparison view, and the 24th prompt-required mount); `telemetry.v1` (delivered by S14, consumed here), `spend` v2 (delivered by S14; this story owns the alarm and metric layers) | SC-M2-S6-01, SC-M2-S6-02 |
@@ -64,7 +64,7 @@ deliberate and the generic table is left unchanged until milestone exit.
 | M2-S15 Queue lifecycle completion | queue auto-release after merge and closeout | queue lifecycle mutations, single-flight | SC-M2-S15-01, SC-M2-S15-02, SC-M2-S15-03 |
 | M2-S16 Engine-first delivery operations | single-flight refusal across dispatch paths, handover-gate evaluation | `attempts.v1`, event taxonomy v1 | SC-M2-S16-01, SC-M2-S16-02, SC-M2-S16-03 |
 | M2-S17 Provider-aware peak pausing | S17 park and resume under a provider peak | provider profile fields, peak-window rule schema, park reasons, resume events | SC-M2-S17-01, SC-M2-S17-02, SC-M2-S17-03, SC-M2-S17-04, SC-M2-S17-05 |
-| M2-S18 Project groups | multi-repository overview (group-scoped) | `project-groups.v1`, the project configuration document, the `status --project <groupKey>` delta, and the superseding decision record | SC-M2-S18-01, SC-M2-S18-02, SC-M2-S18-03, SC-M2-S18-04, SC-M2-S18-05, SC-M2-S18-06, SC-M2-S18-07, SC-M2-S18-08 (the AC-F8-5 alias-shape assertion) |
+| M2-S18 product groups | multi-repository overview (group-scoped) | `project-groups.v1`, the product configuration document, the `status --project <groupKey>` delta, and the superseding decision record | SC-M2-S18-01, SC-M2-S18-02, SC-M2-S18-03, SC-M2-S18-04, SC-M2-S18-05, SC-M2-S18-06, SC-M2-S18-07, SC-M2-S18-08 (the AC-F8-5 alias-shape assertion) |
 | M2-S19 Cross-repository changes | cross-repository change | the cross-repository change plan shape (`plan.data.members[]`, `closeout.data.members[]`, `verify gates`), delivered by GH-310 and consumed by the queue, gates, closeout, and review surfaces | SC-M2-S19-01, SC-M2-S19-02, SC-M2-S19-03, SC-M2-S19-04, SC-M2-S19-05 |
 | M2-S20 Milestone-first planning and delivery | none in this pack | none in this pack | SC-M2-S20-01, SC-M2-S20-02, SC-M2-S20-03, SC-M2-S20-04, SC-M2-S20-05 |
 

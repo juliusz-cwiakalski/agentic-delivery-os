@@ -52,7 +52,7 @@ Docs: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/to
 Installation: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/tools/text-to-image.md#installation
 Provider Setup: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/tools/text-to-image.md#provider-setup
 
-**AI Agent Requirement**: This tool MUST be installed system-wide and added to PATH. It is NOT a project-relative script. If `text-to-image` is not found, you MUST stop and direct the user to install it before proceeding.
+**AI Agent Requirement**: This tool MUST be installed system-wide and added to PATH. It is NOT a repository-relative script. If `text-to-image` is not found, you MUST stop and direct the user to install it before proceeding.
 
 Key options:
 - `--prompt TEXT` — image description (required)
@@ -225,7 +225,7 @@ Run `text-to-image --list-models --output-format json` and parse the result.
   Installation guide: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/tools/text-to-image.md#installation
   After installation, run `text-to-image --version` to verify.
   ```
-  Do NOT search project directories for the tool. Do NOT delegate to subagents. Direct the user to install the tool.
+  Do NOT search repository directories for the tool. Do NOT delegate to subagents. Direct the user to install the tool.
 
 - If the command succeeds but returns an empty list `[]` or `{"models": []}`: STOP and report:
   ```

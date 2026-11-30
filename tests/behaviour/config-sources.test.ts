@@ -383,17 +383,17 @@ describe("TC-CONFIG-004/005/006 exact DM-2 first-match oracle with zero skipped 
         ),
       );
       const keyFor = (
-        layer: "system" | "user-global" | "project-committed" | "project-local",
+        layer: "system" | "user-global" | "repository-committed" | "repository-local",
       ): Layer =>
         layer === "user-global"
           ? "user"
-          : layer === "project-committed"
+          : layer === "repository-committed"
             ? "committed"
-            : layer === "project-local"
+            : layer === "repository-local"
               ? "local"
               : "system";
       const expectedLoaded = (
-        ["system", "user-global", "project-committed", "project-local"] as const
+        ["system", "user-global", "repository-committed", "repository-local"] as const
       ).filter((layer) => {
         const outcome = row.expected[keyFor(layer)];
         return outcome === "load" || outcome === "selected";
@@ -402,7 +402,7 @@ describe("TC-CONFIG-004/005/006 exact DM-2 first-match oracle with zero skipped 
       const isSkip = (outcome: Outcome): outcome is Exclude<Outcome, "load" | "selected"> =>
         outcome !== "load" && outcome !== "selected";
       const expectedSkips = (
-        ["system", "user-global", "project-committed", "project-local"] as const
+        ["system", "user-global", "repository-committed", "repository-local"] as const
       ).flatMap((layer) => {
         const outcome = row.expected[keyFor(layer)];
         return isSkip(outcome) ? [{ layer, reason: outcome }] : [];
@@ -410,9 +410,9 @@ describe("TC-CONFIG-004/005/006 exact DM-2 first-match oracle with zero skipped 
       expect(result.skipped).toEqual(expectedSkips);
       if (row.selected) {
         expect(
-          result.sources.find((source) => source.layer === "project-committed")?.loadedFile,
+          result.sources.find((source) => source.layer === "repository-committed")?.loadedFile,
         ).toEqual({
-          layer: "project-committed",
+          layer: "repository-committed",
           file: PATHS.selected,
         });
         expect(fs.reads.get(PATHS.local)).toBeUndefined();
@@ -436,7 +436,7 @@ describe("TC-CONFIG-004/005/006 exact DM-2 first-match oracle with zero skipped 
       expect(missing.error).toMatchObject({
         kind: "config",
         code: "config.value.invalid",
-        layer: "project-committed",
+        layer: "repository-committed",
         file: "/missing/config.yaml",
       });
       expect(missing.error).not.toHaveProperty("line");

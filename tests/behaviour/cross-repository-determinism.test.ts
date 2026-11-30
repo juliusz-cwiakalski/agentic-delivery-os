@@ -33,9 +33,9 @@ describe("TC-XBOUND-001 gate report repeated-run determinism", () => {
       declaredMember(DOCS_MEMBER, { gates: ["owner-gate"] }),
     ],
     reads: {
-      [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-      [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
-      [DOCS_MEMBER.repoKey]: greenMemberReads(DOCS_MEMBER),
+      [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+      [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
+      [DOCS_MEMBER.cloneKey]: greenMemberReads(DOCS_MEMBER),
     },
     landings: [
       landingObservation(WEB_MEMBER, true, 1),
@@ -55,18 +55,18 @@ describe("TC-XBOUND-001 gate report repeated-run determinism", () => {
 
     const data = (JSON.parse(first.stdout) as { readonly data: Record<string, unknown> }).data as {
       readonly definitionOfDone: {
-        readonly members: readonly { repoKey: string }[];
-        readonly evidence: readonly { repoKey: string }[];
+        readonly members: readonly { cloneKey: string }[];
+        readonly evidence: readonly { cloneKey: string }[];
       };
       readonly blockingMembers: readonly string[];
       readonly reviewFlow: { readonly runId: string; readonly verdicts: readonly unknown[] };
     };
     const replay = (JSON.parse(second.stdout) as { readonly data: typeof data }).data;
-    expect(replay.definitionOfDone.members.map((entry) => entry.repoKey)).toEqual(
-      data.definitionOfDone.members.map((entry) => entry.repoKey),
+    expect(replay.definitionOfDone.members.map((entry) => entry.cloneKey)).toEqual(
+      data.definitionOfDone.members.map((entry) => entry.cloneKey),
     );
-    expect(replay.definitionOfDone.evidence.map((entry) => entry.repoKey)).toEqual(
-      data.definitionOfDone.evidence.map((entry) => entry.repoKey),
+    expect(replay.definitionOfDone.evidence.map((entry) => entry.cloneKey)).toEqual(
+      data.definitionOfDone.evidence.map((entry) => entry.cloneKey),
     );
     expect(replay.blockingMembers).toEqual(data.blockingMembers);
     expect(replay.reviewFlow.verdicts).toEqual(data.reviewFlow.verdicts);

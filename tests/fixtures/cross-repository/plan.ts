@@ -9,7 +9,7 @@ import { API_MEMBER, CHANGE_REF, DOCS_MEMBER, type MemberFixture, WEB_MEMBER } f
 
 /** One member declaration as the fixture spells it. */
 export type MemberSpec = {
-  readonly repoKey?: unknown;
+  readonly cloneKey?: unknown;
   readonly slice?: unknown;
   readonly branch?: unknown;
   readonly pullRequest?: unknown;
@@ -27,7 +27,7 @@ export const memberSpec = (
   member: MemberFixture,
   overrides: Partial<MemberSpec> = {},
 ): MemberSpec => ({
-  repoKey: member.repoKey,
+  cloneKey: member.cloneKey,
   slice: member.slice,
   branch: member.branch,
   pullRequest: member.pullRequest,
@@ -38,20 +38,21 @@ export const memberSpec = (
 
 const renderMember = (member: MemberSpec): readonly string[] => {
   const lines: string[] = [];
-  const ordered = ["repoKey", "slice", "branch", "pullRequest", "dependsOn", "gates"] as const;
+  const ordered = ["cloneKey", "slice", "branch", "pullRequest", "dependsOn", "gates"] as const;
+  const wireKey = (key: string): string => (key === "cloneKey" ? "repoKey" : key);
   for (const key of ordered) {
     if (!Object.hasOwn(member, key)) continue;
     const value = member[key];
     if (value === undefined) continue;
-    if (Array.isArray(value)) lines.push(`    ${key}: ${array(value)}`);
-    else lines.push(`    ${key}: ${scalar(value)}`);
+    if (Array.isArray(value)) lines.push(`    ${wireKey(key)}: ${array(value)}`);
+    else lines.push(`    ${wireKey(key)}: ${scalar(value)}`);
   }
   for (const key of Object.keys(member)) {
     if ((ordered as readonly string[]).includes(key)) continue;
     const value = member[key];
     if (value === undefined) continue;
-    if (Array.isArray(value)) lines.push(`    ${key}: ${array(value)}`);
-    else lines.push(`    ${key}: ${scalar(value)}`);
+    if (Array.isArray(value)) lines.push(`    ${wireKey(key)}: ${array(value)}`);
+    else lines.push(`    ${wireKey(key)}: ${scalar(value)}`);
   }
   return lines;
 };
@@ -109,7 +110,7 @@ export const twoMemberPlanYaml = (input: { readonly workItemRef?: string } = {})
     members: [
       memberSpec(API_MEMBER, { gates: ["ci-green", "push-parity", "owner-gate"] }),
       memberSpec(WEB_MEMBER, {
-        dependsOn: [API_MEMBER.repoKey],
+        dependsOn: [API_MEMBER.cloneKey],
         gates: ["ci-green", "push-parity"],
       }),
     ],
@@ -121,7 +122,7 @@ export const threeMemberPlanYaml = (): string =>
     members: [
       memberSpec(API_MEMBER, { gates: ["ci-green", "push-parity", "owner-gate"] }),
       memberSpec(WEB_MEMBER, {
-        dependsOn: [API_MEMBER.repoKey],
+        dependsOn: [API_MEMBER.cloneKey],
         gates: ["ci-green", "push-parity"],
       }),
       memberSpec(DOCS_MEMBER, { pullRequest: undefined, dependsOn: [], gates: ["ci-green"] }),

@@ -1,0 +1,10 @@
+{
+  "code": "projects.unknown-group",
+  "summary": "project group \"platform\" is not declared by the configuration document",
+  "remediationHint": "Request a group key that the configuration document declares, or declare the group first; the requested key is not a configured group.",
+  "category": "user",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "user-validation",
+  "exitCode": 1
+}

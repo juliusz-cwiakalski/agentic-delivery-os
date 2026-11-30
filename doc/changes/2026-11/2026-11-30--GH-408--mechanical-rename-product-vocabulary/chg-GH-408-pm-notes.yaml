@@ -1,0 +1,980 @@
+change_id: GH-408
+title: "M4-S40: Mechanical rename to the product vocabulary: projectKey and
+  repoKey to cloneKey, projects to products, repos to clones, and the two
+  meanings of --project (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-408/mechanical-rename-product-vocabulary
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-30T05:14:32.785Z }
+  specification: { started: null, completed: 2026-11-30T13:43:46.044Z }
+  test_planning: { started: null, completed: 2026-11-30T13:44:17.905Z }
+  delivery_planning: { started: null, completed: 2026-11-30T13:44:38.059Z }
+  dor_check: { started: null, completed: 2026-11-30T13:49:18.822Z }
+  delivery: { started: null, completed: 2026-11-30T20:00:51.622Z }
+  system_spec_update: { started: null, completed: 2026-11-30T18:26:52.634Z }
+  review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
+  quality_gates: { started: null, completed: 2026-11-30T20:45:50.239Z }
+  dod_check: { started: null, completed: 2026-11-30T20:47:10.710Z }
+  pr_creation: { started: null, completed: 2026-11-30T21:12:10.254Z }
+decisions:
+  - text: "Milestone confirmed at intake: the ticket is attached to M4:
+      Jaiship-native delivery (milestone 5). No milestone change proposed."
+    date: "2026-11-30"
+  - text: "Requirements are complete and no owner question blocks the lifecycle. The
+      ticket body plus the three owner comments (2026-11-24 vocabulary
+      amendment, 2026-11-27 restatement and three sweep additions, 2026-11-27
+      order decision) define the rename and its acceptance criteria; the clauses
+      that say 'the superseding record decides' assign those choices to the
+      superseding decision record this change ships, which the owner accepts at
+      the pull request. That is a decision authored in-change, not a missing
+      requirement."
+    date: "2026-11-30"
+  - text: "Scope reading, taken from the ticket and comments without adding or
+      removing scope: (1) in code the clone identity's identifiers projectKey
+      and repoKey become cloneKey, with byte-compatible persisted aliases in
+      .git/project-identity.json, the host index, the repos.v1 payload and the
+      projects list --flat alias payload; (2) the repos family becomes clones
+      with repos kept as a byte-compatible alias; (3) --project resolves to one
+      meaning or two flags, decided by the superseding record, while board stays
+      per-clone and never product-scoped; (4) the projects family becomes
+      products with projects kept as a byte-compatible alias; (5) the local
+      layer file becomes products.local.yaml (proposed) so it can never collide
+      with the portable products.yaml, and delivery.projects.* schema ids become
+      delivery.products.*; (6) 'project group' becomes 'product' and groupKey
+      becomes productKey; (7) the prose sweep says 'the tool' where 'the
+      product' meant the tool; (8) the configuration layer names
+      project-committed/project-local become
+      repository-committed/repository-local if the record agrees; (9) the
+      adopter's own unit in prompts and guides ('project inception', 'the
+      project's tracker instructions', 'project-specific', 'project-generated')
+      reads as repository or product by meaning, including scripts/install.sh;
+      (10) the naming rule covers every retired identifier after the rename,
+      with a scan in pnpm check and a committed baseline; (11) the four named
+      exceptions retire here: the projects.* error-code family, the <host
+      root>/projects/ container, --project-root and the --flat alias; the ticket
+      says the first two are renamed only if the record says so, and the --flat
+      alias payload stays byte-compatible."
+    date: "2026-11-30"
+  - text: "Dependency and order verified: GH-406 (the vocabulary, ODR-0006) and
+      GH-412 (parallel lanes and sync) are merged on main-tools; the ticket's
+      order decision places this rename right after #412 and before the twelve
+      later lanes. No other live lane is in flight that conflicts: #419 runs
+      beside this change and its files carry none of the renamed identifiers."
+    date: "2026-11-30"
+  - text: "Decision route: the change ships a superseding decision record as a
+      deliverable (ODR-0003 DC-4 and ODR-0004 C-1 require record plus code
+      together; the record names every clause it supersedes and ships Proposed,
+      accepted by the owner at the pull request). @decision-advisor authors it
+      in the specification phase; it settles the two meanings of --project, the
+      products.local.yaml file name, the delivery.products.* schema ids, the
+      configuration layer names, and whether the projects.* error family and the
+      <host root>/projects/ container are renamed. No earlier record is edited."
+    date: "2026-11-30"
+  - text: "PM planning reading for the record's choices (advisory; @decision-advisor
+      decides with drivers and the spec must verify code truth): keep the <host
+      root>/projects/ container and the projects.* error-code family as
+      state-layout/segment names (ODR-0006 already keeps the reserved segment
+      projects; renaming the state root would force a migration with no operator
+      value); keep the projects list --flat alias payload byte-identical (ticket
+      AC); resolve --project as two flags --product <productKey> for product
+      scope and --clone <cloneKey> for the board, keeping --project as a legacy
+      alias per command so no operator habit breaks; adopt products.local.yaml;
+      rename the configuration layers to repository-committed/repository-local
+      because they name layers that live in a repository. The spec and record
+      may overrule any of these with named evidence."
+    date: "2026-11-30"
+  - text: "System-spec cross-check for clarify_scope: feature-projects.md and
+      feature-project-groups.md document the projects family, the flat record
+      set and the group surface with groupKey; feature-state-layer.md pins the
+      state root <host root>/projects/<key>; feature-config-layer.md pins the
+      projects.yaml local layer and the project-committed/project-local layer
+      names; feature-result-contract.md owns the projects.* error family;
+      feature-board.md, feature-queue-ready.md, feature-scheduling-engine.md and
+      feature-dispatch-engine.md state --project, repoKey and groupKey;
+      doc/guides/migrating-to-per-repository-state.md documents the projects.v1
+      payload; the overview and glossary carry the vocabulary and the named
+      exceptions. The change closes a documented coverage gap and reconciles
+      these pages in phase 7; no contradiction with the ticket was found."
+    date: "2026-11-30"
+  - text: "Doc-risk inventory for phase 7: the four pages above plus
+      feature-delivery-lifecycle.md, feature-multi-repository state pages,
+      doc/overview/glossary.md and the ubiquitous-language overview,
+      doc/guides/change-lifecycle.md, doc/guides/engine-first-operations.md,
+      doc/guides/migrating-to-per-repository-state.md, the
+      doc/planning/oss-tooling CLI command registry, backlog, milestone
+      contracts and every command reference page, the decision register and
+      index (new ODR), AGENTS.md, CLAUDE.md, .opencode/agent/*.md and
+      .opencode/command/*.md, .ai/rules/**, scripts/install.sh, and the
+      regenerated .ados-claude plugin produced by
+      scripts/build-claude-plugin.sh. The conformance scans that pin counts and
+      phrases (vocabulary scan, new-code-naming baseline, doc-conformance phrase
+      table, help-guide coverage, exports parity) move in the same commits that
+      change the truth they pin."
+    date: "2026-11-30"
+  - text: "Delivery conventions for this lane: commits go through the commit
+      primitive; the pull request targets main-tools; gate evidence uses
+      TMPDIR=$PWD/tmp/tmpdir; a changeset under .changeset/ is required before
+      the first gate run because packages change; run only the tests this change
+      affects while working and the whole battery once at the gate."
+    date: "2026-11-30"
+  - text: "Decision record authored:
+      doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md, status
+      Proposed, decision_date null, owners Juliusz Ćwiąkalski, R2. It supersedes
+      ODR-0003 (the v1 lock's application to the projects/repos family names),
+      ODR-0004 (C-2 through C-5, DC-1, DC-2, DC-3, DC-5, revisit triggers 1 and
+      4) and TDR-0074 C-1 (the local declaration path/schema) by scoped
+      supersession; ODR-0006 is not superseded. It decides: cloneKey in code
+      with frozen persisted fields; clones.v1/products.v1 live payloads with
+      byte-compatible repos.v1/projects.v1/project-groups.v1 aliases;
+      --product/--clone with per-command --project alias;
+      products.local.yaml/delivery.products.local.v1 preferred with legacy
+      projects.yaml read; delivery.products.* schema ids on new writes with both
+      ids accepted on read; repository-committed/repository-local layers with a
+      permanent old-flag alias; the four named exceptions kept as permanent
+      legacy names; and two fences (extended code fence with a whole-tree head
+      proof, new prose scan) with committed shrink-only baselines. The owner
+      accepts it at the pull request; merge does not auto-accept."
+    date: "2026-11-30"
+  - text: "Decision review: @decision-critic returned REWORK on the first record
+      revision (alias error payloads changed by an error-text rewrite; two
+      owner-directed delivery.projects.* schema ids kept with a misapplied
+      TDR-0047 citation; TDR-0074 supersession omitted; the post-base-only fence
+      could not prove AC-3; the one-meaning disposition for the multi-form
+      projects alias was inaccurate). The record was revised to v1.1 (all five
+      addressed) and re-challenged to PASS_WITH_RISKS; v1.2 applied the two
+      remaining fixes (customer_impact precision; the AC-3 scan pinned to
+      .ts/.tsx with an exact allow-list including the check's own baseline) plus
+      the owner-acceptance list and residual-risk wording. The owner-acceptance
+      items are visible in the spec and at the pull request."
+    date: "2026-11-30"
+  - text: "Owner resume instruction (2026-11-30, after the peak-window park): the
+      rename must not hardcode the product or binary name; read both from
+      configuration (the repository AGENTS.md rule). This binds the plan and the
+      delivery: any new user-facing name, path or URL is derived from the
+      resolved brand identity through the delivered branding seam, no new
+      working-name literal is committed, and the forbidden-literals guard plus
+      the branding structure guard stay green. The governed prose uses neutral
+      examples only; the change adds no product or binary name literal."
+    date: "2026-11-30"
+  - text: "Delivery plan accepted at PM validation: chg-GH-408-plan.yaml, schema
+      delivery.plan.v1, tier full, five phases (plan validate: verdict=valid,
+      readyForDevelopment=true; lint plan: valid). Phase 1 lands ODR-0007, the
+      register/index rows, the five-package minor changeset, and the pre-change
+      byte captures (repos.v1 and project-groups.v1 goldens; nine error-object
+      fixtures). Phase 2 is the atomic code rename (persisted boundaries,
+      in-memory cloneKey/productKey, alias renderers, live products/clones
+      families, flags, local declaration, configuration layers) with its pinned
+      counts and phrases. Phase 3 sweeps the governed prose and regenerates
+      .ados-claude. Phase 4 delivers the two fences (extended code fence with
+      the whole-tree head proof; the prose scan) wired into pnpm check and CI.
+      Phase 5 reconciles the remaining spec/overview/planning/reference pages
+      and runs the full battery. 374 declared paths, disjoint phases, every
+      existing path verified at base."
+    date: "2026-11-30"
+  - text: "Plan-level decisions settled at validation: the schema-id constants are
+      SUPPLEMENTED, never re-pointed (PROJECT_IDENTITY_SCHEMA and
+      HOST_INDEX_SCHEMA keep their delivered values as the legacy read ids; new
+      constants beside them carry the new-write ids; the state-additivity
+      baseline gains the new constants), so the delivered pins stay truthful.
+      Bash scripts and their shell tests are deliberately not renamed: they read
+      payload and persisted names that stay, are outside both fences, and
+      renaming them would break the persisted-field boundary they exercise.
+      CLAUDE.md is a tracked symlink to AGENTS.md and is not edited separately.
+      No product or binary name literal is added; the forbidden-literals
+      registry is not widened."
+    date: "2026-11-30"
+  - text: "Definition of Ready iteration 1 (2026-11-30): NOT_READY, pause not
+      required. 14 findings (0 critical, 3 major, 8 minor, 3 nit). Major: (1)
+      the new products.local.yaml member locator is undefined (root vs repoKey
+      vs cloneKey), the productKey+groupKey conflict rule is undefined, and the
+      'warning names the ignored legacy path' channel is untestable; (2) 67
+      current-truth pages carrying the adopter's own 'project' or a tool-meaning
+      'the product' are declared in no phase, including the owner-named
+      README.md, documentation-handbook, milestone-governance,
+      document-templates and bootstrapper pages; (3) the spec has no Definition
+      of Done (sections 17 and 18 only). The AC-3 narrowing to .ts/.tsx under
+      packages/, tests/ and scripts/checks/ is ruled defensible; the four
+      outside files are persisted-name readers/fixtures. Reopen set:
+      specification (findings 1, 3, 4, 5, 6, 10, 11), test_planning (new TCs for
+      1 and 2, plus 7 and 8), delivery_planning (finding 2 plus nits 12 and 13).
+      Evidence: readiness-review/readiness-iter-1.md."
+    date: "2026-11-30"
+  - text: "DoR iteration 1 remediation completed before re-gate (2026-11-30):
+      ODR-0007 v1.3 (order fact, dangling references, review record, member
+      locator, conflict rules, stderr warning channel, AC-3 scope, compound
+      identifiers, tracker-word exemption, allow-list classes); spec v1.1 (37
+      ACs including AC-F5-5/6, AC-F7-4, AC-F8-4/5; matcher definitions; broader
+      current-truth sweep and dispositions; Appendix E Definition of Done); test
+      plan v1.1 (49 TCs, 37/37 ACs, repaired TC-ODR-001, TC-FLAGS-004,
+      TC-COMPAT-001, corrected §7.2 pins, plan link); delivery plan v1.1
+      (broader-page inventory, compound-identifier paths, allow-list
+      classification, new AC ownership, under-cap summaries). The re-gate is DoR
+      iteration 2."
+    date: "2026-11-30"
+  - text: "Definition of Ready iteration 2 (2026-11-30): NOT_READY, pause not
+      required. Iteration-1 findings 1-14 verified resolved. One new major: the
+      plan declares the new reference pages
+      doc/planning/oss-tooling/milestones/m4/commands/clones.md and products.md
+      in phase 2 but declares scripts/checks/forbidden-literals.registry.json
+      unedited and stops on any edit to it; the scan refuses an unregistered
+      user-facing doc absent at corpusBaseline, so phase 2 cannot end green. Two
+      minor: the compound-identifier residues (PROJECT_KEY_PATTERN, the
+      fence-self pair, the scanner helper) are unnamed in AC-F8-4/NFR-4; the
+      broader sweep's vendor-noun baseline entries have no defined home and the
+      permanent baseline's stale rule would fail them. Five nit: AC-F5-3/AC-F5-6
+      overlap; DoD PR/CI bullet is a phase-11 condition; the plan's phase-2 exit
+      cites tests/checks/rename-drill-doc.test.ts (real path tests/structure/);
+      three §7.2 rows and the AC-F7-1 coverage row; ODR-0007 DC-1 row 5 'group
+      member locators'. Reopen: delivery_planning required (finding 1);
+      test_planning and specification for the small alignments. Evidence:
+      readiness-review/readiness-iter-2.md. The plan revision 1.2 was
+      uncommitted during the review; the verdict is against that working tree."
+    date: "2026-11-30"
+  - text: "DoR iteration 2 remediation completed before re-gate (2026-11-30): plan
+      v1.3 declares scripts/checks/forbidden-literals.registry.json in phase 2
+      with the edit constrained to the two-page registered addition and the
+      trigger narrowed (500 declared paths; the phase-2 exit path corrected to
+      tests/structure/rename-drill-doc.test.ts); spec v1.3 names the three
+      compound residues in F-1/F-8/AC-F8-4/NFR-4, records the broader sweep's
+      reasoned exceptions in the change evidence (never the permanent baseline),
+      removes the AC-F5-3/6 overlap and qualifies the DoD PR/CI bullet; test
+      plan v1.3 aligns TC-BRAND-001 (registry registration) and TC-NAMEFENCE-004
+      (residues), the three §7.2 rows and the AC-F7-1 coverage row; ODR-0007
+      v1.4 separates the persisted repoKey fields from the local declaration's
+      member locator and names the member field-alias pair. The re-gate is DoR
+      iteration 3."
+    date: "2026-11-30"
+  - text: "DoR iteration 3 (2026-11-30): NOT_READY, iteration 3 of 3, escalated. All
+      iteration-2 findings resolved. One new major: phase 2 grows
+      PROMPT_REQUIRED_COMMANDS from 30 to 32, and five suites pin it at exactly
+      30 and are declared in no phase —
+      tests/structure/install-conformance.test.ts,
+      tests/behaviour/ceremony-cli.test.ts,
+      tests/behaviour/entrypoint-two-bins.test.ts,
+      tests/structure/daemon-production-composition.test.ts and
+      tests/structure/events-production-composition.test.ts. Phase 2's exit
+      (which runs the behaviour and structure tiers) cannot be green. Five nit:
+      the fence-self residue lives in the check's test not its baseline; two
+      plan sentences say 'baseline entry' for the vendor noun; AC-F5-6 omits the
+      other declaration consumers and TC-LOCALDECL-005 lacks two locator cases;
+      Appendix E's PR/CI bullet sits inside the Done conjunction; the plan
+      sources cite spec/test-plan v1.2 and ODR v1.3 instead of v1.3/v1.3/v1.4.
+      PM decision (explicit, recorded): the escalation is accepted and option
+      (a) is chosen — one bounded plan revision declaring the five pin suites
+      plus the small spec/test-plan nits, then a scope-only confirmation. This
+      is not a stalemate and not a bypass: the defect is mechanical and the
+      reviewer named the exact fix; the 3-iteration cap is exceeded only for a
+      confirmation that the declared scope now covers the five files. Evidence:
+      readiness-review/readiness-iter-3.md."
+    date: "2026-11-30"
+  - text: "Definition of Ready gate: READY (2026-11-30). Iteration 1 NOT_READY (3
+      major, 8 minor, 3 nit); iteration 2 NOT_READY (1 major, 2 minor, 5 nit);
+      iteration 3 NOT_READY (1 major, 5 nit) escalated and resolved by the PM's
+      recorded option (a); iteration 4 scope-only confirmation READY on
+      committed plan revision 1.4 (505 paths) — the five
+      PROMPT_REQUIRED_COMMANDS pin suites are declared in phase 2 with the
+      30→32/tail wording, the spec/test plan v1.4 nits are resolved, and the two
+      residual wording nits (the fence-self precondition and the plan's
+      source-version note) were corrected before the verdict landed. Evidence:
+      readiness-review/readiness-iter-1.md through readiness-iter-4.md. Delivery
+      may proceed."
+    date: "2026-11-30"
+  - text: "system_spec_update iteration 1 (2026-11-30): @doc-syncer reconciled 36
+      current-truth pages (overview/index/guides, the 24 feature specs) and
+      fixed two real sweep misses (the broken --enable-project-local-config
+      alias text; the stale 30-family/ordinal table and missing products/clones
+      rows in the entrypoint/agents specs). Residual gaps it could not edit:
+      doc/planning/** still said the aliases retire at M3 (M2
+      contracts/commands/backlog/status), and the vocabulary-conformance area
+      had no dedicated feature spec. PM decision: authorize a bounded doc-syncer
+      write-root extension to doc/planning/oss-tooling/** and declare the first
+      spec doc/spec/features/feature-vocabulary-conformance.md in plan v1.8
+      (phase 5). The phase completes only after these gaps are resolved."
+    date: "2026-11-30"
+  - text: "Reviewer-seat decision (2026-11-30, non-interactive run): the @reviewer
+      seat on zai-coding-plan returned 'Weekly/Monthly Limit Exhausted; limit
+      resets 2026-12-05 13:26:11'. No review artifact was written. Every other
+      remaining seat (coder, runner, fixer, doc-syncer, pr-manager) is already
+      DeepSeek. PM decision (owner-delegated autonomous, recorded): run the
+      review_fix gate on the configured paid fallback seat
+      deepseek/deepseek-flash for this change's review iterations, then revert
+      the seat. This is the declared subscription-first fallback profile
+      (allowPaidFallback: true), not a new provider; the temporary change is
+      recorded here and will be named in the final report. A five-day park was
+      rejected because it contradicts the delivery directive and loses no
+      quality: the reviewer remains independent and read-only."
+    date: "2026-11-30"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start (2026-11-30): phase list GH-408 returned
+      a verified registry with no phase records; no GH-408 branch exists locally
+      or on the remote; no pull request exists for GH-408; no change folder
+      existed. The lane worktree is detached at 51923fbf, equal to local and
+      fetched origin/main-tools (0 ahead / 0 behind), and the working tree is
+      clean. The delivery state registry reports the dispatched lane active and
+      delivering (attempt 1, behind=false), so this is a lifecycle start that
+      continues the recorded lane, not a second session."
+    type: info
+    date: "2026-11-30"
+  - text: "Recorded lane at session start: dispatch status GH-408 reports the lane
+      in this worktree, attempt
+      attempt-GH-408-1796015335741-f47acdba-7fea-48fb-84c0-39d8a5b61c98,
+      sessionId ses_dd524cac5ffe2uY1IuovOxXoG5, harness opencode, iteration 1,
+      restarts 0, baseRef main-tools, worktreePath equal to this session's own
+      working directory, recorded at 2026-11-30T05:08:55.741Z. That is this
+      session's own record, so the run continues the recorded lane."
+    type: info
+    date: "2026-11-30"
+  - text: "Specification accepted at PM validation: chg-GH-408-spec.md, 530 lines,
+      status Proposed, type refactor, version_impact minor, risk_level high,
+      milestone M4. It carries 12 capabilities (F-1..F-12), 8 data-model items,
+      10 NFRs, 9 risks, 12 decisions (each citing ODR-0007), 4 open questions
+      (owner-input residuals, none blocking) and 32 acceptance criteria.
+      Appendix B traces every ticket AC (AC-1..AC-5 plus the added AC-6) to spec
+      ACs; Appendix A states the exact compatibility boundary (byte-identical
+      persisted fields/files/payloads and runtime error text; new-write-only
+      delivery.products.* ids; legacy reads); Appendix C hands the test plan its
+      verification arms. The record's owner-acceptance list and residuals are in
+      section 12 and are not hidden."
+    type: info
+    date: "2026-11-30"
+  - text: "retro: the first ODR-0007 revision asserted an alias compatibility
+      boundary on success payloads while DC-8 rewrote the projects.* runtime
+      error summaries and hints, kept two owner-directed delivery.projects.*
+      schema ids with a citation (TDR-0047) that governs only delivery.state.v1,
+      claimed TDR-0074 superseded without recording it, and presented a
+      post-base-only fence as the AC-3 proof. The independent critic caught all
+      four before the spec. Lesson: a compatibility boundary must enumerate the
+      error object, not only the success payload; and a 'record decides' clause
+      must still be checked against every explicit ticket directive before the
+      record is frozen. The second review round (PASS_WITH_RISKS) plus the
+      two-line v1.2 fixes kept the rework inside the specification phase."
+    type: retro
+    date: "2026-11-30"
+  - text: "Commit-path note for the plan-writer: ODR-0007, doc/decisions/00-index.md
+      and doc/decisions/00-register.md are authored and uncommitted because the
+      specification-phase atomic commit stages only the change folder. The
+      delivery plan must declare those three paths in an early plan phase so the
+      record and its register rows land with the code (record-plus-code rule),
+      not in a stray dirty tree."
+    type: info
+    date: "2026-11-30"
+  - text: "DoR iteration 1 remediation routing (2026-11-30): reopen specification,
+      test_planning and delivery_planning. Specification: add the
+      products.local.yaml member-locator contract (live cloneKey, legacy repoKey
+      accepted and mapped at one boundary, both present refused as
+      projects.config-invalid), the productKey+groupKey conflict rule, and the
+      stderr warning channel; add the broader current-truth page AC/KPI; add a
+      Definition of Done traceable to the ACs; define the prose matchers; state
+      the compound-identifier disposition and the tracker-word exemption; make
+      the AC-3 narrowing explicit and owner-visible; classify the head-proof
+      allow-list entries and define 'stale'; decide the doc/templates/** and
+      .ai/agent/** disposition; fix the ODR-0007 order citation and dangling
+      references via @decision-advisor. Test planning: add the member-locator
+      and broader-page TCs, repair TC-ODR-001, TC-FLAGS-004, TC-COMPAT-001, the
+      §7.2 rows and the implementation_plan link. Delivery planning: declare the
+      re-measured current-truth page inventory in phase 5, shorten the three
+      over-cap phase summaries, and resolve the two hitless declared files."
+    type: info
+    date: "2026-11-30"
+  - text: "retro: the first readiness pass found three majors that the artifact
+      authors could have caught with the repository's own readiness guide: the
+      local declaration's member locator was never derived from the delivered
+      member shape, the owner's broader 'project' sweep (README, handbook,
+      templates, agent instructions) was acknowledged in prose but not measured
+      into any phase, and the DoD was left implicit in the plan's release
+      obligations. Lesson: before declaring artifacts ready, measure the ADR-
+      and README-class surfaces the owner named rather than trusting the
+      governed-scan set, and carry a DoD section in the spec from the first
+      draft. The independent gate did its job before any code landed."
+    type: retro
+    date: "2026-11-30"
+  - text: "retro: DoR iteration 2 found one new major the plan and both authors had
+      missed: phase 2 adds two new user-facing reference pages, but the plan
+      declared scripts/checks/forbidden-literals.registry.json unedited and even
+      listed any edit to it as a stop condition. The forbidden-literals scan
+      refuses every unregistered user-facing doc absent at its corpusBaseline,
+      so phase 2 could not have ended green. Lesson: when a plan creates a doc
+      page under the user-facing corpus, it must declare the registry
+      registration for that page in the same phase; grep the scan that owns the
+      doc set, not only the tests that mention the page. The plan is also where
+      the commit-subject summaries live: keep them short imperative phrases, as
+      the primitive uses them verbatim."
+    type: retro
+    date: "2026-11-30"
+  - text: "Plan phase 1 (record, register rows, changeset, pre-change byte captures)
+      executed at the GH-408 base. GH-408 base for the phase-4 fence re-point:
+      51923fbf1b3e186c64d73f1b31aebf075d555502, the lane's merge-base with
+      main-tools at delivery start; the lane carries no TypeScript change
+      between that base and the pre-delivery tree, so the fence's file existence
+      set is identical at both."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 1 captures produced by
+      tests/fixtures/projects/legacy-payload-capture.ts at the base tree, run
+      twice with byte-identical SHA-256 per file: the delivered repos.v1
+      (tests/golden/fixtures/repos-list.json, REPOS_ENTRY_FIELDS verbatim,
+      hostIndexRevision 7 on the fixed two-key fixture), project-groups.v1
+      (tests/golden/fixtures/project-groups-list.json, the delivered group and
+      member field order), and the nine error objects under
+      tests/fixtures/projects/error-objects/ with code, summary,
+      remediationHint, category, retryable, consequence, projectionClass and
+      exitCode. Eight objects were forced through the legacy CLI aliases
+      (projects list, projects list --project, repos list, queue list); the
+      sixth projects.* identity projects.registry-corrupt has no CLI producer at
+      the base (grep of packages/*/src finds the row in the error table and the
+      identity array only, and no command reads it), so its object is read from
+      the same delivered ERROR_TABLE row the envelope is built from and its exit
+      code from the delivered projection (2). That is recorded as a known,
+      honest limitation of the capture, not a weakened assertion. The
+      projects.v1 alias golden tests/golden/fixtures/projects-flat-alias.json is
+      re-confirmed by its suite and not regenerated."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 1 exit, all green with TMPDIR=$PWD/tmp/tmpdir: bun test
+      tests/checks/decision-record.test.ts (17 pass, 0 fail; the suite now reads
+      ODR-0007: tracked record, Proposed, null decision date, index and register
+      rows, links.supersedes naming ODR-0003, ODR-0004 and TDR-0074, and
+      ODR-0003, ODR-0004, ODR-0006 and TDR-0074 unedited, Proposed, no
+      superseded_by); bun test tests/structure/changeset-additivity.test.ts (12
+      pass); bun run scripts/checks/changesets-group.ts (exactly one fixed group
+      of five, testkit excluded); the capture harness run twice
+      byte-identically; bun test tests/behaviour/projects-flat-alias.test.ts (6
+      pass). The changeset
+      .changeset/gh-408-mechanical-rename-product-vocabulary-minor.md declares
+      the five-package lockstep minor. The record and its index and register
+      rows were re-verified against ODR-0007 and left unedited."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 1 complete at commit e58e55a865cd6c0c85a6fb7bcc62e701fb026cc0
+      (the changeset, the capture harness and its nine error-object fixtures,
+      the two success goldens, the extended decision-record suite, and this
+      phase's evidence). Test result: all phase-1 exits green as recorded above.
+      Deviation from the invocation grammar: the committed product's commit
+      primitive accepts only canonical lifecycle phase ids (isCanonicalPhase
+      refuses a numeric plan-phase id), so the phase commit ran as the
+      standalone invocation `jaiship commit GH-408`; its scope source is the
+      plan union and the staged set is exactly this phase's declared paths plus
+      the change folder (verified by --dry-run before the commit and by git show
+      --stat after it). No file outside the phase-1 scope was staged."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 2 is NOT complete and is NOT committed; the working tree
+      carries the implementation for resumption. Delivered and green in the
+      working tree: the full in-memory rename (projectKey/repoKey -> cloneKey,
+      groupKey -> productKey, CloneScope and ProductScoped families) across the
+      declared package and test files with the persisted boundaries mapped back
+      to their delivered names (identity marker, host index, plan/closeout/
+      queue/verify-gate documents, and the repos.v1, projects.v1 and
+      project-groups.v1 alias payloads); the new-write-only
+      delivery.products.identity.v1 and delivery.products.host-index.v1 ids with
+      both ids accepted on read; the live products and clones families with
+      products.v1 and clones.v1 payloads and their reference pages; the
+      --product/--clone flags with the per-command --project alias and the both-
+      flags refusal; the products.local.yaml preference with the ignored-legacy
+      stderr warning; the repository-committed/repository-local layers with the
+      permanent --enable-project-local-config alias; PROMPT_REQUIRED_COMMANDS at
+      32 with products and clones ahead of the install/loop/provider/push/sync
+      tail; the two-page forbidden-literals registry addition. Verified green:
+      pnpm typecheck; bun run scripts/checks/{ignore-rules,namespace-tree,
+      help-guide-coverage,error-table-sync,forbidden-literals,new-code-naming}.\
+      ts; the byte proofs tests/behaviour/repos-list-contract.test.ts,
+      projects-flat-alias.test.ts, projects-groups-list.test.ts (the
+      TC-GRPSURF-001 unix-socket case fails on this host only because the socket
+      path exceeds the platform limit at this checkout depth, an environmental
+      red independent of the change), and the plan/review/closeout goldens."
+    type: info
+    date: "2026-11-30"
+  - text: "Escalation for the PM (plan-scope trigger). Phase 2 cannot land as
+      declared: (1) two suites outside the declared phase-2 scope pin the
+      prompt-required inventory and fail once the families are added —
+      tests/behaviour/events-mount-help.test.ts (TC-EVT-061, 30 vs 32) and
+      tests/structure/dispatch-attempts-composition.test.ts (TC-ATTEMPT-030, 30
+      vs 32); (2) the plan's member-echo mapping needs
+      packages/core/src/domain/plan-validate.ts, which the phase-2 scope does
+      not declare (it is edited in the working tree and must be declared before
+      the edit can land); (3) the plan declares five family-count pin suites but
+      the inventory change in fact moves pins in about eight more in-scope
+      suites (metrics-mounting, steer-mounting, supervision-mounting,
+      board-mounting, loop-production-composition, loop-production-session,
+      provider-mounting, entrypoint-bin) plus the entrypoint alias baseline. The
+      plan is re-declared for those paths before any phase-2 commit; no phase-2
+      commit was made. Required: re-declare the phase scope (or re-plan the pin
+      set), then finish the pin moves, then phases 3 to 5."
+    type: info
+    date: "2026-11-30"
+  - text: "Process deviation recorded for the PM: the committed product's commit
+      primitive validates --phase against the canonical lifecycle phase ids and
+      refuses a numeric plan-phase id, so one-commit-per-plan-phase with the
+      plan phase summary as the commit subject is not expressible through
+      `jaiship commit GH-408 --phase <n>`; the phase-1 commit ran standalone.
+      Plan re-declaration should decide whether to accept template subjects or
+      extend the primitive."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 2 complete at commit c843240c22473d72339c68e6f2cfee25cb610d7c
+      (the mechanical rename, the live families and flags, the local
+      declaration, the configuration layers, the 32-family pin surface, the nine
+      count-pinned pages, and the amended plan). Tests run: pnpm typecheck (exit
+      0); bun test tests/behaviour tests/structure tests/golden (11,0xx pass, 1
+      fail — TC-GRPSURF-001 only, an environmental unix-socket path-length
+      failure: the fixture socket path is 120 bytes and `net.Server.listen`
+      answers EINVAL on this host at this checkout depth, reproduced by a
+      standalone node probe independent of the change); the phase-2 check
+      battery (ignore-rules, namespace-tree, help-guide-coverage,
+      error-table-sync, forbidden-literals, new-code-naming; all exit 0); the
+      alias byte suites run twice byte-identically (repos-list-contract,
+      clones-list-contract, projects-flat-alias, products-list-contract); the
+      reader suites (local-product-declaration, projects-config,
+      projects-groups-list, projects-flat-alias, products-list-contract) green
+      except the same socket case; doc-conformance, reference-page-parity,
+      install-conformance-mutants, install-migration-retirement,
+      provider-entrypoint-reachability and provider-alias-baseline green."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 2 scope note: tests/structure/cli-edge-seam.test.ts was needed
+      by the human-text-declarer pin; rather than land an undeclared path, the
+      products and clones command modules attach their humanText renderers at
+      the edge registration (packages/cli/src/edge.ts, declared), so the pin
+      suite is untouched and every edited path is inside the amended plan."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 3 recorded prose reading (TC-PROSE-001 step 2, TC-PROSE-002,
+      TC-PROSE-004 step 3). The governed and adopter-facing surfaces were swept
+      to repository/product/clone nouns and 'the tool' under the spec F-7
+      matcher and exclusions (case-insensitive whole word; space, punctuation
+      and hyphen are boundaries; camel compounds and screaming-snake machine
+      tokens are not the noun; front matter, fenced code, inline code spans,
+      URLs and docs/wiki link references excluded; shell prose is comment lines
+      plus usage/heredoc bodies; the CLAUDE.md symlink is deduped against
+      AGENTS.md). The remaining adopter-noun occurrences are the declared
+      reasoned exceptions: (1) an external vendor's own noun - doc/tools/
+      text-to-image.md 'billing for your project' and 'the Google Cloud project'
+      (Google's own resource, retained and never rewritten);
+      doc/guides/delivery-modes.md 'a healthy GitLab project' (GitLab's own
+      project resource, retained for the phase-4 baseline reasoned entry);
+      doc/templates/blueprints/pr-instructions--gitlab-cli.md 'GitLab API token
+      and project ID', 'current project ID' and 'project settings' (GitLab's own
+      resource, retained); (2) machine tokens and placeholders - the
+      doc/templates/inception-state-template.yaml keys
+      project/name<project-name>/ project_prd and the
+      doc/templates/blueprints/decision-instructions--example.md <PROJECT>
+      placeholder (template machine tokens, retained); (3) deliverable-meaning
+      'the product' in doc/templates/north-star-template.md (seven) and
+      doc/templates/project-prd-template.md (three), meaning the adopter's own
+      product being built, not the tool (recorded reason, not rewritten, and
+      never the tool-meaning proxy). Zero tool-meaning 'the product' remains. No
+      product or binary name literal was introduced; neutral examples only."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 3 complete at commit 8391cdae33683b0598e81120d021c32a17ae2f33
+      (102 files: the governed and adopter-facing prose sweep, the moved prose
+      pins, the renamed exemption helper, and the regenerated .ados-claude
+      plugin). Tests run with TMPDIR=$PWD/tmp/tmpdir: bash
+      scripts/build-claude-plugin.sh --verbose, then a second run byte-identical
+      (no generated drift) and committed; bash
+      scripts/.tests/test-build-claude-plugin.sh (16/16, including 'committed
+      plugin matches fresh build'); bun test on the 14-suite phase-3 battery
+      naming-boundary, vocabulary-conformance, rename-drill-doc,
+      memory-bootstrap-templates, memory-lint-docs, doc-conformance,
+      namespace-doc-battery, identity-docs, owner-hold-doc, prompt-conformance,
+      prompt-conformance-mutants, install-lifecycle-docs, milestone-guide and
+      engine-first-doc-reconciliation (196 pass, 0 fail); bun run
+      scripts/checks/prompt-conformance.ts (exit 0, 5 prompts clean); bun run
+      scripts/checks/forbidden-literals.ts (exit 0); bash
+      scripts/.tests/test-install.sh (60/60); bash
+      scripts/.tests/test-uninstall.sh (34/34); bash
+      scripts/.tests/test-deliver-ticket.sh (136/136); bash
+      scripts/.tests/test-inception-doc-consistency.sh (exit 0, inception doc
+      set internally consistent). The two declared files left unedited are
+      doc/templates/north-star-template.md (its deliverable-meaning 'the
+      product' recorded as a reasoned exception above) and
+      tests/checks/identity-docs.test.ts (no installer descriptor pin moved)."
+    type: info
+    date: "2026-11-30"
+  - text: "Phase-2 remediation approved by the PM at the phase-4 dispatch and
+      committed at 277cdaae9677cfc5e990cb9474961b56e348a2c7: four adopter-noun
+      prose lines left unswept by the phase-2 rename in the governed guide
+      doc/guides/migrating-to-per-repository-state.md were corrected to the
+      guide's established clone noun. Line 107 'keeps holding **every** project
+      on the host' -> '**every** clone on the host'; line 137 'finds no project
+      authority document' -> 'finds no clone authority document'; line 166
+      'reading a project's handover evidence' -> 'reading a clone's handover
+      evidence'; line 174 '**A project disappeared from `repos list`.**' -> '**A
+      clone disappeared from `repos list`.**'. No other wording was touched. The
+      four occurrences are prose, not matcher-allowed forms, so they were
+      neither baselined nor registered; the permanent prose scan's
+      register/baseline is not widened for them. With the guide corrected, the
+      only remaining unlisted governed retired-noun occurrence is the external
+      vendor noun doc/guides/delivery-modes.md:821 'a healthy GitLab project',
+      which takes a reasoned phase-4 register entry."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 complete at commit 14037dd7eb593a511c9c2a5e78844b4564637508
+      (14 files: the extended new-code naming fence with its bumped v2 baseline
+      and the whole-tree head-scan suite, the new vocabulary-prose scan with its
+      registry and shrink-only baseline and its mutation suite, package.json
+      check-chain wiring, and the re-pinned CI wiring pins in ci-checks,
+      ci-wiring, harness-ci-parity, privacy-ci-wiring and license-ci-binding).
+      The phase-2 remediation commit is 277cdaae9677cfc5e990cb9474961b56e348a2c7
+      and its pm-notes recording is 40a662bae6cdb61c439e173c5b4b9ba63043e517.
+      Tests run with TMPDIR=$PWD/tmp/tmpdir: bun test on the 10-suite phase-4
+      battery (new-code-naming, new-code-naming-head-scan, vocabulary-prose,
+      ci-checks, ci-wiring, harness-ci-parity, privacy-ci-wiring,
+      license-ci-binding, allowlist-tripwire, namespace-gate-binding) 137 pass,
+      0 fail; pnpm typecheck exit 0; bun run scripts/checks/new-code-naming.ts
+      exit 0 (2,610 governed .ts/.tsx files, 0 violations, 59 baseline entries);
+      bun run scripts/checks/vocabulary-prose.ts exit 0 (82 governed files, 0
+      unlisted occurrences); bun run scripts/checks/forbidden-literals.ts exit 0
+      (7/7 classes, 0 violations); ci-topology, ci-bindingness, ci-supply-chain
+      and allowlist-tripwire exit 0; namespace-tree, prompt-conformance,
+      help-guide-coverage and exports-parity re-verified exit 0."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 whole-tree head proof (AC-F8-1, AC-F8-4, AC-F8-5;
+      TC-NAMEFENCE-001/004/005). Scope: 2,610 .ts/.tsx files under packages/,
+      tests/ and scripts/checks/ at the GH-408 head. Bare-token proof: 56 files
+      carry at least one of projectKey/repoKey/groupKey; the exact allow-list is
+      the 59 baseline entries (no glob), and the head scan reports 0 unlisted
+      occurrences outside it. Per-category counts (four counts summing to 59):
+      fence-self 5, alias-renderer 5, persistence-boundary 14,
+      persisted-name-pin 35. The baseline is the measured current-tree
+      allow-list, not the 5-entry floor: the zero- unlisted head proof requires
+      every remaining persisted-name speller on the list; each entry is
+      path-enumerated, categorised, and reason-bearing, and the stale arms
+      (off-surface path, missing file, no governed token) are mutation-tested.
+      The fence-self class grew from the phase-1 floor of 2 to 5 because the two
+      new scanner modules/tests (scripts/checks/ vocabulary-prose.ts,
+      tests/checks/new-code-naming-head-scan.test.ts,
+      tests/checks/vocabulary-prose.test.ts) must spell the tokens they refuse.
+      Non-bare grep at the head (camel/snake/kebab carriers of
+      projectKey/repoKey/groupKey and the product-scope family, tracker words
+      jiraProject/githubProject/jiraProjectKey excluded): the only code-
+      identifier residual is PROJECT_KEY_PATTERN, the delivered same-value alias
+      beside CLONE_KEY_PATTERN (declared residue (a); 7 files); the fence-self
+      pair carries its literals in comments/strings (declared residue (b)); the
+      phase-3 scanner helper is renamed to cloneIdentityExempt (residue (c)
+      closed); no resolveProjectScope, projectScopeFor, projectScopeOf,
+      ProjectScope/ProjectScopeInput/ ProjectScopeOutcome/ProjectScoped*,
+      projectKeyFor, repoKeyOf, repoKeys, markerRepoKey, hasRepoKey,
+      ACCEPTED_REPO_KEYS/REJECTED_REPO_KEYS or identityProjectKeyFor remains.
+      The prose scanner suite's seed patterns (PROJECT_KEY regex, the tracker
+      project_key comment, the --project-key/project-key.unavailable
+      negative-proof inputs) are the scanner mechanism's seed-token set
+      (.ai/rules/typescript.md section 8) in a pre-base suite, not unrenamed
+      code names."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 scan cost and determinism (NFR-8, NFR-10; TC-SCANPERF-001,
+      TC-DETERMINISM-001). Three timed runs on the reference host:
+      new-code-naming 170 ms, 175 ms, 178 ms; vocabulary-prose 90 ms, 87 ms, 87
+      ms, both well under the 30-second threshold, offline, reading only the
+      working tree, with no new runtime dependency. Two repeated runs of each
+      produced byte-identical output (new-code-naming sha256
+      9cf3d4c3dede5299524776089fce6952abff12113ecc763cd99221fa93f25c96;
+      vocabulary-prose sha256
+      8f673ccbe938889248d721a68de2aad94eaf2659e7f9b0aa361cc728d801ca30)."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 prose wiring and the vendor-noun entry. package.json gains
+      check:vocabulary-prose (bun run scripts/checks/vocabulary-prose.ts) and
+      the aggregate check chain runs it beside the code fence (pnpm
+      check:forbidden-literals && new-code-naming && check:vocabulary- prose &&
+      check:namespace-tree); .github/workflows/ci.yml is unchanged because
+      ts-aggregate already runs pnpm check, so the scan rides the existing
+      aggregate job and no new CI job appears. The exact-chain pins moved in
+      this commit (ci-checks, privacy-ci-wiring, license-ci-binding), and
+      ci-wiring and harness-ci-parity assert the new scan. The registry
+      registers only the project-generated machine token (NG-6, ODR-0007 DC-7).
+      The phase-3 external vendor noun doc/guides/delivery-modes.md 'a healthy
+      GitLab project' is the single reasoned shrink-only baseline entry
+      (GitLab's own resource, never rewritten); no other occurrence is baselined
+      or registered."
+    type: info
+    date: "2026-11-30"
+  - text: "Pre-existing gate defect found at the phase-4 head (NOT introduced by
+      phase 4; outside the phase-4 declared scope, so not edited). pnpm
+      format:check fails on 20 files that all changed since the GH-408 base
+      51923fbf (phase 2), each confirmed unformatted in the HEAD blob:
+      packages/adapters/src/file/projects-config.ts,
+      packages/cli/src/commands/clones.ts,
+      packages/cli/src/commands/products.ts, packages/cli/src/edge.ts,
+      packages/cli/src/production.ts, packages/core/src/domain/plan-validate.ts,
+      packages/core/src/domain/project-groups.ts,
+      packages/core/src/domain/verify-gates-members.ts,
+      scripts/checks/ignore-rules.ts, scripts/checks/namespace-tree.ts,
+      tests/behaviour/board-selection-all.test.ts,
+      tests/behaviour/board-shared-source.test.ts,
+      tests/behaviour/clones-list-contract.test.ts,
+      tests/behaviour/config-lane.test.ts,
+      tests/behaviour/config-resolver.test.ts,
+      tests/behaviour/config-restrictions.test.ts,
+      tests/behaviour/engine-first-cross-surface.test.ts,
+      tests/behaviour/local-product-declaration.test.ts,
+      tests/behaviour/products-list-contract.test.ts and
+      tests/behaviour/projects-flat-alias.test.ts. pnpm check will fail at the
+      phase-5 gate until these are formatted; the PM must authorize a formatting
+      remediation of the phase-2 files (biome format --write) in a declared
+      scope, or reopen phase 2. No file outside the phase-4 scope was touched
+      for this."
+    type: info
+    date: "2026-11-30"
+  - text: "Phase-2 format remediation (PM-authorized) committed at
+      9f22a557fbb7285dc6eb29681a8abb5de51d09cd. pnpm format:check failed at the
+      phase-4 head on 32 files, all inside the plan's declared scope (31 in
+      phase 2 and 1 in phase 1, the capture harness
+      tests/fixtures/projects/legacy-payload-capture.ts); no file outside the
+      plan union was touched. biome format --write was applied only to those
+      files (in two passes, 20 then 12, because the formatter reports up to 20
+      files per run); no other edit was made. Files: packages/adapters/src/
+      file/projects-config.ts; packages/cli/src/commands/clones.ts;
+      packages/cli/src/commands/products.ts; packages/cli/src/edge.ts;
+      packages/cli/src/production.ts; packages/core/src/domain/plan-validate.ts;
+      packages/core/src/domain/project-groups.ts;
+      packages/core/src/domain/verify-gates-members.ts;
+      scripts/checks/ignore-rules.ts; scripts/checks/namespace-tree.ts;
+      tests/behaviour/board-selection-all.test.ts;
+      tests/behaviour/board-shared-source.test.ts;
+      tests/behaviour/clones-list-contract.test.ts;
+      tests/behaviour/config-lane.test.ts;
+      tests/behaviour/config-resolver.test.ts;
+      tests/behaviour/config-restrictions.test.ts;
+      tests/behaviour/engine-first-cross-surface.test.ts;
+      tests/behaviour/local-product-declaration.test.ts;
+      tests/behaviour/prior-identity-config-fallback.test.ts;
+      tests/behaviour/products-list-contract.test.ts;
+      tests/behaviour/projects-flat-alias.test.ts;
+      tests/behaviour/projects-identity.test.ts;
+      tests/behaviour/projects-performance.test.ts;
+      tests/behaviour/projects-scope-mcp.test.ts;
+      tests/behaviour/repos-handover-gate.test.ts;
+      tests/behaviour/repos-list-contract.test.ts;
+      tests/checks/doc-conformance.test.ts;
+      tests/fixtures/ports/v1-contract-inventory.json;
+      tests/fixtures/projects/host-index.ts;
+      tests/fixtures/projects/legacy-payload-capture.ts;
+      tests/structure/inventory.json;
+      tests/structure/projects-groups-envelope.test.ts. After the edits pnpm
+      format:check exits 0 (3313 files checked, no fixes applied). A
+      whitespace-only smoke over the 18 affected behaviour/checks/structure
+      suites passed (210 pass, 0 fail) and scripts/checks/ignore-rules.ts and
+      namespace-tree.ts exit 0."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 evidence (docs reconciliation, the broader current-truth
+      sweep, the two pin fixes and the full gate). The plan was amended to
+      revision 1.7 (512 declared paths; uncommitted at this phase's start),
+      declaring the two pin surfaces the phase-5 gate exposed:
+      tests/checks/milestone-gate.test.ts (phase 4), and
+      tests/checks/event-mount-guards.test.ts plus
+      tests/fixtures/events/mount-mutants.ts (phase 2). Phase-5 reconciliation:
+      114 of the 120 declared phase-5 paths were edited (the remaining six
+      needed no edit); in addition, nine phase-2-scope pages whose rename was
+      incomplete were reconciled and are ratified here — doc/overview/
+      glossary.md, doc/planning/oss-tooling/cli-command-registry.md,
+      doc/planning/oss-tooling/milestones/m2/commands/board.md,
+      doc/planning/oss-tooling/milestones/m2/commands/projects.md,
+      doc/spec/features/feature-board.md,
+      doc/spec/features/feature-cli-entrypoint.md,
+      doc/spec/features/feature-config-layer.md,
+      doc/spec/features/feature-install-lifecycle.md and
+      doc/spec/features/feature-metrics.md. In total 123 files changed under
+      doc/. The four documented runtime-text cells in
+      doc/spec/features/feature-result-contract.md were restored verbatim to the
+      delivered project-worded text after the error-table sync caught the drift:
+      projects.state-unavailable (hint and summary), projects.config-invalid
+      (summary) and projects.unknown-group (summary) are the NFR-2 compatibility
+      boundary and are never re-worded. The two pin fixes:
+      tests/fixtures/events/mount-mutants.ts gained products and clones in
+      DELIVERED_INLINE_NAMES (the inline-set side only; the expected missing
+      list stays events, steer, supervise, install, loop, provider, push, sync;
+      the count comment is now 24 names), and
+      tests/checks/milestone-gate.test.ts places check:vocabulary-prose at
+      memoryIndex + 3 with namespace-tree shifted to + 4 and the exact-length
+      tail at NAMED_CHECKS.length + 1 + 1 + 4 + 3. The selector control still
+      fails by name events."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 recorded broader current-truth sweep (AC-F7-4;
+      TC-PROSE-004). The phase-4 matcher (maskMarkdown/maskShell with the
+      registry token and the Jira project / GitHub Project allowances) was run
+      over the spec v1.2 broader set: doc/spec/**, doc/overview/**,
+      doc/planning/** current truth (including concepts), doc/templates/**,
+      .ai/agent/**, .opencode/README.md, the root README.md,
+      doc/documentation-handbook.md, doc/tools/**, doc/quality/** and the prose
+      of scripts/uninstall.sh and scripts/deliver-ticket.sh — 334 tracked files
+      (comment/usage/heredoc prose only for the two shell scripts).
+      doc/inception/**, doc/changes/** and doc/decisions/** were excluded as
+      historical and not read. Result: zero unlisted adopter 'project' in
+      phase-2/phase-5 scope. The 13 retained noun occurrences are all reasoned
+      exceptions: nine phase-3 allowed forms — the machine tokens and
+      placeholders in doc/templates (inception-state-template.yaml project/
+      <project-name>, decision-instructions--example.md <PROJECT>) and the
+      external vendor nouns in the GitLab blueprint and
+      doc/tools/text-to-image.md (GitLab project ID/settings, billing for your
+      project, Google Cloud project) — and four delivered project-worded
+      runtime-text cells in feature-result-contract.md retained verbatim for
+      NFR-2. 'The product' occurrences: 50, all naming the adopter's product or
+      deliverable (the model's top-level noun), not the tool, except the three
+      pinned identity-documentation phrases 'the product-surface inventory' in
+      feature-branding-seam.md, which are tool-surface terms retained verbatim
+      because doc-conformance.test.ts pins them and moving that pin is outside
+      the phase-5 declared scope (disclosed to the PM). No tool-meaning 'the
+      product' remains in phase-5-owned prose."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 full gate (TC-REGRESSION-002) and the environmental
+      isolation. Full `pnpm check` run with TMPDIR=$PWD/tmp/tmpdir over the
+      final tree: 13,509 pass, 4 skip, 1 fail, 1,093 s, exit 1. The sole failure
+      is TC-GRPSURF-001 in tests/behaviour/projects-groups-list.test.ts: `listen
+      EINVAL` at a unix socket path under the session temp root
+      (`.../gh288-grpsurf-001-host-*/projects/member-a-*/daemon.sock`), a
+      platform path-length limit, not the change. Isolated re-run of that file:
+      8 pass, 1 fail, the same EINVAL at tests/behaviour/
+      projects-groups-list.test.ts:144. No assertion was weakened. The
+      non-environmental suites are green, including the six error-table-sync
+      suites (343 pass) after the four documented runtime-text cells were
+      restored, tests/checks/milestone-gate.test.ts and
+      tests/checks/event-mount-guards.test.ts (17 pass), and the phase-5 pin
+      suites (136 pass). The first full run's 37 failures were entirely the four
+      error-table cells this phase had re-worded; the second/third runs' single
+      privacy-tree failure was a concurrent write of the amended
+      chg-GH-408-test-plan.md during the run (the privacy suite passes 39/39 in
+      isolation on the settled tree)."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 per-plan-phase delivery evidence to date: phase 1
+      e58e55a865cd6c0c85a6fb7bcc62e701fb026cc0; phase 2
+      c843240c22473d72339c68e6f2cfee25cb610d7c; phase 3
+      8391cdae33683b0598e81120d021c32a17ae2f33 (note 4b9d3e3f8); phase 4
+      14037dd7eb593a511c9c2a5e78844b4564637508 (note d7af8a189); phase-2 guide
+      prose remediation 277cdaae9677cfc5e990cb9474961b56e348a2c7 (note
+      40a662bae); phase-2 format remediation
+      9f22a557fbb7285dc6eb29681a8abb5de51d09cd (note 993f67eb2). Phase 5 is
+      committed in the standalone commit this note rides; no product or binary
+      name literal was introduced, no data migration exists, and no
+      baseline/assertion was weakened."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 complete at commit 662bc62829dea81794d3cb21962d61410cc6a525
+      (128 files: 123 doc reconciliations, the plan v1.7 amendment and the
+      amended test plan, the phase-5 pm-notes evidence, and the two pin fixes).
+      Full `pnpm check`: 13,509 pass, 4 skip, 1 fail (TC-GRPSURF-001,
+      environmental `listen EINVAL` on the unix-socket path; isolation run 8
+      pass, 1 fail, same EINVAL, no assertion weakened). The broader sweep is
+      zero unlisted adopter 'project' with the 13 allowed exceptions recorded
+      above. Test result: all non-environmental suites green."
+    type: info
+    date: "2026-11-30"
+  - text: "Delivery lifecycle boundary landed exactly once at commit
+      94f555a3742e61e511f80d88b99cfebe14c40972 (feat(GH-408), phase delivery
+      completed; the phase-5 commit is
+      662bc62829dea81794d3cb21962d61410cc6a525). Full `pnpm check` on the final
+      tree with TMPDIR=$PWD/tmp/tmpdir: 13,509 pass, 4 skip, 1 fail, 1,093 s,
+      exit 1; the sole failure is TC-GRPSURF-001 (environmental `listen EINVAL`
+      on the unix-socket path in tests/behaviour/projects-groups-list.test.ts).
+      Isolation re-run of that file: 8 pass, 1 fail, the same EINVAL; no
+      assertion was weakened. The broader current-truth sweep and the 13
+      reasoned exceptions are recorded in the phase-5 note above. Delivery is
+      complete; the lifecycle phases system_spec_update, review_fix,
+      quality_gates, dod_check and pr_creation remain unstarted and are not run
+      here. Nothing pushed; no pull request opened."
+    type: info
+    date: "2026-11-30"
+  - text: "Review_fix verdicts (2026-11-30): iteration 1 FAIL with one blocking
+      finding (the phase-7 docs commit rewrapped m2/commands/repos.md and split
+      the phrase pinned by naming-boundary.test.ts, so HEAD was red) plus F-2
+      (the accurate engine-first-operations.md edit was undeclared), F-3 (the
+      review/pm-notes artifacts were untracked) and F-4 (spec F-5 wording
+      precision, no code change). Remediation commit 846f4f662: repos.md
+      rewrapped with word parity (naming-boundary 13/0, doc-conformance 61/0,
+      structure 2101/0), plan v1.10 declares the guide (514 unique paths), and
+      the pm-notes record is committed. Fresh gate at 846f4f662: 13,509 pass, 4
+      skip, 1 fail (TC-GRPSURF-001 environmental 120-byte unix-socket path; 8/9
+      in isolation; not weakened). Iteration 2 PASS with 0 blocking/major; F-4
+      carried as non-blocking wording only. The review_fix gate may complete."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates iteration 1 (2026-11-30): commit-range lint PASS (33
+      commits, 0 offending). Full battery at the standard TMPDIR: 13,509 pass, 4
+      skip, 1 fail (TC-GRPSURF-001, environmental 122-byte unix-socket path).
+      The /tmp-TMPDIR run added two EXDEV-environmental reds (closeout write and
+      ci-baseline clone --local across devices) and left the socket red. A short
+      same-filesystem scratch checkout (a 21-character root, 101-byte socket)
+      exposed a REAL test defect masked by the length:
+      tests/behaviour/projects-groups-list.test.ts:296 uses `member.repoKey`,
+      but the renamed MemberCheckout fixture exposes `cloneKey`, so it creates
+      `projects/undefined` and the bind fails ENOENT. The same short run also
+      showed tests/checks/cross-repository-hermetic.test.ts failing only because
+      TMPDIR was inside the checkout (environmental; it passes when TMPDIR is
+      outside the checkout's parent). Reopening delivery for the one-line test
+      fix; the product code is correct. Retro: the rename left a fixture-field
+      typo that the typechecker cannot see (tests/** is outside the tsconfig
+      projects) and the standard checkout's socket-length failure masked it; the
+      quality gate must run the socket suite in a short checkout to expose it."
+    type: retro
+    date: "2026-11-30"
+  - text: "Quality gates iteration 1 correction (2026-11-30): the TC-GRPSURF-001
+      `listen EINVAL` was not merely a path-length environmental limit. The
+      fixture loop created `projects/undefined` from `member.repoKey` while the
+      bind used `projects/<cloneKey>`, so the socket's parent directory did not
+      exist; Node reported EINVAL at the long path and ENOENT at a short one.
+      With line 296 corrected to `member.cloneKey` and the three payload field
+      accesses repaired to the frozen `member.repoKey` (the phase-2 rename had
+      made the parity and order assertions vacuous on `undefined`), the suite
+      passes 9/9 in the standard checkout with 71 expects and no EINVAL/ENOENT/
+      `projects/undefined`. The /tmp cross-device failures remain environmental;
+      the standard TMPDIR run is the gate. Delivery is re-closed after the fix
+      commit and quality gates re-run."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates PASS (2026-11-30): range lint PASS (base origin/main-tools,
+      33 commits, 0 offending commits, 0 rules hit). The full aggregate gate at
+      the standard TMPDIR (`pnpm check`, 1,248 s) is green: 13,510 pass, 4 skip,
+      0 fail across 13,514 tests/1,604 files, with all post-test checks green
+      (boundaries, ambient-globals, workspace-entrypoints, secret-read-boundary,
+      allowlist-tripwire, memory-lint, forbidden-literals, new-code-naming,
+      vocabulary-prose, namespace-tree, prompt-conformance, help-guide-coverage,
+      exports-parity). The earlier TC-PRIVACY-020/TC-WIRE-002 reds were a
+      private absolute path in this pm-notes file, fixed in commit 6885b4f. The
+      earlier TC-DAEMON-121 250.26 ms timing red did not recur in the green run.
+      The quality_gates phase completes on this evidence."
+    type: info
+    date: "2026-11-30"
+  - text: "DoD verification (2026-11-30). All eleven lifecycle phases are recorded
+      complete (clarify_scope, specification, test_planning, delivery_planning,
+      dor_check, delivery, system_spec_update, review_fix, quality_gates,
+      dod_check, pr_creation). Plan-phase evidence: phase 1 e58e55a
+      (decision-record 17, changeset-additivity 12, capture twice
+      byte-identical, flat-alias 6); phase 2 c843240c (typecheck 0;
+      behaviour+structure+golden 11,077 pass with the residual socket test since
+      fixed); phase 3 8391cdae (196 pin tests, plugin 16/16,
+      install/uninstall/deliver-ticket shell suites green); phase 4 14037dd7
+      (phase-4 battery 137 pass, scans green, head proof 2,610 files / 59
+      classified entries / 0 unlisted); phase 5 662bc628 (docs 123 files, full
+      gate then 13,509 with the one test defect since fixed). Acceptance
+      criteria: all 37 spec ACs are covered by the 49 TCs (37/37), the
+      independent review returned PASS at iteration 2, and the final aggregate
+      gate is 13,510 pass / 4 skip / 0 fail with the range lint PASS (33
+      commits, 0 offending). Documentation: @doc-syncer reconciled 45
+      current-truth pages, authored feature-vocabulary-conformance.md, and
+      reported no residual gaps after the M2 planning-page fixes. The
+      owner-acceptance items 1-11 and OQ-1 to OQ-4 remain owner-facing at the
+      pull request, outside Done; nothing is merged or accepted by this check.
+      No phase is reopened."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull request created (2026-11-30):
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/448 — base
+      main-tools, head feat/GH-408/mechanical-rename-product-vocabulary at
+      48988a0b22c96e45300e23cdddcdd54f91fabc10, state OPEN, not draft,
+      mergeable. Evidence in the body: Closes #408 (M4-S40); the rename and the
+      compatibility boundary; ODR-0007 v1.4 Proposed with the spec section 12
+      owner-acceptance items; the full gate 13,510 pass / 4 skip / 0 fail; range
+      lint PASS on 39 commits; CI green (24/24, ci-green); review PASS iteration
+      2; docs. The issue is assigned to the owner and labelled review. Merge
+      authority stays with the owner; nothing is merged or auto-merged."
+    type: info
+    date: "2026-11-30"

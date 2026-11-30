@@ -37,7 +37,7 @@ import {
 import {
   createHostFixture,
   type HostFixture,
-  projectScopeFor,
+  cloneScopeFor,
 } from "../fixtures/projects/state-scope";
 import {
   addWorktree,
@@ -54,7 +54,7 @@ type Envelope = {
 };
 
 type GroupJson = {
-  readonly groupKey: string;
+  readonly productKey: string;
   readonly name: string;
   readonly members: readonly Record<string, unknown>[];
 };
@@ -71,7 +71,7 @@ const identityOf = (
   host: HostFixture,
   cwd: string,
 ): { readonly cloneKey: string; readonly stateLocation: string } => {
-  const outcome = projectScopeFor({
+  const outcome = cloneScopeFor({
     cwd,
     hostRoot: host.hostRoot,
     home: host.home,
@@ -120,7 +120,7 @@ describe("TC-DPKFIX-002 fixture G-2 two clones, one product key, distinct state 
 
       const productKey = "platform-alpha";
       const document = projectGroupsDocument({
-        groupKey: productKey,
+        productKey: productKey,
         members: [{ selector: "root", value: seed }],
       });
       harnessA = createProductionProjectsHarness({ label: "g2-a", host, workingDirectory: cloneA });
@@ -177,7 +177,7 @@ describe("TC-DPKFIX-003 fixture G-3 out-of-grammar configuration loads unchanged
       const configPath = writeProjectGroupsConfig(
         harness,
         projectGroupsDocument({
-          groupKey: legacyKey,
+          productKey: legacyKey,
           members: [{ selector: "root", value: seed }],
         }),
       );
@@ -198,7 +198,7 @@ describe("TC-DPKFIX-003 fixture G-3 out-of-grammar configuration loads unchanged
       const twinPath = writeProjectGroupsConfig(
         harness,
         projectGroupsDocument({
-          groupKey: validKey,
+          productKey: validKey,
           members: [{ selector: "root", value: seed }],
         }),
       );

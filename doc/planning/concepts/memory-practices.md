@@ -3,7 +3,7 @@
 # Apache-2.0 License - see LICENSE file for full terms
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/planning/concepts/memory-practices.md
 ---
-# Concept: agent memory - practices for ADOS-driven projects
+# Concept: agent memory - practices for ADOS-driven repositories
 
 Status: Active (2026-11-14, aligned and finalized by GH-302 per
 PDR-0004; installed memory conventions are self-contained and cite the
@@ -71,7 +71,7 @@ own those), long explanations (references own those), anything used less
 than most sessions. Keep it around 200 lines; the lint enforces it once
 it exists.
 
-Template section for an ADOS-driven project's AGENTS.md. The rendering
+Template section for an ADOS-driven repository's AGENTS.md. The rendering
 authority is the shipped `doc/templates/memory-kernel-section-template.md`
 (all twelve content classes in bold-headed form; this section is the
 authoring rationale and stays consistent with it — same classes, same
@@ -114,7 +114,7 @@ No secrets, no private identifiers, no code-derivable facts. Routing:
 instructions.
 ```
 
-## Bootstrapping a project (adoption checklist)
+## Bootstrapping a repository (adoption checklist)
 
 1. Create `.ai/memory/` with exactly the scaffolded set, seeded empty:
    the README index (`.ai/memory/README.md`), one entry-point README per

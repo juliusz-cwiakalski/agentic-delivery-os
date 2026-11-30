@@ -41,16 +41,23 @@ export const METRICS_MOUNTED_FAMILIES = [...DELIVERED_FAMILIES, "metrics"] as co
 /** The merged mounted set: supervise appended as the twenty-fifth family. */
 export const SUPERVISE_MOUNTED_FAMILIES = [...METRICS_MOUNTED_FAMILIES, "supervise"] as const;
 
-/** The mounted set after GH-346: install appended as the twenty-sixth family. */
-export const INSTALL_MOUNTED_FAMILIES = [...SUPERVISE_MOUNTED_FAMILIES, "install"] as const;
+/** The mounted set after GH-408: products 26th and clones 27th, ahead of the tail. */
+export const PRODUCTS_MOUNTED_FAMILIES = [
+  ...SUPERVISE_MOUNTED_FAMILIES,
+  "products",
+  "clones",
+] as const;
 
-/** The mounted set after GH-348: loop appended as the twenty-seventh family. */
+/** The mounted set after GH-346: install appended as the twenty-eighth family. */
+export const INSTALL_MOUNTED_FAMILIES = [...PRODUCTS_MOUNTED_FAMILIES, "install"] as const;
+
+/** The mounted set after GH-348: loop appended as the twenty-ninth family. */
 export const LOOP_MOUNTED_FAMILIES = [...INSTALL_MOUNTED_FAMILIES, "loop"] as const;
 
-/** The mounted set after GH-416: provider at 28th and push as the twenty-ninth and last family. */
+/** The mounted set after GH-416: provider 30th, push 31st and sync 32nd and last. */
 export const MOUNTED_FAMILIES = [...LOOP_MOUNTED_FAMILIES, "provider", "push", "sync"] as const;
 
-/** The suites that pin the family count and must all read 29. */
+/** The suites that pin the family count and must all read 32. */
 export const PINNING_FILES = [
   "tests/structure/entrypoint-bin.test.ts",
   "tests/structure/steer-mounting.test.ts",

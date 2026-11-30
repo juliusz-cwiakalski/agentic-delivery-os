@@ -568,6 +568,8 @@ describe("TC-BIN-067 the family list and the delivered error rows", () => {
       "steer",
       "metrics",
       "supervise",
+      "products",
+      "clones",
       "install",
       "loop",
       "provider",
@@ -577,7 +579,7 @@ describe("TC-BIN-067 the family list and the delivered error rows", () => {
     const help = renderRootHelp(brand);
     expect(help).not.toContain("--print-install-path");
     expect(help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line)).length).toBe(
-      30,
+      32,
     );
   });
 

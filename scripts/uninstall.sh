@@ -9,7 +9,7 @@
 #
 # Two modes:
 #   --global (-g)  Remove agent/command files from ~/.config/opencode/ and ~/.ados/
-#   --local  (-l)  Remove ADOS artifacts from the current project (with confirmation)
+#   --local  (-l)  Remove ADOS artifacts from the current repository (with confirmation)
 #
 # Environment:
 #   ADOS_HOME              - Override ADOS home directory (default: ~/.ados)
@@ -82,7 +82,7 @@ readonly ADOS_COMMAND_FILES=(
   review-deep.md write-plan.md write-test-plan.md sync-docs.md check-fix.md
 )
 
-# Known ADOS local files — project-specific (customized per project)
+# Known ADOS local files — repository-specific (customized per repository)
 # Note: pm-instructions.md (.ai/agent/pm-instructions.md) is NOT removed — it's
 # user-created (by /bootstrap or manually), never installed by install.sh, and
 # lives outside the doc/guides|doc/templates|standalone paths walked below.
@@ -397,17 +397,17 @@ do_global_uninstall() {
 # DOMAIN FUNCTIONS — Local Uninstall
 # ============================================================================
 
-# Verify we're in a project root (has .git directory)
+# Verify we're in a repository root (has .git directory)
 require_project_root() {
   if [[ ! -d ".git" ]]; then
-    die "Not a project root (no .git directory). Run from your project's root directory."
+    die "Not a repository root (no .git directory). Run from your repository's root directory."
   fi
 }
 
 remove_local_files() {
   # Marker-driven removal (PR #74 review C1) — symmetric to install.sh's
   # marker-driven install. The removal set is DERIVED from each installed
-  # project file's `ados_distribution` marker: only `redistributable` files are
+  # repository file's `ados_distribution` marker: only `redistributable` files are
   # removed; `internal` / `project-generated` / unmarked files are preserved.
   # This eliminates the stale hand-list that orphaned newly-added redistributable
   # guides/templates on uninstall.
@@ -417,7 +417,7 @@ remove_local_files() {
   # and lives outside the paths walked below.
   local file marker
 
-  # --- Project-specific files ---
+  # --- Repository-specific files ---
   for file in "${ADOS_LOCAL_PROJECT_FILES[@]}"; do
     remove_file "${file}" "${file}"
   done
@@ -528,7 +528,7 @@ Remove Agentic Delivery OS (ADOS) from global or local install.
 Modes:
   -g, --global    Remove ADOS agent/command files from ~/.config/opencode/
                   and delete ~/.ados/ directory
-  -l, --local     Remove ADOS artifacts from the current project
+  -l, --local     Remove ADOS artifacts from the current repository
 
 Options:
   -h, --help      Show this help message

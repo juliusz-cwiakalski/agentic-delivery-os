@@ -100,12 +100,12 @@ Unknown age is a declared fact on the gate: `age` is `null`, `ageUnknownReason` 
 
 ### Board command surface: the gates section
 
-The SLA renders as the `GATES` section of the `board` command, the second declared section. The command grammar is `<binary> board [--all] [--project <key>] [--json]`: zero positionals, `--all` and `--project` select repository scope, `--json` is the global machine-output switch, and `--all` together with `--project` is refused. A positional argument or an unknown flag is rejected by the parser as `fallback.invocation` with exit `1` before any collector read. The handler owns no stream writes and chooses no exit code. Repository selection, the other sections, and mounting are specified in [Board](feature-board.md).
+The SLA renders as the `GATES` section of the `board` command, the second declared section. The command grammar is `<binary> board [--all] [--clone <cloneKey>] [--json]`: zero positionals, `--all` and `--clone` (with `--project` as its permanent alias) select repository scope, `--json` is the global machine-output switch, and `--all` together with `--clone` is refused. A positional argument or an unknown flag is rejected by the parser as `fallback.invocation` with exit `1` before any collector read. The handler owns no stream writes and chooses no exit code. Repository selection, the other sections, and mounting are specified in [Board](feature-board.md).
 
 | Outcome | Envelope | Exit |
 |---|---|---|
 | Board produced, gate rows included | Success envelope with one `delivery.board.v1` `data` payload | `0` |
-| `--project` key outside the managed set | Error envelope with `board.repository-unknown` | `1` |
+| `--clone`/`--project` key outside the managed set | Error envelope with `board.repository-unknown` | `1` |
 | Rejected invocation | Error envelope with `fallback.invocation` | `1` |
 | Any required collector unavailable | Error envelope with `kind: "status"` and code `status.collector.<id>.unavailable` | `2` |
 | Host index, repository state location, or a required source unreadable | Error envelope with `board.state-unavailable` | `2` |
@@ -253,8 +253,8 @@ All suites inject facts through the shared board harness and matrix; nothing rea
 The owner hold is a stop-all control and stays **host-wide**. The marker is read
 at the host root — an absolute `<PREFIX>_STATE_DIR` when set, otherwise
 `<home>/<brand.stateDirectoryName>` — and the brand-derived environment source
-keeps its precedence over the marker. No per-project marker exists and no code
-path reads `<project root>/owner-hold`, so one hold stops every project on the
+keeps its precedence over the marker. No per-clone marker exists and no code
+path reads `<clone state root>/owner-hold`, so one hold stops every clone on the
 host and migration leaves it in place. The gating behaviour and the
 `queue.precondition.unmet`/`owner-hold` refusal are in [Scheduling
 Engine](feature-scheduling-engine.md); the state root it is read at is in

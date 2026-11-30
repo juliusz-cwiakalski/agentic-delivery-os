@@ -17,7 +17,7 @@ remaining-quota tracking, and peak-hour parking driven by Jaiship policy.
 |---|---|---|---|
 | M3 | S2 Jira backlog adapter | GH-336 | queued (flip gate) |
 | M3 | S3 GitLab code-host adapter | GH-337 | queued (flip gate) |
-| M3 | S6 Multi-tracker per project | GH-340 | queued (after S2, S3) |
+| M3 | S6 Multi-tracker per product | GH-340 | queued (after S2, S3) |
 | M4 | F2 Provider policy | GH-350 | delivering |
 | M4 | F3 Loop supervision | GH-348 | delivering |
 | M4 | F4 Merge/closeout repair | GH-349 | delivering (8/11) |
@@ -26,7 +26,7 @@ remaining-quota tracking, and peak-hour parking driven by Jaiship policy.
 | M4 | F6 Dogfood and thin wrappers | GH-352 | after F1-F5 |
 | M4 | S2 Namespace migration | GH-365 | delivered |
 | M4 | S3 Conformance residual | GH-366 | after S9-S11 |
-| M4 | S5 Project queues | GH-367 | after S11, M3-S6 |
+| M4 | S5 product queues | GH-367 | after S11, M3-S6 |
 | M4 | S6 History export | GH-368 | after S5 |
 | M4 | S13 Runner identity | GH-358 | after S5 |
 | M4 | S14 Artifact references | GH-359 | after S6 |
@@ -62,7 +62,7 @@ internally; if a jaiship path fails, the failure is recorded as a parity gap and
 fixed, not routed around.
 
 Lanes during the evidence window: GH-337 (GitLab), GH-340 (multi-tracker),
-GH-367 (project queues), then GH-368 (history), GH-365 (namespace), GH-358
+GH-367 (product queues), then GH-368 (history), GH-365 (namespace), GH-358
 (runner identity), GH-360 (question inbox), GH-359 (artifact references).
 
 F6 (GH-352) runs alongside: it collects the evidence (10 dispatches or 5 days,

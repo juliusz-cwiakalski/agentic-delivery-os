@@ -115,7 +115,7 @@ Three channels of self-improvement, in increasing strength:
 | bootstrapper | Yes | Light | Onboarding traps | Bootstrap templates; writes tribal knowledge for everyone |
 | toolsmith | Yes | Light | Prompt-engineering lessons | Agent and command definitions (harness learning almost exclusively) |
 | external-researcher | Yes | Light | Source quality, search strategy | Fleet-scope heuristics |
-| designer, editor, meeting-organizer | Some | Light | Project preferences | Preferences, templates |
+| designer, editor, meeting-organizer | Some | Light | product preferences | Preferences, templates |
 | committer, pr-manager, runner | Events only | **None by design** | - | - |
 
 Two deliberate exclusions:
@@ -141,7 +141,7 @@ technique, and trajectory.
 
 | Class | Who reads | Holds | Home |
 |---|---|---|---|
-| V0 shared | All agents + human | Facts, decisions, repo lessons, policies, skills, project preferences | `doc/spec`, `doc/decisions`, `.ai/memory/**` shared trees, AGENTS.md |
+| V0 shared | All agents + human | Facts, decisions, repo lessons, policies, skills, product preferences | `doc/spec`, `doc/decisions`, `.ai/memory/**` shared trees, AGENTS.md |
 | V1 guild | A functional subgroup (quality, delivery, docs, architecture) | Technique: checklists, heuristics, defect-class catalogs, tool notes | `.ai/memory/guilds/<guild>/**` |
 | V2 change squad | The agents on one change | The capsule, working notes, in-flight decisions | `doc/changes/<ref>/**` + local scratch |
 | V3 agent-private | The agent itself | Working trajectory, own judgment, failed hypotheses | `.ai/memory/agents/<agent>.md` + `.ai/local/<agent>/` |

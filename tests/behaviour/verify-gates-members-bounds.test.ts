@@ -36,7 +36,7 @@ const sixteenGates = (): readonly string[] => [
 ];
 
 const extraMember = (index: number): MemberFixture => ({
-  repoKey: `member-${index}-0000000${index}`,
+  cloneKey: `member-${index}-0000000${index}`,
   slice: `member ${index} slice`,
   branch: `feat/GH-310/member-${index}`,
   pullRequest: `${400 + index}`,
@@ -83,19 +83,19 @@ const atCapWorld = (): MemberGatesWorld => {
     members,
     reads: {
       // fail, unavailable, absent, absent, absent, unavailable, fail, pass.
-      [api.repoKey]: redReads(api),
-      [web.repoKey]: { ...greenMemberReads(web), checkRuns: unavailableReads() },
-      [docs.repoKey]: greenMemberReads(docs),
-      [four.repoKey]: noRunReads(four),
-      [five.repoKey]: noRunReads(five),
-      [six.repoKey]: { ...greenMemberReads(six), checkRuns: unavailableReads() },
-      [seven.repoKey]: redReads(seven),
-      [eight.repoKey]: greenMemberReads(eight),
+      [api.cloneKey]: redReads(api),
+      [web.cloneKey]: { ...greenMemberReads(web), checkRuns: unavailableReads() },
+      [docs.cloneKey]: greenMemberReads(docs),
+      [four.cloneKey]: noRunReads(four),
+      [five.cloneKey]: noRunReads(five),
+      [six.cloneKey]: { ...greenMemberReads(six), checkRuns: unavailableReads() },
+      [seven.cloneKey]: redReads(seven),
+      [eight.cloneKey]: greenMemberReads(eight),
     },
     reviews: members
       .filter((member) => member.pullRequest !== undefined)
       .map((member) => ({
-        repoKey: member.repoKey,
+        cloneKey: member.cloneKey,
         pullRequest: member.pullRequest as string,
         verdicts: ["pass" as const],
       })),
@@ -139,14 +139,14 @@ describe("TC-XBOUND-004 eight-member report within bounds", () => {
   test("a ninth member is rejected at declaration time", () => {
     const nine = [
       ...eightMembers().map((member) => ({
-        repoKey: member.repoKey,
+        cloneKey: member.cloneKey,
         slice: member.slice,
         branch: member.branch,
         pullRequest: member.pullRequest,
         gates: ["ci-green"],
       })),
       {
-        repoKey: "member-9-00000009",
+        cloneKey: "member-9-00000009",
         slice: "ninth",
         branch: "feat/GH-310/member-9",
         pullRequest: "409",

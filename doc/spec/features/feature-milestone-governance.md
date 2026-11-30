@@ -45,7 +45,7 @@ The rule serves one operating mode: an unattended delivery run that spans days t
 ### Capabilities
 
 - **Milestone identity and naming (F-1):** A milestone title is `M<n>: <human-readable outcome phrase>`. The `<n>` prefix is the durable human identifier and matches the story-code root of the tickets planned under the milestone (`M<n>-S<m>`); the tracker's milestone number is only an API handle. The tracker record — number, title, state, and attached issues — is the source of truth for identity, attachment, and state.
-- **Creation and attachment at creation (F-2):** Milestones are created by the human owner from a plan (outcome phrase, one-line goal, planned ticket list). An agent never creates a milestone autonomously; a missing milestone is proposed to the human exactly as a ticket would be proposed. Every `change` ticket is attached to exactly one milestone at creation, resolved from the project's existing milestone set, using the tracker's native milestone field rather than an umbrella issue, a label, or a body checklist.
+- **Creation and attachment at creation (F-2):** Milestones are created by the human owner from a plan (outcome phrase, one-line goal, planned ticket list). An agent never creates a milestone autonomously; a missing milestone is proposed to the human exactly as a ticket would be proposed. Every `change` ticket is attached to exactly one milestone at creation, resolved from the product's existing milestone set, using the tracker's native milestone field rather than an umbrella issue, a label, or a body checklist.
 - **Intake verification (F-3):** Intake confirms the ticket's attachment and records the milestone title in `chg-<workItemRef>-pm-notes.yaml` under `milestone` before artifact phases begin. An unattached ticket produces a question naming the milestone the PM proposes; artifact phases start only after the attachment exists. A ticket carrying the capture exemption is still unattached for delivery purposes and produces the same question and stop.
 - **Milestone lifecycle (F-4):** Entry review requires an open milestone with a conventional title, every planned ticket attached, and every attached ticket traceable to a backlog story block or a recorded exception. Planned scope is the attached-ticket set. Exit review requires every attached ticket closed or explicitly removed with a recorded reason and every outcome claim evidenced. A milestone closes only after exit review and is then an immutable record. The closure itself is executed by the closeout transaction's `milestone-sync` step, gated the same way: create, attach, detach, rename, and reopen stay owner acts in the tracker, and a milestone that is not on its last ticket is withheld rather than closed. Scope discovered mid-milestone either extends the open milestone or reopens the closed one with a recorded reason and a repeated entry review; work is never silently attached to a closed milestone.
 - **Ordered issue-event evaluation (F-5):** One issue event is evaluated at a time against a fixed input set, producing exactly one verdict from `compliant`, `exempt`, `flagged`, `restored`, and `out-of-scope`, and at most the closed write set `addFlag`, `removeFlag`, `postMarkerComment`, and `writeJobSummary`. The ordered contract, its precedence, and the two flag-write paths are below.
@@ -96,7 +96,7 @@ Plan a milestone        owner creates "M<n>: <outcome phrase>" and attaches ever
                         → entry review: open, conventional title, every ticketed story attached
                         → the attached-ticket set is the planned scope; the run may start unattended
 
-Create a ticket         @pm resolves an existing milestone from the project's set
+Create a ticket         @pm resolves an existing milestone from the repository's set
                         → creates the ticket with title, body, labels, and that milestone
                         → records the workItemRef; the backlog block gains its Ticket line
                         (no milestone fits → propose one to the human; never create it)
@@ -140,10 +140,10 @@ Sweep the debt          manual dispatch → advisory report, one local artifact,
 | `scripts/checks/milestone-attachment-runner.ts` | Port-injected orchestration | Reads the issue and comments, applies only the core's writes through injected tracker ports, emits the job summary, and runs the zero-write advisory sweep with its one local artifact |
 | `scripts/checks/milestone-attachment-github.ts` | GitHub adapter | The sole network-capable module: issue, comment, label, and milestone reads plus the closed label and comment writes; read-only in sweep mode; used by the workflow and by an operator-run sweep; not imported by anything reachable from the aggregate gate |
 | `.github/workflows/ticket-milestone-check.yml` | Issue-event workflow | Consumes the seven issue actions plus a manual dispatch sweep; job-scoped permissions `contents: read` and `issues: write`; SHA-pinned actions; no secret, no `pull_request_target`, no bypass construct, no schedule |
-| `.ai/agent/pm-instructions.md` | Project tracker instructions | Declares the project's milestone set, the attach-from-existing resolution rule, the label vocabulary, intake verification, and the backlog source of truth |
+| `.ai/agent/pm-instructions.md` | product tracker instructions | Declares the product's milestone set, the attach-from-existing resolution rule, the label vocabulary, intake verification, and the backlog source of truth |
 | `.opencode/agent/pm.md` | PM prompt | Tracker-agnostic creation and intake rules; a missing milestone is proposed, never created |
 | `.opencode/agent/spec-writer.md` | Spec-writer prompt | Requires `change.milestone` in change-spec front matter with its value and `none` rules |
-| `.opencode/agent/bootstrapper.md` | Bootstrapper prompt | Generates the milestone section in a new project's tracker instructions |
+| `.opencode/agent/bootstrapper.md` | Bootstrapper prompt | Generates the milestone section in a new product's tracker instructions |
 | `doc/templates/change-spec-template.md` | Change-spec template | Carries the required `change.milestone` field with its resolution rule |
 | `scripts/checks/forbidden-literals.registry.json` | Documentation registry | Registers each new user-facing page so the forbidden-literal scan is total and fails closed |
 
@@ -155,7 +155,7 @@ The enforcement is deliberately outside `pnpm check`. The aggregate gate stays d
 
 ### Data and vocabulary
 
-- **`change.milestone`:** required change-spec front-matter field whose value is the tracker milestone title verbatim (equal to the pm-notes `milestone`); the literal `none` is permitted only where the project's tracker instructions declare no milestone construct.
+- **`change.milestone`:** required change-spec front-matter field whose value is the tracker milestone title verbatim (equal to the pm-notes `milestone`); the literal `none` is permitted only where the product's tracker instructions declare no milestone construct.
 - **Flag label:** `needs-milestone`.
 - **Exemption label:** `backlog-capture`.
 - **Comment marker:** a stable marker token inside the one comment the check posts, used to recognize its own prior output.
@@ -234,4 +234,4 @@ The enforcement is deliberately outside `pnpm check`. The aggregate gate stays d
 - **Prompt rules:** [feature-agents-and-commands.md](feature-agents-and-commands.md) — creation, intake, and generated-plugin obligations.
 - **Lifecycle intake:** [feature-delivery-lifecycle.md](feature-delivery-lifecycle.md) — the phase-1 precondition.
 - **Unattended runs:** [feature-autonomous-delivery.md](feature-autonomous-delivery.md) — the planned-scope precondition for unattended delivery.
-- **Tracker instructions:** `.ai/agent/pm-instructions.md` — the project's milestone set, resolution rule, label vocabulary, and intake verification.
+- **Tracker instructions:** `.ai/agent/pm-instructions.md` — the product's milestone set, resolution rule, label vocabulary, and intake verification.

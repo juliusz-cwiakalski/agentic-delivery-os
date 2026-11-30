@@ -13,7 +13,7 @@ import { fileFacts } from "./facts";
 
 export const coordinatorSource = (
   coordinator: ConfigValue,
-  layer: "project-committed" | "user-global" = "project-committed",
+  layer: "repository-committed" | "user-global" = "repository-committed",
 ): ConfigSourceFacts => fileFacts(layer, { coordinator }, 21);
 
 export type InvalidCoordinatorCase = {

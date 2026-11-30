@@ -24,13 +24,13 @@ const error = (text: string): Record<string, unknown> | undefined =>
 
 describe("TC-XQUEUE-004 member-ref canonicalization", () => {
   test("the member form canonicalizes to itself and a lowercased variant normalizes", () => {
-    expect(canonicalQueueRef(memberRef(API_MEMBER.repoKey))).toBe(MEMBER_REFS.api);
-    expect(canonicalQueueRef(`  ${memberRef(API_MEMBER.repoKey)}  `)).toBe(MEMBER_REFS.api);
-    // The change-ref part canonicalizes exactly as delivered; the repoKey is preserved.
-    expect(canonicalQueueRef(`gh-0310@${WEB_MEMBER.repoKey}`)).toBe(
-      memberRefFor(CHANGE_REF, WEB_MEMBER.repoKey),
+    expect(canonicalQueueRef(memberRef(API_MEMBER.cloneKey))).toBe(MEMBER_REFS.api);
+    expect(canonicalQueueRef(`  ${memberRef(API_MEMBER.cloneKey)}  `)).toBe(MEMBER_REFS.api);
+    // The change-ref part canonicalizes exactly as delivered; the cloneKey is preserved.
+    expect(canonicalQueueRef(`gh-0310@${WEB_MEMBER.cloneKey}`)).toBe(
+      memberRefFor(CHANGE_REF, WEB_MEMBER.cloneKey),
     );
-    expect(canonicalQueueRef(`GH-0310@${WEB_MEMBER.repoKey}`)).toBe(MEMBER_REFS.web);
+    expect(canonicalQueueRef(`GH-0310@${WEB_MEMBER.cloneKey}`)).toBe(MEMBER_REFS.web);
   });
 
   test("the delivered form is unchanged and over-length delivery refs stay refused", () => {
@@ -43,8 +43,8 @@ describe("TC-XQUEUE-004 member-ref canonicalization", () => {
   });
 
   test("an over-length member ref is undefined", () => {
-    const repoKey = `${"a".repeat(50)}-1234abcd`;
-    const overlong = `${CHANGE_REF}@${repoKey}`;
+    const cloneKey = `${"a".repeat(50)}-1234abcd`;
+    const overlong = `${CHANGE_REF}@${cloneKey}`;
     expect(overlong.length).toBeGreaterThan(QUEUE_MAX_REF_CHARS);
     expect(canonicalQueueRef(overlong)).toBeUndefined();
   });
@@ -93,8 +93,8 @@ describe("TC-XQUEUE-004 member-ref canonicalization", () => {
     expect(error(refused.stdout)?.code).toBe("input.value.rejected");
   });
 
-  test("the member ref is derivable from the repoKey alone and bounded by the declared cap", () => {
-    expect(memberRefFor(CHANGE_REF, API_MEMBER.repoKey)).toBe(MEMBER_REFS.api);
+  test("the member ref is derivable from the cloneKey alone and bounded by the declared cap", () => {
+    expect(memberRefFor(CHANGE_REF, API_MEMBER.cloneKey)).toBe(MEMBER_REFS.api);
     for (const ref of Object.values(MEMBER_REFS)) {
       expect(ref.length).toBeLessThanOrEqual(QUEUE_MAX_REF_CHARS);
     }

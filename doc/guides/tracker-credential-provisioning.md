@@ -7,7 +7,7 @@ ados_distribution: redistributable
 # Tracker Credential Provisioning
 
 How to provision the truth-read credential the typed dispatch engine requires,
-and why the product never reads it for you.
+and why the tool never reads it for you.
 
 ## The required prerequisite
 
@@ -38,12 +38,12 @@ export GITHUB_TOKEN="$(gh auth token)"
 ```
 
 Then re-run dispatch — or declare the reference as a `command` source (the
-tracker CLI token read for your host, ADR-0014) and let the product run that
+tracker CLI token read for your host, ADR-0014) and let the tool run that
 one allowlisted read for you: exactly the declared program and pinned
 subcommand pair, closed stdin, a bounded capture, a reduced child environment,
-and a per-execution cap. The product never reads your stored `gh` login beyond
+and a per-execution cap. The tool never reads your stored `gh` login beyond
 that single declared read. The export above remains the knowingly-duplicated
-fallback: it keeps the token out of the product's execution entirely, and it
+fallback: it keeps the token out of the tool's execution entirely, and it
 is the fastest path when the environment is already provisioned. The GitHub
 provider adapter may separately invoke `gh api` as its preferred provider
 transport when the composition selects it; that invocation receives `GITHUB_TOKEN`

@@ -87,6 +87,7 @@ const DELIVERED_FLAGS = [
   "--reason",
   "--ref",
   "--project",
+  "--product",
   "--watch",
 ] as const;
 
@@ -101,6 +102,7 @@ const DELIVERED_VALUE_FLAGS = [
   "--reason",
   "--ref",
   "--project",
+  "--product",
 ] as const;
 
 const sorted = (values: Iterable<string>): readonly string[] => [...values].sort();
@@ -240,7 +242,7 @@ describe("TC-F6-011 the record-kind and state-key sets are exactly the delivered
 });
 
 describe("TC-F6-011 the flag grammar is exactly the delivered one", () => {
-  test("ten flags, nine value-taking, no duplicate, and no new member", () => {
+  test("eleven flags, ten value-taking, no duplicate, and no new member", () => {
     const definition = createQueueCommandDefinition(surfaceRuntime());
     const flags = definition.flags ?? [];
     expect(exactSetDivergence(flags, DELIVERED_FLAGS, "flag grammar")).toBeUndefined();

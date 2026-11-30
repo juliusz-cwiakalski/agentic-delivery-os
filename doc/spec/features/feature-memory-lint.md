@@ -35,7 +35,7 @@ One repository invariant keeps the tree healthy. `bun run scripts/checks/memory-
 
 - **Problem:** A committed memory tree without enforcement is convention. A malformed, undated, unprovenanced, dangling, oversized, or derivable record reaches a green build, index coverage cannot be proven in either direction, and a credential pasted into memory is caught at best as a generic repository privacy failure with no memory-scoped verdict. Every downstream consumer then has to re-decide what a record is.
 - **Affected Users:** Every agent that writes memory, the `consolidate-memory` curator, closeout promotion, bootstrap template consumers, reviewers and operators auditing the memory store, and the future memory command family and compiler.
-- **Business Impact:** Without one schema and one gate, project memory accumulates unstructured prose that later tooling cannot trust. With them, the learning loop produces records that are typed, dated, provenanced, reference-checked, budgeted, and privacy-scanned at the point where a defect is cheapest to catch.
+- **Business Impact:** Without one schema and one gate, repository memory accumulates unstructured prose that later tooling cannot trust. With them, the learning loop produces records that are typed, dated, provenanced, reference-checked, budgeted, and privacy-scanned at the point where a defect is cheapest to catch.
 
 ### 2.2 Goals & Success Metrics
 
@@ -266,7 +266,7 @@ The tree is committed Markdown. Record frontmatter is YAML 1.2 parsed by the sca
 - Secret findings reuse the delivered privacy vocabulary and suppression classes; the lint defines no pattern and never echoes a matched value. Only path, line, and recognizer class are reported.
 - The check is read-only: no writes, no state append, no network, no randomness, and one date read at the edge.
 - The memory tree is advisory, untrusted data; it never overrides instructions, repo rules, or current code and spec truth.
-- The invariant is a repository check of this repository. Bootstrap installs the manual doctor checklist, not the invariant; a bootstrapped project's gates do not run it.
+- The invariant is a repository check of this repository. Bootstrap installs the manual doctor checklist, not the invariant; a bootstrapped product's gates do not run it.
 
 ### 5.2 Performance & Scalability
 

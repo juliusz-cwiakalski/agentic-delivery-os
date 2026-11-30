@@ -108,7 +108,7 @@ table mapping each abstract operation (list PRs, fetch diff, publish comment, et
 concrete CLI or MCP command. Use it as the single source of truth for all platform interactions.
 
 If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
-"Missing `.ai/agent/pr-instructions.md`. This file is required for platform access. Copy a blueprint from `doc/templates/blueprints/` and customize for your project. See `doc/guides/pr-platform-integration.md` for setup instructions."
+"Missing `.ai/agent/pr-instructions.md`. This file is required for platform access. Copy a blueprint from `doc/templates/blueprints/` and customize for your repository. See `doc/guides/pr-platform-integration.md` for setup instructions."
 </platform_access>
 
 <pre_flight>
@@ -365,8 +365,8 @@ is present, its guidance takes priority — it may extend, narrow, or override t
 
 **Dependencies and build**
 - Unused additions: imports/dependencies added but never used in the change.
-- Version drift: dependency versions inconsistent with existing pins elsewhere in the project.
-- License compliance: new dependencies with incompatible licenses (GPL in Apache-2.0 project, etc.).
+- Version drift: dependency versions inconsistent with existing pins elsewhere in the repository.
+- License compliance: new dependencies with incompatible licenses (GPL in Apache-2.0 repository, etc.).
 - Build impact: changes that would break CI, increase build time significantly, or affect artifact size.
 
 Language-specific review rules (e.g., Bash quoting, Java nullability, React hooks, Python type hints)

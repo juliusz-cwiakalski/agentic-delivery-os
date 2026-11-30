@@ -177,8 +177,8 @@ describe("TC-VGATES-073 the outcome matrix is byte-identical with the real appen
               declaredMember(WEB_MEMBER, { gates: ["ci-green", "push-parity"] }),
             ],
             reads: {
-              [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-              [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+              [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+              [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
             },
             landings: [
               landingObservation(API_MEMBER, false),
@@ -274,8 +274,8 @@ describe("TC-VGATES-073 the outcome matrix is byte-identical with the real appen
           declaredMember(WEB_MEMBER, { gates: ["ci-green", "push-parity"] }),
         ],
         reads: {
-          [API_MEMBER.repoKey]: greenMemberReads(API_MEMBER),
-          [WEB_MEMBER.repoKey]: greenMemberReads(WEB_MEMBER),
+          [API_MEMBER.cloneKey]: greenMemberReads(API_MEMBER),
+          [WEB_MEMBER.cloneKey]: greenMemberReads(WEB_MEMBER),
         },
         landings: [landingObservation(API_MEMBER, false), landingObservation(WEB_MEMBER, false)],
         reviews: [reviewObservation(API_MEMBER, ["pass"]), reviewObservation(WEB_MEMBER, ["pass"])],

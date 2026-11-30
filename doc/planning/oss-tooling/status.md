@@ -16,7 +16,7 @@ ideas only). This file is a status snapshot; the backlogs remain canonical.
 - **M3 started.** Milestone "M3: Harness and tracker integrations" carries
   GH-335..GH-340 (opencode v2.x harness and telemetry; GitHub reference
   adapter; GitLab code-host adapter; Jira backlog adapter; adapter conformance
-  and parity suite; multi-tracker per project). Non-blocking owner questions
+  and parity suite; multi-tracker per product). Non-blocking owner questions
   are recorded in GH-342 with stated defaults.
 - **Planning corpus split.** Scope and order are now per-milestone
   (`milestones/mN/backlog.md` and `ranking.md`); the root files list only
@@ -260,7 +260,7 @@ instead of surviving as ticket memory.
 
 M2-S11 (multi-repository workstations) was delivered by GH-288. Delivery state
 resolves as two layers — the host root plus a
-per-repository project root derived from the checkout identity marker — so two
+per-repository repository root derived from the checkout identity marker — so two
 checkouts of different repositories never share phase state, queue entries, or
 lane leases for one ref. `projects list [--json]` is the mounted, read-only host
 overview, the derived host index is maintained only on store-opening
@@ -286,7 +286,7 @@ Planning state only: this section records the GH-303 amendment to the M2 plan
 and claims no M2 delivery and no milestone exit.
 
 1. The domain model is three-level: a repository is one checkout and the
-   delivery unit, a project group is a configured group of repositories whose
+   delivery unit, a product group is a configured group of repositories whose
    membership is declared in configuration, and a workspace is an optional
    discovery root that is never required.
 2. The contracts split cleanly: `project-groups.v1` with `data.groups[]` and
@@ -294,7 +294,8 @@ and claims no M2 delivery and no milestone exit.
    (`data.projects[]`, `projectKey`) stays the flat record set, and the
    planned flat surface is `repos.v1` with `data.repos[]` and `repoKey`. The
    rename rule and its `projects list --flat` alias are recorded once in the
-   contracts; M2-S18 owns the rename and retires the alias at the M3 boundary.
+   contracts; M2-S18 owns the rename, and ODR-0007 keeps the alias permanent
+   (it never retires at a milestone boundary).
 3. M2-S18 also owns configuration-only membership, the scoped-read grammar
    `queue list --project <groupKey>` and `status --project <groupKey>`, and the
    superseding decision record.
@@ -424,7 +425,7 @@ the remaining M2 stories are unaffected by this delivery and stay planned.
 
 ## M2 delivery snapshot addendum (2026-11-14): M2-S18 delivered by GH-309
 
-M2-S18 (project groups) was delivered by GH-309 on
+M2-S18 (product groups) was delivered by GH-309 on
 `feat/GH-309/project-groups`. `projects list` now renders the configured groups
 under `project-groups.v1` — each group with its declared member repositories,
 their state, and their health, with `not-yet-supported` mandatory for a member
@@ -504,7 +505,7 @@ this delivery and stay planned.
 
 M2-S7 (suite-to-job mapping in gates) was delivered by GH-300 on
 `feat/GH-300/suite-job-mapping-gates`. A repository now declares one versioned
-`verify.suite-map` in its project-committed configuration document — `jobs[]`
+`verify.suite-map` in its repository-committed configuration document — `jobs[]`
 of `{ job, suites }` plus the `local` set — and `verify gates` reads exactly
 that one document through one bounded resolution attempt (at most one existence
 probe and at most one content read), never the merged layer tree. A resolved
@@ -603,7 +604,7 @@ the remaining M2 stories are unaffected by this delivery.
 GH-299 delivered the `metrics` read-side family through the full lifecycle:
 the `delivery.metrics.v1` report (four metric entries with basis, measurement
 kind, window, and sample; the per-dispatch block composed from the `spend`
-fold; burn-rate alarms against the project-committed `metrics.burn-rate` node;
+fold; burn-rate alarms against the repository-committed `metrics.burn-rate` node;
 the comparison view under the committed protocol), the bounded committed
 corpus scan behind the CI proxy and the curated escaped-defect floor, the one
 `metrics.baseline-unreadable` identity with every Appendix D count pin moved

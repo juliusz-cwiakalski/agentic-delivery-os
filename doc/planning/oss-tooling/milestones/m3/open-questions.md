@@ -51,10 +51,10 @@ Answer: So for GitHub and GitLab, we should support pool requests and merge requ
 ### OQ-M3-06 — Jira workflow mapping
 Context: Jira transition graphs vary per site.
 Question: is a config-driven workflow mapping required (states -> transitions),
-and who supplies it (operator config file vs project config)?
-Proposed default: config-driven mapping in project configuration, validated at
+and who supplies it (operator config file vs repository config)?
+Proposed default: config-driven mapping in repository configuration, validated at
 startup.
-Answer: Yes, we should have configurable workflow mapping because each project can have different mapping. And also, what is important is that we should be able to support different issue trackers for the same project. So, for example, there could be a legacy project that is migrating from one instance of Gyra to GitHub maybe. And then we have two trackers, gyro and github, right? And we would have different work item references, and that would make it easy to understand which issue tracker is it. 
+Answer: Yes, we should have configurable workflow mapping because each product can have different mapping. And also, what is important is that we should be able to support different issue trackers for the same product. So, for example, there could be a legacy product that is migrating from one instance of Gyra to GitHub maybe. And then we have two trackers, gyro and github, right? And we would have different work item references, and that would make it easy to understand which issue tracker is it. 
 
 ### OQ-M3-07 — Telemetry versioning
 Context: harness telemetry v2 rows exist (M2-S14).

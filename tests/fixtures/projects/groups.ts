@@ -10,13 +10,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { PROJECT_GROUPS_CONFIG_SCHEMA } from "../../../packages/core/src/contracts/projects";
 import type { ProductionProjectsHarness } from "./production";
-import { type HostFixture, projectScopeFor } from "./state-scope";
+import { type HostFixture, cloneScopeFor } from "./state-scope";
 import { createRepository } from "./temp-repos";
 
 /** One real checkout plus the durable repository key its marker records. */
 export type MemberCheckout = {
   readonly root: string;
-  readonly repoKey: string;
+  readonly cloneKey: string;
 };
 
 /** Create one checkout and mint its durable identity marker. */
@@ -26,7 +26,7 @@ export const createMemberCheckout = (
   host: HostFixture,
 ): MemberCheckout => {
   const root = createRepository(parent, name);
-  const scope = projectScopeFor({
+  const scope = cloneScopeFor({
     cwd: root,
     hostRoot: host.hostRoot,
     home: host.home,
@@ -35,12 +35,12 @@ export const createMemberCheckout = (
   if (scope.scope.kind !== "project") {
     throw new Error(`the fixture checkout ${root} did not resolve to a project scope`);
   }
-  return { root, repoKey: scope.scope.projectKey };
+  return { root, cloneKey: scope.scope.cloneKey };
 };
 
 /** One declared member selector as the YAML document spells it. */
 export type MemberDeclaration = {
-  readonly selector: "root" | "repoKey";
+  readonly selector: "root" | "cloneKey";
   readonly value: string;
   readonly trackerKind?: string;
 };
@@ -49,7 +49,7 @@ const yamlString = (value: string): string => JSON.stringify(value);
 
 /** Render one `delivery.projects.groups.v1` document with a single group. */
 export const projectGroupsDocument = (input: {
-  readonly groupKey: string;
+  readonly productKey: string;
   readonly name?: string;
   readonly workspaceRoot?: string;
   readonly members: readonly MemberDeclaration[];
@@ -61,7 +61,7 @@ export const projectGroupsDocument = (input: {
   return [
     `schema: ${PROJECT_GROUPS_CONFIG_SCHEMA}`,
     "groups:",
-    `  - groupKey: ${input.groupKey}`,
+    `  - productKey: ${input.productKey}`,
     `    name: ${input.name ?? "Fixture Group"}`,
     ...(input.workspaceRoot === undefined
       ? []

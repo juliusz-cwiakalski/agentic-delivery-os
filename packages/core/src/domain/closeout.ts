@@ -2622,7 +2622,7 @@ const memberRemovalDisclosures = (
   for (const member of members) {
     const disclosure = input.queueRemoval({
       mode,
-      workItemRef: closeoutMemberRef(input.plan.workItemRef, member.observation.repoKey),
+      workItemRef: closeoutMemberRef(input.plan.workItemRef, member.observation.cloneKey),
       mergedObserved: member.observation.merged,
       ...(handle === undefined ? {} : { handle }),
     });

@@ -85,8 +85,8 @@ export const narrowedMemberRun = (): Promise<Run> => {
   const world: MemberGatesWorld = {
     members: [declaredMember(API_MEMBER), declaredMember(WEB_MEMBER)],
     reads: {
-      [API_MEMBER.repoKey]: memberReads(API_MEMBER),
-      [WEB_MEMBER.repoKey]: memberReads(WEB_MEMBER),
+      [API_MEMBER.cloneKey]: memberReads(API_MEMBER),
+      [WEB_MEMBER.cloneKey]: memberReads(WEB_MEMBER),
     },
     landings: [landingObservation(API_MEMBER, true, 1), landingObservation(WEB_MEMBER, true, 2)],
   };

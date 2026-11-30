@@ -1,0 +1,10 @@
+{
+  "code": "projects.state-unavailable",
+  "summary": "the identity marker of checkout <checkout> could not be created (<checkout>/.gitdir-file/project-identity.json)",
+  "remediationHint": "Repair the named project state location or the named identity marker path and retry; the overview answers honestly or fails, and never fabricates a row or a handover state.",
+  "category": "platform",
+  "retryable": false,
+  "consequence": "not_landed",
+  "projectionClass": "platform-provider",
+  "exitCode": 2
+}

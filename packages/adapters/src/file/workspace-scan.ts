@@ -4,7 +4,7 @@
  * The scan walks a registered `workspaceRoot` in read-only fashion and reports
  * clones that the configuration already declares. Membership is configuration
  * only: a candidate is admitted exactly when its durable repository key is a
- * declared `repoKey` selector or its root is a declared `root` selector — an
+ * declared `cloneKey` selector or its root is a declared `root` selector — an
  * undeclared clone is never returned, at any depth. The walk descends into
  * every non-symbolic child directory (including inside another checkout) and
  * never enters a `.git` directory, so a nested undeclared clone is still
@@ -46,13 +46,13 @@ export const nodeWorkspaceScanFileSystem = (): WorkspaceScanFileSystem => ({
 /** One declared member's selector facts; exactly the sides the configuration carries. */
 export type WorkspaceScanMember = {
   readonly root?: string;
-  readonly repoKey?: string;
+  readonly cloneKey?: string;
 };
 
 /** One admitted clone: its checkout root and, when readable, its durable key. */
 export type WorkspaceLocatedClone = {
   readonly root: string;
-  readonly repoKey?: string;
+  readonly cloneKey?: string;
 };
 
 const normalizeRoot = (path: string): string => path.replace(/[\\/]+$/u, "");
@@ -63,7 +63,7 @@ const byName = (left: WorkspaceScanEntry, right: WorkspaceScanEntry): number =>
 /**
  * Scan one registered workspace root and return only declared clones.
  *
- * `repoKeyOf` is the injected identity read for a candidate root (the durable
+ * `cloneKeyOf` is the injected identity read for a candidate root (the durable
  * marker key); it returns `undefined` when the candidate carries no readable
  * identity. A candidate is admitted by a declared key or a declared root; no
  * other candidate is ever returned. The result is ordered by root so repeated
@@ -72,12 +72,12 @@ const byName = (left: WorkspaceScanEntry, right: WorkspaceScanEntry): number =>
 export const scanDeclaredWorkspaceMembers = (input: {
   readonly workspaceRoot: string;
   readonly declared: readonly WorkspaceScanMember[];
-  readonly repoKeyOf: (root: string) => string | undefined;
+  readonly cloneKeyOf: (root: string) => string | undefined;
   readonly fs?: WorkspaceScanFileSystem;
 }): readonly WorkspaceLocatedClone[] => {
   const fs = input.fs ?? nodeWorkspaceScanFileSystem();
   const declaredKeys = new Set(
-    input.declared.flatMap((member) => (member.repoKey === undefined ? [] : [member.repoKey])),
+    input.declared.flatMap((member) => (member.cloneKey === undefined ? [] : [member.cloneKey])),
   );
   const declaredRoots = new Set(
     input.declared.flatMap((member) =>
@@ -90,16 +90,16 @@ export const scanDeclaredWorkspaceMembers = (input: {
     const entries = [...fs.list(directory)].sort(byName);
     const isCheckout = entries.some((entry) => entry.name === ".git");
     if (!isRoot && isCheckout) {
-      let repoKey: string | undefined;
+      let cloneKey: string | undefined;
       try {
-        repoKey = input.repoKeyOf(directory);
+        cloneKey = input.cloneKeyOf(directory);
       } catch {
-        repoKey = undefined;
+        cloneKey = undefined;
       }
-      const admittedByKey = repoKey !== undefined && declaredKeys.has(repoKey);
+      const admittedByKey = cloneKey !== undefined && declaredKeys.has(cloneKey);
       const admittedByRoot = declaredRoots.has(normalizeRoot(directory));
       if (admittedByKey || admittedByRoot) {
-        located.push({ root: directory, ...(repoKey === undefined ? {} : { repoKey }) });
+        located.push({ root: directory, ...(cloneKey === undefined ? {} : { cloneKey }) });
       }
     }
     for (const entry of entries) {

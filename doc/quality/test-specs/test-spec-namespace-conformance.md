@@ -15,7 +15,7 @@ links:
 
 ## Overview
 
-The namespace-conformance battery protects one property: the product presents one
+The namespace-conformance battery protects one property: the tool presents one
 identity, and every prior-identity compatibility input is declared, bounded,
 scanned and visible. It has two arms — a content arm over the scanned corpora and
 a repository-tree arm over the tracked set — plus the migration battery that moves
@@ -72,9 +72,9 @@ unscoped package name fail by name.
 
 `bun run scripts/checks/namespace-tree.ts` reads the tracked set and asserts:
 zero tracked paths under a declared prior-namespace root, zero tracked symlinks
-whose target resolves into one, the committed project layer present, the
-runtime-written project files ignored by the repository's own rules in a
-rule-world, and no tracked runtime-written project file. The prior-root prefix set
+whose target resolves into one, the committed repository layer present, the
+runtime-written repository files ignored by the repository's own rules in a
+rule-world, and no tracked runtime-written repository file. The prior-root prefix set
 is read from the declaration — the shim registry's prior config-directory and
 state-root literals cross-checked with the forbidden-literal registry's home-form
 seed — never a hardcoded list, and the arm reports the set it used.

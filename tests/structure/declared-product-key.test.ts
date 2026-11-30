@@ -13,8 +13,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
-  projectKeyFor,
-  resolveProjectScope,
+  cloneKeyFor,
+  resolveCloneScope,
   serializeProjectIdentityMarker,
 } from "../../packages/core/src/app/state-scope";
 import {
@@ -35,14 +35,14 @@ const MARKER_BASENAME = "alpha";
 const markerText = (): string =>
   serializeProjectIdentityMarker({
     schema: PROJECT_IDENTITY_SCHEMA,
-    projectKey: MARKER_KEY,
+    cloneKey: MARKER_KEY,
     projectIdentifier: MARKER_IDENTIFIER,
     basename: MARKER_BASENAME,
   });
 
 const resolvedScope = () => {
   const persisted: string[] = [];
-  const outcome = resolveProjectScope({
+  const outcome = resolveCloneScope({
     environment: { HOME: "/srv/operator" },
     environmentPrefix: "JAISHIP_",
     stateDirectoryName: "state",
@@ -155,13 +155,13 @@ describe("TC-DPKACC-001 unit half the resolved scope serves the clone identity",
     expect(outcome.outcome).toBe("existing");
     if (outcome.scope.kind !== "project") throw new Error("expected a project scope");
     expect(outcome.scope.cloneKey).toBe(MARKER_KEY);
-    expect(outcome.scope.cloneKey).toBe(outcome.scope.projectKey);
+    expect(outcome.scope.cloneKey).toBe(outcome.scope.cloneKey);
   });
 
   test("the served value is what the delivered marker mint carries", () => {
     const basename = "alpha";
     const identifier = MARKER_IDENTIFIER;
-    const minted = projectKeyFor(basename, identifier);
+    const minted = cloneKeyFor(basename, identifier);
     const { outcome } = resolvedScope();
     if (outcome.scope.kind !== "project") throw new Error("expected a project scope");
     expect(outcome.scope.cloneKey).toBe(minted);

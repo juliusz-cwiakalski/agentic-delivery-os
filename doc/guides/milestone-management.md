@@ -22,7 +22,7 @@ without taking new planning decisions along the way.
 The rule is recorded as a precedent-setting product decision in
 [PDR-0005](../decisions/PDR-0005-milestone-first-planning-and-delivery.md)
 (`doc/decisions/PDR-0005-milestone-first-planning-and-delivery.md`). This guide
-states the procedure once; project tracker instructions, packs, and templates
+states the procedure once; repository tracker instructions, packs, and templates
 point here rather than restating it.
 
 ## Naming
@@ -102,7 +102,7 @@ of attached tickets, and closes an open record through one read-back-verified
 guesses: an absent or mismatched declaration, an open attached ticket, an
 unavailable or unknown record state, or a page whose truncation marker says the
 full set was not observed all leave the record open with one recorded reason,
-and a project that declares `none` reports a declared gap. A withheld closure is
+and a repository that declares `none` reports a declared gap. A withheld closure is
 the routine outcome for a milestone that is not on its last ticket, and it is a
 success-shaped step result with one residue item, not a failure. That residue item
 is informational: it is reported but does not raise the `attention` exit on its
