@@ -15,7 +15,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-11-30T18:26:52.634Z }
   review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
   quality_gates: { started: null, completed: 2026-11-30T20:45:50.239Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-11-30T20:47:10.710Z }
   pr_creation: { started: null, completed: null }
 decisions:
   - text: "Milestone confirmed at intake: the ticket is attached to M4:
@@ -941,5 +941,28 @@ notes:
       private absolute path in this pm-notes file, fixed in commit 6885b4f. The
       earlier TC-DAEMON-121 250.26 ms timing red did not recur in the green run.
       The quality_gates phase completes on this evidence."
+    type: info
+    date: "2026-11-30"
+  - text: "DoD verification (2026-11-30). All eleven lifecycle phases are recorded
+      complete (clarify_scope, specification, test_planning, delivery_planning,
+      dor_check, delivery, system_spec_update, review_fix, quality_gates,
+      dod_check, pr_creation). Plan-phase evidence: phase 1 e58e55a
+      (decision-record 17, changeset-additivity 12, capture twice
+      byte-identical, flat-alias 6); phase 2 c843240c (typecheck 0;
+      behaviour+structure+golden 11,077 pass with the residual socket test since
+      fixed); phase 3 8391cdae (196 pin tests, plugin 16/16,
+      install/uninstall/deliver-ticket shell suites green); phase 4 14037dd7
+      (phase-4 battery 137 pass, scans green, head proof 2,610 files / 59
+      classified entries / 0 unlisted); phase 5 662bc628 (docs 123 files, full
+      gate then 13,509 with the one test defect since fixed). Acceptance
+      criteria: all 37 spec ACs are covered by the 49 TCs (37/37), the
+      independent review returned PASS at iteration 2, and the final aggregate
+      gate is 13,510 pass / 4 skip / 0 fail with the range lint PASS (33
+      commits, 0 offending). Documentation: @doc-syncer reconciled 45
+      current-truth pages, authored feature-vocabulary-conformance.md, and
+      reported no residual gaps after the M2 planning-page fixes. The
+      owner-acceptance items 1-11 and OQ-1 to OQ-4 remain owner-facing at the
+      pull request, outside Done; nothing is merged or accepted by this check.
+      No phase is reopened."
     type: info
     date: "2026-11-30"
