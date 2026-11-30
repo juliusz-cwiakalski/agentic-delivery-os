@@ -46,9 +46,12 @@ seats. `provider profile resolve` is the selection decision every spawn runs
 (CLI or daemon); `--for-spawn` emits the model environment as validated data
 records for the spawn wrapper.
 
-Provider watching (GH-350, F-7) reads the coding-plan subscription quota
-endpoints (weekly and rolling windows), the balance endpoint, and the
-subscription usage windows. Each declared watch target carries
+Provider watching (GH-350, F-7; live response shapes GH-419) reads the Z.AI
+coding-plan quota endpoint (`data.limits[]`: every limit is evidence, a crossed
+`TOKENS_LIMIT` exhausts at the threshold, a `TIME_LIMIT` never parks), the
+DeepSeek balance endpoint (`is_available` plus `balance_infos[]`, compared to
+the configured floor against the declared `currency` or the currency sum), and
+the subscription usage windows. Each declared watch target carries
 `maxAgeSeconds`; a reading whose age reaches the bound is reported with the
 watch-only `watch-stale` condition, is never probed, never coerced to clear,
 and never reported as an outage.
@@ -121,11 +124,20 @@ refusal; `2` the selection was refused by provider availability.
 
 ### `provider watch status [--provider <name>]`
 
-Read the declared watch conditions and their observation freshness.
+Read the declared watch conditions, each reading's observation freshness, and
+its per-limit evidence.
 
 | Option | Meaning |
 |---|---|
 | `--provider <name>` | Read one declared watch target instead of every target |
+
+Each reading reports `name`, `condition`, `source`, `checkedAt`, `observedAt`,
+`ageSeconds`, and `maxAgeSeconds`, plus the additive `limits` member (`type`,
+`percentage`, optional `resetEpochMs`) for a clear or parked reading and the
+additive `observedFields` member (documented field-path names only) for a
+malformed object body. A malformed read names its class in `source` as
+`malformed: <class>` while `condition` stays `provider-outage`; human output
+prints one line per limit and appends the observed field names.
 
 Examples: `<binary> provider watch status`, `<binary> provider watch status --json`.
 
@@ -183,7 +195,10 @@ lines. Envelope `data`: (`resolve`) `summary`, `chain`, `decision`, `skipped`,
 (`parks list`) `parks[]` (id, provider, cause, expiresAt, recheck);
 (`profile resolve`) `outcome`, `profile`, `tier`, `rung`, `eligibility[]`,
 `agentOverrides`, `envRecord`; (`watch status`) `providers[]` (name, condition,
-source, checkedAt, observedAt, ageSeconds, maxAgeSeconds); (`simulate`) the
+source, checkedAt, observedAt, ageSeconds, maxAgeSeconds, the additive `limits`
+of `{type, percentage, resetEpochMs?}` projected from a clear or parked reading,
+and `observedFields` for a malformed object body, whose class stays in `source`
+as `malformed: <class>` under the `provider-outage` condition); (`simulate`) the
 replay payload with `simulation.stateWrites` at `0`; (`migrate legacy`) the
 `proposal` document and its `report`.
 
@@ -220,7 +235,9 @@ $ <binary> provider profile resolve --agent reviewer --for-spawn --json | cat
 {"data":{"profile":"mixed","rung":"cruise","eligibility":[{"profile":"mixed","verdict":"eligible","blockers":[]},{"profile":"deepseek","verdict":"eligible","blockers":[]}],"agentOverrides":{"reviewer":"tier1-judgment"},"envRecord":{"OC_MODEL_COORDINATOR":"tier2","OC_MODEL_REVIEWER":"tier1","recordFormat":"data-v1"}}}
 ```
 
-Watch status (with the observation instant and the effective bound):
+Watch status (with the observation instant, the effective bound, and the
+per-limit evidence; a malformed read adds `observedFields` and a
+`malformed: <class>` source):
 
 ```
 $ <binary> provider watch status --json
@@ -232,13 +249,19 @@ $ <binary> provider watch status --json
   "data": {
     "providers": [
       { "name": "coding-plan subscription", "condition": "clear",
-        "source": "quota endpoints: weekly 61%, 5h window 12%", "checkedAt": "2026-11-20T06:54:59Z",
-        "observedAt": "2026-11-20T06:54:59Z", "ageSeconds": 0, "maxAgeSeconds": 900 },
+        "source": "3 limits: 2 token, 1 count", "checkedAt": "2026-11-20T06:54:59Z",
+        "observedAt": "2026-11-20T06:54:59Z", "ageSeconds": 0, "maxAgeSeconds": 900,
+        "limits": [
+          { "type": "TIME_LIMIT", "percentage": 12, "resetEpochMs": 1795158000000 },
+          { "type": "TOKENS_LIMIT", "percentage": 61, "resetEpochMs": 1795158000000 },
+          { "type": "TOKENS_LIMIT", "percentage": 12, "resetEpochMs": 1795154400000 }
+        ] },
       { "name": "deepseek", "condition": "clear",
-        "source": "balance API above floor", "checkedAt": "2026-11-20T06:54:58Z",
-        "observedAt": "2026-11-20T06:54:58Z", "ageSeconds": 1, "maxAgeSeconds": 900 },
+        "source": "balance 12.50 (sum of 1 currency) vs floor 5.00", "checkedAt": "2026-11-20T06:54:58Z",
+        "observedAt": "2026-11-20T06:54:58Z", "ageSeconds": 1, "maxAgeSeconds": 900,
+        "limits": [] },
       { "name": "openai", "condition": "watch-stale",
-        "source": "observed 2026-11-20T06:30:00Z; stale at age >= 900s", "checkedAt": "2026-11-20T06:54:58Z",
+        "source": "observed at 2026-11-20T06:30:00Z; max age 900s", "checkedAt": "2026-11-20T06:54:58Z",
         "observedAt": "2026-11-20T06:30:00Z", "ageSeconds": 1498, "maxAgeSeconds": 900 }
     ]
   }

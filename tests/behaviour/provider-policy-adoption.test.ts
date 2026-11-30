@@ -52,8 +52,9 @@ const CONTEXT_PATH = ".ai/local/pm-context.yaml";
 
 const CLEAR_QUOTA =
   '{"code":200,"success":true,"data":{"limits":[{"type":"TOKENS_LIMIT","percentage":0}]}}';
-/** The delivered coding-plan watch body (weekly + rolling windows). */
-const CLEAR_CODING_PLAN = '{"weekly":{"usedPercent":0},"rolling":{"usedPercent":0}}';
+/** The delivered coding-plan watch body (one token limit and one time limit). */
+const CLEAR_CODING_PLAN =
+  '{"code":200,"msg":"ok","success":true,"data":{"limits":[{"type":"TOKENS_LIMIT","unit":5,"number":1,"percentage":12},{"type":"TIME_LIMIT","unit":1,"number":1,"percentage":5}]}}';
 
 const asRecord = (value: unknown): Record<string, unknown> => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -555,7 +556,11 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
         watchObservedAtMs: () => NOON_MS - 60_000,
         transport: async (request) =>
           request.endpoint.includes("deepseek")
-            ? { status: 200, bodyText: '{"balance":10}' }
+            ? {
+                status: 200,
+                bodyText:
+                  '{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"10.00","granted_balance":"0.00","topped_up_balance":"10.00"}]}',
+              }
             : { status: 200, bodyText: CLEAR_CODING_PLAN },
       },
     });
@@ -590,7 +595,11 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
       seams: {
         transport: async (request) =>
           request.endpoint.includes("deepseek")
-            ? { status: 200, bodyText: '{"balance":0.5}' }
+            ? {
+                status: 200,
+                bodyText:
+                  '{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"0.50","granted_balance":"0.00","topped_up_balance":"0.50"}]}',
+              }
             : { status: 200, bodyText: CLEAR_CODING_PLAN },
       },
     });

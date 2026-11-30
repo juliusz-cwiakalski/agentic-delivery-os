@@ -35,7 +35,7 @@ const ROOT = process.cwd();
 const CANARY = "CANARY-WATCH-SECRET";
 
 const nominalBody = (): string =>
-  readFileSync(join(ROOT, "tests/fixtures/provider/watch/coding-plan/nominal.json"), "utf8");
+  readFileSync(join(ROOT, "tests/fixtures/provider/watch/coding-plan/live-clear.json"), "utf8");
 
 const credentials: ProviderConfiguration["credentials"] = {
   cp: { sourceKey: { style: "literal", name: "CP_KEY" } },

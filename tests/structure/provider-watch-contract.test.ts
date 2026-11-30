@@ -16,16 +16,24 @@ import type { CatalogField } from "../../packages/core/src/config/catalog";
 import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
 import {
   ANNOUNCEMENT_CODES,
+  ERROR_TABLE,
   PARK_CAUSES,
   PROVIDER_CONDITION_KINDS,
   PROVIDER_RECORD_KINDS,
   PROVIDER_SKIP_REASONS,
   PROVIDER_WATCH_CONDITIONS,
+  PROVIDER_WATCH_MAPPING_KINDS,
 } from "../../packages/core/src/contracts/index";
 
 const ROOT = process.cwd();
 const QUOTA = "packages/core/src/provider/quota.ts";
 const COMMANDS = "packages/cli/src/commands/provider.ts";
+const WATCH_MAPPING_SOURCES = [
+  "packages/adapters/src/provider-quota/coding-plan.ts",
+  "packages/adapters/src/provider-quota/deepseek.ts",
+  "packages/adapters/src/provider-quota/evidence.ts",
+  "packages/adapters/src/provider-quota/openai.ts",
+] as const;
 
 const sourceOf = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
@@ -189,5 +197,65 @@ describe("TC-WFRESH-008 the watch path adds no cache, timer, refresher, schedule
     expect(
       providerSubcommands('if (subcommand === "watch") {}\nif (subcommand === "cache") {}\n'),
     ).toEqual(["cache", "watch"]);
+  });
+});
+
+describe("GH-419 TC-WSTRUCT-001/002 the closed sets and the read posture", () => {
+  test("the mapping-kind set holds exactly the three delivered shapes", () => {
+    expect([...PROVIDER_WATCH_MAPPING_KINDS]).toEqual([
+      "coding-plan-windows",
+      "deepseek-balance",
+      "openai-usage-windows",
+    ]);
+  });
+
+  test("the new failure classes are free text, not members of any closed vocabulary", () => {
+    const classes = [
+      "unknown_shape",
+      "currency-absent",
+      "duplicate-currency",
+      "account-unavailable:top-up",
+    ];
+    const errorIdentities = ERROR_TABLE.map((row) => row.code);
+    for (const membership of [
+      PROVIDER_WATCH_CONDITIONS,
+      PROVIDER_CONDITION_KINDS,
+      PARK_CAUSES,
+      PROVIDER_SKIP_REASONS,
+      ANNOUNCEMENT_CODES,
+      PROVIDER_RECORD_KINDS,
+      PROVIDER_WATCH_MAPPING_KINDS,
+      errorIdentities,
+    ] as readonly (readonly string[])[]) {
+      for (const failureClass of classes) {
+        expect(membership).not.toContain(failureClass);
+      }
+    }
+  });
+
+  test("every watch mapping module reaches no runtime capability or credential source", () => {
+    for (const relative of WATCH_MAPPING_SOURCES) {
+      const source = sourceOf(relative);
+      expect(forbiddenWatchTokens(source), relative).toEqual([]);
+      expect(source, relative).not.toContain("process.env");
+      expect(source, relative).not.toContain("ZAI_API_KEY");
+      expect(source, relative).not.toContain("DEEPSEEK_API_KEY");
+      expect(source, relative).not.toContain("Date.now");
+      expect(source, relative).not.toContain("new Date(");
+      expect(source, relative).not.toContain("performance.now");
+    }
+  });
+
+  test("the evidence module is the one declared home of both allowlists", async () => {
+    const evidence = await import("../../packages/adapters/src/provider-quota/index");
+    expect(evidence.DEEPSEEK_DOCUMENTED_FIELDS).toHaveLength(6);
+    expect(evidence.CODING_PLAN_DOCUMENTED_FIELDS).toHaveLength(10);
+    expect(typeof evidence.boundObservedFields).toBe("function");
+    for (const relative of WATCH_MAPPING_SOURCES.filter(
+      (path) => path !== "packages/adapters/src/provider-quota/evidence.ts",
+    )) {
+      expect(sourceOf(relative), relative).not.toContain("DEEPSEEK_DOCUMENTED_FIELDS =");
+      expect(sourceOf(relative), relative).not.toContain("CODING_PLAN_DOCUMENTED_FIELDS =");
+    }
   });
 });

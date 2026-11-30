@@ -2857,3 +2857,178 @@ describe("GH-365 P10 the namespace-conformance page", () => {
     expect(gh350Phase6Violations(GH365_P10_ROWS, (page) => read(page))).toEqual([]);
   });
 });
+
+/* ------------------------------------------------------------------------- *
+ * GH-419 — the live watch response shapes and the declared balance currency.
+ *
+ * Two pages carry the change's own statements. The profiles page states the
+ * live coding-plan and DeepSeek envelopes, the top-up refusals' reused
+ * `provider.quota.exceeded` / `provider.quota.reset_missing` vocabulary, the
+ * additive `limits` and `observedFields` view members, the `malformed: <class>`
+ * source with the unchanged `provider-outage` condition, and the per-limit
+ * human line; the configuration page states the optional `currency` key, its
+ * grammar, its `watch.<name>.currency` refusal, and the sum-versus-declared
+ * basis; the M1 command reference states the same view members and per-limit
+ * evidence; the operator guide states the shared `reset_missing` mapping. The
+ * GH-350 phase-9 required phrase over the view member list is preserved
+ * verbatim; this block pins the rewritten sentences in both directions, so a
+ * later edit that restores the retired "weekly and rolling" or "numeric
+ * balance" forms, drops the currency key, or drops the additive view members
+ * fails the phrase table by name.
+ * ------------------------------------------------------------------------- */
+
+const GH419_PAGES = [
+  "doc/guides/provider-conditions-and-parks.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-provider-profiles.md",
+] as const;
+
+const GH419_ROWS: readonly GH350Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    stale: [
+      "coding-plan subscription windows (weekly and rolling)",
+      "the DeepSeek balance (compared to a configured floor)",
+      "weekly and rolling window percentages with reset instants",
+      "numeric balance compared to the configured floor",
+      "`source` (mapping summary), and `checkedAt` from the injected clock",
+    ],
+    required: [
+      "the Z.AI coding-plan envelope (`code === 200` and `success: true` plus `data.limits[]`",
+      "a crossed `TOKENS_LIMIT` exhausts and a `TIME_LIMIT` is carried as evidence only",
+      "`is_available` plus a non-empty `balance_infos[]` whose entries carry `currency` and a decimal-string `total_balance`",
+      "read against one optional declared `currency` or summed across every entry and compared to the configured floor",
+      "an optional `currency` written as three uppercase letters that selects the one DeepSeek `balance_infos[]` entry it matches exactly and case-sensitively, while an absent `currency` sums every entry",
+      "a limit's `type`, `percentage`, and optional reset are normalized and carried as evidence",
+      "`is_available: false` and a resolved amount below the configured floor are both the top-up refusal, never an outage",
+      "announced as `provider.quota.reset_missing`",
+      "`account-unavailable:top-up` and `below-floor:top-up`",
+      "the two additive evidence members `limits` (`type`, `percentage`, and optional `resetEpochMs`",
+      "sorted, de-duplicated, names only, and bounded to sixteen entries of at most 64 characters within 256 bytes",
+      "a malformed read reports its class in `source` as `malformed: <class>` while the condition stays `provider-outage`",
+      "prints one line per limit with its type, percentage, and reset rendered as UTC ISO-8601 or `none`",
+      "the additive `limits` of `{type, percentage, resetEpochMs?}` projected from a clear or parked reading, and `observedFields` for a malformed object body",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    stale: [
+      "a `watch` map keyed by provider name whose targets declare a per-target `maxAgeSeconds` observation bound, and optional `envRecord` grammar overrides",
+    ],
+    required: [
+      "an optional per-target `currency` balance basis",
+      "`provider.profiles.watch.<name>.currency`",
+      "three uppercase letters",
+      "absent, meaning the sum across every `balance_infos[]` entry",
+      "matches exactly and case-sensitively",
+      "fails `provider.quota.malformed` with a class naming the declared currency and the currencies present",
+      "duplicate entries for the declared currency fail with a duplicate-currency class",
+      "refused at configuration load naming `watch.<name>.currency`",
+      "the watch-target validator owns the three-uppercase-letter grammar and its `watch.<name>.currency` refusal",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+    stale: [
+      "(weekly and rolling windows)",
+      "quota endpoints: weekly 61%, 5h window 12%",
+      "balance API above floor",
+      "observed 2026-11-20T06:30:00Z; stale at age >= 900s",
+      "source, checkedAt, observedAt, ageSeconds, maxAgeSeconds);",
+    ],
+    required: [
+      "live response shapes GH-419",
+      "coding-plan quota endpoint (`data.limits[]`",
+      "`TOKENS_LIMIT` exhausts at the threshold",
+      "`is_available` plus `balance_infos[]`",
+      "the declared `currency` or the currency sum",
+      "plus the additive `limits` member (`type`,",
+      "`percentage`, optional `resetEpochMs`)",
+      "additive `observedFields` member (documented field-path names only)",
+      "`malformed: <class>` while `condition` stays `provider-outage`",
+      "prints one line per limit and appends the observed field names",
+      "of `{type, percentage, resetEpochMs?}` projected from a clear or parked reading,",
+      '"source": "3 limits: 2 token, 1 count"',
+      '"source": "balance 12.50 (sum of 1 currency) vs floor 5.00"',
+    ],
+  },
+  {
+    page: "doc/guides/provider-conditions-and-parks.md",
+    // Additive statement: the stale arm guards the claim this change forbids —
+    // that the DeepSeek top-up refusals mint an announcement of their own.
+    stale: ["the top-up refusals add their own announcement code"],
+    required: [
+      "`provider.quota.reset_missing` is shared",
+      "both DeepSeek top-up refusals",
+      "`provider.quota.exceeded` and the `quota-exhausted` condition with their own",
+      "top-up failure class, never as an outage and never as a new code",
+    ],
+  },
+];
+
+export const gh419Violations = (
+  rows: readonly GH350Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH419_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-419 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-419 documentation truth: the live watch shapes and the currency key", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared pages state the live shapes, the currency key, and the shared announcement", () => {
+    expect(gh419Violations(GH419_ROWS, pageText)).toEqual([]);
+  });
+
+  test("every stale arm and every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH419_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh419Violations(GH419_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh419Violations(GH419_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PROVIDER-ENGINE
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-28
+last_updated: 2026-11-29
 owners: ["engineering"]
 service: delivery-os
 summary: "The provider v1 engine: the typed provider configuration branch and shipped defaults, deterministic subscription-first chain resolution with nine skip reasons, zone-aware peak and subscription-quota evaluation combined by MAX, the typed spend-ceiling budget gate over one ref-scoped totals read, named self-expiring parks persisted as provider.park ledger records and folded into provider-parks.json, fail-loud announcements, credential-port-only quota authorization over the closed four-style source vocabulary with the classified credential-failure projection riding the rendered refusal and the log line, offline simulation and legacy policy migration, the seven-member `provider` CLI family mounted as the twenty-eighth prompt-required one, after `loop` (the 30-family mount), the five provider-engine error identities, and the pure-core / provider-quota / time-zone adapter boundaries."
 links:
-  related_changes: ["GH-182", "GH-234", "GH-175", "GH-176", "GH-224", "GH-231", "GH-350", "GH-377", "GH-394", "GH-412"]
+  related_changes: ["GH-182", "GH-234", "GH-175", "GH-176", "GH-224", "GH-231", "GH-350", "GH-377", "GH-394", "GH-412", "GH-419"]
   related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "ADR-0014", "PDR-0006", "TDR-0059", "TDR-0060", "TDR-0061", "TDR-0062", "TDR-0063", "TDR-0064", "TDR-0075"]
   contracts:
     - "packages/core/src/contracts/provider.ts"
@@ -140,9 +140,9 @@ A peak window is a start second-of-day, end second-of-day, buffer, and declared 
 
 A subscription descriptor with an enabled quota policy issues one bounded HTTPS `GET` through the injected quota transport. The sanitized response is normalized into a secret-free snapshot of limits: each limit carries a type, a non-negative integer percentage, and an optional reset epoch in milliseconds. Only `TOKENS_LIMIT` entries participate in exhaustion; `TIME_LIMIT` entries are ignored.
 
-A limit is exhausted when its percentage is at or above the configured threshold. A future reset on any exhausted limit wins as the soonest reset among exhausted limits and determines the wait and the park expiry. A past or equal-to-now reset clamps to zero wait and leaves the condition clear only when every exhausted limit carries a valid reset; the reset of a non-exhausted limit is ignored. If at least one exhausted limit has no valid reset and no exhausted limit yields a future reset, the verdict is indeterminate: the per-entry condition is failed with `provider.quota.exceeded` and a `provider.quota.reset_missing` announcement, and no expiry is fabricated. A failed entry is skipped with reason `quota-exhausted` and does not abort the walk; the command fails loud only when no later eligible entry exists and no honest contributing park can supply an expiry (see Chain resolution). A failed verdict writes no state park or state announcement record.
+A limit is exhausted when its percentage is at or above the configured threshold. A future reset on any exhausted limit wins as the soonest reset among exhausted limits and determines the wait and the park expiry. A past or equal-to-now reset clamps to zero wait and leaves the condition clear only when every exhausted limit carries a valid reset; the reset of a non-exhausted limit is ignored. If at least one exhausted limit has no valid reset and no exhausted limit yields a future reset, the verdict is indeterminate: the per-entry condition is failed with `provider.quota.exceeded` and a `provider.quota.reset_missing` announcement, and no expiry is fabricated. `provider.quota.reset_missing` covers an absent or `null` reset only: a present non-null `nextResetTime` that is not a finite number is a malformed response instead — `provider.quota.malformed` with this path's `reset_malformed` class, and the watch mapping's `reset_shape_invalid` class — and it neither parks nor reports `reset_missing` on either path. A failed entry is skipped with reason `quota-exhausted` and does not abort the walk; the command fails loud only when no later eligible entry exists and no honest contributing park can supply an expiry (see Chain resolution). A failed verdict writes no state park or state announcement record.
 
-Malformed JSON, an invalid envelope (`code` not `200` or `success` not `true`), absent or non-array limits, a non-object limit, a non-string limit type, and a non-numeric percentage are malformed-response failures. They are classified as outages and announced; they are never treated as clear.
+Malformed JSON, an invalid envelope (`code` not `200` or `success` not `true`), absent or non-array limits, a non-object limit, a non-string limit type, a non-numeric percentage, and a present non-null non-numeric reset are malformed-response failures. They are classified as outages and announced; they are never treated as clear.
 
 ### Budget ceilings
 

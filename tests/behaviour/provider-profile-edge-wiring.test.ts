@@ -150,7 +150,10 @@ const harness = (options: HarnessOptions = {}): Harness => {
   const transport: QuotaTransport = {
     send: async () => ({
       status: 200,
-      bodyText: JSON.stringify({ currency: "USD", balance: 12.5 }),
+      bodyText: JSON.stringify({
+        is_available: true,
+        balance_infos: [{ currency: "USD", total_balance: "12.50" }],
+      }),
     }),
   };
   const program = createConfigProgram({
