@@ -10,7 +10,7 @@ phases:
   dor_check: { started: null, completed: 2026-11-29T22:04:21.870Z }
   delivery: { started: null, completed: 2026-11-29T23:52:05.549Z }
   system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-11-30T04:33:00.115Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -571,5 +571,57 @@ notes:
       the untracked code-review folder were already present from the reviewer
       and the doc-syncer; the phase-7 commit carries them as declared scope /
       capsule evidence."
+    type: info
+    date: "2026-11-30"
+  - text: "Resumed after the 01:00-04:00Z peak pause. State: HEAD 270d2933, clean
+      tree, delivery complete at 23:52:05Z, system_spec_update complete,
+      review_fix open. review-iter-2.yaml is absent (the iteration-2 reviewer
+      was cancelled by the pause). The phase-7 remediation is green: the coder's
+      aggregate pnpm check on this HEAD was 13,444 pass / 4 skip / 0 fail, and
+      the first reviewer re-run failed only on a transient TC-PRIVACY-008 ENOENT
+      for packages/core/delivery-os-core-0.0.0.tgz (a concurrent attw --pack
+      tarball created and removed during the scan; environment, not logic). A
+      clean aggregate run is in flight; the iteration-2 review will be finalized
+      on its green log."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull-request title decision (owner direction): the PR title itself is a
+      compliant Conventional Commit subject, at most 100 characters and not
+      sentence-case, because the bootstrap merge of this ticket still runs on
+      the installed binary, which transmits the provider title verbatim. Chosen:
+      'fix(GH-445): normalize the merge landing subject to the commitlint
+      contract' (73 characters, lowercase description)."
+    type: decision
+    date: "2026-11-30"
+  - text: "Review iteration 2: PASS (code-review/review-iter-2.yaml; 0 blocking, 3
+      non-blocking advisories: F-9 contracts/index.ts export reordering churn,
+      F-12 a plan comment says F-9 was not raised, F-13 phase 7 declares 9 files
+      and edits 7 — both untouched files legitimate). The capsule ingester reads
+      [{1: FAIL}, {2: PASS}], unreadable []. Spec compliance PASS, plan
+      compliance PASS, all plan phases 1-7 complete with evidence, zero open
+      phases / evidence-missing / scope-deviation. Production code unchanged
+      since iteration 1 (git diff 576b3cf6..HEAD touches only 3 change artifacts
+      and 7 test files), so the iteration-1 positive findings hold. Evidence:
+      the clean aggregate log tmp/review-probe/pnpm-check-clean.log (13,444 pass
+      / 4 skip / 0 fail, 13,448 tests, 1,599 files, 0 ELIFECYCLE), the four
+      structural suites 25/25, the three merge-landing suites 62/62, the exact
+      121-code-unit and 97-code-unit cells, the recomputed lockfile digest
+      4a8673...c951, and the 48-path scope probe with 0 undeclared."
+    type: decision
+    date: "2026-11-30"
+  - text: "Quality gates (phase 9) evidence at HEAD 270d2933, clean tree:
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 — 13,444 pass / 4 skip / 0
+      fail, 121,938 expect() calls, 13,448 tests across 1,599 files; lint,
+      format, typecheck/build, boundaries (ambient-globals 269,
+      workspace-entrypoints, secret-read 503), allowlist-tripwire, memory,
+      forbidden-literals 7/7, new-code-naming 2,601/0, namespace-tree,
+      prompt-conformance 5, help-guide coverage, exports-parity 5 all OK.
+      Commit-range gate: VERDICT PASS, base origin/main-tools (explicit),
+      merge-base c6de507046ee15c9ecbbce0ab1ab5345378c7251, head
+      270d29337b24aef9fa5dab49f2001b32a9569f88, 27 commits in range, 0
+      offending, 0 distinct rules hit, mode none, commitlint binary
+      node_modules/.bin/commitlint (repository-local). git diff --check clean.
+      The earlier aggregate failure was the transient TC-PRIVACY-008 ENOENT; the
+      isolated suite is 39/39 and the clean aggregate is green."
     type: info
     date: "2026-11-30"
