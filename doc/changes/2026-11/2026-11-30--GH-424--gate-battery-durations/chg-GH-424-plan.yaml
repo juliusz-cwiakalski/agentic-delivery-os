@@ -103,8 +103,8 @@
 #     where the per-file durations come from), producing the first real table
 #     and `tmp/tmpdir/gate-battery-timings.json`. At that moment no data file
 #     exists, and spec F-1/DM-2/DM-5 (introduced in v1.3) makes that a defined state rather than
-#     a failure: `run` renders every file with the ten slowest in minutes and
-#     prints the target column as `target unset` with a one-line note, and keeps
+#     a failure: `run` renders every file with the ten slowest in minutes,
+#     prints the footer as `target unset` (rows carry `ok`) with a one-line note, and keeps
 #     the child's exit code, so the measurement is green and its table is
 #     honest (the fail-open arms stay on the declaration/selection path only);
 #   - the coder derives the median of the measured per-file durations, rounds
@@ -124,7 +124,7 @@
 # committed before the evidence run (test plan 7.3 ordering), keeps the tree
 # gate-ready at the end of the last plan phase (a post-gate data edit would
 # not), and keeps the gate one battery run. The first table's `target unset`
-# column is not a gap: it is the declared pre-measurement state, and it is the
+# footer is not a gap: it is the declared pre-measurement state, and it is the
 # reason the value can be measured rather than guessed. Rejected arms: a single
 # phase-9 run with the budget written afterwards (violates 7.3 ordering and
 # leaves the evidence run's target unwritten); the illustrative `300000` of
@@ -222,7 +222,7 @@
 #     for the target column) -> spec v1.3 (F-1, F-3, DM-2, DM-5, NFR-6, the new
 #     AC-F3-5 and the DoD: `run` and `render` do not require the data file; an
 #     absent or unparseable file or an absent `budgetMs` renders every file, the
-#     ten slowest in minutes, the target column exactly `target unset`, one line
+#     ten slowest in minutes, the footer exactly `target unset` (rows `ok`), one line
 #     naming the data file and `budgetMs`, no `over` mark and no partial table,
 #     keeping the child's exit code; the five fail-open arms stay on the
 #     declaration/selection path) and plan v1.2 (the budget-sequencing arm and
@@ -291,7 +291,7 @@
 #   - R2 (minor: phase 1 claimed a `target unset` arm in TC-RENDER-003 that test
 #     plan v1.3 did not carry) -> plan v1.3: the claim now points at the arm test
 #     plan v1.4 actually adds — TC-RENDER-003's pure unset steps (render with no
-#     budget: the target column reads exactly `target unset` on every row, no
+#     budget: the footer reads exactly `target unset`, every row `ok`, no
 #     `over` mark, the rest of the table unchanged, no fabricated target, no
 #     per-row naming line, no filesystem/child/clock) — while TC-RUN-008 (phase
 #     2) owns the wrapper-side wiring of that state. Phase 1 claims no arm the
@@ -367,8 +367,8 @@ phases:
     # run-level half of AC-F1-1 — one battery run printing the real per-file
     # table — is phase 4's, because the only whole-tree run is its measurement
     # (F10). Also owns AC-F3-5's PURE half (with no data file, an unparseable
-    # one, or no `budgetMs`, the table still prints every file, the target column
-    # reads exactly `target unset` and no row is marked, with no partial table);
+    # one, or no `budgetMs`, the table still prints every file, the table footer
+    # reads exactly `target unset`, every row carries `ok`, with no partial table);
     # the AC's one naming line and unchanged exit code are the wrapper's half in
     # phase 2, because the naming line names a data file only the wrapper reads.
     # Also owns AC-F1-4 (the fail-loud shape refusals), AC-F3-1 (target column and
@@ -382,10 +382,10 @@ phases:
     # TC-RENDER-005 (byte-identical repeat render, key-order independence, no
     # absolute path or timestamp in the output, the ordering rule). TC-RENDER-003
     # is the target/mark case and carries the PURE `target unset` arm test plan
-    # v1.4 adds (its steps 7-8: with no declared budget the target column reads
-    # exactly `target unset` on every row, no row carries `over`, the rest of the
-    # table is unchanged, no fabricated target appears, the renderer emits no
-    # per-row naming line, and the arm needs no filesystem, child, or clock).
+    # v1.4 adds (its steps 7-8: with no declared budget the table footer reads
+    # exactly `target unset`, every row carries `ok`, the rest of the table is
+    # unchanged, no fabricated target appears, the renderer emits no per-row
+    # naming line, and the arm needs no filesystem, child, or clock).
     # The wrapper-side wiring of that state is TC-RUN-008 in phase 2 (R2).
     # TC-RENDER-005's
     # source-scan arm and TC-RENDER-006's import-scan arm belong to phase 4's
@@ -406,17 +406,18 @@ phases:
     #     file, unparseable text, an unknown `version`, a non-object `files`,
     #     and any `files` value that is not a non-negative integer are
     #     refusals, each a distinct named class (DM-1, AC-F1-4);
-    #   - `renderTable`: pure, returns rows (rank, path, rawMs, minutes, over)
-    #     plus the rendered string; sorted by raw milliseconds descending then
-    #     path ascending; minutes are `ms / 60000` to exactly one decimal;
-    #     the first ten rows are named as the ten slowest (all rows when there
-    #     are fewer than ten, with honest singular/plural framing); with a
-    #     declared budget the target column reads `budgetMs` and `raw > budget`
-    #     marks `over` strictly; with NO budget supplied it returns the unset
-    #     target and renders the column as exactly `target unset` on every row
-    #     with no row marked and no fabricated target, and it emits NO per-row
-    #     naming line — that one line is the wrapper's (phase 2, TC-RUN-008),
-    #     because the naming line names a data file the renderer does not read.
+    #   - `renderTable`: pure, returns rows (rank, path, rawMs, minutes, per-row
+    #     target status `over`/`ok`) plus the rendered string and the table
+    #     footer; sorted by raw milliseconds descending then path ascending;
+    #     minutes are `ms / 60000` to exactly one decimal; the first ten rows are
+    #     named as the ten slowest (all rows when there are fewer than ten, with
+    #     honest singular/plural framing); with a declared budget the footer
+    #     reads `target = <b>m` and `raw > budget` marks `over` strictly; with NO
+    #     budget supplied it returns the unset target, renders the footer as
+    #     exactly `target unset`, and marks every row `ok` with no fabricated
+    #     target, and it emits NO per-row naming line — that one line is the
+    #     wrapper's (phase 2, TC-RUN-008), because the naming line names a data
+    #     file the renderer does not read.
     #     This is the declared pre-measurement state of AC-F3-5 (its pure half is
     #     TC-RENDER-003 steps 7-8; its run-path half is TC-RUN-008 in phase 2);
     #     the function never throws for an over-budget row and takes no exit
@@ -521,9 +522,10 @@ phases:
     #     spawn (zero children, named diagnostic, non-zero exit), so no caller
     #     can inject a second timing file (DM-6);
     #   - render the table after the child on every outcome, including red, and
-    #     print exactly one table; the target column reads the declared
-    #     `budgetMs` when the map is present and reads exactly `target unset`
-    #     when the map is absent, unparseable, or carries no budget, because the
+    #     print exactly one table; the footer reads the declared `budgetMs`
+    #     when the map is present and reads exactly `target unset` when the map is
+    #     absent, unparseable, or carries no budget (per-row status is `over`/`ok`),
+    #     because the
     #     run path must keep rendering before the budget exists (spec F-1,
     #     AC-F3-5, DM-2, DM-5); while the target is unset, `run` emits exactly
     #     ONE line naming `scripts/gate/affected-tests.yaml` and `budgetMs` —
@@ -531,8 +533,8 @@ phases:
     #     file — and no row is marked `over`. A missing map is NOT one of the
     #     five fail-open arms here, which stay on the declaration/selection path;
     #   - exit with the child's own code on green and on red, never normalising
-    #     a failure to `1`, and keep that code whether the target column read a
-    #     budget or `target unset` (AC-F1-2, AC-F3-2, AC-F3-5, NFR-6);
+    #     a failure to `1`, and keep that code whether the footer read a budget or
+    #     `target unset` (AC-F1-2, AC-F3-2, AC-F3-5, NFR-6);
     #   - fail closed with the declared non-zero pre-spawn code `2` (spec v1.3
     #     F11) and a named diagnostic and NO table when setup cannot complete
     #     before the spawn (TC-RUN-005);
@@ -741,8 +743,8 @@ phases:
     # the single deliberate exception, and the rule names the data file
     # canonical), the wiring half of AC-F1-5 (`script-surface` green, the
     # aggregate byte-unchanged, the four re-pins with intent preserved), and the
-    # delivered-half of AC-F3-1 (the table's target column reads the measured
-    # `budgetMs` recorded in the data file, after the `target unset` state of
+    # delivered-half of AC-F3-1 (the table footer reads the measured `budgetMs`
+    # recorded in the data file, after the `target unset` state of
     # step 1, which is the live evidence of AC-F3-5). Carries NFR-2 (no added
     # dependency), NFR-5 (scratch and data
     # hygiene), NFR-8, and the budget-seeding obligation of DEC-4.
@@ -772,8 +774,8 @@ phases:
     #      file, spawns one `bun test` over the whole tree, and prints the first
     #      real table. It writes `tmp/tmpdir/gate-battery-timings.json`. NO data
     #      file exists yet, which is the declared state: `run` renders every file
-    #      and the ten slowest in minutes with the target column exactly
-    #      `target unset`, one line naming the data file and `budgetMs`, no
+    #      and the ten slowest in minutes with the footer exactly `target unset`
+    #      (every row `ok`), one line naming the data file and `budgetMs`, no
     #      `over` mark, and the child's exit code kept (spec F-1, AC-F3-5,
     #      DM-2, DM-5), so this run is green and its table is the honest first
     #      table (test plan 7.3; NFR-1; AC-F1-1 run-level half). The two new test
@@ -807,7 +809,7 @@ phases:
     #      row by row (AC-F2-5, R11).
     #   4. RE-RENDER, no re-run: `bun run scripts/gate/battery-durations.ts
     #      render` over the same timing file, to evidence the final table with
-    #      the delivered target already in the target column (DM-7's standalone
+    #      the delivered target already in the footer (DM-7's standalone
     #      `render`, test plan 7.3). No test executes here.
     #   5. ADD the two new test files and make them green (below), including
     #      `tests/gate/affected-map-consistency.test.ts`, whose rule-dependent
