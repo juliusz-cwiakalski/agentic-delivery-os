@@ -929,7 +929,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 
 **Preconditions**:
 - The GH-408 head with the compound-identifier rename landed; the non-bare grep pattern excludes camel compounds of the retired noun that name the tracker's own word.
-- The compound rename leaves exactly three declared residues and no others: (a) `PROJECT_KEY_PATTERN`, kept as the delivered same-value alias beside the exported `CLONE_KEY_PATTERN` (a legacy alias definition, not an unrenamed code name); (b) the two fence-self literals in `scripts/checks/new-code-naming.ts` and its baseline, because the check must spell the tokens it refuses; (c) the scanner helper name, until phase 3 renames it.
+- The compound rename leaves exactly three declared residues and no others: (a) `PROJECT_KEY_PATTERN`, kept as the delivered same-value alias beside the exported `CLONE_KEY_PATTERN` (a legacy alias definition, not an unrenamed code name); (b) the two fence-self literals in `scripts/checks/new-code-naming.ts` and its test `tests/checks/new-code-naming.test.ts` (the mutation test that injects the forbidden token), because the check must spell the tokens it refuses; (c) the scanner helper name, until phase 3 renames it.
 - The tracker-word exemption is asserted as a rule, not against a live occurrence: no `jiraProject`, `githubProject` or `jiraProjectKey` occurrence exists at the change base, so the exemption is vacuous today and becomes meaningful only if a tracker integration introduces such an identifier.
 
 **Steps**:

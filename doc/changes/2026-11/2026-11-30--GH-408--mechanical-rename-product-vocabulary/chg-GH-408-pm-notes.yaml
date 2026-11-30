@@ -10,7 +10,7 @@ phases:
   specification: { started: null, completed: 2026-11-30T13:43:46.044Z }
   test_planning: { started: null, completed: 2026-11-30T13:44:17.905Z }
   delivery_planning: { started: null, completed: 2026-11-30T13:44:38.059Z }
-  dor_check: { started: null, completed: null }
+  dor_check: { started: null, completed: 2026-11-30T13:49:18.822Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
@@ -267,6 +267,18 @@ decisions:
       reviewer named the exact fix; the 3-iteration cap is exceeded only for a
       confirmation that the declared scope now covers the five files. Evidence:
       readiness-review/readiness-iter-3.md."
+    date: "2026-11-30"
+  - text: "Definition of Ready gate: READY (2026-11-30). Iteration 1 NOT_READY (3
+      major, 8 minor, 3 nit); iteration 2 NOT_READY (1 major, 2 minor, 5 nit);
+      iteration 3 NOT_READY (1 major, 5 nit) escalated and resolved by the PM's
+      recorded option (a); iteration 4 scope-only confirmation READY on
+      committed plan revision 1.4 (505 paths) — the five
+      PROMPT_REQUIRED_COMMANDS pin suites are declared in phase 2 with the
+      30→32/tail wording, the spec/test plan v1.4 nits are resolved, and the two
+      residual wording nits (the fence-self precondition and the plan's
+      source-version note) were corrected before the verdict landed. Evidence:
+      readiness-review/readiness-iter-1.md through readiness-iter-4.md. Delivery
+      may proceed."
     date: "2026-11-30"
 open_questions: []
 blockers: []

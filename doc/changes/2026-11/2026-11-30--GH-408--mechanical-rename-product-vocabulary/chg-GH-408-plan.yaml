@@ -100,7 +100,7 @@ workItemRef: GH-408
 #     phase-4 planted case) follow spec v1.3 F-7: a reasoned entry in the
 #     change's sweep evidence (pm-notes), never in the committed pnpm
 #     check prose baseline (nit 3);
-#   - the sources block cites spec v1.3, test plan v1.3 and ODR-0007 v1.4,
+#   - the sources block cites spec v1.4, test plan v1.4 and ODR-0007 v1.4,
 #     the committed artifacts; the later versions changed wording only and
 #     no scope or assignment (nit 6).
 #
