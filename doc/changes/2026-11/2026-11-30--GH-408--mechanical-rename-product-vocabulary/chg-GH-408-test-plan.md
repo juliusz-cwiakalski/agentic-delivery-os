@@ -33,7 +33,7 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 - Clone identity: frozen persisted names, old-id marker/index reads, new-write `delivery.products.identity.v1` / `delivery.products.host-index.v1`, `repoKey` on plan/closeout/queue/verify-gate.
 - New live families `clones list` (`clones.v1`) and `products list` (`products.v1`), and the alias behaviour of `repos list`, `projects list`, `projects list --flat`.
 - Flags: `--product`, `--clone`, per-command `--project`, dual-flag refusal, `board` per-clone and `board --product` refusal.
-- Local declaration: `products.local.yaml` / `delivery.products.local.v1` preferred, legacy `projects.yaml` / `delivery.projects.groups.v1` read, either id at either path, the member locator contract (live `cloneKey`/`root`, legacy `repoKey` mapped at the single reader boundary, both present refused as `projects.config-invalid`), the product-level `productKey`+`groupKey` conflict (`projects.config-invalid`, no precedence), the stderr-at-exit-0 precedence warning that never enters a byte-frozen payload, and no write path.
+- Local declaration: `products.local.yaml` / `delivery.products.local.v1` preferred, legacy `projects.yaml` / `delivery.projects.groups.v1` read, either id at either path, the member locator contract (live `cloneKey`/`root`, legacy `repoKey` mapped at the single reader boundary, exactly one locator required — both present or neither present refused as `projects.config-invalid`), the product-level `productKey`+`groupKey` conflict (`projects.config-invalid`, no precedence), the stderr-at-exit-0 precedence warning that never enters a byte-frozen payload or any declaration-reading command payload, and no write path.
 - Configuration layers: `repository-committed` / `repository-local` labels, `--enable-repository-local-config` live with `--enable-project-local-config` permanent alias, files/precedence/keys unchanged.
 - The extended code fence (three tokens + retired-noun segment), the compound-identifier rename with its reported non-bare grep, its three declared residues and its tracker-word exemption, baseline schema bump and deliberate base re-point, unreachable-base fail-closed, stale-entry fail, whole-tree head scan, and the classified, counted allow-list.
 - The new prose scan in `pnpm check`, shrink-only reason-bearing baseline, stale-entry fail, plus the recorded broader current-truth sweep with the same matcher and exclusions.
@@ -56,9 +56,9 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 
 ## 2. References
 
-- Change specification: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md` v1.3 (esp. §4.1, §5.1, §8.5, §9, §12, §17, Appendix E; v1.2 extends the broader current-truth sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`; v1.3 names the three declared compound-rename residues in F-1, F-8, AC-F8-4 and NFR-4 and records that the broader sweep's reasoned exceptions live in the change's pm-notes evidence, never in the committed prose baseline).
+- Change specification: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md` v1.4 (esp. §4.1, §5.1, §8.5, §9, §12, §17, Appendix E; v1.2 extends the broader current-truth sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`; v1.3 names the three declared compound-rename residues in F-1, F-8, AC-F8-4 and NFR-4 and records that the broader sweep's reasoned exceptions live in the change's pm-notes evidence, never in the committed prose baseline; v1.4 extends AC-F5-6's warning-channel guarantee to every declaration-reading command payload and moves the PR/CI line out of the Done conjunction).
 - Implementation plan: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-plan.yaml` (revision 1.3; five phases; the SUPPLEMENT schema-constant shape; the two-page `forbidden-literals` registry registration declared in phase 2; re-verify-only suites).
-- Decision records: `doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md` (v1.3), `doc/decisions/ODR-0006-delivery-vocabulary.md`.
+- Decision records: `doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md` (v1.4), `doc/decisions/ODR-0006-delivery-vocabulary.md`.
 - Testing strategy: `.ai/rules/testing-strategy.md`.
 - Test-plan template: `doc/templates/test-plan-template.md`.
 - Delivered suites named throughout §5 and §7 (all verified to exist at the change base unless marked "new").
@@ -87,8 +87,8 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 | AC-F5-2 | `products.local.yaml` with `delivery.products.local.v1`/`productKey` loads; either id at either path | TC-LOCALDECL-002 | Covered |
 | AC-F5-3 | Both files: preferred wins, warning names ignored legacy path, never merged, tool writes neither | TC-LOCALDECL-003, TC-LOCALDECL-007 | Covered |
 | AC-F5-4 | Legacy `groupKey` maps to one internal `productKey` | TC-LOCALDECL-004 | Covered |
-| AC-F5-5 | Member locator: live `cloneKey`/`root` loads; legacy `repoKey` maps to `cloneKey` at the single reader boundary; member with both is `projects.config-invalid` | TC-LOCALDECL-005 | Covered |
-| AC-F5-6 | Product with both `productKey` and `groupKey` is `projects.config-invalid`, no precedence; both files select the preferred one with the ignored legacy path on stderr at exit 0 only | TC-LOCALDECL-006, TC-LOCALDECL-007 | Covered |
+| AC-F5-5 | Member locator: live `cloneKey`/`root` loads; legacy `repoKey` maps to `cloneKey` at the single reader boundary; exactly one locator is required, so a member with two locators (any two spellings, including `root`+`cloneKey`) or with none is `projects.config-invalid` | TC-LOCALDECL-005 | Covered |
+| AC-F5-6 | Product with both `productKey` and `groupKey` is `projects.config-invalid`, no precedence; both files select the preferred one with the ignored legacy path on stderr at exit 0 only and absent from every declaration-reading command payload (`products.v1`, `project-groups.v1`, `projects.v1`, `queue list`/`status` JSON reads, MCP scope result) | TC-LOCALDECL-006, TC-LOCALDECL-007 | Covered |
 | AC-F6-1 | `config debug` reports `repository-committed`/`repository-local`; files/precedence/keys unchanged | TC-CONFLAYER-001 | Covered |
 | AC-F6-2 | `--enable-repository-local-config` live; `--enable-project-local-config` permanent alias | TC-CONFLAYER-002 | Covered |
 | AC-F7-1 | Governed prose uses owner nouns; no tool-meaning "the product" | TC-PROSE-001, TC-PROSE-002, TC-PROSE-004, TC-REGRESSION-001 | Covered |
@@ -174,7 +174,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | TC-LOCALDECL-002 | `products.local.yaml` loads; either id at either path | Happy Path | Behaviour | High | AC-F5-2 |
 | TC-LOCALDECL-003 | Both files: preferred wins, warning, no merge, no write | Edge Case | Behaviour | High | AC-F5-3 |
 | TC-LOCALDECL-004 | `groupKey` maps to one internal `productKey` | Corner Case | Behaviour | High | AC-F5-4 |
-| TC-LOCALDECL-005 | Member locator: `cloneKey`/`root` live, `repoKey` mapped, both refused | Corner Case | Behaviour | Critical | AC-F5-5, NFR-7 |
+| TC-LOCALDECL-005 | Member locator: `cloneKey`/`root` live, `repoKey` mapped, both or neither refused | Corner Case | Behaviour | Critical | AC-F5-5, NFR-7 |
 | TC-LOCALDECL-006 | Product-level `productKey`+`groupKey` refused as `projects.config-invalid` | Negative | Behaviour | Critical | AC-F5-6 |
 | TC-LOCALDECL-007 | Both-file precedence: warning on stderr at exit 0, absent from frozen payloads | Edge Case | Behaviour | Critical | AC-F5-3, AC-F5-6, NFR-2 |
 | TC-CONFLAYER-001 | `config debug` labels `repository-committed`/`repository-local` | Regression | Behaviour | High | AC-F6-1 |
@@ -644,7 +644,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Expected Outcome**:
 - `groupKey` maps to one internal `productKey`; no second product is created; a malformed document with neither id is `projects.config-invalid`.
 
-#### TC-LOCALDECL-005 - Member locator: `cloneKey`/`root` live, `repoKey` mapped, both refused
+#### TC-LOCALDECL-005 - Member locator: `cloneKey`/`root` live, `repoKey` mapped, both or neither refused
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -652,20 +652,22 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Related IDs**: F-1, F-5, DM-6, AC-F5-5, NFR-7
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/behaviour/local-product-declaration.test.ts` (new); fixture `tests/fixtures/projects/groups.ts`
+**Target Layer / Location**: `tests/behaviour/local-product-declaration.test.ts` (new); fixture `tests/fixtures/projects/groups.ts`; the delivered selector-shape refusal in `packages/core/src/domain/project-groups.ts`
 **Tags**: @backend, @config
 
 **Preconditions**:
-- Four declarations under `tests/fixtures/projects/groups.ts`: (a) a member with `cloneKey` only, (b) a member with `root` only, (c) a member with the legacy `repoKey` only, (d) a member carrying both `cloneKey` and `repoKey`.
+- Six declarations under `tests/fixtures/projects/groups.ts`, each with a single member unless stated: (a) a member with `cloneKey` only, (b) a member with `root` only, (c) a member with the legacy `repoKey` only, (d) a member carrying both `cloneKey` and `repoKey`, (e) a member carrying both live spellings `root` and `cloneKey`, (f) a member carrying no locator at all (no `cloneKey`, `root` or `repoKey`).
+- The delivered validator already refuses the two-selector and no-selector member shapes as the `member-both-selectors` and `member-no-selector` cases of `projects.config-invalid`; this change only renames the selector spelling, so the rules are unchanged.
 
 **Steps**:
 1. Load (a), (b) and (c) through the production declaration reader and inspect the internal member model.
 2. Assert each loaded member exposes one internal `cloneKey` equal to the declared locator, and no second member is created.
 3. Load (d) and capture the classified error identity and exit code.
-4. Confirm the mapping happens at the single `packages/adapters/src/file/projects-config.ts` declaration-reader boundary, not in a second reader.
+4. Load (e) and (f) — each alone and each inside a group with a valid member — and capture the classified error identity and exit code; assert both are `projects.config-invalid`, that (e) reports the two-selector case and (f) the no-selector case, and that neither is read as a declared-only member or resolved by precedence.
+5. Confirm the locator mapping happens at the single `packages/adapters/src/file/projects-config.ts` declaration-reader boundary, not in a second reader, and that the selector-shape refusal stays the delivered `packages/core/src/domain/project-groups.ts` rule.
 
 **Expected Outcome**:
-- A member with the live `cloneKey` (or `root`) loads; a member with the legacy `repoKey` loads and maps to one internal `cloneKey` at the same single boundary that maps `groupKey` to `productKey`; the both-locator document is refused as `projects.config-invalid` with no silent precedence.
+- A member with the live `cloneKey` (or `root`) loads; a member with the legacy `repoKey` loads and maps to one internal `cloneKey` at the same single boundary that maps `groupKey` to `productKey`; exactly one locator is required, so a member carrying two locators — `cloneKey`+`repoKey` or the two live spellings `root`+`cloneKey` — is refused as `projects.config-invalid` with no silent precedence, and a member carrying no locator at all is refused the same way.
 
 #### TC-LOCALDECL-006 - Product-level `productKey`+`groupKey` refused as `projects.config-invalid`
 
@@ -698,7 +700,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Related IDs**: F-5, DM-6, AC-F5-3, AC-F5-6, NFR-2
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/behaviour/local-product-declaration.test.ts` (new); payload assertions in `tests/behaviour/projects-groups-list.test.ts`, `tests/behaviour/projects-flat-alias.test.ts`, `tests/behaviour/products-list-contract.test.ts`
+**Target Layer / Location**: `tests/behaviour/local-product-declaration.test.ts` (new); payload assertions in `tests/behaviour/projects-groups-list.test.ts`, `tests/behaviour/projects-flat-alias.test.ts`, `tests/behaviour/products-list-contract.test.ts`, `tests/behaviour/queue-status-project-scope.test.ts` and `tests/behaviour/projects-scope-mcp.test.ts`
 **Tags**: @backend, @config, @contract
 
 **Preconditions**:
@@ -708,11 +710,11 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 1. Run a product-surface read in `--json` and human modes with both files present.
 2. Capture stdout, the structured payload, stderr and the exit code separately.
 3. Assert the stderr diagnostic names the ignored legacy path and the exit code is `0`.
-4. Assert the warning text is absent from `products.v1`, `project-groups.v1` and `projects.v1` (no `warnings[]` field, no summary/field drift).
+4. Assert the warning text is absent from every declaration-reading command payload: `products.v1`, `project-groups.v1` and `projects.v1` (no `warnings[]` field, no summary/field drift), the `queue list --json --product` and `status --json --product` payloads, and the MCP scope result.
 5. Remove the preferred file and confirm no warning and unchanged legacy read.
 
 **Expected Outcome**:
-- The warning is a stderr diagnostic at exit 0 naming the ignored legacy path; it never appears in `products.v1`, `project-groups.v1` or `projects.v1`; the byte-frozen payloads are unchanged.
+- The warning is a stderr diagnostic at exit 0 naming the ignored legacy path; it never appears in any declaration-reading command payload — `products.v1`, `project-groups.v1`, `projects.v1`, the `queue list`/`status` JSON reads or the MCP scope result — and the byte-frozen payloads are unchanged.
 
 #### TC-CONFLAYER-001 - `config debug` labels `repository-committed`/`repository-local`
 
@@ -1363,6 +1365,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | Delivered suite / fixture | What moves with this change |
 |---------------------------|-----------------------------|
 | `tests/checks/help-guide-coverage.test.ts` + `tests/fixtures/help-guide/coverage.json` | Add the `products`/`clones` command families and their reference pages (M4 command pages) so the inventory equals `PROMPT_REQUIRED_COMMANDS`; keep `projects`/`repos` rows. |
+| `packages/cli/src/help/prompt-required-commands.ts` + the five inventory pins `tests/structure/install-conformance.test.ts`, `tests/behaviour/ceremony-cli.test.ts`, `tests/behaviour/entrypoint-two-bins.test.ts`, `tests/structure/daemon-production-composition.test.ts`, `tests/structure/events-production-composition.test.ts` | **Existing – Update.** The inventory gains the `products` and `clones` families, so `PROMPT_REQUIRED_COMMANDS` moves **30 → 32** and the exact ordered list gains both names. `tests/structure/install-conformance.test.ts` moves its `toHaveLength(30)` (line 33) and its exact ordered 30-name list (lines 41–71), and its tail assertions keep their meaning: `at(-1)` is `sync`, `at(-2)` `push`, `at(-3)` `provider`, `at(-4)` `loop`, `at(-5)` `install`, so the pinned tail `install`, `loop`, `provider`, `push`, `sync` stays unchanged in that order with `sync` last and the `thirtieth-and-last` wording retires (the two new families take their chosen positions ahead of that tail). `tests/behaviour/ceremony-cli.test.ts` (line 76), `tests/behaviour/entrypoint-two-bins.test.ts` (lines 212, 219, 375 — "exactly the declared thirty families"), `tests/structure/daemon-production-composition.test.ts` (lines 73, 152) and `tests/structure/events-production-composition.test.ts` (lines 47, 84) move their `30` to `32`. All five move in the same commit as the family addition (TC-REGRESSION-001), never as a later fix-forward. |
 | `tests/checks/reference-page-parity.test.ts` | Extend `pageFor` with `products`/`clones` roots; keep `projects`/`repos` alias pages; `dispatch` family count unchanged by this change. |
 | `tests/checks/install-conformance-mutants.test.ts` | Extend family-count/tail mutants to the new families; coverage-inventory mutants both directions. |
 | `tests/structure/content-inventory.test.ts` + `tests/structure/inventory.json` | Register new files (`scripts/checks/vocabulary-prose.ts`, its baseline test, new goldens/fixtures, `products.local.yaml` ignore coverage); executable allowances for new check modules. |
@@ -1394,7 +1397,7 @@ Recorded change evidence (not a pin movement, recorded in `chg-GH-408-pm-notes.y
 - **RSK-TP-4 (schema-constant ambiguity):** re-pointing a delivered constant vs adding a new one changes the state-additivity baseline. Mitigation: decide per constant and record it; the baseline moves in the same commit.
 - **RSK-TP-5 (plugin staleness):** `.opencode` edits land without regenerating `.ados-claude`. Mitigation: TC-PROSE-003 and the CI freshness check.
 - **RSK-TP-6 (rollback residual):** a post-change new-id document is unreadable by a pre-change binary. Accepted residual (OQ-4); not a test failure.
-- **RSK-TP-7 (declaration channel drift):** the both-file precedence warning leaks into `products.v1`/`project-groups.v1`/`projects.v1`, or a member with both locators silently picks one. Mitigation: TC-LOCALDECL-005/006/007 assert the refusal identity, the stderr/exit-0 channel and the payload absence separately.
+- **RSK-TP-7 (declaration channel drift):** the both-file precedence warning leaks into a declaration-reading command payload, a member with both locators silently picks one, or a member with no locator is read as declared-only. Mitigation: TC-LOCALDECL-005/006/007 assert the refusal identity, the stderr/exit-0 channel and the payload absence separately.
 - **RSK-TP-8 (compound/allow-list breadth):** a compound identifier is left behind because the bare-token fence cannot see it, or the allow-list grows unclassified. Mitigation: TC-NAMEFENCE-004's non-bare grep with tracker-word exemptions and TC-NAMEFENCE-005's four-category classification and stale-entry rule.
 
 ### 8.2 Assumptions
@@ -1422,6 +1425,7 @@ Recorded change evidence (not a pin movement, recorded in `chg-GH-408-pm-notes.y
 | 1.1 | 2026-11-30 | test-plan-writer agent (GH-408) | DoR iteration 1 remediation (findings 1, 2, 5, 7, 8, 9) against spec v1.1 and ODR-0007 v1.3; existing TC IDs and structure kept. Traceability extended to all 37 ACs via 6 new TCs (TC-LOCALDECL-005..007, TC-PROSE-004, TC-NAMEFENCE-004/005); now 49 TCs across 18 families. Local-declaration member-locator, product-level conflict and stderr-only precedence warning added (AC-F5-5, AC-F5-6); broader current-truth sweep with the matcher cases added (AC-F7-4); compound-identifier non-bare grep and classified/counted allow-list added (AC-F8-4, AC-F8-5). TC-ODR-001 now extends `tests/checks/decision-record.test.ts` (its `GH335_RECORDS` list does not read ODR-0007); TC-FLAGS-004 asserts `input.value.rejected` and exit 1; TC-COMPAT-001 adds the `--project-root`/container/reserved-key step. §7.2 corrected: only `tests/structure/vocabulary-conformance.test.ts` is edited, the three vocabulary suites and `changeset-additivity.test.ts` are No Change (re-verify). Plan link set; OQ-TP-4 resolved by the plan's SUPPLEMENT decision. |
 | 1.2 | 2026-11-30 | test-plan-writer agent (GH-408) | Small revision against spec v1.2; AC count stays 37 and every TC ID, coverage row and family count is unchanged. TC-PROSE-004 broadens the recorded sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh` (same set as spec v1.2) and adds two matcher cases: an external vendor's own noun (`Google Cloud project`) allowed only through a reasoned baseline entry, and the environment-variable machine token `GOOGLE_PROJECT_ID` that never matches. TC-NAMEFENCE-004 corrects the cited consumer path — `packages/cli/src/events.ts` does not exist — to the real consumers `packages/cli/src/edge.ts`, `packages/cli/src/production.ts` and `packages/mcp/src/serve.ts`, and records that the tracker-word exemption is vacuous at the change base (no `jiraProject`/`githubProject`/`jiraProjectKey` occurrence exists), so the TC asserts the exemption rule rather than a live occurrence. References point at spec v1.2; §7.2 recorded evidence follows the widened path set. |
 | 1.3 | 2026-11-30 | test-plan-writer agent (GH-408) | DoR iteration 2 remediation (`readiness-review/readiness-iter-2.md`, findings 1, 2 and 7) against spec v1.3; AC count stays 37 and TC count stays 49, every TC ID and family kept. TC-BRAND-001 and its §7.1 row now assert one thing: no new working-name/product-name literal, `forbidden-literals` green, and the registry's only edit is `registered` gaining exactly the two new M4 reference pages (`clones.md`, `products.md`) with `corpusBaseline`, `seedLiterals`, `scopeClasses`, `allowlist` and the `priorNamespace` classes unchanged — no widening beyond that; §7.2 gains the registry row. TC-NAMEFENCE-004, its precondition, the AC-F8-4 row and the NFR-4 row state the three declared compound residues (`PROJECT_KEY_PATTERN` alias beside `CLONE_KEY_PATTERN`, the fence-self literals in `scripts/checks/new-code-naming.ts` and its baseline, the scanner helper until phase 3) and assert zero unrenamed compounds outside them, with the grep evidence naming them. Three §7.2 rows (`allowlist-tripwire`, `exports-parity`, `prompt-conformance*`) read Existing – No Change (re-verify) and say why; the AC-F7-1 coverage row adds TC-PROSE-004, where the matcher cases are planted. TC-PROSE-004 records broader-set reasoned entries in the sweep evidence, never in the committed prose baseline (spec v1.3 F-7), so the permanent `pnpm check` scan stays the governed set. References point at spec v1.3. |
+| 1.4 | 2026-11-30 | test-plan-writer agent (GH-408) | DoR iteration 3 remediation (`readiness-review/readiness-iter-3.md`, finding 1 and nit 4) against spec v1.4; AC count stays 37 and TC count stays 49 in 18 families, every TC ID kept. §7.2 gains the prompt-required inventory row: `PROMPT_REQUIRED_COMMANDS` moves 30 → 32, the exact ordered list gains `products` and `clones`, the pinned tail `install`, `loop`, `provider`, `push`, `sync` keeps its order with `sync` last, and the five count pins (`tests/structure/install-conformance.test.ts`, `tests/behaviour/ceremony-cli.test.ts`, `tests/behaviour/entrypoint-two-bins.test.ts`, `tests/structure/daemon-production-composition.test.ts`, `tests/structure/events-production-composition.test.ts`) move in the same commit as the family addition (TC-REGRESSION-001). TC-LOCALDECL-005 adds the two remaining locator cases — a member carrying both live spellings (`root`+`cloneKey`) and a member carrying no locator — both refused as `projects.config-invalid` through the delivered `member-both-selectors`/`member-no-selector` rules, and the AC-F5-5 row now reads "exactly one locator required". TC-LOCALDECL-007 and the AC-F5-6 row extend the warning-channel absence to every declaration-reading command payload (`queue list`/`status` JSON reads and the MCP scope result) per spec v1.4. References point at spec v1.4 and ODR-0007 v1.4. |
 
 ## 10. Test Execution Log
 

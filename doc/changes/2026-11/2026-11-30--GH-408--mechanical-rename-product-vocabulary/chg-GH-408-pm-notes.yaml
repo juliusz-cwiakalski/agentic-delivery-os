@@ -7,9 +7,9 @@ branch: feat/GH-408/mechanical-rename-product-vocabulary
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-30T05:14:32.785Z }
-  specification: { started: null, completed: 2026-11-30T13:06:59.515Z }
-  test_planning: { started: null, completed: 2026-11-30T13:07:30.540Z }
-  delivery_planning: { started: null, completed: 2026-11-30T13:08:02.316Z }
+  specification: { started: null, completed: 2026-11-30T13:43:46.044Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -244,6 +244,29 @@ decisions:
       v1.4 separates the persisted repoKey fields from the local declaration's
       member locator and names the member field-alias pair. The re-gate is DoR
       iteration 3."
+    date: "2026-11-30"
+  - text: "DoR iteration 3 (2026-11-30): NOT_READY, iteration 3 of 3, escalated. All
+      iteration-2 findings resolved. One new major: phase 2 grows
+      PROMPT_REQUIRED_COMMANDS from 30 to 32, and five suites pin it at exactly
+      30 and are declared in no phase —
+      tests/structure/install-conformance.test.ts,
+      tests/behaviour/ceremony-cli.test.ts,
+      tests/behaviour/entrypoint-two-bins.test.ts,
+      tests/structure/daemon-production-composition.test.ts and
+      tests/structure/events-production-composition.test.ts. Phase 2's exit
+      (which runs the behaviour and structure tiers) cannot be green. Five nit:
+      the fence-self residue lives in the check's test not its baseline; two
+      plan sentences say 'baseline entry' for the vendor noun; AC-F5-6 omits the
+      other declaration consumers and TC-LOCALDECL-005 lacks two locator cases;
+      Appendix E's PR/CI bullet sits inside the Done conjunction; the plan
+      sources cite spec/test-plan v1.2 and ODR v1.3 instead of v1.3/v1.3/v1.4.
+      PM decision (explicit, recorded): the escalation is accepted and option
+      (a) is chosen — one bounded plan revision declaring the five pin suites
+      plus the small spec/test-plan nits, then a scope-only confirmation. This
+      is not a stalemate and not a bypass: the defect is mechanical and the
+      reviewer named the exact fix; the 3-iteration cap is exceeded only for a
+      confirmation that the declared scope now covers the five files. Evidence:
+      readiness-review/readiness-iter-3.md."
     date: "2026-11-30"
 open_questions: []
 blockers: []

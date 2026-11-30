@@ -4,12 +4,12 @@ workItemRef: GH-408
 # Title (tracker title, adopted verbatim): M4-S40: Mechanical rename to the
 # product vocabulary: projectKey and repoKey to cloneKey, projects to products,
 # repos to clones, and the two meanings of --project (M4)
-# Sources: chg-GH-408-spec.md (v1.2; F-1..F-12, DM-1..DM-8, NFR-1..NFR-10,
+# Sources: chg-GH-408-spec.md (v1.4; F-1..F-12, DM-1..DM-8, NFR-1..NFR-10,
 # the 37 ACs AC-F1-1..AC-F12-1 including the new AC-F5-5, AC-F5-6, AC-F7-4,
 # AC-F8-4 and AC-F8-5, Appendix A the compatibility boundary, Appendix E the
 # Definition of Done, section 12 the owner-acceptance items 1..11),
-# chg-GH-408-test-plan.md (v1.2; 18 families, 49 TCs, section 7.2 the pin
-# movements), ODR-0007 v1.3 (Proposed) and ODR-0006.
+# chg-GH-408-test-plan.md (v1.4; 18 families, 49 TCs, section 7.2 the pin
+# movements), ODR-0007 v1.4 (Proposed) and ODR-0006.
 #
 # Plan revision 1.1 (Definition of Ready iteration 1,
 # readiness-review/readiness-iter-1.md, findings 2, 5, 9, 12 and 13). The
@@ -80,11 +80,35 @@ workItemRef: GH-408
 #   - the phase-2 exit names the real suite path
 #     tests/structure/rename-drill-doc.test.ts (finding 6).
 #
-# Declared paths (revision 1.3): 500 = 475 existing at the base + 25 new;
-# phase 1: 17 (4 + 13), phase 2: 239 (232 + 7), phase 3: 104 (104 + 0),
+# Plan revision 1.4 (Definition of Ready iteration 3,
+# readiness-review/readiness-iter-3.md, finding 1, nits 3 and 6). The
+# schema, the tier, the five-phase shape, the five summaries, the phase
+# roles and every AC and TC assignment of revision 1.3 are kept, and the
+# 500 declared paths of revision 1.3 are kept unchanged. What changes:
+#   - five suites that pin the prompt-required inventory at exactly 30 are
+#     declared in phase 2 (finding 1): tests/structure/
+#     install-conformance.test.ts, tests/behaviour/ceremony-cli.test.ts,
+#     tests/behaviour/entrypoint-two-bins.test.ts, tests/structure/
+#     daemon-production-composition.test.ts and tests/structure/
+#     events-production-composition.test.ts. Phase 2 grows
+#     PROMPT_REQUIRED_COMMANDS to 32 and its exit runs bun test
+#     tests/behaviour tests/structure tests/golden, so each of the five
+#     fails the moment the inventory grows and can only be greened by its
+#     own edit; the movement is stated in phase 2 (TC-REGRESSION-001);
+#   - the two sentences that placed the broader sweep's vendor-noun
+#     exception in a baseline entry (the phase-3 matcher paragraph and the
+#     phase-4 planted case) follow spec v1.3 F-7: a reasoned entry in the
+#     change's sweep evidence (pm-notes), never in the committed pnpm
+#     check prose baseline (nit 3);
+#   - the sources block cites spec v1.3, test plan v1.3 and ODR-0007 v1.4,
+#     the committed artifacts; the later versions changed wording only and
+#     no scope or assignment (nit 6).
+#
+# Declared paths (revision 1.4): 505 = 480 existing at the base + 25 new;
+# phase 1: 17 (4 + 13), phase 2: 244 (237 + 7), phase 3: 104 (104 + 0),
 # phase 4: 15 (10 + 5), phase 5: 125 (125 + 0). No path is declared twice.
-# Revision 1.2 declared 499 (474 + 25); revision 1.3 adds the one existing
-# registry path to phase 2.
+# Revision 1.3 declared 500 (475 + 25); revision 1.4 adds the five existing
+# pin suites to phase 2.
 #
 # Measured inventories (at the GH-408 base; re-measured by the phase that
 # moves them; no count is copied from any record or ticket):
@@ -597,6 +621,25 @@ phases:
     #     (tests/checks/reference-page-parity.test.ts) gain the new families
     #     and their M4 reference pages while the projects and repos rows stay;
     #     the install-conformance mutants follow.
+    #     The five suites that pin the inventory itself are declared in this
+    #     phase (revision 1.4; readiness-iter-3 finding 1; TC-REGRESSION-001;
+    #     each fails the moment the inventory grows and can only be greened
+    #     by its own edit):
+    #       tests/structure/install-conformance.test.ts (line 33 plus the
+    #         exact ordered list),
+    #       tests/behaviour/ceremony-cli.test.ts (line 76),
+    #       tests/behaviour/entrypoint-two-bins.test.ts (lines 212, 219, 375),
+    #       tests/structure/daemon-production-composition.test.ts
+    #         (lines 73, 152),
+    #       tests/structure/events-production-composition.test.ts
+    #         (lines 47, 84).
+    #     PROMPT_REQUIRED_COMMANDS 30 → 32; the exact ordered list gains
+    #     `products` and `clones` ahead of the tail; the tail remains
+    #     `install`, `loop`, `provider`, `push`, `sync` in that order with
+    #     `sync` last (32nd; the tail assertions at(-1)..at(-5) keep their
+    #     meaning and the thirtieth-and-last wording retires); the five pin
+    #     suites move in the same commit as the family addition, never as a
+    #     later fix-forward.
     #   - reference and registry pages: the new M4 pages document the live
     #     families; the m2 projects, repos, board and queue pages document
     #     the aliases, the live flags and the retained error-code identifiers
@@ -658,6 +701,11 @@ phases:
     # Exit (targeted; TMPDIR=$PWD/tmp/tmpdir; all green before the commit):
     #   pnpm typecheck
     #   bun test tests/behaviour tests/structure tests/golden
+    #     (runs the five inventory pin suites: PROMPT_REQUIRED_COMMANDS
+    #     30 → 32; the exact ordered list gains `products` and `clones`
+    #     ahead of the tail; the tail remains `install`, `loop`, `provider`,
+    #     `push`, `sync` with `sync` last (32nd); the five pin suites move
+    #     in the same commit; TC-REGRESSION-001)
     #   bun test tests/checks/doc-conformance.test.ts tests/checks/help-guide-coverage.test.ts tests/checks/reference-page-parity.test.ts tests/checks/install-conformance-mutants.test.ts tests/checks/error-table-sync.test.ts tests/checks/ignore-rules.test.ts tests/checks/ignore-rules-namespace.test.ts tests/checks/namespace-tree.test.ts tests/checks/namespace-fresh-clone.test.ts tests/checks/config-default-positions.test.ts tests/checks/identity-docs.test.ts tests/checks/install-lifecycle-docs.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/owner-hold-doc.test.ts tests/structure/rename-drill-doc.test.ts
     #   bun run scripts/checks/ignore-rules.ts && bun run scripts/checks/namespace-tree.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/error-table-sync.ts && bun run scripts/checks/forbidden-literals.ts && bun run scripts/checks/new-code-naming.ts
     #     (the forbidden-literals scan is green with the two new reference
@@ -768,6 +816,7 @@ phases:
         - "tests/behaviour/board-selection-unbound.test.ts"
         - "tests/behaviour/board-shared-source.test.ts"
         - "tests/behaviour/board-write-discipline.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
         - "tests/behaviour/ceremony-mirror-composition.test.ts"
         - "tests/behaviour/clone-identity-fixtures.test.ts"
         - "tests/behaviour/clones-list-contract.test.ts"
@@ -789,6 +838,7 @@ phases:
         - "tests/behaviour/engine-first-cross-surface.test.ts"
         - "tests/behaviour/entrypoint-composition.test.ts"
         - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
         - "tests/behaviour/harness-config.test.ts"
         - "tests/behaviour/host-index-worktree-pin.test.ts"
         - "tests/behaviour/install-family-surface.test.ts"
@@ -906,11 +956,14 @@ phases:
         - "tests/structure/board-mounting.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
         - "tests/structure/declared-product-key.test.ts"
         - "tests/structure/dispatch-bash-authority.test.ts"
         - "tests/structure/dispatch-composition.test.ts"
         - "tests/structure/entrypoint-bin.test.ts"
         - "tests/structure/event-state-additivity.test.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/install-conformance.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/loop-production-composition.test.ts"
         - "tests/structure/loop-production-session.test.ts"
@@ -984,8 +1037,13 @@ phases:
     # the prose is comment lines plus usage/heredoc bodies only, so
     # identifiers such as require_project_root and ADOS_LOCAL_PROJECT_FILES
     # and runtime strings are never matched. An external vendor's own noun
-    # (Google Cloud project) is allowed only through a baseline entry that
-    # carries a non-empty reason. CLAUDE.md is a tracked symlink to
+    # (Google Cloud project) is allowed only through a reasoned entry that
+    # carries a non-empty reason (spec v1.3 F-7). The broader sweep is a
+    # change-head proof, not a permanent scan: such a reasoned entry is
+    # recorded in the change's sweep evidence (the pm-notes entry of this
+    # phase's exit and of phase 5) and never in the committed pnpm check
+    # prose baseline, whose stale-entry rule governs only the governed
+    # surfaces. CLAUDE.md is a tracked symlink to
     # AGENTS.md: it is deduplicated, scanned once as AGENTS.md, and is not
     # declared or edited separately. project-generated is a retained machine
     # token recorded in the allow-list and never rewritten.
@@ -1407,8 +1465,11 @@ phases:
     #     title that cites its record or ticket; require_project_root never
     #     matched in the installer; the symlink scanned once; an external
     #     vendor's own noun, "Google Cloud project", passes only through a
-    #     reason-bearing baseline entry and fails with no entry or an empty
-    #     reason; a screaming-snake environment-variable token,
+    #     reasoned entry with a non-empty reason, injected through the test
+    #     seam (a broader-set reasoned entry is recorded in the change's
+    #     sweep evidence, never in the committed pnpm check prose baseline:
+    #     spec v1.3 F-7), and fails with no entry or an empty reason; a
+    #     screaming-snake environment-variable token,
     #     GOOGLE_PROJECT_ID, never matches); no violation
     #     is ever written into the committed tree (TC-PROSCAN-001/002).
     # (e) Wiring. The prose scan joins the pnpm check aggregate in
