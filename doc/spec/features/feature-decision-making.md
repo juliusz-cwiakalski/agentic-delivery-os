@@ -94,7 +94,7 @@ Selection:    archetype=selection (R2/R3) → @decision-advisor delegates bounde
 | `.opencode/command/plan-decision.md` | Plan Decision command | Interactive planning session (triage → classify → rigor → rights → D2–D9) |
 | `.opencode/command/write-decision.md` | Write Decision command | Renders the record proportionally by rigor; keeps recommendation ≠ decision; refuses auto-Accept of R2/R3 |
 | `.opencode/command/review-decision.md` | Review Decision command | Delegates an independent challenge to `@decision-critic` |
-| `.ai/agent/decision-instructions.md` | Project-local instructions | Optional project-specific strategic context + tracking conventions (read by advisor + critic when present) |
+| `.ai/agent/decision-instructions.md` | repository-local instructions | Optional repository-specific strategic context + tracking conventions (read by advisor + critic when present) |
 
 ## Non-Functional Requirements
 
@@ -133,7 +133,7 @@ Selection:    archetype=selection (R2/R3) → @decision-advisor delegates bounde
 - **Decision advisor prompt:** `.opencode/agent/decision-advisor.md` (includes the evidence-delegation contract, R1 default-local rule, and license-as-human-step).
 - **Decision critic prompt:** `.opencode/agent/decision-critic.md`.
 - **Commands:** `/plan-decision`, `/write-decision`, `/review-decision` (`.opencode/command/*.md`).
-- **Project-local config:** `.ai/agent/decision-instructions.md`.
+- **repository-local config:** `.ai/agent/decision-instructions.md`.
 - **Sibling spec (record artifact, not duplicated here):** [feature-decision-records.md](feature-decision-records.md) — naming, front matter, lifecycle, governance.
 - **Sibling spec (evidence delegation target):** [feature-external-researcher.md](feature-external-researcher.md) — decision-evidence gathering mode.
 - **Record-artifact reference:** [decision-records-management.md](../../guides/decision-records-management.md).

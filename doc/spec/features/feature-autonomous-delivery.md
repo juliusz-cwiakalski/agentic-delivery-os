@@ -133,7 +133,7 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   `<host root>/owner-hold`, the example reads the fixed default path there, and
   the environment source is the relocation-safe way to hold a host that sets the
   override. There is no marker-path override, existing state is never migrated,
-  and the hold never narrows to one project. The typed engine enforces the same fact:
+  and the hold never narrows to one product. The typed engine enforces the same fact:
   a held pass emits no next action, `owner-hold` is the first blocking reason
   (`lanes` shows it for gated entries that are not active or stuck parks, which
   keep their park reason), claim (with or without a ref, before selection) and
@@ -171,7 +171,7 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   results with a populated MR web URL, and eliminates the false "Could not fetch
   issue state" warnings that misdiagnosed "wrong platform CLI" as a
   network/rate-limit problem. `build_delivery_prompt` is platform-neutral (no
-  literal `gh` commands) so the PM prompt no longer contradicts a GitLab project
+  literal `gh` commands) so the PM prompt no longer contradicts a GitLab product
   config. `batch-deliver.sh` Mode B supports GitLab end-to-end (list / CI-gate
   via pipelines / merge), including GitLab merge-status polling with
   stale-conflict no-op-push recovery. The blocked label
@@ -228,7 +228,7 @@ Subcommands:           deliver-ticket.sh --is-delivering [REF]
 - **PM LLM stream hangs:** the liveness watchdog (INV-DM-5) sees no session traffic for ≥ threshold → kill-and-resume the PM; the session resumes from committed artifacts + pm-notes.
 - **Agent hits a forbidden-folder permission prompt:** same detection — no session traffic → stuck → kill+restart (autonomous mode must not block on an unseen prompt).
 - **opencode internally detaches its own grandchildren:** the signal trap kills the child's process group; grandchildren opencode itself `setsid`-detached (LLM transport, bash-tool subprocesses) can escape the group kill. Accepted known limitation; a defense-in-depth sweep by session id can be added if orphans are observed.
-- **Tracker API rate-limit / network error during classification:** `classify_result` returns `state-unverified` (only after the artifact ladder finds no evidence); the iteration does not burn a restart slot. (Platform-aware since GH-148: on a healthy GitLab project this no longer misfires as a rate-limit — the dispatch seam uses the correct CLI.)
+- **Tracker API rate-limit / network error during classification:** `classify_result` returns `state-unverified` (only after the artifact ladder finds no evidence); the iteration does not burn a restart slot. (Platform-aware since GH-148: on a healthy GitLab product this no longer misfires as a rate-limit — the dispatch seam uses the correct CLI.)
 - **Rebase conflict during Mode B merge:** an AI agent resolves conflicts, pushes, and the quality gates re-run before the squash-merge.
 
 ## Technical Architecture & Codebase Map

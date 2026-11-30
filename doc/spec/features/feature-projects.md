@@ -18,7 +18,7 @@ links:
 
 Delivery state is scoped per clone. Two layers resolve it: the **host root**
 — an absolute `<PREFIX>_STATE_DIR` environment override when set, otherwise the
-injected home plus `brand.stateDirectoryName` — and a **project state root**
+injected home plus `brand.stateDirectoryName` — and a **clone state root**
 `<host root>/projects/<clone identity>` minted once from the checkout's
 clone-identity marker. The host root keeps only host-wide documents: the derived
 host index `host-index.json` and the host-wide owner-hold marker; a
@@ -34,7 +34,7 @@ the delivered field names (`repoKey`, `projectKey`) until the mechanical rename.
 it reads the host index, derives every state location from its key, and projects
 each checkout's handover state and daemon reachability. It writes no index or
 store content; the two permitted side effects are named under Read-only below.
-The `projects` command family names project groups described in [Project
+The `projects` command family names product groups described in [Project
 Groups](feature-project-groups.md); the same flat payload is also served by the
 delivered `projects list --flat` alias.
 
@@ -44,12 +44,12 @@ this page states the delivered behaviour. The command rename that makes `repos`
 the flat record set is recorded in
 [ODR-0004](../../decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md).
 
-## Host root and project root
+## Host root and repository root
 
 | Layer | Path | Holds |
 |---|---|---|
 | Host root | an absolute `<PREFIX>_STATE_DIR` override, else the current default root when it exists, else the prior-identity default root when it exists, else the current default root (first use) | `host-index.json`, `owner-hold`, `projects/`, `unbound/` |
-| Project root | `<host root>/projects/<clone identity>` | The delivered store layout under workspace `default`: ledger, header, index, fence, `documents.<ws>/`, `quarantine.<ws>/`, the audit chain key, the retro sidecar and its lock, and the retro chain key |
+| Repository root | `<host root>/projects/<clone identity>` | The delivered store layout under workspace `default`: ledger, header, index, fence, `documents.<ws>/`, `quarantine.<ws>/`, the audit chain key, the retro sidecar and its lock, and the retro chain key |
 
 The state-scope policy lives once, in the app tier
 (`packages/core/src/app/state-scope.ts`), is exported from the existing
@@ -59,7 +59,7 @@ daemon settings composing site, the dispatch state root, the retro sidecar
 location, the owner-hold read (host root only), and the CLI-independent shell
 fallback. No surface composes a state directory from a home and a brand value.
 
-The workspace identifier stays `default` inside every project root, and the store
+The workspace identifier stays `default` inside every repository root, and the store
 layout inside a root is the delivered layout unchanged: isolation comes from the
 root, not from re-keying the workspace.
 
@@ -76,7 +76,7 @@ environment names are never read, so an override cannot silently cross
 identities.
 
 While the fallback holds, no current default root is created — the
-anti-orphaning guarantee — and because a project store is single-rooted the prior
+anti-orphaning guarantee — and because a clone store is single-rooted the prior
 root serves reads **and** the ordinary store operations that follow, so nothing is
 moved, copied, or rewritten. When both default roots exist the current root wins
 and the prior root is reported once as not used by the prior-identity fallback
@@ -97,7 +97,7 @@ guide.
 The **clone identity marker** is one JSON document inside the checkout's git
 **common** directory (`project-identity.json`, schema
 `delivery.projects.identity.v1`). It records the clone identity — delivered
-under the field name `projectKey` — a random 128-bit project identifier, and
+under the field name `projectKey` — a random 128-bit clone identifier, and
 the mint-time basename. It is created once through an atomic synced sibling
 plus link at mode `0600`, is never rewritten, is shared by every linked
 worktree of the clone, and travels with a renamed or moved checkout.
@@ -112,12 +112,12 @@ different repositories that share a basename mint different clone identities.
 Because the mint-time basename travels in the marker, a rename or a move
 changes only the reported checkout root. Because the marker lives in the shared
 common directory, a linked worktree resolves the same clone identity and the
-same project state root as its main checkout — never a path-derived substitute.
+same clone state root as its main checkout — never a path-derived substitute.
 
 The clone-identity pattern is exported under its vocabulary name
 `CLONE_KEY_PATTERN`; the delivered export `PROJECT_KEY_PATTERN` stays exported
 as the same-value alias, and both denote the clone identity until the
-mechanical rename (GH-408). The resolved project scope serves the clone
+mechanical rename (GH-408). The resolved clone scope serves the clone
 identity as the read-only `cloneKey` member beside the delivered
 `projectKey` field — a served read that writes nothing: the marker field, the
 host-index field, and the `projects list --flat` alias payload keep their
@@ -137,7 +137,7 @@ declared key — the credential, manifest, and workspace consumers own those
 enforcement points; nothing on this page enforces it. New code names the
 concept `declaredProductKey`, keeping the *declared* qualifier while the
 legacy names (`projectKey`, the `projects` family) exist; the mechanical
-rename (GH-408) may drop it. The noun *project* is retired from the model's
+rename (GH-408) may drop it. The noun `project` is retired from the model's
 own vocabulary — the delivered vocabulary table records the retirement and
 the legacy-name exceptions
 ([ubiquitous language](../../overview/ubiquitous-language.md#the-delivery-vocabulary)).
@@ -196,13 +196,13 @@ the lane surfaces that carry a lane's worktree path
 ([Dispatch Engine](feature-dispatch-engine.md), [Scheduling Engine](feature-scheduling-engine.md),
 [Board](feature-board.md)).
 
-Absent is not corrupt: no index means no registered project, an empty list,
+Absent is not corrupt: no index means no registered clone, an empty list,
 revision `0`, and exit success. A present but unreadable or unparsable index is
 corruption for a read and is replaced by maintenance, which preserves the corrupt
 bytes once as a timestamped sibling.
 
 **Collision guard.** If registration finds the minted key already held under a
-different project identifier, the index keeps the existing entry unchanged and
+different clone identifier, the index keeps the existing entry unchanged and
 advances no revision; the colliding invocation warns once and reports
 `projects.state-unavailable` at exit `2` naming its own checkout root, its key,
 and the conflicting identifier. It never adopts that state root.
@@ -265,11 +265,11 @@ and the conflicting identifier. It never adopts that state root.
   negative. Two runs over unchanged state are byte-identical.
 - **Exit projection.** `0` produced; `1` refused (unknown verb, an unusable
   state-directory override, or the invoking checkout's identity cannot be
-  read); `2` the host index, a project state location, or a row's gate
+  read); `2` the host index, a clone state location, or a row's gate
   evaluation (an unreadable evidence ledger or an unresolvable row identity)
   prevents an honest answer. No other code is produced by the family.
 - **Read-only.** No maintenance, no prune, no corrupt-file replacement, no
-  project-root creation, no migration, and no index or store-content write.
+  repository-root creation, no migration, and no index or store-content write.
   Exactly two side effects are permitted: the create-once clone identity marker
   minted inside the invoking checkout's git common directory when it is absent (the same
   write every composed command performs), and the removal of a leftover `*.tmp`
@@ -329,7 +329,7 @@ cross-record fold.
 closed reason vocabulary `daemon-not-mounted`, `state-absent`, `socket-absent`,
 `socket-unreachable`. The mount capability is injected: the shipped build
 composes none, declares `daemon-not-mounted`, and performs no probe. A mounted
-composition derives the socket path from the **project** state root through the
+composition derives the socket path from the **clone** state root through the
 delivered settings rule and performs one bounded, write-free connect with no
 payload and no command.
 
@@ -337,25 +337,25 @@ payload and no command.
 
 | Cell | Condition | Outcome |
 |---|---|---|
-| First use | Project root absent, no delivered store artifact at the host root | Ordinary (exit `0`, no warning, `handoverState` `shell`) |
-| Legacy warning | Project root absent while the host root still holds a delivered store artifact | One bounded warning naming the migration guide; nothing moved, no exit change |
-| Unreadable root | Project root present but unreadable or not a directory | `repos.state-unavailable`, exit `2`, naming the clone identity (delivered field `projectKey`) and its state location |
+| First use | Repository root absent, no delivered store artifact at the host root | Ordinary (exit `0`, no warning, `handoverState` `shell`) |
+| Legacy warning | Repository root absent while the host root still holds a delivered store artifact | One bounded warning naming the migration guide; nothing moved, no exit change |
+| Unreadable root | Repository root present but unreadable or not a directory | `repos.state-unavailable`, exit `2`, naming the clone identity (delivered field `projectKey`) and its state location |
 | Uncreatable marker | The clone identity marker cannot be created | `repos.state-unavailable`, exit `2`, naming the checkout root and the failing marker path |
 
 The legacy predicate is closed over the delivered store artifact names and
 excludes the host index (and its corrupt siblings), the owner-hold marker, the
-project container, and the `unbound` scope.
+projects container, and the `unbound` scope.
 
 ## Owner hold
 
-The owner hold is host-wide: the marker is read at the host root, no per-project
+The owner hold is host-wide: the marker is read at the host root, no per-clone
 marker exists, and the brand-derived environment source keeps its precedence. One
-hold stops every project on the host.
+hold stops every clone on the host.
 
 ## Migration
 
 Migration is one-step and operator-run: move the populated store into one
-designated primary project's root, keeping every name and mode, and leave the
+designated primary repository's root, keeping every name and mode, and leave the
 owner-hold marker and the host index at the host root. Nothing is rewritten, so
 the inverse move restores the previous reads. The procedure, the main-checkout
 choice, and the override caveat are documented in
@@ -374,9 +374,9 @@ No automatic migration, migration command, or re-attribution exists.
 - [Branding Seam](feature-branding-seam.md) — `stateDirectoryName` naming the host
   root.
 - [Audit Ledger](feature-audit-ledger.md) — the runtime-aware edge's audit store,
-  opened at the project root.
+  opened at the repository root.
 - [Resident Dispatch Daemon](feature-resident-daemon.md) — the socket path derived
-  from the project state root by the composing site.
+  from the clone state root by the composing site.
 - [Engine-first Delivery Operations](../../guides/engine-first-operations.md) — the
   operator routine that reads the `repos list` gate block and performs a
   per-repository flip or reversal.
@@ -386,4 +386,4 @@ No automatic migration, migration command, or re-attribution exists.
 
 ### The post-move host index (GH-365)
 
-`install migrate` moves the host state root byte-preservingly to `<home>/<brand.stateDirectoryName>` (`~/.jaiship-state`). `host-index.json` is a derived cache: a store-opening invocation re-derives every `stateLocation` from its key, and a stale `stateLocation` is reported as the delivered warning that never redirects a read — every reported location is under the new root and no read targets the prior root. The per-project group document `<repo>/<configDirectoryName>/projects.yaml` is an operator-local, git-ignored overlay, never a tracked or project-committed artifact.
+`install migrate` moves the host state root byte-preservingly to `<home>/<brand.stateDirectoryName>` (`~/.jaiship-state`). `host-index.json` is a derived cache: a store-opening invocation re-derives every `stateLocation` from its key, and a stale `stateLocation` is reported as the delivered warning that never redirects a read — every reported location is under the new root and no read targets the prior root. The per-product group document `<repo>/<configDirectoryName>/projects.yaml` is an operator-local, git-ignored overlay, never a tracked or repository-committed artifact.

@@ -119,7 +119,7 @@ The budget is per delivery and counts admitted restarts, not sessions, processes
 | Count at or above the bound | `refuse-budget` with `dispatch.restart-budget-exceeded`, exit `1`, and the reason/restarts/history-reference corpus |
 | Unreadable store, unknown record kind, torn or gapped ordinals, schema mismatch, missing keys, or permission denial | `unevaluable` with the classified state identity and a non-admitting decision |
 
-An unevaluable gate never fabricates count `0`, never admits, and never falls back to `fallback.internal`. The permission-denied identity projects exit `1`; the remaining state identities project exit `2` per their delivered rows.
+An unevaluable gate never fabricates count `0`, never admits, and never falls back to `fallback.internal`. The permission-denied identity projects exit `1`; the remaining state identities map to exit `2` per their delivered rows.
 
 An admitted restart appends one `economics.restart` record through a fresh fence and reads it back before reporting success. A replay of the same `(run, ordinal)` appends nothing. A failed append is classified and never consumable as captured economics. The first refusal that observes exhaustion ensures the single terminal `economics.budget-exhaustion` record exists; later refusals re-read the same terminal truth and neither overwrite nor fork it.
 

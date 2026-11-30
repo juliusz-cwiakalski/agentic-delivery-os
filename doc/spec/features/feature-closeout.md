@@ -170,7 +170,7 @@ When the merged delivery request is not observed (no merged request), the step i
 
 #### Checkout restore
 
-The restore target is the merged delivery request's target ref; when no merged request is observed, the fallback is the pinned v1 integration base `main-tools`. The integration base is compiled contract data, not a configuration key; an installed project whose integration branch differs relies on the merged request's target ref (the normal path). The resolved base is recorded in the plan and output.
+The restore target is the merged delivery request's target ref; when no merged request is observed, the fallback is the pinned v1 integration base `main-tools`. The integration base is compiled contract data, not a configuration key; an installed product whose integration branch differs relies on the merged request's target ref (the normal path). The resolved base is recorded in the plan and output.
 
 - The current checkout is classified as already at the base, on the delivery branch, detached at the delivery head, unrelated, or missing.
 - Already at the base is `satisfied` with zero switch. An unrelated checkout is `satisfied` with `already-elsewhere` evidence and is never hijacked.
@@ -246,7 +246,7 @@ canonical title never becomes a target: the step is `skipped-noop` with
 never guesses a target by title similarity or derivation. Normalization reaches
 only whitespace and the prefix — a different milestone number or a different
 title still mismatches. A declaration of `none` is `skipped-gap` with
-`milestone-construct-absent`: the project has no milestone construct, which is a
+`milestone-construct-absent`: the product has no milestone construct, which is a
 declared gap rather than a withheld closure.
 
 The exit review is the gate. One bounded adapter-local read returns the record

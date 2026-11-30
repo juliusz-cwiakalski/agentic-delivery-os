@@ -48,8 +48,8 @@ The authoritative selection is [ADR-0003](../../decisions/ADR-0003-oss-monorepo-
 | 1 | Defaults | Typed catalog declarations and the shipped defaults-position manifest |
 | 2 | System | Linux ordered `XDG_CONFIG_DIRS` (default `/etc/xdg`), macOS `/Library/Application Support`, Windows `%PROGRAMDATA%` |
 | 3 | User-global | Linux `XDG_CONFIG_HOME` or `~/.config`, macOS `~/Library/Application Support`, Windows `%APPDATA%` |
-| 4 | Project-committed | `<repo>/<configDirectoryName>/config.yaml`, or the selected file |
-| 5 | Project-local | `<repo>/<configDirectoryName>/config.local.yaml` |
+| 4 | Repository-committed | `<repo>/<configDirectoryName>/config.yaml`, or the selected file |
+| 5 | Repository-local | `<repo>/<configDirectoryName>/config.local.yaml` |
 | 6 | Environment | Catalog-declared names built from `<environmentPrefix>` and dotted paths |
 | 7 | CLI | Catalog-declared flag mappings |
 
@@ -61,19 +61,19 @@ When the invoking identity declares a prior identity (the `jaiship` bin declares
 
 | Layer | Candidate order | Both present | Explicit selection |
 |---|---|---|---|
-| Project-committed | current `<repo>/<configDirectoryName>/config.yaml` → prior `<repo>/<priorConfigDirectoryName>/config.yaml` → delivered `missing` skip | current file read; prior reported `config-skipped` | the selected file occupies the slot; no layer falls back |
-| Project-local | current `<repo>/<configDirectoryName>/config.local.yaml` → prior `<repo>/<priorConfigDirectoryName>/config.local.yaml` → delivered `missing` skip | current file read; prior reported `config-skipped` | `selected-config` skip, no fallback |
+| Repository-committed | current `<repo>/<configDirectoryName>/config.yaml` → prior `<repo>/<priorConfigDirectoryName>/config.yaml` → delivered `missing` skip | current file read; prior reported `config-skipped` | the selected file occupies the slot; no layer falls back |
+| Repository-local | current `<repo>/<configDirectoryName>/config.local.yaml` → prior `<repo>/<priorConfigDirectoryName>/config.local.yaml` → delivered `missing` skip | current file read; prior reported `config-skipped` | `selected-config` skip, no fallback |
 
-The current file wins whenever it exists and the prior file is then reported **not used**; the prior file is read (as that same layer, with its real path recorded as the loaded file **and as the origin of every value it supplies**) only when the current file is absent. Machine-global layers never fall back, because the transitional claim is about artifacts the product created in a workspace. The fallback is strictly read-only — no write, copy, move, or deletion ever targets the prior directory — and is **not** a configuration warning, so `--strict` is unchanged and a prior read cannot become `config.warning.strict`. Skips, error codes, and warning kinds are unchanged.
+The current file wins whenever it exists and the prior file is then reported **not used**; the prior file is read (as that same layer, with its real path recorded as the loaded file **and as the origin of every value it supplies**) only when the current file is absent. Machine-global layers never fall back, because the transitional claim is about artifacts the tool created in a workspace. The fallback is strictly read-only — no write, copy, move, or deletion ever targets the prior directory — and is **not** a configuration warning, so `--strict` is unchanged and a prior read cannot become `config.warning.strict`. Skips, error codes, and warning kinds are unchanged.
 
-The fallback is exercised by the delivered **composition-time acquisition**: the production composition resolves the daemon and lane settings over one read-only project-configuration acquisition before any handler runs, so every composed invocation performs it and `status --json` exercises the prior read without the change adding an acquisition to any command. The read reports itself once per source kind per composed program through the prior-identity fallback notice (`prior-identity-fallback`, reasons `config-read` and `config-skipped`) on stderr in every mode including `--json`, never in a payload and with no exit-code change. The notice survives a composition that then fails: the composition hands each notice line it already produced to the entrypoint's containment outcome, so an invalid working-name override that still reads the prior file emits its `config-read` line before `fallback.internal` answers at exit `2`, with the delivered summary and a clean payload. The operator-facing description is the [Local Install and Prior-Identity Transition](../../guides/local-install.md) guide.
+The fallback is exercised by the delivered **composition-time acquisition**: the production composition resolves the daemon and lane settings over one read-only repository-configuration acquisition before any handler runs, so every composed invocation performs it and `status --json` exercises the prior read without the change adding an acquisition to any command. The read reports itself once per source kind per composed program through the prior-identity fallback notice (`prior-identity-fallback`, reasons `config-read` and `config-skipped`) on stderr in every mode including `--json`, never in a payload and with no exit-code change. The notice survives a composition that then fails: the composition hands each notice line it already produced to the entrypoint's containment outcome, so an invalid working-name override that still reads the prior file emits its `config-read` line before `fallback.internal` answers at exit `2`, with the delivered summary and a clean payload. The operator-facing description is the [Local Install and Prior-Identity Transition](../../guides/local-install.md) guide.
 
 ### Discovery and CI controls
 
 - Discovery starts at the current directory and stops at the first git root; linked-worktree `.git` files are supported. It never searches above that root.
 - `--project-root <directory>` supplies an explicit bounded root even outside git. It does not enable a CI-disabled source.
 - Only the root files are read, never intermediate or parent decoys.
-- With `CI=true`, system, user-global and repository-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-repository-local-config` (the permanent alias `--enable-project-local-config` enables the same layer).
+- With `CI=true`, system, user-global and repository-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-repository-local-config` (the permanent alias `--enable-repository-local-config` enables the same layer).
 - A selected file makes repository-local `selected-config` regardless of CI, root or local enablement, with no local read.
 - Skip evidence is first-match and ordered: system and user-global (`ci-disabled`, then `missing`), repository-committed (`no-git-root`, then `missing`, never when selected), repository-local (`selected-config`, `ci-disabled`, `no-git-root`, `missing`). A skipped source is never read.
 - A missing or unreadable selected file fails `config.value.invalid`; it is not reported as an optional skip.
@@ -126,23 +126,23 @@ The full field contract, evaluation semantics, and defaults are documented in [P
 
 ### Per-repository provider policy
 
-"Per-project provider overrides" is answered by the repository-owned layers, not by a project-keyed branch. A provider policy element — a descriptor, a chain, a profile, a watch target, or a budget — resolves through the same layered resolver as every other setting. Five layers can declare a provider value; the environment and CLI layers remain resolver layers but carry no declared provider node:
+"Per-repository provider overrides" is answered by the repository-owned layers, not by a repository-keyed branch. A provider policy element — a descriptor, a chain, a profile, a watch target, or a budget — resolves through the same layered resolver as every other setting. Five layers can declare a provider value; the environment and CLI layers remain resolver layers but carry no declared provider node:
 
 | Priority | Layer | Source |
 |---:|---|---|
 | 1 | Defaults | Typed catalog declarations and the shipped defaults manifest |
 | 2 | System | Platform configuration directories |
 | 3 | User-global | Operator configuration directory |
-| 4 | Project-committed | `<repo>/<configDirectoryName>/config.yaml`, or the selected file |
-| 5 | Project-local | `<repo>/<configDirectoryName>/config.local.yaml` |
+| 4 | Repository-committed | `<repo>/<configDirectoryName>/config.yaml`, or the selected file |
+| 5 | Repository-local | `<repo>/<configDirectoryName>/config.local.yaml` |
 
 The highest declaring layer wins for each value; repository-local beats repository-committed; record maps merge by child name, so a lower layer's sibling values survive; lists replace whole, including a chain's `entries` and a budget's `entries`; `reset` removes inherited descendants; and every effective value reports its exact winning origin. Origin grammar is unchanged: a file value reports `layer=<layer> file=<path> line=<n>`, and `config debug` / `config get <key> --show-origin` expose the same truth for the provider subtree as for any other key.
 
 A repository-layer provider document is validated before it is merged, like every other layer, so a wrong-typed or unknown provider element refuses with the delivered `config.*` identity, and a semantically invalid element refuses the provider's `provider.chain.invalid` naming the offending field. Either way the run fails and never falls back to a machine-global value. Because the environment and CLI layers declare no provider node, a provider-shaped environment name refuses `config.environment.unmapped`, a provider-shaped flag refuses `config.key.unknown`, and this feature introduces no environment variable and no flag.
 
-Under `CI=true` the repository-committed document is the CI-visible provider policy: it is read, and repository-local is reported `ci-disabled` with no read of it, unless `--enable-repository-local-config` enables that layer independently; `--enable-project-local-config` is the permanent alias for the same layer. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the repository-committed slot and makes repository-local `selected-config` with no local read; it is not an eighth layer.
+Under `CI=true` the repository-committed document is the CI-visible provider policy: it is read, and repository-local is reported `ci-disabled` with no read of it, unless `--enable-repository-local-config` enables that layer independently; `--enable-repository-local-config` is the permanent alias for the same layer. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the repository-committed slot and makes repository-local `selected-config` with no local read; it is not an eighth layer.
 
-One policy spanning several checkouts of one project is not expressible through these layers: each checkout resolves its own documents, and no key reads another checkout's policy. That is a declared boundary owned by the future project registry, and no `provider.projects.*` branch, key, state kind, command, or error identity exists in this feature. The product decision is recorded in [PDR-0006](../../decisions/PDR-0006-per-project-provider-policy-repository-config-layers.md) and the budget branch in [TDR-0059](../../decisions/TDR-0059-budget-ceilings-park-before-spend-injected-spend-totals.md).
+One policy spanning several checkouts of one product is not expressible through these layers: each checkout resolves its own documents, and no key reads another checkout's policy. That is a declared boundary owned by the future product registry, and no `provider.projects.*` branch, key, state kind, command, or error identity exists in this feature. The product decision is recorded in [PDR-0006](../../decisions/PDR-0006-per-project-provider-policy-repository-config-layers.md) and the budget branch in [TDR-0059](../../decisions/TDR-0059-budget-ceilings-park-before-spend-injected-spend-totals.md).
 
 The status digest consumes the resolved provider branch through the ordinary configuration resolver: `provider.defaultChain`, `provider.chains`, and `provider.entries`. It adds no configuration key, no tracker, VCS, CI, or repository-addressing branch, and no status-specific cap or threshold setting. Status reads the branch and never writes configuration; repository addressing comes from the checkout's `origin` remote. The consumer contract is in [Status Digest](feature-status-digest.md).
 
@@ -150,7 +150,7 @@ The status digest consumes the resolved provider branch through the ordinary con
 
 The commit branch is the second ordinary production setting. It declares one key:
 
-- `commit.phaseCommit`: a boolean, defaulting to `true`, that decides whether `phase complete` lands the ledger transition and the conventional commit atomically for the project. Setting it to `false` records the transition alone with the durable basis `config-disabled`; the per-call `--no-commit` flag never overrides an explicit project disable.
+- `commit.phaseCommit`: a boolean, defaulting to `true`, that decides whether `phase complete` lands the ledger transition and the conventional commit atomically per product. Setting it to `false` records the transition alone with the durable basis `config-disabled`; the per-call `--no-commit` flag never overrides an explicit product disable.
 
 The consumer contract, including the per-call opt-out and the convergence evidence, is in [Commit Primitive](feature-commit-primitive.md).
 
@@ -185,7 +185,7 @@ With `--json`, the identical selected success payload is placed under `CommandRe
 
 ### Errors
 
-Config failures carry `kind=config`, one exact code, and optional safe location metadata (`layer`, `key`, `file`, `line`); source text, values and exceptions never enter a failure. All are `category=user`, `retryable=false`, `consequence=not_landed`, and project to `user-validation`/exit 1:
+Config failures carry `kind=config`, one exact code, and optional safe location metadata (`layer`, `key`, `file`, `line`); source text, values and exceptions never enter a failure. All are `category=user`, `retryable=false`, `consequence=not_landed`, and map to `user-validation`/exit 1:
 
 `config.file.malformed`, `config.key.unknown`, `config.environment.unmapped`, `config.value.invalid`, `config.interpolation.rejected`, `config.secret.forbidden`, `config.path.forbidden`, `config.reset.invalid`, and `config.warning.strict`. The credential port adds its own `config.credential.missing` row under the same domain kind; it is a credential-resolution failure, not a configuration-layer failure (see [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md)).
 
@@ -545,10 +545,10 @@ state-directory configuration key exist.
 The rule is implemented once, in the app-tier state-scope policy
 (`packages/core/src/app/state-scope.ts`), and every surface consumes it. The
 resolved directory is the **host root**: the delivery store and every other
-project-owned artifact lives under `<host root>/projects/<project key>`, and
+clone-owned artifact lives under `<host root>/projects/<project key>`, and
 the owner-hold marker and the host index stay at the host root. The store honours
 the override. The daemon composition consumes the same policy: its store, lock,
-settings, socket, and supervisor scope are the project state root, and an
+settings, socket, and supervisor scope are the clone state root, and an
 unresolvable host root — no override and no home — is the classified scope
 refusal, so the mounted family answers `config.value.invalid` instead of deriving
 a root-level path. The supervisor unit writes
@@ -560,6 +560,6 @@ root; its contract is in [Scheduling Engine](feature-scheduling-engine.md).
 
 ### The authoritative namespace (GH-365)
 
-This repository's committed project layer is `<repo>/.jaiship/config.yaml` (the brand-derived `<configDirectoryName>/config.yaml`); the prior configuration path is read only through the declared compatibility input. The loaded-path guarantee: whenever the current file exists it is the loaded file, the prior file is reported **not used** (never opened), and every value's origin names the current path; a prior-only world reads the prior file as that same layer and emits exactly one `config-read` notice naming both paths. The prior-identity notice carries five reasons — `config-read`, `config-skipped`, `state-read`, `state-skipped`, and `override-read` — at most one line per reason per composed program, on stderr in every mode, never in a payload, and never changing an exit code; a migrated checkout and host emit none.
+This repository's committed repository layer is `<repo>/.jaiship/config.yaml` (the brand-derived `<configDirectoryName>/config.yaml`); the prior configuration path is read only through the declared compatibility input. The loaded-path guarantee: whenever the current file exists it is the loaded file, the prior file is reported **not used** (never opened), and every value's origin names the current path; a prior-only world reads the prior file as that same layer and emits exactly one `config-read` notice naming both paths. The prior-identity notice carries five reasons — `config-read`, `config-skipped`, `state-read`, `state-skipped`, and `override-read` — at most one line per reason per composed program, on stderr in every mode, never in a payload, and never changing an exit code; a migrated checkout and host emit none.
 
 The pre-freeze compatibility mapping is bounded: a legacy-prefixed name maps only when its mapped current name is a declared catalog key; every other legacy name is left untouched — not an error, not a value, not a notice. The one declared exception is the pre-freeze working-name override (the variable named by the shim registry), read at the entrypoint/edge raw-environment seam before brand and prefix derivation and applied to the current `<environmentPrefix>WORKING_NAME` channel; it is excluded from the configuration layer's unknown-name strictness and adds no configuration key.

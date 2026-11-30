@@ -92,7 +92,7 @@ and no group claim.
 The group contract is `project-groups.v1`; this section defines only the
 delivered flat envelope and carries no group field.
 
-## project-groups.v1
+## product-groups.v1
 
 The group contract, owned by M2-S18.
 
@@ -122,7 +122,7 @@ Before M2-S18, the time-scoped disambiguation is the shipped `projects list`
 flat enumeration: the rename rule above is the planned end state, not current
 truth.
 
-## Project configuration document
+## product configuration document
 
 The planned configuration document that declares group membership, owned by
 M2-S18: `<configDirectoryName>/projects.yaml`, schema
@@ -144,7 +144,7 @@ M2-S18: `<configDirectoryName>/projects.yaml`, schema
   contradictory configuration document is a classified configuration error
   rather than a silently empty group.
 
-## Project-scoped aggregation
+## product-scoped aggregation
 
 Defined once for every group-scoped read, owned by M2-S18.
 
@@ -227,7 +227,7 @@ The evidence read-side contract, owned by M2-S12 and consumed by M2-S16.
   the bounded `truncation`, and the count-only `excluded.foreignRepository`. A
   repository's history is the union over its refs, reached by successive
   `--ref` calls; the read is scoped to the invoking checkout's repository both
-  physically (project state root) and logically (record filter).
+  physically (clone state root) and logically (record filter).
 - **Divergence resolution.** `<binary> dispatch dual-run resolve <divergence-id> --note <text>`
   resolves a recorded divergence (no `--ref` on resolve: the divergence id
   carries the ref). The result keeps the five delivered keys and adds

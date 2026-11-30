@@ -39,7 +39,7 @@ A board is a bounded summary, not a replacement for `lanes list`, `queue list`, 
 ### Goals
 
 - Render the coordination sections on one deterministic, bounded screen.
-- Project those sections from one named state source shared with `status` and `brief`.
+- Render those sections from one named state source shared with `status` and `brief`.
 - Span managed repositories without mixing their state, under a declared cap.
 - Preserve the delivered owner-gate SLA rather than re-implement it.
 - Fail closed: an unreadable source withholds the board with a classified identity; within a produced board every omission is counted.
@@ -92,7 +92,7 @@ The group-scoped `status --project <groupKey>` form is a different payload and c
 
 ### Repository selection
 
-Selection is repository-keyed throughout. The board never enumerates a project group and has no group-scoped form.
+Selection is repository-keyed throughout. The board never enumerates a product group and has no group-scoped form.
 
 | Selection | `scope` | `selection` | Included repositories | Host-index reads |
 |---|---|---|---|---|
@@ -203,7 +203,7 @@ The board is the 21st prompt-required command family. The production composition
 
 ### Actions surface (GH-287)
 
-The actions rows project from the repository's own action registry through one
+The actions rows render from the repository's own action registry through one
 bounded read per repository; a failed read discloses the `actions` collector
 evidence as `unavailable` and fabricates no row. Each row carries the action
 identity, repository, owner, level, age in milliseconds, derived aging state
@@ -286,7 +286,7 @@ The contracts and domain import only the shared contracts; the CLI command compo
 | Level | Scope | Evidence |
 |---|---|---|
 | Structure | Contract data pinned exactly (sections, row fields, closed vocabularies, caps, `stateSource`, collector ids); pure-domain import confinement; inventory registration; production composition and prompt-set membership; the 32-family counts | `tests/structure/board-contract.test.ts`, `board-mounting.test.ts`, `board-nonregression.test.ts` |
-| Behaviour | Section order and rows, shared-source equality, lane provenance, gates SLA preservation, asks join, actions projection and aging disclosure, parked population and owner hold, repository selection (default, project, all, unbound), the 128 cap and retained set, byte guard, bounds, determinism, privacy, purity, read cost, write discipline, classified errors | `tests/behaviour/board-sections.test.ts`, `board-rows.test.ts`, `board-lanes.test.ts`, `board-gates-sla.test.ts`, `board-asks.test.ts`, `board-actions.test.ts`, `board-parked.test.ts`, `board-shared-source.test.ts`, `board-selection-*.test.ts`, `board-repository-cap.test.ts`, `board-bounds.test.ts`, `board-byte-guard.test.ts`, `board-errors.test.ts`, `board-identity.test.ts`, `board-envelope.test.ts`, `board-command.test.ts`, `board-determinism.test.ts`, `board-read-cost.test.ts`, `board-performance.test.ts`, `board-privacy.test.ts`, `board-purity.test.ts`, `board-write-discipline.test.ts`, and the delivered `board-aging`, `board-escalation`, `board-defaults`, `board-defaults-idempotency`, `board-records`, `board-waiver-recording`, `board-collectors`, `board-never-silence`, `board-output`, and `board-corpus` suites |
+| Behaviour | Section order and rows, shared-source equality, lane provenance, gates SLA preservation, asks join, actions projection and aging disclosure, parked population and owner hold, repository selection (default, `--project`, all, unbound), the 128 cap and retained set, byte guard, bounds, determinism, privacy, purity, read cost, write discipline, classified errors | `tests/behaviour/board-sections.test.ts`, `board-rows.test.ts`, `board-lanes.test.ts`, `board-gates-sla.test.ts`, `board-asks.test.ts`, `board-actions.test.ts`, `board-parked.test.ts`, `board-shared-source.test.ts`, `board-selection-*.test.ts`, `board-repository-cap.test.ts`, `board-bounds.test.ts`, `board-byte-guard.test.ts`, `board-errors.test.ts`, `board-identity.test.ts`, `board-envelope.test.ts`, `board-command.test.ts`, `board-determinism.test.ts`, `board-read-cost.test.ts`, `board-performance.test.ts`, `board-privacy.test.ts`, `board-purity.test.ts`, `board-write-discipline.test.ts`, and the delivered `board-aging`, `board-escalation`, `board-defaults`, `board-defaults-idempotency`, `board-records`, `board-waiver-recording`, `board-collectors`, `board-never-silence`, `board-output`, and `board-corpus` suites |
 | Mounting and help | Root and family help, reference-page coverage, coverage-inventory row, unmounted-mutant detection | `tests/behaviour/board-help.test.ts`, `tests/behaviour/entrypoint-help-coverage.test.ts`, `tests/checks/reference-page-parity.test.ts` |
 | Golden | A committed full-board envelope plus human screen with an explicit regeneration path, byte-identical repeats, and permutation independence | `tests/golden/board-full.test.ts` with `tests/fixtures/board/golden/full-envelope.json`, `full-grid.txt`; `tests/golden/board-grid.test.ts` with the delivered gate goldens |
 | Contract | Error table, structural mirror, sync check, and classifier agree on the board rows and the closed allowlist | `tests/checks/error-table-sync.test.ts`, `tests/structure/error-table.test.ts`, `tests/structure/board-contract.test.ts` |
@@ -335,7 +335,7 @@ One invocation performs one bounded pass per included repository, one bounded ac
 | Term | Definition |
 |---|---|
 | Board | The bounded fleet screen and `delivery.board.v1` payload: lanes, gates, asks, actions, and parked work. |
-| Shared state source | The `delivery.status-facts.v1` fact bundle that status, brief, and the board's gates, asks, and parked sections project. |
+| Shared state source | The `delivery.status-facts.v1` fact bundle that status, brief, and the board's gates, asks, and parked sections render. |
 | Active lane | A shipped lane-fold lane in `delivering` or `failed`; the only lane population on the board. |
 | Owner ask | An open `owner`-audience typed question with its computed age and its drawn default. |
 | Drawn default | The delivered PDR-0003 policy default for a defaultable gate on the ask's ref, or a declared `none`. |

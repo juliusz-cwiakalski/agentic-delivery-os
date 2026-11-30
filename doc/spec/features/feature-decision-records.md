@@ -22,7 +22,7 @@ summary: "Tracker-agnostic decision records standard supporting ADR/PDR/TDR/BDR/
 
 ## Overview
 
-ADOS provides a tracker-agnostic standard for recording and managing significant project decisions. The system supports five decision types — Architecture (ADR), Product (PDR), Technical (TDR), Business (BDR), and Operational (ODR) — all co-located in a flat `doc/decisions/` directory. GH-52 extends the template with optional metadata for business/product/operational context while preserving ADR/TDR compatibility.
+ADOS provides a tracker-agnostic standard for recording and managing significant product decisions. The system supports five decision types — Architecture (ADR), Product (PDR), Technical (TDR), Business (BDR), and Operational (ODR) — all co-located in a flat `doc/decisions/` directory. GH-52 extends the template with optional metadata for business/product/operational context while preserving ADR/TDR compatibility.
 
 ## Business Context
 
@@ -86,9 +86,9 @@ Examples: `ADR-0001-event-bus-selection.md`, `PDR-0001-free-tier-scope.md`
 
 `doc/decisions/00-register.md` is a projection, not a decision record. It maps a foundational topic to the record(s) and anchor(s) that decide it and carries no decision text. When a binding record is superseded, the register row is updated to the successor; it never renumbers or restates a decision. The register is linked from the index and from `doc/decisions/README.md`.
 
-### ID prefix scheme and project catalog
+### ID prefix scheme and repository catalog
 
-Decision-record IDs follow the adopted ID prefix scheme: per-type numeric ranges (ADR, PDR, TDR, BDR, and ODR each own a sequence and an index), not one shared decision sequence. [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md) adopts the base registry, grammar, and rules R1–R11 from the [ID prefix catalog](../../planning/concepts/id-prefix-catalog.md) by reference and declares the project catalog, including the `MET-` metric-definition space with the measurement baseline log as allocator.
+Decision-record IDs follow the adopted ID prefix scheme: per-type numeric ranges (ADR, PDR, TDR, BDR, and ODR each own a sequence and an index), not one shared decision sequence. [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md) adopts the base registry, grammar, and rules R1–R11 from the [ID prefix catalog](../../planning/concepts/id-prefix-catalog.md) by reference and declares the repository catalog, including the `MET-` metric-definition space with the measurement baseline log as allocator.
 
 ### Lifecycle
 

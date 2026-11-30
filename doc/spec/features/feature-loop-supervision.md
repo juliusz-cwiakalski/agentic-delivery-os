@@ -78,7 +78,7 @@ It always releases the lease it holds.
 | A live instance lease holder | `coordinator.already-running` | 2 |
 | An undeclared alive capability, or an unavailable self-identity | `coordinator.process.capability-gap` | 2 |
 | An unconfirmed termination | `coordinator.session.kill-failed` | 2 |
-| An unreadable or torn state read or stop fold | the delivered `state.*` row | that row's projection (`state.permission.denied` projects 1; the platform rows project 2) |
+| An unreadable or torn state read or stop fold | the delivered `state.*` row | that row's projection (`state.permission.denied` projects 1; the platform rows map to 2) |
 
 Parity against the shell's three exit values is deliberate: clean stop 0 and
 max-restarts 1 are preserved; the shell's usage exit 2 becomes the closed
@@ -432,7 +432,7 @@ most 512 UTF-8 bytes; whole pairs are dropped rather than cut.
 | Total footprint per identity | 2 097 152 bytes (2 MiB) |
 | `log` default / maximum lines | 50 / 100 |
 
-The log lives inside the project state directory beside the state ledger, per
+The log lives inside the clone state directory beside the state ledger, per
 loop identity (`loop/<loopId>.log`). Its directory is created by the first
 append, never by a read. When an append would push the active file past 1 MiB it
 is rotated to one retained generation and the previous generation is discarded,

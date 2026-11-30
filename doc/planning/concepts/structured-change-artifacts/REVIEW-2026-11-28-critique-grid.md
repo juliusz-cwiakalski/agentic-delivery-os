@@ -79,7 +79,7 @@ README and its review order, make the stale list exhaustive, and mark decision 9
 superseded.
 
 **CG-04 NIT. House style and boundary.** (`01`, `10` Method, `12` The idea, `14` decision 15, `09`
-Q46, `HANDOVER` The live lane.) **Problem:** the pack writes of the product's parser and of the
+Q46, `HANDOVER` The live lane.) **Problem:** the pack writes of the tool's parser and of the
 product writing a worktree, and calls the owner's products private projects; the handover names an
 operator-local overlay path, a coordinator decision from a non-public register and a provider billing
 fact (OBSERVED). **Why:** the repository rule makes Jaiship the tool and a product the thing it

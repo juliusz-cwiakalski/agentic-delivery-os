@@ -268,7 +268,7 @@ Dispatch suites drive `runCli` with an injected command program and injected har
 - **Then** `data.ref` is the active change's reference and `data.refSource` is `"active-change"`; an absent, unparsable, or active-change-less context refuses at exit `1` with `input.value.rejected` and names the context file and the `--ref` remedy.
 - **And given** a page bound, a 65,536-byte `data` budget, and a 5,000-record ledger window
 - **Then** `matched`, `hasMore`, and a single `truncation` object declare every bound that binds, the ledger scope wins, and the human digest declares its own row cut and ends with the coverage/floor pointer.
-- **And given** one project root holding two repositories' records
+- **And given** one repository root holding two repositories' records
 - **Then** only the invoking repository's rows are returned, foreign records are counted in `excluded.foreignRepository` and never named, and an invocation outside a checkout refuses instead of reading the `unbound` store.
 - **And given** a verified empty history
 - **Then** it exits `0` with `attempts: []`, `matched: 0`, and `hasMore: false`; a torn, unreadable, or permission-denied store keeps its own `state.*` identity and never reports an empty history, with the exit following that row (`state.permission.denied` is `1`; the platform state rows are `2`).

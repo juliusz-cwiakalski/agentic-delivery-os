@@ -26,7 +26,7 @@ planning.
 Today one delivery runs per repo at a time (the ownership lock): no
 merge races, no PM-notes conflicts, one branch per change, coherent
 review. That stays the default. Parallel delivery is designed now so
-it can be enabled later per project as a policy dial - never by
+it can be enabled later per product as a policy dial - never by
 accident, and never requiring architectural rework.
 
 ## The mechanism for N-per-repo: one worktree per delivery
@@ -48,7 +48,7 @@ constraint.
 2. **Per-repo, disjoint scope** - parallel changes in one repo whose
    exclusive scopes do not overlap (docs vs code, separate modules,
    separate services in a workspace). Off by default; enabled per
-   project when speed matters more than token cost.
+   product when speed matters more than token cost.
 3. **Per-repo, shared scope** - overlapping or tightly coupled
    changes: serialized by default; parallel only with explicit merge
    arbitration, which costs more than it saves in almost all cases.
@@ -77,7 +77,7 @@ The mechanism is the **exclusive-scope declaration**: each change
 declares what it claims (paths, modules, areas); two changes may run
 in parallel in one repo only when their declarations are disjoint.
 How the declaration is produced and checked is a **strategy**, and the
-strategy is policy - configurable per project, and selectable by the
+strategy is policy - configurable per product, and selectable by the
 coordinator over time based on retro evidence:
 
 1. **Declared areas** (deterministic, cheap, coarse): each repo
@@ -163,7 +163,7 @@ them there), and lets disjoint lanes run freely.
   action - ten "safe" changes to one shared dependency are one
   correlated risk.
 - A lane is not a memory scope of its own: squad-scope memory (V2)
-  belongs to the change; lane-level lessons promote to project (V0)
+  belongs to the change; lane-level lessons promote to product (V0)
   or guild (V1) via the retro path.
 
 ## Container topology
@@ -218,11 +218,11 @@ enabled without redesign:
    policy; N-per-repo stays a designed, dormant mode (worktrees are
    still built from day one so the mode is a config flip later).
 2. Lane configuration: who declares lanes (bootstrap template per
-   project with defaults, coordinator proposes, owner approves)?
+   product with defaults, coordinator proposes, owner approves)?
 3. Does the exclusive-scope declaration live in the ticket, the spec,
    or the plan (leaning: plan phase 1, predicted; surfaced on the
    board)?
-4. Warm-pool sizing heuristics (per lane? per project? adaptive by
+4. Warm-pool sizing heuristics (per lane? per product? adaptive by
    queue depth?).
 5. Conflict-resolution budgeting in speed mode: token caps per rebase
    before mandatory escalation.

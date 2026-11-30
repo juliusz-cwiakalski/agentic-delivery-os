@@ -105,8 +105,8 @@ Sources: [boundary configuration](../../.dependency-cruiser.cjs),
 
 ## Configuration and naming
 
-Seven ascending layers: **defaults, system, user-global, project-committed,
-project-local, environment, CLI**. Selected files occupy the project-committed
+Seven ascending layers: **defaults, system, user-global, repository-committed,
+repository-local, environment, CLI**. Selected files occupy the repository-committed
 slot. Maps merge recursively, lists replace, explicit reset removes inherited
 values/origins. Loaded/skipped sources and effective-node provenance are visible.
 CI disables system/user/local files by default, with independent opt-ins.
@@ -167,7 +167,7 @@ and Node import probes do not demonstrate all three operating systems tested.
   through git enumeration, not history. The metadata emitter requires a content
   policy over exact compact JSON with shared generic rules and hashed entries;
   violations report rule/entry identity without echoing matched content.
-  Both project-specific hashed-entry classes are currently empty and explicitly
+  Both repository-specific hashed-entry classes are currently empty and explicitly
   reported as vacuous; generic-rule coverage does not fill that gap.
 - Capability declarations distinguish supported operations from explicit gaps.
   Missing comments/activity are unknown, not invented emptiness. Current provider
@@ -227,7 +227,7 @@ This does not reopen the accepted stack or recommend a migration.
 | Existing approach | Build/maintenance cost | Scalability | Trade-offs and when appropriate |
 |---|---|---|---|
 | Chosen six-package pnpm/TypeScript workspace, Bun target | Moderate: six manifests plus pnpm/Bun pins and boundary fixtures. Composition remains unfinished, so reuse benefit is not fully realized. | Good organizational seams for adapters/surfaces; local single-writer state and full scans remain operational limits. | Fits multiple intended consumers and engine-by-engine migration. Shared contract hotspots and one adapter dependency closure still need discipline. |
-| ADR Alt 2: one tiered TypeScript package | Lower initial manifest/release overhead; extraction later costs more. | Adequate for a small single-surface tool, with weaker package/export isolation as consumers multiply. | Appropriate when one deployable/dependency closure is enough; this project chose stronger boundaries over first-slice simplicity. |
+| ADR Alt 2: one tiered TypeScript package | Lower initial manifest/release overhead; extraction later costs more. | Adequate for a small single-surface tool, with weaker package/export isolation as consumers multiply. | Appropriate when one deployable/dependency closure is enough; this repository chose stronger boundaries over first-slice simplicity. |
 | ADR Alt 4: per-tier/per-provider packages | Highest manifest, type-churn and release coordination cost. | Better dependency isolation and independent extraction, not faster local ledger reads. | Appropriate with demonstrated independent consumers, heavy optional dependencies or distinct release cadences. No such change is authorized by this draft. |
 
 ## Full-stack environment audit, bounded to evidence

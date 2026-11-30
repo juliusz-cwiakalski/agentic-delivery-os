@@ -74,7 +74,7 @@ The proxy logs every request: which address, when, from which agent,
 correlated with which fetched content later appeared in the agent's
 output. When a tripwire fires or injected instructions surface, the
 **source address is already known** - injection attribution becomes a
-lookup, not a forensic project. Tripwires and attributions feed a
+lookup, not a forensic product. Tripwires and attributions feed a
 blocklist service: addresses that served injected or malicious content
 are blocked for the whole fleet, and the corpus of attributed
 injections becomes research material (what injection patterns

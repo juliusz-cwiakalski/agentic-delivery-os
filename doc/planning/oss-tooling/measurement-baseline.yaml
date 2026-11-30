@@ -526,7 +526,7 @@ changes:
     artifact: doc/changes/2026-10/2026-10-30--GH-172--result-contract-error-table/chg-GH-172-pm-notes.yaml
     anchor: 'notes (Quality gates iteration 2 CLOSED: third local-green/CI-red instance)'
     signal: new parity test green locally
-    reality: 'CI red: parity test assumed the gitignored project-local scratch directory exists'
+    reality: 'CI red: parity test assumed the gitignored repository-local scratch directory exists'
     checks_affected: ts-tests
 - ref: GH-173
   pm_notes: doc/changes/2026-10/2026-10-30--GH-173--config-layer/chg-GH-173-pm-notes.yaml

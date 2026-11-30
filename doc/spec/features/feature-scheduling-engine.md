@@ -340,8 +340,8 @@ An owner hold is a global read-only gate, never a park. The scheduling facts gai
 one optional injected fact resolved at the CLI/MCP edge from the brand-derived
 `<PREFIX>_OWNER_HOLD` environment value, the host root (an absolute
 `<PREFIX>_STATE_DIR` when set, otherwise `<home>/<stateDirectoryName>`), and its
-`owner-hold` marker at that host root. The hold is host-wide: no per-project
-marker is read, so one hold stops every project. There is no marker-path
+`owner-hold` marker at that host root. The hold is host-wide: no per-product
+marker is read, so one hold stops every clone. There is no marker-path
 override, and existing state is never migrated. Environment wins when
 active; a marker that exists but cannot be read, is not regular, or cannot be
 stat'd is active without a reason (fail closed); only a non-existent path is
@@ -500,7 +500,7 @@ declared member rather than one entry for the change.
   byte-identically, with no `members` array and no extra edge. These member
   entries name one change's declared members and are unrelated to the
   `queue list --project` group projection, whose `members[]` enumerates the
-  configured repositories of a project group.
+  configured repositories of a product group.
 - **Edges.** Every `dependsOn[]` declaration materializes as one dependency edge
   onto the prerequisite member's member ref, and an unsatisfied edge makes the
   member entry `held` with the delivered `dependency-open` blocking reason while
@@ -648,7 +648,7 @@ The proof set adds no verb, record kind, state key, flag, or vocabulary value: t
 | `lanes show <ref>` | The same payload narrowed to one lane | — |
 
 `--project <groupKey>` is accepted on `queue list` only. That form applies the
-project-group aggregation clause and returns one entry per declared member in
+product-group aggregation clause and returns one entry per declared member in
 declared order, each read from that member's own per-checkout state; the
 unscoped `queue list` collections above are unchanged, and no other queue verb
 gains group scoping. See [Project Groups](feature-project-groups.md).

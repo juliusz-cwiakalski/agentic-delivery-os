@@ -175,7 +175,7 @@ goals and exit criteria; the backlog owns story requirements and dependencies.
 The [command registry](../planning/oss-tooling/cli-command-registry.md) owns
 planned command scope and the [user journeys](../planning/oss-tooling/user-journeys.md)
 own usage flows. Feature specs under `doc/spec/features/` describe delivered
-behavior. No separate opportunity-solution tree or project PRD is maintained
+behavior. No separate opportunity-solution tree or product PRD is maintained
 for this subproject; these canonical documents serve that planning role.
 
 ## Stakeholders

@@ -12,10 +12,10 @@ framework-wide prefix standard
 milestone IDs
 ([#139](https://github.com/juliusz-cwiakalski/agentic-delivery-os/issues/139)),
 and the M0-S17 decision batch. Proven in one production workspace; the
-grammar, rules, and mechanics below are project-agnostic.
+grammar, rules, and mechanics below are repository-agnostic.
 
 **Adopted by [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md)**
-(Proposed; owner acceptance pending at the GH-186 PR review). The project
+(Proposed; owner acceptance pending at the GH-186 PR review). The product
 catalog declaration — per-type decision ranges, unchanged change-local
 prefixes, catalogued tracker/story/`RTC-` allocations, and `MET-` with the
 measurement baseline log as allocator — is recorded in ODR-0002 §Decision.
@@ -35,7 +35,7 @@ collide, and become ungreppable, which is slow poison for AI-agent work:
 an agent that cannot trust an ID cannot trust the reference chain. This
 convention defines the **single source of truth for ID prefixes and
 their allocation rules**: a formal grammar, a base registry ADOS ships,
-and the customization model for project catalogs.
+and the customization model for repository catalogs.
 
 ## Formal grammar
 
@@ -90,10 +90,10 @@ registration and never switched mid-life:
 | R5 | **Confusion avoidance beats brevity.** A prefix must be at least 2 letters and not confusable with any existing one, including being a strict prefix of it or differing by one character. When in doubt, take a longer prefix. Verify with `rg '\b<DRAFT>-'` across repositories before adopting. |
 | R6 | **Scope tags are explicit.** Every entry is `project-global`, `repo-local`, `area-local`, `doc-local`, or `change-local`. |
 | R7 | **Change-local IDs are unique within one change folder.** The folder name (it contains the ticket key) is the namespace; no cross-change uniqueness for change-local classes. |
-| R8 | **Framework alignment.** ADOS ships a base registry (below). Project catalogs extend it, never fork it: one truth per space, framework names preferred for new spaces unless that breaks live project IDs, in which case the project prefix stands and the catalog records the alias. |
+| R8 | **Framework alignment.** ADOS ships a base registry (below). repository catalogs extend it, never fork it: one truth per space, framework names preferred for new spaces unless that breaks live repository IDs, in which case the repository prefix stands and the catalog records the alias. |
 | R9 | **Progressive qualification.** Qualify an ID only with the namespace levels actually crossed: bare inside the allocating scope; `repo-slug:ID` cross-repo; `repo-slug:change-folder:ID` when a cross-repo ticket has change folders in several repositories. |
 | R10 | **Allocation tooling is a late addition.** Registry rows (prefix, scope, allocator, body style) are machine-consumable by design so an allocation CLI can adopt them later: tracker-allocated for global spaces, git-stored registries for doc spaces. The registry rows are mirrored in a machine-readable register that the tool reads (see the subsection under the base registry). |
-| R11 | **No collisions with well-known abbreviations.** A prefix must not collide with a market-standard abbreviation whose meaning differs: software engineering (SLO, SLA, PR, CI, API, CAP, RTC, ASM), SaaS and business (MRR, CAC, ARPU, KPI), or terms proximate to the product's domain. Check against general abbreviations, domain-proximate terms, and existing project docs. Tracker-assigned keys are exempt: their identity is the tracker's. When collision risk exists, lengthen or change the prefix. |
+| R11 | **No collisions with well-known abbreviations.** A prefix must not collide with a market-standard abbreviation whose meaning differs: software engineering (SLO, SLA, PR, CI, API, CAP, RTC, ASM), SaaS and business (MRR, CAC, ARPU, KPI), or terms proximate to the product's domain. Check against general abbreviations, domain-proximate terms, and existing repository docs. Tracker-assigned keys are exempt: their identity is the tracker's. When collision risk exists, lengthen or change the prefix. |
 | R12 | **Scoped identifiers.** The segments after the prefix narrow the scope from outer to inner, and the last segment is the item's own. Two kinds of scope segment exist: a grouping word, which is not an item (`TC-SCAN-006`: the feature, then the case); a parent's identifier, which is (`PH-01-S02`: the phase `PH-01`, then the step). A nested item's identifier begins with its parent's full identifier. A scoped identifier is cited in full, never bare (`PH-01-S02`, never `S02`). Code never parses it (E1): the allocator stores the group and the parent as fields. |
 
 ## ADOS base registry
@@ -113,7 +113,7 @@ extend this list; they do not edit it.
 | `RSK-` | Risk statement with its mitigation | change-local | the change folder; the contract's `flags` section under the structured change artifacts | numeric x2 |
 | `RFIND-` | A reader's finding, with its category and materiality | change-local | the change's event log; only the tool allocates | numeric x2 |
 | `C-` / `NFR-` | A constraint (`C-`), a non-functional requirement (`NFR-`); registered on 2026-11-29 from live use, not opened as new spaces | change-local, and a decision record for `C-` | the change folder or the decision record; a document anchor adds an area segment (`NFR-TOOL-001`, R12) | numeric x2; a live identifier keeps its number and is never renumbered, and a one-letter prefix is live-only |
-| tracker keys (`GH-123`, project keys) | Work items | project-global | the tracker | tracker-assigned (exempt from R5/R11) |
+| tracker keys (`GH-123`, product keys) | Work items | product-global | the tracker | tracker-assigned (exempt from R5/R11) |
 | `M<n>-S<n>` | Backlog story codes | repo-local | the backlog document | allocated by the backlog; its prefix carries a digit, outside the grammar above, and it is kept as registered |
 | `RTC-` | Regression test scenarios graduated from change-local `TC-` | repo-local | the repository's quality index | numeric x3 |
 
@@ -146,28 +146,28 @@ lint for R5, R11 and the grammar (D47). The design is section 10 of
 D44 to D48 are decisions 44 to 48 of `14-review-decisions.md`, beside it; D66 is decision 66,
 which supersedes D44's proposal of a number by the author.
 
-## Customization model (the nuance that varies per project)
+## Customization model (the nuance that varies per product)
 
 The base registry fixes grammar and rules, not every allocation shape.
-Two deliberate degrees of freedom, chosen per project and recorded in
-the project catalog:
+Two deliberate degrees of freedom, chosen per product and recorded in
+the repository catalog:
 
 1. **Decision ID allocation.** ADOS default: separate numeric ranges
    per decision type (`ADR-0004`, `TDR-0002`), each with its own index.
    Supported alternative: one shared sequence for all decision records
-   (`DEC-0054` style or a tracker-allocated decision project), which
+   (`DEC-0054` style or a tracker-allocated decision product), which
    trades type information for a single chronological register. Both are
-   valid; the project catalog declares which one is in force, and tools
+   valid; the repository catalog declares which one is in force, and tools
    (lint, indexes) read the declaration instead of assuming either.
-2. **Project-space adoption.** Metric, journey, process, invariant, and
-   similar spaces are opt-in per project. Adopt from the pattern list
+2. **product-space adoption.** Metric, journey, process, invariant, and
+   similar spaces are opt-in per product. Adopt from the pattern list
    below (or register new ones via R1) only when the promotion test
    below fires; do not pre-register empty spaces.
 
-## Project-space patterns (available, not default)
+## product-space patterns (available, not default)
 
 Patterns proven in the pilot workspace, offered as registered shapes a
-project catalog may adopt (with its own allocators):
+repository catalog may adopt (with its own allocators):
 
 | Prefix | Identifies | Body | Notes |
 |---|---|---|---|
@@ -222,12 +222,12 @@ wrong-type safeguard), governed by:
    planned.
 7. Periodic audit, quarterly: `rg -o '\b[A-Z]{2,5}-[A-Z0-9_][A-Z0-9_]*(-[A-Z0-9_][A-Z0-9_]*)*\b' doc --no-filename | sort | uniq -c | sort -rn | head -30`; anything frequent and absent from the catalog gets triaged: register, rename, or remove.
 
-## Adopting in an existing project
+## Adopting in an existing product
 
 1. Inventory: run the audit command; list every live prefix.
 2. Decide per space: register as-is, rename under R11, or grandfather as
    legacy (read-only, never allocate, references stay valid).
-3. Record one-way migrations in the project catalog; raw evidence is
+3. Record one-way migrations in the repository catalog; raw evidence is
    never edited, current-truth documents use the new IDs.
 4. Change-local and doc-local IDs stay untouched by principle: their
    namespace is the folder or document.
@@ -246,7 +246,7 @@ forms already vetted against well-known collisions:
 | `ASM-` (assumption) | fold into `HYP-`; if split needed, `ASSUM-` | ASM = assembly |
 | `CONST-` (constraint) | `CONSTR-` | `const` keyword |
 | `CAP-` (capability) | `CAPB-` | CAP theorem |
-| domain-proximate short forms (for example `CAL-`, `EXP-` in a domain where calories or expiry are proximate terms) | lengthen per domain | domain proximity is per-project; check against the product's own vocabulary |
+| domain-proximate short forms (for example `CAL-`, `EXP-` in a domain where calories or expiry are proximate terms) | lengthen per domain | domain proximity is per-product; check against the product's own vocabulary |
 
 `PROOF-` is a registered row of the base registry. The other rows are not
 active spaces; mint only through R1 plus the promotion test.

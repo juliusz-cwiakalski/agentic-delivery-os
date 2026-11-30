@@ -7,7 +7,7 @@ integrations).
 ## Goal
 
 The installed Jaiship binary performs all delivery for this repository and for
-every managed project — no coupling to the source tree, no shell orchestrator
+every managed product — no coupling to the source tree, no shell orchestrator
 doing lifecycle work, and models used only where judgment is required. New
 iterations are delivered by the installed binary; the source repository is
 built and re-installed only at explicit, decided points. The shell entry
@@ -33,12 +33,12 @@ hood.
 - **EC-4 Declarative provider policy.** Quota watch targets, peaks, chains,
   pacing goals (intensify unused subscription quota before reset; judgment on
   subscription; execution on pay-per-token; exhausted -> pay-only),
-  per-project overrides, and budgets/alarms live only in Jaiship
+  per-product overrides, and budgets/alarms live only in Jaiship
   configuration; delivery needs no shell hook.
-- **EC-5 Project-scoped queues.** A project is a named set of repositories
+- **EC-5 product-scoped queues.** A product is a named set of repositories
   with its own backlog view, priorities, queue, and pacing overrides; projects
-  deliver in parallel; every event carries project identity; history filters
-  by project or list.
+  deliver in parallel; every event carries product identity; history filters
+  by product or list.
 - **EC-6 History and statistics export.** Versioned machine-readable contract
   (ticket start/end, phase timings, outcomes, spend, durations; planned,
   in-flight, delivered) via CLI/JSON, additive-only evolution.
@@ -63,11 +63,11 @@ hood.
   only as a compatibility wrapper. Removal is a later decision (M5).
 - **D4.** History/statistics are CLI/JSON output and files with a versioned
   contract; no embedded server or presentation layer in this repository.
-- **D5.** Project model: a project owns its issue trackers plus queue and
+- **D5.** product model: a product owns its issue trackers plus queue and
   pacing state (owner decision 2026-11-17).
 - **D6.** Install model: local user install from the cloned repository for
   now — one self-contained binary in `~/.jaiship/bin/jaiship`, config in
-  `~/.jaiship/`, state in `~/.jaiship-state/`, project-local config in
+  `~/.jaiship/`, state in `~/.jaiship-state/`, repository-local config in
   `<repo>/.jaiship/`; no legacy pre-Jaiship paths. Design:
   [install-model.md](install-model.md).
 
@@ -107,6 +107,6 @@ thin wrappers (M4-S8 / flip stage F6, GH-352) remain owned by those stories in
 
 ## Open questions
 
-None at present. Install channel and project model are decided (D5, D6);
-package-manager channels and per-project planning documents remain out of
+None at present. Install channel and product model are decided (D5, D6);
+package-manager channels and per-product planning documents remain out of
 scope for M4.

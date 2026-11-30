@@ -147,14 +147,14 @@ Fixture resolution mirrors production: fixture manifests point every `exports` t
 | Package manager | `pnpm@10.18.3` pinned in `packageManager`; one committed `pnpm-lock.yaml`; CI installs with `--frozen-lockfile` |
 | Runtime/build | Bun `1.4.4` recorded in four copies: `.bun-version`, root `engines.bun`, CI `env.BUN_VERSION`, and the release workflow |
 | Modules | ESM everywhere (`"type": "module"`, bundler module resolution); relative source imports use explicit `.js` specifiers so emitted declarations resolve under `node16` ESM in the packed artifact |
-| Type checking | One `tsconfig.base.json` with the full ADR strict flag set; per-package composite configs; root solution `tsconfig.json` referencing all six packages; a `tests/types/tsconfig.json` type-probe project chained into the root `typecheck` |
+| Type checking | One `tsconfig.base.json` with the full ADR strict flag set; per-package composite configs; root solution `tsconfig.json` referencing all six packages; a `tests/types/tsconfig.json` type-probe product chained into the root `typecheck` |
 | Lint/format | One root `biome.json` (recommended preset, 2-space, 100-column) |
 | Commit messages | One root `commitlint.config.js` (Conventional Commits); CI commitlint is the authority, and the local pre-PR range gate `scripts/lint-commit-range.sh` mirrors it for the change branch's own range |
 | Local hook | `.husky/commit-msg` is offline, warn-only, non-mutating, and always exits 0 |
 | Build | `tsc` emits declarations, maps, and JavaScript to each package's `dist/` |
 | Boundaries | `dependency-cruiser`, the ambient-globals AST guard, the workspace-entrypoints check, and the secret-read boundary check, chained in `check:boundaries` |
 
-The local pre-PR range gate **mirrors** the CI authority rather than replacing it. `scripts/lint-commit-range.sh` lints the change branch's own range — the commits between the merge-base of the delivery base branch and `HEAD` — with the same single root configuration, adding no rule of its own. It resolves the lint binary repository-locally first (`node_modules/.bin/commitlint`) and then on `PATH`, and names the resolved binary and its origin in the verdict header so a tool resolved from outside the repository is visible rather than silent. It reports `PASS` (exit `0`), `FAIL` (exit `1`), `SKIP` (exit `0`, the project configures no commitlint) or `ERROR` (exit `2`, cannot verify), is read-only and offline, and is wired into the lifecycle `quality_gates` phase; it is not part of `pnpm check`, `/check`, or `/check-fix`.
+The local pre-PR range gate **mirrors** the CI authority rather than replacing it. `scripts/lint-commit-range.sh` lints the change branch's own range — the commits between the merge-base of the delivery base branch and `HEAD` — with the same single root configuration, adding no rule of its own. It resolves the lint binary repository-locally first (`node_modules/.bin/commitlint`) and then on `PATH`, and names the resolved binary and its origin in the verdict header so a tool resolved from outside the repository is visible rather than silent. It reports `PASS` (exit `0`), `FAIL` (exit `1`), `SKIP` (exit `0`, the repository configures no commitlint) or `ERROR` (exit `2`, cannot verify), is read-only and offline, and is wired into the lifecycle `quality_gates` phase; it is not part of `pnpm check`, `/check`, or `/check-fix`.
 
 ### Quality entry points
 
@@ -168,7 +168,7 @@ The five named scripts exist at the root and in all six packages:
 
 Exactly one aggregate `check` chains them in that order and then runs the memory invariant: `lint → format:check → typecheck → test → check:boundaries → bun run scripts/checks/allowlist-tripwire.ts → check:memory → check:forbidden-literals → check:namespace-tree`, then the deterministic prompt conformance scan and help/guide coverage matrix (`scripts/checks/prompt-conformance.ts` and `scripts/checks/help-guide-coverage.ts`), then appends the packed-exports invariant `bun run scripts/checks/exports-parity.ts` at the workspace root. The command-allowlist tripwire (`scripts/checks/allowlist-tripwire.ts`) is an aggregate-chain member only and is not a `ts-invariants` step. `check:memory` runs the memory invariant `bun run scripts/checks/memory-lint.ts`; the `ts-invariants` CI job cites the same invocation. No alternate aggregate or bypass flag exists. `pnpm check` is the single green/red signal for the workspace. The root also exposes `check:privacy-literals`, a standalone command that runs the privacy guard directly; it is deliberately not chained into the aggregate, so the aggregate contract stays exactly as pinned by the CI invariants. The guard itself is binding in the `ts-invariants` CI job. The root also exposes `check:prompt` and `check:help` for the two conformance scans.
 
-The root `typecheck` runs `pnpm -r typecheck` and then compiles the `tests/types/tsconfig.json` type-probe project, so compile-time contract probes outside the package graph fail the aggregate. The root `typecheck` and `test` scripts each declare a `pnpm build` prerequisite (`pretypecheck` and `pretest`). The aggregate therefore builds every package before it typechecks and tests, so package-name specifiers, emitted declarations, and conditional `imports` aliases resolve against built `dist` targets. `check:boundaries` runs after them, so the aggregate cruises the built tree it just produced; `exports-parity` then packs each publishable from the same `dist/`.
+The root `typecheck` runs `pnpm -r typecheck` and then compiles the `tests/types/tsconfig.json` type-probe product, so compile-time contract probes outside the package graph fail the aggregate. The root `typecheck` and `test` scripts each declare a `pnpm build` prerequisite (`pretypecheck` and `pretest`). The aggregate therefore builds every package before it typechecks and tests, so package-name specifiers, emitted declarations, and conditional `imports` aliases resolve against built `dist` targets. `check:boundaries` runs after them, so the aggregate cruises the built tree it just produced; `exports-parity` then packs each publishable from the same `dist/`.
 
 ### Build and exports discipline
 
@@ -201,7 +201,7 @@ The audit is invoked by the binding `ts-license-audit` CI job, which remains the
 
 ### Repository hygiene
 
-`.gitignore` covers workspace dependency directories, root and per-package build output, local ephemeral state, and the project-local config via a brand-free glob that names no product.
+`.gitignore` covers workspace dependency directories, root and per-package build output, local ephemeral state, and the repository-local config via a brand-free glob that names no product.
 
 ### CI coexistence
 

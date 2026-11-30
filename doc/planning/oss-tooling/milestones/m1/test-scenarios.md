@@ -58,7 +58,7 @@ Then: refusal names tracker-freshness with the transition and its age.
 Assert: exit 1; no merge; the refusal cites the owner-gate scan.
 
 ### SC-M1-04: repo-declared gate enforced without code (M1-S4)
-Given: project config declares a custom gate (workspace test gate).
+Given: repository config declares a custom gate (workspace test gate).
 When: `<binary> verify gates GH-304` then `<binary> merge GH-304`
 Then: the custom gate appears cited like a built-in; failing it refuses
 the merge.

@@ -20,7 +20,7 @@ links:
 
 ## Overview
 
-The commit primitive turns the commit act into one tool capability. `commit [<ref>] [--phase <phase>] [--dry-run]` computes a conventional commit from the working tree plus change context: the ref, type candidate, scope, staging set, exclusions, and safety verdicts are computed facts; only the language part of the message comes from exactly one constrained model call, and even that call degrades to a deterministic, visibly marked template when no inference transport is available. `phase complete <ref> <phase>` lands the ledger transition and the conventional commit as one act by default, with `--no-commit` and the project-level `commit.phaseCommit` key as the opt-outs.
+The commit primitive turns the commit act into one tool capability. `commit [<ref>] [--phase <phase>] [--dry-run]` computes a conventional commit from the working tree plus change context: the ref, type candidate, scope, staging set, exclusions, and safety verdicts are computed facts; only the language part of the message comes from exactly one constrained model call, and even that call degrades to a deterministic, visibly marked template when no inference transport is available. `phase complete <ref> <phase>` lands the ledger transition and the conventional commit as one act by default, with `--no-commit` and the per-product `commit.phaseCommit` key as the opt-outs.
 
 Four properties define the surface. Staging is precise: tracked pending work is staged with scope drift disclosed, untracked work is staged only inside a declared scope, and untracked material outside every declared scope is a stray that is never staged. A lifecycle completion's declared scope is the mapped plan-phase scope union the change folder for the change ref; a plan-absent standalone commit may stage the change folder. Safety is deterministic and never AI: the security scan, forbidden-path exclusions, and the binary size guard run over the candidate staging set before any transport is selected and before anything is staged, and a scan that cannot run refuses the operation. Convergence is total: a re-run classifies the durable delta between the persisted transition record (which for an atomic completion carries the landed commit SHA) and the persisted commit telemetry event, and completes exactly the missing side. Telemetry is durable and non-gating: one `commit.telemetry` record per landed commit carries the commit identity, message provenance, transport, and token spend.
 
@@ -75,7 +75,7 @@ Validation is deterministic plus the repository's own rules. It checks that the 
 
 ### Inference transports and the template fallback
 
-The single model call runs behind a transport port, tried in order. Core-owned inference is tried first: it sends the bundle through the shared provider HTTP edge with credentials resolved through the credential port, consuming injected availability facts, and a quota-parked route falls through without waiting. The harness one-shot is tried second: a CLI-level headless invocation in a freshly created empty project directory whose only input is the prompt file, with a sanitized environment and no delivery-session facts, removed after the attempt including on failure. When neither transport is available or every available transport fails, the deterministic template is used and the outcome records `messageSource: template` with `transport: none` and zero token spend. Every failover is classified with a reason and carried in the telemetry event. The CLI composition injects the transport ports and availability facts; the shipped default composition declares no available route, so an installation without a configured transport still lands a marked template commit instead of stalling.
+The single model call runs behind a transport port, tried in order. Core-owned inference is tried first: it sends the bundle through the shared provider HTTP edge with credentials resolved through the credential port, consuming injected availability facts, and a quota-parked route falls through without waiting. The harness one-shot is tried second: a CLI-level headless invocation in a freshly created empty repository directory whose only input is the prompt file, with a sanitized environment and no delivery-session facts, removed after the attempt including on failure. When neither transport is available or every available transport fails, the deterministic template is used and the outcome records `messageSource: template` with `transport: none` and zero token spend. Every failover is classified with a reason and carried in the telemetry event. The CLI composition injects the transport ports and availability facts; the shipped default composition declares no available route, so an installation without a configured transport still lands a marked template commit instead of stalling.
 
 A template commit is a success (`exit 0`) whose data and event carry `messageSource: template`. It is never a failure identity.
 
@@ -101,10 +101,10 @@ Opt-outs keep the caller's control:
 | Opt-out | Durable intent | Envelope disclosure |
 |---|---|---|
 | `phase complete <ref> <phase> --no-commit` | `record-only` / `opt-out-flag` | `commitSkipped: opt-out-flag` |
-| Project configuration `commit.phaseCommit: false` | `record-only` / `config-disabled` | `commitSkipped: config-disabled` |
+| repository configuration `commit.phaseCommit: false` | `record-only` / `config-disabled` | `commitSkipped: config-disabled` |
 | Completion with no stageable pending work | `record-only` / `skipped-no-pending-work` | `commitSkipped: skipped-no-pending-work` |
 
-A per-call flag relaxes the default only; it never overrides an explicit project disable. A no-op completion of an already-completed phase appends no record and creates no commit; its envelope carries `commitSkipped: no-op`, which is envelope-only and never written durably.
+A per-call flag relaxes the default only; it never overrides an explicit product disable. A no-op completion of an already-completed phase appends no record and creates no commit; its envelope carries `commitSkipped: no-op`, which is envelope-only and never written durably.
 
 ### Re-run convergence
 
@@ -130,7 +130,7 @@ When a capsule producer port is injected, every landed commit also appends one `
 
 ### Configuration
 
-The configuration catalog declares one typed `commit` branch: `commit.phaseCommit` (boolean, default `true`). Setting it to `false` disables the atomic commit for the project; `commit.phaseCommit` resolved from any layer participates through ordinary origin reporting.
+The configuration catalog declares one typed `commit` branch: `commit.phaseCommit` (boolean, default `true`). Setting it to `false` disables the atomic commit for the product; `commit.phaseCommit` resolved from any layer participates through ordinary origin reporting.
 
 ### Error identities
 
@@ -146,7 +146,7 @@ Five rows sit under the `commit` domain kind in both the machine error table and
 
 ### Session context
 
-The commit surface runs inside a delivery session: `commit`, `commit --dry-run`, `commit --phase`, and `phase complete` with or without `--no-commit` proceed under the primitive's normal grammar, safety, staging, and atomicity rules. The production commit composition supplies no active delivery-session fact and reads no session environment key, and the retired session-refusal identity is not returned. The harness one-shot still runs in its own sanitized, temporary empty project context with no delivery-session facts, and that context is removed after the attempt. `phase list` and `phase reopen` are unaffected.
+The commit surface runs inside a delivery session: `commit`, `commit --dry-run`, `commit --phase`, and `phase complete` with or without `--no-commit` proceed under the primitive's normal grammar, safety, staging, and atomicity rules. The production commit composition supplies no active delivery-session fact and reads no session environment key, and the retired session-refusal identity is not returned. The harness one-shot still runs in its own sanitized, temporary empty repository context with no delivery-session facts, and that context is removed after the attempt. `phase list` and `phase reopen` are unaffected.
 
 ## Technical Architecture & Codebase Map
 
@@ -166,7 +166,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 | `packages/adapters/src/git/commit.ts` | The git commit seam: fixed-argv, no-shell, local-only child processes with bounded timeouts; tree facts with an 8000-byte binary probe, batched tracked-file diffs, budget-capped hunks, pathspec staging, commit-object creation, head read, and mixed reset for abort. |
 | `packages/adapters/src/file/secret-scan.ts` | The deterministic scanner over committed content and filename patterns and the forbidden/binary guards; a read failure reports unavailable. |
 | `packages/adapters/src/file/commitlint.ts` | Repository commitlint discovery and the bounded `--edit` probe; absent configuration reports `absent`. |
-| `packages/adapters/src/session/commit-one-shot.ts` | The harness one-shot transport: temporary empty project directory, prompt file only, sanitized environment, bounded invocation, temp removal including on failure. |
+| `packages/adapters/src/session/commit-one-shot.ts` | The harness one-shot transport: temporary empty repository directory, prompt file only, sanitized environment, bounded invocation, temp removal including on failure. |
 | `packages/adapters/src/session/delivery-session-facts.ts` | Edge-injected delivery-session facts over declared environment keys; the commit and phase commands do not consume them. |
 | `packages/adapters/src/inference/index.ts` | The core-owned inference transport: provider HTTP edge plus credential port, schema-constrained response parsing, classified failures, token-spend extraction. |
 | `packages/cli/src/commands/commit.ts` | The `commit` command: grammar, ref resolution, context read, skeleton and scope selection, the shared act, and the success envelope. |
@@ -195,7 +195,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 | Constrained output | Subject ≤ 72 characters, body ≤ 1200 characters, breaking flag required; decoding at temperature `0.1` with a 512-token output cap. |
 | Latency | Dry-run p95 under 2 s and template-fallback p95 under 5 s on the reference environment; a model-transport commit is bounded by the provider call. |
 | Determinism | Identical tree state, context, and injected dependencies yield identical dry-run output; paths are normalized and sorted, and rendering reads no clock, environment, or locale. |
-| Privacy | Only safety-scanned content enters a model bundle; generated noise is stripped before any model sees it; the one-shot loads no project context; telemetry carries metadata only. |
+| Privacy | Only safety-scanned content enters a model bundle; generated noise is stripped before any model sees it; the one-shot loads no repository context; telemetry carries metadata only. |
 | Bounds | Diff bundles stay inside the shipped input budget; git children are bounded and killed on timeout; the commitlint probe caps reported errors. |
 
 ## Related

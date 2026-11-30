@@ -1121,7 +1121,7 @@ the twice-enforced repository scope — are recorded in
   absent, unparsable, or active-change-less context refuses at exit `1` with
   `input.value.rejected` and a bounded summary naming the context file and the
   `--ref` remedy, before any store read.
-- **Repository scope.** The read is scoped twice: physically by the project
+- **Repository scope.** The read is scoped twice: physically by the clone
   state root and logically by filtering each record on its own `repository`.
   Records of another repository in the retained window are excluded from
   `attempts[]` and counted in `excluded.foreignRepository`, independent of
@@ -1140,7 +1140,7 @@ the twice-enforced repository scope — are recorded in
   unreadable, or permission-denied store keeps its delivered `state.*` identity
   with `kind: "state"` and that row's projection, and is never reported as an
   empty history; the exit follows the row (`state.permission.denied` projects
-  `user-validation` at exit `1`, while the platform state rows project exit
+  `user-validation` at exit `1`, while the platform state rows map to exit
   `2`).
 - **Digest.** The human digest prints one summary line, one row per attempt
   newest first, an optional `truncation=human:bound:<kept>,omitted:<dropped>`
@@ -1233,9 +1233,9 @@ Whole-change parity means the eleven classes and the shell's supervision semanti
 
 `scripts/lib/dispatch-authority.sh` reads the derived authority document as a plain file with ordinary shell tooling. It performs no typed CLI invocation, PATH lookup, network, or model call. `deliver-ticket.sh`, `batch-deliver.sh`, `pm-liveness.sh`, and `ceo-loop.sh` source it at startup.
 
-The resolver resolves the **project state root** before locating the document: the host root comes from the environment override first, then the repository-local default, then the home default, and the project root is `<host root>/projects/<project key>` with the key read from the clone identity marker in the git common directory. The document therefore sits at `<project root>/documents.<workspace>/dispatch-authority.json` and the resolver's search bound stays `-maxdepth 2`; widening the search instead of resolving the root would make the fallback read the pre-migration host-root document and stay permanently `dual-run`. An absent marker, an absent project root, or a document placed at the old host-root location resolves to `dual-run` exactly as before.
+The resolver resolves the **clone state root** before locating the document: the host root comes from the environment override first, then the repository-local default, then the home default, and the repository root is `<host root>/projects/<project key>` with the key read from the clone identity marker in the git common directory. The document therefore sits at `<project root>/documents.<workspace>/dispatch-authority.json` and the resolver's search bound stays `-maxdepth 2`; widening the search instead of resolving the root would make the fallback read the pre-migration host-root document and stay permanently `dual-run`. An absent marker, an absent repository root, or a document placed at the old host-root location resolves to `dual-run` exactly as before.
 
-The typed side writes and reads the same derived view under the same project root: the production dispatch state root is the policy-derived project state root, so the engine and the fallback agree about where authority lives.
+The typed side writes and reads the same derived view under the same repository root: the production dispatch state root is the policy-derived clone state root, so the engine and the fallback agree about where authority lives.
 
 - In `dual-run` the scripts behave as before: same arguments, outputs, exit behavior, and no deprecation pointer.
 - In `authoritative` they print a bounded deprecation pointer on stderr naming `dispatch <ref>` and `dispatch handover <repo> --revert`, and they remain executable as fallback.
@@ -1257,7 +1257,7 @@ The `dispatch` error kind carries six rows; five are non-retryable with conseque
 
 Every dispatch failure resolves by exact code; no kind-only dispatch discriminant is assumed to resolve to one row. Prose is never identity, and no dispatch path exits outside `{0, 1, 2}`.
 
-The read side adds no row either: `dispatch attempts` maps its malformed request, unresolvable active reference, and unresolvable identity to `input.value.rejected` (`kind: "input"`, exit 1), keeps the failing `state.*` identity for an unreadable store (`kind: "state"`, that row's projection), and treats a verified empty history as success. The exit always follows the row: `state.permission.denied` projects `user-validation` at exit `1`, and the platform state rows project exit `2`. No `attempts.*` identity is declared, emitted, or documented; a document that names one is stale.
+The read side adds no row either: `dispatch attempts` maps its malformed request, unresolvable active reference, and unresolvable identity to `input.value.rejected` (`kind: "input"`, exit 1), keeps the failing `state.*` identity for an unreadable store (`kind: "state"`, that row's projection), and treats a verified empty history as success. The exit always follows the row: `state.permission.denied` projects `user-validation` at exit `1`, and the platform state rows map to exit `2`. No `attempts.*` identity is declared, emitted, or documented; a document that names one is stale.
 
 The operator queries add no row either. `no-lane`, `no-log`, `capability-gap`,
 `session-unknown`, `no-message`, and `unreadable` are data facts on the answer

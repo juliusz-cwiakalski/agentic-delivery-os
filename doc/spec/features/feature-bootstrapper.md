@@ -23,9 +23,9 @@ summary: "Stateful @bootstrapper agent and /bootstrap command that run ADOS proj
 
 The bootstrapper is ADOS's automated inception path. It consists of a stateful `@bootstrapper` agent (`.opencode/agent/bootstrapper.md`) and a thin `/bootstrap` command (`.opencode/command/bootstrap.md`) that together run **one process**: the 8-phase iterative inception workflow (phases 0–7) whose human-executable authority is [doc/guides/project-inception.md](../../guides/project-inception.md).
 
-Inception produces the project's **knowledge base** — overview, spec, rules, and decision docs — that AI delivery agents operate against. The bootstrapper automates that workflow. It does **not** run user interviews, experiments, or prototyping (those precede or run alongside inception); it captures, structures, and references their outputs.
+Inception produces the product's **knowledge base** — overview, spec, rules, and decision docs — that AI delivery agents operate against. The bootstrapper automates that workflow. It does **not** run user interviews, experiments, or prototyping (those precede or run alongside inception); it captures, structures, and references their outputs.
 
-> **Superseded history.** GH-32 shipped a 6-phase "existing-project onboarding" flow that kept git-ignored state at `.ai/local/bootstrapper-context.yaml`. GH-71 redesigned the bootstrapper into the unified 8-phase inception model described here. The legacy 6-phase flow and `.ai/local/bootstrapper-context.yaml` are **gone**: no backward-compatibility, no migration.
+> **Superseded history.** GH-32 shipped a 6-phase "existing-product onboarding" flow that kept git-ignored state at `.ai/local/bootstrapper-context.yaml`. GH-71 redesigned the bootstrapper into the unified 8-phase inception model described here. The legacy 6-phase flow and `.ai/local/bootstrapper-context.yaml` are **gone**: no backward-compatibility, no migration.
 
 > **Changelog.** GH-72 added the **PRODUCE** step to legacy Phase 0 (tribal-knowledge extraction from repo docs + `git log`), completing the PRODUCE → CONSUME → GRADUATE loop wired by GH-71. Consume (Phase 0) and graduate (Phase 2) are unchanged.
 
@@ -35,13 +35,13 @@ Inception produces the project's **knowledge base** — overview, spec, rules, a
 
 ### Problem Statement
 
-- **Problem:** Incepting an ADOS project by hand requires cross-referencing many templates and deciding artifact ordering, applicability, and content from scratch — error-prone and inconsistent across projects and project types.
-- **Affected Users:** Engineers and tech leads onboarding a new or pre-ADOS legacy project into ADOS.
+- **Problem:** Incepting an ADOS product by hand requires cross-referencing many templates and deciding artifact ordering, applicability, and content from scratch — error-prone and inconsistent across projects and repository types.
+- **Affected Users:** Engineers and tech leads onboarding a new or pre-ADOS legacy map into into ADOS.
 - **Business Impact:** Without guided inception the knowledge base is shallow, which caps how autonomously delivery agents can run later.
 
 ### Goals & Success Metrics
 
-- **Primary Goal:** Take any project (empty repo or long-lived codebase) from zero ADOS artifacts to an incepted knowledge base through one guided, multi-session workflow.
+- **Primary Goal:** Take any product (empty repo or long-lived codebase) from zero ADOS artifacts to an incepted knowledge base through one guided, multi-session workflow.
 - **KPIs:** Every applicable artifact in the inception catalog exists and passes the Phase-6 readiness check; all per-phase human gates are hit; state survives interruption and resumes idempotently.
 
 ## User Experience & Functionality
@@ -53,7 +53,7 @@ The bootstrapper runs **one** workflow with **eight** phases (0–7). `project.f
 | `project.flow` | When | Front-half (0–4) posture |
 |---|---|---|
 | `new` | Empty repo, no committed source, no meaningful history, or a greenfield idea staged in `doc/inception/inputs/` | **Author** artifacts from scratch |
-| `legacy` | Existing source code or non-trivial history; a long-lived project delivered so far WITHOUT ADOS | **Extract / reconstruct** from existing code and docs |
+| `legacy` | Existing source code or non-trivial history; a long-lived repository delivered so far WITHOUT ADOS | **Extract / reconstruct** from existing code and docs |
 | `ambiguous` | Cannot tell | Ask **one** clarifying question; make 0 silent guesses |
 
 Flow is selected **once** in Phase 0, persisted to state, and never silently re-derived on resume.
@@ -75,13 +75,13 @@ Every phase follows the same loop: fresh conversation → read state + prior art
 | Phase | Purpose | Human gate | Anti-sycophancy |
 |---|---|---|---|
 | 0 — Intake & material scan | Select `project.flow`; classify repo profile; detect characteristics; build material-inventory (legacy: repo ingestion + repo-analysis; **PRODUCE** `tribal-knowledge.md` from repo docs + `git log`, then consume) | Approve flow, profile, characteristics, inventory, legacy analysis (incl. the tribal-knowledge PRODUCE roll-up) | none |
-| 1 — North star & vision | Author/extract north star; conditional OST, project-PRD, personas/JTBD; legacy: behavioral-spec seeds | Approve north star + discovery/persona/spec seeds | devil's advocate + four-risk awareness |
+| 1 — North star & vision | Author/extract north star; conditional OST, product-PRD, personas/JTBD; legacy: behavioral-spec seeds | Approve north star + discovery/persona/spec seeds | devil's advocate + four-risk awareness |
 | 2 — Scope & roadmap | Current Milestone scope (MVP / next-milestone); roadmap; assumption + risk registers; legacy: tribal-knowledge graduation; conditional user journeys + screen inventory | Approve scope, roadmap, assumptions, risks, graduations | pre-mortem + four-risk check |
 | 3 — Tech stack & architecture | Tech stack; architecture overview; FSE audit; seed ADRs; conditional NFRs; legacy: reconstruct + flag uncertainty | Approve tech, architecture, ADRs, NFRs, uncertainty flags | alternative comparison + pre-mortem |
 | 4 — Domain, conventions & quality baseline | Glossary; conditional ubiquitous-language / UX guidance; code projects: testing-strategy, convention rules, CI baseline, dev setup, `.env.example`, security baseline; legacy: audit ACTUAL conventions | Approve glossary, conventions, quality baseline, gaps | unknown-unknowns |
 | 5 — ADOS framework integration | Generate `AGENTS.md` + all four `.ai/agent/*-instructions.md` (including the milestone attachment section in the tracker instructions); set documentation-profile; install handbook/templates/decisions-index/00-index; wire the memory learning loop (memory tree scaffold seeded empty — index, per-agent entry points, `lessons/`, `tacit/`; `AGENTS.md` memory section; coordinator memory wiring and per-role expectations in the instruction files; retro-note conventions; manual doctor checklist) | Approve all framework files (single approval covers the memory artifacts) | none |
 | 6 — Inception readiness check | Catalog completeness, memory-artifact presence, cross-doc consistency, FSE verification, four-risk coverage, assumption review, ghost-reference check. **FAIL → reopen phase 1–5** (an incomplete memory scaffold reopens Phase 5). | Approve readiness report or send back | none |
-| 7 — Inception summary & handoff | Inception summary; initial feature specs (new: from current-milestone scope; legacy: from code analysis reconciled with behavior) | Final sign-off — project incepted | none |
+| 7 — Inception summary & handoff | Inception summary; initial feature specs (new: from current-milestone scope; legacy: from code analysis reconciled with behavior) | Final sign-off — repository incepted | none |
 
 Phase-by-phase detail, anti-sycophancy prompts, the conditional matrix, and the full artifact catalog live in [doc/guides/project-inception.md](../../guides/project-inception.md); this spec does not duplicate them.
 
@@ -101,7 +101,7 @@ The produced artifact's shape is fixed by [PDR-0001](../../decisions/PDR-0001-tr
 
 ### Conditional artifacts
 
-Phase 0 detects four project characteristics and activates matching artifacts only (recorded as booleans in state):
+Phase 0 detects four repository characteristics and activates matching artifacts only (recorded as booleans in state):
 
 - `ui_bearing` → user journeys, screen inventory, UX guidance, UX conventions
 - `multi_user` → personas/JTBD
@@ -132,29 +132,29 @@ The current phase and completed work are always shown before proceeding.
 
 ## Phase 5 outputs (ADOS framework integration)
 
-Phase 5 wires the project into ADOS. It produces:
+Phase 5 wires the map into into ADOS. It produces:
 
 | Output | Notes |
 |---|---|
-| `AGENTS.md` | Project-specific version; carries the memory section rendered from `doc/templates/memory-kernel-section-template.md` |
-| `.ai/agent/pm-instructions.md` | Tracker config only — references `doc/guides/change-lifecycle.md` instead of repeating it; applies tracker-workflow discovery (Jira transitions via MCP, GitHub labels, local-backlog states); carries a Milestone Attachment section (the project's milestone convention and existing set, attachment at creation from that set, no autonomous milestone creation, intake verification, and the capture exemption); carries the coordinator memory wiring (capture bar, promotion path, curation mandate) from `doc/templates/memory-coordinator-wiring-template.md` |
+| `AGENTS.md` | repository-specific version; carries the memory section rendered from `doc/templates/memory-kernel-section-template.md` |
+| `.ai/agent/pm-instructions.md` | Tracker config only — references `doc/guides/change-lifecycle.md` instead of repeating it; applies tracker-workflow discovery (Jira transitions via MCP, GitHub labels, local-backlog states); carries a Milestone Attachment section (the product's milestone convention and existing set, attachment at creation from that set, no autonomous milestone creation, intake verification, and the capture exemption); carries the coordinator memory wiring (capture bar, promotion path, curation mandate) from `doc/templates/memory-coordinator-wiring-template.md` |
 | `.ai/agent/pr-instructions.md` | PR/MR platform config — auto-detected from `git remote`, confirmed at interview; CLI preferred over MCP when both available; carries per-role memory expectations from `doc/templates/memory-instruction-expectations-template.md` |
 | `.ai/agent/decision-instructions.md` | Decision-tracking conventions; carries per-role memory expectations from `doc/templates/memory-instruction-expectations-template.md` |
 | `.ai/agent/code-review-instructions.md` | Code-review configuration; carries per-role memory expectations from `doc/templates/memory-instruction-expectations-template.md` |
 | `.ai/memory/README.md`, `.ai/memory/agents/<agent>/README.md`, `.ai/memory/lessons/`, `.ai/memory/tacit/` | Memory tree scaffold — seeded empty (structure and conventions, not records), exactly this set: the memory index, one entry-point README per resident agent role, the lessons area, the tacit area |
-| Retro-note conventions, manual doctor checklist | Installed from `doc/templates/memory-retro-notes-template.md` and `doc/templates/memory-doctor-checklist-template.md` — documentation only; the manual checklist is a bootstrapped project's audit path, and bootstrap installs no memory invariant |
+| Retro-note conventions, manual doctor checklist | Installed from `doc/templates/memory-retro-notes-template.md` and `doc/templates/memory-doctor-checklist-template.md` — documentation only; the manual checklist is a bootstrapped product's audit path, and bootstrap installs no memory invariant |
 | `doc/documentation-profile.md` | engineering / business / mixed |
 | `doc/documentation-handbook.md`, `doc/templates/`, `doc/decisions/` (README + index), `doc/guides/`, `doc/00-index.md` | Installed/verified from ADOS source |
 
 Resume semantics for the memory scaffold: create-if-absent — a resumed Phase 5 completes a partial memory scaffold without duplicating entry points and never silently overwrites human-approved files.
 
-The generated tracker instructions carry the project's milestone rule: titles follow `M<n>: <outcome phrase>`; every `change` ticket is created with an existing milestone from the project's set; an agent proposes a missing milestone to the human and never creates one; intake verifies the attachment and records the milestone before artifact phases; and a pure backlog capture may carry the project's capture-exemption label, removable when the ticket is scheduled. The operating rule is specified in [Milestone Governance](feature-milestone-governance.md).
+The generated tracker instructions carry the product's milestone rule: titles follow `M<n>: <outcome phrase>`; every `change` ticket is created with an existing milestone from the product's set; an agent proposes a missing milestone to the human and never creates one; intake verifies the attachment and records the milestone before artifact phases; and a pure backlog capture may carry the product's capture-exemption label, removable when the ticket is scheduled. The operating rule is specified in [Milestone Governance](feature-milestone-governance.md).
 
 ## Write allowlist
 
 The bootstrapper may **only** write to the paths below; any other path requires explicit human confirmation ("This path is outside the standard ADOS write allowlist. Proceed? [y/N]"):
 
-- `AGENTS.md` (project root)
+- `AGENTS.md` (repository root)
 - `.ai/agent/pm-instructions.md`
 - `.ai/agent/pr-instructions.md`
 - `.ai/agent/decision-instructions.md`
@@ -190,7 +190,7 @@ Safety rules: never store secrets; never modify existing source code; never over
 | Path | Component | Responsibility |
 |------|-----------|----------------|
 | `.opencode/agent/bootstrapper.md` | Agent prompt | Defines the unified 8-phase inception workflow, `project.flow` selection, anti-sycophancy, state usage, resume, write allowlist, trust boundary, and safety rules |
-| `.opencode/command/bootstrap.md` | Command entry point | Thin wrapper delegating to `@bootstrapper` with an optional project-name hint; `subtask: false` (multi-session, needs main conversation context) |
+| `.opencode/command/bootstrap.md` | Command entry point | Thin wrapper delegating to `@bootstrapper` with an optional product-name hint; `subtask: false` (multi-session, needs main conversation context) |
 | `doc/inception/inception-state.yaml` | Persistent state | Committed, git-tracked state file (instantiated from `doc/templates/inception-state-template.yaml`) |
 | `doc/guides/project-inception.md` | Human authority | The 8-phase process, anti-sycophancy prompts, conditional matrix, and artifact catalog — the human-executable process the agent automates |
 

@@ -140,4 +140,4 @@ to the delivered digest. The CLI and MCP status runtime compose the same reader.
 The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 `<host root>/owner-hold`, where the host root is an absolute `<PREFIX>_STATE_DIR`
 when set and otherwise `<home>/<stateDirectoryName>`; there is no marker-path
-override, and the hold never narrows to one project.
+override, and the hold never narrows to one product.

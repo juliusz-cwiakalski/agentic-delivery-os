@@ -101,7 +101,7 @@ Scope matching is boundary-aware and shared by validation, diff, and overlap:
 
 | Field | Presence | Contract |
 |---|---|---|
-| `repoKey` | Required | Non-empty string matching the delivered repo-key grammar `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-[0-9a-f]{8}$` — the same identity the project-group surface reports. |
+| `repoKey` | Required | Non-empty string matching the delivered repo-key grammar `^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-[0-9a-f]{8}$` — the same identity the group surface reports. |
 | `slice` | Required | Non-empty description of the portion of the change delivered in that member. Descriptive only: never a scope matcher. |
 | `branch` | Required | Non-empty member branch name. |
 | `pullRequest` | Optional | The member delivery-request identity. Plans are authored before pull requests exist, so a member without it cannot reach a green shared verdict. |

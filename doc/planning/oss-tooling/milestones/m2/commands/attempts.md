@@ -39,7 +39,7 @@ at most one reference. The read side is what handover decisions and retros cite
 instead of file spelunking.
 
 The read is scoped to the invoking checkout's repository twice: physically by
-the project state root and logically by filtering each record on its own
+the clone state root and logically by filtering each record on its own
 `repository`. Records of another repository in the same root are excluded and
 disclosed as a count only (`excluded.foreignRepository`), never named, so a
 migrated root cannot present another repository's evidence as the operator's
@@ -134,7 +134,7 @@ and the ledger scope takes precedence.
 | `2` | A platform state failure prevented reading the ledger honestly; the delivered `state.*` identity is reported and never an empty history |
 
 The exit always follows the delivered row: `state.permission.denied` projects
-`user-validation` at exit `1`, while the platform state rows project exit `2`.
+`user-validation` at exit `1`, while the platform state rows map to exit `2`.
 
 ## EXAMPLES
 

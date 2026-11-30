@@ -46,17 +46,17 @@ flowchart TB
 ```
 
 M2 in one sentence: the host knows every repository it manages, each
-repository owns its own state and stays the delivery unit, a project is a
+repository owns its own state and stays the delivery unit, a product is a
 configured group of those repositories, a workspace is an optional directory
 that only helps discovery, the engine can prove what it dispatched and what
 it spent, and a provider peak parks one lane without touching the rest.
 
 The three levels are fixed in meaning. A **repository** is one git checkout
-and the delivery unit: always the leaf, always present. A **project** is a
+and the delivery unit: always the leaf, always present. A **product** is a
 named group of repositories that belong together, and its membership is
 declared in configuration rather than inferred from a directory or a name. A
 **workspace** is a persisted directory usable as a discovery root for a
-project's clones; it is never required, so a project whose members live in
+product's clones; it is never required, so a product whose members live in
 unrelated directories behaves identically to one whose members share a
 workspace directory. No member repository is required to live inside a
 workspace, and the workspace adds discovery only. A directory scan only
@@ -350,14 +350,14 @@ M2 changes where state lives, not only what it contains.
 - The naming boundary holds by reference to the rename rule: `repos` is the
   flat record set of managed checkouts, `projects` is the group surface, and
   no page gives the two names the same meaning.
-- Membership is configuration-only and declared in configuration. A project's
+- Membership is configuration-only and declared in configuration. A product's
   members are the repositories its configuration declares, not the checkouts
   a directory scan happens to find.
 - One queue entry per member for a cross-repository change, with per-member
   dependency edges; release drops each member's lease while the entries stay,
   and one member's landing removes only its entry.
 - A workspace is optional and never required: it is a discovery root only, and
-  a project whose members live in unrelated directories behaves identically.
+  a product whose members live in unrelated directories behaves identically.
 - One lifecycle per cross-repository change: one spec and plan, one definition
   of done, and a branch and pull request per member repository.
 - No two repositories on one host observe each other's phase state, queue

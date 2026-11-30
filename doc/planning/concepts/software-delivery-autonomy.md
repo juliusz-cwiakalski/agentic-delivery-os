@@ -278,7 +278,7 @@ token) -> execute through the provider adapter -> postcondition checks
 self-report is never evidence: "agent says CI green" is not the CI API.
 
 Effective policy is the intersection, never the union:
-organization maximum, project maximum, repository policy, temporary
+organization maximum, product maximum, repository policy, temporary
 change-scoped grant, tool-provider enforcement, runtime safety state.
 Repo-level overrides may only restrict; widening requires an explicit
 owner change of the parent policy - an import that happens to widen

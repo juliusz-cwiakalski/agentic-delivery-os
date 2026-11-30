@@ -62,7 +62,7 @@ stable key=value summary, the replacement emits the same shape.
 `phase complete <ref> <phase>` (M0-S10, M1-S14) performs the
 record-plus-commit atomically for the completed phase's pending work by
 default (`--no-commit` records the transition alone; config disables
-per project). The completion runs inside a delivery session. Its staging set
+per product). The completion runs inside a delivery session. Its staging set
 is the mapped plan-phase scope union the change folder; a plan-absent
 standalone commit may stage the change folder; unrelated strays are never
 staged. The pm-notes transition is written before the commit act and the
@@ -154,7 +154,7 @@ environment-only and never in files.
 
 ## FILES
 
-Project committed and local config under the config dir from the branding
+repository committed and local config under the config dir from the branding
 seam; state lives in the local state dir (JSONL event log plus SQLite
 indexes).
 

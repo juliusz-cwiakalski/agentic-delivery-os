@@ -43,7 +43,7 @@ This surface is registered at the root listing. The group contract is
 `project-groups.v1`, the configuration document
 is `<configDirectoryName>/products.local.yaml` (schema `delivery.products.local.v1`, live) or its permanent legacy read `<configDirectoryName>/projects.yaml` (schema
 `delivery.projects.groups.v1`), and the aggregation behaviour is declared in
-the project-scoped aggregation clause; all three are in
+the product-scoped aggregation clause; all three are in
 [../contracts.md](../contracts.md). See
 [../entrypoint-delta.md](../entrypoint-delta.md) for the root listing delta.
 
@@ -54,7 +54,7 @@ the project-scoped aggregation clause; all three are in
 | `list` | Render configured groups with their members. |
 | `--product <productKey>` | Scope the read to one declared product (live flag; also on `products list`). |
 | `--project <productKey>` | The permanent per-command legacy alias for `--product`. Supplying both is refused through `input.value.rejected`. |
-| `--flat` | The permanent alias, only on `projects`: return the delivered `projects.v1` flat payload instead of the product enumeration. |
+| `--flat` | The permanent alias, only on `projects`: return the delivered `projects.v1` flat payload instead of the products enumeration. |
 | `--json` | Emit the machine envelope instead of the human table. |
 | `--help` | Print command or verb help and exit without reading state, git, configuration, or the network. |
 | `--version` | Print the binary's version and build identity and exit without reading state, git, configuration, or the network. |

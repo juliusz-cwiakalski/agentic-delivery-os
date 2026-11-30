@@ -76,7 +76,7 @@ Overflow: a subscription's bounded buffer overflowing yields exactly one
 and `taxonomyVersion: "v2"`; only that subscription is dropped and every other
 subscription keeps receiving. The declared remedy and the wire remedy are the same
 value. Every declared kind is emitted under v2: `remove` projects the delivered
-`queue.removal` ledger, and the peak-pause kinds project the durable
+`queue.removal` ledger, and the peak-pause kinds render the durable
 `queue.park` episode records.
 
 `status` is a wire type, not a topic. A subscription or a `describe` for a topic

@@ -82,7 +82,7 @@ Parity is the agreement of six provider-independent observations, never byte equ
 
 | Dimension = class id | Offline oracle |
 |---|---|
-| `identity-scheme` | The scheme of the normalized entity identity for the operation's read — a provider numeric id, a project-scoped `iid`, an issue `key`, a `<commitSha>:<runId>` item identity — never the identity value. |
+| `identity-scheme` | The scheme of the normalized entity identity for the operation's read — a provider numeric id, a GitLab-scoped `iid`, an issue `key`, a `<commitSha>:<runId>` item identity — never the identity value. |
 | `pipeline-model` | The pipeline observation's granularity unit and per-item composition for one commit; item counts are diagnostic only. |
 | `state-vocabulary` | The state-resolution signal, refusal rule, and reachable aliases for a declared native value on `read-work-item` and `read-delivery-request`; never row spelling. |
 | `pagination-model` | The read's declared page bound plus whether a page count is reported; the numeric bound and count are diagnostic only. |

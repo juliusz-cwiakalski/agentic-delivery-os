@@ -6,7 +6,7 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tool
 # Disposition of the critique grid review, 2026-11-28
 
 Written by the CEO agent after reading `REVIEW-2026-11-28-critique-grid.md` in full and checking
-its factual claims against the product's specifications. The owner asked for an independent
+its factual claims against the tool's specifications. The owner asked for an independent
 review and for judgment, not blanket acceptance. Result: 21 findings accepted, 4 accepted in
 part, none rejected. The decisions that follow are recorded as decisions 34 to 42 in
 `14-review-decisions.md`; this file says, finding by finding, what was done and why.
@@ -44,8 +44,8 @@ are accepted and written into the pack, and they do not hold up T1.
 
 | ID | Verdict | What changes |
 |---|---|---|
-| CG-12 | Accepted in part | Rejected in its strong form: the claim that three prefixes run with one check fewer than today. The product has no independent test author today (the test-plan-writer wrote a document, not tests), and the readiness gate and the reviewer keep running after T2 and T3. What T4 withdraws from unflagged changes is the readiness session, replaced by the preflight and the coder as first reader (CG-10). Accepted: T5 depends on T4; the acceptance author appears in the flag table; T2 names the rule that splits the PM's card from the author's contract before T4 exists; every prefix gets a check matrix (present, replaced or absent for each of today's checks); every ticket gets one numeric criterion; T3 stays one ticket with an internal order and a signal for each part; T2's deviation from two rules of section 08 is recorded with its reason (one small file is read whole until T3). |
-| CG-13 | Accepted, verified | T1's cost half becomes: expose the telemetry the product already captures per change, phase and role, and add the phase and gate dimensions it lacks. |
+| CG-12 | Accepted in part | Rejected in its strong form: the claim that three prefixes run with one check fewer than today. The tool has no independent test author today (the test-plan-writer wrote a document, not tests), and the readiness gate and the reviewer keep running after T2 and T3. What T4 withdraws from unflagged changes is the readiness session, replaced by the preflight and the coder as first reader (CG-10). Accepted: T5 depends on T4; the acceptance author appears in the flag table; T2 names the rule that splits the PM's card from the author's contract before T4 exists; every prefix gets a check matrix (present, replaced or absent for each of today's checks); every ticket gets one numeric criterion; T3 stays one ticket with an internal order and a signal for each part; T2's deviation from two rules of section 08 is recorded with its reason (one small file is read whole until T3). |
+| CG-13 | Accepted, verified | T1's cost half becomes: expose the telemetry the tool already captures per change, phase and role, and add the phase and gate dimensions it lacks. |
 | CG-14 | Accepted, verified | Section 15 gains a store matrix and a fact-home table. The capsule keeps its closed kinds; state-bearing appends are gating. Read telemetry is host-local. Token figures never enter the capsule. |
 | CG-15 | Accepted | Migration rules: the tool reads every shape the previous version wrote and writes only the current one; the contract is the only new shape; the files of a change in flight stay until it lands; a migration refuses to drop content; the compatibility reader goes when no open change uses the earlier files. These are acceptance criteria of T2. |
 
@@ -74,7 +74,7 @@ are accepted and written into the pack, and they do not hold up T1.
 
 1. The light shape keeps a pre-code check: the coder as first reader, the ticket coverage, the preflight. No reader session for every change.
 2. The base leg runs once per change for the acceptance obligations, not once per obligation.
-3. T1 exposes the existing telemetry. Where the committed token figures live is put to the owner: decision 29 said they stay with the change as events; the product's rule keeps telemetry out of the committed capsule. The proposal is one aggregate cost record per change in the repository's measurement log at closeout.
+3. T1 exposes the existing telemetry. Where the committed token figures live is put to the owner: decision 29 said they stay with the change as events; the tool's rule keeps telemetry out of the committed capsule. The proposal is one aggregate cost record per change in the repository's measurement log at closeout.
 4. Answered on 2026-11-27 (Q16): the trailer and the CI check are enough; signing is optional.
 5. Answered by the authority model: a delivery question may proceed on its default, recorded; a question of product scope goes to the owner with a default; the CEO is accountable under the delegated authority.
 6. Yes. Every shape reconciles the current-truth documents when documented behavior changes. The contract records whether it does, and the reviewer's finding can add it.

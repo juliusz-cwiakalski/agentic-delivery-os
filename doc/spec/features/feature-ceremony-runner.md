@@ -21,11 +21,11 @@ links:
 
 ## 1. Overview
 
-A ceremony is a declared, deterministic, artifact-verified unit of recurring work: a title, the tiers it serves, its triggers, its GET-only inputs, an ordered agenda of phases and steps, the scope-key derivation that makes a rerun idempotent, its catch-up semantics, and the phase boundaries at which carried state is compacted. Ceremonies are data, never code: each declaration uses only closed vocabularies, and the same runner executes every declaration, built-in or project-declared.
+A ceremony is a declared, deterministic, artifact-verified unit of recurring work: a title, the tiers it serves, its triggers, its GET-only inputs, an ordered agenda of phases and steps, the scope-key derivation that makes a rerun idempotent, its catch-up semantics, and the phase boundaries at which carried state is compacted. Ceremonies are data, never code: each declaration uses only closed vocabularies, and the same runner executes every declaration, built-in or product-declared.
 
 The shipped `ceremony` family has exactly four verbs — `list`, `run`, `resume`, and `catch-up`. `run` resolves the run identity `(ceremony, scopeKey, window)` from the declaration (and the note, where the declaration requires one), appends one `ceremony.run` record, executes the agenda in declared order, writes every step's output to its declared slot, reads it back, validates it against the step's declared verification mode, and appends one `ceremony.step` record per attempt. The run verdict is a fold over the step records: `verified`, `dry-run`, or `unverified`. `resume` continues at the first unverified index and returns the recorded verdict without appending when nothing remains. `catch-up` evaluates each scheduled declaration against recorded runs as a pure function and replays at most one missed window per ceremony per invocation, labelled `catch-up`.
 
-Six built-in declarations ship as contract data: `morning-brief`, `retro-evidence-pass`, `sprint-rollover`, `night-watch`, `testing-session-assessment`, and `decision-record-mirror-sync`. A project adds its own ceremonies by declaring one declaration document in the project-committed configuration slot; a valid entry registers with origin `project` and runs through the same steps, verifiers, records, and artifact slots. No new verb, flag, build step, or code path is involved.
+Six built-in declarations ship as contract data: `morning-brief`, `retro-evidence-pass`, `sprint-rollover`, `night-watch`, `testing-session-assessment`, and `decision-record-mirror-sync`. A product adds its own ceremonies by declaring one declaration document in the repository-committed configuration slot; a valid entry registers with origin `project` and runs through the same steps, verifiers, records, and artifact slots. No new verb, flag, build step, or code path is involved.
 
 A separate pure tier engine answers which lifecycle phases a change's declared tier obligates: it consumes the delivered plan `tier` declaration and the delivered pm-notes `variant` phase sets, maps them once, and reports disagreement, unresolved phase ids, and unevaluable escalation triggers as findings. The runner records per-step durations, so ceremony time is computable from durable records rather than from self-reported timestamps.
 
@@ -35,7 +35,7 @@ The runner adds no event topic, no MCP tool, no scheduler, no model call, no met
 
 ### 2.1 Problem Statement
 
-- **Problem:** Recurring factory rituals are prose and judgement unless they are units. A ritual whose inputs, steps, rendered output, verification, and behaviour after a miss live in habit cannot be checked — that a brief was rendered, that a retro note carries a follow-through section, that an owner's testing note received a coverage verdict, or that a decision record reached an affected repository — and a missed window is indistinguishable from a quiet one. A rerun without an idempotency anchor duplicates work instead of appending an addendum, ceremony time stays a self-reported proxy, a declared tier is a label rather than a reduced obligation, and a project ritual needs bespoke code. The ceremony layer removes each of those failure modes by making the ritual a declaration executed by one deterministic runner: artifact-verified steps, a recorded run identity, bounded catch-up, the plan tier and pm-notes variant consumed as one mapping, and durable per-step durations.
+- **Problem:** Recurring factory rituals are prose and judgement unless they are units. A ritual whose inputs, steps, rendered output, verification, and behaviour after a miss live in habit cannot be checked — that a brief was rendered, that a retro note carries a follow-through section, that an owner's testing note received a coverage verdict, or that a decision record reached an affected repository — and a missed window is indistinguishable from a quiet one. A rerun without an idempotency anchor duplicates work instead of appending an addendum, ceremony time stays a self-reported proxy, a declared tier is a label rather than a reduced obligation, and a product ritual needs bespoke code. The ceremony layer removes each of those failure modes by making the ritual a declaration executed by one deterministic runner: artifact-verified steps, a recorded run identity, bounded catch-up, the plan tier and pm-notes variant consumed as one mapping, and durable per-step durations.
 - **Affected Users:** Coordinators and owners running the recurring rituals, agents that invoke a ceremony instead of improvising one, reviewers who need a run's evidence, auditors reading the durable records, and the metric, board, and action-registry surfaces that consume these records.
 - **Business Impact:** A declared, artifact-verified, idempotent, resumable and measurable ceremony unit is the precondition for moving ceremony share at all: `MET-CEREMONY-SHARE` is a `PARTIAL` proxy with no engine able to move it until a ceremony is a declared unit with recorded durations.
 
@@ -44,7 +44,7 @@ The runner adds no event topic, no MCP tool, no scheduler, no model call, no met
 - Make a ceremony a declaration with closed vocabularies, fixed bounds, and no executable content.
 - Execute every declaration through one deterministic, artifact-verified runner that resumes and compacts.
 - Detect and replay one missed scheduled window exactly once, and distinguish nothing-missed from a declared gap.
-- Let a project declare ceremonies in one committed document and run them with zero tooling change.
+- Let a product declare ceremonies in one committed document and run them with zero tooling change.
 - Consume the delivered plan tier and pm-notes variant with exactly one mapping and no second phase-set vocabulary.
 - Make ceremony time computable from durable records and record one honest `MET-CEREMONY-SHARE` comparison.
 - Serve the four sub-R1 retro levels over the delivered retro evidence pipeline without re-implementing it.
@@ -72,7 +72,7 @@ The runner adds no event topic, no MCP tool, no scheduler, no model call, no met
 
 | Verb | Behaviour | Exit |
 |---|---|---|
-| `list` | Lists every registered ceremony — built-in first, then project — with `id`, `origin` (`built-in`\|`project`), declared `tiers`, declared trigger labels, declared catch-up mode, a `lastRun` summary (`runId`, folded `verdict`, `startedAtMs`) when a run is recorded, and — when the checkout's tier verdict resolves — the `data.tier` verdict (DM-7) with a per-ceremony `obligated` flag derived from the effective tier. | `0` |
+| `list` | Lists every registered ceremony — built-in first, then product — with `id`, `origin` (`built-in`\|`project`), declared `tiers`, declared trigger labels, declared catch-up mode, a `lastRun` summary (`runId`, folded `verdict`, `startedAtMs`) when a run is recorded, and — when the checkout's tier verdict resolves — the `data.tier` verdict (DM-7) with a per-ceremony `obligated` flag derived from the effective tier. | `0` |
 | `run <name>` | Resolves the declaration, the note (when required), the scope key, the window and the recorded trigger; reuses a recorded run identity; otherwise appends the run record, executes the agenda, and renders the run data. | `0` for `verified`/`dry-run`; `1` for a refusal or `unverified`; `2` for a state/platform failure |
 | `resume <runId>` | Reads the run and its step records, refuses a contradicted sequence as `state.store.torn`, executes from the first unverified index, and returns the recorded verdict with `reused: true` when the run is already complete. | as `run` |
 | `catch-up [--name <name>]` | Evaluates every eligible scheduled declaration against recorded runs and replays at most one missed window per ceremony. | `0` for `nothing-missed`, `caught-up`, or `declared-gap`; `1` when a replay is `unverified`; `2` on a state/platform failure |
@@ -92,7 +92,7 @@ One declaration carries exactly these members, and the document wraps them:
 | Member | Contract |
 |---|---|
 | Document | `schemaVersion` must equal `delivery.ceremony.declarations.v1`; `ceremonies[]` holds 1..16 declarations with unique ids. |
-| `id` | `^[a-z][a-z0-9-]*$`, at most 64 characters, unique across built-ins and project declarations. |
+| `id` | `^[a-z][a-z0-9-]*$`, at most 64 characters, unique across built-ins and product declarations. |
 | `title` | Non-empty one-line title. |
 | `tiers` | Non-empty subset of `PLAN_KNOWN_TIERS` (`full`\|`lite`); no other tier name is valid. |
 | `triggers[]` | 1..8 declared triggers: `{ kind: "schedule", cadence: "daily"\|"weekly"\|"milestone"\|"iteration", at?: "<HH:MM>" }` on a UTC basis, or `{ kind: "event", event }` from `session-end`, `incident-severity`, `milestone-end`, `change-merged`, `owner-note`, `pre-dispatch`. At most one schedule trigger per declaration. |
@@ -124,7 +124,7 @@ Closed vocabularies:
 
 Contract properties:
 
-- **One validator.** `validateCeremonyDeclaration` and `validateCeremonyDocument` serve the built-ins and project declarations alike: same vocabularies, same bounds, same refusals. A violation is `ceremony.declaration.invalid` naming the ceremony id and the offending field, and nothing registers.
+- **One validator.** `validateCeremonyDeclaration` and `validateCeremonyDocument` serve the built-ins and product declarations alike: same vocabularies, same bounds, same refusals. A violation is `ceremony.declaration.invalid` naming the ceremony id and the offending field, and nothing registers.
 - **No executable content.** The validator refuses any member named `command`, `commands`, `path`, `paths`, `model`, `models`, `script`, `scripts`, `instruction`, `instructions`, `exec`, `shell`, `handler`, or `function`, at any depth. A declaration names vocabularies, never a command, path, or model.
 - **Deterministic digest.** Each declaration has a pure FNV-1a digest recorded on the run, so a run states the declaration it executed.
 - **Bounded document.** A declaration document over 1 048 576 UTF-8 bytes is refused as `config.file.malformed` by the reader before validation.
@@ -148,7 +148,7 @@ Parity is a property, not a claim: every built-in runs through the same entry po
 
 A run holds exactly one identity and one window, resolved from the declaration before any input read, state read, or write.
 
-- **Scope key.** The declaration's derivation decides: `literal` uses the declared token, `repository` uses the invoking project's key, `note` uses the supplied note's `scopeKey`. Where the declaration derives from `note`, a note without `scopeKey` is refused as `ceremony.note-invalid` naming `scopeKey`. Where the declaration derives from `literal` or `repository`, a supplied note must carry the identical key and a disagreement is refused as `ceremony.note-invalid` naming `scopeKey` rather than silently overriding either side.
+- **Scope key.** The declaration's derivation decides: `literal` uses the declared token, `repository` uses the invoking product's key, `note` uses the supplied note's `scopeKey`. Where the declaration derives from `note`, a note without `scopeKey` is refused as `ceremony.note-invalid` naming `scopeKey`. Where the declaration derives from `literal` or `repository`, a supplied note must carry the identical key and a disagreement is refused as `ceremony.note-invalid` naming `scopeKey` rather than silently overriding either side.
 - **Note validation.** A declaration with `note.required: true` refuses a run without a note as `input.value.rejected` naming the note. A supplied note must carry `schemaId: delivery.ceremony.note.v1`, the executing ceremony's id, a non-empty `scopeKey`, and a `window` with `start` ≤ `end`; each `facts` entry is either a non-empty string or an object with non-empty `text` and an optional non-empty `evidenceRef`, and a malformed entry is refused as `ceremony.note-invalid` naming `facts`; a note that declares a `level` additionally requires the concept's fixed members (`participants`, `evidenceRefs`, `facts`, `interpretations`, `wins` with `text` and `mechanism`, `gaps`, `candidateLessons`, `actions`, `confidence`) and its `trigger` member, and each omission is refused as `ceremony.note-invalid` naming the field.
 - **Window.** A note's `window` governs; a `--window` that disagrees is refused as `input.value.rejected` naming both. A note-less declaration with a schedule trigger takes `--window` when supplied and otherwise derives the window from the injected clock at the cadence's UTC unit: `daily` the UTC day, `weekly` the ISO week (Monday start), `iteration` a 14-day period, `milestone` a 30-day period, the last two anchored at the Unix epoch. A note-less declaration whose triggers are event-only has no cadence to derive from, so `--window` is required and its omission is refused as `input.value.rejected` naming `--window`.
 - **Recorded trigger.** Every run records exactly one kind plus the resolution of the declared trigger it stands for. A `catch-up` replay records `catch-up` with the missed window as its identity, the execution window beside it, and resolution `declaration`. An explicit `ceremony run` records `explicit` and resolves the declared trigger named by the note's `trigger` member (resolution `note`), else the declaration's single declared trigger (resolution `declaration`), else no single trigger (resolution `unspecified`, with the declared trigger set named). A note naming a trigger the declaration does not declare is refused as `input.value.rejected`. The recorded `explicit` kind is provenance only: it satisfies a window's identity like any other run and never impersonates or rewrites a `schedule`, `event`, or `catch-up` firing.
@@ -179,12 +179,12 @@ A run holds exactly one identity and one window, resolved from the declaration b
 - The report outcome is `unverified` when a replay failed, else `caught-up` when any replay executed, else `declared-gap` when any ceremony reported a gap, else `nothing-missed`. The report carries each ceremony's disposition (`current`, `satisfied`, `caught-up`, `still-missed`, `declared-gap`, `unverified`), its missed and satisfied windows, and the run id when a replay executed. `appendedRuns` counts the run records a catch-up appended.
 - Catch-up never applies a `sync` effect: it composes the runner with `apply: false`.
 
-### 3.7 Project declarations
+### 3.7 product declarations
 
 - One committed document at `<gitRoot>/<configDirectoryName>/ceremonies.yaml` with `schemaVersion: delivery.ceremony.declarations.v1` and `ceremonies[]`. Absence, or an empty `ceremonies[]`, is the built-ins-only path.
 - One bounded read per invocation. A present document that cannot be read or parsed is refused as `config.file.malformed` at exit `1` before any run, naming the path; a present document with a defective entry is refused as `ceremony.declaration.invalid` naming the id and field. Registration is all-or-nothing: zero partial registration, and the built-ins stay effective.
-- A project declaration whose id collides with a built-in is refused, so a project adds ceremonies but cannot redefine one.
-- A project declaration uses only declared vocabularies, slots, verifiers, triggers, and step kinds. It cannot name a new source, a new slot, a command, a model, or a path.
+- A product declaration whose id collides with a built-in is refused, so a product adds ceremonies but cannot redefine one.
+- A product declaration uses only declared vocabularies, slots, verifiers, triggers, and step kinds. It cannot name a new source, a new slot, a command, a model, or a path.
 - No overlay, user-global, or environment source supplies or completes a declaration.
 
 ### 3.8 Tier engine
@@ -218,8 +218,8 @@ Rules:
 |---|---|---|---|
 | `session` | event `session-end` | one agent session | session note: evidence refs, self-error observations, near-miss captures, candidate lessons |
 | `incident` | event `incident-severity` | the incident | incident note: system-level findings, attribution across originating step, propagation failure and missed detection, candidate actions |
-| `window` | schedule `daily` | the project window | window note: cross-change patterns, follow-through verification, candidate promotions |
-| `project` | event `milestone-end` | the milestone | project note: consolidation candidates, tribal-knowledge graduation, recurrence report |
+| `window` | schedule `daily` | the product window | window note: cross-change patterns, follow-through verification, candidate promotions |
+| `project` | event `milestone-end` | the milestone | product note: consolidation candidates, tribal-knowledge graduation, recurrence report |
 
 - **Follow-through first.** The first phase is follow-through verification over the recorded actions, with the verdict vocabulary `applied`, `partial`, `violated-with-consequence`. A status claim is never evidence, and the phase's first position is asserted. The registry producer (GH-287) supplies the open recorded actions and their artifacts; the verdict comes from the artifact oracle, so an artifact that fails cannot yield `applied` even when an owner claims success, and an unresolvable artifact degrades to `unverified`.
 - **Fixed note schema.** The note carries `schemaId`, `ceremony`, `scopeKey`, `window`, `trigger`, the level and the concept's fixed members. The fixed schema is validated at intake before any output; the `record` step writes the note to the memory slot and its verification confirms the memory file is readable and parses as an object rather than re-validating the fixed schema a second time.
@@ -258,7 +258,7 @@ Rules:
 | A collector is unavailable | The artifact carries that surface's declared degradation (state plus reason) and still verifies; no zero or empty claim |
 | A `sync` step runs without `--apply` | Verdict `dry-run`; the write set is computed and precondition-checked; nothing lands |
 | A mirror target is absent, dirty, off-base, or drifted | That target is unequal with its reason; the step and run are `unverified` at exit `1`; no force path |
-| A project declaration collides with a built-in | `ceremony.declaration.invalid` naming the id; zero partial registration |
+| A product declaration collides with a built-in | `ceremony.declaration.invalid` naming the id; zero partial registration |
 | The declaration document is present but unparseable or oversized | `config.file.malformed`, exit `1`, before any run |
 | An assessment item cites no evidence | `uncovered` with the missing citation named; the artifact still verifies |
 | A note-less event-triggered run omits `--window` | `input.value.rejected` naming `--window`, exit `1`, zero records and artifacts |
@@ -282,7 +282,7 @@ Runtime-neutral contracts hold the vocabulary, the bounds, the six built-in decl
 | `packages/core/src/domain/ceremony-run.ts` | Ordered agenda execution, per-kind rendering, slot write and read-back verification, compaction, and the run verdict. |
 | `packages/core/src/domain/ceremony-resume.ts` | Recorded-sequence validation and resume from the first unverified index. |
 | `packages/core/src/domain/ceremony-schedule.ts` | Due-window arithmetic, identity-based satisfaction, and the bounded catch-up loop. |
-| `packages/core/src/domain/ceremony-registry.ts` | The built-ins-plus-project registry and its refusal identities. |
+| `packages/core/src/domain/ceremony-registry.ts` | The built-ins-plus-product registry and its refusal identities. |
 | `packages/core/src/domain/ceremony-mirror.ts` | Declared write-set planning, target preconditions, equality in both directions, and the dry-run default. |
 | `packages/core/src/domain/ceremony-retro.ts` | Level triggers, the fixed note members, and the follow-through-first assertion. |
 | `packages/core/src/domain/ceremony-tier.ts` | The single plan-tier ↔ pm-notes-variant mapping, phase narrowing, escalation evaluation, and findings. |
@@ -336,7 +336,7 @@ Each artifact names its schema identifier; a render that cannot be read back fai
 | Code | Domain kind | Category | Retryable | Consequence | Projection | Exit | Emitted when |
 |---|---|---|---|---|---|---|---|
 | `ceremony.note-invalid` | `ceremony` | `user` | `false` | `not_landed` | `user-validation` | `1` | A note required by the declaration is absent, omits a required member or its idempotent `scopeKey`, names another ceremony, or disagrees with the declaration's scope key; the field is named and no partial ceremony output is written. |
-| `ceremony.declaration.invalid` | `ceremony` | `user` | `false` | `not_landed` | `user-validation` | `1` | A built-in or project declaration violates the contract — unknown step kind, input source, output slot, verification mode, trigger event, cadence, or tier; missing verification or output schema; duplicate id; built-in collision; unparseable schedule; over-bound collection; missing or illegal scope-key derivation; executable content — naming the ceremony id and the field, with nothing registered. |
+| `ceremony.declaration.invalid` | `ceremony` | `user` | `false` | `not_landed` | `user-validation` | `1` | A built-in or product declaration violates the contract — unknown step kind, input source, output slot, verification mode, trigger event, cadence, or tier; missing verification or output schema; duplicate id; built-in collision; unparseable schedule; over-bound collection; missing or illegal scope-key derivation; executable content — naming the ceremony id and the field, with nothing registered. |
 
 `ceremony.note-invalid` is a kind-first two-segment code and is in the reserved exact allowlist; `ceremony.declaration.invalid` is three-segment. Grammar refusals use `fallback.invocation`; undeclared names, a missing note, a missing `--window`, and window disagreement use `input.value.rejected`; a malformed declaration document uses `config.file.malformed`; a contradicted record sequence or unreadable records use `state.store.torn`/`state.store.unknown`; a failed verification is a data-bearing `unverified` verdict, not an error row. The machine table and the documented table in [Result Contract](feature-result-contract.md) are in two-way sync at 177 identities and a 76-entry reserved two-segment allowlist.
 
@@ -397,8 +397,8 @@ Mounting is covered by the help/coverage matrix, the prompt-set count assertion,
 
 ### 7.1 Configuration
 
-- One declaration document in the project-committed slot; absence is the built-ins-only path. No environment variable, overlay, or user-global file supplies a ceremony.
-- The invoking project's key is the `repository` scope-key value; an invocation outside a work tree composes the declared `unbound` scope through the delivered scope policy.
+- One declaration document in the repository-committed slot; absence is the built-ins-only path. No environment variable, overlay, or user-global file supplies a ceremony.
+- The invoking product's key is the `repository` scope-key value; an invocation outside a work tree composes the declared `unbound` scope through the delivered scope policy.
 - Schedule semantics are UTC with no daylight-saving handling and no timezone declaration. `at` is a declared minute-of-day carried as trigger metadata; the derived window is the cadence's UTC unit, not the `at` time.
 
 ### 7.2 Observability

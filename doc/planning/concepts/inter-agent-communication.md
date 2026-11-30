@@ -73,7 +73,7 @@ makes communication analyzable per change and per retro.
 |---|---|---|---|
 | Session | Memory of one session, local | In-context | working notes, intra-session asks |
 | Change | The change capsule | Git-persisted | phase handoffs, review verdicts, blocker records |
-| Repo / project | Per-agent inboxes under the project | Git-persisted, append-only | cross-agent asks, escalations, reports (the proven inbox pattern) |
+| Repo / repository | Per-agent inboxes under the repository | Git-persisted, append-only | cross-agent asks, escalations, reports (the proven inbox pattern) |
 | Fleet / global | Central config or the fleet store | Git-persisted | policy notices, cross-repo coordination |
 
 Rule for persistence: **durable or authoritative means git; ephemeral

@@ -166,11 +166,37 @@ workItemRef: GH-408
 #     doc/spec/features/feature-supervise.md the pinned "25th family"
 #     stays true because the two new families sit after `supervise`.
 #
-# Declared paths (revision 1.6): 509 = 484 existing at the base + 25 new;
-# phase 1: 17 (4 + 13), phase 2: 253 (246 + 7), phase 3: 104 (104 + 0),
-# phase 4: 15 (10 + 5), phase 5: 120 (120 + 0). No path is declared twice.
-# Revision 1.5 declared 508 (483 + 25); revision 1.6 moves five existing
-# paths from phase 5 to phase 2 and adds one existing path to phase 2.
+# Plan revision 1.7 (delivery: the phase-5 full gate exposed two pin files
+# outside the declared scope, each stale against a truth an earlier phase
+# of this change already introduced). The schema, the tier, the
+# five-phase shape, the five summaries, the phase roles and every AC and
+# TC assignment of revision 1.6 are kept, and the 509 declared paths of
+# revision 1.6 are kept unchanged. What changes:
+#   - tests/checks/milestone-gate.test.ts is declared in phase 4 (TC-GATE-
+#     001, the aggregate chain's ordered-member and exact-length pins).
+#     Phase 4 joins pnpm check:vocabulary-prose to the aggregate chain
+#     between scripts/checks/new-code-naming.ts and pnpm
+#     check:namespace-tree; the suite pins check:namespace-tree at
+#     memoryIndex + 3 and the chain length as NAMED_CHECKS.length + 1 +
+#     1 + 3 + 3. It moves in the same commit as the chain: one member
+#     (check:vocabulary-prose at memoryIndex + 3, check:namespace-tree at
+#     memoryIndex + 4) and the length tail +1 (the scan-member term 3
+#     reads 4);
+#   - tests/checks/event-mount-guards.test.ts and
+#     tests/fixtures/events/mount-mutants.ts are declared in phase 2 (the
+#     family addition). The suite's negative control is the coverage
+#     commands outside the delivered-inline control set
+#     (DELIVERED_INLINE_NAMES); phase 2 adds `products` and `clones` to
+#     the coverage inventory, so the control accounts for the two names
+#     on one side or the other, never both and never neither. The
+#     selector control built from the same set keeps failing the selector
+#     naming `events`, because the two new families sit after `events`.
+#
+# Declared paths (revision 1.7): 512 = 487 existing at the base + 25 new;
+# phase 1: 17 (4 + 13), phase 2: 255 (248 + 7), phase 3: 104 (104 + 0),
+# phase 4: 16 (11 + 5), phase 5: 120 (120 + 0). No path is declared twice.
+# Revision 1.6 declared 509 (484 + 25); revision 1.7 adds three existing
+# paths: two to phase 2 and one to phase 4.
 #
 # Measured inventories (at the GH-408 base; re-measured by the phase that
 # moves them; no count is copied from any record or ticket):
@@ -745,7 +771,14 @@ phases:
     #               baseline's provenance-note clauses; it gains the GH-408
     #               clause),
     #             tests/checks/doc-conformance.test.ts (its family-count rows
-    #               and GH-350 truth rows; see its own bullet below).
+    #               and GH-350 truth rows; see its own bullet below),
+    #             tests/checks/event-mount-guards.test.ts with
+    #               tests/fixtures/events/mount-mutants.ts (revision 1.7:
+    #               the delivered-inline control set and its negative
+    #               control, the coverage commands outside that set, gain
+    #               `products` and `clones` on one side or the other; the
+    #               selector control over the same set still fails naming
+    #               `events`, which precedes both).
     #       (c) The fixtures that carry the count:
     #             tests/fixtures/entrypoint/alias-baseline.json (the help
     #               cell's Commands list gains one line per family; the
@@ -1097,6 +1130,7 @@ phases:
         - "tests/checks/cross-repository-hermetic.test.ts"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/event-mount-guards.test.ts"
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/checks/ignore-rules-namespace.test.ts"
         - "tests/checks/ignore-rules.test.ts"
@@ -1127,6 +1161,7 @@ phases:
         - "tests/fixtures/dispatch/admission.ts"
         - "tests/fixtures/dispatch/parity/harness.ts"
         - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/fixtures/events/mount-mutants.ts"
         - "tests/fixtures/events/state-additivity-baseline.json"
         - "tests/fixtures/help-guide/coverage.json"
         - "tests/fixtures/merge/production-composition.ts"
@@ -1680,7 +1715,14 @@ phases:
     #   pins move in THIS commit: tests/checks/ci-checks.test.ts (the
     #   aggregate string and the job list), tests/checks/privacy-ci-wiring.test.ts,
     #   tests/checks/license-ci-binding.test.ts, tests/checks/ci-wiring.test.ts,
-    #   tests/checks/harness-ci-parity.test.ts. The credential allowlist
+    #   tests/checks/harness-ci-parity.test.ts, and
+    #   tests/checks/milestone-gate.test.ts (revision 1.7; TC-GATE-001, the
+    #   aggregate chain's ordered-member and exact-length pins): the chain
+    #   gains one member, pnpm check:vocabulary-prose at memoryIndex + 3
+    #   between scripts/checks/new-code-naming.ts (memoryIndex + 2) and
+    #   pnpm check:namespace-tree, which moves to memoryIndex + 4, and the
+    #   exact length pin's scan-member term reads 4 in place of 3
+    #   (NAMED_CHECKS.length + 1 + 1 + 4 + 3). The credential allowlist
     #   tripwire (tests/checks/allowlist-tripwire.test.ts) is not edited and
     #   must stay green: the register is a vocabulary allow-list, not a
     #   credential table.
@@ -1695,7 +1737,9 @@ phases:
     #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
     #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/vocabulary-prose.ts
     #     (both exit 0 on the clean tree)
-    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/new-code-naming.test.ts tests/checks/new-code-naming-head-scan.test.ts tests/checks/vocabulary-prose.test.ts tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/harness-ci-parity.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/allowlist-tripwire.test.ts tests/checks/namespace-gate-binding.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/new-code-naming.test.ts tests/checks/new-code-naming-head-scan.test.ts tests/checks/vocabulary-prose.test.ts tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/harness-ci-parity.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/milestone-gate.test.ts tests/checks/allowlist-tripwire.test.ts tests/checks/namespace-gate-binding.test.ts
+    #     (milestone-gate: the aggregate chain's ordered-member and exact-
+    #     length pins read the chain with check:vocabulary-prose; revision 1.7)
     #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/ci-topology.ts && bun run scripts/checks/ci-bindingness.ts && bun run scripts/checks/ci-supply-chain.ts && bun run scripts/checks/allowlist-tripwire.ts
     #   the head proof reports zero unlisted occurrences, every allow-list
     #     entry carries one of the four categories, and the per-category
@@ -1717,6 +1761,7 @@ phases:
         - "tests/checks/ci-wiring.test.ts"
         - "tests/checks/harness-ci-parity.test.ts"
         - "tests/checks/license-ci-binding.test.ts"
+        - "tests/checks/milestone-gate.test.ts"
         - "tests/checks/new-code-naming-head-scan.test.ts"
         - "tests/checks/new-code-naming.test.ts"
         - "tests/checks/privacy-ci-wiring.test.ts"

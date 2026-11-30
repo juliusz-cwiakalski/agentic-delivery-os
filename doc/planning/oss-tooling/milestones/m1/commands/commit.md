@@ -19,7 +19,7 @@ Computes the verifiable parts of the message (ref, type, scope, breaking
 default) deterministically and asks for the language part with exactly
 one constrained model call. Inference transports sit behind a seam and are
 tried in order: core-owned inference through the provider route, then a
-headless harness one-shot in a temporary empty project context, then a
+headless harness one-shot in a temporary empty repository context, then a
 deterministic template marked `messageSource: template`. A repository with
 no configured transport still lands a marked template commit.
 
@@ -40,8 +40,7 @@ shell, a script, or a subagent boundary.
 lands the ledger transition and the conventional commit together or
 neither by default, and the atomic record carries the landed commit SHA so
 a re-run proves commit presence from the record itself, with telemetry as
-corroboration (`--no-commit` records the transition alone; the project key
-`commit.phaseCommit: false` disables the commit per project). See
+corroboration (`--no-commit` records the transition alone; the `commit.phaseCommit: false` key disables the commit per product). See
 [phase.md](phase.md).
 
 ## OPTIONS

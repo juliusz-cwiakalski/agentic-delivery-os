@@ -42,16 +42,16 @@ the runtime enforcement section of
   accumulates between deliveries. A change spanning repos gets one
   container mounting every repo it needs; the alternative (a container
   per repo within one change) stays an experiment variable. Longer-
-  lived topologies (shared per lane, long-lived per whole project,
+  lived topologies (shared per lane, long-lived per whole product,
   tenant isolation for server mode) are **out of scope for now** and
   remain future options to experiment with during delivery - see the
   open questions.
 - **Minimal context mounts, nothing more**: the change's repo
   worktree(s) (a change spanning repos mounts all of them - the
-  container belongs to the change, not to a repo), the project-scoped
+  container belongs to the change, not to a repo), the product-scoped
   harness state, ADOS config, and the delivery state directory. The
-  harness session database is host state bind-mounted per project
-  (NOT copied per container): all deliveries in a project share one
+  harness session database is host state bind-mounted per product
+  (NOT copied per container): all deliveries in a product share one
   session store, so telemetry and session history stay coherent and
   the closeout extractor reads one place. Folder structure carries the
   workspace and lane identity (see parallel-delivery.md).
@@ -79,7 +79,7 @@ the runtime enforcement section of
 
 Layered for cache stability, most-stable first (proven pattern from
 the PoC): base OS (glibc-native for tool compatibility) -> system
-packages -> language runtimes and package runners -> project gate
+packages -> language runtimes and package runners -> repository gate
 tooling -> the harness, pinned and installed last so version bumps
 rebuild only the final layer. Version resolution with fallback chain
 (explicit pin -> registry latest -> last-used file -> known-good
@@ -87,11 +87,11 @@ fallback), one image tag per version, autoupdate disabled inside the
 container - upgrades are deliberate image rebuilds, which is also an
 evidence-invalidating event per the AutonomyContract.
 
-Project images declare a tool profile (what the project's gates need:
+repository images declare a tool profile (what the product's gates need:
 linters, test runners, IaC validators) in configuration; ADOS
 generates the Dockerfile so delivery images are managed artifacts,
 not hand-maintained snowflakes. The local PoC stays private (it
-contains private project context); only the structural patterns were
+contains private repository context); only the structural patterns were
 carried over, and the implementation builds its own files.
 
 ## Nested containers and heavier isolation
@@ -170,7 +170,7 @@ without redesign:
   execution (M1-S11, M1-S17).
 - Harness session stores, repo locations, and state paths resolve
   through **configuration**, not hardcoded paths, so bind mounts and
-  per-project shared harness DBs slot in later (M1-S11 telemetry
+  per-product shared harness DBs slot in later (M1-S11 telemetry
   extraction included).
 - The state schema already carries workspace and lane identifiers as
   local fields (M0-S5); containers key their identity off the same
@@ -198,6 +198,6 @@ without redesign:
 3. Are there deliveries that should NOT run containerized (host-only
    tooling, hardware access), and how do we mark them in the envelope?
 4. Longer-lived container mixtures (per-lane shared services, one
-   long-lived container per whole project, server-mode tenant
+   long-lived container per whole product, server-mode tenant
    isolation): out of scope now; revisit through experiments once the
    per-change default is proven in real deliveries.

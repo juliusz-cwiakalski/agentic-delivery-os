@@ -6,7 +6,7 @@ created: 2026-11-17
 last_updated: 2026-11-28
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the project-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
+summary: "The delivery metrics and alarm family: the read-only `metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]` report under `delivery.metrics.v1`, carrying the four vocabulary entries (native ceremony share from the runner fold, native cycle time from the transition history with right-censoring, the CI-failure-rate proxy recomputed under the committed definition, and the escaped-defects curated floor with its closed three-class set), the per-dispatch tokens/cost/restarts block composed from the delivered spend fold with the attributable-scoped roll-up disclosure, the burn-rate alarm evaluated against the repository-committed `metrics.burn-rate` declaration node (schema `delivery.metrics.burn-rate.v1`, one alarm per crossing, `crossedAt` the read instant), the live comparison view under the committed protocol (`sampleMinimum: 5`, `insufficient-sample` below it, the proxy-vs-native caveat exactly on cross-kind rows), the per-section classified-absence posture with the single `metrics.baseline-unreadable` platform row, the deterministic bounded machine and human output with tail-ordered counted drops and a never-dropped alarm set, and the mount as the twenty-fourth prompt-required family."
 links:
   related_changes: ["GH-299", "GH-346", "GH-381", "GH-412", "GH-413"]
   related_decisions: ["ODR-0002", "ADR-0003"]
@@ -22,7 +22,7 @@ links:
 
 ## Overview
 
-The metrics family is the Learn-family `metrics` command. Its surface is exactly `<binary> metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]`: one read-only report per invocation, with no subcommands. The report folds the committed measurement baseline log, the delivered telemetry record families, the ref's `phase.transition` history, ceremony run records, the bounded committed corpus scan, and the project-committed `metrics.burn-rate` declaration node into the `delivery.metrics.v1` payload. It answers the delivery exit metrics from committed sources and raises a classified alarm when measured spend crosses a declared threshold; it authors nothing and writes no byte to any store, log, or document.
+The metrics family is the Learn-family `metrics` command. Its surface is exactly `<binary> metrics [--ref <ref>] [--from <iso>] [--through <iso>] [--json]`: one read-only report per invocation, with no subcommands. The report folds the committed measurement baseline log, the delivered telemetry record families, the ref's `phase.transition` history, ceremony run records, the bounded committed corpus scan, and the repository-committed `metrics.burn-rate` declaration node into the `delivery.metrics.v1` payload. It answers the delivery exit metrics from committed sources and raises a classified alarm when measured spend crosses a declared threshold; it authors nothing and writes no byte to any store, log, or document.
 
 The success payload is the standard `CommandResult` envelope whose `data` carries exactly nine keys — `ref`, `window`, `metrics[]`, `dispatch`, `alarms[]`, `alarmEvaluation`, `comparisons[]`, `omitted`, and `truncated`. The schema identity `delivery.metrics.v1` is a declared contract constant, not a `data` key. `--ref` follows the spend grammar: omitted resolves the active change ref from the local delivery context without touching the state store; a malformed or unresolvable ref is refused `input.value.rejected` before any read. `--from` and `--through` are inclusive ISO-8601 bounds that are jointly required or jointly omitted; an omitted pair draws the trailing 30 days ending at the injected clock's read instant, and the effective window is disclosed in `window` and on every comparison row's `after` side.
 
@@ -35,14 +35,14 @@ The family is the twenty-fourth prompt-required command family. Its reference pa
 ### Problem Statement
 
 - **Problem:** The M2 exit metrics are not answerable from the delivered surfaces without a dedicated read side: the committed baseline log holds bash-era numbers, the spend read side reports delivery economics, and the ceremony runner records native durations, but no surface turns those building blocks into the four exit metrics, and nothing evaluates a spend threshold. Each claim would have to be re-derived by hand from scattered committed artifacts, and overspend would be discovered after the fact. "Escaped defects" carries no operational definition and no `MET-` row, so it cannot be counted without one; the baseline's proxy numbers and the available native measurements can be silently conflated; and per-dispatch spend visibility is split across the spend report and ceremony records.
-- **Affected Users:** The coordinator and operator reading delivery metrics, lifecycle agents consuming the report, and owners who declare a spend threshold as project policy.
+- **Affected Users:** The coordinator and operator reading delivery metrics, lifecycle agents consuming the report, and owners who declare a spend threshold as product policy.
 - **Business Impact:** With one read-only report, the ticket's acceptance condition — "exit criteria measurable with committed numbers" — is satisfied without a second measurement plane, and cost drift raises a classified, echoed alarm instead of an anecdote.
 
 ### Goals
 
 - Report the three baseline-consumed metric entries by metric ID and committed definition, plus the escaped-defects curated count, each figure carrying its basis, measurement kind, unit, direction, and sample size within the report's disclosed evidence window.
 - Report the per-dispatch spend block (tokens by class, cost totals, restarts, per-agent roll-ups, role/model breakdowns) as the delivered spend fold's own figures for the same selection.
-- Evaluate the project-declared burn-rate threshold over its declared trailing window and raise exactly one alarm per crossing.
+- Evaluate the product-declared burn-rate threshold over its declared trailing window and raise exactly one alarm per crossing.
 - Render the live comparison view under the committed comparison protocol, so no trend claim rests on a below-minimum sample or on a cross-kind comparison without its caveat.
 - Classify absence per section and keep damaged canonical data distinct from absence.
 - Stay deterministic, bounded, local-only, brand-neutral, and read-only, with no LLM call, no network request, and no event, scheduler, or notification channel.
@@ -190,9 +190,9 @@ The delivered roll-up discipline is consumed unchanged. `perAgent` skips records
 
 ### Burn-rate alarms
 
-The threshold is project policy declared in the project-committed configuration document as `metrics.burn-rate` (schema `delivery.metrics.burn-rate.v1`) with exactly `threshold` (a positive number), `basis` (`cost | tokens`), and `window` (`<positive-integer>d`, 1..90).
+The threshold is product policy declared in the repository-committed configuration document as `metrics.burn-rate` (schema `delivery.metrics.burn-rate.v1`) with exactly `threshold` (a positive number), `basis` (`cost | tokens`), and `window` (`<positive-integer>d`, 1..90).
 
-The node is read as one bounded project-committed document read — no system, user-global, project-local, environment, or CLI source and never the merged layer tree — and its semantics are validated before any telemetry, log, ceremony, transition, or corpus read. An absent node is undeclared, not a defect. Every defect (a non-mapping node, a missing or non-positive threshold, an unknown basis, a non-conforming or out-of-range window) is refused `config.value.invalid` at exit 1; no default threshold is invented.
+The node is read as one bounded repository-committed document read — no system, user-global, repository-local, environment, or CLI source and never the merged layer tree — and its semantics are validated before any telemetry, log, ceremony, transition, or corpus read. An absent node is undeclared, not a defect. Every defect (a non-mapping node, a missing or non-positive threshold, an unknown basis, a non-conforming or out-of-range window) is refused `config.value.invalid` at exit 1; no default threshold is invented.
 
 The evaluation window is the declared trailing span ending at the injected clock's read instant. Measured spend composes the union of both telemetry capture planes — the per-step records and the closeout session records — reduces it through the spend fold's per-session plane selection (one session contributes its step rows when it has any, otherwise its closeout records), and then windows the selected rows by capture instant. A closeout-only session beside stream steps therefore stays counted, and the measured figure agrees with the spend fold's selection over the same window. The delivered ingest rules apply unchanged: a null token class is excluded from the sum, and cost is summed from harness-reported values, never re-priced.
 
@@ -263,7 +263,7 @@ The identity resolves by exact code only and joins the closed two-segment allowl
 
 ### Mounting
 
-`metrics` is the twenty-fourth prompt-required command family, appended after `steer` and before GH-295's `supervise` in `PROMPT_REQUIRED_COMMANDS`. The production composition supplies its runtime unconditionally — the read-only state store, the local PM context, the project root and its configuration directory, the injected clock, and the file facts — so the family appears in root `--help`, answers `metrics --help` at exit 0, and serves its M2 reference page through the per-command page-root mapping. The help-coverage inventory carries the metrics row and reference page. The family-count pins read 32 and no stale 23, 24, 25, 26, 27, 28, 29, 30, or 31 remains, and mounting changes no other command's composition.
+`metrics` is the twenty-fourth prompt-required command family, appended after `steer` and before GH-295's `supervise` in `PROMPT_REQUIRED_COMMANDS`. The production composition supplies its runtime unconditionally — the read-only state store, the local PM context, the repository root and its configuration directory, the injected clock, and the file facts — so the family appears in root `--help`, answers `metrics --help` at exit 0, and serves its M2 reference page through the per-command page-root mapping. The help-coverage inventory carries the metrics row and reference page. The family-count pins read 32 and no stale 23, 24, 25, 26, 27, 28, 29, 30, or 31 remains, and mounting changes no other command's composition.
 
 ## Technical Architecture & Codebase Map
 
@@ -276,7 +276,7 @@ The identity resolves by exact code only and joins the closed two-segment allowl
 | `packages/core/src/domain/metrics-text.ts` | Human renderer | The bounded deterministic digest: entry lines with sample and exclusion counters, caveat and incident detail lines, the dispatch block, alarm lines, comparison rows, and the omission trailer. |
 | `packages/core/src/state/metrics-reads.ts` | Read consumer | One classified, verified, ref-scoped read composing the delivered telemetry record families, the ref's transition history, and the ceremony run/step records over the injected state port; no append, fence, salvage, harness, session, or provider access. |
 | `packages/adapters/src/file/metrics-baseline.ts` | Baseline-log read | The one bounded read and structural validation of the committed measurement baseline log, classified `absent | present | unreadable | unparseable | invalid`. |
-| `packages/adapters/src/file/metrics-config.ts` | Declaration-node read | The one bounded project-committed document read extracting `metrics["burn-rate"]`; classifies the document, interprets no semantics. |
+| `packages/adapters/src/file/metrics-config.ts` | Declaration-node read | The one bounded repository-committed document read extracting `metrics["burn-rate"]`; classifies the document, interprets no semantics. |
 | `packages/adapters/src/file/metrics-corpus.ts` | Corpus scan | The bounded committed-corpus walk (512 files, depth 6, `.yaml`/`.yml` only under the change directory) collecting `metrics_corpus` rows and resolving each evidence citation against a readable committed artifact. |
 | `packages/cli/src/commands/metrics.ts` | Command definition | The locked flag set, the pre-read value grammar, ref resolution, the human render hook, and the failure hook. No stream write and no exit choice. |
 | `packages/cli/src/edge.ts` | CLI edge | `createMetricsRuntimeFromSeams` (window → node → state → baseline → corpus → fold) and `createMetricsCommandRuntime` wiring the store, local context, configuration directory, clock, and file facts; the production composition registers the family unconditionally. |
@@ -303,7 +303,7 @@ function createMetricsCommandDefinition(runtime: MetricsCommandRuntime): Command
 ### Data architecture
 
 - **One fixed read order.** The edge resolves the evidence window from the injected clock, then reads and validates the declaration node, then the verified state read, then the baseline log, then the bounded corpus scan, and finally folds. Each source is read at most once, and no read count scales with the record population: the verified state read covers the telemetry families, the transition history, and the ceremony records in one classified pass, and each document source is one bounded read.
-- **Committed sources only.** The report's inputs are the state store, the committed measurement baseline log at `doc/planning/oss-tooling/measurement-baseline.yaml`, the project-committed configuration document, and committed change documents under the change directory that declare a `metrics_corpus` block. A corpus document contributes `ci_observations` rows (`ref`, `path`, `observed`, `outcome`, `observed_at`) and `evidence` rows (`path`, `anchor`, `class`, `observed_at`, `ref`); an unreadable directory or document contributes no rows and is never a failure.
+- **Committed sources only.** The report's inputs are the state store, the committed measurement baseline log at `doc/planning/oss-tooling/measurement-baseline.yaml`, the repository-committed configuration document, and committed change documents under the change directory that declare a `metrics_corpus` block. A corpus document contributes `ci_observations` rows (`ref`, `path`, `observed`, `outcome`, `observed_at`) and `evidence` rows (`path`, `anchor`, `class`, `observed_at`, `ref`); an unreadable directory or document contributes no rows and is never a failure.
 - **Untrusted content.** Corpus documents and log rows are data. No document content can direct the scan, widen the citation rule, or count itself; a citation that does not resolve in a readable committed artifact is excluded rather than counted.
 - **Corpus adoption.** A `metrics_corpus` block is an opt-in evidence-authoring convention for the change directory. The block declares `ci_observations` (`ref`, `path`, `observed`, `outcome`, `observed_at`) and `evidence` (`path`, `anchor`, `class`, `observed_at`, `ref`); `path` must be a committed relative path with no traversal segment, and an evidence citation must resolve to an anchor present in that committed artifact. Authors add the block to a committed change document (for example the change's `chg-<ref>-pm-notes.yaml`) together with the cited artifact. Until a committed document opts in, the CI proxy and escaped-defects entries are `UNAVAILABLE` on that tree — never zero. The baseline log's per-change spine rows are not a substitute: they carry no per-observation timestamp, so they cannot be windowed under the report's inclusive evidence window.
 - **Absence tolerance.** An absent store or an absent per-ref record family is explicit verified-empty evidence, not an error. An absent log classifies the baseline-consumed entries row-absent while the rest of the report renders; an absent node classifies the evaluation undeclared.
@@ -376,7 +376,7 @@ Fixtures inject deterministic clocks, run ids, fence tokens, per-test temp state
 
 ### Configuration
 
-One optional key: `metrics.burn-rate` in the project-committed configuration document, with `threshold`, `basis`, and `window`. It has no default; absent means undeclared and the report renders normally with `threshold-undeclared`. Composition injects the delivery state store, the local PM context, the project root, the configuration directory name, the clock, and the file facts; the ref is an explicit flag or the active change context, never an ambient default.
+One optional key: `metrics.burn-rate` in the repository-committed configuration document, with `threshold`, `basis`, and `window`. It has no default; absent means undeclared and the report renders normally with `threshold-undeclared`. Composition injects the delivery state store, the local PM context, the repository root, the configuration directory name, the clock, and the file facts; the ref is an explicit flag or the active change context, never an ambient default.
 
 ### Observability
 
@@ -391,7 +391,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 - **Committed-data coupling.** The baseline-consumed entries depend on the log's metric IDs, definitions, and status semantics. A definition change allocates a new `MET-` ID and the vocabulary extends by exact declaration, never by pattern.
 - **Count pins.** The error-table counts (177 / 176 / 76 / +143) and the mounted family count (32) are pinned in the sites the registration and mounting suites enumerate; a future identity or family addition moves them the same way.
 - **Vocabulary closure.** Metric IDs, classes, verdicts, evaluation states, and bases are closed sets in the contract module; a new member is a contract change with its own consumers, not a data value.
-- **Threshold ownership.** Thresholds are project policy; the tooling ships none and operators maintain theirs in their project's committed document.
+- **Threshold ownership.** Thresholds are product policy; the tooling ships none and operators maintain theirs in their repository's committed document.
 
 ## Dependencies & Risks
 
@@ -399,7 +399,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 - **Depends on** the spend read side ([Spend Read Side](feature-spend.md)) for the dispatch block's figures, the breakdown-sums-equal-totals rule, the per-agent roll-up discipline, and the telemetry-absence posture.
 - **Depends on** harness telemetry v2 ([Harness Telemetry v2](feature-telemetry-v2.md)) for the per-step and session families, the five attribution dimensions, and the reading bases.
 - **Depends on** the ceremony runner ([Ceremony Runner](feature-ceremony-runner.md)) for run/step records and the native measurement fold behind ceremony share.
-- **Depends on** the configuration layer ([Configuration Layer](feature-config-layer.md)) for the project-committed declaration read and the pre-read `config.value.invalid` refusal.
+- **Depends on** the configuration layer ([Configuration Layer](feature-config-layer.md)) for the repository-committed declaration read and the pre-read `config.value.invalid` refusal.
 - **Depends on** the state layer ([State Layer](feature-state-layer.md)) for verified reads and classified `state.*` failures, and on the result contract ([Result Contract and Error Table](feature-result-contract.md)) for the envelope, the `metrics` row, the allowlist, exit projection, and redaction.
 - **Risk — trend claims from thin samples:** mitigated by `sampleMinimum: 5`, the `insufficient-sample` verdict, and the rule that no row or derived surface claims a trend below the minimum.
 - **Risk — proxy/native conflation:** mitigated by the per-entry closed measurement kind and the mandatory caveat on exactly the cross-kind rows.
@@ -420,7 +420,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 | Right-censoring | The cycle-time rule for an absent `pr_creation` completion: the interval anchors to the latest completed phase, the entry is `PARTIAL`, and the value is a lower bound. |
 | Curated floor | An evidence-bound lower bound: unrecorded incidents are invisible and only artifact-anchored incidents in committed evidence count. |
 | Escaped defect | A defect recorded in committed evidence after the delivering change's own gates reported green, in one of the three closed classes, cited with artifact plus anchor. |
-| Threshold declaration | The `metrics.burn-rate` node in the project-committed configuration document (`threshold`, `basis`, `window`); absent means undeclared. |
+| Threshold declaration | The `metrics.burn-rate` node in the repository-committed configuration document (`threshold`, `basis`, `window`); absent means undeclared. |
 | Crossing | The evaluated condition `measured ≥ threshold` over the declared trailing window; at most one alarm per evaluation. |
 | Burn-rate alarm | The single derived alarm raised by a crossing, echoing ref, basis, threshold, measured, window, and `crossedAt` (the read instant). |
 | Comparison view | The live, read-only evaluation under the committed protocol — same ID and definition, `sampleMinimum: 5`, a closed verdict, and the caveat on exactly the cross-kind rows. |
@@ -433,7 +433,7 @@ The family writes nothing and retains nothing. Its recurring cost is one verifie
 - [Spend Read Side](feature-spend.md) — the fold the dispatch block composes.
 - [Harness Telemetry v2](feature-telemetry-v2.md) — the per-step and session families behind the dispatch figures and the windowed spend.
 - [Ceremony Runner](feature-ceremony-runner.md) — the run/step records behind native ceremony share and the authored comparison records.
-- [Configuration Layer](feature-config-layer.md) — the project-committed declaration read and refusal identities.
+- [Configuration Layer](feature-config-layer.md) — the repository-committed declaration read and refusal identities.
 - [Result Contract and Error Table](feature-result-contract.md) — the envelope, the `metrics` row, the two-segment allowlist, exit projection, and redaction.
 - [State Layer](feature-state-layer.md) — verified reads and classified damage.
 - [CLI Entrypoint and Self-Description](feature-cli-entrypoint.md) — the prompt-required composition and help surfaces.

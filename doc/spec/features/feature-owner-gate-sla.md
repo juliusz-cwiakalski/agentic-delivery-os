@@ -253,8 +253,8 @@ All suites inject facts through the shared board harness and matrix; nothing rea
 The owner hold is a stop-all control and stays **host-wide**. The marker is read
 at the host root — an absolute `<PREFIX>_STATE_DIR` when set, otherwise
 `<home>/<brand.stateDirectoryName>` — and the brand-derived environment source
-keeps its precedence over the marker. No per-project marker exists and no code
-path reads `<project root>/owner-hold`, so one hold stops every project on the
+keeps its precedence over the marker. No per-clone marker exists and no code
+path reads `<project root>/owner-hold`, so one hold stops every clone on the
 host and migration leaves it in place. The gating behaviour and the
 `queue.precondition.unmet`/`owner-hold` refusal are in [Scheduling
 Engine](feature-scheduling-engine.md); the state root it is read at is in

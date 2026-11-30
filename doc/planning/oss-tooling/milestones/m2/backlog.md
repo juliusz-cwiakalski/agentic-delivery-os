@@ -15,7 +15,7 @@ engine) and M1-S18 (resident dispatch daemon). The M2-S1 code is retired;
 the gap is deliberate. M2 stories keep their codes.
 
 The M2 stories below read on three levels. A repository is one git
-checkout and stays the delivery unit; a project is a named group of
+checkout and stays the delivery unit; a product is a named group of
 repositories whose membership is declared in configuration, so membership is
 configuration-only; a workspace is an optional persisted directory usable as
 a discovery root, and it is never required. The delivered flat record set is
@@ -25,7 +25,7 @@ and `repos list` enumerates that flat record set, with the deprecation alias
 `projects list --flat` returning the delivered payload until the M3 boundary.
 Entrypoint consequence: both become root families, the root-family
 consequence of the split, so the root listing meets the repository family and
-the project family separately.
+the product family separately.
 
 ### M2-S2 Supervise
 - Ticket: GH-295 (milestone M2)
@@ -61,7 +61,7 @@ the project family separately.
   ceremony tier engine lands here: per-tier phase sets and escalation
   triggers as data, consuming the tier declared in M1-S13 plans.
 - AC: ceremony share measured before and after; trend toward 40 percent;
-  every built-in ceremony is parity-testable; a project-declared ceremony
+  every built-in ceremony is parity-testable; a product-declared ceremony
   runs through the same runner without tooling changes; retro ceremonies
   follow concepts/retrospectives.md - declared trigger model,
   follow-through-first agenda, the fixed note schema, idempotent scope
@@ -70,7 +70,7 @@ the project family separately.
 - Progress: delivered by GH-296 — the four-verb ceremony family and the
   declaration contract; the six built-ins parity-tested through one runner; the
   runner's intake, artifact-verified agenda, compaction, resume, and bounded
-  catch-up; project declarations in the committed document; the single-source
+  catch-up; product declarations in the committed document; the single-source
   tier engine; the additive run/step records and artifact family; the four
   sub-R1 retro levels; and the committed ceremony-share comparison with the
   native basis disclosed. No metrics surface, action registry, ceremony pack,
@@ -145,7 +145,7 @@ the project family separately.
 - Progress: delivered by GH-299 — the `metrics` read-side family under
   `delivery.metrics.v1` (the four metric entries with basis, measurement kind,
   window, and sample; the per-dispatch spend block composed from the delivered
-  `spend` fold; burn-rate alarms against the project-committed
+  `spend` fold; burn-rate alarms against the repository-committed
   `metrics.burn-rate` node; the live comparison view under the committed
   protocol), the bounded committed corpus scan for CI-proxy and curated
   escaped-defect evidence, the one `metrics.baseline-unreadable` identity
@@ -159,7 +159,7 @@ the project family separately.
 - AC: a narrower local suite cannot masquerade as full green.
 - Depends on: M0-S9.
 - Progress: delivered by GH-300 — the versioned `verify.suite-map` declaration
-  in the project-committed configuration document, the additive
+  in the repository-committed configuration document, the additive
   `data.suiteBreadth`/`data.mirrorsJob` fields on both report types, the
   `verify.narrowed-scope` refusal (exit 1, `detail.suiteBreadth`, pinned header,
   no record and no capsule event), the bounded single-document map read shared
@@ -176,7 +176,7 @@ the project family separately.
   coverage over two universes, budgets, advisory derivable heuristics, and
   privacy-vocabulary secret findings), with the sanctioned negative-guard
   replacement.
-- Goal: The committed memory tree with typed records and lint, so project memory is one canonical, budgeted, reference-checked store.
+- Goal: The committed memory tree with typed records and lint, so repository memory is one canonical, budgeted, reference-checked store.
 - Tasks: the committed memory tree (.ai/memory: index README, lessons,
   tacit fragments, preferences, per-agent entry points, guild trees,
   retro archive)
@@ -213,7 +213,7 @@ the project family separately.
   instructions and the retro ceremony, append-only retro notes with a
   generated index and a meta-learning file (concepts/
   memory-practices.md).
-- AC: a newly bootstrapped project starts with the memory layout, the
+- AC: a newly bootstrapped repository starts with the memory layout, the
   kernel section, and the capture/promotion rules wired into its
   ceremonies; the doctor runs as a manual checklist until tooling
   lands.
@@ -222,8 +222,8 @@ the project family separately.
 ### M2-S11 Multi-repository workstations
 - Ticket: GH-288 (milestone M2)
 - Progress: delivered by GH-288 — the two-layer state scope (host root plus a
-  per-repository project root), the checkout identity marker with its minted
-  project key, the derived host index with bounded maintenance and the
+  per-repository repository root), the checkout identity marker with its minted
+  product key, the derived host index with bounded maintenance and the
   collision guard, the read-only `projects list [--json]` overview, the
   one-step migration guide, and the host-wide owner hold preserved.
 - Goal: Multiple delivery-managed repositories on one workstation are
@@ -418,9 +418,9 @@ the project family separately.
   7. Works with the daemon resident; without it, behavior degrades to iteration-start gating with the difference declared.
 - Depends on: M1-S15, M1-S18, M1-S21, M1-S22, M2-S14, and the owner-hold semantics (#280).
 
-### M2-S18 Project groups
+### M2-S18 product groups
 - Ticket: GH-309 (milestone M2)
-- Progress: delivered by GH-309 — the project configuration document declaring
+- Progress: delivered by GH-309 — the product configuration document declaring
   member repositories (mixed tracker kinds accepted, `not-yet-supported`
   mandatory for an unimplemented kind) with classified load-time validation
   (`projects.config-invalid`, `projects.unknown-group`,
@@ -436,16 +436,16 @@ the project family separately.
   with its help entry and reference page; and the naming boundary stated across
   help, reference pages, and the migration guide, lawful under the superseding
   decision record ODR-0004.
-- Goal: A project is a configured group of repositories that belong together,
+- Goal: A product is a configured group of repositories that belong together,
   so the tooling can enumerate groups with their members and scope delivery
-  views per project, with a workspace directory usable as an optional
+  views per product, with a workspace directory usable as an optional
   discovery root.
-- Tasks: project configuration declaring member repositories, with any
+- Tasks: repository configuration declaring member repositories, with any
   tracker adapter and mixed trackers remaining valid configuration even if
   only GitHub is exercised initially; an optional workspace-directory
   discovery root: register a directory, scan for managed clones inside, and
   never require it; `projects list` rendering groups with member repositories,
-  their health, and their state; project scoping for queue and status reads;
+  their health, and their state; product scoping for queue and status reads;
   the naming boundary documented, where `repos` is the flat record set and
   `projects` describes groups. Derived tasks: (a) the rename — from M2-S18,
   `projects list` enumerates groups and `repos list` enumerates the flat
@@ -455,17 +455,17 @@ the project family separately.
   `projectKey → repoKey` and `data.projects[] → data.repos[]` on the flat
   surface; (d) the update of
   `doc/guides/migrating-to-per-repository-state.md`; (e) configuration-only
-  membership declared through `workspaceRoot` and `members` in the project
+  membership declared through `workspaceRoot` and `members` in the product
   configuration document, where a scan only locates declared members and never
   admits an undeclared clone, plus the scoped-read grammar
   `queue list --project <groupKey>` and `status --project <groupKey>`;
   (f) the superseding decision record for the `repos` name before the registry
   row moves to Delivery. This rename is S18 code work, delivered by GH-309.
 - AC:
-  1. A project with two member repositories in one workspace directory is discoverable by registering that directory.
-  2. The same project configured with repositories in unrelated directories behaves identically, because a workspace is optional.
+  1. A product with two member repositories in one workspace directory is discoverable by registering that directory.
+  2. The same repository configured with repositories in unrelated directories behaves identically, because a workspace is optional.
   3. `projects list` shows the group with both members and their state.
-  4. Queue and status accept a project scope.
+  4. Queue and status accept a clone scope.
   5. A configuration mixing tracker kinds is accepted at validation time with the unimplemented member classified `not-yet-supported` rather than rejected silently.
   6. `projects list --flat --json` returns the delivered `projects.v1` payload with `data.projects[]`, `projectKey`, and `hostIndexRevision`, while `projects list --json` returns `project-groups.v1` with `data.groups[]` and `groupKey`.
 - Depends on: M2-S11.
@@ -487,7 +487,7 @@ the project family separately.
   and issue-closure columns, plus per-member landing removal. Zero new
   error-table rows and zero new domain kinds; every member-less plan, gates,
   closeout, and queue payload and exit is byte-identical.
-- Goal: One change may span multiple repositories of one project: one
+- Goal: One change may span multiple repositories of one product: one
   lifecycle, one spec and plan, one definition of done, with a branch and
   pull request per member repository.
 - Tasks: the plan declares member repositories and their slices; one
@@ -514,7 +514,7 @@ the project family separately.
   as PDR-0005; require a milestone in the ticket-creation path and verify it
   at intake; add the required `change.milestone` field to the change-spec
   template and the `@spec-writer` rules; carry the rule into bootstrapped
-  project tracker instructions; deliver the event-driven milestone-attachment
+  product tracker instructions; deliver the event-driven milestone-attachment
   check with its capture exemption and zero-write advisory sweep; repair the
   M2 planning corpus so the backlog, ranking, pack, and status mirror the
   tracker.
@@ -523,7 +523,7 @@ the project family separately.
      one script-generated header, the nine lifecycle topics, and a link from
      the documentation index; the pack conventions point at it without
      restating the procedure.
-  2. Ticket creation requires a milestone resolved from the project's existing
+  2. Ticket creation requires a milestone resolved from the product's existing
      set in both the tracker instructions and the `@pm` prompt; intake verifies
      attachment, records it in pm-notes, and stops on an unattached ticket;
      the `@bootstrapper` guidance carries the same rule.

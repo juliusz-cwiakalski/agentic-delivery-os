@@ -15,13 +15,13 @@ links:
     - "packages/core/src/domain/project-groups.ts"
 ---
 
-# Feature: Project Groups
+# Feature: product Groups
 
 ## Overview
 
 A **product** is one or more repositories planned and delivered as one. A
 **repository** is a git repository that belongs to exactly one product. A
-**group** is today's code name for a product: the names **project group**,
+**group** is today's code name for a product: the names **product group**,
 `groupKey`, and `projects list` are named exceptions denoting a product, not
 vocabulary. A workspace is an optional discovery root and is never required.
 Membership is **configuration only**: a group's members come from a validated
@@ -31,11 +31,11 @@ adds a member.
 The delivery vocabulary — product, repository, main checkout, worktree,
 lane, work item, clone identity, product key — is defined once in the
 [ubiquitous language](../../overview/ubiquitous-language.md#the-delivery-vocabulary)
-delivery vocabulary table; the product key is the group's own
+delivery vocabulary table; the *product key* is the group's own
 `groupKey` in the local `groups.v1` layer (`product.key` names it in the
 portable manifest, GH-401), and the members' `repoKey` values are clone
 identities. The two keys are different contracts in disjoint namespaces and are
-never compared: a clone identity differs per clone, the product key names the
+never compared: a clone identity differs per clone, the *product key* names the
 product.
 
 `projects list [--json]` renders every configured group with its member
@@ -59,11 +59,11 @@ member refs the queue and gate surfaces use and the repo keys the closeout membe
 report carries; the group owns no store and is never the member set. See
 [Machine-Readable Plan Schema](feature-plan-schema.md).
 
-## Project configuration document
+## product configuration document
 
 The document is `<configDirectoryName>/projects.yaml` at the invoking checkout's
 git root — the brand-derived configuration directory of the delivered
-configuration layer, beside the project-committed `config.yaml`. It is its own
+configuration layer, beside the repository-committed `config.yaml`. It is its own
 document with its own schema, and it is not a member of the ranked configuration
 stack: it resolves from that one path only.
 
@@ -115,7 +115,7 @@ group. The validation rules are closed:
 | A requested group key is not declared by the configuration document, including an absent or zero-group document | `projects.unknown-group` |
 | The invoking scope is absent, or the configuration document is present but unreadable | `projects.scope-unavailable` |
 
-`projects.config-invalid` and `projects.unknown-group` project as
+`projects.config-invalid` and `projects.unknown-group` map to
 `user-validation` (exit `1`); `projects.scope-unavailable` projects as
 `platform-provider` (exit `2`). Group keys carry no public pattern: they are
 non-empty strings, unique per document, and no regex constrains them. The three
@@ -224,7 +224,7 @@ the shared invocation classification before the document is read.
 
 Text output is a deterministic table with the columns `product`, `repository`,
 `tracker`, `state`, `health`, `daemon`: one row per declared member in declared
-order, with the product key repeated. Two runs over unchanged state are
+order, with the *product key* repeated. Two runs over unchanged state are
 byte-identical.
 
 ## The aggregation clause

@@ -154,7 +154,7 @@ export const strippedInventory = (): readonly string[] => {
   }
 };
 
-/** The delivered inline prompt-required list (21 names) for the control case. */
+/** The delivered inline prompt-required list (24 names) for the control case. */
 export const DELIVERED_INLINE_NAMES = [
   "status",
   "brief",
@@ -178,6 +178,8 @@ export const DELIVERED_INLINE_NAMES = [
   "ceremony",
   "repos",
   "metrics",
+  "products",
+  "clones",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

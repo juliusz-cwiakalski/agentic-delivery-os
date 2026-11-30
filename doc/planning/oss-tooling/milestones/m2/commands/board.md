@@ -30,7 +30,7 @@ checkout. The board is a host view over clone identities; it is not
 group-scoped, and no board surface enumerates groups.
 
 The production entrypoint composes `board` unconditionally and advertises it
-as the 21st prompt-required family. The five sections project from the shared
+as the 21st prompt-required family. The five sections render from the shared
 `delivery.status-facts.v1` bundle, the delivered lane/phase fold, and the
 repository's own action registry, and the
 repository set resolves through the delivered multi-repository state scope and

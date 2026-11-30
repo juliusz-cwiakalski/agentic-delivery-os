@@ -42,11 +42,12 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     const memoryIndex = parts.indexOf("pnpm check:memory");
     expect(memoryIndex).toBe(NAMED_CHECKS.length + 1);
     expect(parts[memoryIndex + 1]).toContain("pnpm check:forbidden-literals");
-    // Re-pinned (GH-406 plan phase 1): the new-code naming rule joined the
-    // token-scan members between check:forbidden-literals and
-    // check:namespace-tree.
+    // Re-pinned (GH-406 phase 1; GH-408 plan phase 4): the new-code naming
+    // rule and the prose vocabulary scan are the token-scan members between
+    // check:forbidden-literals and check:namespace-tree.
     expect(parts[memoryIndex + 2]).toContain("scripts/checks/new-code-naming.ts");
-    expect(parts[memoryIndex + 3]).toContain("pnpm check:namespace-tree");
+    expect(parts[memoryIndex + 3]).toContain("pnpm check:vocabulary-prose");
+    expect(parts[memoryIndex + 4]).toContain("pnpm check:namespace-tree");
     for (const scan of [
       "scripts/checks/prompt-conformance.ts",
       "scripts/checks/help-guide-coverage.ts",
@@ -54,7 +55,7 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     ]) {
       expect(parts.some((part) => part.includes(scan))).toBe(true);
     }
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 3 + 3);
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 4 + 3);
   });
 
   test("the chain contains no milestone token and no network command", () => {

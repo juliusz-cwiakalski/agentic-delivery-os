@@ -154,7 +154,7 @@ Read legacy sources as compatibility input and emit a proposal.
 |---|---|
 | `--profiles-dir <dir>` | Read legacy profiles from one declared directory |
 | `--hook <path>` | Read the pre-iteration hook from one declared path |
-| `--write` | Write the proposal to the project-committed configuration document |
+| `--write` | Write the proposal to the repository-committed configuration document |
 
 Examples: `<binary> provider migrate legacy`,
 `<binary> provider migrate legacy --profiles-dir ~/.delivery-os/config/profiles --json`.

@@ -62,7 +62,7 @@ ADOS turns a single tracker ticket (`workItemRef`) into a reviewed, tested PR/MR
 
 ### Cross-repository change
 
-One change may span several member repositories of one project group. It remains
+One change may span several member repositories of one product group. It remains
 one change: one ticket, one lifecycle over the same eleven phases, one change
 folder holding one spec, one plan, one test plan, and one pm-notes document, and
 no per-member change folder.

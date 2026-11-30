@@ -125,7 +125,7 @@ The bash delivery stack provides behavior prototypes, not contracts.
 
 | Primitive | Kind | Meaning and invariant | Typed at |
 |---|---|---|---|
-| WorkItemRef | context | Provider-qualified delivery identity; never predicted; resolves to tracker instance and project; the qualification survives tracker migration via a federation mapping (concepts/tracker-federation.md, parked) | M0 |
+| WorkItemRef | context | Provider-qualified delivery identity; never predicted; resolves to tracker instance and product; the qualification survives tracker migration via a federation mapping (concepts/tracker-federation.md, parked) | M0 |
 | RepoRef | context | Canonical repo identity by resolved remote, not folder; two clones are one lease domain | M0 |
 | ChangeWorkspace | state | Per-change artifact set (spec, test plan, plan, notes); traceability anchor. Extended by the structured change artifacts: the set is the contract, the typed open items and the handovers ([21-relations.md](structured-change-artifacts/21-relations.md), decisions 11, 34 and 40) | M0 |
 | DeliveryPhase | state | One of the 11 lifecycle phases; ordinal plus evidence, never a self-reported timestamp. Superseded by the structured change artifacts: the lifecycle levels are states, fixed per shape, and a phase is an item of the contract ([21-relations.md](structured-change-artifacts/21-relations.md), decision 60) | M0 |

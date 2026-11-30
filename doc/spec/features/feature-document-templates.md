@@ -52,7 +52,7 @@ ADOS maintains templates in `doc/templates/` that serve as the structural source
 
 ### Required change.milestone field
 
-The change-specification template carries `change.milestone` as a required front-matter field. Its value is the tracker milestone title verbatim (`M<n>: <outcome phrase>`), equal to the `milestone` value in `chg-<workItemRef>-pm-notes.yaml`, so the spec, the pm-notes record, and the tracker can be compared without translation. The literal `none` is permitted only where the project's tracker instructions declare that the project's tracker has no milestone construct; it is never a per-change convenience.
+The change-specification template carries `change.milestone` as a required front-matter field. Its value is the tracker milestone title verbatim (`M<n>: <outcome phrase>`), equal to the `milestone` value in `chg-<workItemRef>-pm-notes.yaml`, so the spec, the pm-notes record, and the tracker can be compared without translation. The literal `none` is permitted only where the product's tracker instructions declare that the product's tracker has no milestone construct; it is never a per-change convenience.
 
 Only the change-specification template carries the field. Plan and test-plan templates inherit the change's identity through `links.change_spec`; a feature specification spans milestones; the engineering roadmap is itself the milestone register, so a milestone field on it would be circular; and a decision record is not milestone-scoped. The operating rule behind the field is documented in [Milestone Governance](feature-milestone-governance.md).
 
@@ -81,8 +81,8 @@ Repositories may use this template to make the documentation profile explicit wh
 | `memory-coordinator-wiring-template.md` | Coordinator memory wiring rendered into `.ai/agent/pm-instructions.md`: capture bar, promotion path, curation mandate | `@bootstrapper` |
 | `memory-instruction-expectations-template.md` | Companion per-role memory expectations rendered into the PR/MR, decision, and code-review instruction files | `@bootstrapper` |
 | `memory-retro-notes-template.md` | Retro-note conventions: append-only notes with a generated index; documentation only, no ceremony | `@bootstrapper` |
-| `memory-doctor-checklist-template.md` | Manual memory-health audit path: six audit areas, a prescribed cadence, and an automation boundary; performs nothing. The memory invariant is a repository check and is not installed by bootstrap | Project owner / coordinator |
-| `memory-adoption-checklist-template.md` | Manual adoption checklist for previously bootstrapped projects: adopt kernel section, instruction wiring, and tree scaffold by hand | Project owner |
+| `memory-doctor-checklist-template.md` | Manual memory-health audit path: six audit areas, a prescribed cadence, and an automation boundary; performs nothing. The memory invariant is a repository check and is not installed by bootstrap | product owner / coordinator |
+| `memory-adoption-checklist-template.md` | Manual adoption checklist for previously bootstrapped projects: adopt kernel section, instruction wiring, and tree scaffold by hand | product owner |
 
 The bootstrap renders the scaffold, kernel-section, and wiring templates at Phase 5 ([Bootstrapper](feature-bootstrapper.md)); the memory tree is seeded empty — structure and conventions, not records — mirroring the memory conventions in `AGENTS.md`. The doctor and adoption checklists are consumed by humans on a manual cadence. The memory invariant that enforces the canonical record schema and lint areas is a check of the delivery repository itself; it is not part of the installed bootstrap output.
 
@@ -171,13 +171,13 @@ Business Markdown templates intentionally stay concise (front matter + headings 
 | `doc/templates/feature-spec-template.md` | Feature spec template | 9-section feature specification structure |
 | `doc/templates/decision-record-template.md` | Decision record template | Single source of truth for the record body: type-selection helper, clean front matter (no top-level `decision_area`/`reversibility` for new records), tiered-default applicability tags per section, 18 body sections (Context → References, incl. Decision Rights, Evidence/Assumptions/Unknowns + Technical-Selection Evidence Pack, recommendation-vs-authorized-decision split, eligibility-first alternatives, Rollback, Communication Plan, Structured Retrospective), and worked R1/R2/R3 examples in an authoring appendix |
 | `doc/templates/test-spec-template.md` | Test spec template | Enduring test specification structure |
-| `doc/templates/memory-*-template.md` | Memory bootstrap template set (nine templates) | Rendered at bootstrap Phase 5 into the bootstrapped project's memory tree, `AGENTS.md` kernel section, and instruction wiring; doctor and adoption checklists are human-consumed |
+| `doc/templates/memory-*-template.md` | Memory bootstrap template set (nine templates) | Rendered at bootstrap Phase 5 into the bootstrapped repository's memory tree, `AGENTS.md` kernel section, and instruction wiring; doctor and adoption checklists are human-consumed |
 
 ### Agent Integration
 
 Agents that produce documents are configured to read templates at runtime:
 
-- **`@spec-writer`** reads `change-spec-template.md` when creating change specifications and requires the `change.milestone` front-matter field (milestone title verbatim, or `none` only where the project's tracker instructions declare no milestone construct)
+- **`@spec-writer`** reads `change-spec-template.md` when creating change specifications and requires the `change.milestone` front-matter field (milestone title verbatim, or `none` only where the product's tracker instructions declare no milestone construct)
 - **`@plan-writer`** reads `implementation-plan-template.md` when creating implementation plans (`chg-<workItemRef>-plan.yaml`)
 - **`@test-plan-writer`** reads `test-plan-template.md` when creating test plans
 - **`@doc-syncer`** reads `feature-spec-template.md` when creating/updating feature specifications

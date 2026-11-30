@@ -30,7 +30,7 @@ Moved from `doc/planning/oss-tooling/backlog.md` (per-milestone split, 2026-11-1
 - Depends on: M0-S17, M3-S7, M5-S1.
 
 ### M5-S3 Docs, license registry, and public materials
-- Goal: User docs, complete license registry, and public materials so the project is usable and contributable by outsiders.
+- Goal: User docs, complete license registry, and public materials so the tool is usable and contributable by outsiders.
 - Tasks: user docs and guides; doc/legal/ registry complete; contributing
   guide and security policy; public changelog.
 - AC: all distributable docs pass the distribution guard; registry is

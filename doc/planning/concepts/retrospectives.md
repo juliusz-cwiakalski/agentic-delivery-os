@@ -83,7 +83,7 @@ flowchart TD
 | R2 session | Session end, or accumulated significance | The agent itself, inline | Per session |
 | R3 incident | Pre-declared severity thresholds | Coordinator + involved agents | Event-driven |
 | R4 window | Daily / sprint cadence | Coordinator (curator role) | Scheduled |
-| R5 project | Milestone end, inception phase exits | Coordinator + human gate | Lifecycle |
+| R5 product | Milestone end, inception phase exits | Coordinator + human gate | Lifecycle |
 | R6 fleet | Fleet cadence + corpus analysis | Fleet curator; human samples | Scheduled |
 
 Meta-retro is a property of every level, not a level: each procedure

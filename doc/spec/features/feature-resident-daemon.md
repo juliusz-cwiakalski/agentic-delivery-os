@@ -77,14 +77,14 @@ The state directory is selected by the one state-scope policy
 `<PREFIX>_STATE_DIR` when set, otherwise the injected home plus
 `<brand.stateDirectoryName>`, which names the host root; there is no
 `--state-dir` flag and no state-directory configuration key. The daemon's own
-state is project-owned: the production composition supplies the policy-derived
-**project** state root as the one directory for the daemon store, the daemon
+state is clone-owned: the production composition supplies the policy-derived
+**product** state root as the one directory for the daemon store, the daemon
 lock, the daemon settings, the control socket, the supervisor scope, and the
 re-entry binding, so the ledger, the lock, and the socket never disagree. The
 `<PREFIX>_STATE_DIR` binding written into the detached child's environment and
 into the installed unit names the **host root**, and the installed unit carries
 `WorkingDirectory=<checkout root>`, so a re-entered or installed process
-re-resolves the same project state root instead of nesting a second `projects/`
+re-resolves the same clone state root instead of nesting a second `projects/`
 segment or resolving the declared `unbound` scope. With no override and no home
 the host root is unresolvable: the family stays mounted and every subcommand
 returns the delivered `config.value.invalid` identity at exit `1` without
@@ -193,7 +193,7 @@ foreign stamp is a version-drift signal answered by re-reading the reference
 surface, never an error or a disconnect). Every declared kind has a producer:
 `queue.graph.remove` is emitted
 from the `queue.removal` ledger, one event per applied removal with exactly
-`ref`, `reason`, and `recordedAt`; the peak-pause kinds project the durable
+`ref`, `reason`, and `recordedAt`; the peak-pause kinds render the durable
 `queue.park` episode records (see [Peak-window watch, park, and resume](#peak-window-watch-park-and-resume)).
 `phase.state.began`
 is derived from a phase's first completion, because no begin record exists. A
@@ -462,7 +462,7 @@ configured rate. A one-shot read carries no resident backoff state.
 The Linux systemd user unit uses `ExecStart=<binary> daemon start --foreground`
 with `<binary>` the absolute running entry path, `Type=simple`,
 `Restart=on-failure`, `WorkingDirectory=<checkout root>` when the scope is
-project-owned, and
+clone-owned, and
 `Environment=<PREFIX>_STATE_DIR=<canonical absolute host root>`. The unit
 name is the brand-derived `${brand.binaryName}-daemon.service`, and the unit and
 its secret-free ownership marker live under the user configuration root

@@ -8,7 +8,7 @@ Open questions to answer in writing: [open-questions.md](open-questions.md).
 Jaiship runs delivery against any supported harness and tracker with the same
 primitives: opencode v2.x as the first-class harness (with telemetry and
 statistics extraction), and GitHub, GitLab, and Jira as first-class trackers
-(CLI-first, direct API as the fallback) — so any future project can be
+(CLI-first, direct API as the fallback) — so any future product can be
 delivered with the tooling as-is.
 
 ## Decisions from the answered questions (2026-11-17)
@@ -23,8 +23,8 @@ delivered with the tooling as-is.
 - **External MCP only.** Jira access may go through MCP; exposing our own MCP
   surface is postponed because the CLI already offers the equivalent commands.
 - **Code hosts: GitHub and GitLab** (PR/MR integration). **Backlog trackers:
-  GitHub Issues and Jira** (Jira workflow mapping is configurable per project).
-- **Multiple trackers per project are supported** (e.g. a legacy Jira project
+  GitHub Issues and Jira** (Jira workflow mapping is configurable per product).
+- **Multiple trackers per product are supported** (e.g. a legacy Jira project
   migrating to GitHub): work-item references carry tracker identity.
 - **PR/MR depth:** threaded discussions with resolution; pipeline/check
   outcome reading with failure job/task inspection, log messages, and timing
@@ -53,7 +53,7 @@ delivered with the tooling as-is.
   changes the lifecycle contract.
 - **EC-5 End-to-end deliveries.** Real deliveries exercised end-to-end:
   GitHub code + GitHub Issues backlog, GitLab code + GitHub Issues backlog,
-  GitHub code + Jira backlog, and a project using more than one tracker
+  GitHub code + Jira backlog, and a product using more than one tracker
   (migration scenario), recorded as evidence.
 
 ## Stories
@@ -80,7 +80,7 @@ delivered with the tooling as-is.
 ### M3-S2 Jira backlog adapter (MCP-first)
 - Goal: Jira work items drive the same lifecycle primitives.
 - Tasks: Jira MCP integration for reads/writes the lifecycle needs (issue,
-  transitions, comments, links); configurable per-project workflow mapping
+  transitions, comments, links); configurable per-product workflow mapping
   (states -> transitions), validated at startup; primitive adapter over the
   existing client seeds with env-only credential port; capability matrix
   (what Jira cannot express); parity scenarios against the GitHub adapter.
@@ -120,14 +120,14 @@ delivered with the tooling as-is.
   without changing the lifecycle.
 - Depends on: M0-S20.
 
-### M3-S6 Multi-tracker per project
-- Goal: one project can carry more than one tracker (e.g. a legacy Jira
+### M3-S6 Multi-tracker per product
+- Goal: one product can carry more than one tracker (e.g. a legacy Jira
   project migrating to GitHub) without ambiguity.
-- Tasks: work-item references carry tracker identity; per-project tracker
+- Tasks: work-item references carry tracker identity; per-product tracker
   composition in configuration; routing rules for reads/writes per tracker;
-  migration-friendly flows (same project, Jira and GitHub Issues side by
+  migration-friendly flows (same product, Jira and GitHub Issues side by
   side); history and events record the tracker identity.
-- AC: a project with two trackers resolves every work item to exactly one
+- AC: a product with two trackers resolves every work item to exactly one
   tracker; lifecycle operations refuse ambiguity with typed errors.
 - Depends on: M3-S2, M3-S4.
 

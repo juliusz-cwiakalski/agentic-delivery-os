@@ -743,3 +743,98 @@ notes:
       namespace-tree.ts exit 0."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 5 evidence (docs reconciliation, the broader current-truth
+      sweep, the two pin fixes and the full gate). The plan was amended to
+      revision 1.7 (512 declared paths; uncommitted at this phase's start),
+      declaring the two pin surfaces the phase-5 gate exposed:
+      tests/checks/milestone-gate.test.ts (phase 4), and
+      tests/checks/event-mount-guards.test.ts plus
+      tests/fixtures/events/mount-mutants.ts (phase 2). Phase-5 reconciliation:
+      114 of the 120 declared phase-5 paths were edited (the remaining six
+      needed no edit); in addition, nine phase-2-scope pages whose rename was
+      incomplete were reconciled and are ratified here — doc/overview/
+      glossary.md, doc/planning/oss-tooling/cli-command-registry.md,
+      doc/planning/oss-tooling/milestones/m2/commands/board.md,
+      doc/planning/oss-tooling/milestones/m2/commands/projects.md,
+      doc/spec/features/feature-board.md,
+      doc/spec/features/feature-cli-entrypoint.md,
+      doc/spec/features/feature-config-layer.md,
+      doc/spec/features/feature-install-lifecycle.md and
+      doc/spec/features/feature-metrics.md. In total 123 files changed under
+      doc/. The four documented runtime-text cells in
+      doc/spec/features/feature-result-contract.md were restored verbatim to
+      the delivered project-worded text after the error-table sync caught the
+      drift: projects.state-unavailable (hint and summary),
+      projects.config-invalid (summary) and projects.unknown-group (summary)
+      are the NFR-2 compatibility boundary and are never re-worded. The two
+      pin fixes: tests/fixtures/events/mount-mutants.ts gained products and
+      clones in DELIVERED_INLINE_NAMES (the inline-set side only; the expected
+      missing list stays events, steer, supervise, install, loop, provider,
+      push, sync; the count comment is now 24 names), and
+      tests/checks/milestone-gate.test.ts places check:vocabulary-prose at
+      memoryIndex + 3 with namespace-tree shifted to + 4 and the exact-length
+      tail at NAMED_CHECKS.length + 1 + 1 + 4 + 3. The selector control still
+      fails by name events."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 recorded broader current-truth sweep (AC-F7-4;
+      TC-PROSE-004). The phase-4 matcher (maskMarkdown/maskShell with the
+      registry token and the Jira project / GitHub Project allowances) was run
+      over the spec v1.2 broader set: doc/spec/**, doc/overview/**,
+      doc/planning/** current truth (including concepts), doc/templates/**,
+      .ai/agent/**, .opencode/README.md, the root README.md,
+      doc/documentation-handbook.md, doc/tools/**, doc/quality/** and the prose
+      of scripts/uninstall.sh and scripts/deliver-ticket.sh — 334 tracked files
+      (comment/usage/heredoc prose only for the two shell scripts).
+      doc/inception/**, doc/changes/** and doc/decisions/** were excluded as
+      historical and not read. Result: zero unlisted adopter 'project' in
+      phase-2/phase-5 scope. The 13 retained noun occurrences are all reasoned
+      exceptions: nine phase-3 allowed forms — the machine tokens and
+      placeholders in doc/templates (inception-state-template.yaml project/
+      <project-name>, decision-instructions--example.md <PROJECT>) and the
+      external vendor nouns in the GitLab blueprint and
+      doc/tools/text-to-image.md (GitLab project ID/settings, billing for your
+      project, Google Cloud project) — and four delivered project-worded
+      runtime-text cells in feature-result-contract.md retained verbatim for
+      NFR-2. 'The product' occurrences: 50, all naming the adopter's product or
+      deliverable (the model's top-level noun), not the tool, except the three
+      pinned identity-documentation phrases 'the product-surface inventory' in
+      feature-branding-seam.md, which are tool-surface terms retained verbatim
+      because doc-conformance.test.ts pins them and moving that pin is outside
+      the phase-5 declared scope (disclosed to the PM). No tool-meaning 'the
+      product' remains in phase-5-owned prose."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 full gate (TC-REGRESSION-002) and the environmental
+      isolation. Full `pnpm check` run with TMPDIR=$PWD/tmp/tmpdir over the
+      final tree: 13,509 pass, 4 skip, 1 fail, 1,093 s, exit 1. The sole
+      failure is TC-GRPSURF-001 in tests/behaviour/projects-groups-list.test.ts:
+      `listen EINVAL` at a unix socket path under the session temp root
+      (`.../gh288-grpsurf-001-host-*/projects/member-a-*/daemon.sock`), a
+      platform path-length limit, not the change. Isolated re-run of that file:
+      8 pass, 1 fail, the same EINVAL at tests/behaviour/
+      projects-groups-list.test.ts:144. No assertion was weakened. The
+      non-environmental suites are green, including the six error-table-sync
+      suites (343 pass) after the four documented runtime-text cells were
+      restored, tests/checks/milestone-gate.test.ts and
+      tests/checks/event-mount-guards.test.ts (17 pass), and the phase-5 pin
+      suites (136 pass). The first full run's 37 failures were entirely the
+      four error-table cells this phase had re-worded; the second/third runs'
+      single privacy-tree failure was a concurrent write of the amended
+      chg-GH-408-test-plan.md during the run (the privacy suite passes 39/39 in
+      isolation on the settled tree)."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 5 per-plan-phase delivery evidence to date: phase 1
+      e58e55a865cd6c0c85a6fb7bcc62e701fb026cc0; phase 2
+      c843240c22473d72339c68e6f2cfee25cb610d7c; phase 3
+      8391cdae33683b0598e81120d021c32a17ae2f33 (note 4b9d3e3f8); phase 4
+      14037dd7eb593a511c9c2a5e78844b4564637508 (note d7af8a189); phase-2 guide
+      prose remediation 277cdaae9677cfc5e990cb9474961b56e348a2c7 (note
+      40a662bae); phase-2 format remediation
+      9f22a557fbb7285dc6eb29681a8abb5de51d09cd (note 993f67eb2). Phase 5 is
+      committed in the standalone commit this note rides; no product or binary
+      name literal was introduced, no data migration exists, and no
+      baseline/assertion was weakened."
+    type: info
+    date: "2026-11-30"

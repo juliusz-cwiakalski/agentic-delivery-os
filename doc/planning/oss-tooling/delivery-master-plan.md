@@ -20,7 +20,7 @@ the tickets it lists.
 ## 1. How a lane runs
 
 - **One ticket, one branch from `main-tools`, one pull request, one squash merge.** The merge goes
-  through the product's `merge` after the PM's finalization. Then closeout, the installed product
+  through the tool's `merge` after the PM's finalization. Then closeout, the installed tool
   at the tip, and the next ticket.
 - **Two lanes at most on this host**, one per line below. Line A has priority when the provider
   budget allows only one.
@@ -71,8 +71,8 @@ Line A edits the lifecycle core. Nothing else runs on that surface while it does
 | A10 | #439 T6 paths: the conflict verdict and the locks | M6 | A9 | the verdict, the lock classes, the fence at admission and in the commit primitive (it absorbs #405) |
 | A11 | #367 queues and parallel products | M4 | A10 | product-scoped queues; the stored readiness verdict and the order |
 | A12 | #407 planning ahead | M4 | A11 | the horizon per repository; the freshness check on the contract |
-| A13 | #351 the agent prompts on the product's commands | M4 | A9, A12, B4 | the prompts call the final command families |
-| A14 | #352 dogfood and thin wrappers | M4 | A13 | delivery through the product alone, proven on real tickets |
+| A13 | #351 the agent prompts on the tool's commands | M4 | A9, A12, B4 | the prompts call the final command families |
+| A14 | #352 dogfood and thin wrappers | M4 | A13 | delivery through the tool alone, proven on real tickets |
 | A15 | the M4 exit review, then the handover | none | A14 | each exit criterion evidenced; `dispatch handover <repo>` once its gate reads eligible, a reversible act the CEO authorizes and records |
 
 Two orders in this line are the CEO's, set under delegated authority and reversible by an
@@ -95,7 +95,7 @@ eligible only when no ticket of an earlier group is available.
 | B4 | #418 the definitions in the harness's current file format | M4 | #408 | must land before T2 starts |
 | B5 | #427 a lane reads and searches only inside its checkout | M4 | #408 | safety |
 | B6 | #422 each seat on the model its profile binds | M4 | #408 | must land before T4 starts |
-| B7 | #415 one command installs the product and its definitions | M4 | #418 | |
+| B7 | #415 one command installs the tool and its definitions | M4 | #418 | |
 | B8 | #337 the GitLab code-host adapter | M3 | #445 | the merge request's description comes from the same port as the pull request's |
 | B9 | #382 peak windows express the weekday-only directive | M4 | #419 | |
 | B10 | #375 provider migration robustness on real legacy inputs | M4 | #419 | |
@@ -134,7 +134,7 @@ eligible only when no ticket of an earlier group is available.
 | B28 | #398 the doctor derives the required credentials | M4 | #399 | chain A |
 | B29 | #401 products import | M4 | #398, #340 | chain A |
 | B30 | #400 product membership by tracker group | M3 | #401 | chain A |
-| B31 | #402 a tracked project-local overlay is refused | M4 | beside chain A | |
+| B31 | #402 a tracked repository-local overlay is refused | M4 | beside chain A | |
 | B32 | #417 a stop of the daemon leaves in-flight lanes running | M4 | #421, T3 | chain B; the reference host carries a local drop-in until it lands |
 | B33 | #395 the production daemon runs resident | M4 | #417 | chain B |
 | B34 | #393 one daemon per worker across all products | M4 | #395 | chain B |

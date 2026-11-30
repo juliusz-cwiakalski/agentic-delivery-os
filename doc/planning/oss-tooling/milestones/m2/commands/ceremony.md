@@ -17,7 +17,7 @@ The family has exactly four verbs: `list`, `run`, `resume`, and `catch-up`.
 ```
 
 Flags the declaration does not use are accepted and inert. A declaration is
-declared in the project-committed slot `<configDirectoryName>/ceremonies.yaml`;
+declared in the repository-committed slot `<configDirectoryName>/ceremonies.yaml`;
 absence means the six built-ins only.
 
 ## Verbs
@@ -53,13 +53,13 @@ trigger events, cadences, catch-up modes, scope-key derivations (`literal`,
 A declaration cannot carry executable content, a model reference, or a
 free-form instruction.
 
-## Built-ins and project declarations
+## Built-ins and product declarations
 
 The six built-ins are `morning-brief`, `retro-evidence-pass`,
 `sprint-rollover`, `night-watch`, `testing-session-assessment`, and
 `decision-record-mirror-sync`. Each is a declaration on the same contract and
-executes through the same runner. A project declares its own ceremonies in one
-committed document; a valid project declaration registers with origin `project`
+executes through the same runner. A product declares its own ceremonies in one
+committed document; a valid product declaration registers with origin `project`
 and runs with zero tooling change. An unparseable document refuses
 `config.file.malformed`; a defective entry or a built-in collision refuses
 `ceremony.declaration.invalid` naming the id and field, with zero partial

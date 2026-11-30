@@ -45,7 +45,7 @@ lease pair, and returns the cycle payload with a non-null `tickVerdict`. A
 cycle with no wake pickup reports `no-pickup` with a null question.
 
 Every successful command returns the bounded `delivery.coordinator.v1` `data`
-payload. Non-zero exits project the declared coordinator error families:
+payload. Non-zero exits render the declared coordinator error families:
 `coordinator.already-running`, `coordinator.restart-budget-exhausted`,
 `coordinator.process.capability-gap`, `coordinator.session.kill-failed`,
 `coordinator.escalation.publish-failed`, and `coordinator.wake.delivery-failed`.

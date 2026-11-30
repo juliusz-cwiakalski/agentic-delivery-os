@@ -54,8 +54,8 @@ dates are adjusted as evidence lands.
 | M0 | Trust substrate | weeks 1-4 | Typed core, result contract, status and verify change working end-to-end; verify gates, closeout, provider, and pm-notes validation bundled; the delivery loop usable on real tickets |
 | M1 | Delivery engine and autonomous dispatch | months 2-3 | Bash delivery stack replaced: truthful signals, merge as a transaction, machine-readable delivery plans, scheduling engine plus resident daemon; the new stack authoritative on pilot repos |
 | M2 | Ceremonies, measurement, and memory | months 3-6 | Supervision battery, ceremonies, board, steer, metrics and spend alarms; the committed memory tree with typed records and lint |
-| M3 | Harness and tracker integrations | months 6-8 | opencode v2.x harness with telemetry and statistics; GitHub, GitLab, and Jira tracker adapters over one contract (CLI-first, API fallback) so any project can be delivered with the tooling as-is |
-| M4 | Jaiship-native delivery | months 8-10 | Installed, versioned binary performs all delivery; namespace migration; command conformance; declarative provider policy; project-scoped queues; history export; agent prompts on Jaiship primitives; shell entry points become thin wrappers |
+| M3 | Harness and tracker integrations | months 6-8 | opencode v2.x harness with telemetry and statistics; GitHub, GitLab, and Jira tracker adapters over one contract (CLI-first, API fallback) so any product can be delivered with the tooling as-is |
+| M4 | Jaiship-native delivery | months 8-10 | Installed, versioned binary performs all delivery; namespace migration; command conformance; declarative provider policy; product-scoped queues; history export; agent prompts on Jaiship primitives; shell entry points become thin wrappers |
 | M5 | Public release readiness | after M4 | Naming freeze, publication, docs, merge of the tooling branch to the default branch, wrapper removal |
 
 ## M0: Trust substrate (weeks 1-4)
@@ -194,12 +194,12 @@ combination. Detail: [milestones/m3/](milestones/m3/).
 ## M4: Jaiship-native delivery (months 8-10)
 
 The installed, versioned binary performs all delivery: no source-tree
-coupling, no shell orchestrator doing lifecycle work. The product identity
+coupling, no shell orchestrator doing lifecycle work. The tool identity
 migrates to Jaiship across configuration, state, environment, packages, docs,
 and prompts. Command conformance repairs the merge/dispatch/queue/closeout/
 commit surfaces with regression tests. Provider policy (quota-aware pacing,
 peaks, chains, budgets) becomes declarative configuration. Projects get
-isolated backlogs, queues, priorities, and pacing, with project-attributed
+isolated backlogs, queues, priorities, and pacing, with product-attributed
 events and a versioned history/statistics export. Agent prompts target
 Jaiship primitives, and the shell entry points are rewritten as thin wrappers
 over `jship` after the dogfood evidence bar. Detail:

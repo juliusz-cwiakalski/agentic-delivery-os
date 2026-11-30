@@ -34,14 +34,14 @@ The derived layer exists for retrieval speed and ranking only. It can be
 deleted and rebuilt from canonical records at any time; nothing
 authoritative ever lives only there.
 
-## Project layout
+## repository layout
 
 Status: the tree, the record schema, and the lint are delivered; memory and
 archive index generation, the derived retrieval cache, and a fleet quarantine
 area are staged in the increment plan and are not implemented, so a `staged`
 mark in the sketch is a planned projection, never shipped behaviour.
 
-What an ADOS-driven project looks like when the memory model is adopted.
+What an ADOS-driven repository looks like when the memory model is adopted.
 Existing homes are kept; the memory tree is the addition.
 
 ```text
@@ -213,7 +213,7 @@ Retrieval is multi-stage and budget-first:
    outcome evidence, minus staleness and contradiction penalties.
 7. Context budgeting: expose the minimal sufficient set.
 
-Published budgets (enforced by lint, tuned per project):
+Published budgets (enforced by lint, tuned per product):
 
 | Tier | Budget |
 |---|---|
@@ -243,7 +243,7 @@ Command family (`ados memory`, mirroring the report's memoryctl):
 | `ados memory conflicts` | Contradiction candidates needing scope or supersession |
 | `ados memory stale` | Dangling refs, expired review dates, dead links |
 | `ados memory doctor` | The full audit: lint + index coverage + budgets |
-| `ados memory compile --target <harness>` | Project canonical memory into AGENTS.md / CLAUDE.md / rules / skills |
+| `ados memory compile --target <harness>` | product canonical memory into AGENTS.md / CLAUDE.md / rules / skills |
 
 The compiler is the memory-side counterpart of the harness-adapters
 concept: canonical memory is harness-agnostic; each harness adapter
