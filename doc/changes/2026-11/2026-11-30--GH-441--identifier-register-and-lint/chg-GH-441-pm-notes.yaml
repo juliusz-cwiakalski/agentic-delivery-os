@@ -7,7 +7,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-30T21:48:53.574Z }
   specification: { started: null, completed: 2026-11-30T21:55:59.055Z }
   test_planning: { started: null, completed: 2026-11-30T21:59:10.598Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-11-30T22:05:20.265Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -189,4 +189,39 @@ notes:
       specification is reopened to correct version_impact and Affected
       Components."
     type: risk
+    date: "2026-11-30"
+  - text: "Implementation plan accepted at PM validation: chg-GH-441-plan.yaml v1, 6
+      phases, tier full; jaiship plan validate GH-441 reports verdict=valid,
+      readyForDevelopment=true. Phases: 1 register + rules-as-data + live-prefix
+      inventory (two files); 2 the single loader + R5/R11/grammar lint (two
+      files); 3 the check/mutants suites + fixtures (two suites + one fixture
+      folder, 30 TCs); 4 binding: aggregate + ts-invariants + nine wiring files
+      (3 TCs); 5 code review (analysis); 6 finalize/release + phase-7 handoff
+      (four current-truth docs). All 22 ACs and all 33 TCs are mapped, each AC
+      as a literal token; implementation arms are in phases 1 and 2, evidence in
+      phase 3, binding in phase 4."
+    type: info
+    date: "2026-11-30"
+  - text: "Loader-home decision (closes the open plan-level risk): the single T0
+      register loader lives at scripts/checks/id-prefix-register-loader.ts, the
+      only parse/derive seam; the check imports it and parses no YAML itself.
+      T1/T2 will promote/reuse that module in their own change and must never
+      add a second copy. No packages/** file and no changeset is planned,
+      keeping version_impact none; if delivery ever requires a package module
+      now, the plan records it as a spec gap to report rather than a silent
+      scope change (escalation trigger 1)."
+    type: decision
+    date: "2026-11-30"
+  - text: "Two plan findings recorded: (1) the aggregate `check` chain is pinned as
+      an exact string by four delivered suites (tests/checks/ci-checks.test.ts,
+      privacy-ci-wiring.test.ts AGGREGATE, license-ci-binding.test.ts
+      PINNED_CHECK, milestone-gate.test.ts member indices/parts.length) and
+      tests/fixtures/pins/workflow-topology.json pins ci-checks describe names,
+      so phase 4 declares nine files, not four, with the new member inserted
+      after `pnpm check:namespace-tree` and before the prompt-conformance scan;
+      (2) ci-topology.ts, ci-bindingness.ts, boundary-ci-parity.ts and
+      script-surface.ts need no edit, each for a stated reason. ODR-0002 is
+      Proposed, so phase 6 revises it in place with one history row instead of
+      planning an unknown later-minted companion ODR path."
+    type: info
     date: "2026-11-30"
