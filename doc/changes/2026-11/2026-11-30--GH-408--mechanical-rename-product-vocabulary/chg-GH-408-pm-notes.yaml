@@ -517,3 +517,55 @@ notes:
       amended plan."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 3 recorded prose reading (TC-PROSE-001 step 2, TC-PROSE-002,
+      TC-PROSE-004 step 3). The governed and adopter-facing surfaces were swept
+      to repository/product/clone nouns and 'the tool' under the spec F-7
+      matcher and exclusions (case-insensitive whole word; space, punctuation
+      and hyphen are boundaries; camel compounds and screaming-snake machine
+      tokens are not the noun; front matter, fenced code, inline code spans,
+      URLs and docs/wiki link references excluded; shell prose is comment lines
+      plus usage/heredoc bodies; the CLAUDE.md symlink is deduped against
+      AGENTS.md). The remaining adopter-noun occurrences are the declared
+      reasoned exceptions: (1) an external vendor's own noun - doc/tools/
+      text-to-image.md 'billing for your project' and 'the Google Cloud
+      project' (Google's own resource, retained and never rewritten);
+      doc/guides/delivery-modes.md 'a healthy GitLab project' (GitLab's own
+      project resource, retained for the phase-4 baseline reasoned entry);
+      doc/templates/blueprints/pr-instructions--gitlab-cli.md 'GitLab API token
+      and project ID', 'current project ID' and 'project settings' (GitLab's
+      own resource, retained); (2) machine tokens and placeholders - the
+      doc/templates/inception-state-template.yaml keys project/name<project-name>/
+      project_prd and the doc/templates/blueprints/decision-instructions--example.md
+      <PROJECT> placeholder (template machine tokens, retained); (3)
+      deliverable-meaning 'the product' in doc/templates/north-star-template.md
+      (seven) and doc/templates/project-prd-template.md (three), meaning the
+      adopter's own product being built, not the tool (recorded reason, not
+      rewritten, and never the tool-meaning proxy). Zero tool-meaning 'the
+      product' remains. No product or binary name literal was introduced;
+      neutral examples only."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 3 complete at commit
+      8391cdae33683b0598e81120d021c32a17ae2f33 (102 files: the governed and
+      adopter-facing prose sweep, the moved prose pins, the renamed exemption
+      helper, and the regenerated .ados-claude plugin). Tests run with
+      TMPDIR=$PWD/tmp/tmpdir: bash scripts/build-claude-plugin.sh --verbose, then
+      a second run byte-identical (no generated drift) and committed;
+      bash scripts/.tests/test-build-claude-plugin.sh (16/16, including
+      'committed plugin matches fresh build'); bun test on the 14-suite phase-3
+      battery naming-boundary, vocabulary-conformance, rename-drill-doc,
+      memory-bootstrap-templates, memory-lint-docs, doc-conformance,
+      namespace-doc-battery, identity-docs, owner-hold-doc, prompt-conformance,
+      prompt-conformance-mutants, install-lifecycle-docs, milestone-guide and
+      engine-first-doc-reconciliation (196 pass, 0 fail); bun run
+      scripts/checks/prompt-conformance.ts (exit 0, 5 prompts clean); bun run
+      scripts/checks/forbidden-literals.ts (exit 0); bash
+      scripts/.tests/test-install.sh (60/60); bash scripts/.tests/test-uninstall.sh
+      (34/34); bash scripts/.tests/test-deliver-ticket.sh (136/136); bash
+      scripts/.tests/test-inception-doc-consistency.sh (exit 0, inception doc
+      set internally consistent). The two declared files left unedited are
+      doc/templates/north-star-template.md (its deliverable-meaning 'the
+      product' recorded as a reasoned exception above) and
+      tests/checks/identity-docs.test.ts (no installer descriptor pin moved)."
+    type: info
+    date: "2026-11-30"
