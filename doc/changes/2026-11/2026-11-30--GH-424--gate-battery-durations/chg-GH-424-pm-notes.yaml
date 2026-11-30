@@ -303,6 +303,35 @@ notes:
       checkpoint."
     type: info
     date: "2026-12-01"
+  - text: "Pre-existing coverage gap recorded, not introduced by this change:
+      `biome.json` includes `scripts/checks/**` but not `scripts/**`, so
+      `scripts/gate/battery-durations.ts` — like the delivered precedent
+      `scripts/build-binary.ts` — is neither biome-linted/formatted nor
+      typechecked by `pnpm check`. The new file follows `.ai/rules/typescript.md`
+      by hand, and `tests/gate/**` is inside the biome and test discovery sets.
+      A later ticket may add the scripts root tools to the lint/typecheck sets;
+      this change records the gap rather than widening the gate in scope."
+    type: info
+    date: "2026-12-01"
+  - text: "System-doc reconciliation (phase 7, @doc-syncer): no `doc/spec/**` page
+      changes and no feature-spec gap - this is repository-internal gate tooling.
+      `.ai/rules/testing-strategy.md` was verified to state the scripts/gate row,
+      the five root-config rows, the check/CI-to-`tests/checks` translation, the
+      per-file table with the ten slowest and the report-only target plus
+      `target unset`, the declaration/union/five fail-open arms, and the two file
+      names; the map-consistency suite (15 pass) proves the map and the rule
+      agree. `AGENTS.md` 'Running tests' needs no material edit (the documented
+      invocations are unchanged and it delegates the battery to the rule).
+      Residual gaps fixed in the rule: GAP-1 the affected commands require
+      `--base`; GAP-2 `.ai/**` and `AGENTS.md` are also deliberately unplaced
+      (not only `tests/fixtures/**`); GAP-3 the runner-layer list gains the
+      `tests/gate` layer. GAP-4 (`AGENTS.md` repo-structure omits `scripts/gate/`)
+      is deferred: `AGENTS.md` was not declared in the plan and the omission is
+      cosmetic. A pre-existing unrelated drift in
+      feature-monorepo-scaffold-toolchain.md (the aggregate chain omits two steps)
+      was reported and is not this change's."
+    type: info
+    date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the

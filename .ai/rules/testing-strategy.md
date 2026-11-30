@@ -23,7 +23,7 @@ Canonical testing strategy for this repository. Use this file as the default rul
    - `tools/`: run `bash tools/.tests/test-<tool-name>.sh`.
    - `scripts/`: run `bash scripts/.tests/test-<script-name>.sh`.
 4. **TypeScript workspace checks (when TS changes)**
-   - Runner: `bun test` (or `pnpm test`) for `tests/**/*.test.ts` — structure, boundaries, behaviour, checks, and the provider `tests/conformance` suite. Fixtures are never named `*.test.ts`, so temporary workspaces and the `tests/conformance/live/run-live.ts` entrypoint are not discovered as suites.
+   - Runner: `bun test` (or `pnpm test`) for `tests/**/*.test.ts` — structure, boundaries, behaviour, checks, golden, gate, and the provider `tests/conformance` suite — plus the `tests/types` type-test project under `pnpm typecheck`. Fixtures are never named `*.test.ts`, so temporary workspaces and the `tests/conformance/live/run-live.ts` entrypoint are not discovered as suites.
    - Repository invariants: `bun run scripts/checks/*.ts` must exit non-zero and name the offending field; `tests/checks/**` mutation-tests them.
    - Boundaries: `check:boundaries` chains `depcruise packages` → the ambient-globals AST guard → `scripts/checks/workspace-entrypoints.ts` (declared `workspaceImports` edges and undeclared package-name imports). `bun test tests/boundaries` runs every negative fixture in a temporary workspace against the production `.dependency-cruiser.cjs`; fixture manifests export `dist` targets with `dist` materialized, so package-name probes mirror production resolution. The fixture-coverage meta-check fails any rule without a failing fixture.
    - Aggregate: `pnpm check` is the single entry point (`lint → format:check → typecheck → test → check:boundaries`). Prefer it for final verification; use the narrow suites while iterating.
@@ -48,8 +48,10 @@ Canonical testing strategy for this repository. Use this file as the default rul
 `scripts/gate/affected-tests.yaml` is the canonical mapping data for the selective
 run: it mirrors this table row by row, translating the check and CI targets above
 to their `bun test` suites, and this rule remains the authority for the mapping's
-meaning. A changed `*.test.ts` file selects itself, and `tests/fixtures/**` is
-deliberately unplaced so a changed fixture fails open to the whole battery.
+meaning. A changed `*.test.ts` file selects itself. `tests/fixtures/**`, `.ai/**`,
+and `AGENTS.md` have no prefix entry and are deliberately unplaced, so a change to
+any of them fails open to the whole battery; a new module area needs a prefix entry
+in the data file before it gets a narrow run.
 
 ## Battery reporting and affected selection
 
@@ -68,8 +70,9 @@ deliberately unplaced so a changed fixture fails open to the whole battery.
 - Before running tests, with the change present, declare the affected test files:
   `bun run scripts/gate/battery-durations.ts affected --base <ref>` prints the
   changed paths, the affected test files, and every unplaced path, and executes
-  no test. `pnpm test:affected` runs that declaration; `pnpm test:affected:run`
-  runs the selective iteration set.
+  no test. `pnpm test:affected --base <ref>` runs that declaration;
+  `pnpm test:affected:run --base <ref>` runs the selective iteration set; without
+  `--base` each exits 2 and runs nothing.
 - The selective run unions Bun's `bun test --changed=<ref>` selection with the
   declared remainder and fails open to the whole battery — printing the reason —
   for an unplaced path, an absent map, an unparseable map, an unknown map
