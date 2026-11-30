@@ -6,12 +6,14 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-DECISION-RECORDS
 status: Current
 created: 2026-03-10
-last_updated: 2026-10-31
+last_updated: 2026-12-01
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 links:
-  related_changes: ["GH-32", "GH-52", "GH-46", "GH-133", "GH-186"]
+  related_changes: ["GH-32", "GH-52", "GH-46", "GH-133", "GH-186", "GH-441"]
   decisions: ["ODR-0002"]
+  contracts:
+    - "doc/planning/concepts/id-prefix-register.yaml"
   guides:
     - "doc/guides/decision-making.md"
     - "doc/guides/decision-records-management.md"
@@ -88,7 +90,9 @@ Examples: `ADR-0001-event-bus-selection.md`, `PDR-0001-free-tier-scope.md`
 
 ### ID prefix scheme and repository catalog
 
-Decision-record IDs follow the adopted ID prefix scheme: per-type numeric ranges (ADR, PDR, TDR, BDR, and ODR each own a sequence and an index), not one shared decision sequence. [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md) adopts the base registry, grammar, and rules R1–R11 from the [ID prefix catalog](../../planning/concepts/id-prefix-catalog.md) by reference and declares the repository catalog, including the `MET-` metric-definition space with the measurement baseline log as allocator.
+Decision-record IDs follow the adopted ID prefix scheme: per-type numeric ranges (ADR, PDR, TDR, BDR, and ODR each own a sequence and an index), not one shared decision sequence. [ODR-0002](../../decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md) adopts the base registry, grammar, and rules R1–R12 from the [ID prefix catalog](../../planning/concepts/id-prefix-catalog.md) by reference and declares the repository catalog, including the `MET-` metric-definition space with the measurement baseline log as allocator. The 2026-11-29 revision is part of that adoption: R12 (scoped identifiers), the six change-local rows (`AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`, `RFIND-`), and the legacy `C-` and `NFR-` rows registered from live use. The live `DC-` row records a decision clause of a decision record (numeric body, allocation width 1 and accepted widths `[1]`, allocator the decision record); it is a legacy live row, not a new project space.
+
+The catalog's rows and rules are mirrored in the machine-readable register at [id-prefix-register.yaml](../../planning/concepts/id-prefix-register.yaml), schema version `id-prefix-register.v1`. The register is the machine truth; the catalog remains the human explanation. It carries the `MET-` metric-definition row with the measurement baseline log as allocator, the live-only `CEO-` row with its declared one-character scope-segment allowance, and the accepted widths each numeric row needs so a live identifier is never renumbered. A repository invariant, `scripts/checks/id-prefix-register.ts`, enforces R5, R11 and the identifier grammar against the register over its declared scan corpus, in the aggregate quality gate and the `ts-invariants` CI job. R5 is data-borne: the complete `r5.baseline` names every prefix registered at the baseline, a pair is admitted only when both of its prefixes are in that set, a new non-baseline row is compared against every row, and "differing by one character" is Hamming distance 1 between equal-length prefixes rather than edit distance, so a strict prefix is the separate condition and the base-registry `RTC`/`TC` pair is not a collision. R11 entries carry an explicit `admitted` set, and free-text meanings are never compared. The declared exemptions — tracker keys, story codes, externally minted identifiers, `not-adopted` design spaces, non-identifier tokens, metavariable/example tokens, one-letter live-only prefixes, scoped citations and code-native names — suppress false positives with a reason. The scan corpus is a data-declared document list over the register, the catalog and the identifier-bearing design set, with a reason for every excluded file and an empty `contracts` entry that T2 populates. The register, its rows and the lint are specified in [Identifier Register and Lint](feature-identifier-register.md).
 
 ### Lifecycle
 

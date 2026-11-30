@@ -2,6 +2,27 @@
 # GH-441: Identifiers — the register and the lint (structured change
 # artifacts, T0 of epic #440).
 #
+# Plan revision: v1.6 (2026-12-01) — doc-sync amendment after lifecycle
+# phase 7. `@doc-syncer` reconciled the current-truth pages and authored one
+# new one: doc/spec/features/feature-identifier-register.md, because the
+# register/lint capability had no current-truth spec of its own (the design
+# source was the narrative catalog, and the capability was split across the
+# decision-records page, ODR-0002 and the check-battery page). Phase 6's
+# handoff is therefore six files, not four: the four named pages plus the new
+# feature spec and the doc/00-index.md index row, and both of the latter now
+# sit in phase 6's declared scope so the system_spec_update commit can admit
+# them. The new spec is a new user-facing doc under `doc/`, so it must also be
+# added to the `registered` array of
+# scripts/checks/forbidden-literals.registry.json — the same registration gate
+# v1.5 closed for the register YAML — and that residual gate is appended as
+# phase 8 with its own single-file scope. Phases 1-7 keep their ids and order.
+# No new AC and no new TC: this is documentation registration and
+# reconciliation, not a behaviour change. The pre-existing "sixteen `ts-*`
+# jobs" staleness in feature-monorepo-scaffold-toolchain.md is deliberately
+# NOT fixed here — GH-441 changes no CI job, so correcting that count is not
+# this change's obligation — and is recorded in phase 6's declaration as a
+# follow-up for a later doc-sync.
+#
 # Plan revision: v1.5 (2026-12-01) — remediation after the coder's delivery
 # report. Phases 1-4 landed; the aggregate gate then found two out-of-scope
 # blockers. (a) doc/planning/concepts/id-prefix-register.yaml is a new
@@ -170,7 +191,9 @@
 #   6 finalize and release (declaration only: the phase-7 documentation
 #     handoff, the pull request, and the aggregate gate);
 #   7 the doc-registration remediation (appended at v1.5 after delivery: one
-#     registry entry so the new user-facing doc is a registered doc).
+#     registry entry so the new user-facing doc is a registered doc);
+#   8 the new-spec doc-registration gate (appended at v1.6 after the doc sync:
+#     one registry entry so the new feature spec is a registered doc).
 #   A failing review appends a remediation phase with its own exact scope at
 #   that time (the GH-413 pattern); no conditional fix phase is declared up
 #   front, because its paths are unknown until the review reports.
@@ -198,7 +221,7 @@ tier:
     - "An existing check is removed or reordered, or an existing identifier, row or cited example is renamed (NFR-8, NG-6): stop and report."
     - "A finding on the delivered tree is cleared by weakening the check, deleting a row or widening an exemption instead of by a reasoned register change (NFR-4, spec section 22): stop and report."
     - "The lint writes a file, reads the network or ambient configuration, reads a clock, or exceeds 5 s on the current tree (NFR-1): stop and report."
-    - "A current-truth page outside the four declared in phase 6 is edited to satisfy a gate, or a required phrase is loosened rather than moved (RSK-3): stop and report."
+    - "A current-truth page outside the six declared in phase 6 is edited to satisfy a gate, or a required phrase is loosened rather than moved (RSK-3): stop and report."
 defaultLeases:
   - "repo:main-tools"
 defaultWeightClass: standard
@@ -962,7 +985,9 @@ phases:
     # edits in lifecycle phase 7; `@pr-manager` and the PM own the pull request
     # in lifecycle phase 11.
     #
-    # Phase-7 handoff, one requirement per page:
+    # Phase-7 handoff, one requirement per page (six files: the four named
+    # current-truth pages, the new identifier feature spec that resolves the
+    # gap those pages only allude to, and the doc/00-index.md index row):
     #   - doc/spec/features/feature-decision-records.md, section "ID prefix
     #     scheme and repository catalog": adopt R12, the six change-local rows
     #     (`AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`, `RFIND-`), the legacy
@@ -975,6 +1000,30 @@ phases:
     #     voice. Its
     #     R1-R11 adoption sentence and every required phrase stay; only the
     #     scope of adoption moves.
+    #   - doc/spec/features/feature-identifier-register.md (NEW, authored by
+    #     `@doc-syncer`): the register/lint capability had no current-truth
+    #     feature spec. Its truth was distributed across the narrative catalog
+    #     (the design source), the decision-records page (which adopts the
+    #     prefix scheme but not the register or the lint) and ODR-0002, so no
+    #     current-truth page described the machine-readable register, the
+    #     loader seam, the three rule families, the scan corpus and the
+    #     exemption model as delivered capability. This page is that
+    #     description, written in current-state voice against the delivered
+    #     tree (the register, the loader at
+    #     `scripts/checks/id-prefix/register-loader.ts`, the lint, the per-row
+    #     homes/widths/forms model with the union-plus-floor accepted widths,
+    #     R5 with the complete baseline, R11 with its admitted sets, the
+    #     declared scan corpus with its reasoned exclusions and the empty
+    #     contracts seam, the exemption kinds including `not-adopted`,
+    #     metavariable/example and bodyless scope citations, grandfather
+    #     accounting, the aggregate/CI binding, and the T1/T2 consumption
+    #     contract). It names the register path and schema version and links
+    #     the catalog as the human explanation, so the two do not become two
+    #     truths (G-4, RSK-6).
+    #   - doc/00-index.md: one index row for the new feature spec, in the
+    #     document's existing list voice, so the page is reachable from the
+    #     landing index like every other current-truth feature spec. No other
+    #     index entry moves and no section is reordered.
     #   - doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md: revise
     #     it IN PLACE (it is `Proposed`, so in-place revision is legitimate; an
     #     accepted record would need a new superseding record instead) to adopt
@@ -1009,6 +1058,15 @@ phases:
     #     `scripts/checks/*.ts` names it. The job list at line ~210 is
     #     unchanged (no job was added), and the loader's subdirectory is not a
     #     check and is not enumerated.
+    #     This page carries a PRE-EXISTING staleness that is deliberately NOT
+    #     fixed here: it states a "sixteen `ts-*` jobs" count that no longer
+    #     matches the delivered workflow. GH-441 adds no CI job, removes none
+    #     and renames none (AC-F6-1, NFR-8), so correcting that count is not
+    #     this change's obligation and changing it here would put an unrelated
+    #     correction in a change whose own diff is the register and the lint.
+    #     It is recorded as a FOLLOW-UP for a later doc-sync, to be corrected
+    #     against the workflow as it then stands; phase 6 leaves that sentence
+    #     byte-unchanged and phase 8 does not touch the page.
     # The gate, once, at the lifecycle quality_gates phase (never in a plan
     # phase):
     #   TMPDIR=$PWD/tmp/tmpdir pnpm check
@@ -1047,7 +1105,9 @@ phases:
     #   - phase 7 reconciled ODR-0002 (including the register path, schema
     #     version and T1/T2 consumption contract) and the decision-records
     #     feature spec (and the glossary and the check-battery page) with R12,
-    #     the six rows, the register and the lint.
+    #     the six rows, the register and the lint, and authored the
+    #     identifier-register feature spec with its doc/00-index.md row, so
+    #     the delivered capability has a current-truth page of its own.
     # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-441
     # Verify: git diff --check
     # Verify (once, at the lifecycle quality_gates phase, after the last edit):
@@ -1074,9 +1134,11 @@ phases:
     #     pm-notes entry).
     scope:
       files:
+        - doc/00-index.md
         - doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md
         - doc/overview/glossary.md
         - doc/spec/features/feature-decision-records.md
+        - doc/spec/features/feature-identifier-register.md
         - doc/spec/features/feature-monorepo-scaffold-toolchain.md
     interactions:
       - kind: contract-file
@@ -1158,6 +1220,88 @@ phases:
     #     position, and no other registry value differs;
     #   - only scripts/checks/forbidden-literals.registry.json and the change
     #     folder changed; no `packages/**` file, no changeset.
+    scope:
+      files:
+        - scripts/checks/forbidden-literals.registry.json
+
+  - id: 8
+    title: "Register the new feature spec in the forbidden-literals registry"
+    kind: delivery
+    summary: "add feature-identifier-register.md to the forbidden-literals registered set and re-run the gate"
+    # AC: none new. This is a delivery-mechanism fix for a documentation
+    # artifact, not a behaviour change: the register's content, the loader, the
+    # lint and every binding are already proven by their own criteria in phases
+    # 1-4, and no acceptance criterion in spec section 17 describes doc
+    # registration or the current-truth docs beyond phase 7's reconciliation.
+    # TC ownership: none. All 35 cases stay owned exactly once by phases 3 and
+    # 4; this phase adds no case and rewrites none.
+    #
+    # Appended at plan v1.6 after the lifecycle phase-7 doc sync, for the same
+    # registration surface v1.5's phase 7 closed for the register YAML:
+    # scripts/checks/forbidden-literals.ts scores every doc under `doc/` that is
+    # absent from the recorded `corpusBaseline` and fails with an
+    # `unregistered user-facing doc absent at corpusBaseline:` message naming
+    # that path, until the path is listed in the registry's `registered` array.
+    # The feature spec `@doc-syncer` authored in phase 7 —
+    # doc/spec/features/feature-identifier-register.md — is exactly such a doc:
+    # it is new, it is user-facing, and it is not at the corpus baseline. A
+    # phase-6 scope declaration alone does not satisfy that gate; the
+    # registration itself is its own one-file edit, so it is its own phase
+    # rather than a widening of phase 6 (which declares documentation scope, not
+    # registry data).
+    #
+    # One edit, one entry:
+    #   - scripts/checks/forbidden-literals.registry.json: add
+    #     "doc/spec/features/feature-identifier-register.md" to the `registered`
+    #     array at its alphabetical position among the
+    #     `doc/spec/features/...` entries — the insertion point is EXACTLY
+    #     between "doc/spec/features/feature-harness-adapters.md" and
+    #     "doc/spec/features/feature-install-lifecycle.md". That is the only
+    #     position consistent with the array's existing ordering.
+    #     No other registry change: no `corpusBaseline` move, no `scopeClasses`
+    #     edit, no `seedLiterals` or `allowlist` edit, no removal or reordering
+    #     of an existing registered path, and no new scan root. The added
+    #     document is consequently also scanned by the forbidden-literal
+    #     families, which is the intended effect of registering it. The four
+    #     pages phase 6 modifies are already registered, so they gain no entry.
+    #
+    # Nothing else is committed by this phase. The new feature spec and the
+    # index row are phase 6's declared scope and ride the system_spec_update
+    # commit; this phase touches only the registry file.
+    #
+    # Subsequent lifecycle gate, not this phase's Verify: the aggregate
+    # `TMPDIR=$PWD/tmp/tmpdir pnpm check` is the quality-gates obligation and is
+    # re-run there after this phase's edit, because the forbidden-literals
+    # member is part of that chain.
+    #
+    # Follow-up, deliberately outside this phase: the pre-existing
+    # "sixteen `ts-*` jobs" staleness in
+    # doc/spec/features/feature-monorepo-scaffold-toolchain.md is NOT fixed
+    # here. GH-441 adds no CI job, removes none and renames none (AC-F6-1,
+    # NFR-8), so the count is not this change's to correct; it is recorded in
+    # phase 6's declaration as a follow-up for a later doc-sync, and neither
+    # this phase nor phase 6 edits that sentence.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/forbidden-literals.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/privacy-literals.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/ci-baseline-parity.test.ts tests/checks/forbidden-literals.test.ts tests/checks/identity-docs.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-441
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0 and
+    #     `bun run scripts/checks/forbidden-literals.ts` prints its OK line
+    #     instead of the unregistered-doc failure naming
+    #     doc/spec/features/feature-identifier-register.md;
+    #   - the privacy-literals check and the corpus-baseline parity, delivered
+    #     registration and identity-doc suites are green with the new entry
+    #     present;
+    #   - the new path appears exactly once in `registered`, at its alphabetical
+    #     position between feature-harness-adapters.md and
+    #     feature-install-lifecycle.md, and nothing else in the registry differs;
+    #   - only scripts/checks/forbidden-literals.registry.json and the change
+    #     folder changed; no `packages/**` file, no changeset, no registry value
+    #     other than the one added path.
     scope:
       files:
         - scripts/checks/forbidden-literals.registry.json

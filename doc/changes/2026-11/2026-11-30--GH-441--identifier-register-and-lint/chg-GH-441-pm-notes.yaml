@@ -550,3 +550,42 @@ notes:
       obligation."
     type: info
     date: "2026-12-01"
+  - text: "System-spec update report (@doc-syncer): created
+      doc/spec/features/feature-identifier-register.md (the register/lint area had
+      no current-truth spec); modified feature-decision-records.md (R12, the six
+      rows, C-/NFR-/DC-, MET-/CEO-, the register and lint), ODR-0002 in place
+      while Proposed (R1-R12, register path/schema, T1/T2 single-loader
+      contract), glossary.md (register vocabulary and the corrected aggregate
+      entry), feature-monorepo-scaffold-toolchain.md (the new check in the
+      aggregate chain, ts-invariants paragraph, check table; it also restored the
+      already-delivered new-code-naming and vocabulary-prose members), and
+      doc/00-index.md (the new feature-spec row). Validations: identifier check 0
+      findings; the three identifier suites 40 pass/0 fail; doc-conformance 63/0;
+      privacy-literals 0; ci-topology and ci-bindingness OK; front matter parses;
+      links 0 broken; git diff --check clean. Residual: the new feature spec needs
+      a forbidden-literals registry entry and the plan scope must name it; the
+      pre-existing 'sixteen ts-* jobs' staleness (live 17) is left for a later
+      doc-sync because GH-441 changes no job."
+    type: info
+    date: "2026-12-01"
+  - text: "Doc-sync scope amendment: the plan's phase 6 handoff missed the
+      always-resolve new feature spec and the index row. Plan v1.6 expands phase 6
+      to six files (the four pages plus feature-identifier-register.md and
+      doc/00-index.md) and appends phase 8 (delivery) scoped to
+      scripts/checks/forbidden-literals.registry.json for the new spec's
+      registration. The coder executes phase 8, then the PM completes
+      system_spec_update, which stages the six docs, the registry entry and the
+      change folder."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the plan's phase-6 doc handoff named only the four pages the
+      spec's affected-components table listed, missing two obligations the
+      lifecycle adds at phase 7: the always-resolve new feature spec for a new
+      capability, and the index row it requires. It then hit the same
+      forbidden-literals registration gate as the register YAML, one phase later.
+      Lesson: any change that creates a new capability must plan the new
+      feature-spec file, its index row, and its forbidden-literals registry entry
+      together; a doc added under doc/ outside doc/changes and doc/decisions is
+      not done until it is registered."
+    type: retro
+    date: "2026-12-01"

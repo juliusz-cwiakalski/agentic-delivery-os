@@ -288,6 +288,7 @@
     "doc/spec/features/feature-doctor.md",
     "doc/spec/features/feature-event-taxonomy.md",
     "doc/spec/features/feature-harness-adapters.md",
+    "doc/spec/features/feature-identifier-register.md",
     "doc/spec/features/feature-install-lifecycle.md",
     "doc/spec/features/feature-loop-supervision.md",
     "doc/spec/features/feature-mcp-surface.md",
