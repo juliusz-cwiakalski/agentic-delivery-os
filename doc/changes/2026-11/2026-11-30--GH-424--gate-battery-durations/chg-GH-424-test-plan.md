@@ -7,7 +7,7 @@ owners: ["Juliusz Ćwiąkalski"]
 service: "the repository gate battery: the `pnpm check` chain, its Bun test step, the per-file duration report, the affected-file declaration and selective run, and the repository testing rule"
 labels: [change, m4, tooling, testing, gate, developer-experience, scripts]
 version_impact: none
-summary: "Verification map for GH-424: one battery run renders a deterministic per-file duration table from Bun's timing file (every row, the ten slowest named in one-decimal minutes, a report-only target column and an over mark); the `test` entry point spawns exactly one child, truncates the scratch file before it, forwards positional filters, refuses a caller-supplied timing flag, renders on green and red, and always exits with the child's code; a declaration prints changed paths and declared suites through one path-prefix map using longest-prefix placement and executes no test; the selective run unions `--changed` with the declared remainder and fails open to the whole battery on all five named conditions, never reporting a zero-test run as a pass; and the wiring keeps `scripts.test` on Bun's own runner over the whole tree with no bypass, the aggregate `check` string byte-unchanged, the three `scripts.test` pins re-pinned with intent preserved and no assertion deleted, and `script-surface` plus the three aggregate pins green. 36 cases, all automated and hermetic: pure renderer, resolver, and selector cores over committed fixtures, injected child-runner and git-read seams at the two process/IO edges, zero real spawn of a 28-minute child, zero network, zero credential, zero real clock in product logic, and zero new dependency. The real full battery runs once at lifecycle phase 9 and seeds `budgetMs` (median rounded up to 5 s) as delivery evidence."
+summary: "Verification map for GH-424: one battery run renders a deterministic per-file duration table from Bun's timing file (every file present in the timing file — the files this run executed — with the ten slowest named in one-decimal minutes, a report-only target column and an over mark); the `test` entry point spawns exactly one child, truncates the scratch file before it, forwards positional filters, refuses a caller-supplied timing flag, renders on green and red, and always exits with the child's code; a declaration prints changed paths and declared suites through one path-prefix map using longest-prefix placement, self-selects a changed `*.test.ts` file even when no entry places it, leaves `tests/fixtures/**` deliberately unplaced so it fails open, and executes no test; the selective run unions `--changed` with the declared remainder and fails open to the whole battery on all five named conditions, never reporting a zero-test run as a pass; and the wiring keeps `scripts.test` on Bun's own runner over the whole tree with no bypass, the aggregate `check` string byte-unchanged, the three `scripts.test` pins re-pinned with intent preserved and no assertion deleted, and `script-surface` plus the three aggregate pins green. 37 cases, all automated and hermetic: pure renderer, resolver, and selector cores over committed fixtures, injected child-runner and git-read seams at the two process/IO edges, zero real spawn of a 28-minute child, zero network, zero credential, zero real clock in product logic, and zero new dependency. The real full battery runs once at lifecycle phase 9 and seeds `budgetMs` (median rounded up to 5 s) as delivery evidence."
 links:
   change_spec: ./chg-GH-424-spec.md
   implementation_plan: ./chg-GH-424-plan.yaml   # phase-4 artifact; not present when this plan was written
@@ -18,19 +18,19 @@ links:
 
 ## 1. Scope and Objectives
 
-The behaviour under protection is the one the ticket names: the repository's 1 707-second `pnpm check` battery must become attributable and a lane's iteration must become cheap, without changing what the gate decides. This change adds a repository Bun TypeScript tool under `scripts/gate/`, one declared YAML data file, and a `package.json` rewiring, and this plan is the verification map for that contract: one battery run prints a per-file duration table from Bun's own timing file, a declaration names the changed paths and the test files they affect before anything runs, a selective run executes only the union of `--changed` and the declared remainder, and one declared per-file budget feeds a report-only target.
+The behaviour under protection is the one the ticket names: the repository's 1 707-second `pnpm check` battery must become attributable and a lane's iteration must become cheap, without changing what the gate decides. This change adds a repository Bun TypeScript tool under `scripts/gate/`, one declared YAML data file, and a `package.json` rewiring, and this plan is the verification map for that contract: one battery run prints a per-file duration table from Bun's own timing file, a declaration names the changed paths and the test files they affect before anything runs (a changed test file placing itself, a changed fixture falling open), a selective run executes only the union of `--changed` and the declared remainder, and one declared per-file budget feeds a report-only target.
 
 The integrity risks this plan pins are the ones where a plausible implementation is silently wrong: a renderer that reads a merged (stale) timing file and prints a file that did not run; a table that drops the ten-slowest framing on red; a wrapper that spawns twice, swallows the child's exit code, or lets a caller inject a second timing flag; a declaration that silently skips a path it cannot place; a selective run whose `--changed` step selects nothing for a changed data file and whose remainder therefore never runs; a fallback that runs the whole battery but reports it as a narrow pass; and a wiring change that narrows the whole-tree runner while "fixing" the three pinned `scripts.test` suites by deleting an assertion.
 
-The plan is a verification map, not an execution claim: nothing here was run against a new implementation at authoring time, and phase ownership belongs to `chg-GH-424-plan.yaml`, authored in phase 4 after this plan. All 14 acceptance criteria are covered by at least one executable case (§3.1), all eight NFRs have a measurable case (§3.3), and all seven data-model contracts have a case (§3.2). The ticket's two acceptance criteria are traced in §3.1 (ticket AC-1 → AC-F1-1; ticket AC-2 → AC-F2-1), and the six spec decisions in the settlement table beside it. Three spec-side findings and five open questions are recorded in §8.3 with recommended defaults; none blocks delivery.
+The plan is a verification map, not an execution claim: nothing here was run against a new implementation at authoring time, and phase ownership belongs to `chg-GH-424-plan.yaml`, authored in phase 4 after this plan. All 14 acceptance criteria are covered by at least one executable case (§3.1), all eight NFRs have a measurable case (§3.3), and all seven data-model contracts have a case (§3.2), across 37 cases. The ticket's two acceptance criteria are traced in §3.1 (ticket AC-1 → AC-F1-1; ticket AC-2 → AC-F2-1), and the six spec decisions in the settlement table beside it. The plan was authored against spec v1.0; the three findings it raised (map completeness, the fail-open enumeration, and the table's population) were applied in spec v1.1 and are carried into this revision (§8.3), and five open questions with recommended defaults remain, none blocking.
 
 ### 1.1 In Scope
 
 - **F-1 / DM-1 / DM-2 / DM-7, the report**: the timing-file contract (`version`, `files`, non-negative integer milliseconds) and its fail-loud refusals; truncation of the scratch file to a fresh state before the child runs; one table over every file in the timing file, sorted by raw milliseconds descending and then path ascending, with one-decimal minutes, the ten slowest named (all rows when fewer than ten), a target column from the declared budget, an `over` mark, byte-identical repeated rendering, a bounded render at 1 000 files, and the always-render-on-red path.
 - **F-1 / DM-6 / NFR-1 / NFR-6, the wrapper**: exactly one child `bun test` invocation with the tool's own timing flags (`--timings` pointed at the scratch file, plus `--update-timings`), positional filters forwarded, a caller-supplied timing flag refused, the child's exit code preserved on green and red, a fail-closed non-zero exit before the spawn, a loud non-fatal diagnostic when a green child leaves an unrenderable timing file, and creation of `tmp/tmpdir` when absent.
-- **F-2 / DM-3 / DM-4, declaration and selection**: local git diff against a base plus working tree, longest-prefix placement (including the equality and separator boundaries and the lexicographic tie rule), `suites: []` as "no bun suite" for a documentation-only change, unplaced paths named, one declared map with `version`, `budgetMs`, and `entries`; declaration executes no test; selection runs `bun test --changed` with the base reference, then the declared remainder, and fails open to the whole battery with the printed reason on all five conditions (unplaced path, absent map, unparseable map, unknown version, unresolvable base), with "nothing selected" when both sets are empty and never a zero-test pass.
+- **F-2 / DM-3 / DM-4, declaration and selection**: local git diff against a base plus working tree, longest-prefix placement (including the equality and separator boundaries and the lexicographic tie rule), `suites: []` as "no bun suite" for a documentation-only change, `*.test.ts` self-selection so a changed test file is always affected without a broad `tests/` entry, `tests/fixtures/**` as the single deliberate unplaced exception that fails open, unplaced paths named, one declared map with `version`, `budgetMs`, and `entries`; declaration executes no test; selection runs `bun test --changed` with the base reference, then the declared remainder, and fails open to the whole battery with the printed reason on all five conditions (unplaced path, absent map, unparseable map, unknown version, unresolvable base), with "nothing selected" when both sets are empty and never a zero-test pass.
 - **F-3 / DM-5, the report-only target**: the target column, the `over` mark, the display-only `--budget` override (a millisecond value), and the proof that an over-budget file changes no exit code and writes no data file.
-- **AC-F2-5, map/rule consistency**: the YAML map and `.ai/rules/testing-strategy.md` §Module-to-test mapping cover the same documented areas, and the rule names `scripts/gate/affected-tests.yaml` as the canonical mapping data.
+- **AC-F2-5, map/rule consistency**: the YAML map and `.ai/rules/testing-strategy.md` §Module-to-test mapping cover the same documented areas (`doc/`, `tools/`, `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs`, and the root workspace configs), changed test files place themselves, `tests/fixtures/**` is the deliberate unplaced exception, and the rule names `scripts/gate/affected-tests.yaml` as the canonical mapping data.
 - **AC-F1-5 / NFR-8, wiring integrity**: `scripts.test` invokes the tool, no bypass token, the aggregate `check` string byte-unchanged (still containing the literal `pnpm test`), `script-surface` green, the three `scripts.test` pins re-pinned with intent preserved and no assertion deleted, and the `capsule-ci-parity` aggregate assertions still holding.
 - **Placement**: a new `tests/gate/` layer, verified permitted (§4.1) with the fallback recorded.
 
@@ -43,7 +43,7 @@ The plan is a verification map, not an execution claim: nothing here was run aga
 - **CI job topology, workflow edits, and changesets** (spec NG-7). `scripts.test` stays a script, the CI `ts-test` job keeps running exactly `pnpm test`, and no `.changeset/*` file is expected.
 - **A dependency-graph selector** (spec NG-8). No case asserts import-graph behaviour of the tool; `--changed` is treated as Bun's behaviour, not the tool's.
 - **The real 28-minute battery** (the one deliberate exception). The full `TMPDIR=$PWD/tmp/tmpdir pnpm check` runs **once**, at lifecycle phase 9, outside every plan phase and outside this plan's automated suite; the first real table from that run supplies the `budgetMs` value recorded in `scripts/gate/affected-tests.yaml` (§7.3). No automated case invokes it.
-- **Phase-7 documentation reconciliation** (`chg-GH-424-spec.md` §22): the `scripts/gate/**` row in `.ai/rules/testing-strategy.md`, the battery/report description, the affected-selection and narrow-first rule, and the conditional `AGENTS.md` "Running tests" note. TC-GMAP-001 asserts the rule names the data file and that the mapped areas agree; the prose quality of the rule edit is review scope, not a case. `doc/spec/**` product pages change nothing, so they carry no case.
+- **Phase-7 documentation reconciliation** (`chg-GH-424-spec.md` §22): the `scripts/gate/**` row in `.ai/rules/testing-strategy.md`, the battery/report description, the affected-selection and narrow-first rule, and the conditional `AGENTS.md` "Running tests" note. TC-GMAP-001 asserts that the rule names the data file, that every documented area is placed (by prefix or by test-file self-selection), and that `tests/fixtures/**` is the single declared exception; the prose quality of the rule edit is review scope, not a case. `doc/spec/**` product pages change nothing, so they carry no case.
 
 ### 1.3 Definition of Done (consolidated)
 
@@ -52,7 +52,7 @@ The change is Done when each of the following holds, judged from evidence rather
 1. **Every AC proven by its mapped cases** (§3.1): each of AC-F1-1..AC-F3-4 has at least one executable case whose assertions are named.
 2. **The report is deterministic and honest**: TC-RENDER-001..005 prove ordering, one-decimal minutes, the ten-slowest framing, the target column, the over mark, byte-identical repeated rendering, and no clock/path/locale dependence; TC-RENDER-006 bounds the render at 1 000 files.
 3. **The measurement rides one execution**: TC-RUN-002 counts exactly one child per run through the injectable child-runner seam; no case spawns a real test run.
-4. **Nothing narrows silently**: TC-SELECT-001..006 and TC-DECL-004..006 cover the union, the data-file arm, the unreadable step-1 file, the empty-both arm, and all five fail-open conditions with their printed reasons.
+4. **Nothing narrows silently**: TC-SELECT-001..006 and TC-DECL-004..008 cover the union, the data-file arm, the unreadable step-1 file, the empty-both arm, test-file self-selection, the deliberate fixture fall-open, and all five fail-open conditions with their printed reasons.
 5. **The wiring preserves the gate**: TC-GWIRE-001..005 prove the tool invocation, the byte-unchanged aggregate string, `script-surface` green, `capsule-ci-parity` intact, the three deliberate re-pins with no assertion deleted, and zero new dependencies.
 6. **Hermeticity and hygiene**: zero network, zero credential read, zero real spawn of an owner CLI or of a test run, zero real clock in product logic, and a secret-free, repository-relative-only scratch file (TC-GHYG-001).
 7. **The real run happened once, at phase 9**, with `TMPDIR=$PWD/tmp/tmpdir pnpm check`, and its median-derived `budgetMs` is recorded in the data file; the supplementary commit-range gate `./scripts/lint-commit-range.sh --base origin/main-tools` is PM-run at phase 9 and reports PASS or SKIP (§7.3). A check that did not run is never reported as passing.
@@ -60,7 +60,7 @@ The change is Done when each of the following holds, judged from evidence rather
 
 ## 2. References
 
-- Change specification v1.0: `./chg-GH-424-spec.md` — §4 goals G-1..G-6 and §4.1 success metrics; §5 capabilities F-1..F-3 and §5.1 capability details (F-1 one run/one table, F-2 declared set/union/fail-open, F-3 report-only target, plus the AC-2 reading); §6 flows 1–5 (battery run, declaration, selective run, red battery still reports, reading the target); §7 scope boundaries; §8.3 DM-1..DM-7, §8.4 external integrations, §8.5 backward compatibility (the exact re-pins and the unchanged aggregate pins); §9 NFR-1..NFR-8; §10 observability; §11 risks RSK-1..RSK-12; §12 assumptions; §14 open questions; §15 DEC-1..DEC-6; §16 affected components; §17 acceptance criteria AC-F1-1..AC-F3-4 with the ticket trace and the TDR settlement trace; §18 rollout (evidence convention, delivery order, budget capture); §20 privacy; §21 security; §22 maintenance and phase-7 reconciliation; §24 Appendix A (declared data file sketch), Appendix B (timing file contract), Appendix C (table shape), Appendix F (pinned assertion re-pin sheet), Appendix G (Definition of Done).
+- Change specification v1.1 (revision after this plan's three findings; §25): `./chg-GH-424-spec.md` — §4 goals G-1..G-6 and §4.1 success metrics; §5 capabilities F-1..F-3 and §5.1 capability details (F-1 one run/one table, F-2 declared set/union/fail-open, F-3 report-only target, plus the AC-2 reading); §6 flows 1–5 (battery run, declaration, selective run, red battery still reports, reading the target); §7 scope boundaries; §8.3 DM-1..DM-7 (DM-3 self-selection and the deliberate `tests/fixtures/**` fail-open, DM-4 the five fail-open conditions split four map-side plus one execution-side), §8.4 external integrations, §8.5 backward compatibility (the exact re-pins and the unchanged aggregate pins); §9 NFR-1..NFR-8; §10 observability; §11 risks RSK-1..RSK-12; §12 assumptions; §14 open questions; §15 DEC-1..DEC-6; §16 affected components; §17 acceptance criteria AC-F1-1..AC-F3-4 (AC-F1-1 scoped to the files present in the timing file; AC-F2-5 aligned to the complete map plus self-selection) with the ticket trace and the TDR settlement trace; §18 rollout (evidence convention, delivery order, budget capture); §20 privacy; §21 security; §22 maintenance and phase-7 reconciliation; §24 Appendix A (the now-authoritative declared data file, with the longest-prefix, self-selection, deliberately-unplaced-fixtures, root-config and exact-prefix placement rules), Appendix B (timing file contract), Appendix C (table shape), Appendix F (pinned assertion re-pin sheet), Appendix G (Definition of Done), §25 the v1.1 revision note.
 - Decision record: `doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md` — D1 repository tooling, D2 one battery run with Bun's timing file and a fail-loud renderer, D3 git-diff declaration through a declared map plus `--changed` execution and the declared remainder, D4 a report-only target; constraints C-1..C-7; the measured engine facts (merge-on-write, red run still writes the file, `--changed` selects nothing for a changed data file, positional filters do not union with `--changed`).
 - Testing strategy: `.ai/rules/testing-strategy.md` — `bun:test` under `tests/**/*.test.ts`; fixtures never named `*.test.ts`; permanent suites assert the current tree, never a diff against a moving base; §Module-to-test mapping and §Conventions (narrow first); evidence recorded in change artifacts; TypeScript authoring rules in `.ai/rules/typescript.md` (§0 non-negotiables, §5 purity/seams, §6 injection without frameworks, §9 test authoring).
 - Ticket: GitHub issue #424 (M4-S53, milestone "M4: Jaiship-native delivery") — three required behaviours, two acceptance criteria, and the 1 707 s / 27.8-minute baseline.
@@ -70,22 +70,22 @@ The change is Done when each of the following holds, judged from evidence rather
 
 ## 3. Coverage Overview
 
-Every AC maps to at least one named case and every case traces to at least one AC, NFR, or DM; no AC is TODO. The `TC-RENDER`, `TC-RUN`, `TC-DECL`, `TC-SELECT`, `TC-GMAP`, `TC-GWIRE`, and `TC-GHYG` prefixes were checked against the delivered tree immediately before authoring (grep over `tests/`, `scripts/`, and `doc/` returned no case for any of them; the only near hit was a prose mention of `TC-MAP-008` in an unrelated GH-300 readiness review, which is why the map cases use `TC-GMAP`). The delivered `TC-WIRE-003`, `TC-GATE-001`, `TC-CAP-059`, and `TC-SCAFFOLD-021` identifiers are **not** reused: those are delivered cases this change re-pins or must not disturb.
+Every AC maps to at least one named case and every case traces to at least one AC, NFR, or DM; no AC is TODO. The plan was written against spec v1.0 and revised to match spec v1.1; the three findings it raised (SF-1 map completeness, SF-2 the fail-open enumeration, SF-3 the table's population) are resolved in the specification and reflected here, so the map cases now assert the complete Appendix A map and a new self-selection case covers the revised DM-3/DM-4 rule (§8.3). The `TC-RENDER`, `TC-RUN`, `TC-DECL`, `TC-SELECT`, `TC-GMAP`, `TC-GWIRE`, and `TC-GHYG` prefixes were checked against the delivered tree immediately before authoring (grep over `tests/`, `scripts/`, and `doc/` returned no case for any of them; the only near hit was a prose mention of `TC-MAP-008` in an unrelated GH-300 readiness review, which is why the map cases use `TC-GMAP`). The delivered `TC-WIRE-003`, `TC-GATE-001`, `TC-CAP-059`, and `TC-SCAFFOLD-021` identifiers are **not** reused: those are delivered cases this change re-pins or must not disturb.
 
 ### 3.1 Functional Coverage (F-#, AC-#)
 
 | AC ID | Criterion (compressed) | TC ID(s) | Status |
 |-------|------------------------|----------|--------|
-| AC-F1-1 | One battery run prints a per-file table listing every executed test file's duration and naming the ten slowest in minutes (ticket AC-1) | TC-RUN-003, TC-RENDER-001, TC-RENDER-002 | Covered |
+| AC-F1-1 | One battery run prints a per-file table listing every test file present in the timing file — the files this run executed — and naming the ten slowest in minutes (ticket AC-1) | TC-RUN-003, TC-RENDER-001, TC-RENDER-002 | Covered |
 | AC-F1-2 | A red test run still prints the table from the timing file the red run wrote, and the wrapper exits with the child's non-zero code | TC-RUN-004, TC-RENDER-001 | Covered |
 | AC-F1-3 | A stale entry seeded in the timing file is truncated before the child runs and does not appear in the table | TC-RUN-001 | Covered |
 | AC-F1-4 | An absent, unparseable, unknown-version, or non-integer/negative timing file is refused by name with no partial or empty table | TC-RENDER-007, TC-RUN-006 | Covered |
 | AC-F1-5 | `scripts.test` invokes the tool that runs Bun's runner over the whole tree, no bypass token appears in `test` or `check`, the aggregate string is byte-unchanged, and `script-surface` reports no failure | TC-GWIRE-001, TC-GWIRE-002, TC-GWIRE-003, TC-GWIRE-004 | Covered |
-| AC-F2-1 | The declaration prints the changed paths and the affected test files (and any unplaced path) and executes no test; that print is the pre-start list (ticket AC-2) | TC-DECL-001, TC-DECL-002, TC-DECL-007 | Covered |
+| AC-F2-1 | The declaration prints the changed paths and the affected test files (and any unplaced path) and executes no test; that print is the pre-start list (ticket AC-2) | TC-DECL-001, TC-DECL-002, TC-DECL-007, TC-DECL-008 | Covered |
 | AC-F2-2 | A changed data file for which `--changed` selects nothing still has its declared mapped suite executed in the remainder | TC-SELECT-001, TC-SELECT-002 | Covered |
 | AC-F2-3 | Each of the five fail-open conditions prints the specific reason and runs the whole battery; no zero-test selective run is reported as a pass | TC-SELECT-005, TC-DECL-005, TC-DECL-006 | Covered |
 | AC-F2-4 | A change placed entirely by entries with an empty suite list states that no test file is affected | TC-DECL-003 | Covered |
-| AC-F2-5 | The declared map and the rule's §Module-to-test mapping cover the same documented areas, and the rule names the data file canonical | TC-GMAP-001, TC-GMAP-002 | Covered |
+| AC-F2-5 | Every documented rule area (`doc/`, `tools/`, `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs`, the root workspace configs) has a matching placement — a prefix entry, or `*.test.ts` self-selection for a changed test file; `tests/fixtures/**` is deliberately unplaced and falls open; the rule names the data file canonical | TC-GMAP-001, TC-GMAP-002, TC-DECL-008 | Covered |
 | AC-F3-1 | The table carries a target column showing the budget in minutes and visibly marks every over-budget file | TC-RENDER-003 | Covered |
 | AC-F3-2 | An over-budget file changes neither the exit code nor the pass/fail verdict (green stays 0, red stays non-zero) | TC-RENDER-008, TC-RUN-003, TC-RUN-004 | Covered |
 | AC-F3-3 | The target choice is a lane judgement from the measured list; the tool enforces no hard over-budget failure | TC-RENDER-008, TC-RENDER-003 | Covered |
@@ -96,7 +96,7 @@ Functional capability roll-up:
 | F-# | Capability | TC ID(s) |
 |-----|------------|----------|
 | F-1 | One battery run prints the per-file table, always, with the ten slowest in minutes | TC-RUN-001..TC-RUN-007, TC-RENDER-001..TC-RENDER-007 |
-| F-2 | Declared affected set, unioned selection, fail-open safety | TC-DECL-001..TC-DECL-007, TC-SELECT-001..TC-SELECT-006, TC-GMAP-001, TC-GMAP-002 |
+| F-2 | Declared affected set with test-file self-selection, unioned selection, fail-open safety | TC-DECL-001..TC-DECL-008, TC-SELECT-001..TC-SELECT-006, TC-GMAP-001, TC-GMAP-002 |
 | F-3 | One declared budget feeding a report-only target with visible over-budget marks | TC-RENDER-003, TC-RENDER-004, TC-RENDER-008, TC-GMAP-002 |
 
 Ticket acceptance trace (spec §17):
@@ -106,7 +106,7 @@ Ticket acceptance trace (spec §17):
 | Report per-file durations, not one total | AC-F1-1 | **TC-RENDER-001**, TC-RENDER-002, TC-RUN-003 |
 | **Ticket AC-1**: one battery run yields a per-file duration table, ten slowest named with minutes | AC-F1-1 | **TC-RUN-003**, **TC-RENDER-001**, TC-RENDER-002 |
 | While it works, a lane runs the tests its change affects; the whole battery once, at the gate | AC-F2-1, AC-F2-2, AC-F2-3, AC-F3-2 | **TC-SELECT-001**, TC-SELECT-002, TC-SELECT-005, TC-DECL-001 |
-| **Ticket AC-2**: a lane names, before it starts, which files its change affects | AC-F2-1 | **TC-DECL-001**, TC-DECL-002 |
+| **Ticket AC-2**: a lane names, before it starts, which files its change affects | AC-F2-1 | **TC-DECL-001**, TC-DECL-002, TC-DECL-008 |
 | The slowest files are named with a target, decided in the lane from the measured list | AC-F1-1, AC-F3-1, AC-F3-3 | TC-RENDER-001, TC-RENDER-003, TC-RENDER-008 |
 
 Design-settlement trace (spec §15 / §17):
@@ -115,7 +115,7 @@ Design-settlement trace (spec §15 / §17):
 |---|---|---|---|
 | D1 repository tooling | DEC-1 | AC-F1-5 | TC-GWIRE-001, TC-GWIRE-004, TC-GWIRE-005 |
 | D2 one run, timing file, renderer | DEC-1, DM-1, DM-2, DEC-3 | AC-F1-1..AC-F1-4 | TC-RENDER-001..007, TC-RUN-001, TC-RUN-006, TC-RUN-007 |
-| D3 diff + declared map + `--changed` + remainder | DEC-1, DEC-2, DEC-6, DM-3, DM-4 | AC-F2-1..AC-F2-5 | TC-DECL-001..007, TC-SELECT-001..006, TC-GMAP-001/002 |
+| D3 diff + declared map + `--changed` + remainder | DEC-1, DEC-2, DEC-6, DM-3, DM-4 | AC-F2-1..AC-F2-5 | TC-DECL-001..008, TC-SELECT-001..006, TC-GMAP-001/002 |
 | D4 report-only target | DEC-1, DEC-4, DM-5 | AC-F3-1..AC-F3-4 | TC-RENDER-003, TC-RENDER-004, TC-RENDER-008 |
 | Wiring arm A | DEC-5, DM-6 | AC-F1-5 | TC-GWIRE-001..004, TC-RUN-002 |
 | Map home/format, scratch file, budget derivation | DEC-2, DEC-3, DEC-4 | AC-F2-5, AC-F1-3, AC-F3-1 | TC-GMAP-001, TC-GMAP-002, TC-RUN-001, TC-RUN-007, TC-RENDER-003 |
@@ -129,8 +129,8 @@ No HTTP endpoint and no event or state record is added (spec §8.1, §8.2). The 
 |----|---------|-----------------|
 | DM-1 | Bun timing file input contract: `{version, files: {repository-relative path → non-negative integer ms}}`; absent/unparseable/unknown-version/non-integer is a fail-loud refusal naming the observed shape | TC-RENDER-007 (all refusal arms over committed fixtures), TC-RUN-001 (fresh canonical empty state), TC-RUN-006 (green child, unrenderable file) |
 | DM-2 | Renderer output contract: one table, raw-ms descending then path ascending, columns rank/path/minutes-one-decimal/target; the first ten rows named; fewer than ten names all; no absolute path, timestamp, or unstable ordering | TC-RENDER-001 (rows/columns/ordering), TC-RENDER-002 (ten and fewer-than-ten), TC-RENDER-005 (determinism, no clock/path), TC-RENDER-006 (bounded) |
-| DM-3 | Declared data file `scripts/gate/affected-tests.yaml`: `version`, `budgetMs`, `entries[] {prefix, suites}`; longest-prefix placement; `suites: []` = no bun suite; absent/unparseable/unknown-version/unplaced fail open | TC-GMAP-002 (shape and prefix rules), TC-DECL-002 (placement), TC-DECL-003 (`suites: []`), TC-DECL-004 (unplaced), TC-DECL-005 (absent/unparseable/unknown), TC-GMAP-001 (rule coverage) |
-| DM-4 | Selector contract: declaration from local git diff + working tree; selection `--changed` with the base reference, then the declared remainder; unreadable step-1 file runs the whole declared set; printed reasons, counts, and "nothing selected" | TC-DECL-001, TC-SELECT-001, TC-SELECT-003, TC-SELECT-004, TC-SELECT-005, TC-SELECT-006 |
+| DM-3 | Declared data file `scripts/gate/affected-tests.yaml`: `version`, `budgetMs`, `entries[] {prefix, suites}`; longest-prefix placement; `suites: []` = no bun suite; `*.test.ts` self-selection (a changed test file is affected without a broad `tests/` entry); `tests/fixtures/**` deliberately unplaced; absent/unparseable/unknown-version/unplaced-and-not-self-selected fail open | TC-GMAP-002 (shape and prefix rules), TC-DECL-002 (placement), TC-DECL-003 (`suites: []`), TC-DECL-004 (unplaced), TC-DECL-005 (absent/unparseable/unknown), TC-DECL-008 (self-selection and the fixture exception), TC-GMAP-001 (rule coverage) |
+| DM-4 | Selector contract: declaration from local git diff + working tree mapped through DM-3 with `*.test.ts` self-selection; selection `--changed` with the base reference, then the declared remainder; unreadable step-1 file runs the whole declared set; printed reasons for the five fail-open conditions (four map-side plus the execution-side unresolvable base), counts, and "nothing selected" | TC-DECL-001, TC-DECL-008, TC-SELECT-001, TC-SELECT-003, TC-SELECT-004, TC-SELECT-005, TC-SELECT-006 |
 | DM-5 | Budget declaration and override: required positive integer; median of the first full run rounded up to 5 s as delivery evidence; a display-only `--budget` value; over-budget is a mark, never a failure | TC-GMAP-002 (positive integer), TC-RENDER-003 (target + mark), TC-RENDER-004 (override), TC-RENDER-008 (no verdict change) |
 | DM-6 | Wiring and entry points: `test` = tool `run`; `pretest` retained; `test:affected` and `test:affected:run`; aggregate byte-unchanged; `run` owns the timing flags, forwards positional arguments, refuses a caller timing flag, always exits with the child's code, fails closed before spawn | TC-GWIRE-001, TC-GWIRE-004, TC-RUN-002, TC-RUN-005, TC-RUN-006 |
 | DM-7 | Scratch timing file `tmp/tmpdir/gate-battery-timings.json`: created parent, truncated to the canonical empty document before each run, left for the renderer, git-ignored, never committed | TC-RUN-001 (truncate + canonical empty + exact path), TC-RUN-007 (parent created), TC-GHYG-001 (ignored, untracked, secret-free) |
@@ -147,7 +147,7 @@ External integration (spec §8.4) is covered at the seam only: TC-GWIRE-005 asse
 | NFR-4 | Determinism | 100% byte-identical for fixed input; duration desc then path asc; fixed one-decimal minutes; no clock, no absolute path, no map-order dependence | TC-RENDER-005 (two renders byte-identical, shuffled input order yields identical bytes, static scan for `Date`/`toLocaleString`/`Intl`), TC-RENDER-001 (the ordering rule itself) |
 | NFR-5 | Privacy and scratch hygiene | scratch under the git-ignored `tmp/` tree, never committed; only repo-relative paths and integer ms; 0 secrets, 0 account data, 0 network; map holds only repo paths | TC-GHYG-001 (git-ignored + untracked assertions, emitted-bytes scan, map-content scan), TC-RUN-007 (path under `tmp/`), TC-RENDER-005 (no absolute path in output) |
 | NFR-6 | Verdict and exit preservation | wrapper exit equals the child's on every run; over-budget changes nothing; red still prints the table | TC-RUN-003 (green 0), TC-RUN-004 (red non-zero), TC-RUN-005 (pre-spawn non-zero), TC-RUN-006 (green + unrenderable keeps the code), TC-RENDER-008 (over-budget changes no code) |
-| NFR-7 | Fail-open safety | 100% of the five conditions run the whole battery with the reason printed; 0 zero-test runs reported as a pass | TC-SELECT-005 (all five conditions, one case, five arms, each asserting the reason string and the whole-battery plan), TC-SELECT-003, TC-SELECT-004, TC-DECL-004, TC-DECL-005, TC-DECL-006 |
+| NFR-7 | Fail-open safety | 100% of the five conditions (four map-side: unplaced path, absent map, unparseable map, unknown version; one execution-side: unresolvable base) run the whole battery with the reason printed; 0 zero-test runs reported as a pass | TC-SELECT-005 (all five conditions, one case, five arms, each asserting the reason string and the whole-battery plan), TC-DECL-004, TC-DECL-005, TC-DECL-006, TC-DECL-008 (the deliberately unplaced `tests/fixtures/**` arm), TC-SELECT-003, TC-SELECT-004 |
 | NFR-8 | Gate wiring integrity | 0 bypass tokens in `test`/`check`; aggregate byte-unchanged; `script-surface` no failure; `test` non-empty | TC-GWIRE-001 (no bypass, non-empty, tool invocation), TC-GWIRE-002 (aggregate string byte-identical, `script-surface.validate` returns `[]`, three aggregate pins, `capsule-ci-parity`), TC-GWIRE-003 (re-pins keep the no-bypass/no-narrowing intent), TC-GWIRE-004 (additive entry points, no narrowed path, no alternate aggregate) |
 
 ## 4. Test Types and Layers
@@ -204,14 +204,15 @@ Fallback if delivery finds a prohibition this review missed: place the suite in 
 | TC-DECL-005 | Absent, unparseable, and unknown-version maps are refused by name and fail open | Negative | `tests/gate` | Critical | AC-F2-3, DM-3, NFR-7 |
 | TC-DECL-006 | An unresolvable base is named and fails open to the whole battery | Negative | `tests/gate` | Critical | AC-F2-3, DM-4, NFR-7 |
 | TC-DECL-007 | The declaration performs zero test executions and only the injected git read | Regression | `tests/gate` | High | AC-F2-1, NFR-1, DM-4 |
+| TC-DECL-008 | A changed `*.test.ts` self-selects into the affected set; a changed `tests/fixtures/**` path stays deliberately unplaced and fails open | Corner Case | `tests/gate` | Critical | AC-F2-1, AC-F2-5, DM-3, DM-4, NFR-7 |
 | TC-SELECT-001 | `--changed` selects X, the declared remainder Y\X runs, both counts printed | Happy Path | `tests/gate` | Critical | AC-F2-2, DM-4, NFR-1 |
 | TC-SELECT-002 | A changed data file selected by no `--changed` test still runs its mapped suite | Corner Case | `tests/gate` | Critical | AC-F2-2, DM-4, NFR-7 |
 | TC-SELECT-003 | An unreadable step-1 timing file runs the whole declared set, never fewer | Corner Case | `tests/gate` | Critical | DM-4, NFR-7 |
 | TC-SELECT-004 | Both sets empty prints "nothing selected" and never a zero-test pass | Edge Case | `tests/gate` | Critical | DM-4, NFR-7 |
 | TC-SELECT-005 | All five fail-open conditions run the whole battery with the printed reason | Negative | `tests/gate` | Critical | AC-F2-3, NFR-7, DM-3, DM-4 |
 | TC-SELECT-006 | The selective path aggregates exit codes and spawns only the two declared invocations | Regression | `tests/gate` | High | NFR-1, NFR-6, DM-4 |
-| TC-GMAP-001 | The map and the rule's mapping cover the same areas, and the rule names the data file canonical | Contract | `tests/gate` | Critical | AC-F2-5, DM-3 |
-| TC-GMAP-002 | The data file's shape, `budgetMs` positivity, prefix uniqueness, and empty-suite semantics | Contract | `tests/gate` | High | AC-F2-5, DM-3, DM-5 |
+| TC-GMAP-001 | The map places every documented rule area, self-selection covers changed test files, and `tests/fixtures/**` is the single declared exception (non-vacuity control included) | Contract | `tests/gate` | Critical | AC-F2-5, DM-3, NFR-7 |
+| TC-GMAP-002 | The data file's shape, `budgetMs` positivity, prefix uniqueness, exact root-config names, and empty-suite semantics | Contract | `tests/gate` | High | AC-F2-5, DM-3, DM-5 |
 | TC-GWIRE-001 | `scripts.test` invokes the tool over the whole tree with no bypass | Contract | `tests/gate` | Critical | AC-F1-5, NFR-8, DM-6 |
 | TC-GWIRE-002 | The aggregate `check` string is byte-unchanged, `script-surface` is green, and the aggregate pins hold | Regression | `tests/gate` | Critical | AC-F1-5, NFR-8, DM-6 |
 | TC-GWIRE-003 | The three `scripts.test` pins are re-pinned with intent preserved and no assertion deleted | Regression | `tests/gate` | Critical | AC-F1-5, NFR-8, DEC-5, Appendix F |
@@ -832,6 +833,43 @@ Fallback if delivery finds a prohibition this review missed: place the suite in 
 
 - The declaration is cheap, read-only, and provably execution-free.
 
+#### TC-DECL-008 - A changed `*.test.ts` self-selects into the affected set; a changed `tests/fixtures/**` path stays deliberately unplaced and fails open
+
+**Scenario Type**: Corner Case
+**Impact Level**: Critical
+**Priority**: High
+**Related IDs**: F-2, AC-F2-1, AC-F2-5, DM-3, DM-4, NFR-7
+**Test Type(s)**: Unit, Integration (seam)
+**Automation Level**: Automated
+**Target Layer / Location**: `tests/gate/affected-declaration.test.ts` (declaration arms) and `tests/gate/affected-select.test.ts` (selection arm) over `tests/fixtures/gate/changed-paths/self-selection.txt`, `tests/fixtures/gate/changed-paths/fixture-only.txt`, and `tests/fixtures/gate/maps/valid.yaml`
+**Tags**: @backend
+
+**Preconditions**:
+
+- A map mirroring Appendix A v1.1: it has no `tests/` prefix entry at all, so self-selection is the only reason a changed test file can be affected.
+- Arm A's changed-path list: `tests/behaviour/example-a.test.ts` (a test file, placed by no entry) plus `packages/core/src/example.ts` (placed by `packages/`).
+- Arm B's changed-path list: `tests/fixtures/gate/data/example.json` only (the single deliberate unplaced exception).
+- An injected git reader returning each list, and a recording child-runner seam.
+
+**Steps**:
+
+1. Arm A — run the declaration; assert `tests/behaviour/example-a.test.ts` appears in the affected test files even though no map entry places it, and that it appears once (sorted, deduped with any suite the `packages/` entry contributes).
+2. Arm A — assert the changed test file is **not** reported as unplaced and does not trigger the whole-battery fallback, so editing a test file yields exactly that file (plus the placed suites), not a broad run.
+3. Arm A — run the selective path; assert the changed test file is executed: it is either selected by `--changed` (then it is in the executed set) or, when the scripted step-1 child selects nothing, it is present in the declared remainder and step 2 runs it.
+4. Arm A — assert the self-selected path is a `*.test.ts` file only: a non-test file inside `tests/` (for example `tests/gate/helpers.ts`) is not self-selected and is unplaced, so the rule cannot be widened to "anything under `tests/`".
+5. Arm B — run the declaration; assert `tests/fixtures/gate/data/example.json` is reported as unplaced, the declaration names the whole-battery fallback as the consequence, and no affected suite is fabricated for it.
+6. Arm B — run the selective path; assert the plan is the whole battery with the printed reason, and assert no zero-test pass is reported.
+7. Arm B — assert the deliberate exception is stable: the map contains no `tests/fixtures/` entry (a case-local check over the delivered map), so a later "helpful" entry that would silently map fixture changes cannot be added without failing this case.
+8. Both arms — assert zero test executions in the declaration arms and at most the two declared invocations in the selection arm.
+
+**Expected Outcome**:
+
+- Editing a test file always runs that file without a broad `tests/` entry, and editing a fixture fails open to the whole battery instead of narrowing silently; the map stays complete by prefix and deliberate by exception.
+
+**Notes / Clarifications**:
+
+- This case is what makes AC-F2-5 non-vacuous for `tests/**`: without self-selection, either every test edit would be unplaced (whole battery on every test change) or a broad `tests/` entry would place fixtures as well, which the specification deliberately forbids. The case asserts both halves plus the negative control (a non-test file under `tests/` is still unplaced).
+
 #### TC-SELECT-001 - `--changed` selects X, the declared remainder Y\X runs, both counts printed
 
 **Scenario Type**: Happy Path
@@ -994,39 +1032,42 @@ Fallback if delivery finds a prohibition this review missed: place the suite in 
 
 - The selective run fails loudly, stays bounded, and never impersonates the gate.
 
-#### TC-GMAP-001 - The map and the rule's mapping cover the same areas, and the rule names the data file canonical
+#### TC-GMAP-001 - The map places every documented rule area, self-selection covers changed test files, and `tests/fixtures/**` is the single declared exception
 
 **Scenario Type**: Contract
 **Impact Level**: Critical
 **Priority**: High
-**Related IDs**: F-2, AC-F2-5, DM-3, RSK-6
+**Related IDs**: F-2, AC-F2-5, DM-3, RSK-6, RSK-12
 **Test Type(s)**: Contract, Unit
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/gate/affected-map-consistency.test.ts` over `scripts/gate/affected-tests.yaml` and `.ai/rules/testing-strategy.md`
+**Target Layer / Location**: `tests/gate/affected-map-consistency.test.ts` over `scripts/gate/affected-tests.yaml`, `.ai/rules/testing-strategy.md`, and the pure resolver
 **Tags**: @backend
 
 **Preconditions**:
 
-- The committed data file and the delivered rule text, read read-only; both parsed/derived in the case, never hand-copied into the assertion as a second list.
+- The committed data file, the delivered rule text, and the pure resolver, all read through their declared inputs. Both sides are derived from their files (the rule from its §Module-to-test bullet list, the map from its YAML), never hand-copied into the assertion as a third list.
+- A case-local constant naming the Appendix A v1.1 areas, used only as the expected **set**, so a missing area fails by name: `doc/`, `tools/`, `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs`, and the root workspace configs (`package.json`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `bunfig.toml`).
 
 **Steps**:
 
-1. Extract the documented module areas from the rule's §Module-to-test mapping (the bullet list's leading code spans) and assert each area has at least one matching prefix entry in the data file, and that every entry's prefix corresponds to an area the rule documents (both directions).
-2. For each area with a Bun suite, assert the entry's suites reference existing suite paths whose directories exist in the tree (a floor assertion, so the map cannot point at a removed directory).
-3. Assert the rule names `scripts/gate/affected-tests.yaml` as the canonical mapping data, and names `tmp/tmpdir/gate-battery-timings.json` as the scratch file.
-4. Assert the rule's new `scripts/gate/**` row exists and maps to `tests/gate` (or the recorded fallback layer from §4.1).
-5. Assert the data file contains no path outside the repository and no entry whose suites name a test file that does not exist.
-6. Assert the mismatch report is actionable: when the case fails, it names the area or the entry, not just a count.
+1. Assert the map's prefix set equals the expected area set — every listed area has a prefix entry and no prefix exists outside the list — so a missing area fails by name and a blanket extra prefix fails too.
+2. Assert the rule's §Module-to-test mapping documents every expected area (derived from the rule text), and that where both sides name a Bun suite the entry matches: `scripts/checks/` → `tests/checks`, `scripts/gate/` → `tests/gate` (or the §4.1 fallback), `packages/` → `tests/structure`, `tests/behaviour`, `tests/boundaries`, `packages/testkit/src/conformance/` and `tests/conformance/` → their conformance suites, `.github/workflows/` → `tests/checks`, `.dependency-cruiser.cjs` → `tests/boundaries`.
+3. Assert the map carries no `tests/` prefix and no `tests/fixtures/` entry, and that an entry with `suites: []` (`doc/`, `tools/`, `scripts/`) is a placement rather than a gap — the only declared exception is `tests/fixtures/**`.
+4. **Non-vacuity control**: call the pure resolver with the delivered map over three representative paths and assert all three outcomes: (a) `tests/behaviour/example-a.test.ts` is placed by self-selection and is not unplaced; (b) `tests/fixtures/gate/data/example.json` is unplaced (the deliberate exception); (c) `packages/core/src/example.ts` is placed by the `packages/` prefix with its three suites. An empty map fails (a) and (c); a blanket `tests/` map fails step 3 and (b).
+5. Assert the five root configs are placed as **exact file names**: each resolves to the TypeScript workspace layers, `package.json.bak` does not match `package.json`, and a non-enumerated `tsconfig.build.json` resolves to unplaced (Appendix A's exact-name rule), so the root-config coverage is neither vacuous nor a wildcard.
+6. Assert every suite path an entry names exists in the tree (a floor assertion, so the map cannot point at a removed directory), and that every printed path is repository-relative.
+7. Assert the rule names `scripts/gate/affected-tests.yaml` as the canonical mapping data and `tmp/tmpdir/gate-battery-timings.json` as the scratch file, and that the rule's `scripts/gate/**` row exists.
+8. Assert the mismatch report is actionable: a failure names the area, the prefix, or the path, not just a count.
 
 **Expected Outcome**:
 
-- The map cannot silently drift from the rule it mirrors.
+- The map is complete against the rule, its two deliberate properties (test-file self-selection, the unplaced fixture area) are provable, and the case cannot pass vacuously.
 
 **Notes / Clarifications**:
 
-- Two areas are known gaps at authoring time (§8.3 SF-1: the rule's `scripts/*.sh` row and the general `tests/**` rows). The case must pass only once the map gains those entries; until then it fails naming them, which is the intended red state at phase 6.
+- The case is deliberately two-sided: step 1 catches a missing area (the v1.0 gap this revision closes), step 3 plus step 4(b) catch the opposite failure — a "helpful" blanket `tests/` or `tests/fixtures/` entry that would silently place fixtures. Step 4 is the control that makes the two failures distinguishable; without it, an empty map and a complete map would both satisfy a set-equality assertion phrased over the map alone.
 
-#### TC-GMAP-002 - The data file's shape, `budgetMs` positivity, prefix uniqueness, and empty-suite semantics
+#### TC-GMAP-002 - The data file's shape, `budgetMs` positivity, prefix uniqueness, exact root-config names, and empty-suite semantics
 
 **Scenario Type**: Contract
 **Impact Level**: Important
@@ -1045,14 +1086,15 @@ Fallback if delivery finds a prohibition this review missed: place the suite in 
 
 1. Assert the document is one YAML mapping with exactly `version`, `budgetMs`, and `entries` at the top level (no extra keys, no missing key).
 2. Assert `version` equals the supported integer, `budgetMs` is a positive integer (not a string, not a float, not zero), and `entries` is a non-empty array.
-3. Assert every entry has exactly `prefix` and `suites`, that `prefix` is a non-empty repository-relative path with no leading `/`, no `..`, and no trailing `/`, and that `suites` is an array of strings.
-4. Assert no two entries share the same prefix (the longest-prefix rule must not have an ambiguous base case).
-5. Assert an entry with `suites: []` is accepted and means "no bun suite", distinct from an absent entry (which is unplaced).
-6. Assert a malformed variant of each rule (string `budgetMs`, duplicate prefix, absolute prefix, non-array `suites`) is refused by name in the pure loader.
+3. Assert every entry has exactly `prefix` and `suites`, that `prefix` is a non-empty repository-relative path with no leading `/`, no `..`, no trailing `/`, and no wildcard, and that `suites` is an array of strings.
+4. Assert the five root-config entries are exact file names (`package.json`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, `bunfig.toml`) and contain no glob character, per Appendix A's exact-name rule.
+5. Assert no two entries share the same prefix (the longest-prefix rule must not have an ambiguous base case).
+6. Assert an entry with `suites: []` is accepted and means "no bun suite", distinct from an absent entry (which is unplaced).
+7. Assert a malformed variant of each rule (string `budgetMs`, duplicate prefix, absolute prefix, non-array `suites`, wildcard prefix) is refused by name in the pure loader.
 
 **Expected Outcome**:
 
-- One reviewable data file with a strict, fail-loud shape.
+- One reviewable data file with a strict, fail-loud shape and no wildcard or duplicate placement.
 
 #### TC-GWIRE-001 - `scripts.test` invokes the tool over the whole tree with no bypass
 
@@ -1254,18 +1296,20 @@ Every entry is synthetic and neutral. "Pins" names the contract the file exercis
 | `timings/malformed/files-string.json` | New | `files: "none"` | DM-1 `files` typing | TC-RENDER-007 |
 | `timings/malformed/top-level-array.json` | New | `[1,2,3]` | DM-1 top-level shape | TC-RENDER-007 |
 | `timings/malformed/top-level-null.json` | New | `null` | DM-1 top-level shape | TC-RENDER-007 |
-| `maps/valid.yaml` | New | `version: 1`, `budgetMs: 300000`, entries for `doc/` (`[]`), `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs` | DM-3 shape, DM-5 value | TC-DECL-001, TC-DECL-003, TC-DECL-007, TC-SELECT-001 |
-| `maps/precedence.yaml` | New | `scripts/`, `scripts/checks/`, `scripts/gate/`, plus a `scripts/cheats` look-alike and two equal-length tie prefixes | DM-3 longest-prefix and boundaries | TC-DECL-002 |
+| `maps/valid.yaml` | New | `version: 1`, `budgetMs: 300000`, the complete Appendix A v1.1 entry set: `doc/` (`[]`), `tools/` (`[]`), `scripts/` (`[]`), `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs`, and the five root config files — and **no** `tests/` entry and **no** `tests/fixtures/` entry | DM-3 shape, the self-selection premise (no `tests/` prefix), the deliberate fixture exception, DM-5 value | TC-DECL-001, TC-DECL-003, TC-DECL-007, TC-DECL-008, TC-SELECT-001 |
+| `maps/precedence.yaml` | New | `scripts/`, `scripts/checks/`, `scripts/gate/`, `package.json` beside a `package.json.bak` look-alike, plus a `scripts/cheats` look-alike and two equal-length tie prefixes | DM-3 longest-prefix, boundaries, and exact root-config file names | TC-DECL-002 |
 | `maps/docs-only.yaml` | New | Only `doc/` with `suites: []` | DM-3 `suites: []` semantics | TC-DECL-003 |
 | `maps/unparseable.yaml` | New | An indentation-broken document | DM-3 unparseable | TC-DECL-005 |
 | `maps/unknown-version.yaml` | New | `version: 2` | DM-3 unknown version | TC-DECL-005 |
 | `maps/missing-key.yaml` | New | `version` and `entries` but no `budgetMs` | DM-3 required key | TC-DECL-005 |
-| `maps/malformed-variants.ts` | New | Inline string variants (string `budgetMs`, duplicate prefix, absolute prefix, non-array `suites`) | DM-3/DM-5 loader refusals | TC-GMAP-002 |
+| `maps/malformed-variants.ts` | New | Inline string variants (string `budgetMs`, duplicate prefix, absolute prefix, non-array `suites`, wildcard prefix, glob root-config prefix) | DM-3/DM-5 loader refusals | TC-GMAP-002 |
 | `changed-paths/mixed.txt` | New | `packages/core/src/example.ts`, `scripts/checks/example.ts`, `scripts/gate/example.ts`, `doc/example.md`, plus a working-tree-only path | DM-4 declaration input | TC-DECL-001, TC-DECL-007 |
 | `changed-paths/docs-only.txt` | New | `doc/example.md`, `doc/templates/example.md` | AC-F2-4 | TC-DECL-003, TC-SELECT-004 |
 | `changed-paths/unplaced.txt` | New | `Makefile` and a `packages/core/README.md` (unmapped by design in the arm's map) | DM-3 unplaced | TC-DECL-004, TC-SELECT-005 |
-| `changed-paths/data-file.txt` | New | One data file a suite reads at runtime (for example `tests/fixtures/gate/data/example.json`) | AC-F2-2 data-file arm | TC-SELECT-002 |
-| `data/example.json` | New | `{"case":1}` | The runtime-read data file the map points at | TC-SELECT-002 |
+| `changed-paths/data-file.txt` | New | One mapped data file a suite reads at runtime (`tests/conformance/example-data.json`, placed by the `tests/conformance/` entry — deliberately **not** under `tests/fixtures/`, which is the unplaced exception) | AC-F2-2 data-file arm | TC-SELECT-002 |
+| `changed-paths/self-selection.txt` | New | `tests/behaviour/example-a.test.ts` plus `packages/core/src/example.ts`, against a map with no `tests/` entry | DM-3/DM-4 self-selection (positive arm) | TC-DECL-008 |
+| `changed-paths/fixture-only.txt` | New | `tests/fixtures/gate/data/example.json` only | DM-3 deliberate `tests/fixtures/**` unplaced exception (fail-open arm) | TC-DECL-008, TC-SELECT-005 |
+| `data/example.json` | New | `{"case":1}` | The runtime-read fixture path with no map entry: the deliberate unplaced exception (not the AC-F2-2 arm, which uses a mapped conformance data file) | TC-DECL-008 |
 | `scripts/child-green.ts` | New | A scripted child that writes a given fixture document and exits 0 | DM-6 child seam | TC-RUN-003, TC-SELECT-001/006 |
 | `scripts/child-red.ts` | New | The same, exiting 1 | DM-6 red path | TC-RUN-004, TC-SELECT-006 |
 | `scripts/child-writes-fixture.ts` | New | Writes `timings/three-files.json` and exits 1 | DM-6 red + render | TC-RUN-004, TC-SELECT-006 |
@@ -1275,7 +1319,7 @@ Every entry is synthetic and neutral. "Pins" names the contract the file exercis
 
 Notes on the table:
 
-- `maps/valid.yaml` is a **fixture map**, not the delivered `scripts/gate/affected-tests.yaml`; the consistency cases (TC-GMAP-001/002) read the delivered file so the map's real content is asserted, while the placement cases use fixtures so they stay stable and neutral.
+- `maps/valid.yaml` is a **fixture map**, not the delivered `scripts/gate/affected-tests.yaml`; the consistency cases (TC-GMAP-001/002) read the delivered file so the map's real content is asserted, while the placement cases use fixtures so they stay stable and neutral. The fixture map mirrors spec Appendix A v1.1 including its two deliberate properties: no `tests/` prefix (self-selection covers changed test files) and no `tests/fixtures/` entry (the deliberate fall-open).
 - No fixture is named `*.test.ts`; the scripted children live under `tests/fixtures/gate/scripts/` and are only ever invoked through the injected seam in production code paths, never by the test process.
 - The seeded `ghost` entry is the same shape TDR-0081 measured; using it makes the staleness risk (RSK-3) a standing regression rather than a one-time note.
 
@@ -1285,7 +1329,7 @@ Notes on the table:
 |-------|-------------------------------|-------------------|----------------------------------|--------|
 | TC-RENDER-001..008 | `tests/gate/battery-durations-render.test.ts` (new) | `bun test tests/gate/battery-durations-render.test.ts` | Pure renderer core; committed timing fixtures; literal budgets; an injected comparison counter for TC-RENDER-006; no process, no clock except one recorded observation | To Implement |
 | TC-RUN-001..007 | `tests/gate/battery-durations-run.test.ts` (new) | `bun test tests/gate/battery-durations-run.test.ts` | Injected `childRunner` recorder, injected directory/create seam, injected root under `tmp/tmpdir/`; scripted child fixtures; never a real test run | To Implement |
-| TC-DECL-001..007 | `tests/gate/affected-declaration.test.ts` (new) | `bun test tests/gate/affected-declaration.test.ts` | Injected `git` reader (success, failure, empty), committed map fixtures and changed-path lists, recording seams | To Implement |
+| TC-DECL-001..008 | `tests/gate/affected-declaration.test.ts` (new) and `tests/gate/affected-select.test.ts` (the selection arm of TC-DECL-008) | `bun test tests/gate/affected-declaration.test.ts tests/gate/affected-select.test.ts` | Injected `git` reader (success, failure, empty), committed map fixtures (no `tests/` entry) and changed-path lists, a recording child-runner seam | To Implement |
 | TC-SELECT-001..006 | `tests/gate/affected-select.test.ts` (new) | `bun test tests/gate/affected-select.test.ts` | Injected `childRunner` scripted per arm, injected git reader, the pure selector planner, the five-arm constant | To Implement |
 | TC-GMAP-001..002 | `tests/gate/affected-map-consistency.test.ts` (new) | `bun test tests/gate/affected-map-consistency.test.ts` | Reads `scripts/gate/affected-tests.yaml` and `.ai/rules/testing-strategy.md` read-only; parses both in the case; inline malformed map variants | To Implement |
 | TC-GWIRE-001..005 | `tests/gate/gate-wiring-invariants.test.ts` (new) | `bun test tests/gate/gate-wiring-invariants.test.ts` | Reads `package.json`, `pnpm-lock.yaml`, the workflow, and the three delivered suites' source; imports `validate` from `scripts/checks/script-surface.ts` | To Implement |
@@ -1306,7 +1350,7 @@ The plan is only hermetic if the implementation exposes these seams. Names are p
 |---|---|---|
 | `parseTimingDocument(input: unknown): TimingDocument \| TimingRefusal` | Pure; takes parsed JSON (or a string plus a parse step) and returns either `{files: Record<string, number>}` or a refusal naming the observed shape | TC-RENDER-007 proves every refusal without a filesystem, and the wrapper needs one shared refusal type |
 | `renderTable(input: { timing: TimingDocument; budgetMs: number; compare?: (a, b) => number }): RenderResult` | Pure; returns the rendered string plus rows (rank, path, rawMs, minutes, over) and no exit decision | TC-RENDER-001..006 and TC-RUN-003/004 need rows and bytes without stdout capture |
-| `resolveAffected(input: { changedPaths: readonly string[]; entries: readonly MapEntry[] }): AffectedResult` | Pure; returns `{ placed, unplaced, suites (sorted, deduped) }` | TC-DECL-002/003/004 and TC-GMAP-002 prove placement without git or YAML I/O |
+| `resolveAffected(input: { changedPaths: readonly string[]; entries: readonly MapEntry[] }): AffectedResult` | Pure; returns `{ placed (each with its reason: prefix or self-selected), unplaced, suites (sorted, deduped) }`, and applies the `*.test.ts` self-selection rule before the prefix lookup so a changed test file is never unplaced | TC-DECL-002/003/004/008 and TC-GMAP-002 prove placement, self-selection, and the deliberate fixture exception without git or YAML I/O |
 | `planSelection(input: { declared: readonly string[]; executed: readonly string[] }): SelectionPlan` | Pure; returns `{ remainder, nothingSelected }` | TC-SELECT-001/002/003/004 prove the union and the empty arm with no child |
 | `runBattery(options: RunOptions): Promise<RunResult>` with `RunOptions.childRunner` | Injected child runner `(args: readonly string[], ctx: { timingPath: string }) => Promise<{ code: number }>` | TC-RUN-001..007 and TC-SELECT-001..006 must never spawn a real test run; the child also observes the truncated file |
 | `RunOptions.readChangedPaths` / `readBase` built on `RunOptions.git` | Injected git reader `(args: readonly string[]) => { status: number; stdout: string } \| undefined` | TC-DECL-001/006/007 and TC-SELECT-005 prove the diff and the unresolvable-base arm without a repository state |
@@ -1390,6 +1434,8 @@ If time is short, in this order: TC-RUN-001 and TC-RUN-002 (the stale row and th
 | TP-R6 | The selective-run cases drift from Bun's real `--changed`/`--timings` behaviour and prove only the seam | M | The seam cases prove the tool's contract; the phase-9 single real run and the one manual declaration/selection demonstration prove the wiring end to end; both are recorded as evidence |
 | TP-R7 | `scripts/gate/**` is outside the dependency-cruiser matrix, so purity is unenforced | M | TC-RENDER-006 and TC-GHYG-001 scan the tool's imports; `.ai/rules/typescript.md` §5 still binds; a later promotion into `packages/` would need the matrix |
 | TP-R8 | The budget value is written from a noisy single run | M | Spec's derivation (median, rounded up to 5 s) is recorded with the run's numbers; the value is evidence, not a contract; TC-RENDER-003 only tests the mechanism, never the number |
+| TP-R9 | Self-selection widens into "anything under `tests/` is affected", which would silently place fixtures too | H | TC-DECL-008 step 4 is the negative control (a non-test `.ts` under `tests/` stays unplaced) and step 7 asserts the map carries no `tests/fixtures/` entry |
+| TP-R10 | The consistency case goes vacuously green when both sides derive from the same source | M | TC-GMAP-001 derives the rule side from the rule text and the map side from the YAML, asserts both directions, and asserts each placed suite's directory exists; TC-DECL-008 proves the self-selection half behaviourally |
 
 ### 8.2 Assumptions
 
@@ -1402,23 +1448,29 @@ If time is short, in this order: TC-RUN-001 and TC-RUN-002 (the stale row and th
 
 ### 8.3 Resolved by spec, declared gaps, contradictions, and open questions
 
-**Spec findings found while authoring this plan (for the specification's next revision):**
+**Spec findings from v1.0 and their disposition in spec v1.1:**
 
-- **SF-1 (map coverage gap; affects AC-F2-5).** Appendix A's sketch has no entry for the rule's `scripts/*.sh → scripts/.tests/test-*.sh` row, and no entry for a change to an existing test file (`tests/**` generally, e.g. `tests/behaviour/x.test.ts`), so both would be *unplaced* and fall open to the whole battery. That contradicts AC-F2-5's "every documented module area has a matching prefix entry". Recommended fix: add `scripts/` (the bash area) with `suites: []` and keep the longer `scripts/checks/` and `scripts/gate/` entries; add per-layer `tests/behaviour/`, `tests/structure/`, `tests/checks/`, `tests/golden/`, `tests/boundaries/`, `tests/types/` entries with `suites: []` (a changed test file is already selected by `--changed`); deliberately leave `tests/fixtures/` unplaced so a changed runtime-read fixture fails open (it is exactly what `--changed` misses). TC-GMAP-001 is written to fail until this is resolved.
-- **SF-2 (fail-open enumeration 4 vs 5).** DM-3 lists four map-side arms (absent, unparseable, unknown version, unplaced path); DM-4, AC-F2-3, NFR-7, and the success metric name five, adding an unresolvable base. Not a contradiction, but the count appears in three places. Recommended fix: state DM-3's list as "the map-side subset of DM-4's five". This plan tests five (TC-SELECT-005) and treats DM-3's list as the subset.
-- **SF-3 (AC-F1-1's "every test file" vs narrowing).** AC-F1-1 says the table lists "every test file's duration", but the timing file only holds files the invocation executed, and spec §8.5 explicitly preserves a narrowed `pnpm test` invocation. Recommended fix: read AC-F1-1 as "every file in the timing file" and say so in the table caption ("this run: N files", as Appendix C already shows). This plan asserts the executed-file reading.
+- **SF-1 (map completeness; AC-F2-5) — resolved in spec v1.1.** Appendix A is now the authoritative complete map: `doc/`, `tools/`, `scripts/`, `scripts/checks/`, `scripts/gate/`, `packages/`, `packages/testkit/src/conformance/`, `tests/conformance/`, `.github/workflows/`, `.dependency-cruiser.cjs`, and five exact root-config files; a changed `*.test.ts` is self-selected; `tests/fixtures/**` is the single deliberate unplaced exception; empty-suite entries are a placement, not a gap. AC-F2-5 is aligned to that list. This plan follows it: TC-GMAP-001 was rewritten to assert the complete Appendix A set (every listed area placed — by prefix or by self-selection — and the single declared exception), TC-GMAP-002 pins the exact root-config file names and prefix uniqueness, and the new **TC-DECL-008** proves self-selection positively, proves a non-test file under `tests/` is still unplaced (the negative control), and proves the deliberate `tests/fixtures/**` fall-open. The case is non-vacuous because the fixture and delivered maps contain no `tests/` prefix: without self-selection, editing a test file would be unplaced.
+- **SF-2 (fail-open enumeration 4 vs 5) — resolved in spec v1.1.** DM-3 now names the four map-side arms as the subset of DM-4's five, and DM-4 names the execution-side unresolvable base. This plan's five-arm case (TC-SELECT-005) matches the split; the copy in §3.3 says so explicitly.
+- **SF-3 (the table's population) — resolved in spec v1.1.** AC-F1-1 is scoped to "every test file present in the timing file (the files this run executed)", matching the merge-and-narrow behaviour of §8.5. TC-RUN-003 and TC-RENDER-001/002 already asserted the executed-file reading; the criterion text in §3.1 now says so.
 
-**Contradictions found:** none between the spec and TDR-0081. The pm-notes' earlier JUnit-reporter decision is superseded by the later TDR-0081 entry (spec Appendix E SF-1) and this plan follows TDR-0081 D2; TC-GWIRE-005 asserts no XML/JUnit parser, so the superseded arm cannot creep back in.
+**Findings raised by the v1.1 revision (recorded for the specification's next revision, none blocking):**
+
+- **SF-4 (areas outside Appendix A are unplaced).** Appendix A covers the rule's documented module areas and the root workspace configs, but several repository paths that lanes routinely touch remain unplaced and therefore fall open to the whole battery: `.ai/**` (including `.ai/rules/testing-strategy.md`, which **this change itself edits**), `.opencode/**`, `.github/**` outside `workflows/`, and root files other than the five enumerated configs (`.gitignore`, `pnpm-workspace.yaml`, `commitlint.config.js`, `.bun-version`, `.changeset/config.json`, `AGENTS.md`). Failing open is the safe direction, so this is a cost finding, not a correctness finding — but it means this change's own selective run will fall open until the map grows. *Recommended default:* add `.ai/` and `.opencode/` entries with `suites: ["tests/checks"]` (their guards, `doc-conformance`, `prompt-conformance`, `memory-lint`, and the vocabulary scans, live there), and leave the remaining root files unplaced deliberately. TC-GMAP-001 asserts only the areas the specification enumerates plus the one declared exception, so it neither fails on this gap nor silently blesses a broader set; SF-4 would add a case in a follow-up, not in this change.
+- **SF-5 (self-selection scope wording).** DM-3 says "a changed path that is itself a `*.test.ts` file", without constraining the location, while the prose speaks of files "under `tests/` or beside a package". The two readings coincide today (every `*.test.ts` in the tree is a discovered suite). *Recommended default:* keep the unconstrained reading and state that it relies on `bunfig.toml` discovery; TC-DECL-008's negative control (a non-test `.ts` file under `tests/` is unplaced) pins the boundary that matters.
+
+**Contradictions found:** none between spec v1.1 and TDR-0081. The pm-notes' earlier JUnit-reporter decision is superseded by the later TDR-0081 entry (spec Appendix E SF-1) and this plan follows TDR-0081 D2; TC-GWIRE-005 asserts no XML/JUnit parser, so the superseded arm cannot creep back in.
 
 **Declared gaps with no case (and why):**
 
 - The wall-time reduction is not claimed (spec NG-1), so no case measures it.
 - The product surface is unchanged (NG-3), so `check:prompt`, `check:help`, and `check:exports-parity` greenness is phase-9 gate evidence rather than a case.
-- Phase-7 prose quality of the rule edit is review scope; TC-GMAP-001 asserts only the structural facts (areas match, data file and scratch file named).
+- Phase-7 prose quality of the rule edit is review scope; TC-GMAP-001 asserts only the structural facts (areas placed, the single exception, the data file and scratch file named).
+- SF-4's unplaced-area cost is a recommendation, not an acceptance criterion of this change, so it carries no case.
 
 **Open questions (with recommended defaults, none blocking):**
 
-1. **Q1 — the map's per-layer completeness (SF-1).** Should `tests/**` and `scripts/*.sh` be placed, and should `tests/fixtures/**` be deliberately unplaced? *Recommended default:* place `scripts/` and the `tests/` layers as above, leave `tests/fixtures/` unplaced so it fails open. Owner: the plan-writer/`@coder` at phase 6; resolved by TC-GMAP-001.
+1. **Q1 — the residual unplaced areas (SF-4).** Should `.ai/**` and `.opencode/**` be placed now? *Recommended default:* not in this change; record SF-4 and map them to `["tests/checks"]` in a follow-up, because adding entries here would change the map's meaning under review while the change itself cannot exercise the new entries safely. Owner: the owner at review, or a follow-up ticket.
 2. **Q2 — the budget override's flag surface.** Does a `--budget` value exist on `run`, on `render`, or on both? *Recommended default:* both accept it (the red-battery-after-stop path invokes `render` directly), display-only, validated, never persisted. Resolved by TC-RENDER-004.
 3. **Q3 — the "nothing selected" exit code.** Is a both-sets-empty selective run exit 0 with an explicit sentence, or a distinct non-zero code? *Recommended default:* exit 0 with the explicit "nothing selected" sentence, because nothing failed and the full battery is still the gate; the case pins whichever the implementation declares, and the spec's prohibition ("never a zero-test pass") is satisfied by the sentence and by the absence of a pass claim. Resolved by TC-SELECT-004.
 4. **Q4 — the pre-spawn failure exit code.** Which non-zero value does the wrapper use when it cannot set up the measurement? *Recommended default:* `2` (distinct from a test failure's `1`), asserted by the case only as "non-zero and documented", so the spec's contract is met without pinning an undocumented number. Resolved by TC-RUN-005.
@@ -1429,6 +1481,7 @@ If time is short, in this order: TC-RUN-001 and TC-RUN-002 (the stale row and th
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-11-30 | `@test-plan-writer` | Initial test plan for GH-424: 36 automated, hermetic cases across the pure renderer core, the wrapper and declaration edges, the pure selector, the map/rule consistency, the wiring invariants, and the hygiene scan; full AC/NFR/DM coverage matrices; the required injected seams; the fixture inventory; the placement verification for `tests/gate`; and the single phase-9 real-run and budget-derivation rule |
+| 1.1 | 2026-11-30 | `@test-plan-writer` | Revision to match spec v1.1: all spec references moved to v1.1; added TC-DECL-008 (a changed `*.test.ts` self-selects and is executed even when no entry places it; a changed `tests/fixtures/**` path stays deliberately unplaced and fails open; a non-test file under `tests/` remains unplaced); realigned TC-GMAP-001/002 to the complete Appendix A map including `tools/`, `scripts/`, the five exact root configs and the single declared exception, with a non-vacuity control; aligned AC-F1-1 to the files present in the timing file; refreshed the fixture inventory (`maps/valid.yaml` mirrors v1.1, new `changed-paths/self-selection.txt` and `changed-paths/fixture-only.txt`, the AC-F2-2 data-file fixture moved out of the unplaced `tests/fixtures/` area); recorded SF-4/SF-5 and re-scoped the open questions; counts now 37 cases. No TC id removed and no assertion deleted |
 
 ## 10. Test Execution Log
 
@@ -1438,9 +1491,9 @@ No case has been executed at authoring time; this plan is a verification map aut
 |-------|----------|--------|-------|
 | TC-RENDER-001..008 | — | Not run | To be executed in phase 6 |
 | TC-RUN-001..007 | — | Not run | To be executed in phase 6 |
-| TC-DECL-001..007 | — | Not run | To be executed in phase 6 |
+| TC-DECL-001..008 | — | Not run | To be executed in phase 6; TC-DECL-008 spans the declaration and selection files |
 | TC-SELECT-001..006 | — | Not run | To be executed in phase 6 |
-| TC-GMAP-001..002 | — | Not run | TC-GMAP-001 is expected red until SF-1 is resolved (§8.3) |
+| TC-GMAP-001..002 | — | Not run | TC-GMAP-001 asserts the complete spec v1.1 Appendix A map (§8.3) |
 | TC-GWIRE-001..005 | — | Not run | To be executed after the three deliberate re-pins |
 | TC-GHYG-001 | — | Not run | To be executed in phase 6 |
 | (NFR-3 evidence) | — | Not run | One wall observation recorded with the host and the value at phase 6 (§8.3 Q5) |
