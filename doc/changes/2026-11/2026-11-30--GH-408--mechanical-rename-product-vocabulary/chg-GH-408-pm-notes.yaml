@@ -14,7 +14,7 @@ phases:
   delivery: { started: null, completed: 2026-11-30T20:00:51.622Z }
   system_spec_update: { started: null, completed: 2026-11-30T18:26:52.634Z }
   review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-11-30T20:45:50.239Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 decisions:
@@ -902,8 +902,8 @@ notes:
       skip, 1 fail (TC-GRPSURF-001, environmental 122-byte unix-socket path).
       The /tmp-TMPDIR run added two EXDEV-environmental reds (closeout write and
       ci-baseline clone --local across devices) and left the socket red. A short
-      same-filesystem scratch checkout (a 21-character root, 101-byte socket) exposed
-      a REAL test defect masked by the length:
+      same-filesystem scratch checkout (a 21-character root, 101-byte socket)
+      exposed a REAL test defect masked by the length:
       tests/behaviour/projects-groups-list.test.ts:296 uses `member.repoKey`,
       but the renamed MemberCheckout fixture exposes `cloneKey`, so it creates
       `projects/undefined` and the bind fails ENOENT. The same short run also
@@ -928,5 +928,18 @@ notes:
       `projects/undefined`. The /tmp cross-device failures remain environmental;
       the standard TMPDIR run is the gate. Delivery is re-closed after the fix
       commit and quality gates re-run."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates PASS (2026-11-30): range lint PASS (base origin/main-tools,
+      33 commits, 0 offending commits, 0 rules hit). The full aggregate gate at
+      the standard TMPDIR (`pnpm check`, 1,248 s) is green: 13,510 pass, 4 skip,
+      0 fail across 13,514 tests/1,604 files, with all post-test checks green
+      (boundaries, ambient-globals, workspace-entrypoints, secret-read-boundary,
+      allowlist-tripwire, memory-lint, forbidden-literals, new-code-naming,
+      vocabulary-prose, namespace-tree, prompt-conformance, help-guide-coverage,
+      exports-parity). The earlier TC-PRIVACY-020/TC-WIRE-002 reds were a
+      private absolute path in this pm-notes file, fixed in commit 6885b4f. The
+      earlier TC-DAEMON-121 250.26 ms timing red did not recur in the green run.
+      The quality_gates phase completes on this evidence."
     type: info
     date: "2026-11-30"
