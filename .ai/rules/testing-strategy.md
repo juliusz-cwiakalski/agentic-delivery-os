@@ -34,14 +34,48 @@ Canonical testing strategy for this repository. Use this file as the default rul
 - `doc/**` and templates (`doc/templates/**`) → static/diff + content checks.
 - `tools/<tool>` → corresponding `tools/.tests/test-<tool>.sh`.
 - `scripts/<script>.sh` → corresponding `scripts/.tests/test-<script>.sh`.
-- `packages/**` → `bun test tests/structure tests/behaviour`, the boundary suite, and `pnpm typecheck`.
+- `scripts/gate/**` → `bun test tests/gate` (the duration report and the affected-file selector's suites).
+- `packages/**` → `bun test tests/structure tests/behaviour`, `bun test tests/boundaries`, and `pnpm typecheck`.
 - `packages/testkit/src/conformance/**` → `bun test tests/structure/conformance-coverage.test.ts` and `bun test tests/conformance`; the mock tier rides the existing `pnpm test` path (no new CI job).
 - `tests/conformance/**` and the scheduled live workflow → `bun test tests/conformance`, `bun test tests/checks/conformance-workflow.test.ts`, and the documented live entrypoint invocation.
-- `scripts/checks/<check>.ts` → `bun run scripts/checks/<check>.ts` plus the matching `tests/checks/**` mutation tests.
+- `scripts/checks/<check>.ts` → `bun run scripts/checks/<check>.ts` plus the matching `tests/checks/**` mutation tests; the declared map translates this check target to `bun test tests/checks`.
 - `.dependency-cruiser.cjs` or any boundary rule → `bun test tests/boundaries` (including the fixture-coverage meta-check).
 - `packages/*/package.json` `workspaceImports` or any declared cross-package edge → `bun run scripts/checks/workspace-entrypoints.ts` (part of `check:boundaries`) plus the boundary suite.
-- `.github/workflows/ci.yml` or `release.yml` → `bun run scripts/checks/ci-topology.ts`, `ci-bindingness.ts`, and `ci-supply-chain.ts`.
+- `.github/workflows/ci.yml` or `release.yml` → `bun run scripts/checks/ci-topology.ts`, `ci-bindingness.ts`, and `ci-supply-chain.ts`; the declared map translates a changed `.github/workflows/**` path to `bun test tests/checks`.
+- Root workspace configs — the exact file names `package.json`, `tsconfig.json`, `tsconfig.base.json`, `biome.json`, and `bunfig.toml` (no glob) → `bun test tests/structure tests/behaviour`, `bun test tests/boundaries`, and `pnpm typecheck`.
 - Mixed changes → run all applicable layers for each touched area.
+
+`scripts/gate/affected-tests.yaml` is the canonical mapping data for the selective
+run: it mirrors this table row by row, translating the check and CI targets above
+to their `bun test` suites, and this rule remains the authority for the mapping's
+meaning. A changed `*.test.ts` file selects itself, and `tests/fixtures/**` is
+deliberately unplaced so a changed fixture fails open to the whole battery.
+
+## Battery reporting and affected selection
+
+- The `test` step runs Bun's own runner over the whole tree once, through
+  `bun run scripts/gate/battery-durations.ts run`. It truncates
+  `tmp/tmpdir/gate-battery-timings.json`, runs exactly one `bun test` child with
+  the wrapper-owned `--timings` and `--update-timings` flags, prints a per-file
+  duration table from that timing file, names the ten slowest files in minutes,
+  and exits with the child's own code on green and on red.
+- The table carries a report-only target from `budgetMs` in
+  `scripts/gate/affected-tests.yaml`: a row whose raw duration exceeds it is
+  marked `over` and never changes the verdict or the exit code. Before a measured
+  budget exists — or with no data file, an unparseable one, or no `budgetMs` —
+  the footer reads exactly `target unset`, one line names the data file and the
+  field, and the run still renders.
+- Before running tests, with the change present, declare the affected test files:
+  `bun run scripts/gate/battery-durations.ts affected --base <ref>` prints the
+  changed paths, the affected test files, and every unplaced path, and executes
+  no test. `pnpm test:affected` runs that declaration; `pnpm test:affected:run`
+  runs the selective iteration set.
+- The selective run unions Bun's `bun test --changed=<ref>` selection with the
+  declared remainder and fails open to the whole battery — printing the reason —
+  for an unplaced path, an absent map, an unparseable map, an unknown map
+  version, or an unresolvable base. A run that executes nothing says
+  `nothing selected` and exits 0; it is never reported as a pass. The full
+  `pnpm check` battery remains the gate.
 
 ## Conventions
 
