@@ -589,3 +589,20 @@ notes:
       not done until it is registered."
     type: retro
     date: "2026-12-01"
+  - text: "Plan phase 8 complete (delivery, plan v1.6 remediation): commit
+      a23cea2d7. File: scripts/checks/forbidden-literals.registry.json (one
+      registered entry, doc/spec/features/feature-identifier-register.md, in
+      alphabetical position between feature-harness-adapters.md and
+      feature-install-lifecycle.md; nothing else in the registry changed). The
+      same commit carried the phase-6 doc-sync artifacts (the new feature spec,
+      its index row, ODR-0002, the decision-records spec, the glossary and the
+      checker page) because the change folder and those declared pages were dirty
+      in the worktree. Verify: forbidden-literals OK 7/7 scope classes, 0
+      violations, 265 user-facing docs (the unregistered-doc failure is gone);
+      privacy-literals OK 5652 files, 0 violations; ci-baseline-parity +
+      forbidden-literals + identity-docs 44 pass / 0 fail; the phase-4 six-suite
+      binding line 77 pass / 0 fail; pnpm typecheck exit 0; plan validate valid;
+      git diff --check clean. The aggregate pnpm check remains the lifecycle
+      quality_gates obligation."
+    type: info
+    date: "2026-12-01"
