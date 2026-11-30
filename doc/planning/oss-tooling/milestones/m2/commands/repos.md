@@ -28,11 +28,13 @@ flip is reversible, and the handover gate block evaluated at read time. No manua
 registry is required; the host index is discovered from the checkouts.
 
 This is the flat record set contract, delivered by M2-S18. The rename rule
-moves the enumeration to the live `clones list` (`clones.v1`), keeps `repos list` as the permanent byte-compatible alias (`repos.v1`), and the flat alias is the
-different token `projects list --flat`, which keeps the delivered payload
-reachable permanently as a byte-compatible alias (ODR-0007); it never retires
-and is offered only on `projects`, never on `products`. The group surface
-belongs to `projects` and has its own page at [./projects.md](./projects.md).
+moves the enumeration to the live `clones list` (`clones.v1`), keeps
+`repos list` as the permanent byte-compatible alias (`repos.v1`), and the
+flat alias is the different token `projects list --flat`, which keeps the
+delivered payload reachable permanently as a byte-compatible alias
+(ODR-0007); it never retires and is offered only on `projects`, never on
+`products`. The group surface belongs to `projects` and has its own page at
+[./projects.md](./projects.md).
 
 `repos` is registered at the root listing. See
 [../entrypoint-delta.md](../entrypoint-delta.md) for the root listing delta

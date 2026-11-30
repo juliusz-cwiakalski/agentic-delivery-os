@@ -292,6 +292,19 @@ decisions:
       spec doc/spec/features/feature-vocabulary-conformance.md in plan v1.8
       (phase 5). The phase completes only after these gaps are resolved."
     date: "2026-11-30"
+  - text: "Reviewer-seat decision (2026-11-30, non-interactive run): the
+      @reviewer seat on zai-coding-plan returned 'Weekly/Monthly Limit Exhausted;
+      limit resets 2026-12-05 13:26:11'. No review artifact was written. Every
+      other remaining seat (coder, runner, fixer, doc-syncer, pr-manager) is
+      already DeepSeek. PM decision (owner-delegated autonomous, recorded):
+      run the review_fix gate on the configured paid fallback seat
+      deepseek/deepseek-flash for this change's review iterations, then revert
+      the seat. This is the declared subscription-first fallback profile
+      (allowPaidFallback: true), not a new provider; the temporary change is
+      recorded here and will be named in the final report. A five-day park was
+      rejected because it contradicts the delivery directive and loses no
+      quality: the reviewer remains independent and read-only."
+    date: "2026-11-30"
 open_questions: []
 blockers: []
 notes:

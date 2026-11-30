@@ -228,14 +228,27 @@ workItemRef: GH-408
 #   - the branding constraint, the re-verify list, phase 2's registry
 #     bullet, phase 5's notes and phase 5's exit note say the same.
 #
-# Declared paths (revision 1.9): 513 unique paths = 487 existing at the
-# base + 26 new, in 514 declarations. phase 1: 17 (4 + 13), phase 2: 255
-# (248 + 7), phase 3: 104 (104 + 0), phase 4: 16 (11 + 5), phase 5: 122
-# (120 + 1, plus the registry declared again). Every path is declared
+# Plan revision 1.10 (review finding F-2: the phase-7 docs commit edited
+# doc/guides/engine-first-operations.md, which revision 1.1 had dropped
+# from the scope as hitless; the edit is accurate, so the plan declares
+# the file instead of reverting the edit). The schema, the tier, the
+# five-phase shape, the five summaries, the phase roles and every AC and
+# TC assignment of revision 1.9 are kept. What changes:
+#   - doc/guides/engine-first-operations.md is declared in phase 5. It
+#     names a command this change moves in code spans (`repos list`, now
+#     the permanent alias of the live `clones list`) and carries no prose
+#     hit, so it is one of phase 5's pages that name a moved command and
+#     is not part of the phase-3 sweep; phase 3's sentence about it now
+#     says so.
+#
+# Declared paths (revision 1.10): 514 unique paths = 488 existing at the
+# base + 26 new, in 515 declarations. phase 1: 17 (4 + 13), phase 2: 255
+# (248 + 7), phase 3: 104 (104 + 0), phase 4: 16 (11 + 5), phase 5: 123
+# (121 + 1, plus the registry declared again). Every path is declared
 # once except scripts/checks/forbidden-literals.registry.json, which is
 # declared in phase 2 and phase 5 by the PM decision of revision 1.9.
-# Revision 1.8 declared 513 (487 + 26) in 513 declarations; revision 1.9
-# adds one declaration and no path.
+# Revision 1.9 declared 513 (487 + 26) in 514 declarations; revision 1.10
+# adds one existing path to phase 5.
 #
 # Measured inventories (at the GH-408 base; re-measured by the phase that
 # moves them; no count is copied from any record or ticket):
@@ -1340,12 +1353,16 @@ phases:
     # exclusions, carries the noun or the phrase (measured: 42 files here;
     # the 44 hit-bearing governed files of the header are those 42, the
     # CLAUDE.md symlink and doc/guides/provider-conditions-and-parks.md,
-    # swept in phase 2). A governed file with no hit is not declared and is
-    # not edited: in revision 1.1 .opencode/agent/test-plan-writer.md and its
+    # swept in phase 2). A governed file with no hit is not swept in this
+    # phase: in revision 1.1 .opencode/agent/test-plan-writer.md and its
     # generated twin .ados-claude/agents/test-plan-writer.md (their only
     # noun-like text is a code-span example slug) and
     # doc/guides/engine-first-operations.md (a link target path and the
-    # English verb) are dropped from the scope (finding 13).
+    # English verb) are dropped from this phase's scope (finding 13). The
+    # guide is declared in phase 5 since revision 1.10: it names a command
+    # this change moves (`repos list`, now the permanent alias of the live
+    # `clones list`) in code spans, and the reconciliation edits it there.
+    # This phase does not edit it.
     #
     # The adopter-facing surfaces of the broader set (revision 1.1; finding
     # 2 and 10): the root README.md, doc/documentation-handbook.md,
@@ -1901,7 +1918,11 @@ phases:
     #       edited here. Kept here: the
     #       pages that name a moved command, flag, payload or layer in code
     #       spans without a prose hit
-    #       (doc/planning/oss-tooling/milestones/m2/entrypoint-delta.md,
+    #       (doc/guides/engine-first-operations.md, which names `repos list`,
+    #       now the permanent alias of the live `clones list`; revision
+    #       1.10, review finding F-2: the reconciliation edits it, it is
+    #       not swept in phase 3;
+    #       doc/planning/oss-tooling/milestones/m2/entrypoint-delta.md,
     #       m2/journeys.md, m4/flip-plan.md with the M4-S5 story label,
     #       doc/spec/features/feature-queue-ready.md).
     #
@@ -2088,6 +2109,7 @@ phases:
     #     registered path missing from the tree; TC-BRAND-001)
     scope:
       files:
+        - "doc/guides/engine-first-operations.md"
         - "doc/overview/01-north-star.md"
         - "doc/overview/README.md"
         - "doc/overview/architecture-overview.md"
