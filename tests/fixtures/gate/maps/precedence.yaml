@@ -1,0 +1,11 @@
+version: 1
+budgetMs: 300000
+entries:
+  - prefix: "scripts/"
+    suites: []
+  - prefix: "scripts/checks/"
+    suites: ["tests/checks"]
+  - prefix: "scripts/gate/"
+    suites: ["tests/gate"]
+  - prefix: "package.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]

@@ -178,7 +178,9 @@ export const parseTimingDocument = (source: TimingSource): TimingDocument | Timi
   try {
     parsed = JSON.parse(source.text);
   } catch (error: unknown) {
-    const reason = error instanceof Error ? error.message : "an unknown parse error";
+    const reason = (error instanceof Error ? error.message : "an unknown parse error")
+      .replace(/\s+/g, " ")
+      .trim();
     return {
       kind: "refusal",
       code: "timing.unparseable",
@@ -618,15 +620,695 @@ export const renderBattery = (options: RenderCommandOptions = {}): number => {
   return report.exitCode;
 };
 
+/** The selective run's own step-1 timing file, repository-relative. */
+export const AFFECTED_TIMING_PATH_RELATIVE = "tmp/tmpdir/gate-battery-affected-timings.json";
+
+/** The declared data file's supported version. */
+export const SUPPORTED_MAP_VERSION = 1;
+
+/** One declared path-prefix-to-suite entry. */
+export type MapEntry = {
+  readonly prefix: string;
+  readonly suites: readonly string[];
+};
+
+/** The validated declared map. */
+export type AffectedMap = {
+  readonly version: number;
+  readonly budgetMs: number;
+  readonly entries: readonly MapEntry[];
+};
+
+/** The named refusal classes for the declared map. */
+export type MapRefusalCode =
+  | "map.absent"
+  | "map.unparseable"
+  | "map.unknown-version"
+  | "map.missing-key"
+  | "map.shape";
+
+export type MapRefusal = {
+  readonly kind: "refusal";
+  readonly code: MapRefusalCode;
+  readonly detail: string;
+};
+
+/** One map source: its repository-relative path and its text, if any. */
+export type MapSource = {
+  readonly path: string;
+  readonly text: string | undefined;
+};
+
+/** One placement: the path, why it was placed, its prefix, and its suites. */
+export type Placement = {
+  readonly path: string;
+  readonly reason: "prefix" | "self-selected";
+  readonly prefix: string | null;
+  readonly suites: readonly string[];
+};
+
+/** The pure resolver's result: placements, unplaced paths, sorted deduped suites. */
+export type AffectedResult = {
+  readonly placed: readonly Placement[];
+  readonly unplaced: readonly string[];
+  readonly suites: readonly string[];
+};
+
+/** The pure selector planner's result. */
+export type SelectionPlan = {
+  readonly remainder: readonly string[];
+  readonly nothingSelected: boolean;
+};
+
+/** One injected local git read: the status and stdout, or undefined when git cannot run. */
+export type GitReader = (
+  arguments_: readonly string[],
+) => { readonly status: number; readonly stdout: string } | undefined;
+
+/** The declaration's injectable seams. */
+export type DeclarationOptions = {
+  readonly base: string | undefined;
+  readonly root?: string;
+  readonly git?: GitReader;
+  readonly loadMap?: (path: string) => string | undefined;
+  readonly write?: (line: string) => void;
+  readonly writeDiagnostic?: (line: string) => void;
+};
+
+/** The non-printing declaration evaluation the run-affected path reuses. */
+export type DeclarationEvaluation = {
+  readonly base: string;
+  readonly changedPaths: readonly string[];
+  readonly affected: readonly string[];
+  readonly unplaced: readonly string[];
+  readonly failOpen?: FailOpenCondition;
+  readonly reason?: string;
+};
+
+/** The declaration command's result. */
+export type DeclarationResult = {
+  readonly exitCode: number;
+  readonly changedPaths: readonly string[];
+  readonly affected: readonly string[];
+  readonly unplaced: readonly string[];
+  readonly failOpen?: FailOpenCondition;
+};
+
+const isPositiveInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
+const hasWildcard = (value: string): boolean => /[*?[\]{}]/.test(value);
+
+const isUsablePrefix = (value: string): boolean =>
+  value.length > 0 &&
+  !value.startsWith("/") &&
+  !value.includes("..") &&
+  !value.includes("\\") &&
+  !hasWildcard(value);
+
+const matchesPrefix = (prefix: string, path: string): boolean => {
+  const normalized = prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
+  if (normalized.length === 0) return false;
+  return path === normalized || path.startsWith(`${normalized}/`);
+};
+
+const sortUnique = (values: readonly string[]): readonly string[] =>
+  [...new Set(values)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+
+const refusal = (code: MapRefusalCode, detail: string): MapRefusal => ({
+  kind: "refusal",
+  code,
+  detail,
+});
+
+/**
+ * Load the declared map, purely and fail-loud.
+ *
+ * Absent text, unparseable YAML, an unknown `version`, a document missing
+ * `entries` or `budgetMs`, and a shape violation (a non-array `suites`, a
+ * wildcard or absolute prefix, a duplicate prefix, or an equal-length ambiguous
+ * pair) are distinct named refusals, so a half-written file never reads as an
+ * empty map.
+ */
+export const loadMap = (source: MapSource): AffectedMap | MapRefusal => {
+  if (source.text === undefined) {
+    return refusal("map.absent", `the declared map ${source.path} was not found`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(source.text);
+  } catch (error: unknown) {
+    const reason = (error instanceof Error ? error.message : "an unknown parse error")
+      .replace(/\s+/g, " ")
+      .trim();
+    return refusal("map.unparseable", `the declared map ${source.path} is not valid YAML (${reason})`);
+  }
+  if (!isRecord(parsed)) {
+    return refusal(
+      "map.shape",
+      `the declared map ${source.path} declares ${describeShape(parsed)} at the top level; a mapping is required`,
+    );
+  }
+  const version = parsed.version;
+  if (version !== SUPPORTED_MAP_VERSION) {
+    return refusal(
+      "map.unknown-version",
+      `the declared map ${source.path} declares version ${describeValue(version)}; the supported version is ${SUPPORTED_MAP_VERSION}`,
+    );
+  }
+  const budget = parsed.budgetMs;
+  if (budget === undefined) {
+    return refusal(
+      "map.missing-key",
+      `the declared map ${source.path} has no "${BUDGET_FIELD}" key; a half-written map is refused`,
+    );
+  }
+  if (!isPositiveInteger(budget)) {
+    return refusal(
+      "map.shape",
+      `the declared map ${source.path} records ${describeValue(budget)} for "${BUDGET_FIELD}"; a positive integer is required`,
+    );
+  }
+  const rawEntries = parsed.entries;
+  if (rawEntries === undefined) {
+    return refusal(
+      "map.missing-key",
+      `the declared map ${source.path} has no "entries" key; a half-written map is refused`,
+    );
+  }
+  if (!Array.isArray(rawEntries)) {
+    return refusal(
+      "map.shape",
+      `the declared map ${source.path} declares "entries" as ${describeShape(rawEntries)}; an array is required`,
+    );
+  }
+  const entries: MapEntry[] = [];
+  for (const rawEntry of rawEntries) {
+    if (!isRecord(rawEntry)) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} carries ${describeShape(rawEntry)} in "entries"; an object is required`,
+      );
+    }
+    const extra = Object.keys(rawEntry).filter((key) => key !== "prefix" && key !== "suites");
+    if (extra.length > 0) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} entry ${JSON.stringify(rawEntry.prefix)} carries unexpected key "${extra[0] ?? ""}"`,
+      );
+    }
+    const prefix = rawEntry.prefix;
+    if (typeof prefix !== "string" || !isUsablePrefix(prefix)) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} carries the unusable prefix ${describeValue(prefix)}; a repository-relative prefix with no wildcard is required`,
+      );
+    }
+    const suites = rawEntry.suites;
+    if (!Array.isArray(suites) || suites.some((suite) => typeof suite !== "string" || suite.length === 0)) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} entry "${prefix}" declares "suites" as ${describeShape(suites)}; an array of non-empty strings is required`,
+      );
+    }
+    entries.push({ prefix, suites: suites.map((suite) => String(suite)) });
+  }
+  const prefixes = entries.map((entry) => entry.prefix);
+  for (const prefix of prefixes) {
+    if (prefixes.filter((candidate) => candidate === prefix).length > 1) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} declares the prefix "${prefix}" more than once`,
+      );
+    }
+  }
+  for (let left = 0; left < prefixes.length; left += 1) {
+    for (let right = left + 1; right < prefixes.length; right += 1) {
+      const leftPrefix = prefixes[left] ?? "";
+      const rightPrefix = prefixes[right] ?? "";
+      if (
+        leftPrefix.length === rightPrefix.length &&
+        (leftPrefix.startsWith(rightPrefix) || rightPrefix.startsWith(leftPrefix))
+      ) {
+        return refusal(
+          "map.shape",
+          `the declared map ${source.path} declares the equal-length ambiguous prefixes "${leftPrefix}" and "${rightPrefix}"`,
+        );
+      }
+    }
+  }
+  return { version: SUPPORTED_MAP_VERSION, budgetMs: budget, entries };
+};
+
+/**
+ * Place changed paths against the declared map, purely.
+ *
+ * A changed `*.test.ts` file self-selects before the prefix lookup, so editing a
+ * test file always runs that file without a broad `tests/` entry. Every other
+ * path is placed by the longest matching prefix; a path with no match is
+ * unplaced. `suites: []` is a placement, not a gap. The suite set is sorted and
+ * deduplicated, so the result is independent of the map's entry order.
+ */
+export const resolveAffected = (input: {
+  readonly changedPaths: readonly string[];
+  readonly entries: readonly MapEntry[];
+}): AffectedResult => {
+  const placed: Placement[] = [];
+  const unplaced: string[] = [];
+  const suites: string[] = [];
+  for (const path of input.changedPaths) {
+    if (path.endsWith(".test.ts")) {
+      placed.push({ path, reason: "self-selected", prefix: null, suites: [path] });
+      suites.push(path);
+      continue;
+    }
+    let best: MapEntry | undefined;
+    for (const entry of input.entries) {
+      if (!matchesPrefix(entry.prefix, path)) continue;
+      if (best === undefined || entry.prefix.length > best.prefix.length) best = entry;
+    }
+    if (best === undefined) {
+      unplaced.push(path);
+      continue;
+    }
+    placed.push({ path, reason: "prefix", prefix: best.prefix, suites: best.suites });
+    suites.push(...best.suites);
+  }
+  return { placed, unplaced, suites: sortUnique(suites) };
+};
+
+/** Plan the union selection: the declared remainder and the both-empty flag. */
+export const planSelection = (input: {
+  readonly declared: readonly string[];
+  readonly executed: readonly string[];
+}): SelectionPlan => {
+  const executed = new Set(input.executed);
+  const remainder = sortUnique(input.declared.filter((suite) => !executed.has(suite)));
+  return {
+    remainder,
+    nothingSelected: remainder.length === 0 && input.executed.length === 0,
+  };
+};
+
+const parseNameOnly = (stdout: string): string[] =>
+  stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+const defaultGitReader: GitReader = (arguments_) => {
+  const result = spawnSync("git", [...arguments_], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (result.error !== undefined) return undefined;
+  return { status: result.status ?? 0, stdout: result.stdout ?? "" };
+};
+
+const mapRefusalToCondition = (code: MapRefusalCode): FailOpenCondition => {
+  if (code === "map.absent") return "absent-map";
+  if (code === "map.unknown-version") return "unknown-version";
+  return "unparseable-map";
+};
+
+/** Read the changed paths and place them; never prints and never runs a test. */
+export const evaluateDeclaration = (options: DeclarationOptions): DeclarationEvaluation => {
+  const base = options.base;
+  if (base === undefined || base.length === 0) {
+    return {
+      base: "",
+      changedPaths: [],
+      affected: [],
+      unplaced: [],
+      failOpen: "unresolvable-base",
+      reason: "the declaration requires --base <ref>",
+    };
+  }
+  const root = options.root ?? process.cwd();
+  const git = options.git ?? defaultGitReader;
+  const committed = git(["diff", "--name-only", `${base}...HEAD`]);
+  if (committed === undefined || committed.status !== 0) {
+    const status = committed === undefined ? "unavailable" : String(committed.status);
+    return {
+      base,
+      changedPaths: [],
+      affected: [],
+      unplaced: [],
+      failOpen: "unresolvable-base",
+      reason: `the base "${base}" could not be resolved by git (status ${status})`,
+    };
+  }
+  const working = git(["diff", "--name-only", base]);
+  if (working === undefined || working.status !== 0) {
+    const status = working === undefined ? "unavailable" : String(working.status);
+    return {
+      base,
+      changedPaths: [],
+      affected: [],
+      unplaced: [],
+      failOpen: "unresolvable-base",
+      reason: `the base "${base}" could not be resolved for the working tree by git (status ${status})`,
+    };
+  }
+  const changedPaths = [
+    ...new Set([...parseNameOnly(committed.stdout), ...parseNameOnly(working.stdout)]),
+  ];
+  const mapText = (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE);
+  const loaded = loadMap({ path: DATA_FILE_RELATIVE, text: mapText });
+  if ("kind" in loaded) {
+    return {
+      base,
+      changedPaths,
+      affected: [],
+      unplaced: [],
+      failOpen: mapRefusalToCondition(loaded.code),
+      reason: loaded.detail,
+    };
+  }
+  const resolved = resolveAffected({ changedPaths, entries: loaded.entries });
+  if (resolved.unplaced.length > 0) {
+    return {
+      base,
+      changedPaths,
+      affected: resolved.suites,
+      unplaced: resolved.unplaced,
+      failOpen: "unplaced-path",
+      reason: `the changed path(s) ${resolved.unplaced.join(", ")} are not placed by ${DATA_FILE_RELATIVE}`,
+    };
+  }
+  return {
+    base,
+    changedPaths,
+    affected: resolved.suites,
+    unplaced: [],
+    ...(resolved.suites.length === 0
+      ? { reason: "every changed path is placed by an entry with no bun suite" }
+      : {}),
+  };
+};
+
+const printDeclaration = (
+  evaluation: DeclarationEvaluation,
+  write: (line: string) => void,
+): void => {
+  write(`base: ${evaluation.base}`);
+  if (evaluation.changedPaths.length > 0) {
+    write(`changed paths (${String(evaluation.changedPaths.length)}):`);
+    for (const path of evaluation.changedPaths) write(`  ${path}`);
+  }
+  if (evaluation.affected.length > 0) {
+    write(`affected test files (${String(evaluation.affected.length)}):`);
+    for (const suite of evaluation.affected) write(`  ${suite}`);
+  }
+  if (evaluation.unplaced.length > 0) {
+    write(`unplaced paths (${String(evaluation.unplaced.length)}):`);
+    for (const path of evaluation.unplaced) write(`  ${path}`);
+  }
+};
+
+/**
+ * The `affected` declaration: print the changed paths and their affected test
+ * files before any test runs. It executes no test and exits 0 on a declaration or
+ * a fail-open announcement; a malformed invocation is the caller's exit 2.
+ */
+export const declareAffected = (options: DeclarationOptions): DeclarationResult => {
+  const write = options.write ?? defaultWrite;
+  const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
+  if (options.base === undefined || options.base.length === 0) {
+    writeDiagnostic("battery-durations: the declaration requires --base <ref>");
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, changedPaths: [], affected: [], unplaced: [] };
+  }
+  const evaluation = evaluateDeclaration(options);
+  if (evaluation.failOpen === "unresolvable-base") {
+    write(`whole battery will run: ${evaluation.reason ?? "the base could not be resolved"}`);
+    return {
+      exitCode: 0,
+      changedPaths: [],
+      affected: [],
+      unplaced: [],
+      failOpen: evaluation.failOpen,
+    };
+  }
+  if (evaluation.failOpen !== undefined && evaluation.failOpen !== "unplaced-path") {
+    write(`whole battery will run: ${evaluation.reason ?? String(evaluation.failOpen)}`);
+    return {
+      exitCode: 0,
+      changedPaths: evaluation.changedPaths,
+      affected: [],
+      unplaced: [],
+      failOpen: evaluation.failOpen,
+    };
+  }
+  printDeclaration(evaluation, write);
+  if (evaluation.failOpen === "unplaced-path") {
+    write(`whole battery will run: ${evaluation.reason ?? "the changed paths are not placed"}`);
+    return {
+      exitCode: 0,
+      changedPaths: evaluation.changedPaths,
+      affected: evaluation.affected,
+      unplaced: evaluation.unplaced,
+      failOpen: evaluation.failOpen,
+    };
+  }
+  if (evaluation.affected.length === 0) {
+    write(
+      `no test file affected: ${evaluation.reason ?? "every changed path is placed by an entry with no bun suite"}`,
+    );
+  }
+  return {
+    exitCode: 0,
+    changedPaths: evaluation.changedPaths,
+    affected: evaluation.affected,
+    unplaced: evaluation.unplaced,
+  };
+};
+
+/** The selective run's injectable seams and outcome. */
+export type SelectiveRunOptions = {
+  readonly base: string | undefined;
+  readonly root?: string;
+  readonly git?: GitReader;
+  readonly loadMap?: (path: string) => string | undefined;
+  readonly childRunner?: ChildRunner;
+  readonly ensureDirectory?: (absolutePath: string) => void;
+  readonly writeTimingText?: (absolutePath: string, text: string) => void;
+  readonly readTimingText?: (absolutePath: string) => string | undefined;
+  readonly write?: (line: string) => void;
+  readonly writeDiagnostic?: (line: string) => void;
+};
+
+export type SelectiveRunOutcome = {
+  readonly exitCode: number;
+  readonly failOpen?: FailOpenCondition;
+  readonly executed: readonly string[];
+  readonly remainder: readonly string[];
+  readonly invocations: readonly (readonly string[])[];
+};
+
+const TIMING_FLAG_PREFIX = `${TIMING_FLAGS[0]}=`;
+
+const readExecutedSuites = (
+  text: string | undefined,
+): { readonly readable: boolean; readonly suites: readonly string[] } => {
+  if (text === undefined) return { readable: false, suites: [] };
+  const parsed = parseTimingDocument({ path: AFFECTED_TIMING_PATH_RELATIVE, text });
+  if ("kind" in parsed) return { readable: false, suites: [] };
+  return { readable: true, suites: Object.keys(parsed.files).sort() };
+};
+
+/**
+ * The selective iteration run: declare, then run `--changed` and the declared
+ * remainder. Any of the five fail-open conditions runs the whole battery with its
+ * reason printed; a run that executes nothing says `nothing selected` and exits
+ * 0, never claiming a pass.
+ */
+export const runAffected = async (options: SelectiveRunOptions): Promise<SelectiveRunOutcome> => {
+  const root = options.root ?? process.cwd();
+  const write = options.write ?? defaultWrite;
+  const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
+  if (options.base === undefined || options.base.length === 0) {
+    writeDiagnostic("battery-durations: the selective run requires --base <ref>");
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations: [] };
+  }
+  const base = options.base;
+  const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
+  const writeTimingText = options.writeTimingText ?? defaultWriteTimingText;
+  const readTimingText = options.readTimingText ?? defaultReadTimingText;
+  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const invocations: string[][] = [];
+
+  const evaluation = evaluateDeclaration({ ...options, base });
+  const runWholeBattery = async (reason: string): Promise<SelectiveRunOutcome> => {
+    write(`whole battery will run: ${reason}`);
+    const timingAbsolute = resolve(root, TIMING_PATH_RELATIVE);
+    try {
+      ensureDirectory(resolve(root, TIMING_DIRECTORY_RELATIVE));
+      writeTimingText(timingAbsolute, EMPTY_TIMING_DOCUMENT);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "an unknown setup error";
+      const diagnostic = `battery-durations: could not prepare ${TIMING_PATH_RELATIVE} before the run (${message})`;
+      writeDiagnostic(diagnostic);
+      return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
+    }
+    const childArguments = ["test", `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`, TIMING_FLAGS[1]];
+    invocations.push([...childArguments]);
+    const child = await childRunner({
+      arguments: childArguments,
+      timingPath: TIMING_PATH_RELATIVE,
+      root,
+    });
+    reportTiming({
+      root,
+      timingRelative: TIMING_PATH_RELATIVE,
+      mapText: (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE),
+      budgetOverrideMs: undefined,
+      childCode: child.code,
+      readTimingText,
+      write,
+      writeDiagnostic,
+    });
+    return {
+      exitCode: child.code,
+      ...(evaluation.failOpen === undefined ? {} : { failOpen: evaluation.failOpen }),
+      executed: [],
+      remainder: [],
+      invocations,
+    };
+  };
+
+  if (evaluation.failOpen !== undefined) {
+    return runWholeBattery(evaluation.reason ?? String(evaluation.failOpen));
+  }
+
+  const declared = evaluation.affected;
+  const stepOneAbsolute = resolve(root, AFFECTED_TIMING_PATH_RELATIVE);
+  try {
+    ensureDirectory(resolve(root, TIMING_DIRECTORY_RELATIVE));
+    writeTimingText(stepOneAbsolute, EMPTY_TIMING_DOCUMENT);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "an unknown setup error";
+    writeDiagnostic(
+      `battery-durations: could not prepare ${AFFECTED_TIMING_PATH_RELATIVE} before the run (${message})`,
+    );
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations };
+  }
+  const stepOneArguments = [
+    "test",
+    `--changed=${base}`,
+    `${TIMING_FLAG_PREFIX}${AFFECTED_TIMING_PATH_RELATIVE}`,
+    TIMING_FLAGS[1],
+  ];
+  invocations.push([...stepOneArguments]);
+  const stepOne = await childRunner({
+    arguments: stepOneArguments,
+    timingPath: AFFECTED_TIMING_PATH_RELATIVE,
+    root,
+  });
+
+  const executedReport = readExecutedSuites(readTimingText(stepOneAbsolute));
+  const executed = executedReport.readable ? executedReport.suites : [];
+  const plan = planSelection({ declared, executed });
+
+  if (executedReport.readable && executed.length > 0) {
+    reportTiming({
+      root,
+      timingRelative: AFFECTED_TIMING_PATH_RELATIVE,
+      mapText: (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE),
+      budgetOverrideMs: undefined,
+      childCode: stepOne.code,
+      readTimingText,
+      write,
+      writeDiagnostic,
+    });
+  }
+
+  if (plan.nothingSelected) {
+    write(`nothing selected: no test file is affected by the change against ${base}`);
+    write("the full pnpm check is the gate");
+    return { exitCode: 0, executed, remainder: [], invocations };
+  }
+
+  write(`executed via --changed (${String(executed.length)}):`);
+  for (const suite of executed) write(`  ${suite}`);
+  if (!executedReport.readable) {
+    write(
+      `the step-1 timing report at ${AFFECTED_TIMING_PATH_RELATIVE} was unreadable; the whole declared set runs`,
+    );
+  } else if (executed.length === 0) {
+    write("--changed selected nothing; the declared remainder supplies the suites");
+  }
+  write(`declared remainder (${String(plan.remainder.length)}):`);
+  for (const suite of plan.remainder) write(`  ${suite}`);
+
+  let stepTwoCode = 0;
+  if (plan.remainder.length > 0) {
+    const stepTwoArguments = ["test", ...plan.remainder];
+    invocations.push([...stepTwoArguments]);
+    const stepTwo = await childRunner({
+      arguments: stepTwoArguments,
+      timingPath: AFFECTED_TIMING_PATH_RELATIVE,
+      root,
+    });
+    stepTwoCode = stepTwo.code;
+  }
+  write("affected set only: the full pnpm check is the gate");
+  const exitCode = stepOne.code !== 0 ? stepOne.code : stepTwoCode;
+  return { exitCode, executed, remainder: plan.remainder, invocations };
+};
+
+/** Parse the one `--base <ref>` flag; anything else is a malformed invocation. */
+export const parseBaseArguments = (
+  arguments_: readonly string[],
+): { readonly ok: true; readonly base: string } | { readonly ok: false; readonly detail: string } => {
+  let base: string | undefined;
+  for (let index = 0; index < arguments_.length; index += 1) {
+    const token = arguments_[index];
+    if (token !== "--base") {
+      return { ok: false, detail: `unrecognised argument "${String(token)}"; --base <ref> is required` };
+    }
+    const value = arguments_[index + 1];
+    if (value === undefined || value.length === 0) {
+      return { ok: false, detail: "--base requires a base reference value" };
+    }
+    base = value;
+    index += 1;
+  }
+  if (base === undefined) return { ok: false, detail: "no --base <ref> value was supplied" };
+  return { ok: true, base };
+};
+
+const runAffectedCommand = async (arguments_: readonly string[]): Promise<number> => {
+  const parsed = parseBaseArguments(arguments_);
+  if (!parsed.ok) {
+    process.stderr.write(`battery-durations: ${parsed.detail}\n`);
+    return PRE_SPAWN_FAILURE_EXIT_CODE;
+  }
+  const outcome = await runAffected({ base: parsed.base });
+  return outcome.exitCode;
+};
+
+const runAffectedDeclarationCommand = (arguments_: readonly string[]): number => {
+  const parsed = parseBaseArguments(arguments_);
+  if (!parsed.ok) {
+    process.stderr.write(`battery-durations: ${parsed.detail}\n`);
+    return PRE_SPAWN_FAILURE_EXIT_CODE;
+  }
+  return declareAffected({ base: parsed.base }).exitCode;
+};
+
 const USAGE = [
   "Usage: bun run scripts/gate/battery-durations.ts <command> [options]",
   "",
   "Commands:",
-  "  render   Render the table from an existing timing file (no test run)",
+  "  render        Render the table from an existing timing file (no test run)",
+  "  run           Run the battery once and report every file's duration",
+  "  affected      Declare the changed paths and their affected test files",
+  "  run-affected  Run --changed plus the declared remainder (fails open)",
   "",
   "Options:",
   "  --budget <ms>   Display-only target override (positive integer)",
   "  --timings <p>   The timing file to read (render only)",
+  "  --base <ref>    The base reference (affected and run-affected)",
   "",
 ].join("\n");
 
@@ -706,6 +1388,8 @@ const runCli = async (arguments_: readonly string[]): Promise<number> => {
   }
   if (command === "render") return runRenderCommand(rest);
   if (command === "run") return runRunCommand(rest);
+  if (command === "affected") return runAffectedDeclarationCommand(rest);
+  if (command === "run-affected") return runAffectedCommand(rest);
   process.stderr.write(`battery-durations: unknown command "${command}"\n\n${USAGE}`);
   return PRE_SPAWN_FAILURE_EXIT_CODE;
 };

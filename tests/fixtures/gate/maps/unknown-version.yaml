@@ -1,0 +1,5 @@
+version: 2
+budgetMs: 300000
+entries:
+  - prefix: "doc/"
+    suites: []
