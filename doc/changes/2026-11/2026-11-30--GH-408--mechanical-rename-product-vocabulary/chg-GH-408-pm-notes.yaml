@@ -13,7 +13,7 @@ phases:
   dor_check: { started: null, completed: 2026-11-30T13:49:18.822Z }
   delivery: { started: null, completed: 2026-11-30T17:57:33.324Z }
   system_spec_update: { started: null, completed: 2026-11-30T18:26:52.634Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -292,12 +292,12 @@ decisions:
       spec doc/spec/features/feature-vocabulary-conformance.md in plan v1.8
       (phase 5). The phase completes only after these gaps are resolved."
     date: "2026-11-30"
-  - text: "Reviewer-seat decision (2026-11-30, non-interactive run): the
-      @reviewer seat on zai-coding-plan returned 'Weekly/Monthly Limit Exhausted;
-      limit resets 2026-12-05 13:26:11'. No review artifact was written. Every
-      other remaining seat (coder, runner, fixer, doc-syncer, pr-manager) is
-      already DeepSeek. PM decision (owner-delegated autonomous, recorded):
-      run the review_fix gate on the configured paid fallback seat
+  - text: "Reviewer-seat decision (2026-11-30, non-interactive run): the @reviewer
+      seat on zai-coding-plan returned 'Weekly/Monthly Limit Exhausted; limit
+      resets 2026-12-05 13:26:11'. No review artifact was written. Every other
+      remaining seat (coder, runner, fixer, doc-syncer, pr-manager) is already
+      DeepSeek. PM decision (owner-delegated autonomous, recorded): run the
+      review_fix gate on the configured paid fallback seat
       deepseek/deepseek-flash for this change's review iterations, then revert
       the seat. This is the declared subscription-first fallback profile
       (allowPaidFallback: true), not a new provider; the temporary change is
@@ -881,5 +881,19 @@ notes:
       complete; the lifecycle phases system_spec_update, review_fix,
       quality_gates, dod_check and pr_creation remain unstarted and are not run
       here. Nothing pushed; no pull request opened."
+    type: info
+    date: "2026-11-30"
+  - text: "Review_fix verdicts (2026-11-30): iteration 1 FAIL with one blocking
+      finding (the phase-7 docs commit rewrapped m2/commands/repos.md and split
+      the phrase pinned by naming-boundary.test.ts, so HEAD was red) plus F-2
+      (the accurate engine-first-operations.md edit was undeclared), F-3 (the
+      review/pm-notes artifacts were untracked) and F-4 (spec F-5 wording
+      precision, no code change). Remediation commit 846f4f662: repos.md
+      rewrapped with word parity (naming-boundary 13/0, doc-conformance 61/0,
+      structure 2101/0), plan v1.10 declares the guide (514 unique paths), and
+      the pm-notes record is committed. Fresh gate at 846f4f662: 13,509 pass, 4
+      skip, 1 fail (TC-GRPSURF-001 environmental 120-byte unix-socket path; 8/9
+      in isolation; not weakened). Iteration 2 PASS with 0 blocking/major; F-4
+      carried as non-blocking wording only. The review_fix gate may complete."
     type: info
     date: "2026-11-30"

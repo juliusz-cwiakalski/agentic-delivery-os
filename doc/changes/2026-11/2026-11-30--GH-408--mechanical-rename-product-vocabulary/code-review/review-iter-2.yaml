@@ -1,0 +1,102 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-408
+branch: feat/GH-408/mechanical-rename-product-vocabulary
+status: PASS
+summary: >
+  Iteration 2 re-reviews the delivered GH-408 change at HEAD 846f4f662 (base
+  main-tools, merge-base 51923fbf) after the review_fix remediation. The single
+  iteration-1 blocking finding (F-1) is fixed: commit 846f4f662 rewrapped
+  doc/planning/oss-tooling/milestones/m2/commands/repos.md so the pinned phrase
+  "The group surface belongs to `projects` and has its own page at" is contiguous
+  (grep confirms one match; the change is pure re-wrapping with word parity
+  preserved — the surrounding sentences are unchanged). I reproduced the fix:
+  tests/structure/naming-boundary.test.ts is now 13 pass / 0 fail, and the whole
+  tests/structure tree is 2,101 pass / 0 fail over 221 files (was 2,100 / 1).
+  Iteration-1 minor F-2 is fixed: plan v1.10 declares doc/guides/engine-first-
+  operations.md in phase 5 (the file now sits inside the union; 514 unique paths
+  in 515 declarations, the one duplicate being the intentional
+  forbidden-literals.registry.json), the revision-1.10 note explains the
+  declaration, and the edit itself is accurate (`clones list --json` is the live
+  command; the `repos list` alias is named). Iteration-1 F-3 is fixed: the
+  previously-untracked pm-notes reviewer-seat record is committed in 846f4f662,
+  so the harness tree is clean apart from this untracked code-review folder.
+  Iteration-1 F-4 (spec F-5 wording for a schema-less document) remains a
+  non-blocking, spec-wording-only note with no code change, because the delivered
+  validator preserves the GH-309 behaviour and refusing an absent schema would
+  violate NG-1 (existing declarations must keep loading). The remediation commit
+  touches only three documentation/plan artifacts (repos.md, plan.yaml,
+  pm-notes.yaml) and no source, so it cannot introduce a functional regression.
+  I independently re-verified the previously-solid findings at HEAD: the four
+  scans are green (new-code-naming 0 violations / 59-entry v2 baseline with the
+  base re-pointed to 51923fbf; vocabulary-prose 0 unlisted over the 82-file
+  governed set; forbidden-literals 0 violations / 7-7 classes; error-table-sync
+  177/177), doc-conformance is 61/0, and the isolated environmental case
+  (TC-GRPSURF-001) still fails only as `listen EINVAL` on the 120-byte unix-socket
+  path (8/9 pass). The full-gate evidence recorded at HEAD (13,509 pass / 4 skip /
+  1 fail, only TC-GRPSURF-001) is consistent with that spot verification and is
+  not contradicted. No new blocking or major finding was introduced. Verdict:
+  PASS — the review_fix gate may complete.
+severity_breakdown:
+  blocking: 0
+  major: 0
+  minor: 0
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md:136
+    carried_from_iteration: 1
+    message: >
+      Carried from iteration 1, unchanged, non-blocking. Spec F-5 says the reader
+      "treats a document with neither schema id as the malformed path", but the
+      delivered validator (packages/core/src/domain/project-groups.ts:205-212,
+      untouched by the remediation) accepts an absent `schema` field and only
+      refuses a schema that is present and is neither recognized id. This is the
+      delivered GH-309 behaviour preserved intact (NG-1: existing declarations
+      without a schema line keep loading); refusing an absent schema would be a
+      behaviour change outside this refactor. It remains a spec-wording precision
+      note, not a code defect.
+    suggestion: >
+      No code change. At the phase-7 doc reconciliation, tighten the F-5 sentence
+      to say a document whose schema is present but is neither recognized id is
+      the malformed path (and that an absent schema reads as today).
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-pm-notes.yaml
+    message: >
+      Optional evidence-hygiene note, non-blocking and no action required for the
+      gate. The F-1 and F-2 remediation is evidenced by the plan revision-1.10
+      header note, the 846f4f662 commit and the repos.md diff, but there is no
+      dedicated `notes:` entry in pm-notes recording "review-remediation F-1/F-2
+      fixed at 846f4f662, naming-boundary 13/0". Capturing that at phase
+      completion would make the review_fix evidence fully self-describing; it does
+      not affect correctness, and this iteration-2 artifact plus the plan note
+      already make the fix traceable.
+    suggestion: >
+      When the phase completion stages the change folder, append one pm-notes
+      `notes:` entry naming 846f4f662 and the naming-boundary 13/0 result (and the
+      plan v1.10 F-2 declaration). Not required to pass the gate.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-11-30T18:55:00Z
+next_step: >
+  PROCEED — the review_fix gate may complete. No remediation phase required; the
+  two info findings are non-blocking (carry the F-4 spec wording into the phase-7
+  doc reconciliation and, optionally, add the review-remediation pm-notes entry
+  at phase completion).
