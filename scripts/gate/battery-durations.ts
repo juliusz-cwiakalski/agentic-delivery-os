@@ -1397,4 +1397,3 @@ const runCli = async (arguments_: readonly string[]): Promise<number> => {
 if (import.meta.main) {
   process.exitCode = await runCli(process.argv.slice(2));
 }
-
