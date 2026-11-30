@@ -569,3 +569,21 @@ notes:
       tests/checks/identity-docs.test.ts (no installer descriptor pin moved)."
     type: info
     date: "2026-11-30"
+  - text: "Phase-2 remediation approved by the PM at the phase-4 dispatch and
+      committed at 277cdaae9677cfc5e990cb9474961b56e348a2c7: four adopter-noun
+      prose lines left unswept by the phase-2 rename in the governed guide
+      doc/guides/migrating-to-per-repository-state.md were corrected to the
+      guide's established clone noun. Line 107 'keeps holding **every**
+      project on the host' -> '**every** clone on the host'; line 137 'finds
+      no project authority document' -> 'finds no clone authority document';
+      line 166 'reading a project's handover evidence' -> 'reading a clone's
+      handover evidence'; line 174 '**A project disappeared from `repos
+      list`.**' -> '**A clone disappeared from `repos list`.**'. No other
+      wording was touched. The four occurrences are prose, not matcher-allowed
+      forms, so they were neither baselined nor registered; the permanent
+      prose scan's register/baseline is not widened for them. With the guide
+      corrected, the only remaining unlisted governed retired-noun occurrence
+      is the external vendor noun doc/guides/delivery-modes.md:821 'a healthy
+      GitLab project', which takes a reasoned phase-4 register entry."
+    type: info
+    date: "2026-11-30"
