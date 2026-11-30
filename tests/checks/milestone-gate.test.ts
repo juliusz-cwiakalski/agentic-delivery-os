@@ -109,7 +109,9 @@ describe("TC-GATE-001 no network-capable path is chain-reachable", () => {
     const serialized = JSON.stringify(scripts);
     expect(serialized).not.toContain("milestone");
     expect(serialized).not.toContain("tests/checks");
-    expect(scripts.test).toBe("bun test");
+    // Re-pinned (GH-424 plan phase 2): the test step runs Bun's own runner over
+    // the whole tree through the duration wrapper, with no suite named here.
+    expect(scripts.test).toBe("bun run scripts/gate/battery-durations.ts run");
     expect(serialized).not.toContain("ticket-milestone-check.yml");
   });
 

@@ -13,7 +13,9 @@
  * XML/JUnit report, reads the network, or reads a credential. The renderer
  * reads no clock and produces byte-identical output for a fixed input.
  */
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 /** The scratch timing file, repository-relative (under the git-ignored `tmp/`). */
@@ -376,17 +378,267 @@ export const renderTiming = (input: {
   };
 };
 
+/** The scratch directory, repository-relative (under the git-ignored `tmp/`). */
+export const TIMING_DIRECTORY_RELATIVE = "tmp/tmpdir";
+
+/** The one line printed when no `budgetMs` is declared: names the data file and the field. */
+export const UNSET_TARGET_NOTE = `target is unset: ${DATA_FILE_RELATIVE} declares no ${BUDGET_FIELD}; a measured battery run supplies the budget`;
+
+/** One child invocation request: the argument vector, the scratch path, the root. */
+export type ChildRunInput = {
+  readonly arguments: readonly string[];
+  readonly timingPath: string;
+  readonly root: string;
+};
+
+export type ChildRunResult = { readonly code: number };
+
+export type ChildRunner = (input: ChildRunInput) => ChildRunResult | Promise<ChildRunResult>;
+
+/** The wrapper's injectable seams; production wires the real filesystem and child. */
+export type RunOptions = {
+  readonly root?: string;
+  readonly arguments?: readonly string[];
+  readonly budgetOverrideMs?: number;
+  readonly childRunner?: ChildRunner;
+  readonly loadMap?: (path: string) => string | undefined;
+  readonly ensureDirectory?: (absolutePath: string) => void;
+  readonly writeTimingText?: (absolutePath: string, text: string) => void;
+  readonly readTimingText?: (absolutePath: string) => string | undefined;
+  readonly write?: (line: string) => void;
+  readonly writeDiagnostic?: (line: string) => void;
+};
+
+/** The wrapper's outcome: the child's code, the printed table, and any diagnostic. */
+export type RunOutcome = {
+  readonly exitCode: number;
+  readonly table?: string;
+  readonly diagnostic?: string;
+  readonly childArguments: readonly string[];
+};
+
+/** The standalone render command's options. */
+export type RenderCommandOptions = {
+  readonly root?: string;
+  readonly timingsPath?: string;
+  readonly budgetOverrideMs?: number;
+  readonly loadMap?: (path: string) => string | undefined;
+  readonly readTimingText?: (absolutePath: string) => string | undefined;
+  readonly write?: (line: string) => void;
+  readonly writeDiagnostic?: (line: string) => void;
+};
+
+const defaultWrite = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+const defaultWriteDiagnostic = (line: string): void => {
+  process.stderr.write(`${line}\n`);
+};
+
+const defaultEnsureDirectory = (absolutePath: string): void => {
+  mkdirSync(absolutePath, { recursive: true });
+};
+
+const defaultWriteTimingText = (absolutePath: string, text: string): void => {
+  writeFileSync(absolutePath, text, "utf8");
+};
+
+const defaultReadTimingText = (absolutePath: string): string | undefined => {
+  try {
+    return readFileSync(absolutePath, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
+const defaultLoadMap = (root: string) => (path: string): string | undefined =>
+  defaultReadTimingText(resolve(root, path));
+
+const defaultSpawnChild: ChildRunner = (input) => {
+  const result = spawnSync("bun", [...input.arguments], { cwd: input.root, stdio: "inherit" });
+  return { code: result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE };
+};
+
+/** The flags the wrapper owns; a caller may supply neither. */
+const ownedTimingFlagOf = (arguments_: readonly string[]): string | undefined =>
+  arguments_.find(
+    (token) =>
+      token === TIMING_FLAGS[0] ||
+      token.startsWith(`${TIMING_FLAGS[0]}=`) ||
+      token === TIMING_FLAGS[1],
+  );
+
+/** The child flags the wrapper refuses to forward (they would bypass or narrow). */
+const forbiddenChildFlagOf = (arguments_: readonly string[]): string | undefined =>
+  arguments_.find((token) =>
+    ["--passWithNoTests", "--filter", "--bail"].some(
+      (flag) => token === flag || token.startsWith(`${flag}=`),
+    ),
+  );
+
+type ReportInput = {
+  readonly root: string;
+  readonly timingRelative: string;
+  readonly mapText: string | undefined;
+  readonly budgetOverrideMs: number | undefined;
+  readonly childCode: number | undefined;
+  readonly readTimingText: (absolutePath: string) => string | undefined;
+  readonly write: (line: string) => void;
+  readonly writeDiagnostic: (line: string) => void;
+};
+
+type ReportOutcome = {
+  readonly exitCode: number;
+  readonly table?: string;
+  readonly diagnostic?: string;
+};
+
+/** Render one timing file and report it; never prints a partial table. */
+const reportTiming = (input: ReportInput): ReportOutcome => {
+  const text = input.readTimingText(resolve(input.root, input.timingRelative));
+  const target: TargetBudget =
+    input.budgetOverrideMs === undefined
+      ? resolveTargetBudget({ mapText: input.mapText })
+      : { status: "declared", budgetMs: input.budgetOverrideMs };
+  const outcome = renderTiming({
+    path: input.timingRelative,
+    text,
+    target,
+    ...(input.childCode === undefined ? {} : { childCode: input.childCode }),
+  });
+  if (outcome.kind === "refused") {
+    const diagnostic = `battery-durations: report unavailable: ${outcome.refusal.detail}`;
+    input.writeDiagnostic(diagnostic);
+    return {
+      exitCode: input.childCode ?? outcome.refusal.exitCode,
+      diagnostic,
+    };
+  }
+  input.write(outcome.result.table);
+  if (outcome.result.footer === "target unset") input.write(UNSET_TARGET_NOTE);
+  return {
+    exitCode: input.childCode ?? 0,
+    table: outcome.result.table,
+  };
+};
+
+/**
+ * Run the battery once through the timing wrapper.
+ *
+ * The scratch file is truncated to the canonical empty document before the
+ * spawn, exactly one `bun test` child runs with the wrapper's timing flags plus
+ * any forwarded positionals, the table is rendered on green and on red, and the
+ * exit code is always the child's. A setup failure before the spawn exits with
+ * the declared pre-spawn code and prints no table.
+ */
+export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> => {
+  const root = options.root ?? process.cwd();
+  const forwarded = options.arguments ?? [];
+  const write = options.write ?? defaultWrite;
+  const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
+
+  const owned = ownedTimingFlagOf(forwarded);
+  if (owned !== undefined) {
+    const diagnostic = `battery-durations: "${owned}" is owned by the wrapper and cannot be supplied by a caller`;
+    writeDiagnostic(diagnostic);
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
+  }
+  const forbidden = forbiddenChildFlagOf(forwarded);
+  if (forbidden !== undefined) {
+    const diagnostic = `battery-durations: "${forbidden}" would bypass or narrow the child and is refused`;
+    writeDiagnostic(diagnostic);
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
+  }
+
+  const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
+  const writeTimingText = options.writeTimingText ?? defaultWriteTimingText;
+  const timingAbsolute = resolve(root, TIMING_PATH_RELATIVE);
+  try {
+    ensureDirectory(resolve(root, TIMING_DIRECTORY_RELATIVE));
+    writeTimingText(timingAbsolute, EMPTY_TIMING_DOCUMENT);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "an unknown setup error";
+    const diagnostic = `battery-durations: could not prepare ${TIMING_PATH_RELATIVE} before the run (${message})`;
+    writeDiagnostic(diagnostic);
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
+  }
+
+  const childArguments = [
+    "test",
+    `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+    TIMING_FLAGS[1],
+    ...forwarded,
+  ];
+  const childRunner = options.childRunner ?? defaultSpawnChild;
+  const child = await childRunner({
+    arguments: childArguments,
+    timingPath: TIMING_PATH_RELATIVE,
+    root,
+  });
+  const mapText = (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE);
+  const report = reportTiming({
+    root,
+    timingRelative: TIMING_PATH_RELATIVE,
+    mapText,
+    budgetOverrideMs: options.budgetOverrideMs,
+    childCode: child.code,
+    readTimingText: options.readTimingText ?? defaultReadTimingText,
+    write,
+    writeDiagnostic,
+  });
+  return {
+    exitCode: child.code,
+    childArguments,
+    ...(report.table === undefined ? {} : { table: report.table }),
+    ...(report.diagnostic === undefined ? {} : { diagnostic: report.diagnostic }),
+  };
+};
+
+/**
+ * Render the table from an existing timing file without running a test.
+ *
+ * This is the red-battery-after-stop path: no child runs, and a renderable file
+ * exits 0; an unrenderable one carries the refusal's non-zero plan.
+ */
+export const renderBattery = (options: RenderCommandOptions = {}): number => {
+  const root = options.root ?? process.cwd();
+  const timingRelative = options.timingsPath ?? TIMING_PATH_RELATIVE;
+  const mapText = (options.loadMap ?? defaultLoadMap(root))(DATA_FILE_RELATIVE);
+  const report = reportTiming({
+    root,
+    timingRelative,
+    mapText,
+    budgetOverrideMs: options.budgetOverrideMs,
+    childCode: undefined,
+    readTimingText: options.readTimingText ?? defaultReadTimingText,
+    write: options.write ?? defaultWrite,
+    writeDiagnostic: options.writeDiagnostic ?? defaultWriteDiagnostic,
+  });
+  return report.exitCode;
+};
+
 const USAGE = [
   "Usage: bun run scripts/gate/battery-durations.ts <command> [options]",
   "",
   "Commands:",
-  "  render   Render the table from the scratch timing file",
+  "  render   Render the table from an existing timing file (no test run)",
   "",
   "Options:",
   "  --budget <ms>   Display-only target override (positive integer)",
   "  --timings <p>   The timing file to read (render only)",
   "",
 ].join("\n");
+
+/** Split the display-only `--budget` flag out of a command's arguments. */
+const parseBudgetToken = (
+  arguments_: readonly string[],
+  index: number,
+): { readonly ok: true; readonly value: number; readonly next: number } | { readonly ok: false; readonly detail: string } => {
+  const parsed = parseBudgetOverride(arguments_[index + 1]);
+  if (!parsed.ok) return { ok: false, detail: parsed.detail };
+  return { ok: true, value: parsed.budgetMs, next: index + 1 };
+};
 
 const runRenderCommand = (arguments_: readonly string[]): number => {
   let timingPath = TIMING_PATH_RELATIVE;
@@ -404,48 +656,61 @@ const runRenderCommand = (arguments_: readonly string[]): number => {
       continue;
     }
     if (token === "--budget") {
-      const parsed = parseBudgetOverride(arguments_[index + 1]);
+      const parsed = parseBudgetToken(arguments_, index);
       if (!parsed.ok) {
         process.stderr.write(`battery-durations: ${parsed.detail}\n`);
         return PRE_SPAWN_FAILURE_EXIT_CODE;
       }
-      budgetOverride = parsed.budgetMs;
-      index += 1;
+      budgetOverride = parsed.value;
+      index = parsed.next;
       continue;
     }
     process.stderr.write(`battery-durations: unrecognised argument "${String(token)}"\n`);
     return PRE_SPAWN_FAILURE_EXIT_CODE;
   }
-  let text: string | undefined;
-  try {
-    text = readFileSync(timingPath, "utf8");
-  } catch {
-    text = undefined;
-  }
-  const outcome = renderTiming({
-    path: timingPath,
-    text,
-    ...(budgetOverride === undefined ? {} : { budgetMs: budgetOverride }),
+  return renderBattery({
+    timingsPath: timingPath,
+    ...(budgetOverride === undefined ? {} : { budgetOverrideMs: budgetOverride }),
   });
-  if (outcome.kind === "refused") {
-    process.stderr.write(`battery-durations: report unavailable: ${outcome.refusal.detail}\n`);
-    return outcome.refusal.exitCode;
-  }
-  process.stdout.write(`${outcome.result.table}\n`);
-  return 0;
 };
 
-const runCli = (arguments_: readonly string[]): number => {
+const runRunCommand = async (arguments_: readonly string[]): Promise<number> => {
+  const forwarded: string[] = [];
+  let budgetOverride: number | undefined;
+  for (let index = 0; index < arguments_.length; index += 1) {
+    const token = arguments_[index];
+    if (token === "--budget") {
+      const parsed = parseBudgetToken(arguments_, index);
+      if (!parsed.ok) {
+        process.stderr.write(`battery-durations: ${parsed.detail}\n`);
+        return PRE_SPAWN_FAILURE_EXIT_CODE;
+      }
+      budgetOverride = parsed.value;
+      index = parsed.next;
+      continue;
+    }
+    if (token !== undefined) forwarded.push(token);
+  }
+  const outcome = await runBattery({
+    arguments: forwarded,
+    ...(budgetOverride === undefined ? {} : { budgetOverrideMs: budgetOverride }),
+  });
+  return outcome.exitCode;
+};
+
+const runCli = async (arguments_: readonly string[]): Promise<number> => {
   const [command, ...rest] = arguments_;
   if (command === undefined || command === "--help") {
     process.stdout.write(USAGE);
     return command === undefined ? PRE_SPAWN_FAILURE_EXIT_CODE : 0;
   }
   if (command === "render") return runRenderCommand(rest);
+  if (command === "run") return runRunCommand(rest);
   process.stderr.write(`battery-durations: unknown command "${command}"\n\n${USAGE}`);
   return PRE_SPAWN_FAILURE_EXIT_CODE;
 };
 
 if (import.meta.main) {
-  process.exitCode = runCli(process.argv.slice(2));
+  process.exitCode = await runCli(process.argv.slice(2));
 }
+

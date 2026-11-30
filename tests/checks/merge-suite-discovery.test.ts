@@ -118,7 +118,9 @@ describe("TC-F7-006 the new suites are discovered by the existing test job", () 
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       scripts?: Record<string, string>;
     };
-    expect(manifest.scripts?.test).toBe("bun test");
+    // Re-pinned (GH-424 plan phase 2): the aggregate stage still runs Bun's own
+    // runner over the whole tree, now through the duration wrapper.
+    expect(manifest.scripts?.test).toBe("bun run scripts/gate/battery-durations.ts run");
     const bunfig = readFileSync(join(ROOT, BUNFIG), "utf8");
     expect(bunfig).toContain('root = "."');
     // The job that runs the aggregate stage is the delivered one, unchanged.

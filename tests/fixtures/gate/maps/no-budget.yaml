@@ -1,0 +1,6 @@
+version: 1
+entries:
+  - prefix: "doc/"
+    suites: []
+  - prefix: "packages/"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]

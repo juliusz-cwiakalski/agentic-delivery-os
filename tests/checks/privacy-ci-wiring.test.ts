@@ -28,6 +28,10 @@ const GUARD_COMMAND = "bun run scripts/checks/privacy-literals.ts";
 // chain member between check:forbidden-literals and check:namespace-tree.
 const AGGREGATE =
   "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/exports-parity.ts";
+// Re-pinned (GH-424 plan phase 2): the test step still runs Bun's own runner
+// over the whole tree, now through the duration wrapper; no bypass and no
+// narrowed path, so the delivered property is unchanged.
+const TEST_SCRIPT = "bun run scripts/gate/battery-durations.ts run";
 const NEW_SUITES = [
   "tests/checks/privacy-literals.test.ts",
   "tests/checks/privacy-registry.test.ts",
@@ -243,7 +247,10 @@ describe("TC-WIRE-003 new suites run under the binding test job", () => {
     const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
-    expect(manifest.scripts.test).toBe("bun test");
+    expect(manifest.scripts.test).toBe(TEST_SCRIPT);
+    expect(manifest.scripts.test).toContain("scripts/gate/battery-durations.ts");
+    expect(manifest.scripts.test).not.toContain("tests/");
+    expect(manifest.scripts.test).not.toContain("--changed");
     for (const bypass of ["--bail", "--passWithNoTests", "--filter", "|| true"]) {
       expect(manifest.scripts.test).not.toContain(bypass);
     }
