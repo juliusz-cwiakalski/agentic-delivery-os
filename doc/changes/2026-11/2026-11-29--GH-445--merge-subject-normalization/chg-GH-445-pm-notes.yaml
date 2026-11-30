@@ -13,7 +13,7 @@ phases:
   review_fix: { started: null, completed: 2026-11-30T04:33:00.115Z }
   quality_gates: { started: null, completed: 2026-11-30T04:33:20.776Z }
   dod_check: { started: null, completed: 2026-11-30T04:35:06.984Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-11-30T04:38:39.145Z }
 decisions:
   - text: "Milestone: the GitHub issue has no milestone.
       doc/planning/oss-tooling/delivery-master-plan.md declares A1 = #445 with
@@ -654,4 +654,18 @@ notes:
       flag set, delivered refusals/exits, answer shape). The two ticket-named
       red tests are untouched. DoD check PASSED."
     type: decision
+    date: "2026-11-30"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/447 (number
+      447, base main-tools, head fix/GH-445/merge-subject-normalization at
+      70b465004ffaeccd0284d6dd778362360f0611dc, title 'fix(GH-445): normalize
+      the merge landing subject to the commitlint contract' — a compliant
+      Conventional Commit subject at 73 characters with a lowercase
+      description). The sync answer before the PR was up-to-date with
+      consumed=false (30 ahead, 0 behind, base c6de50704), so the keyed evidence
+      sequence ran none of the three acts; the 30-commit range gate was
+      nevertheless re-run and is PASS. Owner review and merge authority; the
+      lane does not merge, enable auto-merge, or reopen a phase. Target
+      main-tools."
+    type: info
     date: "2026-11-30"
