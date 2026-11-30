@@ -7,9 +7,9 @@ branch: feat/GH-408/mechanical-rename-product-vocabulary
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-30T05:14:32.785Z }
-  specification: { started: null, completed: 2026-11-30T12:18:38.806Z }
-  test_planning: { started: null, completed: 2026-11-30T12:18:58.282Z }
-  delivery_planning: { started: null, completed: 2026-11-30T12:19:17.480Z }
+  specification: { started: null, completed: 2026-11-30T13:06:59.515Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -212,6 +212,39 @@ decisions:
       classification, new AC ownership, under-cap summaries). The re-gate is DoR
       iteration 2."
     date: "2026-11-30"
+  - text: "Definition of Ready iteration 2 (2026-11-30): NOT_READY, pause not
+      required. Iteration-1 findings 1-14 verified resolved. One new major: the
+      plan declares the new reference pages
+      doc/planning/oss-tooling/milestones/m4/commands/clones.md and products.md
+      in phase 2 but declares scripts/checks/forbidden-literals.registry.json
+      unedited and stops on any edit to it; the scan refuses an unregistered
+      user-facing doc absent at corpusBaseline, so phase 2 cannot end green. Two
+      minor: the compound-identifier residues (PROJECT_KEY_PATTERN, the
+      fence-self pair, the scanner helper) are unnamed in AC-F8-4/NFR-4; the
+      broader sweep's vendor-noun baseline entries have no defined home and the
+      permanent baseline's stale rule would fail them. Five nit: AC-F5-3/AC-F5-6
+      overlap; DoD PR/CI bullet is a phase-11 condition; the plan's phase-2 exit
+      cites tests/checks/rename-drill-doc.test.ts (real path tests/structure/);
+      three §7.2 rows and the AC-F7-1 coverage row; ODR-0007 DC-1 row 5 'group
+      member locators'. Reopen: delivery_planning required (finding 1);
+      test_planning and specification for the small alignments. Evidence:
+      readiness-review/readiness-iter-2.md. The plan revision 1.2 was
+      uncommitted during the review; the verdict is against that working tree."
+    date: "2026-11-30"
+  - text: "DoR iteration 2 remediation completed before re-gate (2026-11-30): plan
+      v1.3 declares scripts/checks/forbidden-literals.registry.json in phase 2
+      with the edit constrained to the two-page registered addition and the
+      trigger narrowed (500 declared paths; the phase-2 exit path corrected to
+      tests/structure/rename-drill-doc.test.ts); spec v1.3 names the three
+      compound residues in F-1/F-8/AC-F8-4/NFR-4, records the broader sweep's
+      reasoned exceptions in the change evidence (never the permanent baseline),
+      removes the AC-F5-3/6 overlap and qualifies the DoD PR/CI bullet; test
+      plan v1.3 aligns TC-BRAND-001 (registry registration) and TC-NAMEFENCE-004
+      (residues), the three §7.2 rows and the AC-F7-1 coverage row; ODR-0007
+      v1.4 separates the persisted repoKey fields from the local declaration's
+      member locator and names the member field-alias pair. The re-gate is DoR
+      iteration 3."
+    date: "2026-11-30"
 open_questions: []
 blockers: []
 notes:
@@ -296,5 +329,18 @@ notes:
       and README-class surfaces the owner named rather than trusting the
       governed-scan set, and carry a DoD section in the spec from the first
       draft. The independent gate did its job before any code landed."
+    type: retro
+    date: "2026-11-30"
+  - text: "retro: DoR iteration 2 found one new major the plan and both authors had
+      missed: phase 2 adds two new user-facing reference pages, but the plan
+      declared scripts/checks/forbidden-literals.registry.json unedited and even
+      listed any edit to it as a stop condition. The forbidden-literals scan
+      refuses every unregistered user-facing doc absent at its corpusBaseline,
+      so phase 2 could not have ended green. Lesson: when a plan creates a doc
+      page under the user-facing corpus, it must declare the registry
+      registration for that page in the same phase; grep the scan that owns the
+      doc set, not only the tests that mention the page. The plan is also where
+      the commit-subject summaries live: keep them short imperative phrases, as
+      the primitive uses them verbatim."
     type: retro
     date: "2026-11-30"

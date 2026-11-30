@@ -35,11 +35,11 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 - Flags: `--product`, `--clone`, per-command `--project`, dual-flag refusal, `board` per-clone and `board --product` refusal.
 - Local declaration: `products.local.yaml` / `delivery.products.local.v1` preferred, legacy `projects.yaml` / `delivery.projects.groups.v1` read, either id at either path, the member locator contract (live `cloneKey`/`root`, legacy `repoKey` mapped at the single reader boundary, both present refused as `projects.config-invalid`), the product-level `productKey`+`groupKey` conflict (`projects.config-invalid`, no precedence), the stderr-at-exit-0 precedence warning that never enters a byte-frozen payload, and no write path.
 - Configuration layers: `repository-committed` / `repository-local` labels, `--enable-repository-local-config` live with `--enable-project-local-config` permanent alias, files/precedence/keys unchanged.
-- The extended code fence (three tokens + retired-noun segment), the compound-identifier rename with its reported non-bare grep and tracker-word exemption, baseline schema bump and deliberate base re-point, unreachable-base fail-closed, stale-entry fail, whole-tree head scan, and the classified, counted allow-list.
+- The extended code fence (three tokens + retired-noun segment), the compound-identifier rename with its reported non-bare grep, its three declared residues and its tracker-word exemption, baseline schema bump and deliberate base re-point, unreachable-base fail-closed, stale-entry fail, whole-tree head scan, and the classified, counted allow-list.
 - The new prose scan in `pnpm check`, shrink-only reason-bearing baseline, stale-entry fail, plus the recorded broader current-truth sweep with the same matcher and exclusions.
 - The four named exceptions (six `projects.*` + three `repos.*`, `<host root>/projects/`, `--project-root`, `--flat`) and delivered runtime error text.
 - ODR-0007 as `Proposed` with scoped supersessions; earlier records unedited.
-- Branding constraint from the owner resume instruction: no new product/binary-name literal; `forbidden-literals` and branding structure guards stay green; neutral governed prose.
+- Branding constraint from the owner resume instruction: no new product/binary-name literal; `forbidden-literals` and branding structure guards stay green; the registry's only change is the two reference pages the new command families require; neutral governed prose.
 - Regression pin movements for help/reference coverage, reference-page parity, install conformance, content inventory, exports parity, error-table sync, doc-conformance phrase table, naming-boundary, state-additivity baseline, ignore/namespace rules, and the changeset gate.
 - Delivery hygiene: `.ados-claude` regeneration freshness; changeset before first gate; both scans deterministic and offline; `pnpm check` as the final gate.
 
@@ -56,8 +56,8 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 
 ## 2. References
 
-- Change specification: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md` v1.2 (esp. §4.1, §5.1, §8.5, §9, §12, §17, Appendix E; v1.2 extends the broader current-truth sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`).
-- Implementation plan: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-plan.yaml` (five phases; the SUPPLEMENT schema-constant shape; re-verify-only suites).
+- Change specification: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-spec.md` v1.3 (esp. §4.1, §5.1, §8.5, §9, §12, §17, Appendix E; v1.2 extends the broader current-truth sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`; v1.3 names the three declared compound-rename residues in F-1, F-8, AC-F8-4 and NFR-4 and records that the broader sweep's reasoned exceptions live in the change's pm-notes evidence, never in the committed prose baseline).
+- Implementation plan: `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-plan.yaml` (revision 1.3; five phases; the SUPPLEMENT schema-constant shape; the two-page `forbidden-literals` registry registration declared in phase 2; re-verify-only suites).
 - Decision records: `doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md` (v1.3), `doc/decisions/ODR-0006-delivery-vocabulary.md`.
 - Testing strategy: `.ai/rules/testing-strategy.md`.
 - Test-plan template: `doc/templates/test-plan-template.md`.
@@ -91,14 +91,14 @@ This plan protects the hard acceptance boundary of GH-408: every delivered opera
 | AC-F5-6 | Product with both `productKey` and `groupKey` is `projects.config-invalid`, no precedence; both files select the preferred one with the ignored legacy path on stderr at exit 0 only | TC-LOCALDECL-006, TC-LOCALDECL-007 | Covered |
 | AC-F6-1 | `config debug` reports `repository-committed`/`repository-local`; files/precedence/keys unchanged | TC-CONFLAYER-001 | Covered |
 | AC-F6-2 | `--enable-repository-local-config` live; `--enable-project-local-config` permanent alias | TC-CONFLAYER-002 | Covered |
-| AC-F7-1 | Governed prose uses owner nouns; no tool-meaning "the product" | TC-PROSE-001, TC-PROSE-002, TC-REGRESSION-001 | Covered |
+| AC-F7-1 | Governed prose uses owner nouns; no tool-meaning "the product" | TC-PROSE-001, TC-PROSE-002, TC-PROSE-004, TC-REGRESSION-001 | Covered |
 | AC-F7-2 | Help/reference/guides use product/repository/clone nouns; aliases documented; retained error ids listed without quoting `project`-worded summaries | TC-PROSE-002, TC-REGRESSION-001 | Covered |
 | AC-F7-3 | `.ados-claude` regenerated; CI freshness check passes | TC-PROSE-003 | Covered |
 | AC-F7-4 | Broader current-truth sweep (spec/overview/planning current truth incl. concepts/templates/.ai-agent/.opencode README/root README/handbook, plus `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh`, `scripts/deliver-ticket.sh`) reports zero unlisted adopter "project" and zero tool-meaning "the product"; historical pages excluded | TC-PROSE-004 | Covered |
 | AC-F8-1 | Whole-tree head scan reports zero unlisted `projectKey`/`repoKey`/`groupKey` | TC-NAMEFENCE-001 | Covered |
 | AC-F8-2 | Post-base fence fails on a new offender or retired-noun segment unless baselined with a reason | TC-NAMEFENCE-002 | Covered |
 | AC-F8-3 | Baseline schema bumped, base deliberately re-pointed, unreachable base fails closed, stale entry fails | TC-NAMEFENCE-003 | Covered |
-| AC-F8-4 | Compound clone-identity/product-scope identifiers renamed; non-bare grep over the same `.ts`/`.tsx` roots reported as evidence; tracker words exempt | TC-NAMEFENCE-004 | Covered |
+| AC-F8-4 | Compound clone-identity/product-scope identifiers renamed; non-bare grep over the same `.ts`/`.tsx` roots reports zero unrenamed outside exactly three declared residues; tracker words exempt | TC-NAMEFENCE-004 | Covered |
 | AC-F8-5 | Allow-list entries classified as fence-self/alias-renderer/persistence-boundary/persisted-name-pin, counts recorded; a stale entry fails | TC-NAMEFENCE-005 | Covered |
 | AC-F9-1 | Prose scan runs in `pnpm check` over governed surfaces; zero unlisted occurrences | TC-PROSCAN-001 | Covered |
 | AC-F9-2 | Prose baseline entries carry reasons, shrink-only, stale entry fails | TC-PROSCAN-002 | Covered |
@@ -130,7 +130,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | NFR-1 | Legacy success payloads byte-identical (0-byte delta incl. field order) | Pinned goldens for `repos.v1`, `projects.v1`, `project-groups.v1` | TC-CLONES-002, TC-PRODUCTS-002, TC-PRODUCTS-004, TC-COMPAT-001 |
 | NFR-2 | Alias error objects byte-identical (code, summary, hint, category, retryability, consequence, projection) | Error-object fixtures over every delivered identity; stderr-only precedence warning excluded from payloads | TC-CLONES-003, TC-PRODUCTS-003, TC-PRODUCTS-005, TC-EXCEPTIONS-003, TC-LOCALDECL-007 |
 | NFR-3 | 100% legacy commands/flags/files/paths resolve and behave as before | Legacy-resolution sweep matrix | TC-FLAGS-002, TC-CONFLAYER-002, TC-LOCALDECL-001, TC-COMPAT-001, TC-REGRESSION-002 |
-| NFR-4 | Whole-tree head scan: 0 unlisted occurrences; every allow-list entry classified and counted; 0 unrenamed compounds | Head-scan over `.ts`/`.tsx` under `packages/`, `tests/`, `scripts/checks/` with pinned, categorised allow-list; non-bare grep | TC-NAMEFENCE-001, TC-NAMEFENCE-004, TC-NAMEFENCE-005 |
+| NFR-4 | Whole-tree head scan: 0 unlisted occurrences; every allow-list entry classified and counted; 0 unrenamed compounds outside the three declared residues | Head-scan over `.ts`/`.tsx` under `packages/`, `tests/`, `scripts/checks/` with pinned, categorised allow-list; non-bare grep naming its residues | TC-NAMEFENCE-001, TC-NAMEFENCE-004, TC-NAMEFENCE-005 |
 | NFR-5 | Post-base fence: 0 unlisted; stale entry fails | Fence mutation tests + baseline validation | TC-NAMEFENCE-002, TC-NAMEFENCE-003 |
 | NFR-6 | Prose scan: 0 unlisted; shrink-only baseline | Prose scan + mutation tests | TC-PROSCAN-001, TC-PROSCAN-002 |
 | NFR-7 | 100% old-id markers/indexes/local declarations load; persisted field names unchanged | Legacy-read fixtures + field-name assertions; member locator mapping | TC-CLONEID-001..004, TC-LOCALDECL-001, TC-LOCALDECL-005 |
@@ -182,11 +182,11 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | TC-PROSE-001 | Governed prose nouns; no tool-meaning "the product" | Regression | Manual + Automated | High | AC-F7-1 |
 | TC-PROSE-002 | Help/reference/guides nouns, aliases, error ids without summaries | Manual | Manual | High | AC-F7-2 |
 | TC-PROSE-003 | `.ados-claude` regenerated and CI freshness passes | Regression | Check | High | AC-F7-3, NFR-9 |
-| TC-PROSE-004 | Broader current-truth sweep: zero unlisted adopter "project" and tool-meaning "the product" | Regression | Manual + Contract | High | AC-F7-4 |
+| TC-PROSE-004 | Broader current-truth sweep: zero unlisted adopter "project" and tool-meaning "the product" | Regression | Manual + Contract | High | AC-F7-4, AC-F7-1 (matcher cases) |
 | TC-NAMEFENCE-001 | Whole-tree head scan reports zero unlisted tokens | Contract | Check | Critical | AC-F8-1, NFR-4 |
 | TC-NAMEFENCE-002 | Post-base fence fires on new offender/retired-noun segment | Negative | Check | Critical | AC-F8-2, NFR-5 |
 | TC-NAMEFENCE-003 | Schema bump, base re-point, fail-closed, stale entry fails | Negative | Check | Critical | AC-F8-3, NFR-5 |
-| TC-NAMEFENCE-004 | Compound identifiers renamed; non-bare grep reports zero unrenamed, tracker words exempt | Contract | Check | Critical | AC-F8-4, NFR-4 |
+| TC-NAMEFENCE-004 | Compound identifiers renamed; non-bare grep reports zero unrenamed outside three declared residues, tracker words exempt | Contract | Check | Critical | AC-F8-4, NFR-4 |
 | TC-NAMEFENCE-005 | Allow-list classified by category with counts; stale entry fails | Contract | Check | Critical | AC-F8-5, NFR-4 |
 | TC-PROSCAN-001 | `pnpm check` runs prose scan; zero unlisted | Contract | Check | Critical | AC-F9-1, NFR-6 |
 | TC-PROSCAN-002 | Prose baseline reasons, shrink-only, stale entry fails | Negative | Check | High | AC-F9-2, NFR-6 |
@@ -828,26 +828,26 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Scenario Type**: Regression
 **Impact Level**: Critical
 **Priority**: High
-**Related IDs**: F-7, AC-F7-4
+**Related IDs**: F-7, AC-F7-4, AC-F7-1 (matcher cases)
 **Test Type(s)**: Manual, Contract
 **Automation Level**: Semi-automated
 **Target Layer / Location**: recorded sweep using the `scripts/checks/vocabulary-prose.ts` matcher over an explicit broader path set (not wired into `pnpm check`); matcher fixtures in `tests/checks/vocabulary-prose.test.ts`; evidence in `doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary/chg-GH-408-pm-notes.yaml`
 **Tags**: @docs, @lint
 
 **Preconditions**:
-- The spec v1.2 broader set is present at the change head: `doc/spec/**`, `doc/overview/**`, the `doc/planning/**` current-truth pages (including `doc/planning/concepts/**`), `doc/templates/**`, `.ai/agent/**`, `.opencode/README.md`, the root `README.md`, `doc/documentation-handbook.md`, `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`.
+- The spec v1.3 broader set (widened in v1.2, unchanged in v1.3) is present at the change head: `doc/spec/**`, `doc/overview/**`, the `doc/planning/**` current-truth pages (including `doc/planning/concepts/**`), `doc/templates/**`, `.ai/agent/**`, `.opencode/README.md`, the root `README.md`, `doc/documentation-handbook.md`, `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`.
 - The sweep uses the same matcher and exclusions as the governed scan; the two shell scripts are read under the same comment-line plus usage/heredoc rule as `scripts/install.sh`.
 
 **Steps**:
 1. Run the recorded sweep with the governed scan's matcher/exclusions over exactly the broader set (no widening of the permanent `pnpm check` set), naming the path set including `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`.
 2. Exclude `doc/inception/**`, `doc/changes/**` and `doc/decisions/**` as historical and confirm they are not read.
 3. Assert zero unlisted adopter "project" (repository or product by meaning) and zero tool-meaning "the product"; an occurrence meaning the deliverable is either rewritten or recorded with a reason.
-4. Assert the matcher cases as planted violations in `tests/checks/vocabulary-prose.test.ts`: case-insensitive whole word (`Project` hits); hyphen and space are boundaries (`project-specific`, `project generated` hit); camel compounds are not the noun (`projectKey`, `ProjectX` do not hit as the noun); plural `projects` is allowed as the retained alias or the English verb; a quoted historical title that cites its record/ticket is allowed; an external vendor's own noun is allowed only through a reasoned baseline entry — `Google Cloud project` (referring to the vendor's resource) passes only when a baseline entry for that path carries a non-empty reason and matches no other occurrence, and fails with no entry or with an entry whose reason is empty; in `scripts/install.sh` only comment lines and usage/heredoc bodies are scanned, so `require_project_root` never hits; the `CLAUDE.md` symlink is deduplicated against `AGENTS.md` and scanned once.
+4. Assert the matcher cases as planted violations in `tests/checks/vocabulary-prose.test.ts`: case-insensitive whole word (`Project` hits); hyphen and space are boundaries (`project-specific`, `project generated` hit); camel compounds are not the noun (`projectKey`, `ProjectX` do not hit as the noun); plural `projects` is allowed as the retained alias or the English verb; a quoted historical title that cites its record/ticket is allowed; an external vendor's own noun is allowed only through a reasoned entry — `Google Cloud project` (referring to the vendor's resource) passes only when the change's sweep evidence records an entry for that path with a non-empty reason that matches that occurrence and no other, and fails with no entry or with an entry whose reason is empty; a broader-set reasoned entry is recorded in the change's pm-notes evidence, never in the committed `pnpm check` prose baseline (spec v1.3 F-7), so the permanent baseline's stale-entry rule never carries a page the permanent scan does not govern; in `scripts/install.sh` only comment lines and usage/heredoc bodies are scanned, so `require_project_root` never hits; the `CLAUDE.md` symlink is deduplicated against `AGENTS.md` and scanned once.
 5. Assert the machine-token case: an environment-variable token such as `GOOGLE_PROJECT_ID` never hits, because the retired noun is matched as a case-insensitive whole word against prose and a screaming-snake token is a machine token, not the noun.
 6. Record the command, the path set, the excluded roots, the counts and the result in the pm-notes change-head proof.
 
 **Expected Outcome**:
-- The broader current-truth pages (now including `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`) carry zero unlisted adopter "project" and zero tool-meaning "the product"; the matcher cases behave as specified, including the vendor-noun case that is allowed only through a reasoned baseline entry and the `GOOGLE_PROJECT_ID` machine-token case that never matches; `doc/inception/**`, `doc/changes/**` and `doc/decisions/**` are untouched as history; the evidence is recorded in pm-notes and reconciled by the phase-7 doc sync.
+- The broader current-truth pages (now including `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh`) carry zero unlisted adopter "project" and zero tool-meaning "the product"; the matcher cases behave as specified, including the vendor-noun case that is allowed only through a reasoned entry recorded in the sweep evidence (never in the committed baseline) and the `GOOGLE_PROJECT_ID` machine-token case that never matches; `doc/inception/**`, `doc/changes/**` and `doc/decisions/**` are untouched as history; the permanent `pnpm check` prose scan stays the governed set and is not widened to the broader pages; the evidence is recorded in pm-notes and reconciled by the phase-7 doc sync.
 
 #### TC-NAMEFENCE-001 - Whole-tree head scan reports zero unlisted tokens
 
@@ -914,7 +914,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Expected Outcome**:
 - Schema version is the bumped value; the base is deliberately re-pointed; an unreachable base fails closed; a stale entry fails.
 
-#### TC-NAMEFENCE-004 - Compound identifiers renamed; non-bare grep reports zero unrenamed, tracker words exempt
+#### TC-NAMEFENCE-004 - Compound identifiers renamed; non-bare grep reports zero unrenamed outside three declared residues, tracker words exempt
 
 **Scenario Type**: Contract
 **Impact Level**: Critical
@@ -927,16 +927,17 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 
 **Preconditions**:
 - The GH-408 head with the compound-identifier rename landed; the non-bare grep pattern excludes camel compounds of the retired noun that name the tracker's own word.
+- The compound rename leaves exactly three declared residues and no others: (a) `PROJECT_KEY_PATTERN`, kept as the delivered same-value alias beside the exported `CLONE_KEY_PATTERN` (a legacy alias definition, not an unrenamed code name); (b) the two fence-self literals in `scripts/checks/new-code-naming.ts` and its baseline, because the check must spell the tokens it refuses; (c) the scanner helper name, until phase 3 renames it.
 - The tracker-word exemption is asserted as a rule, not against a live occurrence: no `jiraProject`, `githubProject` or `jiraProjectKey` occurrence exists at the change base, so the exemption is vacuous today and becomes meaningful only if a tracker integration introduces such an identifier.
 
 **Steps**:
 1. Run the non-bare grep over the same three roots for compound identifiers whose camel/snake/kebab segment denotes the clone identity or product scope (e.g. `projectKeyFor`, `repoKeyOf`, `repoKeys`, `resolveProjectScope`), naming the actual consumer paths `packages/cli/src/edge.ts`, `packages/cli/src/production.ts` and `packages/mcp/src/serve.ts`.
-2. Assert zero unrenamed clone-identity or product-scope compounds remain at those paths and elsewhere on the three roots.
+2. Assert zero **unrenamed** clone-identity or product-scope compounds outside those three declared residues — at those paths and elsewhere on the three roots — and that every hit that remains is one of the three, named.
 3. Assert the tracker-word identifiers `jiraProject`, `githubProject` and `jiraProjectKey` are exempt (they do not count as offenders); record that the exemption is vacuous at the change base — the grep finds no such occurrence — so this step asserts the exemption rule itself, not a live identifier.
-4. Record the command, pattern, roots, the vacuity of the tracker-word case and the result as change evidence in the pm-notes/plan phase evidence.
+4. Record the command, the pattern, the roots, the three declared residues by name (`PROJECT_KEY_PATTERN` alias, the fence-self pair, the scanner helper), the vacuity of the tracker-word case and the result as change evidence in the pm-notes/plan phase evidence.
 
 **Expected Outcome**:
-- Every listed compound identifier is renamed under F-1, including `resolveProjectScope` at `packages/cli/src/edge.ts`, `packages/cli/src/production.ts` and `packages/mcp/src/serve.ts`; the non-bare grep reports zero unrenamed clone-identity or product-scope compounds; the tracker's own words are exempt by rule, with the exemption recorded as vacuous at the change base; the evidence is recorded.
+- Every listed compound identifier is renamed under F-1, including `resolveProjectScope` at `packages/cli/src/edge.ts`, `packages/cli/src/production.ts` and `packages/mcp/src/serve.ts`; the non-bare grep reports zero unrenamed clone-identity or product-scope compounds outside the three declared residues, and the recorded evidence names those residues rather than reporting a bare zero; the tracker's own words are exempt by rule, with the exemption recorded as vacuous at the change base; the evidence is recorded.
 
 #### TC-NAMEFENCE-005 - Allow-list classified by category with counts; stale entry fails
 
@@ -1127,15 +1128,15 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 **Tags**: @lint, @branding
 
 **Preconditions**:
-- The rename edits that add user-facing names/paths/URLs.
+- The rename edits that add user-facing names/paths/URLs, including the two new M4 reference pages `doc/planning/oss-tooling/milestones/m4/commands/clones.md` and `doc/planning/oss-tooling/milestones/m4/commands/products.md` that phase 2 creates; the delivered `forbidden-literals` scan refuses a user-facing doc absent at the registry's `corpusBaseline` unless it is in `registered`.
 
 **Steps**:
-1. Run the forbidden-literal scan over the delivered scopes.
+1. Run the forbidden-literal scan over the delivered scopes: `pnpm check:forbidden-literals` and the delivered mutation suite `tests/checks/forbidden-literals.test.ts`.
 2. Assert no new working-name/product-name literal or default is committed; names resolve from the brand identity.
-3. Confirm the registry allow-list did not widen.
+3. Assert the registry edit is exactly the two-page registration and nothing beyond it: `registered` gains exactly `doc/planning/oss-tooling/milestones/m4/commands/clones.md` and `doc/planning/oss-tooling/milestones/m4/commands/products.md`, with no duplicate and every other entry byte-identical; `corpusBaseline`, `seedLiterals`, `scopeClasses` and `allowlist` are unchanged, the `priorNamespace` classes (its seeds, scope selection, neutral sites, declared corpora and shim-registry site authority) are unchanged, and no other key widens.
 
 **Expected Outcome**:
-- The scan passes with an unchanged allow-list; no hardcoded product/binary name is introduced.
+- The scan passes; the only registry change is those two reference pages of the new `clones`/`products` families in `registered`; no hardcoded product/binary name or default is introduced, and no baseline commit, scope class, seed literal, allow-list entry or prior-namespace site is added or widened.
 
 #### TC-BRAND-002 - Branding structure guard green; neutral governed examples
 
@@ -1348,7 +1349,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | TC-EXCEPTIONS-003 | error fixtures + `tests/checks/error-table-sync.test.ts` | `bun test tests/checks/error-table-sync.test.ts` | Existing – Update |
 | TC-GH401-001 | `tests/checks/reference-page-parity.test.ts`, `help-guide-coverage.test.ts` | `bun test tests/checks/help-guide-coverage.test.ts` | Existing – Update |
 | TC-ODR-001 | `doc/decisions/**`; `tests/checks/decision-record.test.ts` (grow `GH335_RECORDS` or add an ODR list for ODR-0007) | `bun test tests/checks/decision-record.test.ts` + manual | Existing – Update + Manual |
-| TC-BRAND-001 | `tests/checks/forbidden-literals.test.ts`, registry | `pnpm check:forbidden-literals` | Existing – No Change (re-verify) |
+| TC-BRAND-001 | `scripts/checks/forbidden-literals.registry.json` (`registered` gains exactly the two M4 reference pages); `tests/checks/forbidden-literals.test.ts` (re-verify) | `pnpm check:forbidden-literals` + `bun test tests/checks/forbidden-literals.test.ts` | Existing – Update (registry only) |
 | TC-BRAND-002 | `tests/structure/branding-seam.test.ts`, `branding-contract.test.ts` | `bun test tests/structure/branding-seam.test.ts` | Existing – No Change (re-verify) |
 | TC-HYGIENE-001 | `.changeset/`, `tests/structure/changeset-additivity.test.ts` | `bun test tests/structure/changeset-additivity.test.ts` | Existing – No Change (re-verify) |
 | TC-COMPAT-001 | cross-suite matrix (§7.1 rows above); `projects-state-scope-policy.test.ts`, `declared-product-key.test.ts` for `--project-root`/container | `bun test tests/behaviour tests/structure` | Existing – No Change (re-verify) |
@@ -1365,7 +1366,7 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | `tests/checks/reference-page-parity.test.ts` | Extend `pageFor` with `products`/`clones` roots; keep `projects`/`repos` alias pages; `dispatch` family count unchanged by this change. |
 | `tests/checks/install-conformance-mutants.test.ts` | Extend family-count/tail mutants to the new families; coverage-inventory mutants both directions. |
 | `tests/structure/content-inventory.test.ts` + `tests/structure/inventory.json` | Register new files (`scripts/checks/vocabulary-prose.ts`, its baseline test, new goldens/fixtures, `products.local.yaml` ignore coverage); executable allowances for new check modules. |
-| `tests/checks/exports-parity.test.ts` | Update if `cloneKey`/`productKey`/new schema constants add package exports; keep export map in parity. |
+| `tests/checks/exports-parity.test.ts` | **Existing – No Change (re-verify).** It drives `attw --pack` over each package's built `dist` declarations and export maps, not the exported names; the added `cloneKey`/`productKey` schema constants do not move it, and the plan holds it re-verify-only. |
 | `tests/checks/error-table-sync.test.ts` | Identity rows unchanged; reference-page/code sync scans move if retained-code lists are added to pages (list identifiers, not summaries). |
 | `tests/checks/doc-conformance.test.ts` + the GH-242 spec §16.1.1 phrase table | Move stale/required phrases (e.g. stale "committed `projects.yaml`"; add `products.local.yaml`/new nouns) in the same commit as the page truth. |
 | `tests/structure/naming-boundary.test.ts` | Reconcile "permanent vocabulary is unchanged" to "legacy persisted names kept; new schema ids on new writes"; assert the marker file/fields and the container/`--project-root` stay, and the new-write schema constants. |
@@ -1375,10 +1376,11 @@ All 37 spec ACs (AC-F1-1 through AC-F12-1, including AC-F5-5, AC-F5-6, AC-F7-4, 
 | `tests/fixtures/events/state-additivity-baseline.json` (+ `event-state-additivity.test.ts`, `queue-additivity.test.ts`, `cross-repository-contract.test.ts`) | Under the plan's SUPPLEMENT shape the delivered `PROJECT_IDENTITY_SCHEMA`/`HOST_INDEX_SCHEMA` constants keep their names and values; the baseline **gains** the new-write constants (additive) and does not move the delivered ones (OQ-TP-4 resolved). |
 | `tests/checks/ignore-rules.test.ts`, `ignore-rules-namespace.test.ts`, `tests/checks/namespace-tree.test.ts` | Add the `.*/products.local.yaml` ignore rule and namespace-tree coverage beside `.*/projects.yaml`; keep `.*/config.local.yaml`. |
 | `tests/checks/ci-checks.test.ts`, `ci-wiring.test.ts`, `harness-ci-parity.test.ts` | Wire `vocabulary-prose.ts` into `pnpm check` and CI; keep parity with the aggregate. |
-| `tests/checks/allowlist-tripwire.test.ts` | Register the new prose allow-list/baseline files if they add allowlists. |
+| `tests/checks/allowlist-tripwire.test.ts` | **Existing – No Change (re-verify).** The tripwire is the credential-table allowlist (the command allowlist and the shipped table snapshot), not a vocabulary register; the new prose allow-list and baseline are not credentials and do not register here. The plan declares it re-verify-only. |
 | `tests/structure/changeset-additivity.test.ts` | **Existing – No Change (re-verify).** It pins the existing changesets by digest and only requires the added five-package minor changeset to be present and valid; no edit lands. |
+| `scripts/checks/forbidden-literals.registry.json` (the scan and its suite stay re-verify-only) | **Existing – Update (registry only).** Phase 2 creates `doc/planning/oss-tooling/milestones/m4/commands/clones.md` and `products.md`; the scan refuses a user-facing doc absent at the registry's `corpusBaseline` unless it is listed, so `registered` gains exactly those two pages in the same commit. `corpusBaseline`, `seedLiterals`, `scopeClasses`, `allowlist` and the `priorNamespace` classes stay unchanged — the registry is not widened, and its trigger stays scoped to that registration. No suite edit is needed: the suites that read the live registry seed synthetic registries or compare against its own length. |
 | `tests/checks/identity-docs.test.ts` | Reconcile installer prose (`scripts/install.sh`) and any installer URL/name to the brand identity (neutral). |
-| `tests/checks/prompt-conformance.test.ts`, `prompt-conformance-mutants.test.ts` | Prompt-surface prose sweep; no retired noun outside allowed uses. |
+| `tests/checks/prompt-conformance.test.ts`, `prompt-conformance-mutants.test.ts` | **Existing – No Change (re-verify).** It pins plan-progress, hand-edited phase state, raw git writes and the PR-URL write rule in the lifecycle prompts; it pins no retired noun and needs no edit for the prose sweep. The plan declares both files re-verify-only. |
 
 Recorded change evidence (not a pin movement, recorded in `chg-GH-408-pm-notes.yaml` per Appendix E): the broader current-truth sweep over `doc/spec/**`, `doc/overview/**`, `doc/planning/**` current truth (incl. `concepts/**`), `doc/templates/**`, `.ai/agent/**`, `.opencode/README.md`, root `README.md`, `doc/documentation-handbook.md`, `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh` (TC-PROSE-004); the non-bare compound grep over the same `.ts`/`.tsx` roots with tracker words exempt by rule (vacuous at the change base) (TC-NAMEFENCE-004); and the four-category allow-list counts (TC-NAMEFENCE-005).
 
@@ -1419,6 +1421,7 @@ Recorded change evidence (not a pin movement, recorded in `chg-GH-408-pm-notes.y
 | 1.0 | 2026-11-30 | test-plan-writer agent (GH-408) | Initial test plan: 43 TCs across 18 families, all 32 spec ACs mapped, NFR-1..NFR-10 verified, byte/error fixtures and regression pin movements named, branding constraint and delivery hygiene covered |
 | 1.1 | 2026-11-30 | test-plan-writer agent (GH-408) | DoR iteration 1 remediation (findings 1, 2, 5, 7, 8, 9) against spec v1.1 and ODR-0007 v1.3; existing TC IDs and structure kept. Traceability extended to all 37 ACs via 6 new TCs (TC-LOCALDECL-005..007, TC-PROSE-004, TC-NAMEFENCE-004/005); now 49 TCs across 18 families. Local-declaration member-locator, product-level conflict and stderr-only precedence warning added (AC-F5-5, AC-F5-6); broader current-truth sweep with the matcher cases added (AC-F7-4); compound-identifier non-bare grep and classified/counted allow-list added (AC-F8-4, AC-F8-5). TC-ODR-001 now extends `tests/checks/decision-record.test.ts` (its `GH335_RECORDS` list does not read ODR-0007); TC-FLAGS-004 asserts `input.value.rejected` and exit 1; TC-COMPAT-001 adds the `--project-root`/container/reserved-key step. §7.2 corrected: only `tests/structure/vocabulary-conformance.test.ts` is edited, the three vocabulary suites and `changeset-additivity.test.ts` are No Change (re-verify). Plan link set; OQ-TP-4 resolved by the plan's SUPPLEMENT decision. |
 | 1.2 | 2026-11-30 | test-plan-writer agent (GH-408) | Small revision against spec v1.2; AC count stays 37 and every TC ID, coverage row and family count is unchanged. TC-PROSE-004 broadens the recorded sweep to `doc/tools/**`, `doc/quality/**`, `scripts/uninstall.sh` and `scripts/deliver-ticket.sh` (same set as spec v1.2) and adds two matcher cases: an external vendor's own noun (`Google Cloud project`) allowed only through a reasoned baseline entry, and the environment-variable machine token `GOOGLE_PROJECT_ID` that never matches. TC-NAMEFENCE-004 corrects the cited consumer path — `packages/cli/src/events.ts` does not exist — to the real consumers `packages/cli/src/edge.ts`, `packages/cli/src/production.ts` and `packages/mcp/src/serve.ts`, and records that the tracker-word exemption is vacuous at the change base (no `jiraProject`/`githubProject`/`jiraProjectKey` occurrence exists), so the TC asserts the exemption rule rather than a live occurrence. References point at spec v1.2; §7.2 recorded evidence follows the widened path set. |
+| 1.3 | 2026-11-30 | test-plan-writer agent (GH-408) | DoR iteration 2 remediation (`readiness-review/readiness-iter-2.md`, findings 1, 2 and 7) against spec v1.3; AC count stays 37 and TC count stays 49, every TC ID and family kept. TC-BRAND-001 and its §7.1 row now assert one thing: no new working-name/product-name literal, `forbidden-literals` green, and the registry's only edit is `registered` gaining exactly the two new M4 reference pages (`clones.md`, `products.md`) with `corpusBaseline`, `seedLiterals`, `scopeClasses`, `allowlist` and the `priorNamespace` classes unchanged — no widening beyond that; §7.2 gains the registry row. TC-NAMEFENCE-004, its precondition, the AC-F8-4 row and the NFR-4 row state the three declared compound residues (`PROJECT_KEY_PATTERN` alias beside `CLONE_KEY_PATTERN`, the fence-self literals in `scripts/checks/new-code-naming.ts` and its baseline, the scanner helper until phase 3) and assert zero unrenamed compounds outside them, with the grep evidence naming them. Three §7.2 rows (`allowlist-tripwire`, `exports-parity`, `prompt-conformance*`) read Existing – No Change (re-verify) and say why; the AC-F7-1 coverage row adds TC-PROSE-004, where the matcher cases are planted. TC-PROSE-004 records broader-set reasoned entries in the sweep evidence, never in the committed prose baseline (spec v1.3 F-7), so the permanent `pnpm check` scan stays the governed set. References point at spec v1.3. |
 
 ## 10. Test Execution Log
 
