@@ -9,7 +9,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-11-30T05:14:32.785Z }
   specification: { started: null, completed: 2026-11-30T05:52:41.895Z }
   test_planning: { started: null, completed: 2026-11-30T10:14:56.516Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-11-30T10:49:42.622Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -156,6 +156,33 @@ decisions:
       working-name literal is committed, and the forbidden-literals guard plus
       the branding structure guard stay green. The governed prose uses neutral
       examples only; the change adds no product or binary name literal."
+    date: "2026-11-30"
+  - text: "Delivery plan accepted at PM validation: chg-GH-408-plan.yaml, schema
+      delivery.plan.v1, tier full, five phases (plan validate: verdict=valid,
+      readyForDevelopment=true; lint plan: valid). Phase 1 lands ODR-0007, the
+      register/index rows, the five-package minor changeset, and the pre-change
+      byte captures (repos.v1 and project-groups.v1 goldens; nine error-object
+      fixtures). Phase 2 is the atomic code rename (persisted boundaries,
+      in-memory cloneKey/productKey, alias renderers, live products/clones
+      families, flags, local declaration, configuration layers) with its pinned
+      counts and phrases. Phase 3 sweeps the governed prose and regenerates
+      .ados-claude. Phase 4 delivers the two fences (extended code fence with
+      the whole-tree head proof; the prose scan) wired into pnpm check and CI.
+      Phase 5 reconciles the remaining spec/overview/planning/reference pages
+      and runs the full battery. 374 declared paths, disjoint phases, every
+      existing path verified at base."
+    date: "2026-11-30"
+  - text: "Plan-level decisions settled at validation: the schema-id constants are
+      SUPPLEMENTED, never re-pointed (PROJECT_IDENTITY_SCHEMA and
+      HOST_INDEX_SCHEMA keep their delivered values as the legacy read ids; new
+      constants beside them carry the new-write ids; the state-additivity
+      baseline gains the new constants), so the delivered pins stay truthful.
+      Bash scripts and their shell tests are deliberately not renamed: they read
+      payload and persisted names that stay, are outside both fences, and
+      renaming them would break the persisted-field boundary they exercise.
+      CLAUDE.md is a tracked symlink to AGENTS.md and is not edited separately.
+      No product or binary name literal is added; the forbidden-literals
+      registry is not widened."
     date: "2026-11-30"
 open_questions: []
 blockers: []

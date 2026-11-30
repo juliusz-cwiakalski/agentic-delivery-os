@@ -1,0 +1,1093 @@
+schemaVersion: delivery.plan.v1
+workItemRef: GH-408
+# ---------------------------------------------------------------------------
+# Title (tracker title, adopted verbatim): M4-S40: Mechanical rename to the
+# product vocabulary: projectKey and repoKey to cloneKey, projects to products,
+# repos to clones, and the two meanings of --project (M4)
+# Sources: chg-GH-408-spec.md (v1.0; F-1..F-12, DM-1..DM-8, NFR-1..NFR-10,
+# AC-F1-1..AC-F12-1, Appendix A the compatibility boundary, section 12 the
+# owner-acceptance items), chg-GH-408-test-plan.md (v1.0; 18 families, 43
+# TCs, section 7.2 the pin movements), ODR-0007 v1.2 (Proposed) and ODR-0006.
+#
+# Plan-level constants and constraints (the agent prompt's template defines
+# structure; these lines carry only what every phase relies on):
+#   - Compatibility boundary (spec Appendix A), the hard acceptance edge:
+#     byte-identical on success AND error: the repos.v1, projects.v1 and
+#     project-groups.v1 payloads (field names, order, values), projects list
+#     --flat, the six projects.* and three repos.* identities and their
+#     delivered project/repos-worded runtime text (code, summary,
+#     remediationHint, category, retryable, consequence, projectionClass);
+#     every persisted field, file and array name (projectKey,
+#     projectIdentifier, basename, project-identity.json, host-index.json,
+#     projects[], revision, the plan/closeout/queue/verify-gate repoKey);
+#     the <host root>/projects/ container and --project-root. Changed on new
+#     writes only: delivery.products.identity.v1 (a minted marker),
+#     delivery.products.host-index.v1 (a maintenance rewrite),
+#     delivery.products.local.v1 (an operator-authored declaration); both ids
+#     are accepted on read and an existing create-once marker is never
+#     rewritten. No data migration exists (NG-1).
+#   - Live names (ODR-0007 DC-1..DC-6, DC-9): products, clones, cloneKey,
+#     productKey, products.local.yaml, repository-committed/repository-local,
+#     --product, --clone, --enable-repository-local-config. Permanent legacy
+#     aliases (DC-2..DC-5, DC-8, DC-9): projects, repos, --project per
+#     command, --flat (only on projects list), projects.yaml,
+#     project-groups.v1, projects.v1, repos.v1, the projects.* and repos.*
+#     identities, --enable-project-local-config.
+#   - Schema-id constant shape, fixed by this plan (test plan OQ-TP-4 left it
+#     to delivery; this plan takes the shape that keeps every delivered pin
+#     truthful and the phase boundaries green): SUPPLEMENT, never re-point.
+#     PROJECT_IDENTITY_SCHEMA and HOST_INDEX_SCHEMA keep their delivered
+#     names and values as the legacy read ids; new constants beside them
+#     carry the new-write ids; the parse accepts both. Rationale:
+#     tests/structure/naming-boundary.test.ts pins
+#     'PROJECT_IDENTITY_SCHEMA = "delivery.projects.identity.v1"' and
+#     tests/fixtures/events/state-additivity-baseline.json pins the delivered
+#     constant names to their values, so the baseline GAINS the new constants
+#     (additive) instead of moving, and naming-boundary.test.ts is edited
+#     once, in phase 3, for its guide pins only.
+#   - Why the code is ONE phase (phase 2): the in-memory rename is atomic at
+#     the type level. packages/core/src/contracts/projects.ts holds the
+#     identity-marker, host-index and local-declaration types and every
+#     family and payload constant; packages/cli/src/edge.ts, entrypoint.ts,
+#     production.ts and help.ts each consume those types AND carry the flags
+#     and the family inventory; packages/adapters/src/file/projects-config.ts
+#     carries both the local-declaration read and the typed layer literal
+#     (ConfigFileLayer) that F-6 renames. Any two-way split of the code puts
+#     at least one of those files in two phases or leaves a boundary red, so
+#     the orchestrator's suggested 2/3/4 split is collapsed into phase 2 and
+#     the plan has five phases instead of seven. Spec section 18's internal
+#     order still binds inside phase 2: additive aliases first, then the live
+#     names, then the byte proofs.
+#   - GH-408 base: the lane's merge-base with main-tools at delivery start
+#     (recorded as a pm-notes entry in phase 1; no commit hash is written in
+#     this document). Every count this plan needs is measured at that base
+#     and re-measured in the phase that moves it; the record's historical
+#     counts are not requirements (spec section 12).
+#   - Branding constraint (owner resume instruction 2026-11-30; NG-5; the
+#     repository rule that the product and binary names are read from
+#     configuration through the resolved brand identity): no new working-name
+#     or product-name literal is committed anywhere; every name-derived value,
+#     example, path or URL resolves through the delivered branding seam;
+#     scripts/checks/forbidden-literals.registry.json is not widened; the
+#     branding structure guards and the forbidden-literals scan stay green;
+#     governed prose uses neutral examples only (acme, example.com).
+#   - Generated artifact: .opencode/agent/** and .opencode/command/** are
+#     canonical; .ados-claude/** is regenerated only by
+#     scripts/build-claude-plugin.sh and committed in the same phase (AGENTS.md
+#     multi-tool rule; CI freshness job verify-claude-build).
+#   - Gate conventions (pm-notes 2026-11-30): every commit goes through the
+#     commit primitive and names its plan phase; each phase ends with its
+#     commit and green targeted tests; gate evidence uses
+#     TMPDIR=$PWD/tmp/tmpdir; only the affected suites run while working and
+#     the whole battery runs once at the gate (about 28 minutes); the pull
+#     request targets main-tools (never main).
+#   - Not renamed, by decision (so that no phase invents scope): the
+#     ados_distribution value project-generated (NG-6, a machine token);
+#     ODR-0003, ODR-0004, ODR-0006 and TDR-0074 (NG-8, unedited, status
+#     Proposed, superseded_by never set); bash scripts and their shell tests
+#     (outside both fences; they read payload and persisted names that stay);
+#     guide file names that carry the noun (a path, which the scan allows);
+#     CLAUDE.md (a tracked symlink to AGENTS.md; not edited separately);
+#     scripts/checks/forbidden-literals.registry.json (re-verify only).
+#   - New file names fixed by this plan (identifiers, not vocabulary):
+#     .changeset/gh-408-mechanical-rename-product-vocabulary-minor.md;
+#     tests/fixtures/projects/legacy-payload-capture.ts;
+#     tests/golden/fixtures/repos-list.json;
+#     tests/golden/fixtures/project-groups-list.json;
+#     tests/fixtures/projects/error-objects/<identity>.json (nine files, one
+#     per projects.*/repos.* identity);
+#     packages/cli/src/commands/clones.ts; packages/cli/src/commands/products.ts;
+#     tests/behaviour/clones-list-contract.test.ts;
+#     tests/behaviour/products-list-contract.test.ts;
+#     tests/behaviour/local-product-declaration.test.ts;
+#     doc/planning/oss-tooling/milestones/m4/commands/clones.md;
+#     doc/planning/oss-tooling/milestones/m4/commands/products.md;
+#     scripts/checks/vocabulary-prose.ts;
+#     scripts/checks/vocabulary-prose.registry.json (allow-list register;
+#     the forbidden-literals.registry.json precedent);
+#     scripts/checks/vocabulary-prose.baseline.json (shrink-only occurrence
+#     baseline; the new-code-naming.baseline.json precedent);
+#     tests/checks/vocabulary-prose.test.ts;
+#     tests/checks/new-code-naming-head-scan.test.ts.
+#   - Re-verify only (never edited, named in exit criteria): the changeset
+#     additivity suite (accepts any valid five-package minor addition), the
+#     exports-parity suite (reads dist and export maps, not export names),
+#     the forbidden-literals scan and registry, the branding seam and contract
+#     guards, the credential allowlist tripwire (a credential table, not a
+#     vocabulary register), the daemon-vocabulary and
+#     credential-vocabulary-invariant suites, delivery-vocabulary.test.ts
+#     (pins ODR-0006, which is not edited).
+# ---------------------------------------------------------------------------
+tier:
+  name: full
+  phases: [1, 2, 3, 4, 5]
+  escalationTriggers:
+    - "any legacy payload success or error byte drift (repos.v1, projects.v1, project-groups.v1, or any of the six projects.* plus three repos.* error objects) against the phase-1 captures, observed at any phase boundary, is a change DEFECT: stop and report to the PM via a pm-notes entry; never regenerate a golden, never weaken an assertion, and never redefine the alias or move a persisted name to go green (NFR-1, NFR-2, NFR-7; TC-CLONES-002/003, TC-PRODUCTS-002..005, TC-EXCEPTIONS-003)"
+    - "a pre-existing suite that can only be greened by weakening a payload or persisted-name assertion is evidence of a forbidden rename of a persisted name or a retired alias: stop and report; never weaken or delete the assertion (NG-1, NG-2, DEC-2, DEC-3)"
+    - "a contradiction between the spec and ODR-0007, or between either and the delivered code truth, found during delivery: stop and report to the PM for a decision through @decision-advisor; the record and the spec are the sources of truth and neither is edited in delivery"
+    - "a needed path outside the declared phase scope: stop and report; the plan is re-declared before the edit lands; never land an undeclared path and never borrow a path declared in another phase (the commit primitive stages the mapped plan-phase scope)"
+    - "widening either scan's allow-list, register or baseline to force a pass, a baseline entry without a non-empty reason, or a stale entry left in place: stop and report; both baselines are shrink-only (NFR-5, NFR-6, RSK-TP-2)"
+    - "a new hardcoded product or binary name in any source, prompt, page or example, or any edit to scripts/checks/forbidden-literals.registry.json: stop and report; every name-derived value resolves through the branding seam and the registry is not widened (owner resume instruction, NG-5, TC-BRAND-001/002)"
+    - "a generated-plugin drift (a .ados-claude file edited by hand, or a freshness failure after scripts/build-claude-plugin.sh): stop and report; the generated tree is regenerated, never hand-edited (NFR-9, TC-PROSE-003, RSK-5)"
+    - "an unreachable naming base (the re-pointed base commit cannot be resolved at run time): the check fails closed; stop and report; the base is re-pointed only deliberately through review and never swapped for a reachable-but-wrong commit (AC-F8-3, RSK-6)"
+    - "the owner rejects ODR-0007 at the pull request: the record is closed Rejected, no earlier record is edited, and no rename code lands; stop and report and do not merge (RSK-9, AC-F12-1)"
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Record, register rows, release changeset, and the pre-change byte captures"
+    kind: planning
+    # Plan detail: land ODR-0007 with its register rows, the lockstep changeset,
+    # and the delivered repos.v1, project-groups.v1, projects.v1 and nine
+    # error-object captures before any rename (record-plus-code; TC-ODR-001,
+    # TC-HYGIENE-001). The summary is the commit subject, so it stays a short
+    # lowercase imperative with no tracker or decision references.
+    summary: "land the record, register rows, changeset, and pre-change byte captures"
+    # AC: owns AC-F12-1 (F-12, DEC-10: ODR-0007 exists as Proposed, names
+    # every clause it supersedes, is listed in the index and register with
+    # its scoped supersessions; ODR-0003, ODR-0004, ODR-0006 and TDR-0074 are
+    # unedited) and the capture precondition of AC-F2-2, AC-F4-2, AC-F4-3,
+    # AC-F10-3 (NFR-1, NFR-2; Appendix C "Alias byte-compatibility").
+    # TC ownership: TC-ODR-001 (automated arm; the manual reading is a
+    # pm-notes entry), TC-HYGIENE-001, the capture half of TC-DETERMINISM-001.
+    # Scope: spec section 18 (record and code ship together; the changeset
+    # lands before the first gate run), section 12, Appendix A; test plan
+    # section 6 "Fixtures to capture BEFORE the first edit".
+    #
+    # The record-plus-code rule (ODR-0003 DC-4, ODR-0004 C-1) is honoured
+    # here: at base, doc/decisions/00-index.md and doc/decisions/00-register.md
+    # already carry their ODR-0007 rows while the record itself is untracked,
+    # so the index link dangles until this commit lands the record. The two
+    # rows are re-verified against the landed record (scoped supersedes: the
+    # ODR-0003 lock as applied to the projects/repos family names; ODR-0004
+    # C-2..C-5, DC-1, DC-2, DC-3, DC-5 and revisit triggers 1 and 4; TDR-0074
+    # C-1's path/schema clause; ODR-0006 not superseded) and are edited only
+    # if a row is wrong. Status stays Proposed with decision_date null; the
+    # owner accepts or rejects at the pull request; merge never auto-accepts.
+    #
+    # The captures (test plan section 6) are produced at the base tree by
+    # tests/fixtures/projects/legacy-payload-capture.ts, the explicit
+    # regeneration path the TypeScript rules require for goldens, run with
+    # TMPDIR=$PWD/tmp/tmpdir: the delivered repos.v1 and project-groups.v1
+    # success payloads on a fixed fixture as verbatim JSON (keys and order)
+    # in tests/golden/fixtures/repos-list.json and
+    # tests/golden/fixtures/project-groups-list.json, and the nine error
+    # objects (code, summary, remediationHint, category, retryable,
+    # consequence, projectionClass, exit code) forced through the legacy
+    # aliases into one JSON file per identity under
+    # tests/fixtures/projects/error-objects/.
+    # tests/golden/fixtures/projects-flat-alias.json is the delivered
+    # projects.v1 golden: it is re-confirmed by its suite and never
+    # regenerated. The old-id identity marker and old-id host index need no
+    # new capture: every delivered fixture under tests/fixtures/projects/ is
+    # already an old-id document and is the legacy-read fixture (DM-1, DM-2).
+    # The capture harness is token-free by construction (it compares bytes,
+    # it never spells a retired identifier) and carries no product or binary
+    # name. Record the GH-408 base as a pm-notes entry for the phase-4
+    # re-point. No rename, no source edit, no CLI grammar change here.
+    #
+    # Exit (all green before the phase commit):
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts
+    #     (TC-ODR-001: the committed index and register rows resolve to a
+    #     tracked Proposed record)
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/changeset-additivity.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/changesets-group.ts
+    #     (TC-HYGIENE-001: a five-package minor changeset exists)
+    #   TMPDIR=$PWD/tmp/tmpdir bun run tests/fixtures/projects/legacy-payload-capture.ts
+    #     run twice with byte-identical outputs (NFR-10, TC-DETERMINISM-001)
+    #   the two success goldens carry exactly the delivered field lists
+    #     (REPOS_ENTRY_FIELDS, PROJECT_GROUP_FIELDS, PROJECT_GROUP_MEMBER_FIELDS)
+    #     and the nine error objects equal the delivered error-table rows
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/projects-flat-alias.test.ts
+    #     (TC-PRODUCTS-004 precondition, re-confirmed)
+    scope:
+      files:
+        - ".changeset/gh-408-mechanical-rename-product-vocabulary-minor.md"
+        - "doc/decisions/00-index.md"
+        - "doc/decisions/00-register.md"
+        - "doc/decisions/ODR-0007-mechanical-rename-product-vocabulary.md"
+        - "tests/checks/decision-record.test.ts"
+        - "tests/fixtures/projects/error-objects/projects.config-invalid.json"
+        - "tests/fixtures/projects/error-objects/projects.identity-unreadable.json"
+        - "tests/fixtures/projects/error-objects/projects.registry-corrupt.json"
+        - "tests/fixtures/projects/error-objects/projects.scope-unavailable.json"
+        - "tests/fixtures/projects/error-objects/projects.state-unavailable.json"
+        - "tests/fixtures/projects/error-objects/projects.unknown-group.json"
+        - "tests/fixtures/projects/error-objects/repos.identity-unreadable.json"
+        - "tests/fixtures/projects/error-objects/repos.registry-corrupt.json"
+        - "tests/fixtures/projects/error-objects/repos.state-unavailable.json"
+        - "tests/fixtures/projects/legacy-payload-capture.ts"
+        - "tests/golden/fixtures/project-groups-list.json"
+        - "tests/golden/fixtures/repos-list.json"
+    interactions:
+      - kind: contract-file
+        target: "tests/golden/fixtures/repos-list.json"
+        role: producer
+      - kind: contract-file
+        target: "tests/golden/fixtures/project-groups-list.json"
+        role: producer
+  - id: 2
+    title: "The mechanical rename: persisted boundaries, in-memory contracts, alias renderers, live families and flags, local declaration, configuration layers, with their pins"
+    kind: delivery
+    # Plan detail: rename in memory to cloneKey and productKey with frozen
+    # persisted names and new-write-only delivery.products.* ids, add the live
+    # products and clones families and the --product/--clone flags with
+    # byte-identical legacy aliases, deliver products.local.yaml and the
+    # repository-* layers, and move every pinned count, inventory and phrase
+    # with its truth (TC-CLONEID, TC-CLONES, TC-FLAGS, TC-PRODUCTS,
+    # TC-LOCALDECL, TC-CONFLAYER, TC-EXCEPTIONS, TC-GH401, TC-COMPAT). The
+    # summary is the commit subject, so it stays a short lowercase imperative
+    # with no tracker or decision references.
+    summary: "rename the code, deliver the live families and flags, move the pins"
+    # AC: owns AC-F1-1..AC-F1-4 (F-1, DM-1, DM-2, DM-7, NFR-7), AC-F2-1,
+    # AC-F2-2 (F-2, DM-3, NFR-1, NFR-2), AC-F3-1..AC-F3-4 (F-3, NFR-3, NG-7),
+    # AC-F4-1..AC-F4-3 (F-4, DM-4, DM-5, NFR-1, NFR-2), AC-F5-1..AC-F5-4 (F-5,
+    # DM-6, NFR-7), AC-F6-1, AC-F6-2 (F-6, DM-8), AC-F10-1..AC-F10-3 (F-10,
+    # DC-7, DEC-3), AC-F11-1 (F-11, DEC-12), and the code half of AC-F7-2
+    # (help and the four m2 reference pages use the owner's nouns and
+    # document the aliases).
+    # TC ownership: TC-CLONEID-001..004, TC-CLONES-001..003, TC-FLAGS-001..004,
+    # TC-PRODUCTS-001..005, TC-LOCALDECL-001..004, TC-CONFLAYER-001/002,
+    # TC-EXCEPTIONS-001..003, TC-GH401-001, TC-COMPAT-001, TC-BRAND-001/002
+    # (the brand guards are re-verified, not edited), the byte half of
+    # TC-DETERMINISM-001.
+    # Scope: spec section 5 (F-1..F-6, F-10, F-11), section 8.3 DM-1..DM-8,
+    # section 8.5, section 9 NFR-1..NFR-3 and NFR-7, section 12 items 1..8,
+    # DEC-1..DEC-7, DEC-9, DEC-12, section 18 (the first two rollout
+    # bullets), section 19 (no migration), section 21, Appendix A; ODR-0007
+    # DC-1..DC-6, DC-8, DC-9 and Implementation Plan items 1..5 and 8; test
+    # plan section 7.1 rows TC-CLONEID..TC-GH401 and section 7.2.
+    #
+    # One code phase; the header states why. Internal order (spec section
+    # 18): additive aliases first, then the live names, then the byte proofs.
+    #
+    # Clone identity and persisted boundaries (F-1, DM-1, DM-2, DM-7).
+    #   - Every TypeScript property, type member, parameter and new-surface
+    #     payload naming the clone identity is cloneKey; the product key is
+    #     productKey. Every persisted field, file and array name is frozen:
+    #     projectKey, projectIdentifier, basename, project-identity.json,
+    #     host-index.json, projects[], revision. The marker and host-index
+    #     parse/serialize boundaries (packages/core/src/app/state-scope.ts,
+    #     packages/core/src/app/host-index.ts,
+    #     packages/adapters/src/file/project-identity.ts) are the ONLY place
+    #     the persisted names and both schema ids live; the in-memory
+    #     contract uses cloneKey and the document boundary maps.
+    #   - Schema ids under the SUPPLEMENT shape fixed in the header: the
+    #     parse accepts delivery.projects.identity.v1 and
+    #     delivery.products.identity.v1 (likewise host-index); a minted
+    #     marker and a maintenance host-index rewrite emit the new ids; an
+    #     existing create-once marker is never rewritten; a state-opening
+    #     invocation that maintains the index re-derives it under the new id
+    #     with projects[]/projectKey unchanged. The state-additivity baseline
+    #     gains the new constants in this commit.
+    #   - Plan, closeout, queue lane and lease keys, and verify-gate rows keep
+    #     the persisted repoKey; the in-memory contract uses cloneKey mapped
+    #     at the document boundary; new documents are written with the
+    #     persisted name so older binaries keep reading them.
+    # Live families and byte-compatible aliases (F-2, F-4, F-10; DM-3..DM-5).
+    #   - clones list (packages/cli/src/commands/clones.ts, new) serves
+    #     clones.v1: data.clones[] with cloneKey, root, stateLocation,
+    #     daemonReachable, handoverState, reversible, handoverGate, plus
+    #     hostIndexRevision; header CLONE. products list
+    #     (packages/cli/src/commands/products.ts, new) serves products.v1:
+    #     data.products[] with productKey, name, optional workspaceRoot,
+    #     members with cloneKey or root, trackerKind, state, health,
+    #     daemonReachable, optional partial/degradedMembers[]; header
+    #     PRODUCT/REPOSITORY; no --flat. products list --product <productKey>
+    #     scopes to one product.
+    #   - repos list, projects list and projects list --flat are permanent
+    #     byte-compatible aliases rendered from ONE model under the legacy
+    #     naming mode (packages/cli/src/commands/repos.ts,
+    #     packages/cli/src/commands/projects.ts, packages/cli/src/output/
+    #     repos-text.ts, packages/cli/src/output/projects-text.ts): repos.v1,
+    #     project-groups.v1 and projects.v1 with 0-byte delta in field names,
+    #     order and values against the phase-1 goldens on success, and the
+    #     six projects.* plus three repos.* error objects byte-identical
+    #     against the phase-1 fixtures on failure, with the delivered runtime
+    #     text on every surface. clones classifies under repos.*; products
+    #     under the product-surface projects.*; no products.* or clones.*
+    #     family is minted (packages/core/src/contracts/error-table.ts is not
+    #     in scope: the identity rows do not move).
+    # Flags (F-3; ODR-0007 DC-3).
+    #   - products list, queue list and status take --product <productKey>;
+    #     board takes --clone <cloneKey>. --project is accepted only where it
+    #     is accepted today (projects list, queue list, status, board) and
+    #     keeps its per-command meaning (product scope on the first three,
+    #     clone identity on board); it is documented as a legacy alias in
+    #     help. A command given both a new flag and --project is refused
+    #     through input.value.rejected, never by silent precedence. --product
+    #     on board is refused; the board stays per-clone and never
+    #     product-scoped; no product is inferred from a clone key. --project-
+    #     root is unaffected. --flat with --project on projects list stays
+    #     refused as delivered. The entrypoint's read-only detection for the
+    #     group-scoped reads recognises --product beside --project.
+    # Local declaration (F-5, DM-6; ODR-0007 DC-5, DC-6).
+    #   - packages/adapters/src/file/projects-config.ts tries
+    #     products.local.yaml (delivery.products.local.v1, productKey) first,
+    #     then projects.yaml (delivery.projects.groups.v1); accepts either
+    #     declared schema id at either path; maps productKey and the legacy
+    #     groupKey to one internal productKey; treats a document with neither
+    #     id as projects.config-invalid; when both files exist the preferred
+    #     file wins and a warning names the ignored legacy path; never
+    #     merges; never writes. The repository ignore rule and the
+    #     runtime-written-file roster cover both names (.gitignore,
+    #     scripts/checks/ignore-rules.ts whose check labels move to the
+    #     repository wording in the same edit, scripts/checks/namespace-tree.ts);
+    #     the brand-free globs stay brand-free. A declared product key
+    #     `projects` (and `unbound`) stays refused.
+    # Configuration layers (F-6, DM-8; ODR-0007 DC-9).
+    #   - CONFIG_LAYERS reads repository-committed and repository-local over
+    #     the unchanged config.yaml and config.local.yaml, precedence chain
+    #     and keys; every consumer that passes the typed layer literal
+    #     (packages/adapters/src/file/*.ts, packages/core/src/config/resolver.ts)
+    #     moves with it. --enable-repository-local-config is live and
+    #     --enable-project-local-config is a permanent alias enabling the same
+    #     layer (packages/cli/src/commands/config.ts, packages/cli/src/edge.ts).
+    #     config debug prints the new labels and carries the one-line
+    #     migration note for a consumer of the old values; the old labels
+    #     remain in no input surface. The typed values are not persisted.
+    # GH-401 fit (F-11, DEC-12): the products family exists with list and
+    # no --flat, so products import joins it later without a rename.
+    #
+    # Pinned truth moves in THIS commit with the truth it pins. Inventory at
+    # base, re-measured here; no count is copied from any record or ticket:
+    #   - the prompt-required inventory (packages/cli/src/help/
+    #     prompt-required-commands.ts) gains products and clones, and every
+    #     family-count pin and fixture moves with it: tests/fixtures/
+    #     help-guide/coverage.json, tests/fixtures/entrypoint/alias-baseline.json,
+    #     tests/fixtures/metrics/mounting.ts, tests/fixtures/supervise/
+    #     mounting.ts and their mounting, reachability, retirement, entrypoint
+    #     and composition suites; help/reference coverage
+    #     (scripts/checks/help-guide-coverage.ts, tests/checks/
+    #     help-guide-coverage.test.ts) and reference-page parity
+    #     (tests/checks/reference-page-parity.test.ts) gain the new families
+    #     and their M4 reference pages while the projects and repos rows stay;
+    #     the install-conformance mutants follow.
+    #   - reference and registry pages: the new M4 pages document the live
+    #     families; the m2 projects, repos, board and queue pages document
+    #     the aliases, the live flags and the retained error-code identifiers
+    #     as legacy identities WITHOUT quoting the project-worded runtime
+    #     summaries, and preserve verbatim the board sentences
+    #     tests/structure/naming-boundary.test.ts pins ("`--project <key>`
+    #     takes a clone identity", the option row, "never enumerates groups");
+    #     no help or page claims a group-scoped board; the command-registry
+    #     family rows move with the code (ODR-0004 C-6) and its inventory
+    #     sentence states the count as measured.
+    #   - inventories: tests/structure/inventory.json (the per-package file
+    #     set) gains the two new command modules; tests/fixtures/ports/
+    #     v1-contract-inventory.json gains the new contract exports in both
+    #     directions; tests/fixtures/events/state-additivity-baseline.json
+    #     gains the new schema-id constants.
+    #   - the phrase table tests/checks/doc-conformance.test.ts is edited
+    #     ONCE, here: its family-count rows (feature-install-lifecycle.md,
+    #     cli-command-registry.md, doc/quality/test-specs/
+    #     test-spec-loop-supervision.md) and its layer-wording rows
+    #     (feature-config-layer.md; doc/guides/provider-conditions-and-parks.md,
+    #     the one governed guide swept in full here rather than in phase 3
+    #     because its layer wording is pinned) move with their pages. Those
+    #     four pages are therefore code-pinned truth and are edited in this
+    #     phase; the lifecycle spec-update phase audits them.
+    #   - new modules that call a pre-base export whose name carries a
+    #     `project` segment (for example the resolved-scope reader) do so
+    #     only through a reason-bearing baseline entry in phase 4, or that
+    #     export is renamed here with its inventory rows moved with it; an
+    #     unlisted occurrence is the phase-4 stop condition, never a quiet
+    #     baseline addition.
+    #
+    # Branding constraint (header): no product or binary name literal; neutral
+    # examples; the forbidden-literals registry is not widened. Bash scripts
+    # are outside both fences and are not renamed.
+    #
+    # Exit (targeted; TMPDIR=$PWD/tmp/tmpdir; all green before the commit):
+    #   pnpm typecheck
+    #   bun test tests/behaviour tests/structure tests/golden
+    #   bun test tests/checks/doc-conformance.test.ts tests/checks/help-guide-coverage.test.ts tests/checks/reference-page-parity.test.ts tests/checks/install-conformance-mutants.test.ts tests/checks/error-table-sync.test.ts tests/checks/ignore-rules.test.ts tests/checks/ignore-rules-namespace.test.ts tests/checks/namespace-tree.test.ts tests/checks/namespace-fresh-clone.test.ts tests/checks/config-default-positions.test.ts tests/checks/identity-docs.test.ts tests/checks/install-lifecycle-docs.test.ts tests/checks/namespace-doc-battery.test.ts
+    #   bun run scripts/checks/ignore-rules.ts && bun run scripts/checks/namespace-tree.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/error-table-sync.ts && bun run scripts/checks/forbidden-literals.ts && bun run scripts/checks/new-code-naming.ts
+    #   the alias byte suites run twice with identical bytes
+    #     (bun test tests/behaviour/repos-list-contract.test.ts tests/behaviour/projects-groups-list.test.ts tests/behaviour/projects-flat-alias.test.ts; TC-DETERMINISM-001)
+    # Any legacy byte drift, any suite that only a weakened assertion can
+    # green, or a needed path outside this scope is a tier stop-and-report.
+    scope:
+      files:
+        - ".gitignore"
+        - "doc/guides/provider-conditions-and-parks.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/board.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/projects.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/queue.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/repos.md"
+        - "doc/planning/oss-tooling/milestones/m4/commands/clones.md"
+        - "doc/planning/oss-tooling/milestones/m4/commands/products.md"
+        - "doc/quality/test-specs/test-spec-loop-supervision.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "packages/adapters/src/file/ceremony-declarations.ts"
+        - "packages/adapters/src/file/ci-workflow.ts"
+        - "packages/adapters/src/file/config-source.ts"
+        - "packages/adapters/src/file/decision-register.ts"
+        - "packages/adapters/src/file/index.ts"
+        - "packages/adapters/src/file/metrics-baseline.ts"
+        - "packages/adapters/src/file/metrics-config.ts"
+        - "packages/adapters/src/file/metrics-corpus.ts"
+        - "packages/adapters/src/file/pm-context.ts"
+        - "packages/adapters/src/file/project-identity.ts"
+        - "packages/adapters/src/file/projects-config.ts"
+        - "packages/adapters/src/file/workspace-scan.ts"
+        - "packages/cli/src/commands/board.ts"
+        - "packages/cli/src/commands/clones.ts"
+        - "packages/cli/src/commands/config.ts"
+        - "packages/cli/src/commands/index.ts"
+        - "packages/cli/src/commands/products.ts"
+        - "packages/cli/src/commands/projects.ts"
+        - "packages/cli/src/commands/queue.ts"
+        - "packages/cli/src/commands/repos.ts"
+        - "packages/cli/src/commands/status.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/entrypoint.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - "packages/cli/src/output/index.ts"
+        - "packages/cli/src/output/projects-text.ts"
+        - "packages/cli/src/output/repos-text.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/app/host-index.ts"
+        - "packages/core/src/app/index.ts"
+        - "packages/core/src/app/projects.ts"
+        - "packages/core/src/app/queue.ts"
+        - "packages/core/src/app/state-scope.ts"
+        - "packages/core/src/config/resolver.ts"
+        - "packages/core/src/contracts/closeout.ts"
+        - "packages/core/src/contracts/config.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/contracts/metrics.ts"
+        - "packages/core/src/contracts/plan.ts"
+        - "packages/core/src/contracts/projects.ts"
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/contracts/verify-gates.ts"
+        - "packages/core/src/domain/closeout-members.ts"
+        - "packages/core/src/domain/closeout.ts"
+        - "packages/core/src/domain/plan-members.ts"
+        - "packages/core/src/domain/project-groups.ts"
+        - "packages/core/src/domain/queue-graph.ts"
+        - "packages/core/src/domain/review-flow.ts"
+        - "packages/core/src/domain/verify-gates-members.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/provider/migrate.ts"
+        - "packages/mcp/src/serve.ts"
+        - "scripts/checks/help-guide-coverage.ts"
+        - "scripts/checks/ignore-rules.ts"
+        - "scripts/checks/namespace-tree.ts"
+        - "tests/behaviour/board-byte-guard.test.ts"
+        - "tests/behaviour/board-command.test.ts"
+        - "tests/behaviour/board-envelope.test.ts"
+        - "tests/behaviour/board-errors.test.ts"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/board-lanes.test.ts"
+        - "tests/behaviour/board-repository-cap.test.ts"
+        - "tests/behaviour/board-selection-all.test.ts"
+        - "tests/behaviour/board-selection-default.test.ts"
+        - "tests/behaviour/board-selection-project.test.ts"
+        - "tests/behaviour/board-selection-unbound.test.ts"
+        - "tests/behaviour/board-shared-source.test.ts"
+        - "tests/behaviour/board-write-discipline.test.ts"
+        - "tests/behaviour/ceremony-mirror-composition.test.ts"
+        - "tests/behaviour/clone-identity-fixtures.test.ts"
+        - "tests/behaviour/clones-list-contract.test.ts"
+        - "tests/behaviour/closeout-members.test.ts"
+        - "tests/behaviour/closeout-plan.test.ts"
+        - "tests/behaviour/closeout-queue-removal-skips.test.ts"
+        - "tests/behaviour/closeout-queue-removal.test.ts"
+        - "tests/behaviour/config-cli.test.ts"
+        - "tests/behaviour/config-lane.test.ts"
+        - "tests/behaviour/config-resolver.test.ts"
+        - "tests/behaviour/config-restrictions.test.ts"
+        - "tests/behaviour/config-schema.test.ts"
+        - "tests/behaviour/config-sources.test.ts"
+        - "tests/behaviour/coordinator-config.test.ts"
+        - "tests/behaviour/cross-repository-determinism.test.ts"
+        - "tests/behaviour/cross-repository-readonly.test.ts"
+        - "tests/behaviour/dispatch-multi-repository.test.ts"
+        - "tests/behaviour/engine-first-cross-surface.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/behaviour/harness-config.test.ts"
+        - "tests/behaviour/host-index-worktree-pin.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/local-product-declaration.test.ts"
+        - "tests/behaviour/merge-privacy.test.ts"
+        - "tests/behaviour/peak-pause-composed-edge.test.ts"
+        - "tests/behaviour/plan-lint.test.ts"
+        - "tests/behaviour/plan-members-bounds.test.ts"
+        - "tests/behaviour/plan-members.test.ts"
+        - "tests/behaviour/plan-summary.test.ts"
+        - "tests/behaviour/plan-validate-rejections.test.ts"
+        - "tests/behaviour/plan-validate.test.ts"
+        - "tests/behaviour/prior-identity-config-fallback.test.ts"
+        - "tests/behaviour/prior-identity-state-fallback.test.ts"
+        - "tests/behaviour/products-list-contract.test.ts"
+        - "tests/behaviour/projects-clone-key.test.ts"
+        - "tests/behaviour/projects-config.test.ts"
+        - "tests/behaviour/projects-daemon-reachability.test.ts"
+        - "tests/behaviour/projects-flat-alias.test.ts"
+        - "tests/behaviour/projects-groups-list.test.ts"
+        - "tests/behaviour/projects-handover.test.ts"
+        - "tests/behaviour/projects-help.test.ts"
+        - "tests/behaviour/projects-host-index.test.ts"
+        - "tests/behaviour/projects-identity.test.ts"
+        - "tests/behaviour/projects-list-contract.test.ts"
+        - "tests/behaviour/projects-owner-hold.test.ts"
+        - "tests/behaviour/projects-performance.test.ts"
+        - "tests/behaviour/projects-read-only-audit.test.ts"
+        - "tests/behaviour/projects-scope-isolation.test.ts"
+        - "tests/behaviour/projects-scope-mcp.test.ts"
+        - "tests/behaviour/provider-budgets.test.ts"
+        - "tests/behaviour/provider-config-precedence.test.ts"
+        - "tests/behaviour/provider-migrate.test.ts"
+        - "tests/behaviour/provider-watch-freshness.test.ts"
+        - "tests/behaviour/queue-help-lifecycle.test.ts"
+        - "tests/behaviour/queue-member-ref.test.ts"
+        - "tests/behaviour/queue-members-dependency.test.ts"
+        - "tests/behaviour/queue-members.test.ts"
+        - "tests/behaviour/queue-status-project-scope.test.ts"
+        - "tests/behaviour/repos-handover-gate.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/behaviour/repos-list-contract.test.ts"
+        - "tests/behaviour/status-command.test.ts"
+        - "tests/behaviour/verify-gates-config-layer-posture.test.ts"
+        - "tests/behaviour/verify-gates-members-bounds.test.ts"
+        - "tests/behaviour/verify-gates-members-evidence.test.ts"
+        - "tests/behaviour/verify-gates-members.test.ts"
+        - "tests/behaviour/verify-gates-persistence.test.ts"
+        - "tests/behaviour/verify-gates-read-budget.test.ts"
+        - "tests/behaviour/verify-gates-review-flow.test.ts"
+        - "tests/behaviour/verify-gates-suite-map-member-posture.test.ts"
+        - "tests/behaviour/verify-gates-target.test.ts"
+        - "tests/checks/config-default-positions.test.ts"
+        - "tests/checks/cross-repository-hermetic.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/help-guide-coverage.test.ts"
+        - "tests/checks/ignore-rules-namespace.test.ts"
+        - "tests/checks/ignore-rules.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/checks/m2-queue-page-reconciliation.test.ts"
+        - "tests/checks/namespace-fresh-clone.test.ts"
+        - "tests/checks/namespace-tree.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/provider-migrate-cli.test.ts"
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/fixtures/board/selection.ts"
+        - "tests/fixtures/closeout/legacy-consumer.ts"
+        - "tests/fixtures/closeout/production-composition.ts"
+        - "tests/fixtures/commit/harness.ts"
+        - "tests/fixtures/config/coordinator.ts"
+        - "tests/fixtures/config/lane.ts"
+        - "tests/fixtures/cross-repository/closeout.ts"
+        - "tests/fixtures/cross-repository/constants.ts"
+        - "tests/fixtures/cross-repository/facts.ts"
+        - "tests/fixtures/cross-repository/plan.ts"
+        - "tests/fixtures/cross-repository/queue.ts"
+        - "tests/fixtures/cross-repository/review.ts"
+        - "tests/fixtures/cross-repository/suite-map.ts"
+        - "tests/fixtures/cross-repository/two-members.ts"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/fixtures/merge/production-composition.ts"
+        - "tests/fixtures/metrics/config.ts"
+        - "tests/fixtures/metrics/harness.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/namespace/tree.ts"
+        - "tests/fixtures/plan/members-bounds/cases.ts"
+        - "tests/fixtures/plan/members-grammar/cases.ts"
+        - "tests/fixtures/plan/members-invalid/cases.ts"
+        - "tests/fixtures/plan/members-required/cases.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/projects/groups.ts"
+        - "tests/fixtures/projects/host-index.ts"
+        - "tests/fixtures/projects/markers.ts"
+        - "tests/fixtures/projects/production.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/fixtures/verify-gates/golden/matrix-golden-run.ts"
+        - "tests/fixtures/verify-gates/production-composition.ts"
+        - "tests/fixtures/verify-gates/suite-map/golden-cases.ts"
+        - "tests/golden/config-output.test.ts"
+        - "tests/golden/cross-repository-members.test.ts"
+        - "tests/golden/verify-gates.test.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/declared-product-key.test.ts"
+        - "tests/structure/dispatch-bash-authority.test.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/structure/event-state-additivity.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/projects-groups-envelope.test.ts"
+        - "tests/structure/projects-state-scope-policy.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
+        - "tests/structure/queue-additivity.test.ts"
+        - "tests/structure/queue-surface.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
+    interactions:
+      - kind: contract-file
+        target: "packages/core/src/contracts/projects.ts"
+        role: producer
+      - kind: contract-file
+        target: "packages/core/src/contracts/config.ts"
+        role: producer
+  - id: 3
+    title: "Governed prose sweep to the owner's nouns and 'the tool', with the regenerated Claude plugin"
+    kind: delivery
+    # Plan detail: sweep .opencode, .ai/rules, doc/guides, AGENTS.md and
+    # scripts/install.sh to product/repository/clone nouns with permanent-alias
+    # wording, move the prose-reading pins, and regenerate .ados-claude in the
+    # same commit (TC-PROSE-001..003, AC-F7-1, AC-F7-3). The summary is the
+    # commit subject, so it stays a short lowercase imperative with no tracker
+    # or decision references.
+    summary: "sweep the governed prose and regenerate the claude plugin"
+    # AC: owns AC-F7-1 (F-7, NFR-6: the governed surfaces read with the
+    # owner's nouns and no tool-meaning "the product"), AC-F7-3 (F-7, NFR-9:
+    # the generated plugin is regenerated and fresh), and the guide half of
+    # AC-F7-2.
+    # TC ownership: TC-PROSE-001 (the automated arm is phase 4's scan; the
+    # manual reading is a pm-notes entry here), TC-PROSE-002 (manual reading
+    # of help, reference pages and guides), TC-PROSE-003, TC-BRAND-001/002
+    # (neutral examples; re-verified, not edited).
+    # Scope: spec F-7, section 16 rows "Guides" and ".opencode agents and
+    # commands, .ai/rules, root AGENTS.md/CLAUDE.md, scripts/install.sh" and
+    # "Generated .ados-claude plugin", DEC-8, DEC-11, section 18 bullet 3,
+    # section 23 (Retired noun, "The tool", Governed surface); ODR-0007 DC-7.
+    #
+    # The governed set is exactly the owner's: .opencode/agent/**/*.md,
+    # .opencode/command/**/*.md, .ai/rules/**/*.md, doc/guides/**/*.md, the
+    # root AGENTS.md (CLAUDE.md is a tracked symlink to it) and
+    # scripts/install.sh (help text and comments). The declared files are the
+    # inventory at base: the governed files whose prose, after excluding
+    # front matter, fenced code blocks, inline code spans and URLs, carries
+    # the bare noun project or the phrase the product (re-measured when the
+    # phase starts; a governed file with no such hit is not declared and is
+    # not edited). doc/guides/provider-conditions-and-parks.md is excluded
+    # because phase 2 swept it.
+    #
+    # Rules (F-7; ODR-0007 DC-7): the adopter's own project reads as
+    # repository or product by meaning (the owner's restatement item 9:
+    # project inception, the project's tracker instructions, project-specific,
+    # including the installer); the tracker's own word stays Jira project or
+    # GitHub Project; a declared retained alias or machine token stays only
+    # where it names that thing (projects, repos, --project, --project-root,
+    # --enable-project-local-config, projects list --flat, projects.yaml,
+    # project-identity.json, <host root>/projects/, project-groups.v1,
+    # projects.v1, repos.v1, the delivery.projects.* ids read on read, the
+    # projects.* and repos.* identities, the ados_distribution value
+    # project-generated); a quoted historical title or a URL/path may carry
+    # the noun; every "the product" that means the tool becomes "the tool";
+    # an occurrence that means the deliverable is left for the phase-4
+    # baseline with a reason. Guide file names that carry the noun are paths
+    # and are not renamed. Neutral examples only (acme, example.com); no
+    # product or binary name literal.
+    #
+    # Pins that move with the swept prose, in this commit:
+    #   - doc/guides/migrating-to-per-repository-state.md states the alias
+    #     as permanent; the M3 retirement sentence ODR-0007 supersedes goes;
+    #     tests/structure/naming-boundary.test.ts moves with it (its
+    #     contracts, --project-root, board and flat pins were kept true by
+    #     phase 2 and are not touched).
+    #   - tests/structure/vocabulary-conformance.test.ts records the four
+    #     named exceptions as permanent legacy names beside the live products
+    #     and clones nouns and keeps its scan mechanics (the wrapped-phrase
+    #     hardening stays).
+    #   - tests/checks/identity-docs.test.ts moves only if an installer
+    #     descriptor pin changes with the help text.
+    # Constraint: the sweep preserves verbatim every phrase that
+    # tests/checks/doc-conformance.test.ts (edited in phase 2; its remaining
+    # rows pin no retired noun), tests/checks/namespace-doc-battery.test.ts,
+    # tests/checks/identity-docs.test.ts, tests/checks/install-lifecycle-docs.test.ts,
+    # tests/checks/milestone-guide.test.ts, tests/checks/engine-first-doc-reconciliation.test.ts
+    # and tests/structure/naming-boundary.test.ts require from a governed
+    # guide. No spec, overview, planning or reference page is edited here
+    # (those are phase-2 pins or phase-5 reconciliation). The installer's
+    # shell tests are not edited unless a pinned help line moves.
+    #
+    # Generated artifact (AGENTS.md multi-tool rule; never hand-edited):
+    # scripts/build-claude-plugin.sh regenerates .ados-claude from the
+    # .opencode sources, and every regenerated file whose source carries a
+    # prose hit at base is committed in THIS phase: the sixteen agents and
+    # the four skills named in the scope. The CI freshness job
+    # (verify-claude-build) must pass.
+    #
+    # Exit (all green before the phase commit):
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/build-claude-plugin.sh --verbose
+    #     and a second run leaves git status clean (no generated drift)
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-build-claude-plugin.sh
+    #     (TC-PROSE-003, AC-F7-3, NFR-9)
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/naming-boundary.test.ts tests/structure/vocabulary-conformance.test.ts tests/checks/doc-conformance.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/checks/prompt-conformance.test.ts tests/checks/prompt-conformance-mutants.test.ts tests/checks/install-lifecycle-docs.test.ts tests/checks/milestone-guide.test.ts tests/checks/engine-first-doc-reconciliation.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/prompt-conformance.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/forbidden-literals.ts
+    #     (TC-PROSE-001 automated arm, TC-BRAND-001/002)
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-install.sh
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-uninstall.sh
+    #   the manual reading of help, reference pages and guides is recorded as
+    #     a pm-notes entry (TC-PROSE-002; TC-PROSE-001 step 2)
+    scope:
+      files:
+        - ".ados-claude/agents/bootstrapper.md"
+        - ".ados-claude/agents/ceo-assistant.md"
+        - ".ados-claude/agents/ceo.md"
+        - ".ados-claude/agents/coder.md"
+        - ".ados-claude/agents/decision-advisor.md"
+        - ".ados-claude/agents/designer.md"
+        - ".ados-claude/agents/editor.md"
+        - ".ados-claude/agents/fixer.md"
+        - ".ados-claude/agents/image-generator.md"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/pr-manager.md"
+        - ".ados-claude/agents/review-feedback-applier.md"
+        - ".ados-claude/agents/reviewer.md"
+        - ".ados-claude/agents/runner.md"
+        - ".ados-claude/agents/spec-writer.md"
+        - ".ados-claude/agents/test-plan-writer.md"
+        - ".ados-claude/skills/bootstrap/SKILL.md"
+        - ".ados-claude/skills/check-fix/SKILL.md"
+        - ".ados-claude/skills/design/SKILL.md"
+        - ".ados-claude/skills/sync-docs/SKILL.md"
+        - ".ai/rules/README.md"
+        - ".opencode/agent/bootstrapper.md"
+        - ".opencode/agent/ceo-assistant.md"
+        - ".opencode/agent/ceo.md"
+        - ".opencode/agent/coder.md"
+        - ".opencode/agent/decision-advisor.md"
+        - ".opencode/agent/designer.md"
+        - ".opencode/agent/editor.md"
+        - ".opencode/agent/fixer.md"
+        - ".opencode/agent/image-generator.md"
+        - ".opencode/agent/pm.md"
+        - ".opencode/agent/pr-manager.md"
+        - ".opencode/agent/review-feedback-applier.md"
+        - ".opencode/agent/reviewer.md"
+        - ".opencode/agent/runner.md"
+        - ".opencode/agent/spec-writer.md"
+        - ".opencode/agent/test-plan-writer.md"
+        - ".opencode/command/bootstrap.md"
+        - ".opencode/command/check-fix.md"
+        - ".opencode/command/design.md"
+        - ".opencode/command/sync-docs.md"
+        - "AGENTS.md"
+        - "doc/guides/ados-processes.md"
+        - "doc/guides/ados-tools-system-dependencies.md"
+        - "doc/guides/autonomous-batch-delivery.md"
+        - "doc/guides/ceremony-runner.md"
+        - "doc/guides/claude-code-setup.md"
+        - "doc/guides/decision-making.md"
+        - "doc/guides/decision-records-management.md"
+        - "doc/guides/definition-of-done.md"
+        - "doc/guides/definition-of-ready.md"
+        - "doc/guides/delivery-modes.md"
+        - "doc/guides/engine-first-operations.md"
+        - "doc/guides/local-install.md"
+        - "doc/guides/migrating-to-per-repository-state.md"
+        - "doc/guides/milestone-management.md"
+        - "doc/guides/onboarding-existing-project.md"
+        - "doc/guides/opencode-agents-and-commands-guide.md"
+        - "doc/guides/opencode-model-configuration.md"
+        - "doc/guides/project-inception.md"
+        - "doc/guides/rename-drill.md"
+        - "doc/guides/tracker-credential-provisioning.md"
+        - "doc/guides/zai-peak-hours-hook.md"
+        - "scripts/install.sh"
+        - "tests/checks/identity-docs.test.ts"
+        - "tests/structure/naming-boundary.test.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
+    interactions:
+      - kind: generated-code
+        target: ".ados-claude/agents/pm.md"
+        role: producer
+      - kind: generated-code
+        target: ".ados-claude/skills/bootstrap/SKILL.md"
+        role: producer
+  - id: 4
+    title: "The two fences: the extended new-code naming fence with the whole-tree head proof, and the prose vocabulary scan, wired into pnpm check"
+    kind: delivery
+    # Plan detail: extend new-code-naming to three tokens and the retired-noun
+    # segment with a bumped, re-pointed reason-bearing baseline, add the
+    # whole-tree head proof and scripts/checks/vocabulary-prose.ts with its
+    # register and shrink-only baseline, and wire the scan into the pnpm check
+    # chain and CI with their exact-chain pins (TC-NAMEFENCE-001..003,
+    # TC-PROSCAN-001/002, TC-SCANPERF-001). The summary is the commit subject,
+    # so it stays a short lowercase imperative with no tracker or decision
+    # references.
+    summary: "extend the code fence and add the prose vocabulary scan"
+    # AC: owns AC-F8-1..AC-F8-3 (F-8, NFR-4, NFR-5), AC-F9-1, AC-F9-2 (F-9,
+    # NFR-6), NFR-8 (scan cost and hermeticity), NFR-10 (determinism), and
+    # the pnpm check half of NFR-9.
+    # TC ownership: TC-NAMEFENCE-001..003, TC-PROSCAN-001/002, TC-SCANPERF-001,
+    # TC-DETERMINISM-001 (the scan half).
+    # Scope: spec F-8, F-9, DEC-9, section 18 bullets 4 and 6, section 22
+    # (maintenance), section 21 last bullet; ODR-0007 DC-10; test plan
+    # section 7.2 rows ci-checks/ci-wiring/harness-ci-parity and
+    # allowlist-tripwire; .ai/rules/typescript.md section 8 (seed-token lists
+    # live only inside the scanner mechanism and its tests).
+    #
+    # (a) The extended new-code naming fence (F-8; ODR-0007 DC-10 item 2).
+    #   - scripts/checks/new-code-naming.ts governs the three bare tokens
+    #     projectKey, repoKey and groupKey, and any identifier whose camel,
+    #     snake or kebab segment is the retired noun project, over exactly
+    #     its delivered source-file set: .ts and .tsx under packages/, tests/
+    #     and scripts/checks/ (JSON, Markdown, YAML and shell are never
+    #     text-scanned). The rule stays file-existence-at-the-pinned-base:
+    #     a file present at the base is exempt, a file absent at the base is
+    #     governed. Failures exit non-zero and name the offending file and
+    #     line. The core keeps injected inputs so mutation cases need no
+    #     repository writes.
+    #   - scripts/checks/new-code-naming.baseline.json: the schema version is
+    #     bumped (the single `token` field becomes the three-token set); the
+    #     base commit is re-pointed deliberately to the GH-408 base recorded
+    #     in phase 1; an unreachable base fails closed; every entry carries a
+    #     non-empty reason; a stale entry fails. The entries are the exact
+    #     allow-list of alias, persistence and persisted-name-pinning modules
+    #     and suites the phase-2 rename leaves spelling a token (the
+    #     contracts module, the marker and host-index boundaries, the alias
+    #     renderers, the local-declaration reader, the document boundaries,
+    #     and the suites that pin persisted names), enumerated by path with
+    #     no glob and never widened to force a pass.
+    # (b) The whole-tree head proof (AC-F8-1, NFR-4; ODR-0007 DC-10 item 1;
+    #   test plan OQ-TP-3): tests/checks/new-code-naming-head-scan.test.ts
+    #   (new) scans exactly the fence's file set at the current tree and
+    #   asserts zero occurrences of the three tokens outside the allow-list
+    #   (the check module, the baseline JSON and the entries paths). It is a
+    #   permanent tree invariant of the current tree, never a diff against a
+    #   moving base (.ai/rules/testing-strategy.md). Its first green run is
+    #   the one-time proof at the GH-408 head and is recorded as change
+    #   evidence in a pm-notes entry.
+    #   tests/checks/new-code-naming.test.ts gains the mutation arms: each
+    #   of the three tokens and a retired-noun segment in an injected
+    #   post-base file fail without an entry and pass with a reason-bearing
+    #   entry; a pre-base file stays exempt; the schema bump; the
+    #   fail-closed base; the stale entry (TC-NAMEFENCE-002/003).
+    # (c) The prose vocabulary scan (F-9; ODR-0007 DC-10 item 3).
+    #   - scripts/checks/vocabulary-prose.ts (new) runs over the phase-3
+    #     governed set with the same exclusions (front matter, fenced code
+    #     blocks, inline code spans, URLs) and reports zero unlisted
+    #     retired-noun occurrences and zero unlisted tool-meaning "the
+    #     product" occurrences.
+    #   - scripts/checks/vocabulary-prose.registry.json (new): the allow-list
+    #     register of retained aliases and machine tokens, each with a
+    #     reason; the retired layer labels are registered only to the extent
+    #     the config debug migration note and the config reference page
+    #     require them.
+    #   - scripts/checks/vocabulary-prose.baseline.json (new): the
+    #     shrink-only occurrence baseline. A new governed file is
+    #     zero-tolerance outside the register; every residual occurrence
+    #     carries a non-empty reason; a baseline entry that no longer matches
+    #     fails the check (a stale entry is an error, not an allowance).
+    #   - tests/checks/vocabulary-prose.test.ts (new): reasons required,
+    #     shrink-only enforced, a stale entry fails, a planted violation in a
+    #     temp mirror under the session temp root fails by name; no violation
+    #     is ever written into the committed tree (TC-PROSCAN-001/002).
+    # (d) Wiring. The prose scan joins the pnpm check aggregate in
+    #   package.json and CI parity is kept: the ts-aggregate job already
+    #   runs the chain; a dedicated arm in .github/workflows/ci.yml is added
+    #   only if the parity suites require it, and the ci-topology,
+    #   ci-bindingness and ci-supply-chain checks stay green. The exact-chain
+    #   pins move in THIS commit: tests/checks/ci-checks.test.ts (the
+    #   aggregate string and the job list), tests/checks/privacy-ci-wiring.test.ts,
+    #   tests/checks/license-ci-binding.test.ts, tests/checks/ci-wiring.test.ts,
+    #   tests/checks/harness-ci-parity.test.ts. The credential allowlist
+    #   tripwire (tests/checks/allowlist-tripwire.test.ts) is not edited and
+    #   must stay green: the register is a vocabulary allow-list, not a
+    #   credential table.
+    # Both scans run inside pnpm check with no new runtime dependency, no
+    # network access, reading only the working tree, each in under 30
+    # seconds on the reference host, and repeat deterministically (NFR-8,
+    # NFR-10; TC-SCANPERF-001, TC-DETERMINISM-001). Seed-token lists live only
+    # inside the scanner mechanisms and their tests (.ai/rules/typescript.md
+    # section 8). No product or binary name literal.
+    #
+    # Exit (all green before the phase commit):
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/vocabulary-prose.ts
+    #     (both exit 0 on the clean tree)
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/new-code-naming.test.ts tests/checks/new-code-naming-head-scan.test.ts tests/checks/vocabulary-prose.test.ts tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/harness-ci-parity.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/allowlist-tripwire.test.ts tests/checks/namespace-gate-binding.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/ci-topology.ts && bun run scripts/checks/ci-bindingness.ts && bun run scripts/checks/ci-supply-chain.ts && bun run scripts/checks/allowlist-tripwire.ts
+    #   the head proof reports zero unlisted occurrences and is recorded as a
+    #     pm-notes entry (AC-F8-1, TC-NAMEFENCE-001)
+    #   each scan is timed twice under 30 seconds with identical output
+    #     (TC-SCANPERF-001, TC-DETERMINISM-001)
+    scope:
+      files:
+        - ".github/workflows/ci.yml"
+        - "package.json"
+        - "scripts/checks/new-code-naming.baseline.json"
+        - "scripts/checks/new-code-naming.ts"
+        - "scripts/checks/vocabulary-prose.baseline.json"
+        - "scripts/checks/vocabulary-prose.registry.json"
+        - "scripts/checks/vocabulary-prose.ts"
+        - "tests/checks/ci-checks.test.ts"
+        - "tests/checks/ci-wiring.test.ts"
+        - "tests/checks/harness-ci-parity.test.ts"
+        - "tests/checks/license-ci-binding.test.ts"
+        - "tests/checks/new-code-naming-head-scan.test.ts"
+        - "tests/checks/new-code-naming.test.ts"
+        - "tests/checks/privacy-ci-wiring.test.ts"
+        - "tests/checks/vocabulary-prose.test.ts"
+    interactions:
+      - kind: contract-file
+        target: "scripts/checks/new-code-naming.baseline.json"
+        role: producer
+      - kind: contract-file
+        target: "scripts/checks/vocabulary-prose.baseline.json"
+        role: producer
+  - id: 5
+    title: "System-spec reconciliation and release"
+    kind: delivery
+    # Plan detail: reconcile the remaining spec, overview, planning and
+    # reference pages to the live names with permanent aliases, keep every
+    # unedited pin green, and run the whole pnpm check battery once at the gate
+    # for the main-tools pull request (TC-REGRESSION-001/002, AC-F7-2,
+    # AC-F12-1). The summary is the commit subject, so it stays a short
+    # lowercase imperative with no tracker or decision references.
+    summary: "reconcile the remaining docs and run the full gate battery"
+    # AC: owns the reconciliation half of AC-F7-2 (reference and spec
+    # pages use product/repository/clone nouns; the legacy aliases are
+    # documented as aliases; the retained error-code identifiers are listed
+    # without the project-worded runtime summaries), re-audits AC-F12-1 and
+    # AC-F10-1/AC-F10-2 at the head, and owns the gate half of NFR-9 and the
+    # release obligations of spec section 18.
+    # TC ownership: TC-REGRESSION-001 (moved pins green), TC-REGRESSION-002
+    # (the whole pnpm check battery at the gate), the release-time reading of
+    # TC-ODR-001 (earlier records unedited).
+    # Scope: spec section 16 rows "System spec features", "Overview and
+    # glossary", "Guides" (the pages not in the governed set), "CLI command
+    # registry, backlog and milestone contracts, every command reference
+    # page", section 18 bullets 4 and 5 and the gate bullet; the lifecycle
+    # system_spec_update obligation declared as scope (the doc-syncer edits
+    # the spec pages in this phase; the reference-page audit verifies them,
+    # not the prose scan, whose governed set is the owner's).
+    #
+    # Reconcile every remaining current-truth page that names a moved truth
+    # (inventory at base, re-measured when the phase starts; the declared
+    # files are that inventory less the phase-2 pins): the system-spec
+    # feature pages, doc/spec/nonfunctional.md, the overview and glossary
+    # (ubiquitous language, glossary, architecture overview, tech stack),
+    # the planning pages that are not phase-2 pins (delivery master plan,
+    # status, the m1 man and reference pages, the m2 README, architecture,
+    # backlog, contracts, entrypoint delta, journeys and test scenarios and
+    # the m2 ceremony and metrics pages, the m4 README, install model and
+    # flip plan), the measurement baseline, doc/00-index.md and the dispatch
+    # test spec. Each reads with the live names and every legacy alias
+    # documented as an alias; the four named exceptions are stated as
+    # permanent legacy names (the "until GH-408" freeze is gone); products.v1
+    # and clones.v1 are documented beside their byte-frozen aliases; the
+    # retired layer labels are gone from current-truth prose; the family
+    # count is stated as the inventory measures it (the thirtieth-and-last
+    # wording moves); no page quotes a project-worded runtime summary.
+    #
+    # Constraints on the reconciliation, each a pin that must stay green
+    # UNEDITED (none of these suites is in any phase's scope):
+    #   - tests/structure/delivery-vocabulary.test.ts pins ODR-0006 (not
+    #     edited), its index row, the vocabulary section heading and the term
+    #     lifetimes in both overview documents, and the "Clone identity and
+    #     the delivered names" section of feature-projects.md with its
+    #     "clone identity marker" wording; the reconciliation preserves them.
+    #   - tests/checks/namespace-doc-battery.test.ts,
+    #     tests/checks/engine-first-doc-reconciliation.test.ts,
+    #     tests/checks/planning-truth.test.ts,
+    #     tests/checks/operation-count-pages.test.ts and
+    #     tests/structure/rename-drill-doc.test.ts pin stale phrases that
+    #     must stay absent and required phrases that must stay present;
+    #     ados_distribution: project-generated stays a machine token (NG-6).
+    #   - tests/checks/doc-conformance.test.ts was edited once in phase 2;
+    #     its remaining rows pin no retired noun, so this phase does not
+    #     touch it. A page edit that would require moving one of its rows is
+    #     the tier trigger "a needed path outside the declared phase scope".
+    #   - every new or changed redistributable page under doc/guides/ or
+    #     doc/planning reference trees declares ados_distribution in its
+    #     existing front matter; no new doc area is created.
+    #
+    # Release obligations (spec section 18):
+    #   - confirm ODR-0003, ODR-0004, ODR-0006 and TDR-0074 are unedited with
+    #     status Proposed and no superseded_by (TC-ODR-001, AC-F12-1), and
+    #     the <host root>/projects/ container and --project-root unchanged
+    #     with the declared key `projects` still refused (AC-F10-2).
+    #   - rebase on main-tools before the gate (RSK-7); the changeset is
+    #     present; the .ados-claude plugin is fresh.
+    #   - run the whole battery ONCE at the gate and record the verdict and
+    #     the check scripts it ran as a pm-notes entry (TC-REGRESSION-002,
+    #     TC-REGRESSION-001; NFR-3, NFR-9): lint, format:check, typecheck,
+    #     test, boundaries, memory, forbidden-literals, new-code-naming,
+    #     namespace-tree, prompt-conformance, help-guide-coverage,
+    #     exports-parity and the prose scan.
+    #   - the pull request targets main-tools; ODR-0007 ships Proposed with
+    #     the owner-acceptance items of spec section 12 and the open
+    #     questions OQ-1..OQ-4 visible; merge never auto-accepts the record.
+    #
+    # Exit:
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check   (exit 0; about 28 minutes)
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/delivery-vocabulary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/planning-truth.test.ts tests/checks/operation-count-pages.test.ts tests/structure/rename-drill-doc.test.ts tests/checks/doc-conformance.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-build-claude-plugin.sh
+    #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/forbidden-literals.ts
+    #     (unchanged registry)
+    scope:
+      files:
+        - "doc/00-index.md"
+        - "doc/overview/architecture-overview.md"
+        - "doc/overview/glossary.md"
+        - "doc/overview/tech-stack.md"
+        - "doc/overview/ubiquitous-language.md"
+        - "doc/planning/oss-tooling/delivery-master-plan.md"
+        - "doc/planning/oss-tooling/measurement-baseline.yaml"
+        - "doc/planning/oss-tooling/milestones/m1/commands/config.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/provider.md"
+        - "doc/planning/oss-tooling/milestones/m1/man-page.md"
+        - "doc/planning/oss-tooling/milestones/m2/README.md"
+        - "doc/planning/oss-tooling/milestones/m2/architecture.md"
+        - "doc/planning/oss-tooling/milestones/m2/backlog.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/ceremony.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/metrics.md"
+        - "doc/planning/oss-tooling/milestones/m2/contracts.md"
+        - "doc/planning/oss-tooling/milestones/m2/entrypoint-delta.md"
+        - "doc/planning/oss-tooling/milestones/m2/journeys.md"
+        - "doc/planning/oss-tooling/milestones/m2/test-scenarios.md"
+        - "doc/planning/oss-tooling/milestones/m4/README.md"
+        - "doc/planning/oss-tooling/milestones/m4/flip-plan.md"
+        - "doc/planning/oss-tooling/milestones/m4/install-model.md"
+        - "doc/planning/oss-tooling/status.md"
+        - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/spec/features/feature-audit-ledger.md"
+        - "doc/spec/features/feature-board.md"
+        - "doc/spec/features/feature-branding-seam.md"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-closeout.md"
+        - "doc/spec/features/feature-delivery-lifecycle.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-mcp-surface.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+        - "doc/spec/features/feature-owner-gate-sla.md"
+        - "doc/spec/features/feature-plan-schema.md"
+        - "doc/spec/features/feature-project-groups.md"
+        - "doc/spec/features/feature-projects.md"
+        - "doc/spec/features/feature-provider-engine.md"
+        - "doc/spec/features/feature-queue-ready.md"
+        - "doc/spec/features/feature-resident-daemon.md"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-status-digest.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/nonfunctional.md"
+    doneArtifacts:
+      mergeRequestUrl: "the pull request targeting main-tools that carries ODR-0007 for owner acceptance"
+      pipelineId: "the CI run on the pull request head, including the verify-claude-build freshness job"
+      deployedEnvironment: "none (no deploy target; the release is the lockstep changeset)"
+      trackerTransition: "GH-408 moves to the tracker state the lifecycle pr_creation phase records"
