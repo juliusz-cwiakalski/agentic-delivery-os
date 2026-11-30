@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "files": {
+    "tests/behaviour/example-a.test.ts": 30000,
+    "tests/structure/example-b.test.ts": 3000,
+    "tests/checks/example-c.test.ts": 300
+  }
+}

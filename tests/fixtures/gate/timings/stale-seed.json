@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "files": {
+    "tests/behaviour/ghost.test.ts": 999999,
+    "tests/structure/example-real.test.ts": 500
+  }
+}
