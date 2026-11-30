@@ -422,3 +422,16 @@ notes:
       register rows were re-verified against ODR-0007 and left unedited."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 1 complete at commit e58e55a865cd6c0c85a6fb7bcc62e701fb026cc0
+      (the changeset, the capture harness and its nine error-object fixtures, the
+      two success goldens, the extended decision-record suite, and this phase's
+      evidence). Test result: all phase-1 exits green as recorded above. Deviation
+      from the invocation grammar: the committed product's commit primitive
+      accepts only canonical lifecycle phase ids (isCanonicalPhase refuses a
+      numeric plan-phase id), so the phase commit ran as the standalone
+      invocation `jaiship commit GH-408`; its scope source is the plan union and
+      the staged set is exactly this phase's declared paths plus the change
+      folder (verified by --dry-run before the commit and by git show --stat
+      after it). No file outside the phase-1 scope was staged."
+    type: info
+    date: "2026-11-30"
