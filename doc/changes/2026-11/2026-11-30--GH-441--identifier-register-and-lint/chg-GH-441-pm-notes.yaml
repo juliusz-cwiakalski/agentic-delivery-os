@@ -363,3 +363,42 @@ notes:
       set, not only over the rows named in the finding."
     type: retro
     date: "2026-11-30"
+  - text: "DoR iteration 3 verdict: NOT_READY (readiness-review/readiness-iter-3.md;
+      Pause Required: yes; 1 critical, 1 major, 1 minor). Iteration-2 findings
+      15-19 are all closed. Remaining: (20) the live DC- row, added in iteration
+      2, is Hamming-distance-1 from AC, TC and DM, and the hand-picked
+      r5.baseline omits DC and DM, so the delivered register yields three R5
+      findings and AC-F2-1 clashes again with AC-F2-4/DoD; (21) DEC-0054 in the
+      catalog (a hypothetical shared-decision-sequence example) is width 4
+      against the DEC- row's [1,2], and is neither declared as a live width nor
+      as an example; (22) AC-F3-1 does not state that a grandfathered prefix is
+      accounted for rather than a finding (no grandfathered prefix occurs in the
+      permanent corpus today). The gate paused because the planned iteration cap
+      was reached, not because a human product decision is needed."
+    type: decision
+    date: "2026-12-01"
+  - text: "Proposed iteration-4 remediation (awaiting owner authorization because
+      the DoR cap was reached): (20) replace the hand-picked r5.baseline with the
+      complete set of every prefix registered at the baseline — the catalog's
+      base registry plus the legacy/live rows (C, NFR, DC, MET, CEO, RTC, and
+      every change-local row) — so every pre-existing pair is admitted and only
+      a new non-baseline row is judged against all rows; add DC/AC, DC/TC and
+      DC/DM baseline controls. (21) declare DEC-0054 as a metavariable/example
+      token with the reason 'hypothetical shared-decision-sequence example in
+      the catalog; this repository uses per-type ranges', so it is exempt rather
+      than widening the DEC- row's accepted widths. (22) add one sentence to
+      AC-F3-1/F-4 that a grandfathered prefix is accounted for and is not a
+      finding; keep the register rule that a grandfather entry is never
+      allocatable. Update the test plan (baseline controls, DEC-0054, AC-F3-1
+      wording) and the plan (phase 1/2 register rules, phase 3 fixtures), then
+      re-complete the three phases and run a focused DoR iteration 4."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the R5 baseline was hand-picked as the colliding pairs named in
+      the iteration-1 finding, so every subsequent row addition (CEO, then DC)
+      created a new unadmitted collision and the same critical finding recurred.
+      The second retro prediction was right: enumerate the whole row set, not
+      just the named findings. The durable fix is a complete baseline set (all
+      registered-at-baseline prefixes), not another pair list."
+    type: retro
+    date: "2026-12-01"
