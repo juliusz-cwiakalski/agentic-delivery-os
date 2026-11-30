@@ -1,0 +1,142 @@
+change_id: GH-408
+title: "M4-S40: Mechanical rename to the product vocabulary: projectKey and
+  repoKey to cloneKey, projects to products, repos to clones, the two meanings
+  of --project (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-408/mechanical-rename-product-vocabulary
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-30T05:14:32.785Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+decisions:
+  - text: "Milestone confirmed at intake: the ticket is attached to M4:
+      Jaiship-native delivery (milestone 5). No milestone change proposed."
+    date: "2026-11-30"
+  - text: "Requirements are complete and no owner question blocks the lifecycle. The
+      ticket body plus the three owner comments (2026-11-24 vocabulary
+      amendment, 2026-11-27 restatement and three sweep additions, 2026-11-27
+      order decision) define the rename and its acceptance criteria; the clauses
+      that say 'the superseding record decides' assign those choices to the
+      superseding decision record this change ships, which the owner accepts at
+      the pull request. That is a decision authored in-change, not a missing
+      requirement."
+    date: "2026-11-30"
+  - text: "Scope reading, taken from the ticket and comments without adding or
+      removing scope: (1) in code the clone identity's identifiers projectKey
+      and repoKey become cloneKey, with byte-compatible persisted aliases in
+      .git/project-identity.json, the host index, the repos.v1 payload and the
+      projects list --flat alias payload; (2) the repos family becomes clones
+      with repos kept as a byte-compatible alias; (3) --project resolves to one
+      meaning or two flags, decided by the superseding record, while board stays
+      per-clone and never product-scoped; (4) the projects family becomes
+      products with projects kept as a byte-compatible alias; (5) the local
+      layer file becomes products.local.yaml (proposed) so it can never collide
+      with the portable products.yaml, and delivery.projects.* schema ids become
+      delivery.products.*; (6) 'project group' becomes 'product' and groupKey
+      becomes productKey; (7) the prose sweep says 'the tool' where 'the
+      product' meant the tool; (8) the configuration layer names
+      project-committed/project-local become
+      repository-committed/repository-local if the record agrees; (9) the
+      adopter's own unit in prompts and guides ('project inception', 'the
+      project's tracker instructions', 'project-specific', 'project-generated')
+      reads as repository or product by meaning, including scripts/install.sh;
+      (10) the naming rule covers every retired identifier after the rename,
+      with a scan in pnpm check and a committed baseline; (11) the four named
+      exceptions retire here: the projects.* error-code family, the <host
+      root>/projects/ container, --project-root and the --flat alias; the ticket
+      says the first two are renamed only if the record says so, and the --flat
+      alias payload stays byte-compatible."
+    date: "2026-11-30"
+  - text: "Dependency and order verified: GH-406 (the vocabulary, ODR-0006) and
+      GH-412 (parallel lanes and sync) are merged on main-tools; the ticket's
+      order decision places this rename right after #412 and before the twelve
+      later lanes. No other live lane is in flight that conflicts: #419 runs
+      beside this change and its files carry none of the renamed identifiers."
+    date: "2026-11-30"
+  - text: "Decision route: the change ships a superseding decision record as a
+      deliverable (ODR-0003 DC-4 and ODR-0004 C-1 require record plus code
+      together; the record names every clause it supersedes and ships Proposed,
+      accepted by the owner at the pull request). @decision-advisor authors it
+      in the specification phase; it settles the two meanings of --project, the
+      products.local.yaml file name, the delivery.products.* schema ids, the
+      configuration layer names, and whether the projects.* error family and the
+      <host root>/projects/ container are renamed. No earlier record is edited."
+    date: "2026-11-30"
+  - text: "PM planning reading for the record's choices (advisory; @decision-advisor
+      decides with drivers and the spec must verify code truth): keep the <host
+      root>/projects/ container and the projects.* error-code family as
+      state-layout/segment names (ODR-0006 already keeps the reserved segment
+      projects; renaming the state root would force a migration with no operator
+      value); keep the projects list --flat alias payload byte-identical (ticket
+      AC); resolve --project as two flags --product <productKey> for product
+      scope and --clone <cloneKey> for the board, keeping --project as a legacy
+      alias per command so no operator habit breaks; adopt products.local.yaml;
+      rename the configuration layers to repository-committed/repository-local
+      because they name layers that live in a repository. The spec and record
+      may overrule any of these with named evidence."
+    date: "2026-11-30"
+  - text: "System-spec cross-check for clarify_scope: feature-projects.md and
+      feature-project-groups.md document the projects family, the flat record
+      set and the group surface with groupKey; feature-state-layer.md pins the
+      state root <host root>/projects/<key>; feature-config-layer.md pins the
+      projects.yaml local layer and the project-committed/project-local layer
+      names; feature-result-contract.md owns the projects.* error family;
+      feature-board.md, feature-queue-ready.md, feature-scheduling-engine.md and
+      feature-dispatch-engine.md state --project, repoKey and groupKey;
+      doc/guides/migrating-to-per-repository-state.md documents the projects.v1
+      payload; the overview and glossary carry the vocabulary and the named
+      exceptions. The change closes a documented coverage gap and reconciles
+      these pages in phase 7; no contradiction with the ticket was found."
+    date: "2026-11-30"
+  - text: "Doc-risk inventory for phase 7: the four pages above plus
+      feature-delivery-lifecycle.md, feature-multi-repository state pages,
+      doc/overview/glossary.md and the ubiquitous-language overview,
+      doc/guides/change-lifecycle.md, doc/guides/engine-first-operations.md,
+      doc/guides/migrating-to-per-repository-state.md, the
+      doc/planning/oss-tooling CLI command registry, backlog, milestone
+      contracts and every command reference page, the decision register and
+      index (new ODR), AGENTS.md, CLAUDE.md, .opencode/agent/*.md and
+      .opencode/command/*.md, .ai/rules/**, scripts/install.sh, and the
+      regenerated .ados-claude plugin produced by
+      scripts/build-claude-plugin.sh. The conformance scans that pin counts and
+      phrases (vocabulary scan, new-code-naming baseline, doc-conformance phrase
+      table, help-guide coverage, exports parity) move in the same commits that
+      change the truth they pin."
+    date: "2026-11-30"
+  - text: "Delivery conventions for this lane: commits go through the commit
+      primitive; the pull request targets main-tools; gate evidence uses
+      TMPDIR=$PWD/tmp/tmpdir; a changeset under .changeset/ is required before
+      the first gate run because packages change; run only the tests this change
+      affects while working and the whole battery once at the gate."
+    date: "2026-11-30"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start (2026-11-30): phase list GH-408 returned
+      a verified registry with no phase records; no GH-408 branch exists locally
+      or on the remote; no pull request exists for GH-408; no change folder
+      existed. The lane worktree is detached at 51923fbf, equal to local and
+      fetched origin/main-tools (0 ahead / 0 behind), and the working tree is
+      clean. The delivery state registry reports the dispatched lane active and
+      delivering (attempt 1, behind=false), so this is a lifecycle start that
+      continues the recorded lane, not a second session."
+    type: info
+    date: "2026-11-30"
+  - text: "Recorded lane at session start: dispatch status GH-408 reports the lane
+      in this worktree, attempt
+      attempt-GH-408-1796015335741-f47acdba-7fea-48fb-84c0-39d8a5b61c98,
+      sessionId ses_dd524cac5ffe2uY1IuovOxXoG5, harness opencode, iteration 1,
+      restarts 0, baseRef main-tools, worktreePath equal to this session's own
+      working directory, recorded at 2026-11-30T05:08:55.741Z. That is this
+      session's own record, so the run continues the recorded lane."
+    type: info
+    date: "2026-11-30"
