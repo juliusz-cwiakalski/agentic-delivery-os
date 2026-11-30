@@ -104,7 +104,7 @@ state.
 
 ## The owner hold stays host-wide
 
-The owner-hold marker stays at the host root and keeps holding **every** project
+The owner-hold marker stays at the host root and keeps holding **every** clone
 on the host; it is not moved into any clone state root and no per-clone marker
 exists. A hold that was active before the migration is still active after it.
 
@@ -134,7 +134,7 @@ Its exact name is declared — and documented — at the top of
 names are separate contracts, so on a host that sets the typed override you must
 also export the fallback's variable with the same absolute host root as its
 value, and keep it in the environment of the shell entry points. Without it the
-fallback looks under its old default, finds no project authority document, and
+fallback looks under its old default, finds no clone authority document, and
 reports `dual-run`, while the typed commands are authoritative — a split
 authority that looks like a missing handover. Setting both is the supported
 configuration.
@@ -163,7 +163,7 @@ store content. The `projects list --flat` alias is the same read and carries the
 same bounds. Two side effects are permitted and bounded: on a checkout without
 an identity marker, scope resolution mints that marker inside the checkout's git
 common directory (the same create-once file every command needs), and reading a
-project's handover evidence opens its store read-only, which lets the store
+clone's handover evidence opens its store read-only, which lets the store
 remove a leftover `*.tmp` sibling. Neither can create or change state.
 
 ## Troubleshooting
@@ -171,7 +171,7 @@ remove a leftover `*.tmp` sibling. Neither can create or change state.
 - **A migration warning keeps appearing.** The host root still holds at least one
   store artifact. Re-check the artifact list above; the host index and the owner
   hold never trigger it.
-- **A project disappeared from `repos list`.** Its recorded checkout root no
+- **A clone disappeared from `repos list`.** Its recorded checkout root no
   longer exists, so the row is not reported; the index entry stays until the next
   state-opening invocation prunes it. The state root it referenced is never
   deleted by pruning.
