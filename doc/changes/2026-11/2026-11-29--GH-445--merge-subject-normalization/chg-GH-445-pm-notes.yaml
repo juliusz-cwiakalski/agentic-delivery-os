@@ -12,7 +12,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-11-29T22:46:23.475Z }
   review_fix: { started: null, completed: 2026-11-30T04:33:00.115Z }
   quality_gates: { started: null, completed: 2026-11-30T04:33:20.776Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-11-30T04:35:06.984Z }
   pr_creation: { started: null, completed: null }
 decisions:
   - text: "Milestone: the GitHub issue has no milestone.
@@ -624,4 +624,34 @@ notes:
       The earlier aggregate failure was the transient TC-PRIVACY-008 ENOENT; the
       isolated suite is 39/39 and the clean aggregate is green."
     type: info
+    date: "2026-11-30"
+  - text: "Plan phase 3 (code review) complete: review iteration 1 FAIL at 576b3cf6
+      (code-review/review-iter-1.yaml), phase-7 remediation, review iteration 2
+      PASS at 270d293 (code-review/review-iter-2.yaml, committed in 55f6a0df).
+      Evidence: the four structural suites 25/25, the three merge-landing suites
+      62/62, the exact 121- and 97-code-unit cells, the aggregate 13,444/4/0,
+      and the range gate PASS."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 (finalize and release) complete: declaration-only, no file
+      authored. The phase-7 documentation handoff was committed in 480581031;
+      the aggregate gate is green and the range gate PASS (phase 9); the pull
+      request is created in phase 11 with the compliant title 'fix(GH-445):
+      normalize the merge landing subject to the commitlint contract'."
+    type: info
+    date: "2026-11-30"
+  - text: "Phase 10 Definition of Done: all nine prior lifecycle phases are complete
+      (clarify_scope, specification, test_planning, delivery_planning,
+      dor_check, delivery, system_spec_update, review_fix, quality_gates). All
+      seven declared plan phases have evidence (1 8f7abe97, 2 de3f326a, 3 review
+      PASS 55f6a0df, 4 finalize declaration, 5 1006e397, 6 e40ae555, 7 241a2ae).
+      All 24 ACs are proven (review-iteration-2 spec compliance PASS, exact
+      121->97 acceptance, refusal/register/doc evidence). Current-truth docs are
+      reconciled with no residual gap (doc-syncer; four pages changed, two
+      reviewed unchanged, five pinned pages verified). The delivered behaviour
+      that must not move is unchanged (fixed message, fallback bytes as the
+      declared residual, squash union, head guard, mergeability, read budget,
+      flag set, delivered refusals/exits, answer shape). The two ticket-named
+      red tests are untouched. DoD check PASSED."
+    type: decision
     date: "2026-11-30"
