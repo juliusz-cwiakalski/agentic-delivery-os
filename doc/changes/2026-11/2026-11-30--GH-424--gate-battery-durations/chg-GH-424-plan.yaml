@@ -2,13 +2,13 @@
 # GH-424: M4-S53: The gate battery takes about 28 minutes; 97 per cent is the
 # test step (M4)
 #
-# Plan revision v1.2 (2026-11-30), derived from change spec v1.3 (F-1..F-3,
+# Plan revision v1.3 (2026-11-30), derived from change spec v1.4 (F-1..F-3,
 # DM-1..DM-7, NFR-1..NFR-8, AC-F1-1..AC-F3-5, DEC-1..DEC-6, section 18
-# rollout, Appendices A, B, C, F, G), test plan v1.3 (38 cases; sections
+# rollout, Appendices A, B, C, F, G), test plan v1.4 (38 cases; sections
 # 3.1/3.2/3.3 coverage, section 4 layers and the 4.1 placement check, section
 # 5 case details, section 7 automation plan and the 7.3 single-real-run rule),
-# and TDR-0081 (D1..D4, C-1..C-7). Four delivery phases, ids 1 to 4; every
-# phase is `kind: delivery`; the tier is `full`.
+# and TDR-0081 (D1..D4, C-1..C-7; tracked at a48f9ff26). Four delivery
+# phases, ids 1 to 4; every phase is `kind: delivery`; the tier is `full`.
 #
 # Revision log:
 #   - v1.0 — the four-phase delivery plan derived from spec v1.1 and test plan
@@ -31,6 +31,22 @@
 #     declared exit codes are named (F11); and INC-7 is recorded resolved.
 #     Phase ids, kinds, order, scope, and tier are unchanged; no file is added
 #     to or removed from any phase.
+#   - v1.3 — DoR iteration-2 remediation
+#     (`readiness-review/readiness-iter-2.md`, findings R1..R11), aligned to
+#     spec v1.4 and test plan v1.4: phase 2 also declares the
+#     `tests/fixtures/gate/maps` folder and creates `no-budget.yaml`, so
+#     TC-RUN-008 Arm B is green inside phase 2's own scope (R1, the one blocking
+#     finding); phase 1's TC list no longer claims a `target unset` arm that
+#     test plan v1.3 did not carry, and names TC-RENDER-003's v1.4 pure unset
+#     arm, with TC-RUN-008 owning the wrapper-side edge path (R2); the TDR-0081
+#     wording records that
+#     the file is already tracked at a48f9ff26 and that phase 1 verifies rather
+#     than re-lands it (R5); phase-4 step 2 says the map is taken from Appendix A
+#     (including the root-config rows this change adds) and that step 3
+#     reconciles the rule to it (R11); and R8 and R9 are recorded as accepted
+#     postures. Phase ids, kinds, order, tier, and every other declared path are
+#     unchanged; the only scope change is the one folder phase 2 now also
+#     declares.
 #
 # Why four phases and no separate documentation phase: the whole documentation
 # surface of this change is one rule file plus the conditional "Running tests"
@@ -50,13 +66,21 @@
 #     its pre-spawn, truncation, flag-ownership and exit-code arms; 3: the map
 #     loader and refusals, the pure affected resolver, the pure selector
 #     planner, and the `affected` / `run-affected` entry points);
+#   - one FOLDER is declared in two phases with the arm each adds, because a
+#     phase-2 case needs one of its files before the phase that owns the rest:
+#     `tests/fixtures/gate/maps` (2: `no-budget.yaml`, the well-formed map with
+#     no `budgetMs` that TC-RUN-008 Arm B reads — R1; 3: every remaining map
+#     fixture the declaration and selector cases use). No other path is
+#     declared twice;
 #   - the change-folder artifacts (spec, test plan, pm-notes, this plan) are
 #     NOT declared: the phase-completion commit adds the change folder itself;
 #   - `doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md`
-#     is untracked at plan time and is declared in phase 1 so the first
-#     delivery commit lands it. `doc/decisions/00-index.md` already carries the
-#     TDR-0081 row (committed at fc7731d7d) and is NOT declared: this change
-#     does not modify it (INC-4);
+#     is ALREADY TRACKED (landed at a48f9ff26; R5). Phase 1's scope declaration
+#     is retained so the record stays declared as this change's decision scope,
+#     but phase 1 does not re-land it: the evidence verifies it is tracked and
+#     that `doc/decisions/00-index.md` carries its row (committed at fc7731d7d)
+#     with status `Proposed`. The index file is NOT declared: this change does
+#     not modify it (INC-4);
 #   - no changeset (NG-7: no published package surface moves); no installer
 #     array, help page, prompt-required command, contract, schema, or
 #     conformance-inventory edit (NG-3, C-6); no `doc/spec/**` page edit
@@ -78,7 +102,7 @@
 #     (`TMPDIR=$PWD/tmp/tmpdir pnpm test`, the battery's own test step, which is
 #     where the per-file durations come from), producing the first real table
 #     and `tmp/tmpdir/gate-battery-timings.json`. At that moment no data file
-#     exists, and spec v1.3 F-1/DM-2/DM-5 makes that a defined state rather than
+#     exists, and spec F-1/DM-2/DM-5 (introduced in v1.3) makes that a defined state rather than
 #     a failure: `run` renders every file with the ten slowest in minutes and
 #     prints the target column as `target unset` with a one-line note, and keeps
 #     the child's exit code, so the measurement is green and its table is
@@ -251,6 +275,66 @@
 #     `2` for a documented pre-spawn failure) and test plan v1.3 (the cases pin
 #     those declared values instead of "whichever the implementation
 #     declares"); plan v1.2 names both codes in phases 2 and 3.
+#
+# DoR ITERATION-2 RESOLUTION (readiness-review/readiness-iter-2.md; verdict
+# NOT_READY on R1 alone, with R2..R11 advisory; the review confirms F1, F3, F4,
+# F5, F6, F7 closed). Every finding is closed or accepted; no scope was added
+# beyond the one folder declaration R1 requires:
+#   - R1 (major, BLOCKING: phase 2 owned TC-RUN-008, whose Arm B reads
+#     `tests/fixtures/gate/maps/no-budget.yaml`, but that folder was declared
+#     only in phase 3, so phase 2 could not be green inside its own declared
+#     scope) -> plan v1.3: phase 2 now also declares the
+#     `tests/fixtures/gate/maps` folder and creates `no-budget.yaml`; phase 3
+#     declares the same folder for the remaining map fixtures. The declaration-
+#     discipline block records the one folder that is declared twice with the
+#     arm each phase adds.
+#   - R2 (minor: phase 1 claimed a `target unset` arm in TC-RENDER-003 that test
+#     plan v1.3 did not carry) -> plan v1.3: the claim now points at the arm test
+#     plan v1.4 actually adds — TC-RENDER-003's pure unset steps (render with no
+#     budget: the target column reads exactly `target unset` on every row, no
+#     `over` mark, the rest of the table unchanged, no fabricated target, no
+#     per-row naming line, no filesystem/child/clock) — while TC-RUN-008 (phase
+#     2) owns the wrapper-side wiring of that state. Phase 1 claims no arm the
+#     test plan does not carry.
+#   - R3 (minor: spec §18 delivery order listed the data file with the
+#     declaration and the budget after it) -> spec v1.4 (the list is restated as
+#     the plan's four phases). No plan change; phase 3 already declares no data
+#     file and phase 4 owns the map and budget.
+#   - R4 (minor: AC-F3-1, DM-2, Appendix C and the two cases did not pin where
+#     the target minutes appear) -> spec v1.4 (the rendered target shape is
+#     pinned and the case wording aligned). No plan change: phase 1 renders it
+#     and phase 4 evidences the delivered budget either way.
+#   - R5 (minor: TDR-0081 was described as untracked) -> plan v1.3: the header
+#     and phase 1 record that the record is already tracked at a48f9ff26; phase
+#     1 retains the scope declaration but does not re-land it, and its evidence
+#     verifies it is tracked with its `Proposed` index row.
+#   - R6 (minor: stale `AC-F3-4` ranges and a TC-RUN-008 row missing AC-F3-5) ->
+#     test plan v1.4. No plan change; this plan already names AC-F3-5.
+#   - R7 (minor: the declaration command's fail-open exit was still undeclared)
+#     -> spec v1.4 (the code is declared) and test plan v1.4 (TC-DECL-004/006
+#     pin it). No plan change: phase 3 already implements and prints the reason.
+#   - R8 (minor: TC-GWIRE-003 step 4 compared property names with no declared
+#     mechanism) -> test plan v1.4 (the test plan exposes the preserved property
+#     names via `REPIN_PROPERTIES`, so step 4 is implementable as an assertion
+#     rather than a loose text scan). ACCEPTED in this plan as recorded: phase 4
+#     reads `REPIN_PROPERTIES` from the test plan's declared export and asserts
+#     the set; if the delivered v1.4 does not export it, the step degrades to the
+#     source-text invariant the test plan then states, and the reviewer checks
+#     the diff. No plan scope change.
+#   - R9 (nit: no case exercises the real CLI's argument wiring) -> test plan
+#     v1.4 records the posture, and this plan ACCEPTS it explicitly: the CLI
+#     argument wiring is exercised only by the phase-4 measurement run and the
+#     phase-9 gate, which are evidence rather than assertions. That is a stated
+#     trade-off, not an oversight; a CLI-seam case is a later ticket if the
+#     owner wants one.
+#   - R10 (nit: Appendix A still showed `budgetMs: 300000`) -> spec v1.4 (the
+#     literal is labelled illustrative or replaced by the derivation). No plan
+#     change: phase 4 writes the measured median, never the appendix literal.
+#   - R11 (nit: phase-4 step 2 said the map comes "row by row from the rule"
+#     before step 3 edits the rule) -> plan v1.3: step 2 now says the entries are
+#     the complete Appendix A map INCLUDING the root-workspace-config rows this
+#     change adds, step 3 reconciles the rule to it, and step 5's consistency
+#     test proves the match.
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-424
@@ -275,30 +359,37 @@ defaultLeases:
 defaultWeightClass: standard
 phases:
   - id: 1
-    title: "The timing-file contract, the pure renderer, and the decision record"
+    title: "The timing-file contract, the pure renderer, and the verified decision record"
     kind: delivery
-    summary: "land the timing contract, the pure renderer, and TDR-0081"
+    summary: "land the timing contract and the pure renderer"
     # AC: owns the RENDERER half of AC-F1-1 only (one table over every file
     # present in the timing file, with the ten slowest named in minutes); the
     # run-level half of AC-F1-1 — one battery run printing the real per-file
     # table — is phase 4's, because the only whole-tree run is its measurement
-    # (F10). Also owns AC-F3-5 (with no data file, an unparseable one, or no
-    # `budgetMs`, the table still prints every file, the target column reads
-    # exactly `target unset`, one line names the data file and `budgetMs`, no
-    # row is marked and no partial table is printed), AC-F1-4 (the fail-loud
-    # shape refusals), AC-F3-1 (target column and over mark), AC-F3-3 (no hard
+    # (F10). Also owns AC-F3-5's PURE half (with no data file, an unparseable
+    # one, or no `budgetMs`, the table still prints every file, the target column
+    # reads exactly `target unset` and no row is marked, with no partial table);
+    # the AC's one naming line and unchanged exit code are the wrapper's half in
+    # phase 2, because the naming line names a data file only the wrapper reads.
+    # Also owns AC-F1-4 (the fail-loud shape refusals), AC-F3-1 (target column and
+    # over mark), AC-F3-3 (no hard
     # over-budget failure), AC-F3-4 (the display-only `--budget` value, its
     # validation, and its non-persistence). Carries the renderer half of AC-F1-2
     # (the table exists for the timing file a red run wrote) and of AC-F3-2 (an
     # over mark leaves the planned exit code alone).
-    # TC ownership: TC-RENDER-001, TC-RENDER-002, TC-RENDER-003 (including the
-    # `target unset` arm spec v1.3 F-1 defines for a missing budget),
-    # TC-RENDER-004, TC-RENDER-006, TC-RENDER-007, TC-RENDER-008, and the
-    # output-side arms of TC-RENDER-005 (byte-identical repeat render,
-    # key-order independence, no absolute path or timestamp in the output, the
-    # ordering rule). TC-RENDER-005's source-scan arm and TC-RENDER-006's
-    # import-scan arm belong to phase 4's `gate-wiring-invariants.test.ts`, per
-    # test plan 5.2.
+    # TC ownership: TC-RENDER-001, TC-RENDER-002, TC-RENDER-004, TC-RENDER-006,
+    # TC-RENDER-007, TC-RENDER-008, TC-RENDER-003, and the output-side arms of
+    # TC-RENDER-005 (byte-identical repeat render, key-order independence, no
+    # absolute path or timestamp in the output, the ordering rule). TC-RENDER-003
+    # is the target/mark case and carries the PURE `target unset` arm test plan
+    # v1.4 adds (its steps 7-8: with no declared budget the target column reads
+    # exactly `target unset` on every row, no row carries `over`, the rest of the
+    # table is unchanged, no fabricated target appears, the renderer emits no
+    # per-row naming line, and the arm needs no filesystem, child, or clock).
+    # The wrapper-side wiring of that state is TC-RUN-008 in phase 2 (R2).
+    # TC-RENDER-005's
+    # source-scan arm and TC-RENDER-006's import-scan arm belong to phase 4's
+    # `gate-wiring-invariants.test.ts`, per test plan 5.2.
     # Scope: spec 5.1 F-1, F-3, 6 flows 4 and 5, 8.3 DM-1, DM-2, DM-5, 8.5,
     # 9 NFR-3, NFR-4, NFR-6 (renderer half), 15 DEC-3, DEC-4, 17
     # AC-F1-1..AC-F1-4, AC-F3-1..AC-F3-5, 24 Appendices B and C; test plan
@@ -321,11 +412,15 @@ phases:
     #     the first ten rows are named as the ten slowest (all rows when there
     #     are fewer than ten, with honest singular/plural framing); with a
     #     declared budget the target column reads `budgetMs` and `raw > budget`
-    #     marks `over` strictly; with NO budget supplied the target column and
-    #     its footer read `target unset` with a one-line note and no row is
-    #     marked, which is the declared pre-measurement state of spec v1.3 F-1;
+    #     marks `over` strictly; with NO budget supplied it returns the unset
+    #     target and renders the column as exactly `target unset` on every row
+    #     with no row marked and no fabricated target, and it emits NO per-row
+    #     naming line — that one line is the wrapper's (phase 2, TC-RUN-008),
+    #     because the naming line names a data file the renderer does not read.
+    #     This is the declared pre-measurement state of AC-F3-5 (its pure half is
+    #     TC-RENDER-003 steps 7-8; its run-path half is TC-RUN-008 in phase 2);
     #     the function never throws for an over-budget row and takes no exit
-    #     decision (DM-2, DM-5, AC-F1-1, AC-F3-1, AC-F3-3, F1);
+    #     decision (DM-2, DM-5, AC-F1-1, AC-F3-1, AC-F3-5, AC-F3-3);
     #   - the result carries the exit plan the caller will use, so the
     #     renderer can return a non-zero plan for a refusal and the child's own
     #     code for a rendered table (TC-RENDER-007 step 7, TC-RENDER-008);
@@ -353,17 +448,23 @@ phases:
     # execution log records as evidence (test plan 5.2 TC-RENDER-006).
     #
     # `doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md`
-    # is UNTRACKED at plan time (`git status`: `?? doc/decisions/TDR-0081-...`)
-    # and is the change's decision scope: this phase's commit lands it. Its
-    # index row is already committed and is not touched (INC-4).
+    # is ALREADY TRACKED (landed at a48f9ff26; R5). The scope declaration below
+    # is retained so the record stays declared as this change's decision scope,
+    # but this phase does NOT re-land it and its commit carries no edit to it.
+    # The evidence records that it is tracked and that its
+    # `doc/decisions/00-index.md` row is present with status `Proposed`; the
+    # index file itself is not modified (INC-4).
     #
     # Verify: `pnpm typecheck`; `bun test tests/gate/battery-durations-render.test.ts`;
     # `bun test tests/checks/ci-checks.test.ts tests/checks/license-ci-binding.test.ts tests/checks/capsule-ci-parity.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/parity-gate-wiring.test.ts tests/checks/milestone-gate.test.ts tests/checks/merge-suite-discovery.test.ts`
-    # (every delivered pin still green, because `package.json` has not moved).
+    # (every delivered pin still green, because `package.json` has not moved);
+    # `git ls-files --error-unmatch doc/decisions/TDR-0081-*.md` (proves it is
+    # tracked).
     # Completion: the renderer suite is green, the seven delivered pin suites
-    # are green untouched, `pnpm typecheck` passes, and TDR-0081 is tracked.
+    # are green untouched, `pnpm typecheck` passes, and TDR-0081 is verified
+    # tracked with its `Proposed` index row.
     # Commit intent: `feat(scripts): render the per-file gate battery table`
-    # plus the decision record.
+    # (the decision record is already committed and is not part of this commit).
     scope:
       files:
         - doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md
@@ -422,12 +523,13 @@ phases:
     #   - render the table after the child on every outcome, including red, and
     #     print exactly one table; the target column reads the declared
     #     `budgetMs` when the map is present and reads exactly `target unset`
-    #     with one line naming `scripts/gate/affected-tests.yaml` and
-    #     `budgetMs` when the map is absent, unparseable, or carries no budget,
-    #     because the run path must keep rendering before the budget exists
-    #     (spec v1.3 F-1, AC-F3-5, DM-2, DM-5); no row is marked `over` while the
-    #     target is unset, and a missing map is NOT one of the five fail-open
-    #     arms here, which stay on the declaration/selection path;
+    #     when the map is absent, unparseable, or carries no budget, because the
+    #     run path must keep rendering before the budget exists (spec F-1,
+    #     AC-F3-5, DM-2, DM-5); while the target is unset, `run` emits exactly
+    #     ONE line naming `scripts/gate/affected-tests.yaml` and `budgetMs` —
+    #     once per invocation, not per row, because the renderer never reads that
+    #     file — and no row is marked `over`. A missing map is NOT one of the
+    #     five fail-open arms here, which stay on the declaration/selection path;
     #   - exit with the child's own code on green and on red, never normalising
     #     a failure to `1`, and keep that code whether the target column read a
     #     budget or `target unset` (AC-F1-2, AC-F3-2, AC-F3-5, NFR-6);
@@ -475,7 +577,14 @@ phases:
     # through the injected `childRunner` seam, an injected directory/creat
     # factory, and an injected repository root under `tmp/tmpdir/`; no case
     # spawns a real test run, and no case deletes or truncates the real
-    # `tmp/tmpdir` (test plan 5.2, 6).
+    # `tmp/tmpdir` (test plan 5.2, 6). It also owns TC-RUN-008, whose Arm B
+    # reads `tests/fixtures/gate/maps/no-budget.yaml`; that single map fixture
+    # is therefore created HERE, which is why this phase declares the
+    # `tests/fixtures/gate/maps` folder (R1). Phase 3 declares the same folder
+    # for every remaining map fixture (`valid.yaml`, `precedence.yaml`,
+    # `docs-only.yaml`, `unparseable.yaml`, `unknown-version.yaml`,
+    # `missing-key.yaml`, `malformed-variants.ts`); no other path is declared
+    # twice.
     #
     # Verify: `bun test tests/gate/battery-durations-run.test.ts`;
     # `bun test tests/checks/privacy-ci-wiring.test.ts tests/checks/parity-gate-wiring.test.ts tests/checks/milestone-gate.test.ts tests/checks/merge-suite-discovery.test.ts`;
@@ -483,9 +592,10 @@ phases:
     # `bun run scripts/checks/script-surface.ts`; `pnpm typecheck`.
     # Do NOT run `pnpm test` or `pnpm check` here: the rewired `test` is the
     # 28-minute battery and phase 4 owns its single measurement.
-    # Completion: the wrapper suite is green, the four re-pinned suites are
-    # green with no assertion lost, `script-surface` reports `OK`, the three
-    # aggregate pins are green untouched, and `pretest` still reads
+    # Completion: the wrapper suite is green (TC-RUN-001..008, with Arm B of
+    # TC-RUN-008 reading the fixture this phase creates), the four re-pinned
+    # suites are green with no assertion lost, `script-surface` reports `OK`,
+    # the three aggregate pins are green untouched, and `pretest` still reads
     # `pnpm build`.
     # Commit intent: `feat(scripts): run the battery through the timing wrapper`.
     scope:
@@ -498,6 +608,7 @@ phases:
         - tests/checks/privacy-ci-wiring.test.ts
         - tests/gate/battery-durations-run.test.ts
       folders:
+        - tests/fixtures/gate/maps
         - tests/fixtures/gate/scripts
 
   - id: 3
@@ -507,7 +618,7 @@ phases:
     weightClass: heavy
     # AC: owns AC-F2-1 (before running tests, with the change present, the
     # declaration prints the changed paths and the affected test files, and any
-    # unplaced path, and executes no test — the spec v1.3 F9 wording), AC-F2-2 (a
+    # unplaced path, and executes no test — the spec F9 wording), AC-F2-2 (a
     # changed data file that `--changed` does not select still runs its declared
     # suite in the remainder), AC-F2-3 (each of the five fail-open conditions
     # prints the reason and runs the whole battery; a both-sets-empty run exits
@@ -544,7 +655,7 @@ phases:
     #     starts with `prefix + "/"` (boundary-aware, no `scripts/cheats`
     #     bleed). No tie-break is asserted: two distinct equal-length prefixes
     #     cannot both match one path under that rule, and duplicate prefixes are
-    #     forbidden by the data file's shape (TC-GMAP-002), so spec v1.3 F7
+    #     forbidden by the data file's shape (TC-GMAP-002), so spec F7
     #     drops the dead lexicographic arm;
     #     `suites: []` is a placement meaning "no bun suite", not a gap; a
     #     matched path with an empty suite list is placed and contributes
@@ -569,7 +680,7 @@ phases:
     #     from that file, and step 2 runs the declared remainder — exactly two
     #     invocations, never a sweep. An unreadable step-1 timing file runs the
     #     whole declared set, never fewer. Both sets empty prints "nothing
-    #     selected" and exits `0` (spec v1.3 F11), never a pass. The aggregate
+    #     selected" and exits `0` (spec F11), never a pass. The aggregate
     #     exit code is non-zero if either child is non-zero, and the report
     #     states the full `pnpm check` is the gate
     #     (DM-4, NFR-1, NFR-6, NFR-7, AC-F2-2, AC-F2-3, TC-SELECT-001..006);
@@ -585,6 +696,15 @@ phases:
     # preference of test plan 4.1; its recorded fallback is
     # `tests/checks/gate-*.test.ts` with the map entry following, declared only
     # if delivery finds a prohibition that review missed.
+    #
+    # Fixture arms: this phase adds the REMAINING map fixtures to
+    # `tests/fixtures/gate/maps` (`valid.yaml`, `precedence.yaml`,
+    # `docs-only.yaml`, `unparseable.yaml`, `unknown-version.yaml`,
+    # `missing-key.yaml`, `malformed-variants.ts`), the changed-path lists under
+    # `tests/fixtures/gate/changed-paths`, and the runtime-read fixture under
+    # `tests/fixtures/gate/data`. It does NOT re-create `no-budget.yaml`, which
+    # phase 2 owns and which stays a phase-2 file (R1): the folder is declared in
+    # both phases with the arm each adds, and no other path is declared twice.
     #
     # New files under `tests/**` must avoid the `new-code-naming` retired noun
     # in camel/snake/kebab identifiers (test plan 4.1); fixtures stay neutral
@@ -654,7 +774,7 @@ phases:
     #      file exists yet, which is the declared state: `run` renders every file
     #      and the ten slowest in minutes with the target column exactly
     #      `target unset`, one line naming the data file and `budgetMs`, no
-    #      `over` mark, and the child's exit code kept (spec v1.3 F-1, AC-F3-5,
+    #      `over` mark, and the child's exit code kept (spec F-1, AC-F3-5,
     #      DM-2, DM-5), so this run is green and its table is the honest first
     #      table (test plan 7.3; NFR-1; AC-F1-1 run-level half). The two new test
     #      files of this phase do not exist yet, which is why this tree is green.
@@ -662,7 +782,10 @@ phases:
     #      rounded UP to the next 5 s, becomes `budgetMs` in
     #      `scripts/gate/affected-tests.yaml` (DEC-4, DM-5, RSK-9). No
     #      fabricated and no illustrative value ships (section 18). The entries
-    #      are the COMPLETE Appendix A map, row by row from the rule:
+    #      are the COMPLETE Appendix A map INCLUDING the root-workspace-config
+    #      rows (and the `scripts/gate/**` and check/CI-target rows) this change
+    #      adds to the rule — the map is taken from Appendix A, NOT read back out
+    #      of the delivered rule, which step 3 has not edited yet (R11):
     #      `doc/` `tools/` `scripts/` with `suites: []`; `scripts/checks/` ->
     #      `tests/checks`; `scripts/gate/` -> `tests/gate`; `packages/` ->
     #      `tests/structure`, `tests/behaviour`, `tests/boundaries`;
@@ -679,21 +802,29 @@ phases:
     #      fixture is the deliberate fail-open exception.
     #   3. RECONCILE the rule (below) and, only if material, `AGENTS.md`. This
     #      step precedes step 5 because the consistency test asserts the rule's
-    #      content; without it that test cannot be green (F4).
+    #      content; without it that test cannot be green (F4). The rule is
+    #      reconciled TO the map step 2 wrote, so after this step the two agree
+    #      row by row (AC-F2-5, R11).
     #   4. RE-RENDER, no re-run: `bun run scripts/gate/battery-durations.ts
     #      render` over the same timing file, to evidence the final table with
     #      the delivered target already in the target column (DM-7's standalone
     #      `render`, test plan 7.3). No test executes here.
     #   5. ADD the two new test files and make them green (below), including
     #      `tests/gate/affected-map-consistency.test.ts`, whose rule-dependent
-    #      assertions step 3 has just made satisfiable.
+    #      assertions step 3 has just made satisfiable; that test is what PROVES
+    #      the map and the rule match (AC-F2-5, R11).
     #   6. DEMONSTRATE the declaration by hand once and record its output,
     #      including the unplaced paths and the announced whole-battery
     #      fallback; the selective run is recorded as not executed with that
-    #      printed reason (INC-6, SF-4). No third full test execution.
+    #      printed reason (INC-6, SF-4). No third full test execution. Step 1's
+    #      measurement and the phase-9 gate are also the only exercise of the
+    #      real CLI's argument wiring; the injected child seam proves the
+    #      wrapper's contract, so a CLI-side narrowing would be caught by
+    #      evidence and review rather than by an assertion. That evidence-only
+    #      posture is ACCEPTED here (R9), and a CLI-seam case is a later ticket.
     #
     # `.ai/rules/testing-strategy.md` (the change's one documentation edit; step
-    # 3 above, required by AC-F2-5 and spec v1.3 §22):
+    # 3 above, required by AC-F2-5 and spec §22):
     #   - a `scripts/gate/**` row in section "Module-to-test mapping" mapping to
     #     `bun test tests/gate` (or the 4.1 fallback if delivery recorded it);
     #   - the ROOT-WORKSPACE-CONFIG rows the rule does not carry today (F3):
@@ -756,7 +887,11 @@ phases:
     # returns `[]`, the three aggregate pins and `capsule-ci-parity` hold; the
     # two affected entries are additive and name no suite; the FOUR re-pinned
     # suites still assert their preserved properties with nothing deleted
-    # (INC-1); no dependency, lockfile importer, XML/JUnit parser, or
+    # (INC-1), asserted against the preserved-property names the test plan
+    # exports as `REPIN_PROPERTIES` (R8, ACCEPTED: if the delivered v1.4 does not
+    # export them, the step degrades to the current-tree source invariant the
+    # test plan then states, and the reviewer inspects the re-pin diff);
+    # no dependency, lockfile importer, XML/JUnit parser, or
     # alternative runner was added, and `yaml` is the only non-builtin import
     # (INC-3); and the scratch file is git-ignored, untracked, `bunfig`-ignored,
     # repository-relative, secret-free, and produced by a module that imports no
