@@ -902,7 +902,7 @@ notes:
       skip, 1 fail (TC-GRPSURF-001, environmental 122-byte unix-socket path).
       The /tmp-TMPDIR run added two EXDEV-environmental reds (closeout write and
       ci-baseline clone --local across devices) and left the socket red. A short
-      same-filesystem checkout (/home/juliusz/g/gh408, 101-byte socket) exposed
+      same-filesystem scratch checkout (a 21-character root, 101-byte socket) exposed
       a REAL test defect masked by the length:
       tests/behaviour/projects-groups-list.test.ts:296 uses `member.repoKey`,
       but the renamed MemberCheckout fixture exposes `cloneKey`, so it creates
