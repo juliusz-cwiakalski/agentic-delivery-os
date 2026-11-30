@@ -28,23 +28,45 @@
         "ts-vuln",
         "verify-claude-build"
       ],
-      "triggers": ["pull_request", "push"]
+      "triggers": [
+        "pull_request",
+        "push"
+      ]
     },
     "conformance-live.yml": {
-      "jobs": ["live"],
-      "triggers": ["schedule", "workflow_dispatch"]
+      "jobs": [
+        "live"
+      ],
+      "triggers": [
+        "schedule",
+        "workflow_dispatch"
+      ]
     },
     "pr-base-guard.yml": {
-      "jobs": ["check-pr-base"],
-      "triggers": ["pull_request"]
+      "jobs": [
+        "check-pr-base"
+      ],
+      "triggers": [
+        "pull_request"
+      ]
     },
     "release.yml": {
-      "jobs": ["publish", "publish-guard"],
-      "triggers": ["workflow_dispatch"]
+      "jobs": [
+        "publish",
+        "publish-guard"
+      ],
+      "triggers": [
+        "workflow_dispatch"
+      ]
     },
     "ticket-milestone-check.yml": {
-      "jobs": ["milestone-check"],
-      "triggers": ["issues", "workflow_dispatch"]
+      "jobs": [
+        "milestone-check"
+      ],
+      "triggers": [
+        "issues",
+        "workflow_dispatch"
+      ]
     }
   },
   "checkNames": {
@@ -57,7 +79,8 @@
       "forbidden-literal CI job",
       "DEC-7 scoped ci-topology allowance",
       "GH-172 CI binding",
-      "GH-181 secret-read invariant binding"
+      "GH-181 secret-read invariant binding",
+      "GH-441 identifier lint binding"
     ],
     "tests/checks/conformance-workflow.test.ts": [
       "TC-CONF-026 scheduled workflow contract",
