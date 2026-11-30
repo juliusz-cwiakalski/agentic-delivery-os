@@ -843,3 +843,19 @@ notes:
       above. Test result: all non-environmental suites green."
     type: info
     date: "2026-11-30"
+  - text: "Delivery lifecycle boundary landed exactly once at commit
+      94f555a3742e61e511f80d88b99cfebe14c40972 (feat(GH-408), phase delivery
+      completed; the phase-5 commit is
+      662bc62829dea81794d3cb21962d61410cc6a525). Full `pnpm check` on the
+      final tree with TMPDIR=$PWD/tmp/tmpdir: 13,509 pass, 4 skip, 1 fail,
+      1,093 s, exit 1; the sole failure is TC-GRPSURF-001 (environmental
+      `listen EINVAL` on the unix-socket path in
+      tests/behaviour/projects-groups-list.test.ts). Isolation re-run of that
+      file: 8 pass, 1 fail, the same EINVAL; no assertion was weakened. The
+      broader current-truth sweep and the 13 reasoned exceptions are recorded
+      in the phase-5 note above. Delivery is complete; the lifecycle phases
+      system_spec_update, review_fix, quality_gates, dod_check and pr_creation
+      remain unstarted and are not run here. Nothing pushed; no pull request
+      opened."
+    type: info
+    date: "2026-11-30"
