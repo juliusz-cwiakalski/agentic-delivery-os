@@ -16,7 +16,7 @@ phases:
   review_fix: { started: null, completed: 2026-11-30T19:09:59.095Z }
   quality_gates: { started: null, completed: 2026-11-30T20:45:50.239Z }
   dod_check: { started: null, completed: 2026-11-30T20:47:10.710Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-11-30T21:12:10.254Z }
 decisions:
   - text: "Milestone confirmed at intake: the ticket is attached to M4:
       Jaiship-native delivery (milestone 5). No milestone change proposed."
@@ -964,5 +964,17 @@ notes:
       owner-acceptance items 1-11 and OQ-1 to OQ-4 remain owner-facing at the
       pull request, outside Done; nothing is merged or accepted by this check.
       No phase is reopened."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull request created (2026-11-30):
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/448 — base
+      main-tools, head feat/GH-408/mechanical-rename-product-vocabulary at
+      48988a0b22c96e45300e23cdddcdd54f91fabc10, state OPEN, not draft,
+      mergeable. Evidence in the body: Closes #408 (M4-S40); the rename and the
+      compatibility boundary; ODR-0007 v1.4 Proposed with the spec section 12
+      owner-acceptance items; the full gate 13,510 pass / 4 skip / 0 fail; range
+      lint PASS on 39 commits; CI green (24/24, ci-green); review PASS iteration
+      2; docs. The issue is assigned to the owner and labelled review. Merge
+      authority stays with the owner; nothing is merged or auto-merged."
     type: info
     date: "2026-11-30"
