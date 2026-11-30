@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "vocabulary-prose.baseline.v1",
+  "entries": [
+    {
+      "path": "doc/guides/delivery-modes.md",
+      "text": "a healthy GitLab project",
+      "reason": "GitLab's own project resource in the GitHub/GitLab rate-limit paragraph; the external vendor's noun is retained and never rewritten (spec F-7; the phase-3 sweep recorded this reasoned exception)."
+    }
+  ]
+}

@@ -19,9 +19,10 @@ const ROOT = process.cwd();
 const CI_PATH = ".github/workflows/ci.yml";
 const LICENSE_JOB = "ts-license-audit";
 const PINNED_CHECK =
-  // Re-pinned (GH-406 plan phase 1): the new-code naming rule joined the
-  // aggregate chain between check:forbidden-literals and check:namespace-tree.
-  "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:namespace-tree && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/exports-parity.ts";
+  // Re-pinned (GH-408 plan phase 4): the prose vocabulary scan joined the
+  // aggregate chain beside the code fence, between check:forbidden-literals
+  // and check:namespace-tree.
+  "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/exports-parity.ts";
 
 type WorkflowJob = {
   permissions?: Record<string, unknown>;

@@ -1,27 +1,302 @@
 {
-  "schemaVersion": "new-code-naming.baseline.v1",
-  "baseCommit": "22b15d31bae27ce3d6b9295437936580fb9dc7e2",
-  "token": "projectKey",
+  "schemaVersion": "new-code-naming.baseline.v2",
+  "baseCommit": "51923fbf1b3e186c64d73f1b31aebf075d555502",
+  "tokens": ["projectKey", "repoKey", "groupKey"],
   "entries": [
     {
+      "path": "packages/cli/src/commands/projects.ts",
+      "category": "alias-renderer",
+      "reason": "Renders the permanent projects alias command and its project-groups payload (F-4, F-10; alias-renderer)."
+    },
+    {
+      "path": "packages/cli/src/output/projects-text.ts",
+      "category": "alias-renderer",
+      "reason": "The projects/project-groups text renderer reads the persisted projectKey/groupKey fields of the byte-frozen alias payload (F-4; alias-renderer)."
+    },
+    {
+      "path": "packages/cli/src/output/repos-text.ts",
+      "category": "alias-renderer",
+      "reason": "The repos alias text renderer reads the persisted repoKey field of the byte-frozen repos.v1 payload (F-2; alias-renderer)."
+    },
+    {
+      "path": "packages/cli/src/production.ts",
+      "category": "persistence-boundary",
+      "reason": "The production composition maps the in-memory cloneKey back to the persisted plan/closeout/verify-gate rows (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/app/host-index.ts",
+      "category": "persistence-boundary",
+      "reason": "The host-index parse/serialize boundary keeps projects[]/projectKey and both schema ids (DM-2; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/app/projects.ts",
+      "category": "alias-renderer",
+      "reason": "Assembles the byte-frozen projects.v1 flat alias payload from the host index (F-4, DM-4; alias-renderer)."
+    },
+    {
+      "path": "packages/core/src/app/state-scope.ts",
+      "category": "persistence-boundary",
+      "reason": "The identity-marker parse/serialize boundary keeps projectKey/projectIdentifier and both schema ids (DM-1; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/contracts/closeout.ts",
+      "category": "persistence-boundary",
+      "reason": "Defines the persisted closeout member repoKey field (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/contracts/plan.ts",
+      "category": "persistence-boundary",
+      "reason": "Defines the persisted plan member repoKey field and its required-field list (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/contracts/projects.ts",
+      "category": "persistence-boundary",
+      "reason": "Defines the persisted identity-marker, host-index and local-declaration document types and the delivered field-name lists (DM-1, DM-2, DM-6; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/contracts/verify-gates.ts",
+      "category": "persistence-boundary",
+      "reason": "Defines the persisted verify-gate member repoKey fields (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/closeout-members.ts",
+      "category": "persistence-boundary",
+      "reason": "Maps the in-memory closeout member cloneKey to the persisted repoKey row (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/closeout.ts",
+      "category": "persistence-boundary",
+      "reason": "Projects closeout member rows onto the persisted repoKey field (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/plan-members.ts",
+      "category": "persistence-boundary",
+      "reason": "Reads the persisted plan member repoKey and validates its delivered grammar (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/plan-validate.ts",
+      "category": "persistence-boundary",
+      "reason": "Projects the in-memory plan member cloneKey onto the persisted repoKey field and reads it back (F-10; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/project-groups.ts",
+      "category": "persistence-boundary",
+      "reason": "The single local-declaration reader maps the legacy groupKey/repoKey to the internal productKey/cloneKey (DM-6; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/review-flow.ts",
+      "category": "persistence-boundary",
+      "reason": "Maps the in-memory review member cloneKey to the persisted repoKey row (DM-7; persistence-boundary)."
+    },
+    {
+      "path": "packages/core/src/domain/verify-gates-members.ts",
+      "category": "persistence-boundary",
+      "reason": "Maps the in-memory verify-gate member cloneKey to the persisted repoKey row (DM-7; persistence-boundary)."
+    },
+    {
       "path": "scripts/checks/new-code-naming.ts",
-      "reason": "The check's own forbidden-token literal: the rule must spell the bare token it refuses, and the module is post-base by construction."
+      "category": "fence-self",
+      "reason": "The scanner mechanism must spell the tokens or patterns it refuses (F-8/F-9; fence-self)."
     },
     {
-      "path": "tests/checks/new-code-naming.test.ts",
-      "reason": "Mutation tests inject the forbidden token into synthetic post-base inputs to prove the rule fires and names its offender."
+      "path": "scripts/checks/vocabulary-prose.ts",
+      "category": "fence-self",
+      "reason": "The scanner mechanism must spell the tokens or patterns it refuses (F-8/F-9; fence-self)."
     },
     {
-      "path": "tests/structure/declared-product-key.test.ts",
-      "reason": "Pins the delivered persisted field name on the marker payload while asserting the served cloneKey equals the clone identity it carries (zero-rename fence, AC-F4-1)."
+      "path": "tests/behaviour/clone-identity-fixtures.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) groupKey through clone-identity-fixtures.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/clones-list-contract.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectStateRoot, projectIdentifier through clones-list-contract.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/closeout-members.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through closeout-members.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/closeout-queue-removal-skips.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through closeout-queue-removal-skips.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/cross-repository-readonly.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through cross-repository-readonly.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/dispatch-multi-repository.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through dispatch-multi-repository.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/engine-first-cross-surface.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through engine-first-cross-surface.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/local-product-declaration.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) PROJECT_GROUPS_CONFIG_SCHEMA, PROJECT_GROUP_FIELDS, PROJECT_GROUP_MEMBER_FIELDS through local-product-declaration.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/plan-members-bounds.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through plan-members-bounds.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/plan-members.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through plan-members.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/plan-validate.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through plan-validate.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/products-list-contract.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) PROJECT_GROUP_FIELDS, PROJECT_GROUP_MEMBER_FIELDS through products-list-contract.test.ts (zero-rename fence; persisted-name-pin)."
     },
     {
       "path": "tests/behaviour/projects-clone-key.test.ts",
-      "reason": "TC-DPKACC-001 step 3's direct field-name assertion: pins the delivered marker and host-index persisted field names unchanged through the production path (zero-rename fence)."
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-clone-key.test.ts (zero-rename fence; persisted-name-pin)."
     },
     {
-      "path": "tests/behaviour/host-index-worktree-pin.test.ts",
-      "reason": "GH-404 TC-HOSTIDX-001/002/003 fixture: the host-index registration fixture keys use the delivered HostIndexRegistration persisted field names (projectKey/projectIdentifier) unchanged — the zero-rename fence forbids renaming the delivered field the registration pin is asserted on."
+      "path": "tests/behaviour/projects-config.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey, groupKey through projects-config.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-daemon-reachability.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-daemon-reachability.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-flat-alias.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey, repoKey, groupKey through projects-flat-alias.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-groups-list.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey, repoKey, groupKey through projects-groups-list.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-handover.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-handover.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-host-index.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-host-index.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-identity.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-identity.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/projects-list-contract.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through projects-list-contract.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/queue-status-project-scope.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey, groupKey through queue-status-project-scope.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/repos-handover-gate.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through repos-handover-gate.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/repos-list-contract.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey, repoKey through repos-list-contract.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/verify-gates-members-bounds.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through verify-gates-members-bounds.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/verify-gates-members-evidence.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through verify-gates-members-evidence.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/verify-gates-members.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through verify-gates-members.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/behaviour/verify-gates-review-flow.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through verify-gates-review-flow.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/checks/new-code-naming-head-scan.test.ts",
+      "category": "fence-self",
+      "reason": "The scanner mechanism's mutation suite injects the refused tokens into synthetic inputs to prove the rule fires (F-8/F-9; fence-self)."
+    },
+    {
+      "path": "tests/checks/new-code-naming.test.ts",
+      "category": "fence-self",
+      "reason": "The scanner mechanism's mutation suite injects the refused tokens into synthetic inputs to prove the rule fires (F-8/F-9; fence-self)."
+    },
+    {
+      "path": "tests/checks/vocabulary-prose.test.ts",
+      "category": "fence-self",
+      "reason": "The scanner mechanism's mutation suite injects the refused tokens into synthetic inputs to prove the rule fires (F-8/F-9; fence-self)."
+    },
+    {
+      "path": "tests/fixtures/closeout/legacy-consumer.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through legacy-consumer.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/fixtures/cross-repository/plan.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through plan.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/fixtures/plan/members-required/cases.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through cases.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/fixtures/projects/legacy-payload-capture.ts",
+      "category": "alias-renderer",
+      "reason": "The phase-1 capture harness renders the delivered repos.v1/project-groups.v1 payloads and their error objects into the golden fixtures (F-2, F-4; alias-renderer)."
+    },
+    {
+      "path": "tests/structure/cross-repository-contract.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey through cross-repository-contract.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/structure/delivery-vocabulary.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) groupKey through delivery-vocabulary.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/structure/dispatch-bash-authority.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) projectKey through dispatch-bash-authority.test.ts (zero-rename fence; persisted-name-pin)."
+    },
+    {
+      "path": "tests/structure/projects-groups-envelope.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered persisted name(s) repoKey, groupKey through projects-groups-envelope.test.ts (zero-rename fence; persisted-name-pin)."
     }
   ]
 }
