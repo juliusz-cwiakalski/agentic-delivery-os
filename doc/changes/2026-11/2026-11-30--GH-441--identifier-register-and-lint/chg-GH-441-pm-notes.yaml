@@ -5,7 +5,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-11-30T21:48:53.574Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-11-30T21:55:59.055Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -105,4 +105,64 @@ notes:
       story codes, and the one-letter live-only prefixes without false
       positives. A changeset is required only if packages/ changes."
     type: info
+    date: "2026-11-30"
+  - text: "Resume sync and tracker state: jaiship sync GH-441 answered outcome
+      up-to-date, behind false, consumed false, baseRef main-tools, baseHead
+      c243ab90f3d38eab0c19dacbcbc44dbdfa8ca1b3, headBefore
+      534e4e76e0de21d1d3a8386e17649002aa359102, recorded true. No merge was
+      spent. The issue was moved to labels change, priority:high, planning via
+      gh issue edit (the GitHub MCP write path refused authentication; gh is
+      authenticated)."
+    type: info
+    date: "2026-11-30"
+  - text: "clarify_scope completed and committed as 534e4e76e (one file:
+      chg-GH-441-pm-notes.yaml). The jaiship phase complete process exited 2
+      with state.lock.busy after the commit effect had already been accepted;
+      the registry shows clarify_scope complete/landed at 2026-11-30T21:48:53Z
+      and the tree is clean, so the transition is in place."
+    type: info
+    date: "2026-11-30"
+  - text: "retro: jaiship phase complete returned state.lock.busy (exit 2) while the
+      dispatch supervisor process for this lane (pid 1283115) was renewing its
+      queue lease, even though the transition and its commit had already landed.
+      This costs a retry/interpretation step on every state write in a
+      dispatch-owned lane. Workaround used for later phases: on exit 2 with
+      state.lock.busy, sleep briefly and retry; then verify with phase list and
+      git log rather than trusting the exit code alone."
+    type: retro
+    date: "2026-11-30"
+  - text: "Specification accepted at PM validation: chg-GH-441-spec.md v1.1, 534
+      lines, 5 goals, 7 success metrics, 7 non-goals, 7 functional capabilities
+      (F-1..F-7), 22 ACs, 8 NFRs, 7 risks (RSK-1..RSK-7), 10 decisions
+      (DEC-1..DEC-10), no open questions. It decides: the register is
+      doc/planning/concepts/id-prefix-register.yaml, schema
+      id-prefix-register.v1, one row per prefix with scope, allocator, body
+      style, width, R12 applicability, status and evidence (DEC-1/DEC-2); rules
+      R5, R11, R12 and the grammar are data in the register, not constants in
+      the check (DEC-3); grandfather entries record observed facts and semantics
+      none-recorded (DEC-4); scan scope is data covering every register and the
+      identifier-bearing concept documents, with historical review/working
+      records excluded and an empty contracts seam for T2 (DEC-5); one loader
+      serves the lint and T1/T2 (DEC-6); the check joins the aggregate gate and
+      the ts-invariants CI job with negative fixtures and updated meta-tests
+      (DEC-7); C-/NFR- are registered from live evidence, F-/C- are one-letter
+      live-only, CEO-D- is prefix CEO- with scope segment D (DEC-8); rows are
+      additive and a prefix is an immutable key (DEC-9); externally minted CG-
+      IDs are external-identifier exemptions under E4/R9 (DEC-10). The three
+      ticket Done-when statements map to AC-F1-4/AC-F2-5/AC-F7-1/AC-F7-2/NFR-7,
+      AC-F2-1..3/AC-F6-2, and AC-F2-4/AC-F4-1..3/NFR-5. The register YAML is
+      outside the ados_distribution marker and license-header scope."
+    type: info
+    date: "2026-11-30"
+  - text: "retro: spec v1.0 left two open questions that were either already decided
+      by its own DEC-5 (the design-pack historical-record scan scope) or
+      decidable from the catalog's E4/R9 (externally minted CG- IDs), and it
+      stated the CI binding proof as a permanently planted violation on the
+      delivered branch, which is not testable while the tree must stay green. PM
+      validation caught all three before acceptance; the correction cost one
+      re-delegation. Lesson: a spec sentence of the form 'a planted violation
+      fails CI' must name the temporary-fixture mechanism and the job that runs
+      it, and an open question must not repeat a decision the same spec already
+      records."
+    type: retro
     date: "2026-11-30"
