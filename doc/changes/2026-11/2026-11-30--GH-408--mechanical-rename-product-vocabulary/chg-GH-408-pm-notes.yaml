@@ -587,3 +587,116 @@ notes:
       GitLab project', which takes a reasoned phase-4 register entry."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 4 complete at commit
+      14037dd7eb593a511c9c2a5e78844b4564637508 (14 files: the extended
+      new-code naming fence with its bumped v2 baseline and the whole-tree
+      head-scan suite, the new vocabulary-prose scan with its registry and
+      shrink-only baseline and its mutation suite, package.json check-chain
+      wiring, and the re-pinned CI wiring pins in ci-checks, ci-wiring,
+      harness-ci-parity, privacy-ci-wiring and license-ci-binding). The
+      phase-2 remediation commit is 277cdaae9677cfc5e990cb9474961b56e348a2c7
+      and its pm-notes recording is 40a662bae6cdb61c439e173c5b4b9ba63043e517.
+      Tests run with TMPDIR=$PWD/tmp/tmpdir: bun test on the 10-suite phase-4
+      battery (new-code-naming, new-code-naming-head-scan, vocabulary-prose,
+      ci-checks, ci-wiring, harness-ci-parity, privacy-ci-wiring,
+      license-ci-binding, allowlist-tripwire, namespace-gate-binding) 137
+      pass, 0 fail; pnpm typecheck exit 0; bun run
+      scripts/checks/new-code-naming.ts exit 0 (2,610 governed .ts/.tsx
+      files, 0 violations, 59 baseline entries); bun run
+      scripts/checks/vocabulary-prose.ts exit 0 (82 governed files, 0
+      unlisted occurrences); bun run scripts/checks/forbidden-literals.ts
+      exit 0 (7/7 classes, 0 violations); ci-topology, ci-bindingness,
+      ci-supply-chain and allowlist-tripwire exit 0; namespace-tree,
+      prompt-conformance, help-guide-coverage and exports-parity re-verified
+      exit 0."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 whole-tree head proof (AC-F8-1, AC-F8-4, AC-F8-5;
+      TC-NAMEFENCE-001/004/005). Scope: 2,610 .ts/.tsx files under packages/,
+      tests/ and scripts/checks/ at the GH-408 head. Bare-token proof: 56
+      files carry at least one of projectKey/repoKey/groupKey; the exact
+      allow-list is the 59 baseline entries (no glob), and the head scan
+      reports 0 unlisted occurrences outside it. Per-category counts (four
+      counts summing to 59): fence-self 5, alias-renderer 5,
+      persistence-boundary 14, persisted-name-pin 35. The baseline is the
+      measured current-tree allow-list, not the 5-entry floor: the zero-
+      unlisted head proof requires every remaining persisted-name speller on
+      the list; each entry is path-enumerated, categorised, and reason-bearing,
+      and the stale arms (off-surface path, missing file, no governed token)
+      are mutation-tested. The fence-self class grew from the phase-1 floor of
+      2 to 5 because the two new scanner modules/tests (scripts/checks/
+      vocabulary-prose.ts, tests/checks/new-code-naming-head-scan.test.ts,
+      tests/checks/vocabulary-prose.test.ts) must spell the tokens they
+      refuse. Non-bare grep at the head (camel/snake/kebab carriers of
+      projectKey/repoKey/groupKey and the product-scope family, tracker words
+      jiraProject/githubProject/jiraProjectKey excluded): the only code-
+      identifier residual is PROJECT_KEY_PATTERN, the delivered same-value
+      alias beside CLONE_KEY_PATTERN (declared residue (a); 7 files); the
+      fence-self pair carries its literals in comments/strings (declared
+      residue (b)); the phase-3 scanner helper is renamed to
+      cloneIdentityExempt (residue (c) closed); no resolveProjectScope,
+      projectScopeFor, projectScopeOf, ProjectScope/ProjectScopeInput/
+      ProjectScopeOutcome/ProjectScoped*, projectKeyFor, repoKeyOf, repoKeys,
+      markerRepoKey, hasRepoKey, ACCEPTED_REPO_KEYS/REJECTED_REPO_KEYS or
+      identityProjectKeyFor remains. The prose scanner suite's seed patterns
+      (PROJECT_KEY regex, the tracker project_key comment, the
+      --project-key/project-key.unavailable negative-proof inputs) are the
+      scanner mechanism's seed-token set (.ai/rules/typescript.md section 8)
+      in a pre-base suite, not unrenamed code names."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 scan cost and determinism (NFR-8, NFR-10;
+      TC-SCANPERF-001, TC-DETERMINISM-001). Three timed runs on the reference
+      host: new-code-naming 170 ms, 175 ms, 178 ms; vocabulary-prose 90 ms,
+      87 ms, 87 ms, both well under the 30-second threshold, offline, reading
+      only the working tree, with no new runtime dependency. Two repeated
+      runs of each produced byte-identical output (new-code-naming
+      sha256 9cf3d4c3dede5299524776089fce6952abff12113ecc763cd99221fa93f25c96;
+      vocabulary-prose
+      sha256 8f673ccbe938889248d721a68de2aad94eaf2659e7f9b0aa361cc728d801ca30)."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 4 prose wiring and the vendor-noun entry. package.json
+      gains check:vocabulary-prose (bun run scripts/checks/vocabulary-prose.ts)
+      and the aggregate check chain runs it beside the code fence
+      (pnpm check:forbidden-literals && new-code-naming && check:vocabulary-
+      prose && check:namespace-tree); .github/workflows/ci.yml is unchanged
+      because ts-aggregate already runs pnpm check, so the scan rides the
+      existing aggregate job and no new CI job appears. The exact-chain pins
+      moved in this commit (ci-checks, privacy-ci-wiring, license-ci-binding),
+      and ci-wiring and harness-ci-parity assert the new scan. The registry
+      registers only the project-generated machine token (NG-6, ODR-0007
+      DC-7). The phase-3 external vendor noun doc/guides/delivery-modes.md
+      'a healthy GitLab project' is the single reasoned shrink-only baseline
+      entry (GitLab's own resource, never rewritten); no other occurrence is
+      baselined or registered."
+    type: info
+    date: "2026-11-30"
+  - text: "Pre-existing gate defect found at the phase-4 head (NOT introduced by
+      phase 4; outside the phase-4 declared scope, so not edited). pnpm
+      format:check fails on 20 files that all changed since the GH-408 base
+      51923fbf (phase 2), each confirmed unformatted in the HEAD blob:
+      packages/adapters/src/file/projects-config.ts,
+      packages/cli/src/commands/clones.ts,
+      packages/cli/src/commands/products.ts, packages/cli/src/edge.ts,
+      packages/cli/src/production.ts,
+      packages/core/src/domain/plan-validate.ts,
+      packages/core/src/domain/project-groups.ts,
+      packages/core/src/domain/verify-gates-members.ts,
+      scripts/checks/ignore-rules.ts, scripts/checks/namespace-tree.ts,
+      tests/behaviour/board-selection-all.test.ts,
+      tests/behaviour/board-shared-source.test.ts,
+      tests/behaviour/clones-list-contract.test.ts,
+      tests/behaviour/config-lane.test.ts,
+      tests/behaviour/config-resolver.test.ts,
+      tests/behaviour/config-restrictions.test.ts,
+      tests/behaviour/engine-first-cross-surface.test.ts,
+      tests/behaviour/local-product-declaration.test.ts,
+      tests/behaviour/products-list-contract.test.ts and
+      tests/behaviour/projects-flat-alias.test.ts. pnpm check will fail at the
+      phase-5 gate until these are formatted; the PM must authorize a
+      formatting remediation of the phase-2 files (biome format --write) in a
+      declared scope, or reopen phase 2. No file outside the phase-4 scope was
+      touched for this."
+    type: info
+    date: "2026-11-30"
