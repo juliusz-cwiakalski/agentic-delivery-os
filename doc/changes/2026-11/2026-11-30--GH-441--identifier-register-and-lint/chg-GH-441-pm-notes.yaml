@@ -9,7 +9,7 @@ phases:
   test_planning: { started: null, completed: 2026-11-30T23:10:53.862Z }
   delivery_planning: { started: null, completed: 2026-11-30T23:11:16.360Z }
   dor_check: { started: null, completed: 2026-11-30T23:16:04.613Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-11-30T23:40:29.303Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -57,12 +57,11 @@ notes:
   - text: "State detection at session start: this worktree is the recorded live lane
       for GH-441 (dispatch state active, attempt
       attempt-GH-441-1796075175667-11061127-f1cd-4f86-baca-f055e7d7e6ec, harness
-      opencode, worktreePath the GH-441 worktree, baseRef
-      main-tools). HEAD was detached at c243ab9 = main-tools tip (0 ahead, 0
-      behind), worktree clean. No GH-441 branch (local or remote), no change
-      folder, no phase records (phase list GH-441 returned phases {}), and no
-      pull request. This is a fresh lifecycle start, not a resume of prior
-      work."
+      opencode, worktreePath the GH-441 worktree, baseRef main-tools). HEAD was
+      detached at c243ab9 = main-tools tip (0 ahead, 0 behind), worktree clean.
+      No GH-441 branch (local or remote), no change folder, no phase records
+      (phase list GH-441 returned phases {}), and no pull request. This is a
+      fresh lifecycle start, not a resume of prior work."
     type: info
     date: "2026-11-30"
   - text: "System-spec cross-check for clarify_scope. There is no current-truth
@@ -446,37 +445,108 @@ notes:
       delivery instruction; a further failure would have stopped the lane."
     type: info
     date: "2026-12-01"
-  - text: "Delivery report (phases 1-4): plan phase 1 commit f166d7ca7 (register
-      and catalog pointer), phase 2 d0f8a19a9 (loader and lint), phase 3
-      9d442fbdc (32 TCs, 37 pass/0 fail), phase 4 ae31fba19 + 6fea7160a (nine
-      binding files). Phase 1-3 Verify lines green; phase 2 lint reports 26 rows,
-      33 grandfathered, 25 exemptions, 0 findings. Two blockers outside every
-      plan phase scope prevented the aggregate gate: (a) the forbidden-literals
-      registry rejects the new doc
-      doc/planning/concepts/id-prefix-register.yaml until it is added to
-      `registered` in scripts/checks/forbidden-literals.registry.json; (b) the
-      PM ledger carried an absolute worktree path, flagged by
-      check:privacy-literals (private.absolute-user-path) and causing two
-      privacy-ci-wiring test failures. The PM has redacted the absolute path;
-      the registry entry needs a scoped remediation phase."
+  - text: "Delivery report (phases 1-4): plan phase 1 commit f166d7ca7 (register and
+      catalog pointer), phase 2 d0f8a19a9 (loader and lint), phase 3 9d442fbdc
+      (32 TCs, 37 pass/0 fail), phase 4 ae31fba19 + 6fea7160a (nine binding
+      files). Phase 1-3 Verify lines green; phase 2 lint reports 26 rows, 33
+      grandfathered, 25 exemptions, 0 findings. Two blockers outside every plan
+      phase scope prevented the aggregate gate: (a) the forbidden-literals
+      registry rejects the new doc doc/planning/concepts/id-prefix-register.yaml
+      until it is added to `registered` in
+      scripts/checks/forbidden-literals.registry.json; (b) the PM ledger carried
+      an absolute worktree path, flagged by check:privacy-literals
+      (private.absolute-user-path) and causing two privacy-ci-wiring test
+      failures. The PM has redacted the absolute path; the registry entry needs
+      a scoped remediation phase."
     type: info
     date: "2026-12-01"
-  - text: "Remediation decision for the delivery blockers: append plan phase 7
-      (kind delivery) scoped to scripts/checks/forbidden-literals.registry.json
-      to add the new register YAML to `registered`; the PM-owned absolute path in
-      the pm-notes is redacted and rides the change folder in the same commit.
-      Then re-run the phase-4 verify line (the two privacy-ci-wiring failures
-      should clear), the forbidden-literals and privacy-literals checks, and the
+  - text: "Remediation decision for the delivery blockers: append plan phase 7 (kind
+      delivery) scoped to scripts/checks/forbidden-literals.registry.json to add
+      the new register YAML to `registered`; the PM-owned absolute path in the
+      pm-notes is redacted and rides the change folder in the same commit. Then
+      re-run the phase-4 verify line (the two privacy-ci-wiring failures should
+      clear), the forbidden-literals and privacy-literals checks, and the
       aggregate pnpm check before delivery is completed."
     type: decision
     date: "2026-12-01"
-  - text: "retro: the plan's wiring inventory missed a second doc-registration
-      gate: any new user-facing doc must be added to
-      scripts/checks/forbidden-literals.registry.json, and the coder found it only
-      when the aggregate check failed. Separately, the PM ledger recorded an
-      absolute worktree path, which the privacy gate flags. Lesson: a plan that
-      adds a doc under doc/ (outside doc/changes and doc/decisions) must declare
-      the forbidden-literals registry entry in the same phase, and PM notes must
-      use relative or redacted paths, never absolute host paths."
+  - text: "retro: the plan's wiring inventory missed a second doc-registration gate:
+      any new user-facing doc must be added to
+      scripts/checks/forbidden-literals.registry.json, and the coder found it
+      only when the aggregate check failed. Separately, the PM ledger recorded
+      an absolute worktree path, which the privacy gate flags. Lesson: a plan
+      that adds a doc under doc/ (outside doc/changes and doc/decisions) must
+      declare the forbidden-literals registry entry in the same phase, and PM
+      notes must use relative or redacted paths, never absolute host paths."
     type: retro
+    date: "2026-12-01"
+  - text: "Plan phase 1 complete (delivery, plan v1.5): commit f166d7ca7. Files:
+      doc/planning/concepts/id-prefix-register.yaml (new, id-prefix-register.v1:
+      26 rows, complete 26-prefix r5.baseline with both-prefix admission,
+      Hamming-1-at-equal-length plus strict prefix, R11 admitted sets, R12,
+      exemptions incl. not-adopted/metavariable/example/scope citations,
+      declared scan corpus with reasoned exclusions, empty contracts seam, 33
+      grandfather entries, 81-prefix doc/** census with unaccounted 0) and the
+      catalog pointer (narrative rows byte-unchanged). Verify: pnpm typecheck
+      exit 0; register parses under the pinned yaml parser at
+      id-prefix-register.v1; jaiship plan validate GH-441 valid/ready; git diff
+      --check clean."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 2 complete (delivery): commit d0f8a19a9. Files:
+      scripts/checks/id-prefix/register-loader.ts (single parse/derive seam,
+      schema-major validation) and scripts/checks/id-prefix-register.ts
+      (R5/R11/grammar/scan-corpus/exemptions, diagnostics, offline/read-only).
+      Verify: pnpm typecheck exit 0; bun run
+      scripts/checks/id-prefix-register.ts prints 'OK id-prefix-register: 26
+      rows, 33 grandfathered, 25 exemptions, 0 findings'; pnpm check:boundaries
+      green; jaiship plan validate valid; git diff --check clean."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 3 complete (delivery): commit 9d442fbdc. Files:
+      tests/checks/id-prefix-register.test.ts (19 TCs / 23 tests),
+      tests/checks/id-prefix-register-mutants.test.ts (13 TCs / 14 tests), and
+      tests/fixtures/id-prefix-register/ (8 data fixtures). Verify: bun test on
+      both suites 37 pass / 0 fail (1,336 assertions); the live check reports 0
+      findings; plan validate valid; git diff --check clean. All 32 phase-3 TCs
+      including TC-034 (not-adopted/MET/CEO) and TC-035
+      (metavariable/DEC-0054/bodyless citations)."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 4 complete (delivery): commits ae31fba19 (nine declared files:
+      package.json aggregate insert after check:namespace-tree, ci.yml
+      ts-invariants line after memory-lint.ts, the four exact-chain pins,
+      ci-wiring, the new binding suite, and the topology pin) and 6fea7160a (pin
+      formatting restored; net diff one checkNames line). ci-topology.ts is
+      untouched; no packages/** and no changeset. Verify: pnpm typecheck exit 0;
+      the six-suite binding line 75 pass / 2 fail before the pm-notes redaction
+      (both privacy-ci-wiring TC-WIRE-002, caused by the absolute path), and 77
+      pass / 0 fail after the redaction and phase 7; ci-topology-pin 4/4;
+      ci-topology, ci-bindingness, script-surface and the identifier check all
+      OK; plan validate valid; git diff --check clean."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 5 (code review, declaration): no production file authored. The
+      independent review is the lifecycle review_fix phase (@reviewer), which
+      will audit the delivered change against spec v1.6, test plan v1.4 and plan
+      v1.5 and record its verdict under code-review/."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 6 (finalize and release, declaration): no file authored. It
+      names the lifecycle phase-7 documentation handoff
+      (feature-decision-records, ODR-0002, glossary,
+      feature-monorepo-scaffold-toolchain), the pull request against main-tools,
+      and the aggregate pnpm check at the lifecycle quality_gates phase."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 7 complete (delivery, plan v1.5 remediation): commit
+      55aff05cc. File: scripts/checks/forbidden-literals.registry.json (one
+      registered entry, doc/planning/concepts/id-prefix-register.yaml, in
+      alphabetical position after automated-commit.md). Verify:
+      forbidden-literals OK 7/7 scope classes, 0 violations; privacy-literals OK
+      5651 files, 0 violations; ci-baseline-parity + forbidden-literals +
+      identity-docs 44 pass / 0 fail; the phase-4 six-suite binding line 77 pass
+      / 0 fail; pnpm typecheck exit 0; plan validate valid; git diff --check
+      clean. The aggregate pnpm check remains the lifecycle quality_gates
+      obligation."
+    type: info
     date: "2026-12-01"
