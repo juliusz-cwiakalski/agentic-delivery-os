@@ -1,0 +1,108 @@
+change_id: GH-441
+title: "Identifiers: the register and the lint (structured change artifacts, T0)"
+branch: feat/GH-441/identifier-register-and-lint
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-11-30T21:48:53.574Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+decisions:
+  - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
+      lane for GH-441 (attempt
+      attempt-GH-441-1796075175667-11061127-f1cd-4f86-baca-f055e7d7e6ec, harness
+      opencode, worktreePath equal to this session's working directory), so the
+      session continues the recorded lane rather than starting a second
+      dispatch."
+    date: "2026-11-30"
+  - text: "Milestone is attached: GitHub issue GH-441 carries the existing milestone
+      'M6: Efficient change delivery' (milestone 7), the epic #440 milestone. No
+      milestone is created, changed, or invented."
+    date: "2026-11-30"
+  - text: "Scope is the ticket body of GH-441 plus its design pack: the base
+      identifier catalog as a machine-readable register the tool reads (prefix,
+      scope, allocator, body style and width, rule R12 for scoped identifiers);
+      the six change-local rows of decision 47 (AC-, PROOF-, VFACT-, PH-, RSK-,
+      RFIND-) and the legacy C-/NFR- rows of decision 73 with their live
+      evidence; a CI lint for R5 (confusable prefix), R11 (well-known
+      abbreviation) and the identifier grammar against the register, over the
+      registers and the concept documents (and from T2 over every contract); and
+      a row or an evidenced grandfather entry for every prefix in live use. Out
+      of scope: the T2 contract lint (#435), tool allocation of identifiers,
+      `contract ids`, and renaming one-letter live prefixes."
+    date: "2026-11-30"
+  - text: "Prerequisites are satisfied: #408 (A2, the vocabulary rename) is the
+      current main-tools tip c243ab9, so A3 may start. #419 precedes #441 only
+      in the master plan's order, not as a technical dependency, so it does not
+      block."
+    date: "2026-11-30"
+  - text: "The exact register file location and schema are left to the specification
+      and plan. They are reversible, low blast-radius choices bounded by the
+      design pack ('a machine-readable register that the tool reads', R10, and
+      decision 47), so the PM does not stop the lane for a human choice; the
+      spec must state the location, the schema version, and how the lint and
+      future T1/T2 writes consume it."
+    date: "2026-11-30"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start: this worktree is the recorded live lane
+      for GH-441 (dispatch state active, attempt
+      attempt-GH-441-1796075175667-11061127-f1cd-4f86-baca-f055e7d7e6ec, harness
+      opencode, worktreePath /home/juliusz/git/jaiship/jaiship-GH-441, baseRef
+      main-tools). HEAD was detached at c243ab9 = main-tools tip (0 ahead, 0
+      behind), worktree clean. No GH-441 branch (local or remote), no change
+      folder, no phase records (phase list GH-441 returned phases {}), and no
+      pull request. This is a fresh lifecycle start, not a resume of prior
+      work."
+    type: info
+    date: "2026-11-30"
+  - text: "System-spec cross-check for clarify_scope. There is no current-truth
+      feature spec for the identifier register or its lint.
+      doc/spec/features/feature-decision-records.md, section 'ID prefix scheme
+      and repository catalog', states that ODR-0002 adopts the base registry,
+      grammar and rules R1-R11 by reference and declares the repository catalog;
+      it predates R12 and the six change-local rows.
+      doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md is Proposed
+      and adopts R1-R11 only. The concept catalog
+      doc/planning/concepts/id-prefix-catalog.md already carries the 2026-11-29
+      revision (R12, the six rows, the C-/NFR- rows) and states they stand
+      outside ODR-0002 until it is revised. No current-truth page contradicts
+      the ticket; the change is an addition plus a required reconciliation."
+    type: info
+    date: "2026-11-30"
+  - text: "Doc-risk inventory for phase 7: (1)
+      doc/spec/features/feature-decision-records.md must reflect R12, the
+      register and the lint, or a new feature page must be authored because the
+      modified feature area has no spec (always-resolve in phase 7); (2)
+      doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md must be
+      revised to adopt R12 and the six rows, or a superseding/companion record
+      must state the adoption; (3) doc/overview/glossary.md may need the
+      register and lint terms; (4)
+      doc/spec/features/feature-monorepo-scaffold-toolchain.md or the
+      check-battery documentation must list the new CI check; (5)
+      doc/planning/oss-tooling/delivery-master-plan.md line A3 is evidence, not
+      current truth, and is expected unchanged. The concept catalog is the
+      design source and is expected to stay as the narrative; the
+      machine-readable register is the new artifact."
+    type: risk
+    date: "2026-11-30"
+  - text: "Implementation-surface notes for the plan (not PM decisions): a new
+      repository check under scripts/checks/ must be wired into the aggregate
+      `pnpm check`, the CI checks job in .github/workflows/ci.yml, and any
+      check-surface/meta-test that enumerates checks (for example
+      boundary-ci-parity, script-surface, ci-topology and the check-inventory
+      tests), with tests under tests/checks/ and fixtures. The lint reads the
+      register; it must handle tracker keys (GH-), the registered M<n>-S<n>
+      story codes, and the one-letter live-only prefixes without false
+      positives. A changeset is required only if packages/ changes."
+    type: info
+    date: "2026-11-30"
