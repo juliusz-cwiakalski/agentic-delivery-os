@@ -280,6 +280,18 @@ decisions:
       readiness-review/readiness-iter-1.md through readiness-iter-4.md. Delivery
       may proceed."
     date: "2026-11-30"
+  - text: "system_spec_update iteration 1 (2026-11-30): @doc-syncer reconciled 36
+      current-truth pages (overview/index/guides, the 24 feature specs) and fixed
+      two real sweep misses (the broken --enable-project-local-config alias text;
+      the stale 30-family/ordinal table and missing products/clones rows in the
+      entrypoint/agents specs). Residual gaps it could not edit: doc/planning/**
+      still said the aliases retire at M3 (M2 contracts/commands/backlog/status),
+      and the vocabulary-conformance area had no dedicated feature spec. PM
+      decision: authorize a bounded doc-syncer write-root extension to
+      doc/planning/oss-tooling/** and declare the first spec
+      doc/spec/features/feature-vocabulary-conformance.md in plan v1.8 (phase 5).
+      The phase completes only after these gaps are resolved."
+    date: "2026-11-30"
 open_questions: []
 blockers: []
 notes:

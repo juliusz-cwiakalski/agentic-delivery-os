@@ -39,7 +39,7 @@ The frozen artifact is `tests/fixtures/mcp/tool-list.snapshot.json`. It is the c
 ## Rename-survival assertions (RD-10)
 
 1. The root `.gitignore` still matches the renamed repository-local config path
-   (`config.local.yaml` under the renamed product directory).
+   (`config.local.yaml` under the renamed brand configuration directory).
 2. Every root workspace file is name-free or derived from branding.
 
 ## Execution obligation

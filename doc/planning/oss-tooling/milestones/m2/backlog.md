@@ -22,7 +22,8 @@ a discovery root, and it is never required. The delivered flat record set is
 the shipped `projects list` surface (`projects.v1`), and the rename rule
 records the prospective split: from M2-S18 `projects list` enumerates groups
 and `repos list` enumerates that flat record set, with the deprecation alias
-`projects list --flat` returning the delivered payload until the M3 boundary.
+`projects list --flat` returning the delivered payload permanently as a
+byte-compatible alias (ODR-0007).
 Entrypoint consequence: both become root families, the root-family
 consequence of the split, so the root listing meets the repository family and
 the product family separately.
@@ -238,7 +239,8 @@ the product family separately.
   using the same ref cannot observe each other's documents. Transition note:
   the shipped `projects list` surface is the delivered flat record set; from
   M2-S18 the rename rule moves that enumeration to `repos list`, `projects
-  list` enumerates groups, and the deprecation alias is `projects list --flat`;
+  list` enumerates groups, and the permanent byte-compatible alias is
+  `projects list --flat` (ODR-0007);
   M2-S18 is the single owner of that rename, the alias, and the field renames.
 - AC: two checkouts of different repositories on one host, both using ref
   GH-241, hold disjoint phase state and queue entries; `projects list`
@@ -432,7 +434,8 @@ the product family separately.
   classified partial result and no group-scoped store; the flat record set
   moved to `repos list` under `repos.v1` with the three `repos.*` identities;
   the `projects list --flat` byte-compat alias returning the delivered
-  `projects.v1` payload until the M3 boundary; the `repos` root listing mount
+  `projects.v1` payload permanently (ODR-0007; the alias never retires); the
+  `repos` root listing mount
   with its help entry and reference page; and the naming boundary stated across
   help, reference pages, and the migration guide, lawful under the superseding
   decision record ODR-0004.
@@ -451,9 +454,9 @@ the product family separately.
   `projects list` enumerates groups and `repos list` enumerates the flat
   record set; (b) the alias — `projects list --flat` returns the delivered
   `projects.v1` payload (`data.projects[]`, `projectKey`, `hostIndexRevision`),
-  owned by M2-S18 and retired at the M3 boundary; (c) the field renames
-  `projectKey → repoKey` and `data.projects[] → data.repos[]` on the flat
-  surface; (d) the update of
+  owned by M2-S18 and permanent per ODR-0007 (it never retires); (c) the field
+  renames `projectKey → repoKey` and `data.projects[] → data.repos[]` on the
+  flat surface; (d) the update of
   `doc/guides/migrating-to-per-repository-state.md`; (e) configuration-only
   membership declared through `workspaceRoot` and `members` in the product
   configuration document, where a scan only locates declared members and never

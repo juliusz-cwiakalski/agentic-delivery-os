@@ -86,8 +86,8 @@ and no group claim.
 
 - **Envelope.** `<binary> projects list --flat --json` returns the delivered
   `projects.v1` payload (`data.projects[]`, `projectKey`,
-  `hostIndexRevision`). The alias is owned by M2-S18 and retires at the M3
-  boundary.
+  `hostIndexRevision`). The alias is owned by M2-S18 and is permanent: ODR-0007
+  keeps it as a byte-compatible alias that never retires.
 
 The group contract is `project-groups.v1`; this section defines only the
 delivered flat envelope and carries no group field.
@@ -112,7 +112,7 @@ The group contract, owned by M2-S18.
 
 ## Naming boundary and the rename rule
 
-**From M2-S18, `projects list` enumerates groups and `repos list` enumerates the flat record set; the deprecation alias is the different token `projects list --flat`, owned by M2-S18, which returns the delivered `projects.v1` payload (`data.projects[]`) and retires at the M3 boundary.**
+**From M2-S18, `projects list` enumerates groups and `repos list` enumerates the flat record set; the deprecation alias is the different token `projects list --flat`, owned by M2-S18, which returns the delivered `projects.v1` payload (`data.projects[]`) and is permanent per ODR-0007: it never retires.**
 
 Under that same rule, the board's repository list field becomes
 `repositories[]` (previously the delivered `projects[]`), so the board names

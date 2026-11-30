@@ -73,7 +73,7 @@ The fallback is exercised by the delivered **composition-time acquisition**: the
 - Discovery starts at the current directory and stops at the first git root; linked-worktree `.git` files are supported. It never searches above that root.
 - `--project-root <directory>` supplies an explicit bounded root even outside git. It does not enable a CI-disabled source.
 - Only the root files are read, never intermediate or parent decoys.
-- With `CI=true`, system, user-global and repository-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-repository-local-config` (the permanent alias `--enable-repository-local-config` enables the same layer).
+- With `CI=true`, system, user-global and repository-local sources are skipped as `ci-disabled` unless enabled independently by `--enable-system-config`, `--enable-user-config`, and `--enable-repository-local-config` (the permanent alias `--enable-project-local-config` enables the same layer).
 - A selected file makes repository-local `selected-config` regardless of CI, root or local enablement, with no local read.
 - Skip evidence is first-match and ordered: system and user-global (`ci-disabled`, then `missing`), repository-committed (`no-git-root`, then `missing`, never when selected), repository-local (`selected-config`, `ci-disabled`, `no-git-root`, `missing`). A skipped source is never read.
 - A missing or unreadable selected file fails `config.value.invalid`; it is not reported as an optional skip.
@@ -140,7 +140,7 @@ The highest declaring layer wins for each value; repository-local beats reposito
 
 A repository-layer provider document is validated before it is merged, like every other layer, so a wrong-typed or unknown provider element refuses with the delivered `config.*` identity, and a semantically invalid element refuses the provider's `provider.chain.invalid` naming the offending field. Either way the run fails and never falls back to a machine-global value. Because the environment and CLI layers declare no provider node, a provider-shaped environment name refuses `config.environment.unmapped`, a provider-shaped flag refuses `config.key.unknown`, and this feature introduces no environment variable and no flag.
 
-Under `CI=true` the repository-committed document is the CI-visible provider policy: it is read, and repository-local is reported `ci-disabled` with no read of it, unless `--enable-repository-local-config` enables that layer independently; `--enable-repository-local-config` is the permanent alias for the same layer. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the repository-committed slot and makes repository-local `selected-config` with no local read; it is not an eighth layer.
+Under `CI=true` the repository-committed document is the CI-visible provider policy: it is read, and repository-local is reported `ci-disabled` with no read of it, unless `--enable-repository-local-config` enables that layer independently; `--enable-project-local-config` is the permanent alias for the same layer. A selected configuration file (`--config <path>`, then the brand's selector variable, then a recognised legacy selector) occupies the repository-committed slot and makes repository-local `selected-config` with no local read; it is not an eighth layer.
 
 One policy spanning several checkouts of one product is not expressible through these layers: each checkout resolves its own documents, and no key reads another checkout's policy. That is a declared boundary owned by the future product registry, and no `provider.projects.*` branch, key, state kind, command, or error identity exists in this feature. The product decision is recorded in [PDR-0006](../../decisions/PDR-0006-per-project-provider-policy-repository-config-layers.md) and the budget branch in [TDR-0059](../../decisions/TDR-0059-budget-ceilings-park-before-spend-injected-spend-totals.md).
 
@@ -545,7 +545,7 @@ state-directory configuration key exist.
 The rule is implemented once, in the app-tier state-scope policy
 (`packages/core/src/app/state-scope.ts`), and every surface consumes it. The
 resolved directory is the **host root**: the delivery store and every other
-clone-owned artifact lives under `<host root>/projects/<project key>`, and
+clone-owned artifact lives under `<host root>/projects/<clone identity>`, and
 the owner-hold marker and the host index stay at the host root. The store honours
 the override. The daemon composition consumes the same policy: its store, lock,
 settings, socket, and supervisor scope are the clone state root, and an

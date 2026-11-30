@@ -69,7 +69,7 @@ The authoritative design decision is [ADR-0003](../../decisions/ADR-0003-oss-mon
 | `packageScope` | Fixed neutral constant `@delivery-os` until the naming freeze. | Neutral scope, not a product name. |
 | `environmentPrefix` | Uppercase; every run outside `[A-Z0-9]` collapses to one `_`; edges stripped; one trailing `_` appended. | The environment layer uses this prefix. |
 | `configDirectoryName` | The name when it already starts with `.`, otherwise `.` plus the name. | The committed config path is `<repo>/<configDirectoryName>/config.yaml`. |
-| `stateDirectoryName` | The config directory name plus `-state`. | Names the **host root** from which every repository root derives (`<host root>/projects/<project key>`); consumed by the one state-scope policy. |
+| `stateDirectoryName` | The config directory name plus `-state`. | Names the **host root** from which every repository root derives (`<host root>/projects/<clone identity>`); consumed by the one state-scope policy. |
 | `mcpToolPrefix` | The binary transformation plus `_`. | A tool name is this prefix plus a canonical primitive ID from `core ./contracts`. |
 | `telemetryNamespace` | Fixed neutral constant `delivery`. | Producer metadata, never part of a schema name. |
 | `docsBaseUrl` | `https://` plus the scope org plus `.github.io/` plus the binary transformation plus `/`. | The scope org is the package scope without `@`. |

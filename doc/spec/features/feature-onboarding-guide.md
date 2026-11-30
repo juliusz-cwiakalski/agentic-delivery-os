@@ -13,10 +13,10 @@ links:
   related_changes: ["GH-32"]
   guides:
     - "doc/guides/onboarding-existing-project.md"
-summary: "Step-by-step guide for adopting ADOS in an existing project, covering mandatory and optional artifacts, tracker configuration, decision records setup, and first change walkthrough."
+summary: "Step-by-step guide for adopting ADOS in an existing repository, covering mandatory and optional artifacts, tracker configuration, decision records setup, and first change walkthrough."
 ---
 
-# Feature: Onboarding Guide for Existing Projects
+# Feature: Onboarding Guide for Existing Repositories
 
 ## Overview
 

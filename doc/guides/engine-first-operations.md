@@ -331,13 +331,14 @@ clean streak), and `unmetConditions`. `unverifiable` is a window-level verdict
 carried with `truncation`, never a fifth condition status.
 
 ```
-repos list --json
+clones list --json
 ```
 
 reports, for every `ready` row, `reversible` and a `handoverGate` block with the
 same `verdict`, the same four `conditions`, `countedDeliveries`, and
-`cleanDispatches`. The row is evaluated at read time, over that row's own
-repository identity, so a fleet read answers "which condition is open per
+`cleanDispatches` (the `repos list` alias returns the same row data under the
+delivered `repos.v1` payload). The row is evaluated at read time, over that row's
+own repository identity, so a fleet read answers "which condition is open per
 repository" without a new command. Read it as: the open conditions name what
 blocks a flip, and a `cleanDispatches` that does not grow means the engine path is
 not accruing corroborated deliveries.
@@ -369,9 +370,9 @@ dispatch handover <host/owner/name> --revert   # restore dual-run
 - An unreadable or torn **handover** ledger is still a classified
   `dispatch.state-unverified` refusal at exit `2`, on every path.
 
-`repos list` reflects the same fact per row: `reversible` reads `true` for a
-flipped repository and `false` after the reversal, and other repositories are
-unaffected.
+`clones list` (and its `repos list` alias) reflects the same fact per row:
+`reversible` reads `true` for a flipped repository and `false` after the reversal,
+and other repositories are unaffected.
 
 ## 5. The shell fallback
 

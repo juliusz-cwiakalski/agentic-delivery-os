@@ -96,7 +96,7 @@ Plan a milestone        owner creates "M<n>: <outcome phrase>" and attaches ever
                         → entry review: open, conventional title, every ticketed story attached
                         → the attached-ticket set is the planned scope; the run may start unattended
 
-Create a ticket         @pm resolves an existing milestone from the project's set
+Create a ticket         @pm resolves an existing milestone from the repository's set
                         → creates the ticket with title, body, labels, and that milestone
                         → records the workItemRef; the backlog block gains its Ticket line
                         (no milestone fits → propose one to the human; never create it)

@@ -14,7 +14,7 @@ links:
   guides:
     - "doc/guides/project-inception.md"
     - "doc/guides/onboarding-existing-project.md"
-summary: "Stateful @bootstrapper agent and /bootstrap command that run ADOS project inception end-to-end through a single multi-session, human-gated 8-phase workflow (phases 0–7) covering new and legacy projects alike, wiring the agent-memory learning loop into the project at Phase 5."
+summary: "Stateful @bootstrapper agent and /bootstrap command that run ADOS repository inception end-to-end through a single multi-session, human-gated 8-phase workflow (phases 0–7) covering new and legacy repositories alike, wiring the agent-memory learning loop into the repository at Phase 5."
 ---
 
 # Feature: Bootstrapper (`@bootstrapper` agent + `/bootstrap` command)

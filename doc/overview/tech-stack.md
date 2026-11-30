@@ -143,7 +143,7 @@ JSONL-scan and SQLite-index kinds today.
 its status does not erase implementation, and its recommendation does not
 establish human acceptance. Retention direction is forever under Accepted
 ADR-0003; no automatic pruning/retention engine or general export/erasure sink
-is established. Project/global state levels are vocabulary only.
+is established. The declared `project` and `global` state levels are vocabulary only.
 
 POSIX creation/open checks require directory `0700` and files `0600`. Windows
 has an `icacls` branch with fail-closed verification, but real Windows evidence

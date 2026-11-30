@@ -7,7 +7,7 @@ id: GUIDE-MIGRATE-PER-REPOSITORY-STATE
 status: Draft
 created: 2026-11-11
 owners: ["engineering"]
-summary: "One-step, reversible move of an existing single delivery store into a per-repository project state root."
+summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root."
 links:
   related_changes: ["GH-288", "GH-309"]
 ---
@@ -43,7 +43,10 @@ automatically, no command performs the move, and no state file is rewritten.
 
 ## Names you will use
 
-Three command names cover the tree above, and each means exactly one thing:
+The live command families are `clones` (the flat record set) and `products` (the
+product surface); `repos` and `projects` are their permanent byte-compatible
+aliases. Three command names cover the tree above, and each means exactly one
+thing:
 
 - `repos list` is the **flat record set**: one row per managed checkout on the
   host, with the repo key, the checkout root, and the state location under
@@ -77,7 +80,8 @@ inference presented as evidence. The main checkout keeps the history it had.
 
 1. Stop the foreground coordinator (and any resident daemon) so nothing writes
    while the files move.
-2. Resolve the main checkout's state root with `repos list --json` — its
+2. Resolve the main checkout's state root with `clones list --json` (the
+   `repos list` alias) — its
    `stateLocation` is `<host root>/projects/<clone identity>`.
 3. Move every artifact named above from the host root into that directory,
    keeping its name and its mode. The artifact set moves as one unit: the ledger,
@@ -89,7 +93,7 @@ inference presented as evidence. The main checkout keeps the history it had.
 
 ## Verify
 
-- `repos list` shows the main checkout and its state location.
+- `clones list` (or its `repos list` alias) shows the main checkout and its state location.
 - A read command inside the main checkout serves the moved history: the
   audit chain still verifies, `retro` still reads its sidecar, and the phase
   position is unchanged.

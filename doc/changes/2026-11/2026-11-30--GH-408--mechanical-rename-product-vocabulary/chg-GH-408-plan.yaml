@@ -192,11 +192,50 @@ workItemRef: GH-408
 #     selector control built from the same set keeps failing the selector
 #     naming `events`, because the two new families sit after `events`.
 #
-# Declared paths (revision 1.7): 512 = 487 existing at the base + 25 new;
-# phase 1: 17 (4 + 13), phase 2: 255 (248 + 7), phase 3: 104 (104 + 0),
-# phase 4: 16 (11 + 5), phase 5: 120 (120 + 0). No path is declared twice.
-# Revision 1.6 declared 509 (484 + 25); revision 1.7 adds three existing
-# paths: two to phase 2 and one to phase 4.
+# Plan revision 1.8 (delivery: the doc-syncer's system-spec coverage check
+# found a warranted first spec for the vocabulary-conformance feature area,
+# the extended code fence plus the prose scan this change delivers). The
+# schema, the tier, the five-phase shape, the five summaries, the phase
+# roles and every AC and TC assignment of revision 1.7 are kept, and the
+# 512 declared paths of revision 1.7 are kept unchanged. What changes:
+#   - doc/spec/features/feature-vocabulary-conformance.md (new; the first
+#     spec of that feature area) is declared in phase 5, the system-spec
+#     reconciliation, with the conventions a new feature spec follows;
+#   - one consequence is recorded as an open plan allocation and is NOT
+#     decided here: the delivered forbidden-literals scan refuses a
+#     user-facing doc absent at corpusBaseline unless it is in the
+#     registry's registered list, so the new page needs one registered
+#     line in phase 5, while the registry is declared in phase 2 only.
+#     See the phase-5 bullet on the new spec page.
+#
+# Plan revision 1.9 (the PM's decision on the allocation recorded in
+# revision 1.8). The schema, the tier, the five-phase shape, the five
+# summaries, the phase roles and every AC and TC assignment of revision
+# 1.8 are kept, and the 513 unique declared paths of revision 1.8 are
+# kept unchanged. What changes:
+#   - scripts/checks/forbidden-literals.registry.json is declared in
+#     phase 5 as well as in phase 2: the one path the plan declares in
+#     two phases, by that decision. Phase 2's edit stays exactly the two
+#     reference pages added to registered; phase 5's edit is exactly one
+#     addition to registered, the new spec page
+#     doc/spec/features/feature-vocabulary-conformance.md, in the same
+#     commit as the page. Nothing else in the file changes in either
+#     phase;
+#   - the forbidden-literals trigger allows both declared additions and
+#     stops on any other edit, on any change to the corpusBaseline,
+#     scopeClasses, seedLiterals, allowlist or priorNamespace classes and
+#     on any change to another registered entry;
+#   - the branding constraint, the re-verify list, phase 2's registry
+#     bullet, phase 5's notes and phase 5's exit note say the same.
+#
+# Declared paths (revision 1.9): 513 unique paths = 487 existing at the
+# base + 26 new, in 514 declarations. phase 1: 17 (4 + 13), phase 2: 255
+# (248 + 7), phase 3: 104 (104 + 0), phase 4: 16 (11 + 5), phase 5: 122
+# (120 + 1, plus the registry declared again). Every path is declared
+# once except scripts/checks/forbidden-literals.registry.json, which is
+# declared in phase 2 and phase 5 by the PM decision of revision 1.9.
+# Revision 1.8 declared 513 (487 + 26) in 513 declarations; revision 1.9
+# adds one declaration and no path.
 #
 # Measured inventories (at the GH-408 base; re-measured by the phase that
 # moves them; no count is copied from any record or ticket):
@@ -317,10 +356,12 @@ workItemRef: GH-408
 #     configuration through the resolved brand identity): no new working-name
 #     or product-name literal is committed anywhere; every name-derived value,
 #     example, path or URL resolves through the delivered branding seam;
-#     scripts/checks/forbidden-literals.registry.json gains only the two
-#     new M4 reference pages in registered (phase 2); its corpusBaseline,
-#     seed, allow-list, neutral-site and prior-namespace classes are not
-#     widened; the branding structure guards and the forbidden-literals
+#     scripts/checks/forbidden-literals.registry.json gains only three
+#     registered lines over the change, the two new M4 reference pages in
+#     phase 2 and the new vocabulary-conformance spec page in phase 5 (the
+#     one path declared in two phases, by the PM decision of revision
+#     1.9); its corpusBaseline, seed, allow-list, neutral-site and
+#     prior-namespace classes are not widened; the branding structure guards and the forbidden-literals
 #     scan stay green; governed and broader-set prose uses neutral examples
 #     only (acme, example.com).
 #   - Generated artifact: .opencode/agent/** and .opencode/command/** are
@@ -367,13 +408,16 @@ workItemRef: GH-408
 #     scripts/checks/vocabulary-prose.baseline.json (shrink-only occurrence
 #     baseline; the new-code-naming.baseline.json precedent);
 #     tests/checks/vocabulary-prose.test.ts;
-#     tests/checks/new-code-naming-head-scan.test.ts.
+#     tests/checks/new-code-naming-head-scan.test.ts;
+#     doc/spec/features/feature-vocabulary-conformance.md (revision 1.8;
+#     the first spec of the vocabulary-conformance feature area, created
+#     in phase 5).
 #   - Re-verify only (never edited, named in exit criteria): the changeset
 #     additivity suite (accepts any valid five-package minor addition), the
 #     exports-parity suite (reads dist and export maps, not export names),
 #     the forbidden-literals scan (scripts/checks/forbidden-literals.ts;
-#     its registry is the one phase-2 edit named in the branding
-#     constraint), the branding seam and contract guards, the credential
+#     its registry is edited as the branding constraint names, in phase 2
+#     and phase 5), the branding seam and contract guards, the credential
 #     allowlist tripwire (a credential table, not a vocabulary register),
 #     the daemon-vocabulary and credential-vocabulary-invariant suites,
 #     delivery-vocabulary.test.ts (pins ODR-0006, which is not edited).
@@ -387,7 +431,7 @@ tier:
     - "a contradiction between the spec and ODR-0007, or between either and the delivered code truth, found during delivery: stop and report to the PM for a decision through @decision-advisor; the record and the spec are the sources of truth and neither is edited in delivery"
     - "a needed path outside the declared phase scope: stop and report; the plan is re-declared before the edit lands; never land an undeclared path and never borrow a path declared in another phase (the commit primitive stages the mapped plan-phase scope)"
     - "widening either scan's allow-list, register or baseline to force a pass, a baseline entry without a non-empty reason, an allow-list entry outside the four categories, or a stale entry left in place: stop and report; both baselines are shrink-only (NFR-5, NFR-6, RSK-TP-2)"
-    - "a new hardcoded product or binary name in any source, prompt, page or example, an edit to forbidden-literals.registry.json outside the two-page `registered` addition, or any change to its corpusBaseline/seed/allow-list/neutral-site/prior-namespace classes: stop and report; every name-derived value resolves through the branding seam and the registry's corpusBaseline, seed, allow-list, neutral-site and prior-namespace classes are not widened (owner resume instruction, NG-5, TC-BRAND-001/002)"
+    - "a new hardcoded product or binary name in any source, prompt, page or example, an edit to forbidden-literals.registry.json outside its two declared `registered` additions (phase 2 adds exactly doc/planning/oss-tooling/milestones/m4/commands/clones.md and products.md; phase 5 adds exactly doc/spec/features/feature-vocabulary-conformance.md), or any change to its corpusBaseline, scopeClasses, seedLiterals, allowlist or priorNamespace classes or to any other registered entry: stop and report; every name-derived value resolves through the branding seam and the registry's corpusBaseline, seed, allow-list, neutral-site and prior-namespace classes are not widened (owner resume instruction, NG-5, TC-BRAND-001/002)"
     - "a generated-plugin drift (a .ados-claude file edited by hand, or a freshness failure after scripts/build-claude-plugin.sh): stop and report; the generated tree is regenerated, never hand-edited (NFR-9, TC-PROSE-003, RSK-5)"
     - "an unreachable naming base (the re-pointed base commit cannot be resolved at run time): the check fails closed; stop and report; the base is re-pointed only deliberately through review and never swapped for a reachable-but-wrong commit (AC-F8-3, RSK-6)"
     - "a broader-set page that cannot be reconciled to zero unlisted adopter \"project\" and zero tool-meaning \"the product\" under the spec matcher, or a hit-bearing path of the broader set that is declared in no phase: stop and report; the set is never widened to force a pass and the historical roots are never edited (AC-F7-4, TC-PROSE-004)"
@@ -913,8 +957,14 @@ phases:
     # edited for it: the suites that read the live registry assert the
     # membership of their own page or compare the scanned count against
     # the registry's own length (tests/structure/rename-drill-doc.test.ts).
-    # Any other edit to the registry, or any change to those classes, is
-    # the tier stop condition (header, the forbidden-literals trigger).
+    # The one further edit the plan declares is phase 5's single
+    # registered line for the new vocabulary-conformance spec page
+    # (revision 1.9; the registry is the one path declared in two phases,
+    # by the PM decision). It is not made here: the scan fails a
+    # registered path missing from the tree, and the page does not exist
+    # until phase 5. Any other edit to the registry, or any change to
+    # those classes, is the tier stop condition (header, the
+    # forbidden-literals trigger).
     #
     # Exit (targeted; TMPDIR=$PWD/tmp/tmpdir; all green before the commit):
     #   pnpm typecheck
@@ -1870,9 +1920,9 @@ phases:
     # prior-identity-state-fallback.test.ts),
     # tests/checks/engine-first-doc-reconciliation.test.ts (directory
     # entries only) and the path entries of
-    # scripts/checks/forbidden-literals.registry.json (declared in phase 2
-    # for its two added reference pages only; its quality-page entries do
-    # not move and this phase does not edit it). The
+    # scripts/checks/forbidden-literals.registry.json (its quality-page
+    # entries do not move; this phase edits it once, for the new spec page
+    # only, revision 1.9). The
     # fourth quality page in this change, test-spec-loop-supervision.md, is
     # a phase-2 pin without a prose hit and is not touched here.
     # doc/spec/features/feature-provider-engine.md is dropped in revision
@@ -1962,6 +2012,40 @@ phases:
     #   - every new or changed redistributable page under doc/guides/ or
     #     doc/planning reference trees declares ados_distribution in its
     #     existing front matter; no new doc area is created.
+    #   - a new feature spec, doc/spec/features/feature-vocabulary-conformance.md
+    #     (revision 1.8): the first spec of the vocabulary-conformance
+    #     feature area, the extended code fence with its classified
+    #     shrink-only allow-list and the prose vocabulary scan with its
+    #     register and baseline, wired into pnpm check (AC-F8-1..AC-F8-3,
+    #     AC-F8-5, AC-F9-1, AC-F9-2). This change delivers that feature and
+    #     the doc-syncer's coverage check found the area without a spec. The
+    #     page follows the feature-spec front matter convention
+    #     (ados_distribution: internal; id SPEC-FEATURE-VOCABULARY-
+    #     CONFORMANCE; status, created, last_updated, owners, service,
+    #     summary, links). No index lists feature pages and no check
+    #     enumerates them (measured at the base).
+    #     The forbidden-literals registration (revision 1.9, the PM's
+    #     decision on the allocation recorded in revision 1.8): the scan
+    #     registers every doc/** file absent at corpusBaseline
+    #     (scripts/checks/forbidden-literals.ts, "unregistered user-facing
+    #     doc absent at corpusBaseline"; its userFacingDocs class excludes
+    #     only doc/changes/ and doc/decisions/), so this page is registered
+    #     in THIS phase. scripts/checks/forbidden-literals.registry.json
+    #     is therefore declared here as well as in phase 2, the one path
+    #     the plan declares in two phases, by that decision. This phase's
+    #     edit of the registry is exactly one addition to registered,
+    #     doc/spec/features/feature-vocabulary-conformance.md, in the same
+    #     commit as the page; nothing else in the file changes:
+    #     corpusBaseline, scopeClasses, seedLiterals, allowlist,
+    #     priorNamespace (its seeds, scopeSelection, neutralSites,
+    #     declaredCorpora and shimRegistry) and every other registered
+    #     entry stay byte-identical, and registered gains no duplicate.
+    #     Over the change the registry differs from the base by exactly
+    #     three registered lines: the two reference pages phase 2 added
+    #     and this page. No pre-registration in phase 2: the scan fails a
+    #     registered path that is missing from the tree, and the page does
+    #     not exist before this phase (TC-BRAND-001, three registrations
+    #     over the change).
     #
     # Release obligations (spec section 18; Appendix E):
     #   - confirm ODR-0003, ODR-0004, ODR-0006 and TDR-0074 are unedited with
@@ -1995,9 +2079,13 @@ phases:
     #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
     #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-build-claude-plugin.sh
     #   TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/forbidden-literals.ts
-    #     (the registry is not edited in this phase: against the base it
-    #     differs by exactly the two reference pages phase 2 added to
-    #     registered; TC-BRAND-001)
+    #     (the scan runs in this phase's exit with the new spec page
+    #     present, so the page is registered in the same commit; this
+    #     phase's edit of the registry is exactly one registered line,
+    #     doc/spec/features/feature-vocabulary-conformance.md, and against
+    #     the base the file differs by exactly three registered lines; it
+    #     was not pre-registered in phase 2 because the scan fails a
+    #     registered path missing from the tree; TC-BRAND-001)
     scope:
       files:
         - "doc/overview/01-north-star.md"
@@ -2118,8 +2206,10 @@ phases:
         - "doc/spec/features/feature-text-to-image-tool.md"
         - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
         - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-vocabulary-conformance.md"
         - "doc/spec/features/feature-watchdog-lane-contracts.md"
         - "doc/spec/nonfunctional.md"
+        - "scripts/checks/forbidden-literals.registry.json"
     doneArtifacts:
       mergeRequestUrl: "the pull request targeting main-tools that carries ODR-0007 for owner acceptance"
       pipelineId: "the CI run on the pull request head, including the verify-claude-build freshness job"

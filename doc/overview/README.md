@@ -10,7 +10,7 @@ orients readers (human and AI) on the product's direction and domain. Create eac
 file as it becomes relevant to your product; classify it before producing it.
 
 > Run inception to author this file set: see the
-> [Project Inception guide](../guides/project-inception.md) and the
+> [Repository Inception guide](../guides/project-inception.md) and the
 > "Inception Artifact Catalog" section of the
 > [Documentation Handbook](../documentation-handbook.md).
 

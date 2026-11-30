@@ -160,7 +160,8 @@ Sources: [core entry](../../packages/core/src/index.ts), [CLI edge](../../packag
   screen, projected from the
   shared `delivery.status-facts.v1` bundle, the repository's own action
   registry, and the lane/phase fold. Repository
-  selection is the invoking checkout by default, `--project <repoKey>` for one
+  selection is the invoking checkout by default, `--clone <cloneKey>` (with
+  `--project` as its permanent alias) for one
   managed repository, and `--all` for the managed set under the
   128-included-repository cap with counted overflow. The actions section carries
   each open action's owner, level, age, derived aging state, and window
@@ -460,7 +461,7 @@ rules passing does not establish repository-specific literal coverage.
 | Harness adapter seam | The typed `HarnessInstance`/`HarnessSession` ports with the opencode and Claude Code delivery adapters, the pinned supported-version window and probe grammar with typed refusals, the declared integration mode, per-spawn caller-supplied agent identity and single-seat binding, the deny-by-default execution-environment descriptor, read-only telemetry extraction over the observed store contract with a bounded Claude byte read and held-identity-scoped reads, union session attribution for closeout, and non-gating closeout capture constructed from the resolved harness settings. See [feature-harness-adapters.md](../spec/features/feature-harness-adapters.md). |
 | Change documents and capsule | Local operator-owned change folders. Each folder may carry the append-only capsule `events.jsonl` and `candidates/`; closeout validates and closes it and home-writes accepted lessons/tacit to `.ai/memory/`. See [feature-capsule.md](../spec/features/feature-capsule.md). |
 | Existing harness/prompt stack | Locally installed canonical `.opencode/` definitions, generated Claude Code plugin and shell automation. Independent of the empty typed integration package. See [plugin build](../../scripts/build-claude-plugin.sh). |
-| State and change documents | Local operator-owned files; only local store level implemented. JSONL forever-retention direction; project/global levels are declared seams, not shared stores. |
+| State and change documents | Local operator-owned files; only local store level implemented. JSONL forever-retention direction; the declared `project` and `global` levels are seams, not shared stores. |
 | OpenCode CLI | External local executable owned by its upstream; required for implemented session adapter operations. Session DB is not the tooling state ledger. |
 | GitHub / GitLab / Jira | Upstream-owned APIs; high criticality for relevant observations. Current status composition specifically uses GitHub, not automatic multi-provider selection. |
 | Configured quota API | Upstream-owned, high criticality for quota-dependent availability. Injected engine paths classify indeterminate availability explicitly; production host mounting/live behavior remain unverified. |

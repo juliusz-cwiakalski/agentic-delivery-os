@@ -499,8 +499,8 @@ declared member rather than one entry for the change.
   A change whose plan declares no members returns the delivered payload
   byte-identically, with no `members` array and no extra edge. These member
   entries name one change's declared members and are unrelated to the
-  `queue list --project` group projection, whose `members[]` enumerates the
-  configured repositories of a product group.
+  `queue list --product` (or `--project`) product projection, whose `members[]`
+  enumerates the configured repositories of a product.
 - **Edges.** Every `dependsOn[]` declaration materializes as one dependency edge
   onto the prerequisite member's member ref, and an unsatisfied edge makes the
   member entry `held` with the delivered `dependency-open` blocking reason while
@@ -634,7 +634,7 @@ The proof set adds no verb, record kind, state key, flag, or vocabulary value: t
 |---|---|---|
 | `queue ready <ref>...` | The delivered `delivery.queue-ready.v1` payload, unchanged | — |
 | `queue list` | `schemaVersion: delivery.queue.v1`, `entries[]`, `leases[]`, `weights[]`, `parks[]`, `findings[]`, `degraded[]`, `truncated`, `counts` | — |
-| `queue list --project <groupKey>` | The group-scoped work projection: `groupKey`, `members[]` (`repoKey`, `root`, `trackerKind`, `outcome`, `health`, `running[]`, `waiting[]`, `parked[]`), optional `partial` and `degradedMembers[]` | — |
+| `queue list --product <productKey>` (or its `--project` alias) | The product-scoped work projection: `groupKey`, `members[]` (`repoKey`, `root`, `trackerKind`, `outcome`, `health`, `running[]`, `waiting[]`, `parked[]`), optional `partial` and `degradedMembers[]` | — |
 | `queue plan [--next <n>]` | The `queue list` collections plus `nextActions[]` | — |
 | `queue add <ref> [--priority <n>] [--dep <ref>]` | `ref`, `entry`, `edges[]`, `result`, `degraded[]`, plus an additive ordered `members[]` (`ref`, `repoKey`, `lane`) on a member-declaring plan | `added`, `updated`, `noop` |
 | `queue prioritize <ref> <n>` | `ref`, `entry`, `edges[]`, `result`, `degraded[]` | `added`, `updated`, `noop` |
@@ -647,11 +647,12 @@ The proof set adds no verb, record kind, state key, flag, or vocabulary value: t
 | `lanes list` | `schemaVersion: delivery.lanes.v1`, `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts` | — |
 | `lanes show <ref>` | The same payload narrowed to one lane | — |
 
-`--project <groupKey>` is accepted on `queue list` only. That form applies the
-product-group aggregation clause and returns one entry per declared member in
+`--product <productKey>` (and its permanent `--project` alias) is accepted on
+`queue list` only. That form applies the
+product aggregation clause and returns one entry per declared member in
 declared order, each read from that member's own per-checkout state; the
 unscoped `queue list` collections above are unchanged, and no other queue verb
-gains group scoping. See [Project Groups](feature-project-groups.md).
+gains product scoping. See [Project Groups](feature-project-groups.md).
 
 A removal payload and a dependency-removal payload also name the event the
 mutation publishes — `queue.graph` with the declared `remove` or

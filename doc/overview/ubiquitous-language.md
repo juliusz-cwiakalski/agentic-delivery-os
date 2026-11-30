@@ -61,7 +61,7 @@ the identity or checkout layer owns it.
 | Lane | One work item's delivery in one repository: the queue lane keyed `<ref>@<cloneKey>`, resumable across dispatch attempts through the `dispatch.lane` record and working in its own linked worktree; an attempt is never a lane. | Temporary |
 | Work item | A ticket. | Durable in the tracker |
 | Clone identity | The identity minted once per clone into the git-directory marker, shared by the main checkout and every linked worktree of that clone. | Per clone |
-| Product key | A product's own key: `groupKey` in the local `groups.v1` layer, `product.key` in the portable manifest (GH-401); the contract names keep the *declared* qualifier while the legacy names exist. | Durable |
+| Product key | A product's own key: `productKey` in the live local `products.local.yaml` layer, the legacy spelling `groupKey` in `projects.yaml`, and `product.key` in the portable manifest (GH-401); the contract names keep the *declared* qualifier while the legacy names exist. | Durable |
 
 The owner's vocabulary amendment (comment 7138707234) fixes the table's nouns:
 the delivery unit is the *product*, its member is the *repository*, and the
@@ -76,22 +76,28 @@ documentation: where it says `the product` to mean the tool itself, it says
 real company, nothing private).
 
 The distinct *repository key* (`host/owner/name`) is a different contention
-domain and keeps its glossary meaning. The delivered names that denote the
+domain and keeps its glossary meaning. The persisted names that denote the
 clone identity (`repoKey`, `projectKey`, the marker field, the host-index key)
-keep their identifiers until the mechanical rename (GH-408); the vocabulary
-names the concepts, not yet the identifiers.
+stay frozen, and the code and live payload name the clone identity `cloneKey`
+([ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md)).
 
 The vocabulary is standing enforcement, not prose convention. The conformance
 suite (`tests/structure/vocabulary-conformance.test.ts`) sweeps the CLI help
-summaries, the `projects list` and `repos list` text headers, the guides,
+summaries, the `clones list` and `products list` text surfaces (with the
+`repos`/`projects` aliases), the guides,
 tools-documentation, and overview trees, and every command reference page under
-`doc/planning/oss-tooling/milestones/*/commands/**`; four named exceptions stay
-frozen until the mechanical rename (GH-408): the `projects.*` error-code
+`doc/planning/oss-tooling/milestones/*/commands/**`; four named exceptions are
+kept as permanent legacy names: the `projects.*` error-code
 family, the `<host root>/projects/` container, `--project-root`, and the
-`--flat` alias. The new-code naming check (`scripts/checks/new-code-naming.ts`,
-a stage of the aggregate check) holds that a source file absent at the check's
-committed base may not contain the bare token `projectKey` unless a committed,
-reason-bearing baseline entry covers it; new code names the two concepts
+`--flat` alias. Two checks hold the vocabulary: the new-code naming check
+(`scripts/checks/new-code-naming.ts`, a stage of the aggregate check) refuses a
+source file absent at its committed base when it contains one of the bare tokens
+`projectKey`, `repoKey`, or `groupKey`, or an identifier whose camel, snake or
+kebab segment is the retired noun, unless a committed, reason-bearing baseline
+entry covers it; the prose scan (`scripts/checks/vocabulary-prose.ts`) refuses
+the retired noun and a tool-meaning "the product" on the governed agent,
+command, rule and guide files, the root `AGENTS.md` (with `CLAUDE.md`
+deduplicated), and `scripts/install.sh`. New code names the two delivery concepts
 `cloneKey` and `declaredProductKey`.
 
 ## Disambiguation at boundaries
@@ -109,13 +115,15 @@ reason-bearing baseline entry covers it; new code names the two concepts
   the dispatch engine selects the configured harness and drives sessions through
   the port. See the harness concept above.
 - **Product / repository / workspace:** a product is the declared unit of
-  work and its key is the *product key* (`groupKey` in the local configuration
-  layer, whose membership is declared in `<configDirectoryName>/projects.yaml`);
+  work and its key is the *product key* (`productKey` in the live
+  `products.local.yaml` layer, legacy `groupKey` in `projects.yaml`);
   a repository is a git repository included in a product through a member
   declaration; a workspace is an optional discovery root and is never required.
   A product owns no store, and a scan locates declared members only. The flat
-  record set enumerates checkouts by clone identity (`repos list`); the group
-  surface enumerates products (`projects list`); the clone identity names the
+  record set enumerates checkouts by clone identity (`clones list`, with the
+  `repos` alias); the product
+  surface enumerates products (`products list`, with the `projects` alias); the
+  clone identity names the
   per-clone marker, never a product. See the
   [delivery vocabulary](#the-delivery-vocabulary) above,
   [Repositories and the Host Overview](../spec/features/feature-projects.md),
@@ -130,8 +138,8 @@ reason-bearing baseline entry covers it; new code names the two concepts
   selection. See [queue-ready evidence](../spec/features/feature-queue-ready.md).
 - **State fence / repository lease:** the implemented state fence serializes
   local store writes. A future delivery lease owns scheduling scope; these are
-  not interchangeable. Only local state is implemented; project/global levels
-  fail explicitly. [Parallel delivery](../planning/concepts/parallel-delivery.md)
+  not interchangeable. Only local state is implemented; the declared `project`
+  and `global` levels fail explicitly. [Parallel delivery](../planning/concepts/parallel-delivery.md)
   keeps single-flight per repository as the scheduled default, with remote
   identity distinct from checkout path. Scoped parallel leases are designed,
   not evidence of an implemented scheduler or permission to share a checkout.

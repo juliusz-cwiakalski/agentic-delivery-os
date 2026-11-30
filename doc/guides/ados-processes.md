@@ -21,8 +21,8 @@ The master diagram below shows all six processes and how they relate. Two **setu
 ```mermaid
 flowchart LR
     subgraph Setup["Setup — run once"]
-        INC["Project Inception<br/>greenfield"]
-        ONB["Project Onboarding<br/>existing repo"]
+        INC["Repository Inception<br/>greenfield"]
+        ONB["Repository Onboarding<br/>existing repo"]
     end
 
     DEL["Change Delivery<br/>11-phase ticket to PR loop"]

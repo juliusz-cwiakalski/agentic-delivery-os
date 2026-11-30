@@ -29,7 +29,7 @@ The entrypoint is the process surface an agent or human invokes. The CLI package
 
 Each bin declares exactly two facts at the process edge: its default working name (`delivery-os` for the compatibility alias, `jaiship` for the primary bin) and, for the `jaiship` bin only, the pre-freeze working name as its prior identity. Every derived value — binary name, environment prefix, configuration directory, state directory, tool prefix, install path, and the prior identity's equivalents — comes from the one resolver.
 
-Every command that opens a store resolves the two-layer state scope through the one core policy described in [Repositories and the Host Overview](feature-projects.md): the store, the dispatch state root, and the retro sidecar resolve the **clone** state root, the owner-hold read resolves the **host** root, and an invocation outside any git work tree uses the declared `unbound` scope with one bounded warning. The composition receives the invoking command token so the read-only `projects list` and `repos list` paths perform no host-index maintenance. The layout and policy are recorded in [TDR-0022](../../decisions/TDR-0022-multi-repository-workstation-state-scope.md).
+Every command that opens a store resolves the two-layer state scope through the one core policy described in [Repositories and the Host Overview](feature-projects.md): the store, the dispatch state root, and the retro sidecar resolve the **clone** state root, the owner-hold read resolves the **host** root, and an invocation outside any git work tree uses the declared `unbound` scope with one bounded warning. The composition receives the invoking command token so the read-only `clones list`/`repos list` and `products list`/`projects list` paths perform no host-index maintenance. The layout and policy are recorded in [TDR-0022](../../decisions/TDR-0022-multi-repository-workstation-state-scope.md).
 
 The entrypoint composes exactly the prompt-required command set and advertises nothing else. Root `--help` lists the command families, the global flags, and the see-also pointers; `<command> --help` prints usage, options, at least one example, exit codes, and a see-also pointer; `--version` prints the binary identity, version, and build; `--print-install-path` prints the effective identity's brand install path on one line. The install-path read is a root-level self-description member intercepted before any composition, under the same isolation contract as help and version; it adds no command family and no global flag, and it is deliberately not advertised in root help. Root `--help` is bounded by content — one row per family plus the five declared sections — not by a line or byte ceiling; a per-command help page stays inside the delivered family-page bound of 120 lines and 4 000 bytes. Help and version are the one surface callable before trust is established: they perform no state, network, git, or configuration read and no write, require no valid repository configuration, and never invoke the command composer.
 
@@ -78,11 +78,13 @@ Global flags on every surface are `--json`, `--verbose`, and `--pretty`. `--json
 | `projects` | `list` |
 | `repos` | `list` |
 | `events` | `list`, `describe <topic>` |
-| `board` | `--all`, `--project <key>` |
+| `board` | `--all`, `--clone <cloneKey>` (alias `--project`) |
 | `ceremony` | `list`, `run <name>`, `resume <runId>`, `catch-up [--name <name>]` |
 | `steer` | `send <text>`, `list`, `read`, `complete <id> --ref <artifact>` |
 | `metrics` | — |
 | `supervise` | — |
+| `products` | `list` |
+| `clones` | `list` |
 | `install` | `migrate`, `status`, `rollback`, `uninstall`, `purge` |
 | `loop` | `start --foreground [--fresh-budget]`, `stop [--mode drain\|immediate]`, `status`, `log [--lines <n>]`, `reset` |
 | `provider` | `resolve`, `quota`, `parks list`, `profile resolve`, `watch status`, `simulate`, `migrate legacy` |

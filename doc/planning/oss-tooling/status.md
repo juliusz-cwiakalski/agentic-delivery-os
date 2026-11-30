@@ -294,7 +294,8 @@ and claims no M2 delivery and no milestone exit.
    (`data.projects[]`, `projectKey`) stays the flat record set, and the
    planned flat surface is `repos.v1` with `data.repos[]` and `repoKey`. The
    rename rule and its `projects list --flat` alias are recorded once in the
-   contracts; M2-S18 owns the rename and retires the alias at the M3 boundary.
+   contracts; M2-S18 owns the rename, and ODR-0007 keeps the alias permanent
+   (it never retires at a milestone boundary).
 3. M2-S18 also owns configuration-only membership, the scoped-read grammar
    `queue list --project <groupKey>` and `status --project <groupKey>`, and the
    superseding decision record.

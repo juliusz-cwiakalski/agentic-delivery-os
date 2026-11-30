@@ -141,8 +141,9 @@ the `<host root>/projects/<key>` container, the host index's `projects[]` and
 the marker's and the index's key fields denote the clone identity - until a
 code change renames them.
 
-`projects list --flat` is only the deprecation alias defined by the rename
-rule: it returns the delivered flat payload and is not restated here.
+`projects list --flat` is the permanent byte-compatible legacy alias defined by
+the rename rule (ODR-0007), offered only on `projects` and never on `products`:
+it returns the delivered `projects.v1` flat payload and is not restated here.
 
 ## ERRORS
 

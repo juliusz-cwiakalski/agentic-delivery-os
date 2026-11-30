@@ -37,10 +37,10 @@ These scripts ship with ADOS. There are two install paths:
 - **`install.sh --local`** (recommended for your repositories) — copies the delivery scripts into `./scripts/` and `./tools/` **in the current repository**, alongside the other ADOS artifacts:
 
   ```bash
-  # After installing ADOS artifacts into your project
+  # After installing ADOS artifacts into your repository
   scripts/install.sh --local
 
-  # The delivery scripts are available in THIS project after the install. The
+  # The delivery scripts are available in THIS repository after the install. The
   # set is the one declared by scripts/install.sh (ADOS_DELIVERY_SCRIPTS /
   # ADOS_DELIVERY_TOOLS):
   #   scripts/opencode-session.sh       — ticket-scoped session manager

@@ -6,10 +6,10 @@ created: 2026-11-11
 last_updated: 2026-11-25
 owners: ["engineering"]
 service: delivery-os
-summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone project root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved project scope, the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the read-only `repos list [--json]` surface with its `repos.v1` payload, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the board reads the host index once per `--all`/`--project` run, unions it with the invoking checkout, and never maintains it."
+summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it."
 links:
-  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404"]
-  related_decisions: ["TDR-0022", "ODR-0004", "TDR-0031", "ODR-0006"]
+  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408"]
+  related_decisions: ["TDR-0022", "ODR-0004", "TDR-0031", "ODR-0006", "ODR-0007"]
 ---
 
 # Feature: Repositories and the Host Overview
@@ -27,22 +27,31 @@ pre-migration store left at the host root is detected there, never read from it.
 The delivery vocabulary — product, repository, main checkout, worktree,
 lane, work item, clone identity, product key — is defined once in the
 [ubiquitous language](../../overview/ubiquitous-language.md#the-delivery-vocabulary)
-delivery vocabulary table; this page states the delivered behaviour and keeps
-the delivered field names (`repoKey`, `projectKey`) until the mechanical rename.
+delivery vocabulary table; this page states the delivered behaviour. The
+persisted field and file names are frozen (`repoKey`, `projectKey`,
+`project-identity.json`, `host-index.json`, the `projects[]` array), while the
+in-memory and served contract names the clone identity `cloneKey`.
 
-`repos list [--json]` is the flat record set of managed checkouts on the host:
-it reads the host index, derives every state location from its key, and projects
-each checkout's handover state and daemon reachability. It writes no index or
-store content; the two permitted side effects are named under Read-only below.
-The `projects` command family names product groups described in [Project
-Groups](feature-project-groups.md); the same flat payload is also served by the
-delivered `projects list --flat` alias.
+`clones list [--json]` is the live flat record set of managed checkouts on the
+host: it reads the host index, derives every state location from its key, and
+projects each checkout's handover state and daemon reachability. It returns the
+`clones.v1` payload (`data.clones[]` with `cloneKey` and the delivered row
+fields). It writes no index or store content; the two permitted side effects are
+named under Read-only below. `repos list [--json]` is the permanent
+byte-compatible alias: it returns the delivered `repos.v1` payload
+(`data.repos[]` with `repoKey`) byte-identically, on success and on error.
+`projects list --flat` is the third home of the same flat read, under the
+delivered `projects.v1` payload. The `products` command family names the product
+surface described in [Project Groups](feature-project-groups.md), with
+`projects list` as its permanent alias.
 
 The durable architecture record is
 [TDR-0022](../../decisions/TDR-0022-multi-repository-workstation-state-scope.md);
-this page states the delivered behaviour. The command rename that makes `repos`
-the flat record set is recorded in
-[ODR-0004](../../decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md).
+this page states the delivered behaviour. The rename of the flat record set to
+`repos` is recorded in
+[ODR-0004](../../decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md),
+and the move of the live name to `clones` with the permanent aliases is recorded
+in [ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md).
 
 ## Host root and repository root
 
@@ -95,8 +104,9 @@ guide.
 ## Clone identity and the delivered names
 
 The **clone identity marker** is one JSON document inside the checkout's git
-**common** directory (`project-identity.json`, schema
-`delivery.projects.identity.v1`). It records the clone identity — delivered
+**common** directory (`project-identity.json`; an existing marker carries the
+schema `delivery.projects.identity.v1`, and a newly minted marker carries
+`delivery.products.identity.v1`). It records the clone identity — delivered
 under the field name `projectKey` — a random 128-bit clone identifier, and
 the mint-time basename. It is created once through an atomic synced sibling
 plus link at mode `0600`, is never rewritten, is shared by every linked
@@ -116,12 +126,13 @@ same clone state root as its main checkout — never a path-derived substitute.
 
 The clone-identity pattern is exported under its vocabulary name
 `CLONE_KEY_PATTERN`; the delivered export `PROJECT_KEY_PATTERN` stays exported
-as the same-value alias, and both denote the clone identity until the
-mechanical rename (GH-408). The resolved clone scope serves the clone
-identity as the read-only `cloneKey` member beside the delivered
-`projectKey` field — a served read that writes nothing: the marker field, the
-host-index field, and the `projects list --flat` alias payload keep their
-delivered names.
+as the permanent same-value alias. The resolved clone scope serves the clone
+identity as the read-only `cloneKey` member beside the delivered `projectKey`
+field — a served read that writes nothing: the marker field, the host-index
+field, and the `projects list --flat` alias payload keep their delivered names.
+A newly minted marker carries the schema id `delivery.products.identity.v1`,
+while an existing create-once marker keeps `delivery.projects.identity.v1`
+forever ([ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md)).
 
 The **declared product key** is a different contract in a disjoint namespace:
 `DECLARED_PRODUCT_KEY_PATTERN` is `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$` (2–64
@@ -135,9 +146,9 @@ product (see [Project Groups](feature-project-groups.md)), is never compared
 against the clone identity, and is enforced only where a key is used as a
 declared key — the credential, manifest, and workspace consumers own those
 enforcement points; nothing on this page enforces it. New code names the
-concept `declaredProductKey`, keeping the *declared* qualifier while the
-legacy names (`projectKey`, the `projects` family) exist; the mechanical
-rename (GH-408) may drop it. The noun `project` is retired from the model's
+concept `declaredProductKey`; the *declared* qualifier stays in the additive
+contract while the legacy names (`projectKey`, the `projects` family) remain
+permanent aliases. The noun `project` is retired from the model's
 own vocabulary — the delivered vocabulary table records the retirement and
 the legacy-name exceptions
 ([ubiquitous language](../../overview/ubiquitous-language.md#the-delivery-vocabulary)).
@@ -155,14 +166,18 @@ The identity outcome is a closed table:
 The refusal is always about the **invoking** checkout and never names another
 clone's state root. The table gives the flat surface's identities: the composition's
 scope refusal classifies the same identity and state conditions under `repos.*`
-for `repos list` and the `projects list --flat` alias, and under `projects.*` for
-every other command, including the group surface.
+for the live `clones list`, the `repos list` alias, and the
+`projects list --flat` alias, and under `projects.*` for every other command,
+including the live `products list` surface and the `projects list` group alias.
 
 ## Host index
 
 `<host root>/host-index.json` (schema `delivery.projects.host-index.v1`) is a
 derived, revisioned cache: not a state record, never authoritative, rebuildable
-from checkouts. Each entry records `projectKey`, `projectIdentifier`, `root`, the
+from checkouts. An existing index loads under the delivered id, and the next
+maintenance rewrite emits `delivery.products.host-index.v1` while the document,
+the `projects[]` array, and each entry's `projectKey` keep their delivered
+names. Each entry records `projectKey`, `projectIdentifier`, `root`, the
 derived `stateLocation`, and `lastWrittenAt`. The index holds at most 2 000
 entries and keeps them in clone-identity order (the delivered `projectKey`
 field); entries beyond the bound are dropped
@@ -170,7 +185,8 @@ from the document, never merged into another entry. The index is discovered from
 use, never by a filesystem crawl.
 
 The board consumes this index as one input to its managed set: `--all` and
-`--project` read it once, union its live recorded checkouts with the bound
+`--clone` read it once (with `--project` as the per-command alias), union its
+live recorded checkouts with the bound
 invoking checkout, and bound the included set to 128 repositories with the
 overflow counted. The board belongs to the read-only `maintainsIndex` exception
 set, so a board run never maintains, prunes, or re-registers the index
@@ -207,18 +223,22 @@ advances no revision; the colliding invocation warns once and reports
 `projects.state-unavailable` at exit `2` naming its own checkout root, its key,
 and the conflicting identifier. It never adopts that state root.
 
-## `repos list` contract
+## `clones list` contract (the `repos` alias)
 
 - **Verb.** `list` only. Any other verb is refused through the shared invocation
   classification at exit `1` before the index is read.
-- **Envelope.** `data` carries exactly `repos` and `hostIndexRevision`; each entry
-  carries exactly `repoKey`, `root`, `stateLocation`, `daemonReachable`
+- **Envelope.** `clones list` returns `clones.v1`: `data` carries exactly
+  `clones` and `hostIndexRevision`; each entry carries exactly `cloneKey`,
+  `root`, `stateLocation`, `daemonReachable`
   (`{ reachable }` or `{ reachable: false, reason }`), `handoverState`,
-  `reversible`, and `handoverGate`. Entries are ordered by `repoKey`. No new
-  top-level envelope key exists. The payload's `repoKey` is the checkout's clone
-  identity: the host index keeps the field name `projectKey`, and the record's
-  contract name is `repoKey` — both delivered names denote the clone identity
-  until the mechanical rename (GH-408).
+  `reversible`, and `handoverGate`. Entries are ordered by `cloneKey`. No new
+  top-level envelope key exists. The permanent `repos list` alias returns the
+  delivered `repos.v1` payload byte-identically (`data.repos[]`, each entry's
+  `repoKey` in place of `cloneKey`, and the same delivered row fields and order).
+  The payload's key is the checkout's clone identity: the host index keeps the
+  field name `projectKey`, the record's `repos.v1` contract name is `repoKey`, and
+  the live `clones.v1` contract name is `cloneKey`; all three denote the same
+  frozen clone identity.
 - **Gate block.** `reversible` is `true` exactly when the row's own repository's
   latest folded handover operation is `authoritative` (the same rule the authority
   document applies to `reversalAvailable`). `handoverGate` carries `verdict`
@@ -295,12 +315,13 @@ describe this read.
 unchanged — `data.projects[]` with `projectKey`, `root`, `stateLocation`,
 `daemonReachable`, and `handoverState`, plus `hostIndexRevision` — so a consumer
 written against the earlier flat payload keeps working while it moves to
-`repos list`. The payload is byte-compatible, absence negatives included: it
+`clones list`. The payload is byte-compatible, absence negatives included: it
 carries no `repoKey`, no `groupKey`, and no `data.groups[]` or `data.repos[]`.
 The alias is the flat surface under the `projects` token, so its failures
 classify under the `repos.*` identities on every form, and it takes no group
-scoping. The alias retires at the M3 boundary
-([ODR-0004](../../decisions/ODR-0004-flat-record-set-rename-projects-to-repos.md)).
+scoping. Like every declared alias here, it is permanent: it never retires, and a
+future removal needs its own record with an operator migration plan
+([ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md)).
 
 ## Handover projection
 
@@ -317,7 +338,8 @@ scoping. The alias retires at the M3 boundary
 `engine` is produced only on agreement and `in-transition` only on a detected
 disagreement; a malformed document is distinct from an absent one. A present but
 unreadable state root is a state failure, never a fabricated handover value. On
-`repos list` the fold reads the row's own repository's records, bound to the
+`clones list` (and its `repos list` alias) the fold reads the row's own
+repository's records, bound to the
 identity the row's gate block resolves, so a store holding a second identity can
 never report another repository's authority as this row's; the
 `projects list --flat` alias keeps the delivered payload and its delivered
@@ -366,11 +388,12 @@ No automatic migration, migration command, or re-attribution exists.
 
 - [Local Install and Prior-Identity Transition](../../guides/local-install.md) — the operator-facing host-root transition and the declared divergences.
 
-- [Project Groups](feature-project-groups.md) — the `projects` family: the
-  configuration document, the group surface, and the group-scoped reads.
+- [Project Groups](feature-project-groups.md) — the `products` family (with the
+  permanent `projects` alias): the configuration document, the product surface,
+  and the product-scoped reads.
 - [State Layer](feature-state-layer.md) — the store contract this surface scopes.
 - [CLI Entrypoint](feature-cli-entrypoint.md) — the prompt-required set that
-  carries `repos list` and `projects list`.
+  carries `clones list`, `repos list`, `products list`, and `projects list`.
 - [Branding Seam](feature-branding-seam.md) — `stateDirectoryName` naming the host
   root.
 - [Audit Ledger](feature-audit-ledger.md) — the runtime-aware edge's audit store,
@@ -378,12 +401,12 @@ No automatic migration, migration command, or re-attribution exists.
 - [Resident Dispatch Daemon](feature-resident-daemon.md) — the socket path derived
   from the clone state root by the composing site.
 - [Engine-first Delivery Operations](../../guides/engine-first-operations.md) — the
-  operator routine that reads the `repos list` gate block and performs a
-  per-repository flip or reversal.
+  operator routine that reads the `clones list` gate block (the `repos list`
+  alias) and performs a per-repository flip or reversal.
 - [Owner-Gate SLA](feature-owner-gate-sla.md) — the host-wide owner hold.
 - [Board](feature-board.md) — the fleet read that consumes this host index,
   per-repository state scope, and the `unbound` scope.
 
 ### The post-move host index (GH-365)
 
-`install migrate` moves the host state root byte-preservingly to `<home>/<brand.stateDirectoryName>` (`~/.jaiship-state`). `host-index.json` is a derived cache: a store-opening invocation re-derives every `stateLocation` from its key, and a stale `stateLocation` is reported as the delivered warning that never redirects a read — every reported location is under the new root and no read targets the prior root. The per-product group document `<repo>/<configDirectoryName>/projects.yaml` is an operator-local, git-ignored overlay, never a tracked or repository-committed artifact.
+`install migrate` moves the host state root byte-preservingly to `<home>/<brand.stateDirectoryName>` (`~/.jaiship-state`). `host-index.json` is a derived cache: a store-opening invocation re-derives every `stateLocation` from its key, and a stale `stateLocation` is reported as the delivered warning that never redirects a read — every reported location is under the new root and no read targets the prior root. The product declaration `<repo>/<configDirectoryName>/products.local.yaml` (live) or its permanent legacy `<repo>/<configDirectoryName>/projects.yaml` read is an operator-local, git-ignored overlay, never a tracked or repository-committed artifact.

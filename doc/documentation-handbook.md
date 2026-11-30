@@ -775,7 +775,7 @@ against. This section is the discoverability surface for the inception artifact
 catalog and the conditional matrix. For the complete, human-executable process,
 see the [Repository Inception guide](guides/project-inception.md).
 
-### Always-produced (all projects)
+### Always-produced (all repositories)
 
 > This is a condensed quick-reference. The [Repository Inception guide](guides/project-inception.md) holds the complete artifact catalog, including testing strategy, CI baseline, dev-environment guide, NFRs, repo analysis, and tribal knowledge.
 
