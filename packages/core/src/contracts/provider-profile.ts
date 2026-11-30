@@ -195,6 +195,13 @@ export type ProviderWatchTarget = {
   readonly floor?: number;
   readonly thresholdPercent?: number;
   /**
+   * The declared balance basis for a `deepseek-balance` target: a 3-letter
+   * uppercase ISO-4217-style code. Absent means the mapping sums every
+   * `balance_infos[].total_balance`; a declared code selects the single entry
+   * whose `currency` matches exactly and case-sensitively.
+   */
+  readonly currency?: string;
+  /**
    * The observation-freshness bound in seconds (GH-350 F-7, AC-F7-1): a positive
    * integer; absent means `PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS` (900),
    * applied policy-side. The catalog's `default` is declaration metadata and
@@ -360,6 +367,17 @@ export type ProviderWatchConditionView = {
   readonly observedAt: string;
   readonly ageSeconds: number;
   readonly maxAgeSeconds: number;
+  /**
+   * The per-limit evidence projected from a clear or parked snapshot. Present
+   * (possibly empty) for those results and absent for a failed result, which
+   * carries no snapshot by contract.
+   */
+  readonly limits?: readonly QuotaLimit[];
+  /**
+   * The documented field paths that a malformed object body met. Present only
+   * when the failure carried the evidence; absent for a non-object body.
+   */
+  readonly observedFields?: readonly string[];
 };
 
 /** The normalized snapshot a vendor watch mapping produces (DM-9). */
@@ -386,6 +404,13 @@ export type ProviderWatchNormalization =
       readonly announcementCode: string;
       readonly failureClass: string;
       readonly httpStatus: number;
+      /**
+       * The documented field-path names an unknown-shape object body met:
+       * sorted, allowlisted, bounded, names only. Present (possibly empty) when
+       * a parsed object fails the documented shape; absent for a non-JSON or
+       * non-object body.
+       */
+      readonly observedFields?: readonly string[];
     };
 
 /** The injected watch-mapping port (F-5; implemented by the adapter edge). */
@@ -397,5 +422,7 @@ export type ProviderWatchMappingPort = {
     readonly nowMs: number;
     readonly floor?: number;
     readonly thresholdPercent?: number;
+    /** The declared balance basis; absent keeps the sum basis. */
+    readonly currency?: string;
   }) => ProviderWatchNormalization;
 };

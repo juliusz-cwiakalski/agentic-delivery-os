@@ -1,0 +1,13 @@
+{
+  "code": 200,
+  "msg": "ok",
+  "success": true,
+  "data": {
+    "windows": [
+      {
+        "type": "TOKENS_LIMIT",
+        "percentage": 12
+      }
+    ]
+  }
+}

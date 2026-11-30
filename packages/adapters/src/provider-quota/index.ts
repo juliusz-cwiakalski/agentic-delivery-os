@@ -90,6 +90,7 @@ export const createProviderWatchMappings = (): ProviderWatchMappingPort => ({
           status: input.status,
           bodyText: input.bodyText,
           floor: input.floor ?? 0,
+          ...(input.currency === undefined ? {} : { currency: input.currency }),
         });
       case "openai-usage-windows":
         return normalizeOpenAiUsage({
@@ -106,4 +107,9 @@ export const createProviderWatchMappings = (): ProviderWatchMappingPort => ({
 
 export { normalizeCodingPlanWindows } from "./coding-plan.js";
 export { normalizeDeepseekBalance } from "./deepseek.js";
+export {
+  boundObservedFields,
+  CODING_PLAN_DOCUMENTED_FIELDS,
+  DEEPSEEK_DOCUMENTED_FIELDS,
+} from "./evidence.js";
 export { normalizeOpenAiUsage } from "./openai.js";

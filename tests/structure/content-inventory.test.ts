@@ -3432,6 +3432,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "adapters/src/provider-quota/coding-plan.ts": ["normalizeCodingPlanWindows"],
   "adapters/src/provider-quota/deepseek.ts": ["normalizeDeepseekBalance"],
+  "adapters/src/provider-quota/evidence.ts": [
+    "CODING_PLAN_DOCUMENTED_FIELDS",
+    "DEEPSEEK_DOCUMENTED_FIELDS",
+    "boundObservedFields",
+  ],
   "adapters/src/provider-quota/openai.ts": ["normalizeOpenAiUsage"],
   "adapters/src/jira/capabilities.ts": ["JIRA_ADAPTER_CONTRACT"],
   "adapters/src/jira/client.ts": ["createJiraClient"],

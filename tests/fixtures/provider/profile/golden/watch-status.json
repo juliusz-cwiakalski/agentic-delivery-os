@@ -3,20 +3,38 @@
     {
       "name": "coding-plan",
       "condition": "clear",
-      "source": "weekly 61%, rolling 12%",
+      "source": "3 limits: 2 token, 1 count",
       "checkedAt": "2023-11-14T22:13:20.000Z",
       "observedAt": "2023-11-14T22:13:20.000Z",
       "ageSeconds": 0,
-      "maxAgeSeconds": 900
+      "maxAgeSeconds": 900,
+      "limits": [
+        {
+          "type": "TIME_LIMIT",
+          "percentage": 0,
+          "resetEpochMs": 1700003600000
+        },
+        {
+          "type": "TOKENS_LIMIT",
+          "percentage": 61,
+          "resetEpochMs": 1700003600000
+        },
+        {
+          "type": "TOKENS_LIMIT",
+          "percentage": 12,
+          "resetEpochMs": 1700000600000
+        }
+      ]
     },
     {
       "name": "deepseek",
       "condition": "clear",
-      "source": "balance 12.50 vs floor 5.00",
+      "source": "balance 12.50 (sum of 1 currency) vs floor 5.00",
       "checkedAt": "2023-11-14T22:13:20.000Z",
       "observedAt": "2023-11-14T22:13:20.000Z",
       "ageSeconds": 0,
-      "maxAgeSeconds": 900
+      "maxAgeSeconds": 900,
+      "limits": []
     },
     {
       "name": "openai",
@@ -25,7 +43,19 @@
       "checkedAt": "2023-11-14T22:13:20.000Z",
       "observedAt": "2023-11-14T22:13:20.000Z",
       "ageSeconds": 0,
-      "maxAgeSeconds": 900
+      "maxAgeSeconds": 900,
+      "limits": [
+        {
+          "type": "OPENAI_5H_LIMIT",
+          "percentage": 100,
+          "resetEpochMs": 1700000600000
+        },
+        {
+          "type": "OPENAI_WEEKLY_LIMIT",
+          "percentage": 61,
+          "resetEpochMs": 1700003600000
+        }
+      ]
     }
   ]
 }

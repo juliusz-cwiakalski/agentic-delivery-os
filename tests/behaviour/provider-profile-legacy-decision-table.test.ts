@@ -369,14 +369,14 @@ describe("TC-PROFILE-051 ported group 5 — condition seams", () => {
   test("a threshold crossing parks exactly at the threshold and not below", () => {
     const clear = normalizeCodingPlanWindows({
       status: 200,
-      bodyText: watchFixture("coding-plan/nominal.json"),
+      bodyText: watchFixture("coding-plan/live-clear.json"),
       nowMs: NOW,
       thresholdPercent: 100,
     });
     expect(clear.status).toBe("clear");
     const parked = normalizeCodingPlanWindows({
       status: 200,
-      bodyText: watchFixture("coding-plan/boundary.json"),
+      bodyText: watchFixture("coding-plan/live-crossed-single.json"),
       nowMs: NOW,
       thresholdPercent: 100,
     });
@@ -417,7 +417,7 @@ describe("TC-PROFILE-051 ported group 5 — condition seams", () => {
   test("every seam case asserts a structured condition or classified outcome", () => {
     const result = normalizeCodingPlanWindows({
       status: 200,
-      bodyText: watchFixture("coding-plan/nominal.json"),
+      bodyText: watchFixture("coding-plan/live-clear.json"),
       nowMs: NOW,
     });
     expect(result.status).toBe("clear");

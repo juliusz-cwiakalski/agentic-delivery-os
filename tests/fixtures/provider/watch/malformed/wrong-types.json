@@ -1,4 +1,7 @@
 {
-  "weekly": { "usedPercent": "high" },
-  "rolling": { "usedPercent": 12 }
+  "code": "200",
+  "success": true,
+  "data": {
+    "limits": []
+  }
 }

@@ -1,0 +1,61 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-419
+branch: feat/GH-419/provider-watch-live-response-shapes
+status: PASS
+summary: >
+  Iteration-1 findings are closed on the final tree. F-4 (AC-F9-1 fixture pin) is
+  closed by commit 580310d93, which adds exact top-level and per-entry key/type
+  assertions for deepseek/live-clear.json and coding-plan/live-clear.json to
+  tests/structure/provider-watch-shape-contract.test.ts; the assertions are
+  additive (a separate describe, no allowlist/bounding assertion touched),
+  hermetic (readFileSync of committed fixtures only, no clock/network), and the
+  suite runs 13 pass / 0 fail with pnpm typecheck clean. F-1 is closed: spec
+  v1.4 names the delivered five-page phase-7 documentation set in §7.1, §22 and
+  Appendix E bullet 11, and plan v1.2 declares both additional doc paths in
+  phase 6 scope and derives from spec v1.4 (jaiship plan validate = valid,
+  readyForDevelopment=true). F-3 is closed by the §7.1 five-page rewrite. F-2 is
+  closed by the review-iteration-1 pm-notes entry naming commit a0190ff17 and the
+  doc-conformance run (the exact pass count is not enumerated but the run is
+  green: 125 targeted tests pass across doc-conformance, shape-contract, parity,
+  park-table, unknown-shape and evidence-privacy). No source file changed since
+  iteration 1 (the nine packages/* files are identical), so the remediation
+  cannot affect the already-verified behaviour. One new documentation nit was
+  found: the plan v1.2 header still cites test plan v1.2 while the test plan is
+  v1.3. No critical, high, or medium finding; status PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings:
+  - id: F-1
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-29--GH-419--provider-watch-live-response-shapes/chg-GH-419-plan.yaml:7
+    message: >
+      The plan v1.2 header now derives from change spec v1.4, but the same line
+      still reads "and test plan v1.2 (45 cases, ...)" while the test plan has
+      been bumped to v1.3 (its §2 references spec v1.4 and the five-page set).
+      This is a documentation citation mismatch only; the plan validates
+      (verdict=valid, readyForDevelopment=true) and no phase, AC, or TC moved.
+    suggestion: >
+      Update the plan header citation to "test plan v1.3" so the two artefact
+      versions agree.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-11-29T23:55:00Z
+next_step: PROCEED

@@ -1,0 +1,557 @@
+change_id: GH-419
+title: "M4-S48: The provider watches cannot read the live quota and balance APIs (M4)"
+milestone: "M4: Jaiship-native delivery"
+story_code: M4-S48
+branch: feat/GH-419/provider-watch-live-response-shapes
+delivery_mode: autonomous
+
+phases:
+  clarify_scope: { started: null, completed: 2026-11-29T20:49:58.634Z }
+  specification: { started: null, completed: 2026-11-29T21:32:07.679Z }
+  test_planning: { started: null, completed: 2026-11-29T21:35:48.465Z }
+  delivery_planning: { started: null, completed: 2026-11-29T21:37:47.429Z }
+  dor_check: { started: null, completed: 2026-11-29T21:43:08.373Z }
+  delivery: { started: null, completed: 2026-11-29T23:13:06.138Z }
+  system_spec_update: { started: null, completed: 2026-11-29T22:14:35.686Z }
+  review_fix: { started: null, completed: 2026-11-29T22:25:19.659Z }
+  quality_gates: { started: null, completed: 2026-11-29T23:13:31.409Z }
+  dod_check: { started: null, completed: 2026-11-29T23:15:18.669Z }
+  pr_creation: { started: null, completed: 2026-11-29T23:18:24.683Z }
+
+decisions:
+  - text: "Milestone confirmed at intake: GH-419 is attached to M4: Jaiship-native
+      delivery (milestone 5) and carries the M4-S48 story code. No milestone
+      change proposed."
+    date: "2026-11-29"
+  - text: "Requirements are complete and no owner question is needed. The ticket
+      body states five required behaviours and five acceptance criteria, has no
+      comments, and its live response shapes are corroborated by delivered code:
+      packages/core/src/provider/quota.ts already normalizes the z.ai envelope
+      ({code, msg, success, data.limits[]} with type/unit/number/percentage/
+      nextResetTime) and evaluates TOKENS_LIMIT only. Two encodings are left to
+      the specification as design settlements, not owner questions: where the
+      DeepSeek 'declared currency' is declared (an additive watch-target key is
+      the leading option, since no currency key exists today), and how an
+      unknown shape reports 'the fields that were met' without weakening the
+      failed normalization contract. Both must be recorded as change decisions."
+    date: "2026-11-29"
+  - text: "Scope read, taken from the ticket without adding or removing scope: (1)
+      normalizeCodingPlanWindows reads data.limits[], evaluates every
+      TOKENS_LIMIT against the threshold, parks until the crossed limit's own
+      nextResetTime (earliest when several are crossed), and reports a count
+      limit (TIME_LIMIT) as evidence only; (2) normalizeDeepseekBalance reads
+      balance_infos[] decimal strings for the declared currency or sums across
+      currencies when none is declared, and treats is_available: false as a
+      named refusal, never an outage; (3) an unknown shape is malformed, never
+      clear, naming the fields met; (4) provider watch status prints per-limit
+      percentage and reset. The closed mapping-kind set and the six-value watch
+      condition set are not widened unless the specification proves it necessary
+      and records the decision."
+    date: "2026-11-29"
+  - text: "Documentation impact to reconcile in phase 7: doc/spec/features/
+      feature-provider-profiles.md (the Watching table and the source
+      summaries), doc/spec/features/feature-config-layer.md only if a
+      watch-target currency key is added, and the announcement/error vocabulary
+      surfaces only if the named DeepSeek refusal requires a new member. The
+      separate provider quota normalization path
+      (packages/core/src/provider/quota.ts) shares the same z.ai endpoint; the
+      specification must state whether it is in or out of scope and why, so two
+      normalizers of one endpoint cannot silently disagree again."
+    date: "2026-11-29"
+
+open_questions: []
+blockers: []
+
+notes:
+  - text: "State detection at session start (2026-11-29): jaiship phase list GH-419
+      returned a verified registry with no phase records; jaiship dispatch
+      status GH-419 reports an active, live, non-stale lane with iteration 1,
+      zero restarts, harness opencode, attemptId
+      attempt-GH-419-1795985110672-20c71700-fa18-4bb5-ad91-7c3053058f5d,
+      sessionId ses_dd6f1fcefffeVgPOmCpocDDtsf, recordedAt
+      2026-11-29T20:45:10.672Z, and worktreePath equal to this session's own
+      working directory (this lane's own worktree); behind=false. No GH-419
+      branch exists locally or on origin, no pull request exists, no change
+      folder existed, and the worktree is clean at the main-tools tip c6de507.
+      That is this session's own record, so the run continues the recorded lane
+      rather than starting a second one."
+    type: info
+    date: "2026-11-29"
+  - text: "System-spec cross-check for clarify_scope. feature-provider-profiles.md
+      (Current) declares three watch mapping kinds and the secret-free snapshot
+      vocabulary (limits of type/percentage/resetEpochMs, source summary), and
+      states that a malformed response is an outage class, never clear. It does
+      not document the vendor response shapes. The delivered watch normalizers
+      read shapes that the live APIs do not return: coding-plan.ts reads
+      top-level weekly/rolling objects with usedPercent/resetsAtMs, and
+      deepseek.ts requires a numeric top-level balance (the committed fixture
+      even nests a currency key the normalizer ignores). Contradiction named:
+      the same z.ai endpoint is already read in its live shape by
+      packages/core/src/provider/quota.ts (normalizeQuotaEnvelopeResult over
+      data.limits[], evaluateQuotaSnapshot over TOKENS_LIMIT), so the repository
+      holds two normalizers of one endpoint that disagree. No code reads
+      balance_infos or is_available today. The change closes a
+      documented-coverage and internal-consistency gap; phase 7 must reconcile
+      the watch table and the config surface it touches."
+    type: info
+    date: "2026-11-29"
+  - text: "Specification accepted (iteration 1). chg-GH-419-spec.md settles the six
+      intake settlements as DEC-1..DEC-8: additive optional watch-target
+      currency (exact match, sum fallback, absent match fails malformed);
+      unknown shape is a failed normalization with provider.quota.malformed, a
+      stable unknown_shape class, a view source of malformed: unknown_shape and
+      an additive allowlisted observedFields array, with the six-value watch
+      condition set unchanged; is_available:false reuses
+      provider.quota.exceeded/quota-exhausted with a distinct
+      account-unavailable:top-up failure class rather than an outage; the
+      coding-plan watch mapping adopts the delivered provider quota envelope and
+      TOKENS_LIMIT rule with a mandatory cross-path parity test; per-limit
+      evidence is an additive limits array on the watch view plus one human line
+      per limit; past resets clear or fail reset_missing and never park. No
+      guarded set changes, so the spec records that no decision record (TDR) is
+      required; a reviewer preferring a distinct malformed condition or
+      account-unavailable identity would turn that into a decision record plus
+      error-table sync. 26 acceptance criteria; AC-F9-2 is the manual
+      credentialed-host check and is explicitly non-executable on this host.
+      Residual: feature-provider-profiles.md (Watching table and view member
+      list) and feature-config-layer.md (currency key) must be reconciled in
+      phase 7."
+    type: info
+    date: "2026-11-29"
+  - text: "Specification reopened on 2026-11-29T21:07:47Z after the test-plan author
+      found a material gap: spec v1.0 required the delivered `provider quota`
+      path to reclassify a present non-null non-numeric `nextResetTime` as
+      malformed (DEC-4/F-8) but recorded no acceptance criterion and no
+      backward-compatibility row, and two delivered assertions
+      (`reset-malformed.json`, the mixed-reset cell) change verdict as a result.
+      Also corrected: duplicate-declared-currency had no AC; §8.5 overstated the
+      content-inventory pin (the source inventory lists packages/*/src and the
+      contract inventory lists export names, so no fixture is pinned); NFR-5's
+      16/64/256 caps are defensive maxima that need a testable bounding helper;
+      and `observedFields` needed a stated array/intermediate counting rule.
+      Spec v1.1 adds AC-F1-5, AC-F8-3 and RSK-10, making 28 criteria. The test
+      plan is revised to v1.1 to match."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: spec v1.0 missed the backward-compatibility and acceptance rows
+      for a behavior change it explicitly required in the delivered core quota
+      path. The test-plan author caught it and the fix was one reopen cycle
+      (about eight minutes plus a re-commit). Improvement for later
+      specifications: when a change alters a delivered path's classification,
+      the spec checklist must require both a named AC and a
+      backward-compatibility row naming the delivered tests whose expectations
+      change. A second, smaller miss was a factual claim about inventory pins
+      that a code read would have settled; claims about what a pin covers should
+      be read from the pin, not inferred."
+    type: retro
+    date: "2026-11-29"
+  - text: "Delivery plan v1.0 accepted: delivery.plan.v1, tier full, six delivery
+      phases. It passes `plan validate` with readyForDevelopment=true and `lint
+      plan` with no errors. Phase 1 lands the changeset and the additive
+      contracts plus the currency key; phase 2 the DeepSeek mapping; phase 3 the
+      coding-plan envelope, the shared token rule, the core quota
+      malformed-reset alignment and the parity proof; phase 4 the view and human
+      surface plus the goldens; phase 5 the closed-set, read-only and hermetic
+      proof; phase 6 the documentation reconciliation scope (owned by phase 7
+      @doc-syncer, not the coder) and the manual live-check evidence. The plan
+      declares one new source module,
+      packages/adapters/src/provider-quota/evidence.ts, so the content inventory
+      and executable allowances move in the same phase. All 28 ACs and 45 test
+      cases are owned by a phase."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the spec also lacked a Definition of Done appendix, which the DoR
+      `dod_defined` facet requires; found by PM before the gate and fixed with a
+      second specification reopen. Improvement: the spec authoring checklist
+      must include the DoD appendix (or a DoD section) as a required artifact,
+      the same way the milestone and the branch declaration are required. Both
+      spec gaps this lane found were checklist omissions, not reasoning errors."
+    type: retro
+    date: "2026-11-29"
+  - text: "DoR iteration 1 (readiness-review/readiness-iter-1.md): NOT_READY with
+      one blocking major finding and nine non-blocking findings. Blocking #1
+      (plan_doc_update_coverage): the spec's §22 and Appendix E bullet 11 and
+      plan phase 6 omit feature-provider-engine.md from the reconciliation set,
+      although this change reclassifies a present non-null non-numeric
+      nextResetTime on the delivered provider quota path to
+      provider.quota.malformed (DEC-4, §8.5, AC-F8-3, RSK-10); that page's
+      malformed list (L145) and its 'no valid reset -> reset_missing' rule
+      (L143) would ship contradicting the change. Minor #2: the
+      provider-profiles page's opening summary (L34, 'weekly and rolling') and
+      its watch-target key list (L46, no currency) are outside §22's named
+      edits. Minor #3: tests/checks/doc-conformance.test.ts holds a required
+      phrase over the sentence phase 6 rewrites and is undeclared. Minor #4:
+      AC-F5-1 must be qualified to a JSON object response, since observedFields
+      is absent for a non-object body. Minor #5: test plan §2 says 'four
+      required behaviours' and RSK-1..RSK-9. Minor #6: TC-WHERM-001's fetch-spy
+      arms cannot live in a tests/behaviour/provider-* file because
+      providerTestFiles() forbids the literal fetch(. Nits #7 phase-6 staging
+      wording; #8 plan header cites spec v1.1/Appendices A..D; #9 AC-F9-2 has
+      two Given clauses; #10 the new malformed failure classes are absent from
+      announcementCodeForCondition's list (no live gap, unstated). Reopened
+      specification, test_planning and delivery_planning. The reviewer also
+      observed (not a finding) that the branch had six commits at gate time, not
+      the twelve the hand-off stated; the brief was wrong and no artifact
+      depends on it."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the DoR caught a second consequence of DEC-4 that the change's own
+      artifacts missed: the system-spec page that owns the delivered provider
+      quota path was not in the phase-7 reconciliation set even after §8.5 and
+      AC-F8-3 recorded the behavior change. Improvement: when a spec records a
+      behavior change to a delivered path, the same edit must name the
+      current-truth page that states that behavior, in §22 and in the DoD, so
+      the doc set cannot lag the behaviour. This is the second spec-side
+      omission of the same root cause (an incomplete consequence list for one
+      decision), and both were caught by reviewers rather than by PM."
+    type: retro
+    date: "2026-11-29"
+  - text: "DoR iteration 1 remediation applied at every owning phase, then the gate
+      is re-run as iteration 2. Specification v1.3 adds
+      feature-provider-engine.md to the phase-7 reconciliation set
+      (mistyped-reset malformed class; reset_missing narrowed to absent/null),
+      names the provider-profiles page's opening summary and watch-target key
+      enumeration, qualifies AC-F5-1 to a JSON object response, and recasts
+      AC-F8-2 and AC-F9-2 as single Given/When/Then predicates (28 ACs
+      unchanged). Test plan v1.2 corrects the ticket behaviour count and the RSK
+      range, moves every fetch/timer/process.env assertion to
+      tests/checks/provider-hermetic.test.ts (providerTestFiles forbids the
+      literal fetch( in behaviour suites), and absorbs spec v1.3 without adding
+      or removing a case (45 cases unchanged). Delivery plan v1.1 declares
+      tests/checks/doc-conformance.test.ts in phase 6, corrects the phase-6
+      staging rationale, inherits the engine-page obligation, re-points its
+      header to spec v1.3 and test plan v1.2, and records the
+      announcementCodeForCondition decision in phase 5. No phase id, order,
+      scope removal, or AC/TC ownership changed."
+    type: info
+    date: "2026-11-29"
+  - text: "DoR iteration 2 (readiness-review/readiness-iter-2.md): READY, no pause
+      required. All ten iteration-1 findings are closed at their owning phases
+      (spec v1.3, test plan v1.2, plan v1.1), verified independently by the
+      reviewer. Five new non-blocking findings, dispositioned rather than
+      re-opened, because the gate passed: (1) minor doc — doc/guides/
+      provider-conditions-and-parks.md L180-182 still reads as if a present
+      non-numeric reset keeps reset_missing; assigned to phase 7 @doc-syncer,
+      which will reconcile the tracked guide (no plan-scope change is needed for
+      a tracked file); (2) minor — spec §7.1 still says two phase-7 pages while
+      §16, §22, Appendix E and plan phase 6 say three; recorded for correction
+      at the next specification touch, not a delivery blocker; (3) nit — the
+      plan's escalation trigger names 'the four named re-pin files' while phases
+      4-5 also edit the golden host and the
+      provider-hermetic/provider-watch-contract suites; the coder brief states
+      the intended set (additive members, per-limit lines, regenerated goldens,
+      the two re-pinned core cells, and the hermetic/contract suites); (4) nit —
+      the provider-profiles page enumerates the view members in two places (L86
+      and L110); phase 7 reconciles both; (5) nit — AC-F8-2's attribution lists
+      TC-WPARITY-003, whose input is the non-numeric reset (AC-F8-3 semantics);
+      TC-WPARITY-002 carries the mixed-fixture arm; recorded, no case changed."
+    type: info
+    date: "2026-11-29"
+  - text: "System-spec update (phase 7): @doc-syncer reconciled the two provider
+      pages, the engine page, the conditions-and-parks guide, and the
+      doc-conformance table. feature-provider-profiles.md now states the two
+      live watch shapes (coding plan over code/success + data.limits[] with
+      TOKENS_LIMIT exhaustion and TIME_LIMIT evidence; DeepSeek over
+      is_available + balance_infos[] with the declared-currency or sum basis),
+      the optional watch-target currency, both view-member enumerations
+      (additive limits and observedFields), the malformed: <class> source with
+      the unchanged provider-outage condition, and the per-limit human line.
+      feature-config-layer.md gains the currency key row and its
+      grammar/refusal/sum semantics. feature-provider-engine.md narrows
+      reset_missing to an absent or null reset and adds a present non-numeric
+      reset to its malformed list on both paths.
+      provider-conditions-and-parks.md carries the same narrowing. A first pass
+      left two residual gaps (the M1 provider command reference's watch-status
+      enumeration, and the unstated reset_missing reuse for the DeepSeek top-up
+      refusals); both were closed in a second sync pass, and the doc-conformance
+      table gained GH-419 rows for the profiles, config-layer and
+      command-reference statements. The closed vocabularies and the six watch
+      conditions are unchanged; no decision record was required."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 1 (code-review/review-iter-1.yaml): PASS with four
+      minor/nit findings and no critical, high, or medium finding; all 28 ACs
+      covered, the Appendix B truth table exact, the unknown-shape evidence
+      bounded and names-only, the currency basis fail-closed, cross-path parity
+      proven, the two RSK-10 re-pins corrected rather than weakened, and the
+      docs consistent. Dispositions: F-1 (minor) the plan and spec understated
+      the delivered doc set because phase 7 also reconciled
+      provider-conditions-and-parks.md and the M1 provider command reference;
+      corrected in spec v1.4 and plan v1.2. F-2 (nit) a phase-7 evidence note
+      now names commit a0190ff17 and the doc-conformance run (this note set).
+      F-3 (nit) spec §7.1 said two phase-7 pages; corrected in v1.4. F-4 (minor,
+      AC-F9-1) no test pinned the canonical fixtures' exact key sets, so a
+      non-gating documented field could vanish; closed by test commit 580310d93
+      adding exact top-level and entry key/type assertions for
+      deepseek/live-clear.json and coding-plan/live-clear.json (13 pass,
+      typecheck clean). The commit primitive composed a docs(GH-419) subject for
+      that test edit; the subject is disclosed here and was not rewritten. The
+      reviewer re-runs as iteration 2 on the final tree before review_fix is
+      completed."
+    type: info
+    date: "2026-11-29"
+  - text: "Review iteration 2 (code-review/review-iter-2.yaml): PASS. All four
+      iteration-1 findings are closed and verified: F-1 by spec v1.4 and plan
+      v1.2 (the delivered five-page documentation set, with both extra pages
+      declared in phase 6 and the plan still valid/readyForDevelopment); F-2 by
+      the pm-notes evidence naming commit a0190ff17 and the doc-conformance run;
+      F-3 by spec §7.1; F-4 by test commit 580310d93 (exact fixture key/type
+      pins; 13 pass, typecheck clean, no existing assertion weakened). One new
+      nit, a plan header citation of test plan v1.2 where the test plan is v1.3,
+      is corrected before this phase closes. No critical, high, or medium
+      finding. AC-F9-2 remains the correctly deferred manual PR obligation."
+    type: info
+    date: "2026-11-29"
+  - text: "Quality gates iteration 1 (TMPDIR=$PWD/tmp/tmpdir pnpm check): FAIL after
+      20m19s at the test step with 13536 pass / 4 skip / 6 fail. Two clusters.
+      Cluster A (privacy): the pm-notes state-detection note carried an absolute
+      worktree path, which tripped tests/checks/privacy-literals.test.ts
+      TC-PRIVACY-020 and cascaded into two privacy-ci-wiring tests; fixed by
+      replacing the path with 'this lane's own worktree' (PM-owned artifact
+      edit, no code change). Cluster B (change blast radius): three delivered
+      expectations still assumed the retired wire shapes — tests/behaviour/
+      provider-policy-adoption.test.ts stubbed the old DeepSeek body
+      ('{\"balance\":10}', '{\"balance\":0.5}') and the old coding-plan constant
+      (weekly/rolling) and so read provider-outage, and
+      tests/behaviour/provider-legacy-parity.test.ts TC-ZAI-038 expected
+      mixed-reset.json to park, although the new core rule classifies a present
+      non-numeric reset as provider.quota.malformed. The test plan's
+      blast-radius list missed those two suites. Remediation: reopen delivery,
+      update the two suites to the live shapes and the new classification,
+      re-run the full battery. The doc-distribution guard PASSED and the
+      commit-range gate PASSED at this iteration (20 commits, 0 offending, no
+      remediation mode)."
+    type: info
+    date: "2026-11-29"
+  - text: "Retro: the aggregate gate caught a blast-radius miss. Replacing the wire
+      shapes had two more consumers (the policy-adoption stubs and the
+      legacy-parity mixed-reset cell) than the plan's inventory found, and a
+      PM-authored artifact carried an absolute path the privacy scan rejects.
+      Improvements: when replacing fixtures or wire literals, grep the whole
+      tests/ tree for the retired literals and fixture names, not only the files
+      the plan names; and keep absolute paths out of every change artifact,
+      because the privacy literal rule covers pm-notes as well as code."
+    type: retro
+    date: "2026-11-29"
+  - text: "Plan phase 6 complete (documentation reconciliation and release
+      handover), delivered by lifecycle phase 7 rather than the coder: commit
+      a0190ff17 reconciled the five documentation pages and added the
+      doc-conformance rows; 385831f9c aligned spec v1.4, plan v1.2 and test plan
+      v1.3; 57a9c82f re-pinned the two gate suites. Evidence: doc-conformance 63
+      pass, doc-distribution clean, doc-syncer reported no residual gaps, and
+      the aggregate battery is green at quality-gates iteration 2. No coder
+      commit exists for this phase; its declared scope exists so the phase-7
+      completion commit stages the pages."
+    type: info
+    date: "2026-11-30"
+  - text: "Quality gates iteration 2: `TMPDIR=$PWD/tmp/tmpdir pnpm check` PASS —
+      13542 pass, 4 skip, 0 fail across 1606 files, with every aggregate step
+      green (lint, format, typecheck, tests, boundaries, memory, forbidden
+      literals, namespace tree, prompt-conformance, help-guide coverage, exports
+      parity). Redistributable-doc drift guard PASS (96 in-scope docs).
+      Commit-range gate PASS at origin/main-tools: 21 commits in range, 0
+      offending, no remediation mode. Remediation that made iteration 2 green:
+      the absolute worktree path removed from this pm-notes (artifact-only
+      privacy fix); the provider-policy-adoption stubs updated to the live
+      DeepSeek and coding-plan shapes; and the legacy-parity TC-ZAI-038
+      mixed-reset cell re-pinned from parked to failed under AC-F8-3 (commit
+      57a9c82f)."
+    type: info
+    date: "2026-11-30"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/446 (base
+      main-tools, head feat/GH-419/provider-watch-live-response-shapes, 24
+      commits, 86 files, title 'feat(GH-419): read the live provider watch
+      shapes and evidence them (M4-S48)'). The phase-11 sync answered
+      'up-to-date' with behind false and consumed false, so the no-work arm
+      applied: no post-sync commit-range gate re-run, no synced-head push, and
+      no CI read before the pull request. The PR body records the manual AC-F9-2
+      check as NOT executed on this host because both ZAI_API_KEY and
+      DEEPSEEK_API_KEY are unset, with the command, the reason, the
+      credentialed-host follow-up, no account figures, and no simulated clear.
+      Merge authority stays with the human owner; the PR is left open for
+      review."
+    type: info
+    date: "2026-11-30"
+  - text: "Verification boundary carried into test planning: the existing suite is
+      hermetic (zero live network, zero live credential reads), so every new
+      behaviour is proven over committed fixtures. Acceptance criterion 5 (a
+      live 'provider watch status' clear for both providers on a host with both
+      credentials) is a manual check recorded on the pull request with no
+      account figures; it is conditional on both credentials being present on
+      the host, and its absence is recorded honestly rather than simulated."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 1 complete (additive contract surface, watch-target
+      `currency`, and the lockstep changeset): commit d220757f. Files: the new
+      changeset `.changeset/gh-419-provider-watch-live-response-shapes-minor.md`
+      (five fixed-group packages at minor), the additive optional members in
+      `packages/core/src/contracts/provider-profile.ts`
+      (`ProviderWatchTarget.currency`, the port input `currency`, the failed
+      `observedFields`, and the view `limits`/`observedFields`), the catalog
+      `currency` key, the `parseWatchTarget` exact-key allowlist and 3-letter
+      uppercase grammar, and the new
+      `tests/behaviour/provider-watch-currency-config.test.ts` grammar/absence
+      arms. `packages/core/src/contracts/index.ts` needed no edit (no new export
+      name). Tests: `bun test
+      tests/behaviour/provider-watch-currency-config.test.ts` 6 pass / 0 fail;
+      `bun test tests/behaviour/provider-profile-config.test.ts
+      tests/structure/config-contract.test.ts
+      tests/structure/provider-profile-contract.test.ts` 37 pass / 0 fail; `bun
+      test tests/checks/privacy-release.test.ts
+      tests/structure/changeset-additivity.test.ts` 19 pass / 0 fail (the
+      changeset is present and additive); `pnpm typecheck` exit 0. Evidences
+      AC-F4-1, AC-F4-2 (configuration half) and the contract basis of
+      AC-F1-2..AC-F1-5, AC-F5-1..AC-F5-4, AC-F6-1/2, AC-F7-1/2 and AC-F8-3."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 2 complete (DeepSeek live balance, currency basis,
+      account-unavailable refusal, bounded evidence): commit 2a84dbc. Files:
+      `packages/adapters/src/provider-quota/deepseek.ts` (live envelope,
+      flag-before-parse, exact currency match, decimal-exact sum, display
+      rounding separate from comparison), the new
+      `packages/adapters/src/provider-quota/evidence.ts` (the two Appendix A
+      allowlists plus one pure `boundObservedFields` helper with the 16/64/256
+      defensive maxima), the adapters barrel threading and exports, the core
+      `provider/quota.ts` currency pass-through, the replaced `deepseek/**`
+      live-shape fixtures and new `malformed/**` files, the new DeepSeek shape,
+      refusal and unknown-shape suites, the re-pointed
+      `provider-profile-edge-wiring` transport stub and the DeepSeek arms of
+      `provider-watch-mappings`/`provider-watch-status`, the new
+      `tests/structure/provider-watch-shape-contract.test.ts`, and the
+      content-inventory allowance plus source-inventory entry for the new
+      module. Tests: `bun test
+      tests/behaviour/provider-watch-deepseek-shape.test.ts
+      tests/behaviour/provider-watch-refusal.test.ts
+      tests/behaviour/provider-watch-unknown-shape.test.ts
+      tests/behaviour/provider-watch-currency-config.test.ts
+      tests/behaviour/provider-watch-mappings.test.ts
+      tests/behaviour/provider-profile-edge-wiring.test.ts` 98 pass / 0 fail;
+      `bun test tests/structure/provider-watch-shape-contract.test.ts
+      tests/structure/content-inventory.test.ts` 23 pass / 0 fail; `bun test
+      tests/behaviour/provider-watch-status.test.ts
+      tests/checks/provider-hermetic.test.ts` 22 pass / 0 fail; `pnpm typecheck`
+      exit 0. Evidences AC-F1-1..AC-F1-5, the DeepSeek arms of AC-F5-1..AC-F5-4,
+      AC-F6-1/2, AC-F4-2 (mapping half), AC-F9-1 (DeepSeek fixture) and NFR-5.
+      Adaptation recorded: TC-WSHAPE-002/TC-WCURR-003 as written ask a *failed*
+      below-floor result to carry a summary naming the amount and currency; the
+      delivered failed union carries no snapshot, so the amount/basis is proven
+      on a clear arm at the same declared currency and the failed arm asserts
+      the delivered `below-floor:top-up` class."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 3 complete (coding-plan live envelope, shared token rule,
+      malformed-reset alignment, parity): commit 18d78fe. Files:
+      `packages/adapters/src/provider-quota/coding-plan.ts` (delivered envelope
+      gate, every limit carried, `TIME_LIMIT` inert, entry/reset typing,
+      earliest strictly future reset, all-past clear, mixed past/absent
+      `reset_missing`), the core `packages/core/src/provider/quota.ts`
+      malformed-reset classification (only the reset rule; output shape
+      unchanged), the replaced `coding-plan/**` live fixtures and new
+      `malformed/coding-plan-*` files, the new coding-plan-shape, park-table and
+      parity suites, and the fixture-path re-pins in `provider-watch-mappings`,
+      `provider-watch-status`, `provider-watch-freshness`,
+      `provider-profile-legacy-decision-table`, plus the coding-plan arms of
+      `provider-watch-unknown-shape` and the two deliberate
+      `provider-quota-evaluation` cells (`reset-malformed.json` and the
+      mixed-reset cell re-pinned to `provider.outage` +
+      `provider.quota.malformed`, neither parking, neither reporting
+      `reset_missing`; no assertion deleted or loosened). Tests: `bun test
+      tests/behaviour/provider-watch-coding-plan-shape.test.ts
+      tests/behaviour/provider-watch-park-table.test.ts
+      tests/behaviour/provider-watch-parity.test.ts
+      tests/behaviour/provider-quota-evaluation.test.ts
+      tests/behaviour/provider-watch-mappings.test.ts
+      tests/behaviour/provider-profile-legacy-decision-table.test.ts
+      tests/behaviour/provider-watch-freshness.test.ts
+      tests/behaviour/provider-watch-unknown-shape.test.ts` 156 pass / 0 fail;
+      `bun test tests/checks/error-table-sync.test.ts
+      tests/checks/error-table.test.ts` 109 pass / 0 fail (no new identity);
+      `bun test tests/behaviour/provider-watch-status.test.ts
+      tests/checks/provider-hermetic.test.ts
+      tests/structure/provider-watch-contract.test.ts
+      tests/structure/provider-profile-contract.test.ts
+      tests/structure/content-inventory.test.ts` 51 pass / 0 fail; `pnpm
+      typecheck` exit 0. Evidences AC-F2-1/2, AC-F3-1..AC-F3-5,
+      AC-F8-1..AC-F8-3, the coding-plan arms of AC-F5-1..AC-F5-4, and NFR-8/9.
+      Two plan-vs-code-truth corrections recorded: (a) TC-WPARITY-001 step 3
+      assumes the core snapshot omits count limits, but the delivered
+      `normalizeQuotaEnvelopeResult` already carries every limit type, so the
+      test asserts watch/core limit equality and documents that both carry
+      `TIME_LIMIT`, rather than inventing a superset; (b) a missing or mistyped
+      `data.limits` is classified `unknown_shape` (AC-F5-4's renamed-field
+      rule), not a separate `limits_absent` class."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 4 complete (watch view and human surface, golden): commit
+      38566fe. Files: `packages/core/src/provider/quota.ts` projects the
+      additive `limits` member for clear and parked results (absent for failed)
+      and the failed `observedFields` when present, and renders the source of a
+      malformed failure as `malformed: <class>` (the unknown shape reads
+      `malformed: unknown_shape`) while the condition stays `provider-outage`;
+      `packages/cli/src/commands/provider.ts` keeps the `name: condition
+      (source)` head line, appends one indented `<TYPE> <pct>% reset <UTC ISO or
+      none>` line per limit, and appends `observed: <fields>` (or `observed:
+      none`) for a malformed view; the new
+      `tests/behaviour/provider-watch-view.test.ts`; the additive `limits`
+      assertions in `tests/behaviour/provider-watch-status.test.ts`; and the
+      deliberate golden update (`tests/fixtures/provider/profile/golden/
+      watch-status.json`, `watch-status.txt`, and the hand-authored
+      `watchProviders` in `data.ts`). No other golden moved. Tests: `bun test
+      tests/behaviour/provider-watch-view.test.ts
+      tests/behaviour/provider-watch-status.test.ts` 21 pass / 0 fail; `bun test
+      tests/golden/provider-watch-status.test.ts
+      tests/checks/provider-profile-evidence-bounds.test.ts` 12 pass / 0 fail
+      (the stale view keeps exactly seven keys); `bun test
+      tests/checks/provider-watch-cli.test.ts
+      tests/behaviour/provider-watch-freshness.test.ts
+      tests/structure/provider-watch-contract.test.ts
+      tests/checks/provider-hermetic.test.ts` 36 pass / 0 fail; the combined
+      provider-watch battery across 18 files 273 pass / 0 fail; `pnpm typecheck`
+      exit 0. Evidences AC-F7-1 and AC-F7-2, AC-F5-1/AC-F5-2 (view half),
+      AC-F1-1's source fields, and NFR-4. A mechanical Biome formatting pass
+      (`biome check --write` on the phase 2-4 touched files: import ordering and
+      line wrapping only, no behaviour change) is included because the phase-9
+      format check would otherwise fail."
+    type: info
+    date: "2026-11-29"
+  - text: "Plan phase 5 complete (closed sets, read-only posture, hermetic proof):
+      commit 1f2cd76. Files: `tests/structure/provider-watch-contract.test.ts`
+      now scans every watch mapping module including the new `evidence.ts` for
+      the forbidden runtime tokens, the ambient clock, and any credential-source
+      read; it pins the three mapping kinds, keeps the six watch conditions, and
+      proves the new failure classes (`unknown_shape`, `currency-absent`,
+      `duplicate-currency`, `account-unavailable:top-up`) are members of no
+      closed vocabulary and of no error-table identity. `tests/checks/
+      provider-hermetic.test.ts` asserts every new `tests/behaviour/provider-
+      watch-*.test.ts` suite joins the provider-tier scan, keeps the throwing
+      `fetch` spy and timer spy, adds a throwing-fetch arm over the mappings and
+      the reader, and refuses an ambient environment or credential-name read in
+      the watch modules. The new `tests/checks/provider-watch-evidence-privacy
+      .test.ts` places a canary in credential material, a body value, a `msg`,
+      and an authorization-shaped field and scans the normalization, snapshot,
+      view, sources, observed fields, both goldens, and every committed watch
+      fixture for its absence; it also asserts every observed-field name is
+      allowlisted and that a malformed read cannot leak the body it failed to
+      parse. Tests: `bun test tests/structure/provider-watch-contract.test.ts
+      tests/checks/provider-hermetic.test.ts
+      tests/checks/provider-watch-evidence-privacy.test.ts` 31 pass / 0 fail;
+      `bun test tests/checks/privacy-release.test.ts` 7 pass / 0 fail; the whole
+      `tests/checks/provider-*.test.ts` + `tests/structure/provider-*.test.ts`
+      set 286 pass / 0 fail across 30 files; `pnpm typecheck` exit 0. Evidences
+      AC-F9-3, NFR-1/2/3/6/7/10, NFR-5's allowlist-only rule, TC-WSTRUCT-001/002
+      and TC-WHERM-001..004."
+    type: info
+    date: "2026-11-29"
+  - text: "Gate-readiness formatting commit (mechanical, no plan phase): commit
+      51c9a3c. `biome format --write` over the change's TypeScript files
+      corrected formatting only in six test files declared by phases 2-4
+      (`provider-watch-{coding-plan-shape,currency-config,deepseek-shape,
+      park-table,unknown-shape}.test.ts` and
+      `tests/structure/provider-watch-shape-contract.test.ts`): line wrapping
+      and import ordering, no assertion or behaviour change. The six affected
+      suites re-ran green (122 pass / 0 fail). This commit exists so a fresh
+      checkout's `format:check` (inside lifecycle phase 9's `pnpm check`) sees
+      the committed formatting rather than a dirty working tree."
+    type: info
+    date: "2026-11-29"

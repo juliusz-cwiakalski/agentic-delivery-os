@@ -1000,7 +1000,15 @@ const parseWatchTarget = (
   if (!isRecord(value)) return profileInvalid(`watch.${name} must be an object`, name);
   const extra = exactKeys(
     value,
-    ["mapping", "endpoint", "credentialRef", "floor", "thresholdPercent", "maxAgeSeconds"],
+    [
+      "mapping",
+      "endpoint",
+      "credentialRef",
+      "floor",
+      "thresholdPercent",
+      "maxAgeSeconds",
+      "currency",
+    ],
     `watch.${name}`,
   );
   if (extra !== undefined) return extra;
@@ -1035,6 +1043,13 @@ const parseWatchTarget = (
   // narrowing keeps a non-number off the typed target; a string is already
   // refused by the configuration schema before this parser runs.
   const maxAgeSeconds = typeof value.maxAgeSeconds === "number" ? value.maxAgeSeconds : undefined;
+  const currency = value.currency === undefined ? undefined : nonEmptyString(value.currency);
+  if (value.currency !== undefined && (currency === undefined || !/^[A-Z]{3}$/.test(currency))) {
+    return profileInvalid(
+      `watch.${name}.currency must be a 3-letter uppercase code`,
+      `watch.${name}.currency`,
+    );
+  }
   return {
     mapping: mapping as ProviderWatchMappingKind,
     endpoint,
@@ -1042,6 +1057,7 @@ const parseWatchTarget = (
     ...(floor === undefined ? {} : { floor }),
     ...(thresholdPercent === undefined ? {} : { thresholdPercent }),
     ...(maxAgeSeconds === undefined ? {} : { maxAgeSeconds }),
+    ...(currency === undefined ? {} : { currency }),
   };
 };
 

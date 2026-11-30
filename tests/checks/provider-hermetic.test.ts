@@ -5,6 +5,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  createProviderWatchMappings,
+  normalizeCodingPlanWindows,
+  normalizeDeepseekBalance,
+} from "../../packages/adapters/src/provider-quota/index";
 import type {
   CredentialPort,
   ProviderClock,
@@ -13,6 +18,7 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { createProviderEngine } from "../../packages/core/src/provider/engine";
 import { runProviderLoop } from "../../packages/core/src/provider/loop";
+import { createProviderWatchStatus } from "../../packages/core/src/provider/quota";
 
 const ROOT = process.cwd();
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -261,5 +267,93 @@ describe("GH-350 the migration tier is hermetic", () => {
 
   test("the migration suite is covered by the provider-tier scan", () => {
     expect(providerTestFiles()).toContain("tests/behaviour/provider-migrate.test.ts");
+  });
+});
+
+/**
+ * GH-419 TC-WHERM-001/002 — every new watch suite joins the provider-tier scan,
+ * the mappings and the reader make no live call under a throwing fetch spy, and
+ * the mapping modules read no ambient environment.
+ */
+describe("GH-419 the live-shape watch tier is hermetic", () => {
+  test("every new watch suite joins the provider-tier scan", () => {
+    const files = providerTestFiles();
+    for (const relative of [
+      "tests/behaviour/provider-watch-deepseek-shape.test.ts",
+      "tests/behaviour/provider-watch-refusal.test.ts",
+      "tests/behaviour/provider-watch-unknown-shape.test.ts",
+      "tests/behaviour/provider-watch-currency-config.test.ts",
+      "tests/behaviour/provider-watch-coding-plan-shape.test.ts",
+      "tests/behaviour/provider-watch-park-table.test.ts",
+      "tests/behaviour/provider-watch-parity.test.ts",
+      "tests/behaviour/provider-watch-view.test.ts",
+    ]) {
+      expect(files, relative).toContain(relative);
+    }
+  });
+
+  test("a throwing fetch spy is never reached by the mappings or the reader", async () => {
+    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(() => {
+      throw new Error("network seam reached");
+    });
+    try {
+      const deepseek = JSON.stringify({
+        is_available: true,
+        balance_infos: [{ currency: "USD", total_balance: "12.50" }],
+      });
+      const codingPlan = JSON.stringify({
+        code: 200,
+        success: true,
+        data: { limits: [{ type: "TOKENS_LIMIT", percentage: 61 }] },
+      });
+      normalizeDeepseekBalance({ status: 200, bodyText: deepseek, floor: 5 });
+      normalizeCodingPlanWindows({ status: 200, bodyText: codingPlan, nowMs: NOW });
+      const reader = createProviderWatchStatus({
+        clock,
+        credentialPort: { resolve: () => ({ ok: true, material: { value: "CANARY" } }) },
+        transport: {
+          send: async (request) => ({
+            status: 200,
+            bodyText: request.endpoint.includes("balance") ? deepseek : codingPlan,
+          }),
+        },
+        mappings: createProviderWatchMappings(),
+      });
+      const result = await reader.status({
+        targets: {
+          a: {
+            mapping: "deepseek-balance",
+            endpoint: "https://a.test/balance",
+            credentialRef: "c",
+            floor: 5,
+          },
+          b: {
+            mapping: "coding-plan-windows",
+            endpoint: "https://b.test/quota",
+            credentialRef: "c",
+            thresholdPercent: 100,
+          },
+        },
+        credentials: { c: { sourceKey: { style: "literal", name: "WATCH_KEY" } } },
+      });
+      expect(result.ok).toBe(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  test("the watch mapping modules read no ambient environment or credential name", () => {
+    for (const relative of [
+      "packages/adapters/src/provider-quota/coding-plan.ts",
+      "packages/adapters/src/provider-quota/deepseek.ts",
+      "packages/adapters/src/provider-quota/evidence.ts",
+      "packages/core/src/provider/quota.ts",
+    ]) {
+      const text = readFileSync(join(ROOT, relative), "utf8");
+      for (const forbidden of ["process.env", "ZAI_API_KEY", "DEEPSEEK_API_KEY", "Bun."]) {
+        expect(text, `${relative}: ${forbidden}`).not.toContain(forbidden);
+      }
+    }
   });
 });

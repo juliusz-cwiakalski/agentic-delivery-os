@@ -1,3 +1,8 @@
-coding-plan: clear (weekly 61%, rolling 12%)
-deepseek: clear (balance 12.50 vs floor 5.00)
+coding-plan: clear (3 limits: 2 token, 1 count)
+  TIME_LIMIT 0% reset 2023-11-14T23:13:20.000Z
+  TOKENS_LIMIT 61% reset 2023-11-14T23:13:20.000Z
+  TOKENS_LIMIT 12% reset 2023-11-14T22:23:20.000Z
+deepseek: clear (balance 12.50 (sum of 1 currency) vs floor 5.00)
 openai: quota-exhausted (5h 100%, weekly 61%)
+  OPENAI_5H_LIMIT 100% reset 2023-11-14T22:23:20.000Z
+  OPENAI_WEEKLY_LIMIT 61% reset 2023-11-14T23:13:20.000Z
