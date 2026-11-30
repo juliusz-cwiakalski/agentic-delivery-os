@@ -489,3 +489,31 @@ notes:
       extend the primitive."
     type: info
     date: "2026-11-30"
+  - text: "Plan phase 2 complete at commit c843240c22473d72339c68e6f2cfee25cb610d7c
+      (the mechanical rename, the live families and flags, the local declaration,
+      the configuration layers, the 32-family pin surface, the nine count-pinned
+      pages, and the amended plan). Tests run: pnpm typecheck (exit 0);
+      bun test tests/behaviour tests/structure tests/golden (11,0xx pass, 1 fail
+      — TC-GRPSURF-001 only, an environmental unix-socket path-length failure: the
+      fixture socket path is 120 bytes and `net.Server.listen` answers EINVAL on
+      this host at this checkout depth, reproduced by a standalone node probe
+      independent of the change); the phase-2 check battery
+      (ignore-rules, namespace-tree, help-guide-coverage, error-table-sync,
+      forbidden-literals, new-code-naming; all exit 0); the alias byte suites run
+      twice byte-identically (repos-list-contract, clones-list-contract,
+      projects-flat-alias, products-list-contract); the reader suites
+      (local-product-declaration, projects-config, projects-groups-list,
+      projects-flat-alias, products-list-contract) green except the same socket
+      case; doc-conformance, reference-page-parity, install-conformance-mutants,
+      install-migration-retirement, provider-entrypoint-reachability and
+      provider-alias-baseline green."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan phase 2 scope note: tests/structure/cli-edge-seam.test.ts was
+      needed by the human-text-declarer pin; rather than land an undeclared
+      path, the products and clones command modules attach their humanText
+      renderers at the edge registration (packages/cli/src/edge.ts, declared),
+      so the pin suite is untouched and every edited path is inside the
+      amended plan."
+    type: info
+    date: "2026-11-30"
