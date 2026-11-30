@@ -2,7 +2,24 @@
 # GH-441: Identifiers — the register and the lint (structured change
 # artifacts, T0 of epic #440).
 #
-# Plan revision: v1.3 (2026-11-30) — spec v1.5 consistency update: the `DC-`
+# Plan revision: v1.4 (2026-12-01) — DoR iteration-3 remediation after
+# readiness-review/readiness-iter-3.md (NOT_READY, findings 20-22), authored
+# against the corrected spec v1.6 and the corrected test plan v1.4 (35 cases,
+# TC-IDREG-001..TC-IDREG-035; 32 owned by phase 3, 3 by phase 4). The R5
+# baseline is now **every prefix registered at the baseline** — the complete
+# initial register (ADR/PDR/TDR/BDR/ODR; TC/OQ/DEC/ALT/F/NG/API/EVT/DM;
+# AC/PROOF/VFACT/PH/RSK/RFIND; C/NFR; RTC; MET; CEO; DC) — with both-prefix
+# admission and a new non-baseline row still compared against every row, so the
+# `DC` row the change itself adds cannot re-open the defect; the ticket's R5
+# guarantee is about a **new** prefix colliding, and existing practice is the
+# admitted baseline. The catalog's `DEC-0054` is a `metavariable`/`example`
+# token (hypothetical shared-decision-sequence example; this repository uses
+# per-type decision ranges) and does not widen `DEC`'s accepted `[1, 2]`. A
+# grandfathered prefix is accounted for, not a finding, and remains never
+# allocatable. Phase ids and order are unchanged from v1.3; only their content
+# moved.
+#
+# v1.3 — spec v1.5 consistency update: the `DC-`
 # row is numeric with allocation width 1 and accepted widths [1] (the live
 # `DC-1`..`DC-5` are one-digit and `DC` is repo-local, so DEC-11's `[1, 2]`
 # floor does not apply); phase 1 states that pin and phase 3 gains the
@@ -24,14 +41,14 @@
 #
 # Sources read in full before this revision was authored (the single source of
 # truth for every phase, path, AC and case below):
-#   chg-GH-441-spec.md (v1.5, the binding input): F-1..F-7, DM-1..DM-6,
+#   chg-GH-441-spec.md (v1.6, the binding input): F-1..F-7, DM-1..DM-6,
 #   NFR-1..NFR-8, RSK-1..RSK-7, DEC-1..DEC-19, sections 7 (scope), 8.3 (data
 #   model), 8.5 (backward compatibility), 9 (NFRs), 16 (affected components),
 #   17 (22 acceptance criteria AC-F1-1..AC-F7-2 and the measurable Definition
 #   of Done), 18 (rollout), 19 (seeding), 22 (maintenance), appendices A-E (row
 #   and grandfather shapes, the inventory method, the C-/NFR-/DC- evidence, the
 #   ticket's "Done when" mapping);
-#   chg-GH-441-test-plan.md (v1.2): 35 cases TC-IDREG-001..TC-IDREG-035, the
+#   chg-GH-441-test-plan.md (v1.4): 35 cases TC-IDREG-001..TC-IDREG-035, the
 #   22-AC coverage map (3.1), the DM-1..DM-6 map (3.2), the NFR-1..NFR-8 map
 #   (3.3), the scenario index (5.1), the scenario details (5.2), the
 #   environment/isolation/fixture rules (6) and the case-to-file map (7.1);
@@ -195,16 +212,20 @@ phases:
     #     range, segment alphabet and case, separator, numeric width rule) as
     #     the catalog states it; `r5` ({min_length, confusable: a strict prefix
     #     of another, or one-character-difference defined as Hamming distance 1
-    #     between equal-length prefixes, and a data-borne `baseline`/`admitted`
-    #     set naming the catalog's own base-registry prefixes — the
-    #     decision-record family `ADR`/`PDR`/`TDR`/`BDR`/`ODR`, `TC`/`AC`, and
-    #     `F`/`C` — plus the live `CEO` row, whose `C` is a strict prefix of it,
-    #     with the reason "the catalog's own base registry and the live `CEO`
-    #     space" (DEC-12); a pair is admitted only when both of its prefixes
-    #     are in the baseline, a newly added non-baseline row is still compared
-    #     against every row, and under the Hamming definition the base-registry
-    #     `RTC`/`TC` pair is not a collision because the prefixes differ in
-    #     length and `TC` is not a strict prefix of `RTC`); `r11` (entries of
+    #     between equal-length prefixes, and a data-borne `baseline` naming
+    #     **every prefix registered at the baseline** — the complete initial
+    #     register: `ADR`/`PDR`/`TDR`/`BDR`/`ODR`; `TC`/`OQ`/`DEC`/`ALT`/`F`/
+    #     `NG`/`API`/`EVT`/`DM`; `AC`/`PROOF`/`VFACT`/`PH`/`RSK`/`RFIND`;
+    #     `C`/`NFR`; `RTC`; `MET`; `CEO`; `DC`, with the reason "every prefix
+    #     registered at the baseline" (DEC-12); a pair is admitted only when
+    #     both of its prefixes are in the baseline, a newly added non-baseline
+    #     row is still compared against every row, and under the Hamming
+    #     definition the base-registry `RTC`/`TC` pair is not a collision
+    #     because the prefixes differ in length and `TC` is not a strict prefix
+    #     of `RTC`; the ticket's R5 guarantee is about a **new** prefix
+    #     colliding, and existing practice is the admitted baseline, so
+    #     `C`/`CEO`, `AC`/`DC`, `TC`/`DC` and `DM`/`DC` are admitted);
+    #     `r11` (entries of
     #     `{value, meaning, admitted: [<registered prefixes>], reason}`; the
     #     catalog's `API` and `RTC` entries admit the registered `API-` and
     #     `RTC-` rows; no free-text meaning comparison, DEC-13); `r12`
@@ -274,8 +295,10 @@ phases:
     #   - `grandfathered`, the DM-4 shape per entry: prefix, observed `homes`,
     #     observed `bodyStyle` and observed `widths`,
     #     `semantics: none-recorded`, evidence (or an explicit no-evidence
-    #     statement), `liveExamples`, `reason`; never an allocation source
-    #     (AC-F4-3, DEC-4).
+    #     statement), `liveExamples`, `reason`; never an allocation source, and
+    #     in the scan-scope rule a prefix that has an entry is **accounted for,
+    #     not a finding** (a scanned document containing it produces nothing)
+    #     while it stays never allocatable (AC-F3-1, AC-F4-3, DEC-4).
     #   - exemptions per F-5, DEC-10, DEC-14, DEC-15 and DEC-19: tracker keys
     #     (`GH-` and product keys), registered story codes (`M<n>-S<n>`, prefix
     #     carries a digit), one-letter live-only rows (`F-`, `C-`), scoped
@@ -283,7 +306,10 @@ phases:
     #     `API-`/`EVT-` names, declared non-identifier tokens (`UTF-8`,
     #     `ISO-8601`, `SHA-256`, the deliberate malformed `PH-` example, and
     #     whatever the inventory adds), the `metavariable`/`example` kind
-    #     (`ACME-123`, `REPO-SLUG`, `UPPER-DASH`, `YYYY-MM` and any token the
+    #     (`ACME-123`, `REPO-SLUG`, `UPPER-DASH`, `YYYY-MM`, the catalog's
+    #     `DEC-0054` — reason "hypothetical shared-decision-sequence example;
+    #     this repository uses per-type decision ranges", so it is exempt and
+    #     **does not widen `DEC`'s accepted `[1, 2]`** — and any token the
     #     inventory finds; matched by an exact value or a `*` wildcard, never a
     #     regex), external `CG-` (minted outside this repository, so neither a
     #     row nor a grandfather entry), and the `not-adopted` kind for the
@@ -371,18 +397,24 @@ phases:
     #   - the rules block holds the grammar and extraction predicate, the R5
     #     `min_length` and the two separate conditions (a strict prefix, and
     #     Hamming distance 1 between equal-length prefixes) plus the data-borne
-    #     baseline/admitted set (ADR/PDR/TDR/BDR/ODR, TC/AC, F/C, and the live
-    #     `CEO`, so `C`/`CEO` is admitted and `RTC`/`TC` is not a collision) with
-    #     its reason, the R11 entries
+    #     `r5.baseline` naming **every prefix registered at the baseline** — the
+    #     complete initial register: ADR/PDR/TDR/BDR/ODR; TC/OQ/DEC/ALT/F/NG/
+    #     API/EVT/DM; AC/PROOF/VFACT/PH/RSK/RFIND; C/NFR; RTC; MET; CEO; DC — so
+    #     a pair is admitted only when both prefixes are baseline rows
+    #     (`C`/`CEO`, `AC`/`DC`, `TC`/`DC` and `DM`/`DC` are admitted), a new
+    #     non-baseline row is compared against every row, and `RTC`/`TC` is not
+    #     a collision, with the baseline's reason, the R11 entries
     #     with `admitted` sets (API/RTC admit their rows), R12, the
     #     scope-citation rule, every exemption with a reason (including
-    #     `not-adopted`, the `metavariable`/`example` class and the `CEO-`
-    #     allowance), and the scan corpus as a document list with `contracts: []`
-    #     and a reason for every exclusion;
+    #     `not-adopted`, the `metavariable`/`example` class — which names
+    #     `DEC-0054` with its reason and does not widen `DEC`'s accepted
+    #     `[1, 2]` — and the `CEO-` allowance), and the scan corpus as a
+    #     document list with `contracts: []` and a reason for every exclusion;
     #   - every grandfather entry carries the full observed shape (homes, body
     #     style, widths), `semantics: none-recorded` and evidence or an
-    #     explicit no-evidence statement, and no grandfather prefix is
-    #     allocatable;
+    #     explicit no-evidence statement, no grandfather prefix is allocatable,
+    #     and a grandfathered prefix in a scanned document is accounted for,
+    #     not a finding (AC-F3-1, DEC-4);
     #   - the one-time inventory over `doc/**` leaves zero unaccounted
     #     prefixes, and no live identifier is renamed or renumbered;
     #   - the catalog gains only the pointer sentence(s); its narrative rows
@@ -454,12 +486,15 @@ phases:
     #     own two conditions (a strict prefix of another, and Hamming distance 1
     #     between equal-length prefixes, not edit distance) and the register's
     #     minimum length; a pair is admitted only when both prefixes are named
-    #     in `r5.baseline` (the catalog's own base registry plus the live
-    #     `CEO`, so the `C`/`CEO` pair is admitted), a newly added non-baseline
-    #     row is still compared against every row, `RTC`/`TC` is not a collision
-    #     (different lengths, and `TC` is not a strict prefix of `RTC`), and the
-    #     minimum-length rule is suppressed only for a row marked live-only
-    #     (AC-F2-1, DEC-12, TC-IDREG-007, TC-IDREG-008).
+    #     in `r5.baseline`, which names **every prefix registered at the
+    #     baseline** (the complete initial register, including the live `CEO`
+    #     and `DC` rows, so `C`/`CEO`, `AC`/`DC`, `TC`/`DC` and `DM`/`DC` are
+    #     admitted), a newly added non-baseline row is still compared against
+    #     every row, `RTC`/`TC` is not a collision (different lengths, and `TC`
+    #     is not a strict prefix of `RTC`), and the minimum-length rule is
+    #     suppressed only for a row marked live-only (AC-F2-1, DEC-12,
+    #     TC-IDREG-007, TC-IDREG-008). R5's guarantee is about a new prefix
+    #     colliding; existing practice is the admitted baseline.
     #   - R11: each registered prefix is compared with the register's
     #     abbreviation entries by their `value`; a prefix equal to a `value`
     #     is flagged unless it is in that entry's `admitted` set; free-text
@@ -477,8 +512,9 @@ phases:
     #   - scan scope: every document in `scan.documents`, the register itself,
     #     the entries in `scan.contracts` (empty at delivery), `scan.exclude`
     #     honoured with its reason; an unregistered prefix in a scanned
-    #     artifact is a finding that names the prefix (AC-F3-1, AC-F3-2,
-    #     TC-IDREG-014, TC-IDREG-016).
+    #     artifact is a finding that names the prefix, while a prefix that has
+    #     a grandfathered entry or a declared exemption is accounted for, not a
+    #     finding (AC-F3-1, AC-F3-2, TC-IDREG-014, TC-IDREG-016).
     #   - extraction: the declared `extract` predicate — the catalog grammar,
     #     first hyphen splits the prefix, prose/inline/fenced code read, URLs
     #     and file paths skipped, the declared non-identifier list honoured
@@ -491,8 +527,10 @@ phases:
     #     `CEO-` under its row-declared one-character allowance in a full
     #     identifier), code-native `API-`/`EVT-` names, declared non-identifier
     #     tokens, the `metavariable`/`example` class (an exact value or a `*`
-    #     wildcard, never a regex), external `CG-`, and the `not-adopted` design
-    #     spaces (AC-F5-1, AC-F5-2, DEC-14, DEC-15, DEC-19, TC-IDREG-035).
+    #     wildcard, never a regex; `DEC-0054` is exempt and does not widen
+    #     `DEC`'s accepted `[1, 2]`), external `CG-`, and the `not-adopted`
+    #     design spaces (AC-F5-1, AC-F5-2, DEC-14, DEC-15, DEC-19,
+    #     TC-IDREG-035).
     #   - diagnostics: every finding carries `ruleId` (R5, R11, grammar or the
     #     scan-scope rule), the offending token, its location
     #     (`path:line`) and a non-empty message; no bare failure (NFR-2).
@@ -521,18 +559,22 @@ phases:
     #     unreadable register each fail with a typed diagnostic and a non-zero
     #     exit;
     #   - R5 reads its two conditions (strict prefix; Hamming distance 1 at
-    #     equal length), its minimum and its baseline from the register and
-    #     admits only pairs whose prefixes are both declared baseline members
-    #     (including `C`/`CEO`), while `RTC`/`TC` stays green; R11 reads each
-    #     `admitted` set and flags only an unadmitted collision; the grammar
-    #     applies the row's `accepted` widths (allocation union observed live
-    #     widths with the `[1, 2]` floor) and `forms`; a register-only change
-    #     flips that family's verdict;
-    #   - an unregistered prefix in a scanned document is reported by prefix;
-    #     an excluded document, a document outside the declared corpus, a
-    #     declared non-identifier/`not-adopted`/`metavariable`/`example` token
-    #     and a bodyless scope citation (`CEO-D`, `NFR-TOOL`) produce nothing,
-    #     and allocation never mints a citation;
+    #     equal length), its minimum and its full `r5.baseline` from the
+    #     register and admits only pairs whose prefixes are both declared
+    #     baseline members (including `C`/`CEO`, `AC`/`DC`, `TC`/`DC` and
+    #     `DM`/`DC`), while `RTC`/`TC` stays green and a new non-baseline row
+    #     is compared against every row; R11 reads each `admitted` set and
+    #     flags only an unadmitted collision; the grammar applies the row's
+    #     `accepted` widths (allocation union observed live widths with the
+    #     `[1, 2]` floor) and `forms`, and a `DEC-0054` token produces no
+    #     finding and does not widen `DEC`'s accepted `[1, 2]`; a register-only
+    #     change flips that family's verdict;
+    #   - an unregistered prefix in a scanned document is reported by prefix,
+    #     while a prefix with a grandfathered entry is accounted for, not a
+    #     finding; an excluded document, a document outside the declared
+    #     corpus, a declared non-identifier/`not-adopted`/`metavariable`/
+    #     `example` token and a bodyless scope citation (`CEO-D`, `NFR-TOOL`)
+    #     produce nothing, and allocation never mints a citation;
     #   - every finding names rule, token and location;
     #   - the loader and the check import only Node built-ins and the pinned
     #     `yaml`, add no package edge (the boundary cruise and the
@@ -596,9 +638,12 @@ phases:
     # committed case definitions only, never `*.test.ts` so they are not
     # discovered as suites: a base register excerpt per rule family; one
     # planted case per rule family (R5 strict prefix, R5 Hamming-distance-1,
-    # R11); an R5 baseline control (the real `ADR`/`PDR` pair admitted, and the
-    # real `C`/`CEO` pair admitted as a live-row baseline pair) and a
-    # non-baseline pair that must fail; the `RTC`/`TC` not-a-collision control
+    # R11); an R5 baseline control (the real `ADR`/`PDR` pair admitted, the
+    # real `C`/`CEO` pair admitted as a live-row baseline pair, and the real
+    # `AC`/`DC`, `TC`/`DC` and `DM`/`DC` pairs admitted because both prefixes
+    # of each pair are baseline rows, with a control that removes `DC` from the
+    # baseline and must fail) and a non-baseline pair that must fail; the
+    # `RTC`/`TC` not-a-collision control
     # (different lengths, and `TC` is not a strict prefix of `RTC`) and a
     # length-difference look-alike that the Hamming condition must not flag; an
     # R11 `admitted`-set case (the real `API`/`RTC` rows admitted) and an
@@ -612,12 +657,16 @@ phases:
     # case per exemption kind (tracker key, story code, one-letter live-only,
     # scoped, code-native, non-identifier token, external `CG-`); the
     # `metavariable`/`example` controls (`ACME-123`, `REPO-SLUG`, `UPPER-DASH`,
-    # `YYYY-MM`, plus a `*`-wildcard fixture, an undeclared look-alike that
-    # still fails, and a bodyless `CEO-D`/`NFR-TOOL` citation against its full
-    # `CEO-D-01`/`NFR-TOOL-001` form); the live `DC-` row's corpus tokens
-    # (`DC-4`, `DC-5`); one `not-adopted`/`MET-`/`CEO-` case; one grandfather
-    # entry; one excluded-document case; one declared-corpus/outside-corpus
-    # case; one added-row case; and the contracts-seam case. Planted tokens are
+    # `YYYY-MM`, the catalog's `DEC-0054`, which produces no finding and leaves
+    # `DEC`'s accepted `[1, 2]` unchanged, plus a `*`-wildcard fixture, an
+    # undeclared look-alike that still fails, and a bodyless `CEO-D`/`NFR-TOOL`
+    # citation against its full `CEO-D-01`/`NFR-TOOL-001` form); the live `DC-`
+    # row's corpus tokens (`DC-4`, `DC-5`); one `not-adopted`/`MET-`/`CEO-`
+    # case; one grandfather entry plus the control that a grandfathered prefix
+    # in a scanned document is accounted for, not a finding, while an
+    # allocation attempt against it is refused (never allocatable); one
+    # excluded-document case; one declared-corpus/outside-corpus case; one
+    # added-row case; and the contracts-seam case. Planted tokens are
     # synthetic and reserved (`PR`/`PRC` with `PRC` admitted in the temporary
     # `r5.baseline`, `PRJ`/`PRC` at Hamming distance 1, an unadmitted `MS`, the
     # malformed `PH-` variants, `ZZ`) and never collide with a real repository
@@ -635,8 +684,9 @@ phases:
     #   - TC-IDREG-021 adds a new prose token to a temporary register and
     #     asserts it is honoured with no code change, while an undeclared
     #     look-alike still fails (the list is not a wildcard);
-    #   - TC-IDREG-023 asserts a grandfather prefix is not allocatable and an
-    #     attempted allocation fails with a typed diagnostic;
+    #   - TC-IDREG-023 asserts a grandfather prefix is accounted for, not a
+    #     finding, in a scanned document while it remains not allocatable, and
+    #     an attempted allocation fails with a typed diagnostic;
     #   - TC-IDREG-025 asserts the register's declared census (the one-time
     #     `doc/**` evidence) is fully accounted for, not a live rescan of every
     #     change folder;
@@ -653,15 +703,17 @@ phases:
     #     space is registered);
     #   - TC-IDREG-035 asserts the `metavariable`/`example` kind is data with an
     #     exact-value/`*`-wildcard pattern language and no regex, that
-    #     `ACME-123`, `REPO-SLUG`, `UPPER-DASH` and `YYYY-MM` produce no
-    #     finding while an undeclared look-alike still fails, and that `CEO-D`
+    #     `ACME-123`, `REPO-SLUG`, `UPPER-DASH`, `YYYY-MM` and the catalog's
+    #     `DEC-0054` produce no finding while an undeclared look-alike still
+    #     fails and `DEC`'s accepted set stays `[1, 2]`, and that `CEO-D`
     #     and `NFR-TOOL` are bodyless scope citations (no finding, never
     #     allocatable) while `CEO-D-01` and `NFR-TOOL-001` are checked against
     #     their rows and allocatable;
     #   - TC-IDREG-001/002/004 include the live `DC-` row, its `ODR-0002`
     #     `DC-1`..`DC-5` and `ODR-0003` `DC-4` evidence, the `width:
-    #     not-applicable` marker on slug/code-native rows, and the one-digit
-    #     live controls of the union-plus-floor rule.
+    #     not-applicable` marker on slug/code-native rows, the one-digit
+    #     live controls of the union-plus-floor rule, and `DEC`'s accepted
+    #     `[1, 2]` unaffected by the exempt `DEC-0054` example.
     #
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/id-prefix-register.test.ts tests/checks/id-prefix-register-mutants.test.ts
@@ -826,7 +878,7 @@ phases:
     # TC ownership: none. The review authors a verdict, not a test case.
     #
     # Analysis only, and data-only: the reviewer audits the diff against spec
-    # v1.5, test plan v1.2 and this plan, and records one verdict in the change
+    # v1.6, test plan v1.4 and this plan, and records one verdict in the change
     # folder's `code-review` folder (the declared folder). No source, test,
     # document or plan file is authored by this phase.
     # The review checks the declared invariants specifically: one loader at
@@ -837,18 +889,21 @@ phases:
     # not-applicable`, forms and explicit `scoped`, with every numeric row's
     # accepted set the allocation-union-observed union-plus-floor rule
     # (DEC-11); R5 applies both separate conditions (strict prefix; Hamming
-    # distance 1 at equal length) with both prefixes in the baseline (`C`/`CEO`
-    # admitted, `RTC`/`TC` not a collision) (DEC-12); the live `DC-` row with
-    # its `ODR-0002`/`ODR-0003` evidence (DEC-18); the register-only flip for
-    # each of the three rule families; the declared document list (not a glob),
-    # its reasoned exclusions, the extraction predicate and the empty contracts
-    # seam; `not-adopted`, external `CG-`, non-identifier and
-    # `metavariable`/`example` exemptions applied, with a bodyless scope
-    # citation (`CEO-D`, `NFR-TOOL`) never flagged and never allocatable
-    # (DEC-19); the `CEO-` one-character allowance as data on the row;
-    # grandfather entries
-    # carry `semantics: none-recorded` and are never allocatable; `MET-` is a
-    # row; every live prefix is accounted for and none is renamed; zero
+    # distance 1 at equal length) with both prefixes in the complete baseline
+    # (`C`/`CEO`, `AC`/`DC`, `TC`/`DC` and `DM`/`DC` admitted, `RTC`/`TC` not
+    # a collision, a new non-baseline row compared against every row) (DEC-12);
+    # the live `DC-` row with its `ODR-0002`/`ODR-0003` evidence (DEC-18); the
+    # register-only flip for each of the three rule families; the declared
+    # document list (not a glob), its reasoned exclusions, the extraction
+    # predicate and the empty contracts seam; `not-adopted`, external `CG-`,
+    # non-identifier and `metavariable`/`example` exemptions applied (including
+    # `DEC-0054`, which does not widen `DEC`'s accepted `[1, 2]`), with a
+    # bodyless scope citation (`CEO-D`, `NFR-TOOL`) never flagged and never
+    # allocatable (DEC-19); the `CEO-` one-character allowance as data on the
+    # row; grandfather entries
+    # carry `semantics: none-recorded`, are accounted for rather than flagged,
+    # and are never allocatable; `MET-` is a row; every live prefix is
+    # accounted for and none is renamed; zero
     # findings on the delivered tree; every finding names rule, token and
     # location; the check is read-only, offline, deterministic and under 5 s;
     # the aggregate and `ts-invariants` binding with zero bypass constructs and
@@ -881,10 +936,11 @@ phases:
     # evidence rather than assertion; no new AC is implemented.
     # TC ownership: none (all 35 cases are owned by phases 3 and 4).
     #
-    # Declaration only. This phase authors no file itself: it names the
-    # lifecycle phase-7 documentation handoff, the pull request, and the
-    # aggregate gate, and it records those obligations as scope so the
-    # commit/scope gate admits the lifecycle's own edits. `@doc-syncer` owns the
+    # Declaration only, authored against spec v1.6 and test plan v1.4. This
+    # phase authors no file itself: it names the lifecycle phase-7
+    # documentation handoff, the pull request, and the aggregate gate, and it
+    # records those obligations as scope so the commit/scope gate admits the
+    # lifecycle's own edits. `@doc-syncer` owns the
     # edits in lifecycle phase 7; `@pr-manager` and the PM own the pull request
     # in lifecycle phase 11.
     #
@@ -894,9 +950,11 @@ phases:
     #     (`AC-`, `PROOF-`, `VFACT-`, `PH-`, `RSK-`, `RFIND-`), the legacy
     #     `C-`/`NFR-`/`DC-` rows, the machine-readable register at
     #     doc/planning/concepts/id-prefix-register.yaml and the lint over R5
-    #     (with its data-borne baseline, the Hamming-plus-strict-prefix
-    #     definition and the admitted `C`/`CEO` pair), R11 (with its admitted
-    #     sets) and the grammar, in the page's existing current-truth voice. Its
+    #     (with its data-borne baseline naming every prefix registered at the
+    #     baseline, the Hamming-plus-strict-prefix definition and the admitted
+    #     `C`/`CEO`, `AC`/`DC`, `TC`/`DC` and `DM`/`DC` pairs), R11 (with its
+    #     admitted sets) and the grammar, in the page's existing current-truth
+    #     voice. Its
     #     R1-R11 adoption sentence and every required phrase stay; only the
     #     scope of adoption moves.
     #   - doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md: revise
@@ -949,15 +1007,19 @@ phases:
     #     change-local prefixes, the `C-`/`NFR-`/`DC-` rows, the `MET-` row
     #     ODR-0002 adopted and the live-only `CEO-` row, and the one-time
     #     live-prefix inventory leaves zero unaccounted prefixes;
-    #   - the lint exits zero on the delivered tree with the base-registry
-    #     `r5.baseline` pairs (including the live `C`/`CEO` pair under the
-    #     Hamming-plus-strict-prefix definition) admitted, the R11 `admitted`
-    #     sets in force, one-digit live identifiers within their rows' accepted
-    #     sets under the union-plus-floor rule, `DC-` registered, and no
-    #     confusable, abbreviation, grammar or scan-corpus finding, and the
-    #     negative-fixture suite plants an R5, an R11 and a grammar case in
-    #     temporary fixtures, asserts each names its rule, and stays green on
-    #     the tree in the same CI run;
+    #   - the lint exits zero on the delivered tree with the complete
+    #     `r5.baseline` (every prefix registered at the baseline) admitting only
+    #     both-prefix pairs, so the live `C`/`CEO` pair and `AC`/`DC`,
+    #     `TC`/`DC` and `DM`/`DC` are admitted under the
+    #     Hamming-plus-strict-prefix definition while a new non-baseline row is
+    #     compared against every row, the R11 `admitted` sets in force,
+    #     one-digit live identifiers within their rows' accepted sets under the
+    #     union-plus-floor rule, `DC-` registered, `DEC-0054` exempt without
+    #     widening `DEC`'s accepted `[1, 2]`, a grandfathered prefix accounted
+    #     for rather than flagged, and no confusable, abbreviation, grammar or
+    #     scan-corpus finding, and the negative-fixture suite plants an R5, an
+    #     R11 and a grammar case in temporary fixtures, asserts each names its
+    #     rule, and stays green on the tree in the same CI run;
     #   - a register-only mutation flips each of the three rule families;
     #   - the check is present and binding in the aggregate chain and the
     #     `ts-invariants` job, the loader sits under
@@ -982,11 +1044,13 @@ phases:
     #   - the pull request against `main-tools` is open and carries the release
     #     note (the register, the per-row homes/widths/forms model with the
     #     `width: not-applicable` marker and the union-plus-floor accepted
-    #     widths, the lint, the three rule families with the baseline (Hamming
-    #     plus strict prefix, `C`/`CEO` admitted) and admitted sets, the live
-    #     `DC-` row, the `not-adopted`/`MET-`/`CEO-` handling, the exemption
-    #     model including metavariable/example and bodyless scope citations, the
-    #     empty contracts seam for T2, and the phase-7 reconciliation);
+    #     widths, the lint, the three rule families with the complete baseline
+    #     (Hamming plus strict prefix, `C`/`CEO`, `AC`/`DC`, `TC`/`DC` and
+    #     `DM`/`DC` admitted) and admitted sets, the live `DC-` row, the
+    #     `not-adopted`/`MET-`/`CEO-` handling, the exemption model including
+    #     metavariable/example (`DEC-0054`), grandfather accounting and bodyless
+    #     scope citations, the empty contracts seam for T2, and the phase-7
+    #     reconciliation);
     #   - only declared paths changed, no `packages/**` file and no changeset
     #     exist, and no progress is recorded in this plan (progress is a
     #     pm-notes entry).
