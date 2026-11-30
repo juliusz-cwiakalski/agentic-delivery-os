@@ -240,7 +240,7 @@ non-empty). There is NO full 2D type x rigor matrix — it defeats LLM rendering
 | Signal | Label | Canonical source | As-of | Confidence |
 |--------|-------|------------------|-------|------------|
 | License string | FACT | <!-- registry/repo URL --> | <!-- YYYY-MM-DD --> | <!-- High --> |
-| Project age / maturity | FACT/ASSUMPTION/TO-CONFIRM | | | |
+| Product age / maturity | FACT/ASSUMPTION/TO-CONFIRM | | | |
 | Latest release + cadence | | | | |
 | Active contributors / commit activity (12mo) | | | | |
 | Issue/PR responsiveness + bus factor | | | | |

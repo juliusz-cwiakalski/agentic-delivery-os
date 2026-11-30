@@ -18,10 +18,10 @@ summary: "Inception risk register — four-risk assessment with likelihood, impa
 
 # Risk Register (Inception)
 
-_Produced in Phase 2 for non-trivial projects; lives at `doc/inception/analysis/risks.md`._
+_Produced in Phase 2 for non-trivial repositories; lives at `doc/inception/analysis/risks.md`._
 
 > **Relationship to other templates.** This is the inception **four-risk**
-> (Value / Usability / Feasibility / Viability) register for project inception.
+> (Value / Usability / Feasibility / Viability) register for repository inception.
 > For business-profile strategic assumptions use
 > `strategic-assumptions-template.md`.
 

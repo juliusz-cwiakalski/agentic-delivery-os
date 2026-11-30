@@ -17,7 +17,7 @@ This guide explains how to configure AI models for ADOS agents. **Model assignme
 This separation enables:
 - **Portability** — Switch providers by changing one config file
 - **Team consistency** — Share model configs via git
-- **Flexibility** — Override models per-project or per-user
+- **Flexibility** — Override models per-repository or per-user
 
 For optional scheduling hooks and their safe wrapper-local environment-return
 boundary, see [Delivery Modes](delivery-modes.md#optional-pre-iteration-hooks).
@@ -40,8 +40,8 @@ OpenCode configs are **merged**, not replaced. Later configs override earlier on
 | 1 (lowest) | Remote `.well-known/opencode` | Organizational defaults |
 | 2 | `~/.config/opencode/opencode.jsonc` | User-wide defaults |
 | 3 | `OPENCODE_CONFIG` env var | Custom config path |
-| 4 | `opencode.jsonc` in project root | Project-specific (commit to git) |
-| 5 | `.opencode/opencode.jsonc` | Project-specific (alongside agents) |
+| 4 | `opencode.jsonc` in repository root | Repository-specific (commit to git) |
+| 5 | `.opencode/opencode.jsonc` | Repository-specific (alongside agents) |
 | 6 (highest) | `OPENCODE_CONFIG_CONTENT` env var | Runtime inline config |
 
 **ADOS recommendation:** Use `.opencode/opencode-<provider>.jsonc` for provider-specific configs (committed to git, shared with team).

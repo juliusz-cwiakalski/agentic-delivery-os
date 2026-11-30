@@ -14,15 +14,15 @@ links:
 
 # Ceremony Runner Guide
 
-A ceremony is a declared, deterministic, artifact-verified unit of recurring work — a morning brief, a retro evidence pass, a sprint rollover, a night watch, a testing-session assessment, a decision-record mirror sync, or a ritual your project declares for itself. The `ceremony` family runs them: `list`, `run`, `resume`, and `catch-up`. Every step's completion is proven by reading its artifact back and validating it; nothing is "done because it was reported done".
+A ceremony is a declared, deterministic, artifact-verified unit of recurring work — a morning brief, a retro evidence pass, a sprint rollover, a night watch, a testing-session assessment, a decision-record mirror sync, or a ritual your repository declares for itself. The `ceremony` family runs them: `list`, `run`, `resume`, and `catch-up`. Every step's completion is proven by reading its artifact back and validating it; nothing is "done because it was reported done".
 
-This guide is for the operator who runs ceremonies, writes a project declaration, or reads ceremony records. The contract of record is [Ceremony Runner](../spec/features/feature-ceremony-runner.md).
+This guide is for the operator who runs ceremonies, writes a repository declaration, or reads ceremony records. The contract of record is [Ceremony Runner](../spec/features/feature-ceremony-runner.md).
 
 ## Before you start
 
-- Ceremonies write into the delivery state directory of the invoking project, and read one declaration document from the project-committed configuration slot: `<configDirectoryName>/ceremonies.yaml`, where `<configDirectoryName>` is your brand's configuration directory (for example `.jaiship`).
-- No declaration document means the six built-ins and nothing else. Creating the document is how a project adds its own ceremony; it is the only input, and no code change is involved.
-- State scope follows the delivered per-project policy: an invocation inside a work tree uses that project's state root; an invocation outside any work tree uses the declared `unbound` scope with one bounded warning.
+- Ceremonies write into the delivery state directory of the invoking repository, and read one declaration document from the repository-committed configuration slot: `<configDirectoryName>/ceremonies.yaml`, where `<configDirectoryName>` is your brand's configuration directory (for example `.jaiship`).
+- No declaration document means the six built-ins and nothing else. Creating the document is how a repository adds its own ceremony; it is the only input, and no code change is involved.
+- State scope follows the delivered per-repository policy: an invocation inside a work tree uses that repository's state root; an invocation outside any work tree uses the declared `unbound` scope with one bounded warning.
 
 ## The four verbs
 
@@ -62,7 +62,7 @@ Grammar and flag rules:
 
 ## Declaring a ceremony
 
-A project's ceremonies live in one committed document:
+A repository's ceremonies live in one committed document:
 
 ```yaml
 schemaVersion: delivery.ceremony.declarations.v1
@@ -107,13 +107,13 @@ ceremonies:
 
 With that document committed, `ceremony list` shows `project-daily-audit` with origin `project`, and `ceremony run project-daily-audit` executes it through the same runner, the same verifiers, and the same records as a built-in. No flag, build step, or code change is involved.
 
-A document that cannot be parsed or exceeds 1 MiB is refused as `config.file.malformed` at exit `1` before any run, naming the path. A document with a defective entry is refused as `ceremony.declaration.invalid` naming the ceremony id and the field. Registration is all-or-nothing: nothing partial is registered, and the built-ins stay effective. An entry whose id collides with a built-in is refused, so a project adds ceremonies but never redefines one. An empty `ceremonies: []` behaves exactly like an absent document.
+A document that cannot be parsed or exceeds 1 MiB is refused as `config.file.malformed` at exit `1` before any run, naming the path. A document with a defective entry is refused as `ceremony.declaration.invalid` naming the ceremony id and the field. Registration is all-or-nothing: nothing partial is registered, and the built-ins stay effective. An entry whose id collides with a built-in is refused, so a repository adds ceremonies but never redefines one. An empty `ceremonies: []` behaves exactly like an absent document.
 
 ### Declaration members
 
 | Member | Rule |
 |---|---|
-| `id` | `^[a-z][a-z0-9-]*$`, at most 64 characters, unique across built-ins and project declarations |
+| `id` | `^[a-z][a-z0-9-]*$`, at most 64 characters, unique across built-ins and repository declarations |
 | `title` | Non-empty one-line title |
 | `tiers` | Non-empty subset of `full`, `lite` |
 | `triggers[]` | 1..8 triggers; at most one `schedule` |
@@ -142,7 +142,7 @@ A document that cannot be parsed or exceeds 1 MiB is refused as `config.file.mal
 
 Every closed name a declaration uses is validated: an unknown step kind, input source, output slot, verification mode, trigger event, cadence, or tier; a missing verification mode; an output without a schema identifier; a duplicate id; a built-in collision; an unparseable schedule; an over-bound collection; a missing or illegal `scopeKey` — each is `ceremony.declaration.invalid` naming the id and field.
 
-A declaration cannot carry executable content. Any member named `command`, `commands`, `path`, `paths`, `model`, `models`, `script`, `scripts`, `instruction`, `instructions`, `exec`, `shell`, `handler`, or `function`, at any depth, is refused. A declaration names vocabularies; it never names a command, a filesystem path, or a model. That is what keeps "a project declares its own ceremony" from becoming "a project ships code".
+A declaration cannot carry executable content. Any member named `command`, `commands`, `path`, `paths`, `model`, `models`, `script`, `scripts`, `instruction`, `instructions`, `exec`, `shell`, `handler`, or `function`, at any depth, is refused. A declaration names vocabularies; it never names a command, a filesystem path, or a model. That is what keeps "a repository declares its own ceremony" from becoming "a repository ships code".
 
 ## Notes: the idempotency anchor
 
@@ -217,7 +217,7 @@ A `sync` step is dry-run by default: it computes the declared write set, checks 
 
 | Slot | Where it lands |
 |---|---|
-| `ceremony-artifact` | The project's ceremony artifact directory under the state directory: one JSON file per writing step, named `<runId>.s<index>.json`, mode `0600`, retained forever, outside the ledger. Two steps never overwrite one another; a re-attempt replaces its own step's file. |
+| `ceremony-artifact` | The repository's ceremony artifact directory under the state directory: one JSON file per writing step, named `<runId>.s<index>.json`, mode `0600`, retained forever, outside the ledger. Two steps never overwrite one another; a re-attempt replaces its own step's file. |
 | `state-record` | The delivery ledger itself: the step's validated record document lands as the ceremony record its slot declares, and the step record's artifact reference names the ledger record. No artifact file is written for this slot. |
 | `mirror-target` | A JSON file in the same family, named `<runId>.mirror-target.<digest>.json`, recording each target's plan and equality; the landing goes to the declared target checkout's decisions directory. |
 | `memory` | The committed memory tree under `.ai/memory/ceremony/`, one file per scope key; a rerun appends an addendum after a newline. |
@@ -234,7 +234,7 @@ The durable ledger records are `ceremony.run` (one per run identity: ceremony, r
 - At most **one** missed window is replayed per ceremony per invocation, oldest first, labelled `catch-up` in the record with the missed window as the identity, the execution window beside it, and the declaration's own origin (`built-in`/`project`). It reads current inputs; nothing is back-dated or fabricated.
 - A window already covered by a run — including a manual `ceremony run` — is satisfied: it is not replayed, it leaves no outstanding obligation, and the single replay slot stays available for a different missed window. A second catch-up for a replayed window appends nothing.
 - A declaration with `catchUp.mode: "none"` reports its missed window as a declared gap with its bounds and runs nothing.
-- A note-derived declaration (`retro-evidence-pass`, and project note ceremonies) and an event-triggered declaration are reported as declared gaps in catch-up, because catch-up supplies no note and an event trigger has no due window.
+- A note-derived declaration (`retro-evidence-pass`, and repository note ceremonies) and an event-triggered declaration are reported as declared gaps in catch-up, because catch-up supplies no note and an event trigger has no due window.
 - A ceremony whose declaration was removed is reported as a declared gap while its run history stays readable.
 - The report outcome is `unverified`, else `caught-up`, else `declared-gap`, else `nothing-missed`. Each ceremony carries a disposition (`current`, `satisfied`, `caught-up`, `still-missed`, `declared-gap`, `unverified`), its missed and satisfied windows, and the run id when a replay executed.
 - Catch-up never lands a `sync` effect; it runs with `apply: false` and has no `--apply` flag.

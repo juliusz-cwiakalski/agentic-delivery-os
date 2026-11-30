@@ -10,26 +10,26 @@ claude:
 ---
 
 <purpose>
-Entry point for ADOS project inception. Delegates to `@bootstrapper` for the multi-session 8-phase workflow.
+Entry point for ADOS repository inception. Delegates to `@bootstrapper` for the multi-session 8-phase workflow.
 
 User invocation:
-  /bootstrap [<project-name>]
+  /bootstrap [<repository-name>]
 
 Examples:
   /bootstrap
-    → Start or resume inception; determine project.flow in Phase 0.
+    → Start or resume inception; determine `project.flow` in Phase 0.
 
   /bootstrap my-billing-service
-    → Start or resume inception with "my-billing-service" as the project name hint.
+    → Start or resume inception with "my-billing-service" as the repository name hint.
 </purpose>
 
 <inputs>
-- projectName='$1': string — OPTIONAL. Project name hint passed to `@bootstrapper`.
+- projectName='$1': string — OPTIONAL. Repository name hint passed to `@bootstrapper`.
 - allArguments='$ARGUMENTS': string — full argument string for additional context.
 </inputs>
 
 <process>
-1. Pass project-name hint (if provided) to `@bootstrapper` agent.
+1. Pass the repository-name hint (if provided) to `@bootstrapper` agent.
 2. `@bootstrapper` checks `doc/inception/inception-state.yaml`.
 3. If valid state exists: resume from the last incomplete inception phase.
 4. If no state exists: start Phase 0 and select `project.flow: new|legacy`.

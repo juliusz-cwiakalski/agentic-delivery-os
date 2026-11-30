@@ -2,7 +2,7 @@ ados_distribution: redistributable
 # inception-state-template.yaml
 #
 # Inception process state tracker. Instantiated into
-# doc/inception/inception-state.yaml when a project runs inception.
+# doc/inception/inception-state.yaml when a repository runs inception.
 #
 # Resume behavior: a fresh invocation reads this file, determines the current
 # (last incomplete) phase, and resumes inception with the state + prior
@@ -14,7 +14,7 @@ schema_version: 1
 
 project:
   name: <project-name>
-  flow: <new | legacy>          # new project vs legacy onboarding
+  flow: <new | legacy>          # new repository vs legacy onboarding
   profile: <engineering-repo | business-strategy-repo | mixed>   # per GH-52 documentation-profile.md
   characteristics:
     ui_bearing: <true | false>   # activates UX artifacts (journeys, screens, UX guidance)

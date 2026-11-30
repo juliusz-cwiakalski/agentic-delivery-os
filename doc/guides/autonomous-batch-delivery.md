@@ -34,7 +34,7 @@ Autonomous batch delivery lets you deliver multiple tickets **unattended** — o
 
 These scripts ship with ADOS. There are two install paths:
 
-- **`install.sh --local`** (recommended for your projects) — copies the delivery scripts into `./scripts/` and `./tools/` **in the current project**, alongside the other ADOS artifacts:
+- **`install.sh --local`** (recommended for your repositories) — copies the delivery scripts into `./scripts/` and `./tools/` **in the current repository**, alongside the other ADOS artifacts:
 
   ```bash
   # After installing ADOS artifacts into your project
@@ -53,7 +53,7 @@ These scripts ship with ADOS. There are two install paths:
   #   tools/clean-merged-branches       — squash-merge-safe branch cleanup
   ```
 
-- **`install.sh --global`** — clones the ADOS repo to `~/.ados/repo/`. The delivery scripts are already present there (it's the full repo), so you can run them directly (e.g. `~/.ados/repo/scripts/deliver-ticket.sh GH-112`). The `--global` mode does **not** copy the scripts into any project — use `--local` for that.
+- **`install.sh --global`** — clones the ADOS repo to `~/.ados/repo/`. The delivery scripts are already present there (it's the full repo), so you can run them directly (e.g. `~/.ados/repo/scripts/deliver-ticket.sh GH-112`). The `--global` mode does **not** copy the scripts into any repository — use `--local` for that.
 
 If you only want the branch cleanup tool (without the full ADOS delivery scripts), use the standalone installer:
 
@@ -223,9 +223,9 @@ The prompt is **identical on every start and resume** — the state detection at
 
 > **Platform-neutral PM prompt (GH-148).** The prompt no longer emits literal
 > `gh` commands. It instructs the PM to detect the tracker platform from
-> `.ai/agent/pm-instructions.md` or the git remote and use the project's
+> `.ai/agent/pm-instructions.md` or the git remote and use the repository's
 > configured CLI (`gh` on GitHub, `glab` on GitLab), so it never contradicts a
-> GitLab project config.
+> GitLab repository config.
 
 ## Platform detection (GitHub + GitLab)
 

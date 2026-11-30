@@ -4,7 +4,7 @@ ados_distribution: redistributable
 
 # Memory Index Template
 
-Template for a project's memory index — instantiated as `.ai/memory/README.md`, the entry point of the committed memory tree at `.ai/memory/**`.
+Template for a repository's memory index — instantiated as `.ai/memory/README.md`, the entry point of the committed memory tree at `.ai/memory/**`.
 
 ## Instantiated file
 
@@ -12,7 +12,7 @@ Template for a project's memory index — instantiated as `.ai/memory/README.md`
 
 ## What the index is
 
-The index is the map of the memory tree: what exists, when to read it, and where new candidates go. It is the always-current table of contents for project memory — not a memory record itself. Agents read it just-in-time; only their own agent entry point is read at every session start.
+The index is the map of the memory tree: what exists, when to read it, and where new candidates go. It is the always-current table of contents for repository memory — not a memory record itself. Agents read it just-in-time; only their own agent entry point is read at every session start.
 
 ## Tree layout the index describes
 

@@ -6,7 +6,7 @@ ados_distribution: redistributable
 ---
 # PR/MR Platform Instructions
 
-<!-- Copy this file to `.ai/agent/pr-instructions.md` in your project. -->
+<!-- Copy this file to `.ai/agent/pr-instructions.md` in your repository. -->
 <!-- Blueprint: GitLab CLI (`glab`) -->
 <!-- See doc/guides/pr-platform-integration.md for setup details. -->
 

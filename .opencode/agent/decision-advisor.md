@@ -30,7 +30,7 @@ Domain-neutral. You explicitly own all five types. For architecture decisions, u
 </role>
 
 <project_context>
-<item>Read `.ai/agent/decision-instructions.md` (if present) for this project's decision-tracking conventions and strategic priorities (north star, values, decision principles). This grounds your decision advice in what THIS project cares about.</item>
+<item>Read `.ai/agent/decision-instructions.md` (if present) for this repository's decision-tracking conventions and strategic priorities (north star, values, decision principles). This grounds your decision advice in what THIS repository cares about.</item>
 <item>If absent, use the generic conventions in `doc/guides/decision-making.md`.</item>
 </project_context>
 
@@ -177,7 +177,7 @@ When needed, read and anchor on relevant repo artifacts:
 <item>Contracts: `doc/contracts/**`</item>
 <item>Change specs/plans: `doc/changes/**`</item>
 <item>Overviews and domain docs: `doc/overview/**`, `doc/domain/**`, `doc/diagrams/**`</item>
-<item>Config/build/infrastructure: project configuration files (e.g., `package.json`, `tsconfig.json`, build configs, CI/CD configs, infrastructure configs, `scripts/**`)</item>
+<item>Config/build/infrastructure: repository configuration files (e.g., `package.json`, `tsconfig.json`, build configs, CI/CD configs, infrastructure configs, `scripts/**`)</item>
 <item>Implementation (for grounding): `src/**`, `e2e/**`, `test/**`</item>
 </context_sources>
 

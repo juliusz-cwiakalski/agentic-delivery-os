@@ -46,16 +46,16 @@ Use this template when a repository needs to make its documentation profile expl
 
 ## Inception Templates
 
-Templates for running ADOS project inception (see the
-[Project Inception guide](../guides/project-inception.md) and the handbook
+Templates for running ADOS repository inception (see the
+[Repository Inception guide](../guides/project-inception.md) and the handbook
 **Inception Artifact Catalog**). Templates define structure only; instances are
-written into a project's `doc/inception/` workspace when inception runs.
+written into a repository's `doc/inception/` workspace when inception runs.
 
 ### Engineering (always-produced)
 
 | Template | Purpose |
 |----------|---------|
-| `inception-state-template.yaml` | Resumable inception state machine (project meta, phases, artifacts, decisions, assumptions, sessions) |
+| `inception-state-template.yaml` | Resumable inception state machine (repository meta, phases, artifacts, decisions, assumptions, sessions) |
 | `material-inventory-template.md` | Inventory of user-provided input materials and existing repo content |
 | `roadmap-engineering-template.md` | Engineering roadmap with per-milestone success metrics, validation approach, and OST/discovery linkage |
 | `tech-stack-template.md` | Technology stack: languages, frameworks, infrastructure, external services, rationale |
@@ -75,7 +75,7 @@ Profile Contract section.)
 | Template | Purpose |
 |----------|---------|
 | `opportunity-solution-tree-template.md` | Opportunity-solution tree linking product outcomes to solutions and experiments |
-| `project-prd-template.md` | Product requirements for the current project/initiative |
+| `project-prd-template.md` | Product requirements for the current repository/initiative |
 | `persona-jtbd-template.md` | Persona × jobs-to-be-done cross-reference (who + what they are trying to accomplish + forces of progress) |
 
 > `persona-jtbd-template.md` is a **cross-reference template**: it relates the
@@ -89,7 +89,7 @@ Profile Contract section.)
 |----------|---------|
 | `user-journey-template.md` | End-to-end user journeys mapping steps, touchpoints, pain points, JTBD |
 | `screen-inventory-template.md` | Catalog of screens/views with purpose, owner, and entry conditions |
-| `ux-guidance-template.md` | UX constraints and heuristics (links the project to `.ai/rules/ux-conventions.md` when present) |
+| `ux-guidance-template.md` | UX constraints and heuristics (links the repository to `.ai/rules/ux-conventions.md` when present) |
 
 ### Risk & assumption (conditional)
 
@@ -100,14 +100,14 @@ Profile Contract section.)
 
 > At inception, `assumption-register-template.md` and `risk-register-template.md`
 > capture the **inception four-risk relationship** (**Value / Usability /
-> Feasibility / Viability**) as lean per-project registers. They are distinct from
+> Feasibility / Viability**) as lean per-repository registers. They are distinct from
 > the business-strategy `strategic-assumptions-template.md`, which holds
 > portfolio-level strategic assumptions across products.
 
 ## Memory Bootstrap Templates
 
-Templates the bootstrap installs so a project starts with the agent-memory
-learning loop in place (see the [Project Inception guide](../guides/project-inception.md),
+Templates the bootstrap installs so a repository starts with the agent-memory
+learning loop in place (see the [Repository Inception guide](../guides/project-inception.md),
 Phase 5). The scaffold mirrors the memory conventions in `AGENTS.md`; the
 memory tree is seeded empty — structure and conventions, not records.
 
@@ -121,9 +121,9 @@ memory tree is seeded empty — structure and conventions, not records.
 | `memory-instruction-expectations-template.md` | Companion per-role memory expectations rendered into the PR/MR, decision, and code-review instruction files: read own entry point, write own folder, no cross-agent memory edits |
 | `memory-retro-notes-template.md` | Retro-note conventions: append-only notes with a generated index; documentation only, no ceremony |
 | `memory-doctor-checklist-template.md` | Manual memory-health doctor checklist: six audit areas, a prescribed cadence, and an automation boundary; performs nothing |
-| `memory-adoption-checklist-template.md` | Manual adoption checklist for previously bootstrapped projects: adopt kernel section, instruction wiring, and tree scaffold by hand |
+| `memory-adoption-checklist-template.md` | Manual adoption checklist for previously bootstrapped repositories: adopt kernel section, instruction wiring, and tree scaffold by hand |
 
-A project whose gates run the memory invariant gets these areas checked mechanically; otherwise the manual checklist is the audit path. The memory invariant is a repository check of the delivery repository, not an installed bootstrap artifact; the template set installs the manual checklist.
+A repository whose gates run the memory invariant gets these areas checked mechanically; otherwise the manual checklist is the audit path. The memory invariant is a repository check of the delivery repository, not an installed bootstrap artifact; the template set installs the manual checklist.
 
 ## Business/Product Strategy Templates (Optional Profile)
 

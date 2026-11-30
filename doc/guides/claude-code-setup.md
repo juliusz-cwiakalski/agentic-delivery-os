@@ -235,7 +235,7 @@ Use the marketplace path when you want the published ADOS plugin:
 /plugin install ados@ados
 ```
 
-See the [Onboarding Guide](onboarding-existing-project.md) for full project setup.
+See the [Onboarding Guide](onboarding-existing-project.md) for full repository setup.
 
 ### From a local ADOS branch for development testing
 
@@ -375,7 +375,7 @@ Do not hand-edit generated plugin files as a long-term fix; update the generator
 
 | Document | Description |
 |----------|-------------|
-| [Onboarding Guide](onboarding-existing-project.md) | Full ADOS project setup |
+| [Onboarding Guide](onboarding-existing-project.md) | Full ADOS repository setup |
 | [Agents & Commands Guide](opencode-agents-and-commands-guide.md) | How to use ADOS agents and commands |
 | [zclaude User Guide](../tools/zclaude.md) | Z.AI wrapper for Claude Code |
 | [External Researcher Setup](external-researcher-setup.md) | MCP server setup |

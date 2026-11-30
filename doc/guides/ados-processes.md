@@ -16,7 +16,7 @@ This page is the canonical map of **Agentic Delivery OS's six processes**. Each 
 
 ## The six processes at a glance
 
-The master diagram below shows all six processes and how they relate. Two **setup** entry points (Project Inception and Project Onboarding) feed the steady-state **Change Delivery** loop. Documentation Reconciliation is **embedded** inside delivery (it is phase 7). Decision Making and Meeting Management are **cross-cutting supporters** invoked from anywhere a hard choice arises or people meet.
+The master diagram below shows all six processes and how they relate. Two **setup** entry points (Repository Inception and Repository Onboarding) feed the steady-state **Change Delivery** loop. Documentation Reconciliation is **embedded** inside delivery (it is phase 7). Decision Making and Meeting Management are **cross-cutting supporters** invoked from anywhere a hard choice arises or people meet.
 
 ```mermaid
 flowchart LR
@@ -60,14 +60,14 @@ flowchart LR
 
 Each card captures what the process solves, who it is for, its primary output, and where to read more.
 
-### Project Inception
+### Repository Inception
 
-- **Problem it solves:** Build the complete knowledge base (vision, users, architecture, domain, conventions) for a new or serious project so agents can operate with full autonomy.
-- **Audience:** Teams starting a **new (greenfield)** project who want maximum agent context.
+- **Problem it solves:** Build the complete knowledge base (vision, users, architecture, domain, conventions) for a new or serious repository so agents can operate with full autonomy.
+- **Audience:** Teams starting a **new (greenfield)** repository who want maximum agent context.
 - **Primary output:** A full `doc/overview/`, `doc/spec/`, `AGENTS.md`, and inception artifacts that agents operate against.
 - **Guide:** [project-inception.md](project-inception.md)
 
-### Project Onboarding
+### Repository Onboarding
 
 - **Problem it solves:** Adopt ADOS into an **existing (brownfield)** repo quickly, with the minimum viable configuration and a clear mandatory/optional split.
 - **Audience:** Engineers and tech leads adding ADOS to a repo that already exists.
@@ -120,7 +120,7 @@ The unattended modes wrap the 11-phase lifecycle with liveness monitoring (kill-
 
 ## Cross-process relationships
 
-- **Two entry points, one steady state.** Project Inception (greenfield) and Project Onboarding (brownfield) are **alternative setup paths** — you pick one based on whether the project is new or existing. Both feed into the same **Change Delivery** loop, which is the day-to-day steady state. Inception produces a richer knowledge base; onboarding installs a lighter minimum-viable set.
+- **Two entry points, one steady state.** Repository Inception (greenfield) and Repository Onboarding (brownfield) are **alternative setup paths** — you pick one based on whether the repository is new or existing. Both feed into the same **Change Delivery** loop, which is the day-to-day steady state. Inception produces a richer knowledge base; onboarding installs a lighter minimum-viable set.
 - **Change Delivery consumes the setup outputs.** The 11-phase loop (ticket → spec → plan → code → review → PR) is the engine that turns the inception/onboarding foundation into shipped changes. Every later process attaches to this loop.
 - **Documentation Reconciliation is *inside* delivery, not beside it.** It is phase 7 (`system_spec_update`), run by `@doc-syncer` / `/sync-docs`. After each accepted change, the current system spec is reconciled — so `doc/spec/**` stays the living truth. It is named as a process for visibility, but it has no standalone lifecycle of its own.
 - **Decision Making is a cross-cutting supporter.** Hard, hard-to-reverse, or precedent-setting choices arise **during inception and during delivery** (typically at spec/plan time). The decision kernel (D0–D14) and rigor routing (R0–R3) are invoked on demand; durable decisions become records under `doc/decisions/**`.
@@ -128,10 +128,10 @@ The unattended modes wrap the 11-phase lifecycle with liveness monitoring (kill-
 
 ## How to use this map
 
-- **New project?** Start at **Project Inception** → then enter Change Delivery.
-- **Existing repo?** Start at **Project Onboarding** → then enter Change Delivery.
+- **New repository?** Start at **Repository Inception** → then enter Change Delivery.
+- **Existing repository?** Start at **Repository Onboarding** → then enter Change Delivery.
 - **Day-to-day work?** You live in the **Change Delivery** loop.
 - **A hard choice arises?** Use **Decision Making** (consult `@decision-advisor`; record where warranted).
 - **People need to meet?** Use **Meeting Management** to keep decisions and actions durable.
 
-> **See also:** [Change Lifecycle](change-lifecycle.md) · [Project Inception](project-inception.md) · [Onboarding](onboarding-existing-project.md) · [Decision Making](decision-making.md) · [Meeting Management](meeting-preparation-and-summarization.md) · [Documentation Index](../00-index.md)
+> **See also:** [Change Lifecycle](change-lifecycle.md) · [Repository Inception](project-inception.md) · [Onboarding](onboarding-existing-project.md) · [Decision Making](decision-making.md) · [Meeting Management](meeting-preparation-and-summarization.md) · [Documentation Index](../00-index.md)

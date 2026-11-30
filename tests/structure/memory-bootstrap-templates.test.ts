@@ -316,7 +316,7 @@ describe("TC-MEMDOCT manual doctor", () => {
     expect(doctor).toContain("150 lines");
     expect(doctor).toContain("200");
     expect(doctor).toContain(
-      "A project whose gates run the memory invariant gets these areas checked mechanically",
+      "A repository whose gates run the memory invariant gets these areas checked mechanically",
     );
     expect(doctor).toContain("per retro");
     expect(doctor).toContain("periodic cadence");
@@ -394,7 +394,7 @@ describe("TC-MEMDOCT manual doctor", () => {
 
 describe("TC-MEMALIGN concept and record alignment", () => {
   test("TC-MEMALIGN-001 concept adoption checklist matches the canonical tree set", () => {
-    const checklist = section(conceptText, "## Bootstrapping a project");
+    const checklist = section(conceptText, "## Bootstrapping a repository");
     expect(checklist).toContain(".ai/memory/README.md");
     expect(checklist).toContain(".ai/memory/agents/<agent>/README.md");
     expect(checklist).toContain(".ai/memory/lessons/");
@@ -409,7 +409,7 @@ describe("TC-MEMALIGN concept and record alignment", () => {
     const kernelRules = between(
       conceptText,
       "## AGENTS.md kernel rules",
-      "## Bootstrapping a project",
+      "## Bootstrapping a repository",
     );
     const anchors = [
       ".ai/memory/**",

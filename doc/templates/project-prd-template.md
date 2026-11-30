@@ -13,10 +13,10 @@ document_classification: current-truth
 links:
   related_decisions: []
   related_changes: []
-summary: "Project PRD — richer than north star, for non-trivial new products."
+summary: "Product PRD — richer than north star, for non-trivial new products."
 ---
 
-# Project PRD
+# Product PRD
 
 _Conditional — for non-trivial new products. Richer than the north star (`doc/templates/north-star-template.md`): it adds a vision narrative, success metrics, and a validation plan. Produced in Phase 1._
 

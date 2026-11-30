@@ -6,19 +6,19 @@ ados_distribution: redistributable
 ---
 # Decision Instructions
 
-<!-- Copy this file to `.ai/agent/decision-instructions.md` in your project. -->
-<!-- Customize the sections below for your project's tracking conventions and strategic priorities. -->
+<!-- Copy this file to `.ai/agent/decision-instructions.md` in your repository. -->
+<!-- Customize the sections below for your repository's tracking conventions and strategic priorities. -->
 <!-- `@decision-advisor` and `@decision-critic` read this file to ground recommendations in YOUR context. -->
 <!-- This file supplements the generic guides; it does not replace them. -->
 
 ## Strategic Context
 
-<!-- Distill what YOUR project cares about so the decision-advisor calibrates recommendations accordingly. -->
+<!-- Distill what YOUR repository cares about so the decision-advisor calibrates recommendations accordingly. -->
 <!-- This is a decision-relevant extract, not a duplication of full strategy docs. -->
 
 ### Mission
 
-<!-- One to three sentences: what is this project/product, and why does it exist? -->
+<!-- One to three sentences: what is this repository/product, and why does it exist? -->
 - [Your mission statement]
 
 ### Core priorities (ranked)
@@ -30,7 +30,7 @@ ados_distribution: redistributable
 
 ### Decision principles
 
-<!-- Project-specific principles that guide HOW decisions are made. -->
+<!-- Repository-specific principles that guide HOW decisions are made. -->
 - [e.g., "Reversibility trumps theoretical optimality — ship, measure, adjust."]
 - [e.g., "Prefer buy over build for non-core capabilities."]
 - [e.g., "Security and privacy are non-negotiable; everything else is a trade-off."]
@@ -46,16 +46,16 @@ ados_distribution: redistributable
 
 ### Tracker
 
-<!-- How are decisions tracked in YOUR project? -->
+<!-- How are decisions tracked in YOUR repository? -->
 - **Issue tracker**: [GitHub Issues | Jira | Linear | ...]
-- **Decision tracking**: [Sequential files in doc/decisions/ | Tracker tickets with label `decision` | Custom project (e.g., MVDR) | ...]
+- **Decision tracking**: [Sequential files in doc/decisions/ | Tracker tickets with label `decision` | Custom repository (e.g., MVDR) | ...]
 - **workItemRef prefix**: [GH- | PDEV- | MVDR- | ...]
 
 ### Decision identifier scheme
 
 <!-- How are decision records numbered? -->
 - **Format**: [<TYPE>-<zeroPad4> | <PROJECT>-<number> | ...]
-- **Numbering**: [Sequential per type | Sequential per project | Assigned by tracker]
+- **Numbering**: [Sequential per type | Sequential per repository | Assigned by tracker]
 - **Resolution**: [Scan doc/decisions/ | Query tracker for next number | ...]
 
 ### File location and naming

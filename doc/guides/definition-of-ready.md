@@ -80,7 +80,7 @@ The lifecycle has two gated acceptance checks that mirror each other, bracketing
 | Gate | Phase | Agent | Command | Authority |
 |------|-------|-------|---------|-----------|
 | **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | this guide (mirror); `.opencode/agent/readiness-reviewer.md` is authoritative |
-| **Definition of Done** (after code) | `dod_check` | `@reviewer` (review) → `@pm` (final check) | `/review` | [definition-of-done.md](definition-of-done.md) (mirror); `.ai/agent/code-review-instructions.md` extends it project-locally |
+| **Definition of Done** (after code) | `dod_check` | `@reviewer` (review) → `@pm` (final check) | `/review` | [definition-of-done.md](definition-of-done.md) (mirror); `.ai/agent/code-review-instructions.md` extends it repository-locally |
 
 DoR critiques **artifacts vs the ticket** before implementation; DoD verifies **implementation vs the spec/plan** after implementation. Together they make the workflow deterministic: gaps are caught at the cheapest moment.
 

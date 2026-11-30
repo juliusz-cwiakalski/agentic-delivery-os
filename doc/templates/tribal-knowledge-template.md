@@ -74,7 +74,7 @@ single-source items are the most likely to be wrong (PDR-0001 §3; OQ-1).
 
 | Level | Signals | Graduation |
 |---|---|---|
-| **high** | Explicit + corroborated (≥2 independent sources), OR explicit + recent (within the project's active-maintenance window). | graduates directly |
+| **high** | Explicit + corroborated (≥2 independent sources), OR explicit + recent (within the repository's active-maintenance window). | graduates directly |
 | **medium** | Explicit + single source, OR inferred + corroborated. | **graduates directly** (same as high) |
 | **low** | Inferred + single source, OR stale/orphaned (no current code/doc reference). | re-flagged for human confirmation before graduation |
 

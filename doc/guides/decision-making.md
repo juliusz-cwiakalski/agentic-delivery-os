@@ -355,14 +355,14 @@ The process lives in this guide; the **record artifact** (naming, front matter, 
 
 ---
 
-## 11. Project-local decision instructions
+## 11. Repository-local decision instructions
 
-Each project can create `.ai/agent/decision-instructions.md` to supplement this generic guide with project-specific details:
+Each repository can create `.ai/agent/decision-instructions.md` to supplement this generic guide with repository-specific details:
 
-- **Strategic context**: mission, ranked priorities, values, decision principles — a decision-relevant extract so the `@decision-advisor` calibrates recommendations to what THIS project cares about (not a duplication of full strategy docs).
-- **Operational conventions**: tracker integration (GitHub Issues / Jira / Linear), decision identifier scheme (sequential per type / project-prefixed / tracker-assigned), labels, status workflow, file location.
+- **Strategic context**: mission, ranked priorities, values, decision principles — a decision-relevant extract so the `@decision-advisor` calibrates recommendations to what THIS repository cares about (not a duplication of full strategy docs).
+- **Operational conventions**: tracker integration (GitHub Issues / Jira / Linear), decision identifier scheme (sequential per type / repository-prefixed / tracker-assigned), labels, status workflow, file location.
 
-`@decision-advisor` and `@decision-critic` read this file when present to ground their work. See [`doc/templates/blueprints/decision-instructions--example.md`](../templates/blueprints/decision-instructions--example.md) for a starting template. The `/bootstrap` command scaffolds this file for new projects.
+`@decision-advisor` and `@decision-critic` read this file when present to ground their work. See [`doc/templates/blueprints/decision-instructions--example.md`](../templates/blueprints/decision-instructions--example.md) for a starting template. The `/bootstrap` command scaffolds this file for new repositories.
 
 ---
 
@@ -370,6 +370,6 @@ Each project can create `.ai/agent/decision-instructions.md` to supplement this 
 
 - [Decision Records Management (artifact reference)](decision-records-management.md) — naming, front matter, lifecycle
 - [Decision Record Template](../templates/decision-record-template.md) — single source of truth for record body structure
-- [Project-local Decision Instructions (blueprint)](../templates/blueprints/decision-instructions--example.md) — starting template for your project's `.ai/agent/decision-instructions.md`
+- [Repository-local Decision Instructions (blueprint)](../templates/blueprints/decision-instructions--example.md) — starting template for your repository's `.ai/agent/decision-instructions.md`
 - [Meeting Preparation and Summarization Guide](meeting-preparation-and-summarization.md) — meeting-driven decisions
 - `@decision-advisor` · `@decision-critic` · `/plan-decision` · `/write-decision` · `/review-decision`

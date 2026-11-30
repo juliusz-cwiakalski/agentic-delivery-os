@@ -71,7 +71,7 @@ readonly HOOK_ENV_ALLOWLIST="${ADOS_HOOK_ENV_ALLOWLIST:-}"
 
 # Platform configuration
 ADOS_PLATFORM="${ADOS_PLATFORM:-}"  # github | gitlab (empty = auto-detect)
-# Base branch for fresh delivery and resume sync. Empty = read the project
+# Base branch for fresh delivery and resume sync. Empty = read the repository
 # config (`.ai/agent/pr-instructions.md`), then fall back to `main`.
 ADOS_BASE_BRANCH="${ADOS_BASE_BRANCH:-}"
 ADOS_PR_INSTRUCTIONS_FILE="${ADOS_PR_INSTRUCTIONS_FILE:-${ROOT_DIR}/.ai/agent/pr-instructions.md}"
@@ -288,7 +288,7 @@ detect_platform() {
 }
 
 # Resolve the base branch for fresh delivery and resume sync.
-# Resolution order: ADOS_BASE_BRANCH env var > project config > main.
+# Resolution order: ADOS_BASE_BRANCH env var > repository config > main.
 detect_base_branch() {
   if [[ -n "${ADOS_BASE_BRANCH}" ]]; then
     printf '%s' "${ADOS_BASE_BRANCH}"
@@ -928,15 +928,15 @@ build_delivery_prompt() {
   local base_branch
   base_branch="$(detect_base_branch)"
 
-  # F-6 / OQ-2: Platform-neutral prompt — detect platform from project config or
+  # F-6 / OQ-2: Platform-neutral prompt — detect platform from repository config or
   # git remote, then use the configured CLI (GitHub or GitLab) for issue/PR-MR
-  # queries. No literal `gh`/`glab` command text — delegates to project config.
+  # queries. No literal `gh`/`glab` command text — delegates to repository config.
   cat <<EOF
 Deliver ${ticket_ref} end-to-end using ADOS. Detect state at the top, then act.
 
 ## State Detection (run first, every time)
 Detect the tracker platform from \`.ai/agent/pm-instructions.md\` or the git remote.
-Use the project's configured CLI for all issue/PR-MR queries (GitHub or GitLab).
+Use the repository's configured CLI for all issue/PR-MR queries (GitHub or GitLab).
 1. Check the issue state and labels.
 2. Check for open PR/MR on the relevant branch.
 3. Check for merged PR/MR for this ticket.

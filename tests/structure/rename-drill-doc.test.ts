@@ -63,7 +63,7 @@ export const validateDrillDoc = (text: string): string[] => {
   for (const name of SYNTHETIC_NAMES) {
     if (text.includes(name)) failures.push(`${DRILL}: must not embed fixture name ${name}`);
   }
-  for (const term of ["the CLI", "the runtime", "the product directory"]) {
+  for (const term of ["the CLI", "the runtime", "the tool directory"]) {
     if (!text.includes(term)) failures.push(`${DRILL}: missing generic term ${term}`);
   }
 

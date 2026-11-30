@@ -19,7 +19,7 @@ This repository uses **GitHub Issues** for all issue tracking, work planning, an
 
 **Issue Prefix**: `GH-` (for workItemRef)
 
-**Milestone Set**: the project's existing GitHub milestone records. Milestone
+**Milestone Set**: the repository's existing GitHub milestone records. Milestone
 titles use `M<n>: <outcome phrase>`; the prefix matches the story-code root
 (`M<n>-S<m>`). Resolve a milestone only from this existing set — never create
 one.
@@ -66,7 +66,7 @@ This rule applies to all ticket creation — scope splits, follow-up work, disco
 
 ### Milestone Attachment Policy
 
-Every `change` ticket is created with a milestone. Resolve it from the project's
+Every `change` ticket is created with a milestone. Resolve it from the repository's
 existing milestone set (the tracker's milestone records; never create one):
 
 - If the ticket belongs to an existing milestone, pass that milestone when
@@ -187,4 +187,4 @@ Product decisions should be documented as PDRs (Product Decision Records) in:
 doc/decisions/PDR-<zeroPad4>-<slug>.md
 ```
 
-Delegate to `@decision-advisor` for creating decision records, or create directly following `doc/guides/decision-making.md` (process) and `doc/guides/decision-records-management.md` (record artifact). Project-local decision conventions and strategic context are in `.ai/agent/decision-instructions.md`. Include: Context, Decision, Options, Drivers, Reasoning, Consequences.
+Delegate to `@decision-advisor` for creating decision records, or create directly following `doc/guides/decision-making.md` (process) and `doc/guides/decision-records-management.md` (record artifact). Repository-local decision conventions and strategic context are in `.ai/agent/decision-instructions.md`. Include: Context, Decision, Options, Drivers, Reasoning, Consequences.

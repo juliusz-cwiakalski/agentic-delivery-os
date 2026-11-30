@@ -29,7 +29,7 @@ const FEATURE_SPEC = "doc/spec/features/feature-memory-lint.md";
 const DOC_INDEX = "doc/00-index.md";
 
 const AUTOMATION_BOUNDARY =
-  "A project whose gates run the memory invariant gets these areas checked mechanically";
+  "A repository whose gates run the memory invariant gets these areas checked mechanically";
 
 const conceptExample = (): Record<string, unknown> => {
   const section = /## Record model\n([\s\S]*?)```yaml\n([\s\S]*?)```/.exec(read(ARCHITECTURE));
@@ -106,7 +106,7 @@ describe("TC-MEMNFR-004 documentation conformance and distribution drift", () =>
   });
 
   test("the pinned memory-practices bootstrapping checklist keeps its closed area set", () => {
-    const from = read(PRACTICES).indexOf("## Bootstrapping a project");
+    const from = read(PRACTICES).indexOf("## Bootstrapping a repository");
     const section = from === -1 ? "" : read(PRACTICES).slice(from);
     expect(section).not.toContain("preferences");
     expect(section).not.toContain("retro archive");

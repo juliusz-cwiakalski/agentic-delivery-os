@@ -6,7 +6,7 @@ ados_distribution: redistributable
 ---
 # PR/MR Platform Instructions
 
-<!-- Copy this file to `.ai/agent/pr-instructions.md` in your project. -->
+<!-- Copy this file to `.ai/agent/pr-instructions.md` in your repository. -->
 <!-- Blueprint: GitHub MCP Tools -->
 <!-- See doc/guides/pr-platform-integration.md for setup details. -->
 <!-- Requires: .opencode/opencode.jsonc with github-mcp server enabled for relevant agents -->
@@ -63,7 +63,7 @@ Agents reference this table for every PR/MR operation. Each row maps an abstract
 
 ## Prerequisites
 
-The project must have an `.opencode/opencode.jsonc` with the GitHub MCP server configured:
+The repository must have an `.opencode/opencode.jsonc` with the GitHub MCP server configured:
 
 ```jsonc
 {

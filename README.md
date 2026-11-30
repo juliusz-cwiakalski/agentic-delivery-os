@@ -37,8 +37,8 @@ flowchart LR
 
 **Legend**: green = entry points · blue = steady-state / embedded · purple = cross-cutting supporters · dashed = on-demand. (GitHub renders Mermaid without clickable nodes — click a process name below to open its guide.)
 
-- **[Project Inception](doc/guides/project-inception.md)** — build the full knowledge base (vision, architecture, domain) for a **new** project so agents can operate autonomously.
-- **[Project Onboarding](doc/guides/onboarding-existing-project.md)** — adopt ADOS into an **existing** repo with the minimum viable setup.
+- **[Repository Inception](doc/guides/project-inception.md)** — build the full knowledge base (vision, architecture, domain) for a **new** repository so agents can operate autonomously.
+- **[Repository Onboarding](doc/guides/onboarding-existing-project.md)** — adopt ADOS into an **existing** repo with the minimum viable setup.
 - **[Change Delivery](doc/guides/change-lifecycle.md)** — the day-to-day 11-phase loop turning a ticket into a reviewed, tested PR.
 - **[Decision Making](doc/guides/decision-making.md)** — calibrate decision rigor to risk (R0–R3); capture durable records.
 - **[Meeting Management](doc/guides/meeting-preparation-and-summarization.md)** — prepare, run, and document meetings with durable decisions and action items.
@@ -167,7 +167,7 @@ This loads ADOS directly from the local repo — useful for contributors testing
 - Broader docs layout standard (some details may differ per repo): [doc/documentation-handbook.md](doc/documentation-handbook.md)
 - Tooling definitions (agents/commands): [.opencode/README.md](.opencode/README.md)
 - Tracker/PM setup for autopilot mode: [.ai/agent/pm-instructions.md](.ai/agent/pm-instructions.md)
-- Onboarding guide (adopt ADOS in your project): [doc/guides/onboarding-existing-project.md](doc/guides/onboarding-existing-project.md)
+- Onboarding guide (adopt ADOS in your repository): [doc/guides/onboarding-existing-project.md](doc/guides/onboarding-existing-project.md)
 
 ## What is implemented here
 

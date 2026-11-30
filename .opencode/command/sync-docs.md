@@ -582,14 +582,14 @@ Describe what data is needed and **how the agent should obtain it**.
 - **Dynamic data:** (created during test runs; how to clean up)
 - **Constraints:** (e.g., do not use real PII/secrets; use fake values)
 
-### 3.3 Tooling & Project-Specific Rules
+### 3.3 Tooling & Repository-Specific Rules
 
-Give the agent explicit pointers to project testing rules.
+Give the agent explicit pointers to repository testing rules.
 
 - Test runners and versions (name only; repo-specific config is elsewhere).
 - E2E/UI tools (e.g., Playwright, Cypress, Selenium).
 - Mocking/stubbing tools (e.g., MSW, WireMock, in-memory repos).
-- **Project testing guidelines to consult:** (paths, e.g., `/.ai/rules/testing-strategy.*`, `doc/quality/test-specs/*`)
+- **Repository testing guidelines to consult:** (paths, e.g., `/.ai/rules/testing-strategy.*`, `doc/quality/test-specs/*`)
 
 ---
 

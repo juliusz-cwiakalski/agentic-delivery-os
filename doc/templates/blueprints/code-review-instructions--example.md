@@ -6,7 +6,7 @@ ados_distribution: redistributable
 ---
 # Code Review Instructions
 
-<!-- Copy this file to `.ai/agent/code-review-instructions.md` in your project. -->
+<!-- Copy this file to `.ai/agent/code-review-instructions.md` in your repository. -->
 <!-- Customize the sections below for your repository's specific conventions. -->
 <!-- This file EXTENDS the reviewer agent's built-in heuristics. -->
 <!-- Items here take priority over built-in defaults on any conflict. -->
@@ -20,7 +20,7 @@ ados_distribution: redistributable
 
 ## Review Priorities
 
-<!-- Order from most to least important for YOUR project. -->
+<!-- Order from most to least important for YOUR repository. -->
 1. [Most important concern for this repo]
 2. [Second priority]
 3. ...

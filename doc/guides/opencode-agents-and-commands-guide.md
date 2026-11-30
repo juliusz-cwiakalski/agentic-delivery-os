@@ -72,7 +72,7 @@ Use these when you want to trigger a specific step in the process.
 | `/plan-decision`         | Interactive session for decisions (any type).                | When a complex trade-off needs a record.   |
 | `/write-decision`        | Generates the formal decision record (ADR/PDR/TDR/BDR/ODR).  | After the decision session.                |
 | `/review-decision`       | Independent decision challenge (via `@decision-critic`).     | When a decision needs a second look.       |
-| `/bootstrap`             | AI-guided project setup for ADOS adoption.                    | When onboarding a new project to ADOS.     |
+| `/bootstrap`             | AI-guided repository setup for ADOS adoption.                    | When onboarding a new repository to ADOS.     |
 | `/check`                 | Runs quality gates and summarizes logs to files.              | When you need clean, shareable results.    |
 | `/check-fix`             | Runs quality gates and auto-fixes failures.                   | When you want automatic remediation.       |
 
@@ -99,7 +99,7 @@ Use these when you need intelligent analysis or orchestration.
 | `@image-generator` | **Image Generator**. Generates AI images via text-to-image CLI.                            | Use when agents need generated images.          |
 | `@pr-manager`     | **PR/MR Manager**. Creates/updates PR/MR for current branch.                               | Use at the end of delivery; never merges.       |
 | `@toolsmith`      | **Toolsmith**. Creates and tunes OpenCode agents/commands/skills.                          | Use to create or improve tooling.               |
-| `@bootstrapper`   | **Bootstrapper**. Automates ADOS adoption for existing projects.                           | Use when onboarding a new project to ADOS.      |
+| `@bootstrapper`   | **Bootstrapper**. Automates ADOS adoption for existing repositories.                           | Use when onboarding a new repository to ADOS.      |
 | `@external-researcher` | **Researcher**. Researches external sources via MCP servers. | Use when you need external technical research.  |
 
 ---

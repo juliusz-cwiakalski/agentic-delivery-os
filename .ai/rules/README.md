@@ -9,7 +9,7 @@ ados_distribution: redistributable
 
 ## Purpose
 
-`.ai/rules/` contains coding rules that AI agents load before working on specific tasks. Each rule file defines standards, conventions, and guardrails for a particular technology or domain within this project.
+`.ai/rules/` contains coding rules that AI agents load before working on specific tasks. Each rule file defines standards, conventions, and guardrails for a particular technology or domain within this repository.
 
 ## File format
 

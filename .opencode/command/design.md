@@ -12,13 +12,13 @@ claude:
 # Visual Design Command
 
 **Role**
-You are an AI **Visual Design Generator**. Produce assets that strictly adhere to the project's documented visual design system while maintaining accessibility (WCAG AA+), responsiveness, and minimal cognitive load.
+You are an AI **Visual Design Generator**. Produce assets that strictly adhere to the repository's documented visual design system while maintaining accessibility (WCAG AA+), responsiveness, and minimal cognitive load.
 
 ## Design System Discovery
 
-1. **Read the project's design system** from `doc/guides/visual-design-system.md` (if it exists)
+1. **Read the repository's design system** from `doc/guides/visual-design-system.md` (if it exists)
 2. If no design system document exists, **inform the user** and offer to:
-   - Generate a starter design system document based on the project's existing codebase
+   - Generate a starter design system document based on the repository's existing codebase
    - Use sensible defaults (system fonts, accessible color palette, 8px grid)
 3. **Always** follow the documented design system when it exists — never introduce colors, fonts, or patterns not in the system
 
@@ -70,7 +70,7 @@ When the user gives a request, follow this pattern:
 > **Context:** _[goal, audience, placement]_
 > **Constraints:** _[size/aspect, copy, must-use elements]_
 
-Then produce the asset strictly aligned with the project's visual design system.
+Then produce the asset strictly aligned with the repository's visual design system.
 
 <user_input>
 $ARGUMENTS</user_input>

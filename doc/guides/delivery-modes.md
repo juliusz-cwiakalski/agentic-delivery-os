@@ -62,7 +62,7 @@ instead of churn, and align with the upstream ADOS reliability plan (epic #95 â€
 ## Platform detection (GitHub + GitLab)
 
 `deliver-ticket.sh` and `batch-deliver.sh` are **platform-aware** (GH-148): they
-auto-detect whether the project is hosted on GitHub or GitLab once at startup,
+auto-detect whether the repository is hosted on GitHub or GitLab once at startup,
 then route all issue and PR/MR operations through a dispatch seam
 (`_tracker` / `_mr`) with a JSON normalization shim that presents a common
 schema regardless of the divergent `gh --json` vs `glab --output json` field
@@ -218,16 +218,16 @@ marker is active without a reason (fail closed). Removing the environment value
 and the marker clears the hold; nothing else is repaired or migrated, and
 existing state at the home default is never moved.
 
-There is no marker-path override, and no per-project marker narrows the hold:
+There is no marker-path override, and no per-repository marker narrows the hold:
 the marker follows the store directory the typed engine resolves, and the host
-root carries the one host-wide marker, so one hold stops every project on the
+root carries the one host-wide marker, so one hold stops every repository on the
 host. The shipped shell example reads the fixed default path
 `$HOME/.delivery-os-state/owner-hold` for this product until the M4-S8 wrapper
 cutover (DEC-13) and accepts no marker-path setting, so a host that sets the override keeps the typed engine
 reading the marker at the override and uses the environment source there (it is
 relocation-safe); adopters who set a different working name edit the example's
-two setting names and that marker default. A missing project state root is
-created with mode `0700` on first use; a project state root created by hand must
+two setting names and that marker default. A missing repository state root is
+created with mode `0700` on first use; a repository state root created by hand must
 be private, because the store rejects a non-private state directory with
 `state.permission.denied` at exit `1` before the hold gate is consulted.
 
@@ -628,7 +628,7 @@ Meaning: a live delivery already owns this ticket in this working tree (INV-DM-2
 ### Session resume optimization (`ceo-loop.sh`)
 
 Starting every CEO iteration from a blank slate wastes tokens re-deriving
-"where is this project, what's in flight." `ceo-loop.sh` **remembers the last
+"where is this repository, what's in flight." `ceo-loop.sh` **remembers the last
 CEO session id** and, before spawning a new one:
 
 1. reads the previous session's context size, and

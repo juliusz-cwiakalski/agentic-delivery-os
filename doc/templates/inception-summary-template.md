@@ -18,10 +18,10 @@ summary: "Inception summary — decisions, deferred items, artifact confidence, 
 
 # Inception Summary
 
-_Produced at the end of inception (Phase 7). Instantiated from this template into `doc/inception/inception-summary.md` when a project runs inception._
+_Produced at the end of inception (Phase 7). Instantiated from this template into `doc/inception/inception-summary.md` when a repository runs inception._
 
 ## Inception metadata
-- Project:
+- Repository:
 - Flow: <new | legacy>
 - Profile: <engineering-repo | business-strategy-repo | mixed>
 - Started:

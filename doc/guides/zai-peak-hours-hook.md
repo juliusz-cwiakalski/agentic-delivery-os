@@ -72,7 +72,7 @@ names, unmapped names, absent sources — goes to the diagnostic stream, or to
 `data.report` with `--json`. Every read is bounded by
 `PROVIDER_MIGRATE_SOURCE_MAX_BYTES = 65536`, `PROVIDER_MIGRATE_SOURCE_MAX_LINES
 = 2000`, and `PROVIDER_MIGRATE_MAX_SOURCES = 64`. `--write` creates the
-project-committed document only when it does not exist; an existing document
+repository-committed document only when it does not exist; an existing document
 refuses `target-exists` and is never modified. Review and complete the proposal
 before committing it.
 
