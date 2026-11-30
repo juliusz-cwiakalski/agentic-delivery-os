@@ -119,6 +119,7 @@
     "doc/overview/tech-stack.md",
     "doc/overview/ubiquitous-language.md",
     "doc/planning/concepts/automated-commit.md",
+    "doc/planning/concepts/id-prefix-register.yaml",
     "doc/planning/concepts/structured-change-artifacts/01-analysis.md",
     "doc/planning/concepts/structured-change-artifacts/02-artifact-model.md",
     "doc/planning/concepts/structured-change-artifacts/03-schemas.md",

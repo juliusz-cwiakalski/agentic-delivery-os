@@ -2,6 +2,22 @@
 # GH-441: Identifiers — the register and the lint (structured change
 # artifacts, T0 of epic #440).
 #
+# Plan revision: v1.5 (2026-12-01) — remediation after the coder's delivery
+# report. Phases 1-4 landed; the aggregate gate then found two out-of-scope
+# blockers. (a) doc/planning/concepts/id-prefix-register.yaml is a new
+# user-facing doc under `doc/` and scripts/checks/forbidden-literals.ts fails
+# with "unregistered user-facing doc absent at corpusBaseline: ..." until the
+# file is listed in the `registered` array of
+# scripts/checks/forbidden-literals.registry.json. A doc-registration gate is
+# part of delivering a user-facing doc, and the plan's wiring inventory covered
+# the aggregate/CI chain and its four exact-chain pins but not this registry, so
+# the omission is closed as an appended remediation phase. (b) The PM-owned
+# chg-GH-441-pm-notes.yaml held an absolute worktree path; the PM has redacted
+# it and the file rides the change folder in the same commit, so no plan scope
+# names it (the change folder is always in commit scope). Phase ids 1-6 and their
+# order are unchanged; phase 7 is appended with its own exact scope. No new AC
+# and no new TC: this is a delivery-mechanism fix, not a behaviour change.
+#
 # Plan revision: v1.4 (2026-12-01) — DoR iteration-3 remediation after
 # readiness-review/readiness-iter-3.md (NOT_READY, findings 20-22), authored
 # against the corrected spec v1.6 and the corrected test plan v1.4 (35 cases,
@@ -152,7 +168,9 @@
 #     (a check that is not bound is not the ticket's requirement);
 #   5 code review (analysis; authors no production code);
 #   6 finalize and release (declaration only: the phase-7 documentation
-#     handoff, the pull request, and the aggregate gate).
+#     handoff, the pull request, and the aggregate gate);
+#   7 the doc-registration remediation (appended at v1.5 after delivery: one
+#     registry entry so the new user-facing doc is a registered doc).
 #   A failing review appends a remediation phase with its own exact scope at
 #   that time (the GH-413 pattern); no conditional fix phase is declared up
 #   front, because its paths are unknown until the review reports.
@@ -1067,3 +1085,79 @@ phases:
     doneArtifacts:
       mergeRequestUrl: "the GH-441 pull request against main-tools, open for owner review and carrying the release note"
       pipelineId: "the CI pipeline of the GH-441 pull request (the aggregate pnpm check green with every suite executed)"
+
+  - id: 7
+    title: "Register the new identifier doc in the forbidden-literals registry"
+    kind: delivery
+    summary: "add the register YAML to the forbidden-literals registered set and re-run the aggregate gate"
+    # AC: none new. This is a delivery-mechanism fix, not a behaviour change: the
+    # register's content, the loader, the lint and every binding are already
+    # proven by their own criteria in phases 1-4, and no acceptance criterion in
+    # spec section 17 describes doc registration.
+    # TC ownership: none. All 35 cases stay owned exactly once by phases 3 and
+    # 4; this phase adds no case and rewrites none.
+    #
+    # Appended at plan v1.5 from the coder's delivery report, after phases 1-4
+    # landed and the aggregate gate failed on an out-of-scope prerequisite:
+    # scripts/checks/forbidden-literals.ts scores every doc under `doc/` that is
+    # absent from the recorded `corpusBaseline` and fails with an
+    # `unregistered user-facing doc absent at corpusBaseline:` message naming
+    # that path, until the path is listed in the registry's `registered` array.
+    # The new doc/planning/concepts/id-prefix-register.yaml is exactly such a
+    # doc. The plan's wiring inventory covered the aggregate `pnpm check` chain
+    # and the four exact-chain pins; a second, independent registration surface
+    # gates the new document itself, so the omission belongs here as its own
+    # phase rather than as a silent widening of phase 1's two-file scope.
+    #
+    # One edit, one entry:
+    #   - scripts/checks/forbidden-literals.registry.json: append
+    #     "doc/planning/concepts/id-prefix-register.yaml" to the `registered`
+    #     array at its alphabetical position among the
+    #     `doc/planning/concepts/...` entries — after
+    #     "doc/planning/concepts/automated-commit.md" and before
+    #     "doc/planning/concepts/structured-change-artifacts/01-analysis.md".
+    #     That is the only position consistent with the array's existing
+    #     ordering, and `id-prefix-catalog.md` sits at the corpus baseline, so it
+    #     needs no entry and gains none. No other registry entry changes: no
+    #     `corpusBaseline` move, no `scopeClasses` edit, no `seedLiterals` or
+    #     `allowlist` edit, no removal or reordering of an existing registered
+    #     path, and no new scan root. The added document is consequently also
+    #     scanned by the forbidden-literal families, which is the intended
+    #     effect of registering it.
+    # Nothing else is committed by this phase. The PM-owned
+    # doc/changes/2026-11/2026-11-30--GH-441--identifier-register-and-lint/chg-GH-441-pm-notes.yaml
+    # carried an absolute worktree path; the PM has redacted it and the file
+    # rides the change folder in the same commit, which is why it is not
+    # declared in this phase's scope (the change folder is always in commit
+    # scope) and why no edit to it is authored here.
+    #
+    # Subsequent lifecycle gate, not this phase's Verify: the aggregate
+    # `TMPDIR=$PWD/tmp/tmpdir pnpm check` is the quality-gates obligation and
+    # is re-run there after this phase's edit, because the forbidden-literals
+    # member is part of that chain.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/forbidden-literals.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/privacy-literals.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/ci-baseline-parity.test.ts tests/checks/forbidden-literals.test.ts tests/checks/identity-docs.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/id-prefix-register-binding.test.ts tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/milestone-gate.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-441
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0 and
+    #     `bun run scripts/checks/forbidden-literals.ts` prints its OK line
+    #     instead of the unregistered-doc failure;
+    #   - the privacy-literals check is green on the tree after the PM's
+    #     redaction of the pm-notes path;
+    #   - the registry's corpus-baseline parity suite and the delivered
+    #     registration suites (`tests/checks/forbidden-literals.test.ts`,
+    #     `tests/checks/identity-docs.test.ts`) pass with the new entry present,
+    #     and the phase-4 binding verify line above is green unchanged, so the
+    #     aggregate and `ts-invariants` bindings still hold;
+    #   - the new path appears exactly once in `registered`, in its alphabetical
+    #     position, and no other registry value differs;
+    #   - only scripts/checks/forbidden-literals.registry.json and the change
+    #     folder changed; no `packages/**` file, no changeset.
+    scope:
+      files:
+        - scripts/checks/forbidden-literals.registry.json
