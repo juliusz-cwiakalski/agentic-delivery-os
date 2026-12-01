@@ -763,3 +763,22 @@ notes:
       consistent with this seam, so no plan revision is required."
     type: decision
     date: "2026-12-01"
+  - text: "Plan phase 5 complete: the telemetry join and `spend change`. Commit
+      8023cf58a2250fb8fee4ba6a3fba8a1b054095fe (plan v1.8 phase 5). Delivered:
+      the pure `runId` join (one phase/gate candidate per record, else
+      unattributed/ambiguous; an event with no record is `missing` with its
+      dimension and reason; the basis reconciles; `attributionDivergence`
+      discloses a disagreement with the embedded report), the
+      `delivery.spend.change.v1` projection with the four MET- figures, the
+      bounded human digest, the `spend change` subcommand with its own flag
+      grammar parsed in its handler before the shared flag check (the delivered
+      SPEND_FLAGS array and the six delivered spend suites are byte-unchanged and
+      run unmodified), the landed read over the committed capsule and the ledger
+      with no worktree, the edge/production seam, and the M1 `spend change`
+      section. Evidence: every declared verify line exits 0 — 21 new behaviour
+      tests, 4 checks, 17 contract/structure/mutants, the delivered spend
+      behaviour suites 19, the delivered golden/grammar/attribution suites 20
+      unmodified, content+port inventories, typecheck, boundaries, format:check,
+      git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
