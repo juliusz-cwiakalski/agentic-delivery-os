@@ -17,7 +17,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-01T00:11:20.650Z }
   quality_gates: { started: null, completed: 2026-12-01T04:33:45.979Z }
   dod_check: { started: null, completed: 2026-12-01T04:34:48.338Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-01T04:38:37.036Z }
 
 decisions:
   - text: "Milestone confirmed at intake: GH-424 is attached to M4: Jaiship-native
@@ -418,6 +418,20 @@ notes:
       changed. Plan completion: each plan phase P1-P4 has a pm-notes note naming
       its commit and test result. Reviews: iteration 1 PASS and iteration 2 PASS
       (0 blocking)."
+    type: info
+    date: "2026-12-01"
+  - text: "Pull request created: #450 at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/450, base
+      `main-tools`, head `feat/GH-424/gate-battery-durations` at 8e3632ca,
+      mergeable, left open for owner review. Title `feat(scripts): report
+      per-file test durations and select affected tests`. The pre-PR `sync
+      GH-424` answer was `outcome=up-to-date`, `behind=false`, `consumed=false`,
+      so the three sync-tail acts were skipped by rule; the branch was published
+      with the delivered `push` seam (lanePush=pushed, head 8e3632ca) because no
+      remote head existed for the PR. The push's durable record did not land
+      (`recorded=false`) while the push itself did. The `sync` command's first
+      invocation returned `state.write.failed` on the up-to-date record and the
+      identical retry succeeded (`recorded=true`)."
     type: info
     date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
