@@ -22,7 +22,7 @@ import {
   openStore,
   removeRoot,
   SPEND_REF,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const payloadFor = (index: number): Record<string, unknown> => ({
   schemaId: HARNESS_TELEMETRY_SCHEMA_ID,

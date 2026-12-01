@@ -6597,6 +6597,14 @@ export const createTelemetryIngestSink = (
 export type SpendCompositionOptions = {
   readonly store: StateStorePort;
   readonly localContext: { readonly path: string; readonly fs: FileSystemFacts };
+  /**
+   * The `spend change` read (GH-434 F-8): the delivered report plus the runId
+   * join, over the committed change folder and the state ledger with no
+   * worktree. Absent means the subcommand refuses as not composed.
+   */
+  readonly change?: (
+    selection: import("@delivery-os/core/contracts").SpendChangeSelection,
+  ) => import("@delivery-os/core/contracts").SpendChangeRead;
 };
 
 /** Compose the spend command runtime from the injected read-only seams. */
@@ -6635,6 +6643,7 @@ export const createSpendCommandRuntime = (
       ...(folded.truncation === undefined ? {} : { truncation: folded.truncation }),
     };
   },
+  ...(options.change === undefined ? {} : { change: options.change }),
   windowEvidence: (request) => {
     // The telemetry v2 storage identity read: the only source the window-
     // scoped reading consumes (no harness-store query of its own, GH-291).

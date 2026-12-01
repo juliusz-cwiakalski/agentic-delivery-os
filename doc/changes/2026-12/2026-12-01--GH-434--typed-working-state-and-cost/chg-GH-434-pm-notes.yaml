@@ -745,3 +745,21 @@ notes:
       files that phase 4's own format:check requires."
     type: info
     date: "2026-12-01"
+  - text: "Phase 5 interruption: the coder completed phases 2, 3, the phase-3
+      addendum and phase 4, then ran out of working capacity inside phase 5 with
+      spend-join.ts, spend-change.ts and spend-change-text.ts uncommitted and
+      typecheck-clean. Phases 5-9 are approximately forty declared test files, so
+      the remaining work is split across separate runs: phase 5, then 6-7, then
+      8-9."
+    type: info
+    date: "2026-12-01"
+  - text: "Phase-5 design seam decided (PM): `spend change` is a subcommand with its
+      own flag grammar, parsed by its own handler before the family's shared flag
+      validation; the delivered `SPEND_FLAGS` array and the delivered `spend`
+      surface stay byte-unchanged, and tests/behaviour/spend-grammar.test.ts runs
+      unmodified. This satisfies AC-F8-1 (delivered spend byte-identical) and
+      AC-F8-2 (`--by` on the subcommand) at once; it widens no delivered
+      grammar and adds no second read path. The plan's phase-5 comment is read as
+      consistent with this seam, so no plan revision is required."
+    type: decision
+    date: "2026-12-01"

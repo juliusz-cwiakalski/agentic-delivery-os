@@ -15,7 +15,7 @@ import {
   tokens,
   warning,
   type SpendSeed,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const degraded: SpendSeed = {
   records: [

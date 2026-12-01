@@ -17,7 +17,7 @@ import {
   SYNTHETIC_BRAND,
   seedSpend,
   spendRuntimeOver,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 describe("TC-SPEND-017 zero-progress null rule", () => {
   test("A-04 reports a strict null ratio naming the zero-token progress run", () => {

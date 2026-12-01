@@ -467,6 +467,8 @@ export type SpendCommandRuntime = {
   readonly report: (selection: SpendSelection) => SpendCommandOutcome;
   /** The window-scoped zero-spend read (GH-294 F-6); required for the `--window-evidence` form. */
   readonly windowEvidence?: (request: SpendWindowEvidenceRequest) => SpendWindowEvidenceOutcome;
+  /** The `spend change` read (GH-434 F-8): the delivered report plus the runId join. */
+  readonly change?: (selection: SpendChangeSelection) => SpendChangeRead;
 };
 
 /** The declared `--amplification` human-emphasis flag name. */
@@ -562,4 +564,23 @@ export type SpendWindowEvidenceRequest = {
 /** The outcome the injected spend runtime returns for a window-evidence read. */
 export type SpendWindowEvidenceOutcome =
   | { readonly ok: true; readonly data: SpendWindowEvidence }
+  | { readonly ok: false; readonly error: SpendCommandFailure };
+
+/** The `spend change` subcommand's own flag grammar (GH-434 F-8, AC-F8-2). */
+export const SPEND_CHANGE_FLAGS = ["--ref", "--phase", "--by"] as const;
+
+/** The `spend change` selection: the resolved ref, its phase and the breakdown. */
+export type SpendChangeSelection = {
+  readonly workItemRef: string;
+  readonly phase?: SpendPhaseId;
+  readonly breakdown?: SpendChangeBreakdown;
+};
+
+/** The landed/live read the `spend change` handler consumes (DM-7). */
+export type SpendChangeRead =
+  | {
+      readonly ok: true;
+      readonly report: SpendReport;
+      readonly join: SpendJoinResult;
+    }
   | { readonly ok: false; readonly error: SpendCommandFailure };

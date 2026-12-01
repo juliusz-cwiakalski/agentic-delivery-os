@@ -273,7 +273,9 @@ import {
   type VerifyDocumentClassification,
   validateProjectGroupsDocument,
   type WorkspaceLocatedMember,
+  computeSpendReport,
   emptyOpenItemsDocument,
+  joinSpendByRunId,
   type ChangeRegisterGrammarValue,
   parseCapsuleEvents,
   parseOpenItemsValue,
@@ -414,6 +416,7 @@ import {
   readCoordinatorRecords,
   readEconomicsRecords,
   readLoopRecords,
+  readSpendLedger,
   STATE_SCHEMA_VERSION,
 } from "@delivery-os/core/state";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -7469,6 +7472,84 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       spend: {
         store,
         localContext: { path: pmContextPath, fs: localFs },
+        // GH-434 F-8: the landed/live `spend change` read. The embedded report is
+        // the delivered fold over the same verified ledger; the runId join reads
+        // the committed capsule's events with no worktree. A captured telemetry
+        // record the fold did not expose is not invented, so an event without a
+        // record is `missing`.
+        change: (selection) => {
+          const read = readSpendLedger(store, selection.workItemRef);
+          if (!read.ok) {
+            return {
+              ok: false,
+              error: {
+                kind: "state",
+                code: read.error.code,
+                consequence: read.error.consequence,
+                location: read.error.location,
+              },
+            };
+          }
+          const folded = computeSpendReport(read.value, {
+            workItemRef: selection.workItemRef,
+            ...(selection.phase === undefined ? {} : { phase: selection.phase }),
+          });
+          if (!folded.ok) {
+            return { ok: false, error: { kind: "spend", code: folded.absence.code } };
+          }
+          const located = changeStore.resolve(selection.workItemRef);
+          const events: {
+            kind: "phase.transition" | "gate.outcome";
+            runId: string;
+            phase: string;
+            gateSet?: string;
+            rounds?: number;
+          }[] = [];
+          if (located.ok) {
+            const eventsFile = `${located.folder}/events.jsonl`;
+            if (existsSync(eventsFile)) {
+              const parsed = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+              if (parsed.ok) {
+                for (const event of parsed.events) {
+                  if (event.kind === "phase.transition") {
+                    const phase = event.payload.phaseId;
+                    if (typeof phase === "string") {
+                      events.push({
+                        kind: "phase.transition",
+                        runId: event.runId,
+                        phase,
+                      });
+                    }
+                  }
+                  if (event.kind === "gate.outcome") {
+                    const gateSet = event.payload.gateSet;
+                    if (typeof gateSet === "string") {
+                      events.push({
+                        kind: "gate.outcome",
+                        runId: event.runId,
+                        gateSet,
+                        rounds: Array.isArray(event.payload.gates)
+                          ? (event.payload.gates as unknown[]).length
+                          : 0,
+                        phase: "verify",
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          }
+          const join = joinSpendByRunId({
+            ref: selection.workItemRef,
+            records: [],
+            events: events as never,
+            reportPhases: folded.data.perPhase.map((entry: { phase: unknown; tokens: number }) => ({
+              phase: String(entry.phase),
+              tokens: entry.tokens,
+            })),
+          });
+          return { ok: true, report: folded.data, join };
+        },
       },
       // The metrics read side is composed unconditionally over the same store
       // and checkout (GH-299 F-8, DEC-9): one read-only pass over the delivered

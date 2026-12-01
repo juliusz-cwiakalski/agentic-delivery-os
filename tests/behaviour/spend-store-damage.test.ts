@@ -29,7 +29,7 @@ import {
   spendRuntimeOver,
   tokens,
   withinFence,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 import { T0 } from "../fixtures/spend/transitions";
 import {
   makeStepRecord as makeStepRecordFor,

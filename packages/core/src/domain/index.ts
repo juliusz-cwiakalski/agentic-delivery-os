@@ -852,6 +852,24 @@ export {
 } from "./session-admin.js";
 export { sha256Hex } from "./sha256.js";
 export {
+  joinFigures,
+  joinSpendByRunId,
+  type SpendJoinEvent,
+  type SpendJoinGateEvent,
+  type SpendJoinInput,
+  type SpendJoinPhaseEvent,
+  type SpendJoinRecord,
+  type SpendJoinReportPhase,
+} from "./spend-join.js";
+export {
+  isSpendChangeBreakdown,
+  projectSpendChange,
+  type SpendChangeInput,
+  spendChangeFigureIds,
+  spendChangeTokens,
+} from "./spend-change.js";
+export { renderSpendChangeHuman } from "./spend-change-text.js";
+export {
   computeSpendReport,
   type SpendAbsence,
   type SpendFoldOutcome,

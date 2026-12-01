@@ -2333,6 +2333,14 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "spendTruncationWarning",
     "windowSpendEvidence",
   ],
+  "core/src/domain/spend-change-text.ts": ["renderSpendChangeHuman"],
+  "core/src/domain/spend-change.ts": [
+    "isSpendChangeBreakdown",
+    "projectSpendChange",
+    "spendChangeFigureIds",
+    "spendChangeTokens",
+  ],
+  "core/src/domain/spend-join.ts": ["joinFigures", "joinSpendByRunId"],
   "core/src/domain/spend-text.ts": ["renderSpendHuman"],
   "core/src/domain/telemetry-attribution.ts": [
     "attributeStep",
@@ -2371,6 +2379,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "SPEND_BREAKDOWN_FLAG",
     "SPEND_CHANGE_BREAKDOWNS",
     "SPEND_CHANGE_FIGURES",
+    "SPEND_CHANGE_FLAGS",
     "SPEND_CHANGE_SCHEMA_ID",
     "SPEND_DATA_KEYS",
     "SPEND_DATA_SCHEMA_ID",

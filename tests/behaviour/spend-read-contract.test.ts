@@ -23,7 +23,7 @@ import {
   SPEND_REF,
   spendRuntimeOver,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 import { T0 } from "../fixtures/spend/transitions";
 
 const roots: string[] = [];
