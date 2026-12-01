@@ -104,14 +104,16 @@ describe("TC-GWIRE-001 scripts.test invokes the tool over the whole tree", () =>
   });
 });
 
-describe("TC-GWIRE-002 the aggregate check is byte-unchanged and script-surface is green", () => {
+describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is green", () => {
   test("the aggregate keeps the literal pnpm test and the five named checks in order", () => {
     const aggregate = scripts().check ?? "";
     expect(aggregate.length).toBeGreaterThan(0);
     expect(aggregate).toContain("pnpm test");
     expect(aggregate).toContain("pnpm check:boundaries");
     const steps = aggregate.split(" && ");
-    expect(steps.length).toBe(14);
+    // This change adds no step and removes none: the fifteen-step aggregate is
+    // the base's, whose `id-prefix-register` step arrives from GH-441.
+    expect(steps.length).toBe(15);
     expect(steps.slice(0, NAMED_CHECKS.length)).toEqual(NAMED_CHECKS.map((name) => `pnpm ${name}`));
     expect(aggregate).not.toContain("scripts/gate/");
   });
