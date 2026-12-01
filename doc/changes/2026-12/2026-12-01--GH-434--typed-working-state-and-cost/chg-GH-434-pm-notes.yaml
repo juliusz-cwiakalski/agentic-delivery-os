@@ -832,3 +832,25 @@ notes:
       git diff --check, plan validate valid/ready."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 8 complete: the surfaces. Commit
+      f25222becb0d9bcde6e84f68cfc725aee4333d2d (plan v1.8 phase 8). The prompt
+      edits were authored through @toolsmith: `.opencode/agent/pm.md` now carries
+      the typed working-state policy (the store, the seven typed commands, the
+      change-arm `blockers publish`, `state repair` as the repair path, `notes:`
+      stay prose) and its pm-notes template/discipline no longer teaches a hand
+      edit; `coder.md` and `command/run-plan.md` name the change arm; the prompt
+      inventory requires the typed commands and forbids the removed sentences (no
+      check rule change). The guide names `chg-<ref>-open-items.yaml` and the
+      typed commands; `.ados-claude/` is regenerated from the edited sources by
+      `scripts/build-claude-plugin.sh` in this commit; the changeset declares
+      lockstep `minor` on the five fixed packages; no document was registered
+      (the guide is corpus-baseline) and no index row was added. Evidence: every
+      declared verify line exits 0 — prompt conformance and plugin-current 6
+      pass, `check:prompt` 5 prompts clean, the generator run, doc-conformance 63
+      pass, forbidden-literals 0 violations, `pnpm lint` 0 errors, format:check,
+      git diff --check, plan validate valid/ready. The commit also carries
+      lint-only normalizations of two earlier phase test files (an unsafe
+      optional chain and a duplicate-key merge in doc-conformance's own rows)
+      that this phase's `pnpm lint` gate requires."
+    type: info
+    date: "2026-12-01"
