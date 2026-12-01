@@ -99,12 +99,6 @@ export {
   runDispatch,
 } from "./dispatch.js";
 export {
-  compareSeatBinding,
-  foldCounts,
-  foldSeatBinding,
-  seatBindingEntryKey,
-} from "./dispatch-seat-binding.js";
-export {
   type DispatchAttemptsReadInput,
   type DispatchAttemptsReadPorts,
   type DispatchAttemptsReadResult,
@@ -140,6 +134,12 @@ export {
   runDispatchLanePush,
 } from "./dispatch-lane-push.js";
 export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./dispatch-lane-sync.js";
+export {
   newestDispatchLaneWorktreePaths,
   type OperatorDeliveringRead,
   type OperatorLaneReadFailure,
@@ -153,12 +153,6 @@ export {
   type DispatchTranscriptResult,
   readDispatchLastMessage,
 } from "./dispatch-last-message.js";
-export {
-  type LaneSyncMergeOutcome,
-  type LaneSyncPorts,
-  type LaneSyncResult,
-  runLaneSync,
-} from "./dispatch-lane-sync.js";
 export {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -206,6 +200,16 @@ export {
   observeDispatchPeak,
   standingPeakPark,
 } from "./dispatch-peak-pause.js";
+export {
+  compareSeatBinding,
+  differingIdentityCount,
+  foldCounts,
+  foldSeatBinding,
+  laneSeatFacts,
+  type SeatBindingVerificationView,
+  seatBindingEntryKey,
+  seatBindingVerificationView,
+} from "./dispatch-seat-binding.js";
 export {
   type DispatchStopOutcome,
   type DispatchStopPorts,
@@ -393,24 +397,24 @@ export {
  */
 export {
   type CheckoutIdentityFacts,
+  type CloneScopeInput,
+  type CloneScopeOutcome,
   checkoutDirectoryName,
+  cloneKeyFor,
   type HostStateRootInput,
   hostIndexPath,
   type LaneWorktreePlacement,
   type LegacyStoreFacts,
   legacyStoreWarning,
   type ProjectIdentityPorts,
-  type CloneScopeInput,
-  type CloneScopeOutcome,
   type ProjectsScopeFailure,
   parseProjectIdentityMarker,
   projectDiscriminator,
-  cloneKeyFor,
   projectStateRoot,
   projectsContainerPath,
+  resolveCloneScope,
   resolveHostStateRoot,
   resolveLaneWorktreePlacement,
-  resolveCloneScope,
   type StateScopeRoots,
   sanitizeProjectBasename,
   serializeProjectIdentityMarker,

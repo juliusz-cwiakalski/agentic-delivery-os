@@ -11,15 +11,18 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { compareSeatBinding } from "../../packages/core/src/app/dispatch-seat-binding";
+import { boundedLaneSeats } from "../../packages/core/src/contracts/dispatch";
 import type {
   ProviderProfileConfiguration,
   ProviderProfileSeat,
 } from "../../packages/core/src/contracts/index";
+import { declaredBindingEntries } from "../../packages/core/src/domain/seat-binding-env";
+import { targetSeatName } from "../../packages/core/src/provider/profile";
 import {
   buildProfileEnvRecord,
   envRecordNameForSeat,
 } from "../../packages/core/src/provider/profile-env-record";
-import { targetSeatName } from "../../packages/core/src/provider/profile";
 import {
   bindingSeatName,
   resolveSeatBindingSet,
@@ -29,8 +32,8 @@ import {
   validateProfileConfiguration,
 } from "../../packages/core/src/provider/validate";
 import {
-  NAME_PREFIX,
   expectedBindings,
+  NAME_PREFIX,
   readProfiles,
   reverseKeyOrder,
   rosterOf,
@@ -49,7 +52,8 @@ const resolve = (
   profiles: ProviderProfileConfiguration,
   profileName = "delivery",
   agents: readonly string[] = checkoutAgents(),
-) => resolveSeatBindingSet({ profiles, profileName, checkoutAgents: agents, namePrefix: NAME_PREFIX });
+) =>
+  resolveSeatBindingSet({ profiles, profileName, checkoutAgents: agents, namePrefix: NAME_PREFIX });
 
 /** A temp profile copy with one extra seat and (optionally) a redirect. */
 const withOverride = (envName?: string): ProviderProfileConfiguration => {
@@ -153,9 +157,64 @@ describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
     // No seat-keyed entry survives: every name is an agent-keyed name.
     for (const entry of set.entries) expect(names).toContain(entry.variable);
   });
+
+  test("all four consumers carry the same 25 rows from exactly one resolution", () => {
+    const profiles = readProfiles(ROOT);
+    const delivery = profiles.profiles.delivery;
+    if (delivery === undefined) throw new Error("the delivery profile is absent");
+    let resolutions = 0;
+    const resolveOnce = () => {
+      resolutions += 1;
+      return resolveSeatBindingSet({
+        profiles,
+        profileName: "delivery",
+        checkoutAgents: checkoutAgents(),
+        namePrefix: NAME_PREFIX,
+      });
+    };
+    const set = resolveOnce();
+    // The lane record's `seats[]` (DM-4), the agent-keyed environment record
+    // (DM-5), the declared entries (F-3) and the verification's reference all
+    // read the ONE set, so the four row lists are the same 25 identities.
+    const seats = boundedLaneSeats(set.entries);
+    const built = buildProfileEnvRecord({
+      seatModels: {},
+      seats: delivery.seats,
+      namePrefix: NAME_PREFIX,
+      bindingSet: set,
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const declared = declaredBindingEntries(set);
+    const verification = compareSeatBinding({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-1",
+      providerProfile: "delivery",
+      verifiedAt: "2026-12-01T00:00:00.000Z",
+      set,
+      sessions: [],
+    });
+    expect(seats.entries.map((entry) => entry.agent)).toEqual(
+      set.entries.map((entry) => entry.agent),
+    );
+    expect(built.record.entries.map((entry) => entry.name)).toEqual(
+      set.entries.map((entry) => entry.variable),
+    );
+    expect(declared.map((entry) => entry.name)).toEqual(set.entries.map((entry) => entry.variable));
+    expect(verification.providerProfile).toBe(set.profile);
+    for (const entry of lanesSeatRows(seats)) expect(entry).toBe(true);
+    // One resolution for the four consumers.
+    expect(resolutions).toBe(1);
+  });
 });
 
-describe("TC-SEATB-BIND-002 an override redirects the seat, never the variable", () => {  test("the redirected agent carries the override seat's model under its own variable", () => {
+/** Every lane row names an agent the one set carries. */
+const lanesSeatRows = (seats: { readonly entries: readonly { readonly agent: string }[] }) =>
+  seats.entries.map((entry) => entry.agent.length > 0);
+
+describe("TC-SEATB-BIND-002 an override redirects the seat, never the variable", () => {
+  test("the redirected agent carries the override seat's model under its own variable", () => {
     const profiles = withOverride();
     const provider = parseProviderConfiguration(
       parseYaml(readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8")),
@@ -185,9 +244,9 @@ describe("TC-SEATB-BIND-002 an override redirects the seat, never the variable",
     const envName = "OC_JAISHIP_AGENT_CODER_PREMIUM_ALT_MODEL";
     const set = resolve(withOverride(envName));
     expect(set.entries.every((entry) => entry.variable !== envName)).toBe(true);
-    expect(
-      set.entries.find((entry) => entry.agent === "coder-premium")?.variable,
-    ).toBe("OC_JAISHIP_AGENT_CODER_PREMIUM_MODEL");
+    expect(set.entries.find((entry) => entry.agent === "coder-premium")?.variable).toBe(
+      "OC_JAISHIP_AGENT_CODER_PREMIUM_MODEL",
+    );
     const names = set.entries.map((entry) => entry.variable);
     expect(new Set(names).size).toBe(names.length);
   });

@@ -71,6 +71,20 @@ const parseGrammar = (positionals: readonly string[]): Grammar => {
   return { ok: false };
 };
 
+/**
+ * The list form (GH-422 DM-9): the per-seat list and the stored verification
+ * entries belong to the single-lane read, so the list strips them and keeps the
+ * bounded summary only. A lane without seat facts is returned untouched.
+ */
+const listForm = (data: QueueLanesData): QueueLanesData => ({
+  ...data,
+  lanes: data.lanes.map((lane) => {
+    if (lane.seats === undefined && lane.seatVerification === undefined) return lane;
+    const { seats: _seats, seatVerification: _verification, ...rest } = lane;
+    return rest;
+  }),
+});
+
 const oneLaneData = (data: QueueLanesData, ref: string): QueueLanesData => {
   const lane = selectLane(data, ref);
   return {
@@ -117,7 +131,7 @@ export const createLanesCommandDefinition = (runtime: LanesCommandRuntime): Comm
         "lane payload version mismatch",
       );
     }
-    if (grammar.mode === "list") return { data: read.data };
+    if (grammar.mode === "list") return { data: listForm(read.data) };
     const selected = oneLaneData(read.data, grammar.ref);
     if (selected.lanes.length === 0) {
       return failure("queue", "queue.entry.unobserved", `lane ${grammar.ref} is not observed`);

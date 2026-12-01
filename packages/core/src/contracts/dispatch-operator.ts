@@ -11,9 +11,15 @@
 import type {
   DispatchLaneOwner,
   DispatchLanePushVerdict,
+  DispatchLaneRecord,
+  DispatchLaneSeats,
   DispatchLaneState,
   DispatchPushRecordableCause,
+  DispatchSeatBindingCounts,
+  DispatchSeatBindingEntry,
+  DispatchSeatBindingTruncation,
   DispatchToken,
+  SeatBindingBasis,
 } from "./dispatch.js";
 import type { HarnessKind, HarnessOutcome } from "./harness.js";
 
@@ -165,6 +171,41 @@ export type DispatchStatusLanePushFact = {
   readonly recordedAt: string;
 };
 
+/**
+ * The live verification a read surface answers (GH-422 DM-8, DEC-8): the same
+ * comparison the recorded pass makes, computed at read time over the lane's
+ * binding set (or the set resolved from the current configuration) and the one
+ * declared identity-only projection. Nothing is appended, and the disclosed
+ * `basis` says which source was compared against. The entries reuse EVT-1's
+ * 64-entry bound and its counted `truncation`.
+ */
+export type DispatchSeatVerification = {
+  readonly basis: SeatBindingBasis;
+  readonly verifiedAt?: string;
+  readonly counts: DispatchSeatBindingCounts;
+  readonly entries: readonly DispatchSeatBindingEntry[];
+  readonly truncation?: DispatchSeatBindingTruncation;
+};
+
+/**
+ * One lane's seat facts for the operator read (GH-422 DM-8): the bounded seat
+ * list and, when the comparison could be made, the live verification. A lane
+ * with neither a recorded set nor a recorded nomination answers no fact at all.
+ */
+export type DispatchSeatFacts = {
+  readonly seats?: DispatchLaneSeats;
+  readonly seatVerification?: DispatchSeatVerification;
+};
+
+/**
+ * The injected seat-facts resolver (GH-422 DM-8): one bounded projection read
+ * computed at read time, zero appends. The composition supplies it because the
+ * store projection, the current configuration and the clock are its facts.
+ */
+export type DispatchSeatFactsPort = (input: {
+  readonly record: DispatchLaneRecord | undefined;
+}) => DispatchSeatFacts | undefined;
+
 /** `dispatch status <ref>` (API-1). */
 export type DispatchStatusData = {
   readonly query: "status";
@@ -193,6 +234,15 @@ export type DispatchStatusData = {
   readonly park?: DispatchStatusParkFact;
   /** The lane's own push fact (GH-416 DM-3); absent when none stands. */
   readonly lanePush?: DispatchStatusLanePushFact;
+  /**
+   * The binding set the lane is read against (GH-422 DM-8): the record's own
+   * set, or the set resolved from the current configuration for a pre-change
+   * lane. Absent — never empty, never a zero count — when the lane carries
+   * neither.
+   */
+  readonly seats?: DispatchLaneSeats;
+  /** The live comparison (GH-422 DM-8); absent when no set could be compared. */
+  readonly seatVerification?: DispatchSeatVerification;
 };
 
 /** `dispatch log <ref> [--tail <n>]` (API-2). */

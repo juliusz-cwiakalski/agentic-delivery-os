@@ -23,7 +23,7 @@ import {
   type QueueParkedReason,
   type QueueWeightClass,
 } from "#contracts";
-import type { QueuePeakEnforcement } from "../contracts/queue.js";
+import type { QueueLaneSeatFacts, QueuePeakEnforcement } from "../contracts/queue.js";
 import type { QueueSchedule } from "./queue-precedence.js";
 
 /** The delivered economics fold inputs a lane carries. */
@@ -62,6 +62,15 @@ export type QueueLaneFoldInput = {
    * `parkClaimed: false` — the fold never claims a park that did not happen.
    */
   readonly peakEnforcement?: QueuePeakEnforcement;
+  /**
+   * The ref-keyed seat facts join (GH-422 DM-9): the bounded summary on both
+   * forms, plus the per-seat list and the stored verification entries on the
+   * single-lane form only. The join contributes to existing rows only and
+   * never mints one; a member-less lane renders exactly as today.
+   */
+  readonly seatFactsByLane?: Readonly<Record<string, QueueLaneSeatFacts>>;
+  /** Render the per-seat detail; the single-lane form sets it (DM-9). */
+  readonly seatDetail?: boolean;
 };
 
 const UNDERIVABLE_WARNING = "economics-underivable" as const;
@@ -186,6 +195,19 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
             : {
                 worktreePath: input.dispatchWorktreePaths[`${entry.repository}|${entry.ref}`],
               }),
+      // The seat join (GH-422 DM-9): the bounded summary on every form, the
+      // per-seat list and the stored entries on the single-lane form only.
+      ...(() => {
+        const facts = input.seatFactsByLane?.[entry.ref];
+        if (facts === undefined) return {};
+        return {
+          seatBounds: facts.seatBounds,
+          ...(input.seatDetail !== true || facts.seats === undefined ? {} : { seats: facts.seats }),
+          ...(input.seatDetail !== true || facts.seatVerification === undefined
+            ? {}
+            : { seatVerification: facts.seatVerification }),
+        };
+      })(),
       restarts: economics?.restarts ?? null,
       amplification: economics?.amplification ?? null,
       ...(amplificationWarning === undefined ? {} : { amplificationWarning }),
@@ -242,24 +264,71 @@ const truncateToBytes = (value: string, maxBytes: number): string => {
  * line and UTF-8 byte caps; every cut is marked `+more`.
  */
 export const renderLanesHuman = (data: QueueLanesData): string => {
-  const lines = data.lanes.map(
-    (lane) =>
-      `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
-        lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
-      }`,
-  );
+  const rowLines = data.lanes.map((lane) => {
+    const head = `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
+      lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
+    }`;
+    if (lane.seatBounds === undefined) return head;
+    // GH-422 DM-9: the bounded summary rides the lane's own line; the per-seat
+    // list and the stored entries never do — they are the single-lane detail.
+    return `${head} seatBounds=bound:${lane.seatBounds.bound},diverged:${
+      lane.seatBounds.diverged
+    },verifiedAt:${lane.seatBounds.verifiedAt ?? "none"}`;
+  });
+  // GH-422 DM-9: the per-seat list and the stored verification entries render
+  // only on the single-lane form (the caller asks for the detail), each line
+  // carrying the record's own counted truncation rather than a re-derivation.
+  const detailLines = data.lanes.flatMap((lane) => {
+    const detail: string[] = [];
+    for (const entry of lane.seats?.entries ?? []) {
+      detail.push(
+        `seat ${lane.ref} agent=${entry.agent} name=${entry.seat ?? "none"} model=${
+          entry.model ?? "none"
+        } variable=${entry.variable}`,
+      );
+    }
+    if (lane.seats?.truncation !== undefined) {
+      detail.push(
+        `seatsTruncation ${lane.ref} kept:${lane.seats.truncation.kept},omitted:${lane.seats.truncation.omitted}`,
+      );
+    }
+    if (lane.seatVerification !== undefined) {
+      detail.push(
+        `seatVerification ${lane.ref} at=${lane.seatVerification.verifiedAt} counts=matched:${
+          lane.seatVerification.counts.matched
+        },diverged:${lane.seatVerification.counts.diverged},unobserved:${
+          lane.seatVerification.counts.unobserved
+        },unbound:${lane.seatVerification.counts.unbound}`,
+      );
+      for (const entry of lane.seatVerification.entries) {
+        detail.push(
+          `seatVerdict ${lane.ref} agent=${entry.agent} session=${entry.sessionId} recorded=${
+            entry.recordedModel ?? "none"
+          } binding=${entry.bindingModel ?? "none"} verdict=${entry.verdict}`,
+        );
+      }
+    }
+    return detail;
+  });
   const header = `lanes ${data.counts.lanes}${data.truncated ? "+more" : ""}`;
   const kept: string[] = [];
   let bytes = utf8Length(header) + 1;
-  for (const line of lines) {
+  let omitted = false;
+  for (const line of [...rowLines, ...detailLines]) {
     const next = truncateToBytes(line, 512);
     // Leave room for the header and a possible "+more" marker line.
-    if (kept.length >= QUEUE_MAX_HUMAN_LINES - 2) break;
+    if (kept.length >= QUEUE_MAX_HUMAN_LINES - 2) {
+      omitted = true;
+      break;
+    }
     const nextBytes = utf8Length(next) + 1;
-    if (bytes + nextBytes > QUEUE_MAX_HUMAN_BYTES) break;
+    if (bytes + nextBytes > QUEUE_MAX_HUMAN_BYTES) {
+      omitted = true;
+      break;
+    }
     kept.push(next);
     bytes += nextBytes;
   }
-  if (kept.length < lines.length) kept.push("+more");
+  if (omitted) kept.push("+more");
   return `${[header, ...kept].join("\n")}\n`;
 };

@@ -39,18 +39,13 @@ import {
   DISPATCH_SEAT_BINDING_KEY_PREFIX,
   DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
   DISPATCH_SEAT_BINDING_RECORD_KIND,
-  SEAT_BINDING_MAX_PAYLOAD_BYTES,
-  SEAT_BINDING_MAX_RECORD_ENTRIES,
-  SEAT_BINDING_SESSION_GROUP_CAP,
-  SEAT_BINDING_STRING_MAX_BYTES,
-  SEAT_BINDING_UNOBSERVED_REASON,
-  SEAT_BINDING_VERDICTS,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
   type DispatchDivergenceRecord,
   type DispatchHandoverRecord,
   type DispatchLanePushRecord,
   type DispatchLaneRecord,
+  type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
   type DispatchSeatBindingEntry,
   type DispatchSeatBindingPayload,
@@ -62,6 +57,13 @@ import {
   dispatchLaneRecordKey,
   dispatchLaneSyncRecordKey,
   HARNESS_KINDS,
+  SEAT_BINDING_MAX_PAYLOAD_BYTES,
+  SEAT_BINDING_MAX_RECORD_ENTRIES,
+  SEAT_BINDING_SESSION_GROUP_CAP,
+  SEAT_BINDING_STRING_MAX_BYTES,
+  SEAT_BINDING_UNOBSERVED_REASON,
+  SEAT_BINDING_VERDICTS,
+  SEATS_MAX_ENTRIES,
   type StateAppendOutcome,
   type StateFailureCode,
   type StateJsonValue,
@@ -459,6 +461,41 @@ const isLaneOwner = (value: unknown): boolean =>
   isInstant(value.startedAt);
 
 /**
+ * The lane's seat block guard (GH-422 DM-4): the DM-3 entries in roster order,
+ * at most `SEATS_MAX_ENTRIES`, and a counted truncation that is exact when the
+ * bound was reached and absent otherwise.
+ */
+const isBindingSetEntry = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (Object.keys(value).sort().join(",") !== "agent,model,seat,variable") return false;
+  if (!seatBindingString(value.agent) || !seatBindingString(value.variable)) return false;
+  if (value.seat !== null && !seatBindingString(value.seat)) return false;
+  if (value.model !== null && !seatBindingString(value.model)) return false;
+  return true;
+};
+
+const isLaneSeats = (value: unknown): value is DispatchLaneSeats => {
+  if (!isRecord(value) || !Array.isArray(value.entries)) return false;
+  if (
+    Object.keys(value).sort().join(",") !==
+    (value.truncation === undefined ? "entries" : "entries,truncation")
+  ) {
+    return false;
+  }
+  if (value.entries.length > SEATS_MAX_ENTRIES) return false;
+  if (!value.entries.every((entry) => isBindingSetEntry(entry))) return false;
+  if (value.truncation === undefined) return true;
+  const truncation = value.truncation;
+  if (!isRecord(truncation)) return false;
+  if (typeof truncation.kept !== "number" || truncation.kept !== SEATS_MAX_ENTRIES) return false;
+  return (
+    typeof truncation.omitted === "number" &&
+    Number.isInteger(truncation.omitted) &&
+    truncation.omitted > 0
+  );
+};
+
+/**
  * The closed lane-record guard (DM-1): the exact field set's values, the
  * `active`/`terminal` state, and the terminal-only token/outcome pair.
  */
@@ -511,6 +548,10 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   ) {
     return false;
   }
+  // GH-422 DM-4: the lane's `seats` block is bounded at `SEATS_MAX_ENTRIES`
+  // with a counted, exact truncation; a malformed block refuses the record
+  // rather than reaching a surface.
+  if (value.seats !== undefined && !isLaneSeats(value.seats)) return false;
   if (value.state === "active")
     return value.lastToken === undefined && value.lastOutcome === undefined;
   if (value.state !== "terminal") return false;
@@ -818,7 +859,8 @@ export const isDispatchSeatBindingPayload = (
 ): value is DispatchSeatBindingPayload => {
   if (!isRecord(value)) return false;
   if (!seatBindingString(value.ref) || !seatBindingString(value.repository)) return false;
-  if (!seatBindingString(value.attemptId) || !seatBindingString(value.providerProfile)) return false;
+  if (!seatBindingString(value.attemptId) || !seatBindingString(value.providerProfile))
+    return false;
   if (!isInstant(value.verifiedAt)) return false;
   if (value.basis !== "recorded") return false;
   if (!Array.isArray(value.entries) || !value.entries.every(isSeatBindingEntry)) return false;

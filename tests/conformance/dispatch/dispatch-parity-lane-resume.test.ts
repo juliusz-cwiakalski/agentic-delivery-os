@@ -31,6 +31,7 @@ import { artifacts, prOpen, readOk } from "../../fixtures/dispatch/truth";
 
 const ACTIVE_KEYS = [
   "attemptId",
+  "seats",
   "baseRef",
   "harnessKind",
   "iterationOrdinal",

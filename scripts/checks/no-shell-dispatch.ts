@@ -40,6 +40,8 @@ export const DISPATCH_FLOW_SURFACE = [
   "packages/core/src/app/dispatch-last-message.ts",
   // GH-413: the dispatch-owned window watch joins the declared surface.
   "packages/core/src/app/dispatch-peak-pause.ts",
+  // GH-422: the pure seat-binding comparison joins the declared surface.
+  "packages/core/src/app/dispatch-seat-binding.ts",
   "packages/core/src/app/dispatch-stop.ts",
   "packages/core/src/domain/dispatch-message.ts",
   "packages/core/src/domain/dispatch-operator-view.ts",

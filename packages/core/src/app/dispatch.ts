@@ -8,6 +8,7 @@
  * no exit literal, and no token literal lives here.
  */
 import {
+  boundedLaneSeats,
   type CommandFailureHarnessDetail,
   type CredentialFailureReason,
   DELIVERY_RESULT_TAXONOMY,
@@ -16,6 +17,7 @@ import {
   DISPATCH_ATTEMPT_PAYLOAD_SCHEMA,
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
@@ -27,9 +29,9 @@ import {
   type DispatchEpisodeFact,
   type DispatchEvidenceClass,
   type DispatchHandoverState,
-  type DispatchPhaseLedger,
-  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
@@ -96,15 +98,12 @@ import {
   readDispatchSeatBindings,
 } from "./dispatch-ledger.js";
 import {
-  compareSeatBinding,
-  seatBindingEntryKey,
-} from "./dispatch-seat-binding.js";
-import {
   type DispatchPeakObservation,
   type DispatchPeakResume,
   evaluateDispatchPeakResume,
   observeDispatchPeak,
 } from "./dispatch-peak-pause.js";
+import { compareSeatBinding, seatBindingEntryKey } from "./dispatch-seat-binding.js";
 import type { DispatchLeaseRenewalOutcome } from "./queue.js";
 
 /** `f` failed, `su` state-unverified, `mr` max-restarts, `po` pr-open,
@@ -1216,6 +1215,18 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     let heldSessionId: string | undefined;
 
     /**
+     * The lane record's additive `seats` block (GH-422 DM-4): the binding set
+     * this admission resolved, in roster order and bounded at
+     * `SEATS_MAX_ENTRIES` with a counted truncation. One resolution feeds every
+     * consumer (F-1); a lane with no resolved set appends no member, which is
+     * the pre-change shape the surfaces read with the `resolved-at-read` basis.
+     */
+    const laneSeatsFact = (): { readonly seats?: DispatchLaneSeats } => {
+      const set = ports.seatBindingSet?.();
+      return set === undefined ? {} : { seats: boundedLaneSeats(set.entries) };
+    };
+
+    /**
      * The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4). ONE pass at ONE
      * qualifying write moment: exactly one bounded identity-only read, one
      * comparison, at most one appended record, append-on-change over the newest
@@ -1254,10 +1265,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       const read = readDispatchSeatBindings(ports.store);
       if (!read.ok) return;
       const newest = latestDispatchSeatBindingFor(read.records, ports.ref);
-      if (
-        newest !== undefined &&
-        seatBindingEntryKey(newest) === seatBindingEntryKey(payload)
-      ) {
+      if (newest !== undefined && seatBindingEntryKey(newest) === seatBindingEntryKey(payload)) {
         return;
       }
       appendDispatchSeatBinding(ports.store, ports.fenceToken, payload);
@@ -1299,6 +1307,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           restartsConsumed: restarts - persistedRestarts,
           state: "terminal",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
+          ...laneSeatsFact(),
           lastToken: input.token,
           lastOutcome: input.outcome,
           recordedAt: now,
@@ -1584,6 +1593,10 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
           ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
+          // GH-422 DM-4: the binding set this admission resolved, bounded at
+          // `SEATS_MAX_ENTRIES` with a counted truncation. The one resolution
+          // every consumer reads; a lane with no binding set appends none.
+          ...laneSeatsFact(),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;

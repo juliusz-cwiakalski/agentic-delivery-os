@@ -25,6 +25,7 @@ import {
   foldCounts,
   foldSeatBinding,
   seatBindingEntryKey,
+  seatBindingVerificationView,
 } from "../../packages/core/src/app/dispatch-seat-binding";
 import type {
   DispatchSeatBindingPayload,
@@ -32,8 +33,8 @@ import type {
   SeatBindingProjectionSession,
 } from "../../packages/core/src/contracts/index";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
-import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
 import { createPeakFixture, readsFrom } from "../fixtures/dispatch/golden/harness";
+import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
 import {
   createProcessTreeModel,
   createStallPort,
@@ -173,7 +174,11 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     );
     const payload = compare([
       { sessionId: "ses-a", groups, sessionCap: { cap: 16, kept: 16, omitted: 2 } },
-      { sessionId: "ses-b", groups: [group("ses-b", "pm", "zai-coding-plan/glm-5.3-flash")], sessionCap: { cap: 16, kept: 16, omitted: 1 } },
+      {
+        sessionId: "ses-b",
+        groups: [group("ses-b", "pm", "zai-coding-plan/glm-5.3-flash")],
+        sessionCap: { cap: 16, kept: 16, omitted: 1 },
+      },
     ]);
     expect(payload.entryCount).toBe(71);
     expect(payload.entries).toHaveLength(64);
@@ -309,9 +314,10 @@ type LaneOptions = {
  */
 const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
   const state = createDispatchState(options.label);
-  const peak = options.peak === true
-    ? createPeakFixture({ startMs: Date.parse(LANE_START), rules: {}, watchEnabled: false })
-    : undefined;
+  const peak =
+    options.peak === true
+      ? createPeakFixture({ startMs: Date.parse(LANE_START), rules: {}, watchEnabled: false })
+      : undefined;
   let clockMs = Date.parse(LANE_START);
   const advance = (ms: number): void => {
     if (peak === undefined) clockMs += ms;
@@ -371,7 +377,10 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
         restarts += 1;
         if (peak !== undefined && options.parkOnRestart === true) {
           peak.parks.push(
-            standingPark({ until: new Date(Date.parse(recordedAt) - 60_000).toISOString(), recordedAt }),
+            standingPark({
+              until: new Date(Date.parse(recordedAt) - 60_000).toISOString(),
+              recordedAt,
+            }),
           );
         }
         return true;
@@ -562,5 +571,100 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.passes - 1).toBeGreaterThan(1);
     expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
     expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* TC-SEATB-PIVOT-007 — the recorded pass and the live projection agree       */
+/* ------------------------------------------------------------------------- */
+
+/** The identity-keyed verdict map both paths must produce for the same facts. */
+const verdictMap = (
+  entries: readonly {
+    readonly sessionId: string;
+    readonly agent: string;
+    readonly seat: string | null;
+    readonly bindingModel: string | null;
+    readonly recordedModel: string | null;
+    readonly verdict: string;
+  }[],
+): Record<string, unknown> =>
+  Object.fromEntries(
+    entries.map((entry) => [
+      `${entry.sessionId}\u0000${entry.agent}`,
+      {
+        verdict: entry.verdict,
+        seat: entry.seat,
+        bindingModel: entry.bindingModel,
+        recordedModel: entry.recordedModel,
+      },
+    ]),
+  );
+
+describe("TC-SEATB-PIVOT-007 the recorded pass and the live projection", () => {
+  const facts = (coderModel: string): readonly SeatBindingProjectionSession[] => [
+    {
+      sessionId: "ses-p7",
+      groups: [
+        {
+          sessionId: "ses-p7",
+          agent: "pm",
+          model: set().entries.find((e) => e.agent === "pm")?.model ?? null,
+        },
+        { sessionId: "ses-p7", agent: "coder", model: coderModel },
+        { sessionId: "ses-p7", agent: "runner", model: null },
+        { sessionId: "ses-p7", agent: "general", model: "deepseek/deepseek-flash" },
+      ],
+    },
+  ];
+
+  test("identical facts: the same identity verdicts and counts, and the live read appends nothing", () => {
+    const state = createDispatchState("gh422-pivot-007");
+    try {
+      const recordedPayload = compare(facts("deepseek/deepseek-v4-pro"));
+      const appended = appendDispatchSeatBinding(state.store, state.fenceToken, recordedPayload);
+      expect(appended.ok).toBe(true);
+      const before = readDispatchSeatBindings(state.store);
+      expect(before.ok && before.records).toHaveLength(1);
+
+      // The live path: the same comparison, projected for a read surface.
+      const live = seatBindingVerificationView(
+        compare(facts("deepseek/deepseek-v4-pro")),
+        "recorded",
+      );
+      expect(verdictMap(live.entries)).toEqual(verdictMap(recordedPayload.entries));
+      expect(live.counts).toEqual(recordedPayload.counts);
+      expect(live.basis).toBe("recorded");
+
+      // Zero appends: the family still carries exactly the recorded pass.
+      const after = readDispatchSeatBindings(state.store);
+      expect(after.ok && after.records).toHaveLength(1);
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("a mid-lane flip is visible at read time while the record stays put", () => {
+    const state = createDispatchState("gh422-pivot-007-flip");
+    try {
+      const coder = set().entries.find((entry) => entry.agent === "coder");
+      if (coder?.model === null || coder?.model === undefined) throw new Error("coder is unbound");
+      const recordedPayload = compare(facts("deepseek/deepseek-v4-pro"));
+      appendDispatchSeatBinding(state.store, state.fenceToken, recordedPayload);
+      const recordedCoder = recordedPayload.entries.find((entry) => entry.agent === "coder");
+      expect(recordedCoder?.verdict).toBe("diverged");
+
+      // The store now reports the bound model: the live read flips, the record does not.
+      const live = seatBindingVerificationView(compare(facts(coder.model)), "resolved-at-read");
+      expect(live.entries.find((entry) => entry.agent === "coder")?.verdict).toBe("matched");
+      expect(live.basis).toBe("resolved-at-read");
+      const family = readDispatchSeatBindings(state.store);
+      expect(family.ok && family.records).toHaveLength(1);
+      expect(
+        family.ok && family.records[0]?.entries.find((e) => e.agent === "coder")?.verdict,
+      ).toBe("diverged");
+    } finally {
+      state.dispose();
+    }
   });
 });

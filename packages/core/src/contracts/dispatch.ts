@@ -724,6 +724,14 @@ export type DispatchLaneRecord = {
    * records and never inferred.
    */
   readonly baseRef?: string;
+  /**
+   * The binding set the lane resolved at admission (GH-422 DM-4, F-1): the DM-3
+   * entries in roster order, bounded at `SEATS_MAX_ENTRIES` with a counted
+   * truncation, written on every `active` record and on the terminal record.
+   * Additive and optional: absent on a pre-change record, which reads normally
+   * and whose surfaces answer the `resolved-at-read` basis instead.
+   */
+  readonly seats?: DispatchLaneSeats;
   readonly recordedAt: string;
 };
 
@@ -1096,6 +1104,55 @@ export type SeatBindingSet = {
   readonly entries: readonly SeatBindingEntry[];
 };
 
+/**
+ * The bound on one seat list a read surface or the lane record carries (GH-422
+ * F-6, DM-4, DM-8, DM-9): the roster's 25 plus headroom for the seat additions
+ * the follow-on changes make, with a counted truncation beyond it.
+ */
+export const SEATS_MAX_ENTRIES = 32 as const;
+
+/** The counted seat-list truncation: the entries kept and the seats omitted. */
+export type DispatchSeatsTruncation = {
+  readonly kept: number;
+  readonly omitted: number;
+};
+
+/**
+ * One bounded seat list (GH-422 DM-4, DM-8, DM-9): the DM-3 entries in roster
+ * order plus, only past the bound, the counted truncation. The lane record
+ * carries it as its one additive `seats` member and the read surfaces project
+ * the same shape, so no site invents a second list.
+ */
+export type DispatchLaneSeats = {
+  readonly entries: readonly SeatBindingEntry[];
+  readonly truncation?: DispatchSeatsTruncation;
+};
+
+/**
+ * Which source a read surface's verification compared against (GH-422 DM-8,
+ * DEC-8): the lane record's own binding set, or the set resolved from the
+ * current configuration at read time for a pre-change lane. The basis is
+ * disclosed because the two are not equally authoritative; a resolved-at-read
+ * set is never written back and never presented as the lane's record.
+ */
+export const SEAT_BINDING_BASES = ["recorded", "resolved-at-read"] as const;
+export type SeatBindingBasis = (typeof SEAT_BINDING_BASES)[number];
+
+/**
+ * The one bounded seat list for a binding set (GH-422 DM-4, DM-8): the DM-3
+ * entries in roster order, bounded at `SEATS_MAX_ENTRIES`, with the counted
+ * truncation past the bound. Pure and total.
+ */
+export const boundedLaneSeats = (entries: readonly SeatBindingEntry[]): DispatchLaneSeats => {
+  const kept = entries.slice(0, SEATS_MAX_ENTRIES);
+  return {
+    entries: kept,
+    ...(entries.length > SEATS_MAX_ENTRIES
+      ? { truncation: { kept: SEATS_MAX_ENTRIES, omitted: entries.length - SEATS_MAX_ENTRIES } }
+      : {}),
+  };
+};
+
 /* GH-422 F-5, EVT-1, DM-7 — the `dispatch.seat-binding` record kind. */
 
 /** The state-layer record kind (EVT-1; not an event-taxonomy topic or kind). */
@@ -1184,5 +1241,3 @@ export type SeatBindingProjectionSession = {
 export type SeatBindingProjectionReadPort = (input: {
   readonly sessionIds: readonly string[];
 }) => readonly SeatBindingProjectionSession[];
-
-

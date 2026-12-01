@@ -1013,7 +1013,10 @@
       "DispatchStatusData",
       "DispatchStatusLanePushFact",
       "DispatchStatusParkFact",
-      "DispatchStopData"
+      "DispatchStopData",
+      "DispatchSeatVerification",
+      "DispatchSeatFacts",
+      "DispatchSeatFactsPort"
     ],
     "dispatch.ts": [
       "ATTEMPTS_DEFAULT_LIMIT",
@@ -1192,7 +1195,13 @@
       "SeatBindingProjectionReadPort",
       "SeatBindingProjectionSession",
       "SeatBindingVerdict",
-      "isSafeRef"
+      "isSafeRef",
+      "SEATS_MAX_ENTRIES",
+      "SEAT_BINDING_BASES",
+      "SeatBindingBasis",
+      "DispatchSeatsTruncation",
+      "DispatchLaneSeats",
+      "boundedLaneSeats"
     ],
     "doctor.ts": [
       "DOCTOR_AREAS",
@@ -4720,7 +4729,19 @@
       "CLONES_COMMAND_FAMILY",
       "CLONES_LIST_VERB",
       "PRODUCTS_COMMAND_FAMILY",
-      "PRODUCTS_LIST_VERB"
+      "PRODUCTS_LIST_VERB",
+      "SEATS_MAX_ENTRIES",
+      "SEAT_BINDING_BASES",
+      "SeatBindingBasis",
+      "DispatchSeatsTruncation",
+      "DispatchLaneSeats",
+      "boundedLaneSeats",
+      "DispatchSeatVerification",
+      "DispatchSeatFacts",
+      "DispatchSeatFactsPort",
+      "QueueLaneSeatBounds",
+      "QueueLaneSeatVerification",
+      "QueueLaneSeatFacts"
     ],
     "install.ts": [
       "INSTALL_DESTINATION_DISPOSITIONS",
@@ -5735,7 +5756,10 @@
       "QueueTrackerRead",
       "QueueWeightClass",
       "QueueWeightClassSource",
-      "QueueWeightProjection"
+      "QueueWeightProjection",
+      "QueueLaneSeatBounds",
+      "QueueLaneSeatVerification",
+      "QueueLaneSeatFacts"
     ],
     "registry.ts": [
       "PHASE_STATE_DOCUMENT_NAME_PATTERN",

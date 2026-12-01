@@ -14,12 +14,14 @@ import {
   DISPATCH_MAX_DELIVERING_REFS,
   type DispatchDeliveringData,
   type DispatchLaneRecord,
+  type DispatchLaneSeats,
   type DispatchMarkerState,
   type DispatchOperatorLaneFacts,
   type DispatchOperatorMarker,
   type DispatchOperatorProbe,
   type DispatchOperatorRefsTruncation,
   type DispatchProbeVerdict,
+  type DispatchSeatVerification,
   type DispatchStatusData,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
@@ -125,6 +127,10 @@ export const buildStatusData = (input: {
   readonly lanePush?: DispatchStatusLanePushFact;
   /** GH-412 DM-7: present exactly when the behind comparison is computable. */
   readonly behind?: boolean;
+  /** GH-422 DM-8: the seats the lane is read against, when it carries any. */
+  readonly seats?: DispatchLaneSeats;
+  /** GH-422 DM-8: the live comparison, when a set could be compared. */
+  readonly seatVerification?: DispatchSeatVerification;
 }): DispatchStatusData => {
   const record = input.record;
   const verdict = operatorLaneVerdictOf(record?.state, input.probe);
@@ -150,6 +156,11 @@ export const buildStatusData = (input: {
     // matching lane-push record; absent renders exactly as today.
     ...(input.lanePush === undefined ? {} : { lanePush: input.lanePush }),
     ...(input.behind === undefined ? {} : { behind: input.behind }),
+    // GH-422 DM-8: the seat list and the live verification, each additive and
+    // each absent when the lane carries no set — never an empty list and never
+    // a zero-count "all matched".
+    ...(input.seats === undefined ? {} : { seats: input.seats }),
+    ...(input.seatVerification === undefined ? {} : { seatVerification: input.seatVerification }),
   };
 };
 

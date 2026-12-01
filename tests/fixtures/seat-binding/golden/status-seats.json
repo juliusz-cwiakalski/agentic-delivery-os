@@ -1,0 +1,209 @@
+{
+  "query": "status",
+  "ref": "GH-422",
+  "repository": "github.com/owner/repo",
+  "delivering": true,
+  "stale": false,
+  "marker": "active",
+  "probe": "live",
+  "pid": 4242,
+  "sessionId": "session-422",
+  "lane": {
+    "attemptId": "attempt-422",
+    "harness": "opencode",
+    "iterationOrdinal": 1,
+    "restartsConsumed": 0,
+    "ownerStartedAt": "2026-12-01T00:00:00.000Z",
+    "recordedAt": "2026-12-01T00:00:00.000Z"
+  },
+  "seats": {
+    "entries": [
+      {
+        "agent": "bootstrapper",
+        "seat": "bootstrapper",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL"
+      },
+      {
+        "agent": "ceo",
+        "seat": "ceo",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_CEO_MODEL"
+      },
+      {
+        "agent": "ceo-assistant",
+        "seat": "ceo-assistant",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_CEO_ASSISTANT_MODEL"
+      },
+      {
+        "agent": "coder",
+        "seat": "coder",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_CODER_MODEL"
+      },
+      {
+        "agent": "committer",
+        "seat": "committer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_COMMITTER_MODEL"
+      },
+      {
+        "agent": "decision-advisor",
+        "seat": "decision-advisor",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_DECISION_ADVISOR_MODEL"
+      },
+      {
+        "agent": "decision-critic",
+        "seat": "decision-critic",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_DECISION_CRITIC_MODEL"
+      },
+      {
+        "agent": "designer",
+        "seat": "designer",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_DESIGNER_MODEL"
+      },
+      {
+        "agent": "doc-syncer",
+        "seat": "doc-syncer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_DOC_SYNCER_MODEL"
+      },
+      {
+        "agent": "editor",
+        "seat": "editor",
+        "model": "zai-coding-plan/glm-5.3-flash",
+        "variable": "OC_JAISHIP_AGENT_EDITOR_MODEL"
+      },
+      {
+        "agent": "external-researcher",
+        "seat": "external-researcher",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_EXTERNAL_RESEARCHER_MODEL"
+      },
+      {
+        "agent": "fixer",
+        "seat": "fixer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_FIXER_MODEL"
+      },
+      {
+        "agent": "image-generator",
+        "seat": "image-generator",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL"
+      },
+      {
+        "agent": "image-reviewer",
+        "seat": "image-reviewer",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL"
+      },
+      {
+        "agent": "meeting-organizer",
+        "seat": "meeting-organizer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL"
+      },
+      {
+        "agent": "plan-writer",
+        "seat": "plan-writer",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_PLAN_WRITER_MODEL"
+      },
+      {
+        "agent": "pm",
+        "seat": "pm",
+        "model": "zai-coding-plan/glm-5.3-flash",
+        "variable": "OC_JAISHIP_AGENT_PM_MODEL"
+      },
+      {
+        "agent": "pr-manager",
+        "seat": "pr-manager",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_PR_MANAGER_MODEL"
+      },
+      {
+        "agent": "readiness-reviewer",
+        "seat": "readiness-reviewer",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_READINESS_REVIEWER_MODEL"
+      },
+      {
+        "agent": "review-feedback-applier",
+        "seat": "review-feedback-applier",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_REVIEW_FEEDBACK_APPLIER_MODEL"
+      },
+      {
+        "agent": "reviewer",
+        "seat": "reviewer",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_REVIEWER_MODEL"
+      },
+      {
+        "agent": "runner",
+        "seat": "runner",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_RUNNER_MODEL"
+      },
+      {
+        "agent": "spec-writer",
+        "seat": "spec-writer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_SPEC_WRITER_MODEL"
+      },
+      {
+        "agent": "test-plan-writer",
+        "seat": "test-plan-writer",
+        "model": "deepseek/deepseek-flash",
+        "variable": "OC_JAISHIP_AGENT_TEST_PLAN_WRITER_MODEL"
+      },
+      {
+        "agent": "toolsmith",
+        "seat": "toolsmith",
+        "model": "zai-coding-plan/glm-5.4",
+        "variable": "OC_JAISHIP_AGENT_TOOLSMITH_MODEL"
+      }
+    ]
+  },
+  "seatVerification": {
+    "basis": "recorded",
+    "verifiedAt": "2026-12-01T00:00:00.000Z",
+    "counts": {
+      "matched": 3,
+      "diverged": 0,
+      "unobserved": 0,
+      "unbound": 0
+    },
+    "entries": [
+      {
+        "sessionId": "session-422",
+        "agent": "bootstrapper",
+        "seat": "bootstrapper",
+        "bindingModel": "zai-coding-plan/glm-5.4",
+        "recordedModel": "zai-coding-plan/glm-5.4",
+        "verdict": "matched"
+      },
+      {
+        "sessionId": "session-422",
+        "agent": "ceo",
+        "seat": "ceo",
+        "bindingModel": "zai-coding-plan/glm-5.4",
+        "recordedModel": "zai-coding-plan/glm-5.4",
+        "verdict": "matched"
+      },
+      {
+        "sessionId": "session-422",
+        "agent": "ceo-assistant",
+        "seat": "ceo-assistant",
+        "bindingModel": "deepseek/deepseek-flash",
+        "recordedModel": "deepseek/deepseek-flash",
+        "verdict": "matched"
+      }
+    ]
+  }
+}

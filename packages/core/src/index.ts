@@ -159,12 +159,14 @@ export {
   isDispatchLaneRecord,
   isEvidenceClass,
   latestDispatchLaneFor,
+  latestDispatchSeatBindingFor,
   readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchSeatBindings,
   resolveDispatchDivergence,
   writeDispatchAuthority,
 } from "./app/dispatch-ledger.js";
@@ -237,6 +239,7 @@ export {
   claimDispatchLease,
   claimQueueLease,
   claimSingleFlightRefusal,
+  compareSeatBinding,
   corroborateDelivery,
   createControlServer,
   createDaemonRuntime,
@@ -255,11 +258,14 @@ export {
   type DispatchLeaseRenewalOutcome,
   daemonEvidenceClass,
   declareQueueEntry,
+  differingIdentityCount,
   dispatchAdmissionRefusal,
   dispatchEvidenceClass,
   endedSessionRecord,
   evidenceClassContribution,
+  foldCounts,
   foldDeliveryEvidence,
+  foldSeatBinding,
   freshSessionTitle,
   type LaneLiveness,
   LOOP_EVIDENCE_CLASSES,
@@ -285,6 +291,7 @@ export {
   type LoopSupervisor,
   type LoopSupervisorPorts,
   type LoopTerminateOutcome,
+  laneSeatFacts,
   leaseRecordHeartbeatAgeMs,
   loopBudgetEpoch,
   loopLeaseOf,
@@ -342,6 +349,8 @@ export {
   removeQueueDependency,
   removeQueueEntry,
   renewDispatchLease,
+  seatBindingEntryKey,
+  seatBindingVerificationView,
   sessionRecordFrom,
 } from "./app/index.js";
 /**
@@ -383,24 +392,24 @@ export {
  */
 export {
   type CheckoutIdentityFacts,
+  type CloneScopeInput,
+  type CloneScopeOutcome,
   checkoutDirectoryName,
+  cloneKeyFor,
   type HostStateRootInput,
   hostIndexPath,
   type LaneWorktreePlacement,
   type LegacyStoreFacts,
   legacyStoreWarning,
   type ProjectIdentityPorts,
-  type CloneScopeInput,
-  type CloneScopeOutcome,
   type ProjectsScopeFailure,
   parseProjectIdentityMarker,
   projectDiscriminator,
-  cloneKeyFor,
   projectStateRoot,
   projectsContainerPath,
+  resolveCloneScope,
   resolveHostStateRoot,
   resolveLaneWorktreePlacement,
-  resolveCloneScope,
   type StateScopeRoots,
   sanitizeProjectBasename,
   serializeProjectIdentityMarker,
@@ -1596,6 +1605,11 @@ export {
   selectRetroTarget,
 } from "./domain/retro.js";
 export {
+  evaluateSeatBindingCoverage,
+  type SeatBindingCoverage,
+} from "./domain/seat-binding-coverage.js";
+export { declaredBindingEntries, seatBindingRecordValues } from "./domain/seat-binding-env.js";
+export {
   computeSpendReport,
   type SpendAbsence,
   type SpendFoldOutcome,
@@ -1676,11 +1690,6 @@ export {
 // token rule the seat-keyed name uses), exported at the package root for the
 // invariant and the composition.
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
-export { declaredBindingEntries, seatBindingRecordValues } from "./domain/seat-binding-env.js";
-export {
-  type SeatBindingCoverage,
-  evaluateSeatBindingCoverage,
-} from "./domain/seat-binding-coverage.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {
   type MetricsLedgerComposition,

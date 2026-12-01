@@ -646,10 +646,12 @@ describe("delivered secret redaction reaches the chokepoint", () => {
 });
 
 describe("GH-346 TC-INST-107 the identity-literal inventory has two declared scan scopes", () => {
-  test("the build-side root declares exactly one site beside the five product-surface sites", () => {
+  test("the build-side root declares its sites beside the five product-surface sites", () => {
     const buildSide = buildSideLiteralSites(ROOT);
     expect(buildSide.map((site) => `${site.file}:${site.constant}=${site.value}`)).toEqual([
       "scripts/build-binary.ts:PRIMARY_WORKING_NAME=jaiship",
+      // GH-422 A-6: the invariant's declared static working name.
+      "scripts/checks/harness-seat-binding.ts:PINNED_WORKING_NAME=jaiship",
     ]);
     expect(buildSideViolations(ROOT)).toEqual([]);
     expect(literalSites(ROOT).length).toBe(5);
@@ -661,6 +663,11 @@ describe("GH-346 TC-INST-107 the identity-literal inventory has two declared sca
   test("an undeclared build-side literal fails by name", () => {
     withRoot("build-side-literal", (root) => {
       write(root, "scripts/build-binary.ts", 'const PRIMARY_WORKING_NAME = "jaiship";\n');
+      write(
+        root,
+        "scripts/checks/harness-seat-binding.ts",
+        'const PINNED_WORKING_NAME = "jaiship";\n',
+      );
       expect(buildSideViolations(root)).toEqual([]);
       write(root, "scripts/other-build.ts", 'const PRODUCT = "jaiship";\n');
       expect(buildSideViolations(root).join("\n")).toContain(

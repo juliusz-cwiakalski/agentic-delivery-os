@@ -9,8 +9,25 @@
  * reported.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createBunSqliteStoreOpener } from "../../packages/adapters/src/harness/index";
+import { createOpencodeSeatProjection } from "../../packages/adapters/src/harness/telemetry-opencode";
+import { renderDispatchStatusText } from "../../packages/cli/src/output/dispatch-text";
+import { isDispatchSeatBindingPayload } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  compareSeatBinding,
+  laneSeatFacts,
+  seatBindingVerificationView,
+} from "../../packages/core/src/app/dispatch-seat-binding";
+import { boundedLaneSeats } from "../../packages/core/src/contracts/dispatch";
+import { buildStatusData } from "../../packages/core/src/domain/dispatch-operator-view";
+import { foldLanes, renderLanesHuman } from "../../packages/core/src/domain/queue-lanes";
+import { computeQueueSchedule } from "../../packages/core/src/domain/queue-precedence";
+import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
+import { buildOpencodeStore } from "../fixtures/harness/opencode-store/build";
+import { laneData, laneFacts } from "../fixtures/queue/lanes/harness";
+import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
 
 const ROOT = process.cwd();
 const CHANGE_FOLDER = "doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding";
@@ -100,5 +117,157 @@ describe("TC-SEATB-VIEW-004 privacy scan: the evidence files", () => {
     const clean = "The record names the seat, the binding model and the recorded model.";
     expect(classesIn(clean)).toEqual([]);
     expect(hasAccountFigure(clean)).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* The record and the three read surfaces (TC-SEATB-VIEW-004 steps 1 to 3)    */
+/* ------------------------------------------------------------------------- */
+
+const canaryStore = () => {
+  // The delivered privacy canary store (cost, token and transcript fields
+  // carrying canary values) read through the one declared projection.
+  const store = buildOpencodeStore({ variant: "multi-group" });
+  const projection = createOpencodeSeatProjection({
+    opener: createBunSqliteStoreOpener(),
+    storePath: store.path,
+    now: () => "2026-12-01T00:00:00.000Z",
+  });
+  return { store, projection };
+};
+
+const seatSet = () =>
+  resolveSeatBindingSet({
+    profiles: readProfiles(ROOT),
+    profileName: "delivery",
+    checkoutAgents: readdirSync(join(ROOT, ".opencode/agent"))
+      .filter((entry) => entry.endsWith(".md"))
+      .map((entry) => entry.slice(0, -3))
+      .sort(),
+    namePrefix: NAME_PREFIX,
+  });
+
+describe("TC-SEATB-VIEW-004 privacy scan: the record and the three surfaces", () => {
+  test("the verification record's key set is the closed DM-7 set and carries no canary", () => {
+    const { store, projection } = canaryStore();
+    const set = seatSet();
+    const payload = compareSeatBinding({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-422",
+      providerProfile: "delivery",
+      verifiedAt: "2026-12-01T00:00:00.000Z",
+      set,
+      sessions: projection({ sessionIds: store.heldSessionIds }),
+    });
+    expect(isDispatchSeatBindingPayload(payload)).toBe(true);
+    expect(Object.keys(payload).sort()).toEqual([
+      "attemptId",
+      "basis",
+      "counts",
+      "entries",
+      "entryCount",
+      "providerProfile",
+      "ref",
+      "repository",
+      "verifiedAt",
+    ]);
+    for (const entry of payload.entries) {
+      expect(Object.keys(entry).sort()).toEqual(
+        entry.verdict === "unobserved"
+          ? ["agent", "bindingModel", "reason", "recordedModel", "seat", "sessionId", "verdict"]
+          : ["agent", "bindingModel", "recordedModel", "seat", "sessionId", "verdict"],
+      );
+    }
+    const serialised = JSON.stringify(payload);
+    expect(classesIn(serialised)).toEqual([]);
+    expect(hasAccountFigure(serialised)).toBe(false);
+  });
+
+  test("dispatch status carries no canary and no account figure, machine and human", () => {
+    const set = seatSet();
+    const data = buildStatusData({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      record: {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-422",
+        repository: "github.com/owner/repo",
+        attemptId: "attempt-422",
+        sessionId: "session-422",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: "2026-12-01T00:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "delivery",
+        seats: boundedLaneSeats(set.entries),
+        recordedAt: "2026-12-01T00:00:00.000Z",
+      },
+      probe: "live",
+      seats: boundedLaneSeats(set.entries),
+      seatVerification: seatBindingVerificationView(
+        compareSeatBinding({
+          ref: "GH-422",
+          repository: "github.com/owner/repo",
+          attemptId: "attempt-422",
+          providerProfile: "delivery",
+          verifiedAt: "2026-12-01T00:00:00.000Z",
+          set,
+          sessions: [{ sessionId: "session-422", groups: [] }],
+        }),
+        "recorded",
+      ),
+    });
+    for (const text of [JSON.stringify(data), renderDispatchStatusText(data)]) {
+      expect(classesIn(text)).toEqual([]);
+      expect(hasAccountFigure(text)).toBe(false);
+    }
+  });
+
+  test("lanes carries no canary and no account figure, machine and human", () => {
+    const set = seatSet();
+    const computed = laneSeatFacts({
+      seats: boundedLaneSeats(set.entries),
+      newest: {
+        ref: "GH-320",
+        repository: "github.com/owner/repo",
+        attemptId: "attempt-1",
+        providerProfile: "delivery",
+        verifiedAt: "2026-12-01T00:00:00.000Z",
+        basis: "recorded",
+        entryCount: 1,
+        entries: [
+          {
+            sessionId: "session-1",
+            agent: "pm",
+            seat: "pm",
+            bindingModel: set.entries.find((entry) => entry.agent === "pm")?.model ?? null,
+            recordedModel: set.entries.find((entry) => entry.agent === "pm")?.model ?? null,
+            verdict: "matched",
+          },
+        ],
+        counts: { matched: 1, diverged: 0, unobserved: 0, unbound: 0 },
+      },
+    });
+    if (computed === undefined) throw new Error("seat facts are absent");
+    const data = laneData();
+    const schedule = computeQueueSchedule(
+      {
+        ...laneFacts().facts,
+      },
+      { next: 20 },
+    );
+    const folded = foldLanes({
+      schedule,
+      economics: laneFacts().economics,
+      degraded: laneFacts().degraded,
+      seatFactsByLane: { [data.lanes[0]?.ref ?? "GH-320"]: computed },
+      seatDetail: true,
+    });
+    for (const text of [JSON.stringify(folded), renderLanesHuman(folded)]) {
+      expect(classesIn(text)).toEqual([]);
+      expect(hasAccountFigure(text)).toBe(false);
+    }
   });
 });

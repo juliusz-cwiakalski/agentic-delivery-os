@@ -836,3 +836,35 @@ notes:
       package exports, not `src/`.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 7 scope deviations, declared before the phase commit, plus the
+      two latent gate breaks this phase had to repair. (1) The status payload
+      builder lives in `packages/core/src/domain/dispatch-operator-view.ts`, not
+      in the `packages/core/src/domain/status.ts` the plan names; `status.ts` is
+      the GH-354 operator surface and carries no lane projection, so this phase
+      edits `dispatch-operator-view.ts` (the additive `seats` and
+      `seatVerification` members) and leaves `status.ts` untouched — an
+      `undeclared-missing` observation on the declared page, never a silent
+      widening. (2) `scripts/checks/no-shell-dispatch.ts` gains ONE line: its
+      DISPATCH_FLOW_SURFACE is the declared static surface every `dispatch*`
+      module must appear in, and phase 6 added
+      `packages/core/src/app/dispatch-seat-binding.ts` without declaring it
+      there, so `tests/checks/no-shell-dispatch.test.ts` TC-SHELL-002 was RED at
+      phase 6's commit — a latent break the phase's verify lines could not see.
+      (3) `tests/structure/build-artifact-entry.test.ts` and
+      `tests/structure/entrypoint-bin.test.ts` declare the build-side
+      identity-literal inventory: phase 3's invariant
+      (`scripts/checks/harness-seat-binding.ts`) declares the pinned working
+      name `jaiship` as its static input, exactly as spec A-6 requires, so the
+      inventory gains that one declared site beside `scripts/build-binary.ts`'s
+      and both tests' exact expectations and one planted-fixture arm follow —
+      also RED at phase 6's commit. Both repairs are one-line facts about
+      already-delivered behaviour, neither widens a delivered rule, and both are
+      recorded here rather than left for the quality-gates phase to discover.
+      The declared shape decision this phase made inside the plan's own design:
+      the lane record's one additive key is `seats`, carrying
+      `{entries, truncation?}` — one key, so the three field-set pins move by
+      exactly `seats` as the plan states, and the counted truncation rides
+      inside it rather than as a second member.
+    type: info
+    date: "2026-12-01"

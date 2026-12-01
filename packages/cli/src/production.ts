@@ -135,15 +135,11 @@ import {
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
   type CoordinatorSettings,
-  type DispatchSeatBindingCoveragePort,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
-  declaredBindingEntries,
-  evaluateSeatBindingCoverage,
-  type SeatBindingCoverage,
-  seatBindingRecordValues,
+  compareSeatBinding,
   corroborateDelivery,
   createDispatchLogSink,
   createStateSupervisionReadPort,
@@ -156,8 +152,10 @@ import {
   type DispatchPreflightResult,
   type DispatchPrFact,
   type DispatchRead,
+  type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  declaredBindingEntries,
   deriveLaneWorktreeEnvironment,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -167,6 +165,7 @@ import {
   evaluateHarnessModeAvailability,
   evaluateModelExpressibility,
   evaluateRestartBudget,
+  evaluateSeatBindingCoverage,
   executeDispatchStop,
   foldDispatchHandover,
   type HandoverEvidence,
@@ -234,6 +233,7 @@ import {
   reposHandoverGateOf,
   reposListDataOf,
   resolveBinding,
+  resolveCloneScope,
   resolveConfig,
   resolveCoordinatorSettings,
   resolveDispatchIdentity,
@@ -244,14 +244,16 @@ import {
   resolveLaneWorktreePlacement,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
-  resolveCloneScope,
   resolveQueueSettings,
   reversibilityOf,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
+  type SeatBindingCoverage,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
+  seatBindingRecordValues,
+  seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
   serializeHostIndexDocument,
@@ -271,6 +273,7 @@ import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
+  boundedLaneSeats,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -299,6 +302,7 @@ import {
   type DispatchOwnerProbe,
   type DispatchPhaseLedger,
   type DispatchPushParityReading,
+  type DispatchSeatFactsPort,
   ECONOMICS_EXHAUSTION_OPTIONS,
   ECONOMICS_EXHAUSTION_SCHEMA_ID,
   ECONOMICS_RESTART_SCHEMA_ID,
@@ -343,13 +347,13 @@ import {
   type PlanMemberDeclaration,
   PROJECTS_COMMAND_FAMILY,
   type PriorIdentityNotice,
+  type ProductScopedMemberWork,
   type ProjectConfigInvalidReason,
   type ProjectGroupEntry,
   type ProjectGroupMemberEntry,
   type ProjectGroupMemberSelected,
   type ProjectGroupsConfig,
   type ProjectGroupValidated,
-  type ProductScopedMemberWork,
   type ProviderClock,
   type ProviderProfilePeakRules,
   type ProviderSleep,
@@ -366,6 +370,8 @@ import {
   REPOS_COMMAND_FAMILY,
   type ReposHandoverGate,
   renderPriorIdentityNotice,
+  type SeatBindingBasis,
+  type SeatBindingProjectionSession,
   type SeatBindingSet,
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
@@ -405,9 +411,11 @@ import {
   readLoopRecords,
   STATE_SCHEMA_VERSION,
 } from "@delivery-os/core/state";
+import type { ClonesRuntimeRead } from "./commands/clones.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
+import type { ProductsRuntimeRead } from "./commands/products.js";
 import type {
   ProjectGroupRuntimeRead,
   ProjectGroupWorkRead,
@@ -415,8 +423,6 @@ import type {
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
-import type { ClonesRuntimeRead } from "./commands/clones.js";
-import type { ProductsRuntimeRead } from "./commands/products.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -4679,7 +4685,95 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         dispatchSeatBindingSet = set;
         return { ok: true as const };
       }
-      return { ok: false as const, summary: renderSeatBindingCoverageSummary(profileName, coverage) };
+      return {
+        ok: false as const,
+        summary: renderSeatBindingCoverageSummary(profileName, coverage),
+      };
+    };
+
+    /**
+     * The current configuration's binding set for one nominated profile (GH-422
+     * DM-8, DEC-8): resolved at read time over the same three-source roster the
+     * admission gate reads, for a pre-change lane whose record carries no set.
+     * Pure over the resolved configuration and the checkout's agent identities;
+     * nothing is written back.
+     */
+    const resolveCurrentSeatBindingSet = (profileName: string): SeatBindingSet | undefined => {
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) return undefined;
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) return undefined;
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) return undefined;
+      const profileParsed = parseAndValidateProfileConfiguration(
+        resolved.value.values,
+        providerParsed.config,
+      );
+      if (!profileParsed.ok) return undefined;
+      const agentDirectory = join(cwd, ".opencode/agent");
+      const checkoutAgents = existsSync(agentDirectory)
+        ? readdirSync(agentDirectory)
+            .filter((entry) => entry.endsWith(".md"))
+            .map((entry) => entry.slice(0, -3))
+            .sort()
+        : [];
+      return resolveSeatBindingSet({
+        profiles: profileParsed.config,
+        profileName,
+        checkoutAgents,
+        namePrefix: brand.environmentPrefix,
+      });
+    };
+
+    /**
+     * `dispatch status`'s live seat read (GH-422 DM-8, DEC-8, AC-F6-1): the
+     * set the record itself carries (basis `recorded`), or the set resolved
+     * from the current configuration for a pre-change lane (basis
+     * `resolved-at-read`, disclosed and never written back), compared at read
+     * time over ONE bounded identity-only projection of the lane's session.
+     * Zero appends; an unreadable store answers the seats alone, and a lane
+     * with neither a set nor a nomination answers nothing at all.
+     */
+    const statusSeatFacts: DispatchSeatFactsPort = (input) => {
+      const record = input.record;
+      if (record === undefined) return undefined;
+      let set: SeatBindingSet;
+      let basis: SeatBindingBasis;
+      if (record.seats !== undefined) {
+        set = { profile: record.providerProfile ?? "", entries: record.seats.entries };
+        basis = "recorded";
+      } else if (record.providerProfile !== undefined) {
+        const resolved = resolveCurrentSeatBindingSet(record.providerProfile);
+        if (resolved === undefined) return undefined;
+        set = resolved;
+        basis = "resolved-at-read";
+      } else {
+        return undefined;
+      }
+      const seats = boundedLaneSeats(set.entries);
+      let sessions: readonly SeatBindingProjectionSession[];
+      try {
+        const resolution = resolveProductionHarnessSettings();
+        if (!resolution.ok) return { seats };
+        sessions = createOpencodeSeatProjection({
+          opener: createBunSqliteStoreOpener(),
+          storePath: resolution.settings.opencodeDatabasePath,
+          now: nowIso,
+        })({ sessionIds: [record.sessionId] });
+      } catch {
+        // AC-F5-2: a store the read cannot open states nothing; the seats stay.
+        return { seats };
+      }
+      const payload = compareSeatBinding({
+        ref: record.ref,
+        repository: record.repository,
+        attemptId: record.attemptId,
+        providerProfile: set.profile,
+        verifiedAt: nowIso(),
+        set,
+        sessions,
+      });
+      return { seats, seatVerification: seatBindingVerificationView(payload, basis) };
     };
 
     /**
@@ -5601,6 +5695,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           facts.operatorSupportsIntrospection ??
           ((kind) =>
             harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
+        // GH-422 DM-8, DEC-8: the live seat read of `dispatch status`.
+        seatFacts: statusSeatFacts,
       }),
     };
 

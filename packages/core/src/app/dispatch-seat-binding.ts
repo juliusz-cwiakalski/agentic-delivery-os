@@ -8,13 +8,17 @@
  * clock, environment or I/O enters it.
  */
 import {
+  type DispatchLaneSeats,
   type DispatchSeatBindingCounts,
   type DispatchSeatBindingEntry,
   type DispatchSeatBindingPayload,
   type DispatchSeatBindingSessionCap,
+  type DispatchSeatBindingTruncation,
+  type QueueLaneSeatFacts,
   SEAT_BINDING_MAX_PAYLOAD_BYTES,
   SEAT_BINDING_MAX_RECORD_ENTRIES,
   SEAT_BINDING_UNOBSERVED_REASON,
+  type SeatBindingBasis,
   type SeatBindingProjectionSession,
   type SeatBindingSet,
   type SeatBindingVerdict,
@@ -190,9 +194,7 @@ export const foldCounts = (fold: SeatBindingFold): DispatchSeatBindingCounts => 
 };
 
 /** The append-on-change key: the entry set, independent of order. */
-export const seatBindingEntryKey = (
-  payload: Pick<DispatchSeatBindingPayload, "entries">,
-): string =>
+export const seatBindingEntryKey = (payload: Pick<DispatchSeatBindingPayload, "entries">): string =>
   JSON.stringify(
     payload.entries
       .map((entry) => [
@@ -205,3 +207,77 @@ export const seatBindingEntryKey = (
       ])
       .sort((left, right) => byteOrder(JSON.stringify(left), JSON.stringify(right))),
   );
+
+/** The lane's differing identities: the fold's `diverged` plus `unbound`. */
+export const differingIdentityCount = (fold: SeatBindingFold): number => {
+  let differing = 0;
+  for (const verdict of fold.values()) {
+    if (verdict === "diverged" || verdict === "unbound") differing += 1;
+  }
+  return differing;
+};
+
+/**
+ * The read-time verification view (GH-422 F-6, DM-8, DEC-8): the same
+ * comparison the recorded pass makes, projected for a read surface with its
+ * disclosed basis. Computed at read time, appended nowhere.
+ */
+export type SeatBindingVerificationView = {
+  readonly basis: SeatBindingBasis;
+  readonly verifiedAt?: string;
+  readonly counts: DispatchSeatBindingCounts;
+  readonly entries: readonly DispatchSeatBindingEntry[];
+  readonly truncation?: DispatchSeatBindingTruncation;
+};
+
+export const seatBindingVerificationView = (
+  payload: Pick<DispatchSeatBindingPayload, "counts" | "entries" | "truncation" | "verifiedAt">,
+  basis: SeatBindingBasis,
+): SeatBindingVerificationView => ({
+  basis,
+  verifiedAt: payload.verifiedAt,
+  counts: payload.counts,
+  entries: payload.entries,
+  ...(payload.truncation === undefined ? {} : { truncation: payload.truncation }),
+});
+
+/**
+ * The per-lane seat facts a listing projects from the stored verification
+ * records (GH-422 DM-9): `bound` is the seats the lane states, `diverged` the
+ * stored fold's differing identities, `verifiedAt` the newest record's instant
+ * (absent when none exists — the absence disclosure), and the newest record's
+ * own bounded entries for the single-lane read.
+ */
+export const laneSeatFacts = (input: {
+  readonly seats: DispatchLaneSeats | undefined;
+  readonly newest: DispatchSeatBindingPayload | undefined;
+}): QueueLaneSeatFacts | undefined => {
+  if (input.seats === undefined && input.newest === undefined) return undefined;
+  const fold = input.newest === undefined ? undefined : foldSeatBinding(input.newest);
+  return {
+    ...(input.seats === undefined ? {} : { seats: input.seats }),
+    seatBounds: {
+      bound:
+        input.seats === undefined
+          ? (input.newest?.entryCount ?? 0)
+          : input.seats.entries.length + (input.seats.truncation?.omitted ?? 0),
+      diverged: fold === undefined ? 0 : differingIdentityCount(fold),
+      ...(input.newest === undefined ? {} : { verifiedAt: input.newest.verifiedAt }),
+    },
+    ...(input.newest === undefined
+      ? {}
+      : {
+          seatVerification: {
+            verifiedAt: input.newest.verifiedAt,
+            counts: input.newest.counts,
+            entries: input.newest.entries,
+            ...(input.newest.truncation === undefined
+              ? {}
+              : { truncation: input.newest.truncation }),
+            ...(input.newest.sessionCap === undefined
+              ? {}
+              : { sessionCap: input.newest.sessionCap }),
+          },
+        }),
+  };
+};

@@ -224,6 +224,40 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
           ...(data.lanePush.cause === undefined ? [] : [`lanePushCause=${data.lanePush.cause}`]),
           `lanePushRecordedAt=${data.lanePush.recordedAt}`,
         ]),
+    // GH-422 DM-8: one line per seat, in roster order, then the verification's
+    // disclosed basis and its counts. Both blocks are additive: a lane that
+    // carries neither renders exactly as today.
+    ...(data.seats === undefined
+      ? []
+      : data.seats.entries.map(
+          (entry) =>
+            `seat agent=${entry.agent} name=${entry.seat ?? "none"} model=${
+              entry.model ?? "none"
+            } variable=${entry.variable}`,
+        )),
+    ...(data.seats?.truncation === undefined
+      ? []
+      : [
+          `seatsTruncation=kept:${data.seats.truncation.kept},omitted:${data.seats.truncation.omitted}`,
+        ]),
+    ...(data.seatVerification === undefined
+      ? []
+      : [
+          `seatVerificationBasis=${data.seatVerification.basis}`,
+          `seatVerificationAt=${data.seatVerification.verifiedAt ?? "none"}`,
+          `seatVerificationCounts=matched:${data.seatVerification.counts.matched},diverged:${data.seatVerification.counts.diverged},unobserved:${data.seatVerification.counts.unobserved},unbound:${data.seatVerification.counts.unbound}`,
+          ...(data.seatVerification.truncation === undefined
+            ? []
+            : [
+                `seatVerificationTruncation=cap:${data.seatVerification.truncation.cap},omitted:${data.seatVerification.truncation.omitted}`,
+              ]),
+          ...data.seatVerification.entries.map(
+            (entry) =>
+              `seatVerification agent=${entry.agent} session=${entry.sessionId} recorded=${
+                entry.recordedModel ?? "none"
+              } binding=${entry.bindingModel ?? "none"} verdict=${entry.verdict}`,
+          ),
+        ]),
   ];
   return `${lines.join("\n")}\n`;
 };
