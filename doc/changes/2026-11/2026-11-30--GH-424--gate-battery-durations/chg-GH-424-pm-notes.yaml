@@ -434,6 +434,24 @@ notes:
       identical retry succeeded (`recorded=true`)."
     type: info
     date: "2026-12-01"
+  - text: "Base moved after PR creation: origin/main-tools advanced to 571c9353
+      (GH-441: identifier register, its lint, and the CI wiring). `jaiship sync
+      GH-424` attempted the append-only merge and aborted it with `conflicted` on
+      exactly one path, `tests/checks/privacy-ci-wiring.test.ts`; the seam's
+      conflicted arm aborts its own merge, so the sync left no merge state. A
+      manual base-sync merge was performed: commit 8754d9f0 (parents 1673591d and
+      571c9353). Resolution: the `AGGREGATE` constant is GH-441's verbatim,
+      including `bun run scripts/checks/id-prefix-register.ts`; this change's
+      `TEST_SCRIPT = bun run scripts/gate/battery-durations.ts run` and its
+      assertion set are kept; the old `toBe(\"bun test\")` pin is not restored.
+      `tests/checks/milestone-gate.test.ts`, `package.json`, and `doc/00-index.md`
+      auto-merged with both intents intact. Affected checks after the merge: the
+      eight pinned/aggregate/pretest suites 88 pass / 0 fail; the GH-441
+      `id-prefix-register` check OK (26 rows, 33 grandfathered, 25 exemptions, 0
+      findings); `script-surface` OK; `pnpm typecheck` pass; `git diff --check`
+      clean; tree clean. The full battery was re-run on the merged tree."
+    type: info
+    date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the
