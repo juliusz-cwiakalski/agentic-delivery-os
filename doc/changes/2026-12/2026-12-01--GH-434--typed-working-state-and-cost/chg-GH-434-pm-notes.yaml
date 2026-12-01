@@ -911,3 +911,20 @@ notes:
       staging pulls declared files into any commit."
     type: decision
     date: "2026-12-01"
+  - text: "Plan phase 10 complete: the post-doc-sync registration, in the doc-sync's
+      own commit. Commit 24c293a3182a576d5ddcc3d914eaf4811876d431 carries the
+      doc-syncer's pages (the three new feature pages plus the reconciled
+      current-truth pages), their three forbidden-literals registry entries and
+      their three doc/00-index.md rows, the CLI-entrypoint index row moved to
+      thirty-four families, the three GH-320/GH-350 IDENTITY and mount rows moved
+      to thirty-four with the retired 'thirty-two families' phrase in their stale
+      lists, and the new per-change index-completeness block with its four mutant
+      controls (missing row, duplicate row, unresolved link, row not naming the
+      feature). No corpus-baseline doc was registered; doc/00-index.md takes rows
+      only. Evidence: every declared verify line exits 0 — forbidden-literals
+      0 violations with 270 registered docs, doc-conformance 66 pass,
+      forbidden-literals suite 30 pass, format:check, git diff --check, plan
+      validate valid/ready. This commit lands before phase complete
+      system_spec_update, which the PM owns."
+    type: info
+    date: "2026-12-01"
