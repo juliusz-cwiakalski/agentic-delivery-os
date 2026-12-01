@@ -782,3 +782,14 @@ notes:
       git diff --check, plan validate valid/ready."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 5 addendum: the two delivered suites were restored. The phase
+      commit 8023cf58a had replaced tests/structure/spend-contract.test.ts and
+      spend-imports.test.ts with compact copies instead of appending to them; the
+      originals (TC-SPEND-001/002 and their mutant controls, 19 cases) are
+      restored from the parent and the GH-434 additive describes are appended
+      (the three new identities, the unchanged delivered SPEND_FLAGS array, the
+      join tier's purity and the CLI subcommand grammar). Evidence on the
+      restored files: 26 pass / 0 fail, format:check and git diff --check clean,
+      inventories green."
+    type: info
+    date: "2026-12-01"
