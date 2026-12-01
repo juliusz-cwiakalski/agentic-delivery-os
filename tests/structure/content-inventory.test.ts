@@ -2358,7 +2358,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/spend-change-text.ts": ["renderSpendChangeHuman"],
   "core/src/domain/spend-change.ts": [
     "isSpendChangeBreakdown",
-    "projectSpendChange",
+    "buildSpendChangeReport",
     "spendChangeFigureIds",
     "spendChangeTokens",
   ],

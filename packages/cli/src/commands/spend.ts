@@ -12,7 +12,7 @@
  */
 import {
   isSpendChangeBreakdown,
-  projectSpendChange,
+  buildSpendChangeReport,
   renderSpendChangeHuman,
   renderSpendHuman,
 } from "@delivery-os/core";
@@ -132,7 +132,7 @@ const changeHandler = (
   const outcome = runtime.change(selection);
   if (!outcome.ok) return { error: outcome.error };
   return {
-    data: projectSpendChange({
+    data: buildSpendChangeReport({
       ref: active,
       report: outcome.report,
       join: outcome.join,

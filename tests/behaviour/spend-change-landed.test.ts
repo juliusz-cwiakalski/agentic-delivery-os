@@ -1,7 +1,7 @@
 /** TC-SPEND-008 — a landed change reads from the committed folder and the ledger; a gone record is missing, not zero (AC-F8-3, AC-F8-4). */
 import { describe, expect, test } from "bun:test";
 import { joinSpendByRunId } from "../../packages/core/src/domain/spend-join";
-import { projectSpendChange } from "../../packages/core/src/domain/spend-change";
+import { buildSpendChangeReport } from "../../packages/core/src/domain/spend-change";
 import { emptySpendReport, phaseEvent, record } from "../fixtures/spend/join-fixtures";
 
 const landedJoin = () =>
@@ -13,7 +13,7 @@ const landedJoin = () =>
 
 describe("TC-SPEND-008 the landed read", () => {
   test("a landed change with no worktree renders and reports the gone record as missing", () => {
-    const projection = projectSpendChange({
+    const projection = buildSpendChangeReport({
       ref: "GH-434",
       report: emptySpendReport(),
       join: landedJoin(),
@@ -26,12 +26,12 @@ describe("TC-SPEND-008 the landed read", () => {
   test("the landed read equals the live read for the same selection", () => {
     const records = [record("r1", { output: 42 })];
     const events = [phaseEvent("r1", "delivery")];
-    const live = projectSpendChange({
+    const live = buildSpendChangeReport({
       ref: "GH-434",
       report: emptySpendReport(),
       join: joinSpendByRunId({ ref: "GH-434", records, events }),
     });
-    const landed = projectSpendChange({
+    const landed = buildSpendChangeReport({
       ref: "GH-434",
       report: emptySpendReport(),
       join: joinSpendByRunId({ ref: "GH-434", records: [...records], events: [...events] }),

@@ -928,3 +928,38 @@ notes:
       system_spec_update, which the PM owns."
     type: info
     date: "2026-12-01"
+  - text: "Phase 11 blocker (defect 5): the `new-code-naming` fence needs
+      `projectSpendChange` renamed in its five declared files and in two barrel
+      re-exports no phase declares (packages/core/src/domain/index.ts and
+      packages/core/src/index.ts); without them typecheck fails. Five of the six
+      defects are implemented, verified and uncommitted; the other five are green:
+      spend change wired to the verified telemetry read, closeout measurement
+      runtime composed, `change.decision.unknown` declared (machine 186/documented
+      186, allowlist 76, kinds 33, arithmetic +152, five documentation carriers and
+      all nine pin suites moved), blockers help two-armed, and the
+      `fallback.separator` scanner false positive cleared by renaming the local."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase 11 blocker resolution: plan v1.11 adds the two barrel paths to
+      phase 11 (the reasoned baseline entries remain the declared alternative);
+      the coder renames, re-runs every phase-11 verify line, commits, and completes
+      the delivery boundary. The PM then completes system_spec_update."
+    type: decision
+    date: "2026-12-01"
+  - text: "Phase 11 blocker 2 (defect 5): the rename is nine source files, not
+      seven. Beyond the declarations and the two barrels, it also needs
+      packages/cli/src/commands/spend.ts (the import at line 15 and the call at
+      135; without it typecheck fails) and tests/structure/content-inventory.test.ts
+      (its per-file export allowlist pins the name at line 2361; without it the
+      suite that gates pnpm check fails). An in-scope alias cannot avoid the
+      content-inventory file. Published as
+      q-6f2a419e-e880-47d6-b8af-55ce3f4df72d; the other five defects remain
+      implemented and green, uncommitted."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase 11 blocker-2 resolution: plan v1.12 adds those two paths to phase
+      11 and includes the content-inventory suite in the phase-11 verify/exit
+      criteria; the coder renames across all nine files, re-runs every verify line,
+      commits phase 11, and completes the delivery boundary."
+    type: decision
+    date: "2026-12-01"

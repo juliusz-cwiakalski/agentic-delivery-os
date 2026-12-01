@@ -67,6 +67,7 @@ import {
   createChangeOpenItemsStore,
   parseConfigYaml,
   readCommittedConfigDocument,
+  writeMetricsBaselineLog,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
@@ -273,8 +274,12 @@ import {
   type VerifyDocumentClassification,
   validateProjectGroupsDocument,
   type WorkspaceLocatedMember,
+  buildMeasurementCostBlock,
+  buildMeasurementRow,
   computeSpendReport,
   emptyOpenItemsDocument,
+  joinFigures,
+  planCloseoutMeasurement,
   joinSpendByRunId,
   type ChangeRegisterGrammarValue,
   parseCapsuleEvents,
@@ -421,6 +426,7 @@ import {
 } from "@delivery-os/core/state";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
+import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
 import type {
   ProjectGroupRuntimeRead,
@@ -437,6 +443,7 @@ import {
   type ConfigProgramOptions,
   type CoordinatorComposition,
   createCapsuleProducerPort,
+  createCloseoutCommandRuntime,
   createCloseoutComposition,
   createCommitCommandRuntime,
   createConfigProgram,
@@ -7539,9 +7546,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
             }
           }
+          // The verified read the delivered fold consumed supplies the join's
+          // records: one read, one fold, no second telemetry path. A class the
+          // record reports as absent contributes nothing to the sum.
+          const records = read.value.records.map((record) => ({
+            runId: record.runId,
+            tokensByClass: {
+              input: record.tokens.input ?? 0,
+              output: record.tokens.output ?? 0,
+              reasoning: record.tokens.reasoning ?? 0,
+              cacheRead: record.tokens.cacheRead ?? 0,
+              cacheWrite: record.tokens.cacheWrite ?? 0,
+            },
+            sessions: 1,
+            minutes:
+              record.durations?.status === "sourced" ? record.durations.elapsedMs / 60_000 : 0,
+          }));
           const join = joinSpendByRunId({
             ref: selection.workItemRef,
-            records: [],
+            records,
             events: events as never,
             reportPhases: folded.data.perPhase.map((entry: { phase: unknown; tokens: number }) => ({
               phase: String(entry.phase),
@@ -7865,10 +7888,117 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         })(),
       };
     })();
+    // GH-434: the closeout aggregate cost row is composed here (the command's
+    // seam is optional; the composition fills it). One row per change folder,
+    // appended idempotently to the committed measurement log.
+    const measurementLogPath = `${checkoutRoot}/doc/planning/oss-tooling/measurement-baseline.yaml`;
+    const closeoutWithMeasurement = {
+      ...createCloseoutCommandRuntime(closeout),
+      measurement: async ({ workItemRef }: { readonly workItemRef: string }) => {
+        const located = changeStore.resolve(workItemRef);
+        const changeFolder = located.ok ? located.folder : "";
+        const read = readSpendLedger(store, workItemRef);
+        const records = read.ok
+          ? read.value.records.map((record) => ({
+              runId: record.runId,
+              tokensByClass: {
+                input: record.tokens.input ?? 0,
+                output: record.tokens.output ?? 0,
+                reasoning: record.tokens.reasoning ?? 0,
+                cacheRead: record.tokens.cacheRead ?? 0,
+                cacheWrite: record.tokens.cacheWrite ?? 0,
+              },
+              sessions: 1,
+              minutes:
+                record.durations?.status === "sourced" ? record.durations.elapsedMs / 60_000 : 0,
+            }))
+          : [];
+        const events: {
+          kind: "phase.transition" | "gate.outcome";
+          runId: string;
+          phase: string;
+          gateSet?: string;
+          rounds?: number;
+        }[] = [];
+        if (located.ok) {
+          const eventsFile = `${located.folder}/events.jsonl`;
+          if (existsSync(eventsFile)) {
+            const parsedEvents = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+            if (parsedEvents.ok) {
+              for (const event of parsedEvents.events) {
+                if (
+                  event.kind === "phase.transition" &&
+                  typeof event.payload.phaseId === "string"
+                ) {
+                  events.push({
+                    kind: "phase.transition",
+                    runId: event.runId,
+                    phase: event.payload.phaseId,
+                  });
+                }
+                if (event.kind === "gate.outcome" && typeof event.payload.gateSet === "string") {
+                  events.push({
+                    kind: "gate.outcome",
+                    runId: event.runId,
+                    gateSet: event.payload.gateSet,
+                    rounds: Array.isArray(event.payload.gates) ? event.payload.gates.length : 0,
+                    phase: "verify",
+                  });
+                }
+              }
+            }
+          }
+        }
+        const join = joinSpendByRunId({ ref: workItemRef, records, events: events as never });
+        const figures = joinFigures(join);
+        const status = records.length > 0 ? ("MEASURED" as const) : ("UNAVAILABLE" as const);
+        const missingSource =
+          status === "UNAVAILABLE" ? "no captured telemetry for this change" : undefined;
+        const row = buildMeasurementRow({
+          ref: workItemRef,
+          changeFolder,
+          cost: buildMeasurementCostBlock({
+            status,
+            figures: {
+              "MET-TOKENS-PHASE": figures.tokensPhase,
+              "MET-TOKENS-GATE": figures.tokensGate,
+              "MET-CATCHES-GATE": figures.catchesGate,
+              "MET-ROUNDS-GATE": figures.roundsGate,
+            },
+            perPhase: [],
+            perSeat: [],
+            perGate: [],
+            capsuleEventKeys: events.map((event) => `${event.kind}:${event.runId}`),
+            runIds: records.map((record) => record.runId),
+            ...(missingSource === undefined ? {} : { missingSource }),
+          }),
+        });
+        let document: unknown = { schema_version: 3, changes: [], metrics: [] };
+        if (existsSync(measurementLogPath)) {
+          const parsed = parseConfigYaml(
+            readFileSync(measurementLogPath, "utf8"),
+            "repository-committed",
+            measurementLogPath,
+          );
+          if (parsed.ok) document = parsed.facts.values;
+        }
+        const plan = planCloseoutMeasurement(document, row);
+        if (plan.outcome === "appended") {
+          writeMetricsBaselineLog({ projectRoot: checkoutRoot, document: plan.document });
+        }
+        return {
+          outcome: plan.outcome,
+          changeFolder,
+          status,
+          ...(missingSource === undefined ? {} : { missingSource }),
+        };
+      },
+    };
     const installProgram = {
       commands: {
         ...program.program.commands,
         install: createInstallCommandDefinition(installRuntime),
+        closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
       },
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
@@ -7892,7 +8022,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
  * the only source of rows.
  */
 const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
-  const fallback: ChangeRegisterGrammarValue = {
+  const grammarDefaults: ChangeRegisterGrammarValue = {
     schemaVersion: "id-prefix-register.v1",
     separator: "-",
     prefixPattern: "^[A-Z][A-Z0-9_]*$",
@@ -7902,9 +8032,9 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
     rows: [],
   };
   const path = `${root.replace(/\/+$/u, "")}/doc/planning/concepts/id-prefix-register.yaml`;
-  if (!existsSync(path)) return fallback;
+  if (!existsSync(path)) return grammarDefaults;
   const parsed = parseConfigYaml(readFileSync(path, "utf8"), "repository-committed", path);
-  if (!parsed.ok) return fallback;
+  if (!parsed.ok) return grammarDefaults;
   const values = parsed.facts.values;
   const record = (value: unknown): Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value)
@@ -7935,15 +8065,23 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
     schemaVersion:
       typeof record(values).schema_version === "string"
         ? String(record(values).schema_version)
-        : fallback.schemaVersion,
-    separator: typeof grammar.separator === "string" ? grammar.separator : fallback.separator,
+        : grammarDefaults.schemaVersion,
+    separator:
+      typeof grammar.separator === "string" ? grammar.separator : grammarDefaults.separator,
     prefixPattern:
-      typeof grammar.segmentPattern === "string" ? grammar.segmentPattern : fallback.prefixPattern,
+      typeof grammar.segmentPattern === "string"
+        ? grammar.segmentPattern
+        : grammarDefaults.prefixPattern,
     segmentPattern:
-      typeof grammar.segmentPattern === "string" ? grammar.segmentPattern : fallback.segmentPattern,
+      typeof grammar.segmentPattern === "string"
+        ? grammar.segmentPattern
+        : grammarDefaults.segmentPattern,
     numericPattern:
-      typeof grammar.numericPattern === "string" ? grammar.numericPattern : fallback.numericPattern,
-    casePolicy: typeof grammar.casePolicy === "string" ? grammar.casePolicy : fallback.casePolicy,
+      typeof grammar.numericPattern === "string"
+        ? grammar.numericPattern
+        : grammarDefaults.numericPattern,
+    casePolicy:
+      typeof grammar.casePolicy === "string" ? grammar.casePolicy : grammarDefaults.casePolicy,
     ...(typeof grammar.prefixMinLength === "number"
       ? { prefixMinLength: grammar.prefixMinLength }
       : {}),

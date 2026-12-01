@@ -1,7 +1,7 @@
 /** TC-SPEND-006 — `spend change` embeds the delivered report and adds the four figures (AC-F8-1). */
 import { describe, expect, test } from "bun:test";
 import { joinSpendByRunId } from "../../packages/core/src/domain/spend-join";
-import { projectSpendChange } from "../../packages/core/src/domain/spend-change";
+import { buildSpendChangeReport } from "../../packages/core/src/domain/spend-change";
 import { emptySpendReport, gateEvent, phaseEvent, record } from "../fixtures/spend/join-fixtures";
 
 describe("TC-SPEND-006 the live projection", () => {
@@ -12,7 +12,7 @@ describe("TC-SPEND-006 the live projection", () => {
       records: [record("p1", { output: 50 }), record("g1", { output: 5 })],
       events: [phaseEvent("p1", "delivery"), gateEvent("g1", "ts", 2, { correctness: 1 })],
     });
-    const projection = projectSpendChange({ ref: "GH-434", report, join });
+    const projection = buildSpendChangeReport({ ref: "GH-434", report, join });
     expect(projection.schemaId).toBe("delivery.spend.change.v1");
     expect(projection.report).toBe(report);
     expect(projection.figures).toEqual({

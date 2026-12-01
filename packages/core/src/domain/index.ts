@@ -151,6 +151,7 @@ export {
   evaluateBranchSafety,
   foldCloseoutOutcomes,
   isProtectedRef,
+  planCloseoutMeasurement,
   renderCloseoutHuman,
   resolveCloseoutBaseRef,
   runCloseout,
@@ -885,7 +886,7 @@ export {
 } from "./spend-join.js";
 export {
   isSpendChangeBreakdown,
-  projectSpendChange,
+  buildSpendChangeReport,
   type SpendChangeInput,
   spendChangeFigureIds,
   spendChangeTokens,

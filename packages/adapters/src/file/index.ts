@@ -153,6 +153,7 @@ export {
   type MetricsBaselineReadInput,
   readMetricsBaselineLog,
   validateMetricsBaselineDocument,
+  writeMetricsBaselineLog,
 } from "./metrics-baseline.js";
 export {
   extractMetricsBurnRateNode,

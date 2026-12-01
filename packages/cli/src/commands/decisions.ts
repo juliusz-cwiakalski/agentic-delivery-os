@@ -107,7 +107,7 @@ const closeHandler = async (
   const read = runtime.change.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
   if (!read.document.decisions.some((item) => item.ref === itemRef)) {
-    return changeFailure("decisions.unknown-id", `decision ${String(itemRef)} is not open`);
+    return changeFailure("change.decision.unknown", `decision ${String(itemRef)} is not open`);
   }
   const key = deriveChangeIdempotencyKey(["decisions", "close", ref, itemRef]);
   const outcome = await runtime.change.apply({

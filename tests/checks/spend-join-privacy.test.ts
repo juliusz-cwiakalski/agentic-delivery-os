@@ -1,13 +1,13 @@
 /** TC-SPEND-013 — no absolute host path and no per-session figure appears in a cost output (NFR-10). */
 import { describe, expect, test } from "bun:test";
 import { joinSpendByRunId } from "../../packages/core/src/domain/spend-join";
-import { projectSpendChange } from "../../packages/core/src/domain/spend-change";
+import { buildSpendChangeReport } from "../../packages/core/src/domain/spend-change";
 import { renderSpendChangeHuman } from "../../packages/core/src/domain/spend-change-text";
 import { emptySpendReport, phaseEvent, record } from "../fixtures/spend/join-fixtures";
 
 describe("TC-SPEND-013 privacy", () => {
   test("the payload and digest carry refs and aggregates only", () => {
-    const projection = projectSpendChange({
+    const projection = buildSpendChangeReport({
       ref: "GH-434",
       report: emptySpendReport(),
       join: joinSpendByRunId({

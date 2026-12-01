@@ -2,12 +2,68 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.10 (2026-12-01) — a MICRO-AMENDMENT to phase 11's scope: the
-# row addition is a TOTAL change, so every documentation carrier of the total must
-# move with it, not only the two pages that carry the arithmetic paragraph. No
-# requirement, acceptance criterion, test case, phase order or assertion changes:
-# the 48-AC / 59-TC ledger and the eleven-phase set are v1.9's, and no phase other
-# than 11 moved.
+# Plan revision: v1.13 (2026-12-01) — a MICRO-AMENDMENT completing phase 11's
+# defect-2 scope: the closeout composition imports the v3 measurement writer
+# through the adapters PACKAGE SUBPATH, and that barrel's re-export is part of the
+# wiring. No requirement, acceptance criterion, test case, phase order or
+# assertion change: the 48-AC / 59-TC ledger and the eleven-phase set are
+# v1.12's, and no phase other than 11 moved.
+#   - `packages/adapters/src/file/index.ts` joins phase 11's scope. At the
+#     committed base it re-exports only `MetricsBaselineReadInput`,
+#     `readMetricsBaselineLog` and `validateMetricsBaselineDocument` from
+#     `./metrics-baseline.js`, so a composition that names
+#     `writeMetricsBaselineLog` through `@delivery-os/adapters/file` does not
+#     typecheck; the one-line addition belongs in the barrel, never in a deep
+#     import past it. `pnpm typecheck` — already a verify line — is the proof.
+#     The working tree already carries the re-export from the phase-11 attempt
+#     (the file shows as modified), which is exactly why the path must be
+#     declared rather than left as an undeclared edit.
+#   - the file was phase 3's alone, so declaring it in phase 11 makes it newly
+#     shared.
+#   - the SHARED-FILE declaration is re-measured: 46 files in total (was 45), 34
+#     touching phase 11 and 12 shared without it; of the sixteen listed first, six
+#     touch phase 11 and ten are shared only among phases 1–10; the phase-11 list
+#     now has twenty-eight entries.
+#
+# v1.12 — a micro-amendment completing phase 11's defect-5 rename:
+#   - `packages/cli/src/commands/spend.ts` imports the binding (line ~15) and calls
+#     it in the `spend change` handler (line ~135), so a rename without it fails
+#     `pnpm typecheck` — the same failure mode as the barrels, one layer out.
+#   - `tests/structure/content-inventory.test.ts` (~line 2361) pins the export
+#     NAME in its per-file executable-export allowlist for
+#     `core/src/domain/spend-change.ts`; a rename without it fails that suite,
+#     which gates `pnpm check` and CI. This is the second time the sweep has found
+#     a pin one hop away from the defect, and it is why the rename is stated as
+#     nine files (five declarations/call sites, two barrels, the CLI handler, the
+#     allowlist pin) with one edit-set.
+#   - phase 11's exit criterion now names all three proofs:
+#     `scripts/checks/new-code-naming.ts` at 0 findings, `pnpm typecheck` green,
+#     and `bun test tests/structure/content-inventory.test.ts` green (that suite
+#     joins the verify lines rather than only the criterion).
+#   - the SHARED-FILE declaration is re-measured: 45 files in total (was 44 —
+#     `packages/cli/src/commands/spend.ts` becomes shared for the first time), 33
+#     touching phase 11 and 12 shared without it; of the sixteen listed first, six
+#     touch phase 11 and ten are shared only among phases 1–10.
+#
+# v1.11 — a micro-amendment completing phase 11's defect-5 barrels:
+#   - `packages/core/src/domain/index.ts` (~line 889) and
+#     `packages/core/src/index.ts` (~line 1460) both re-export
+#     `projectSpendChange`, so renaming it in the definition alone leaves two
+#     barrels exporting a name that no longer exists and `pnpm typecheck` red.
+#     Both are now phase 11's scope, and the phase's comment states that the
+#     rename moves the barrels with the declaration in one edit-set.
+#   - the reasoned baseline entries remain the DECLARED ALTERNATIVE if the rename
+#     proves wider than the five files; `scripts/checks/new-code-naming.baseline.json`
+#     is NOT declared now, because adding it would pre-authorise the fallback.
+#   - phase 11's exit criterion is sharpened: `new-code-naming` reports 0 findings
+#     after the rename and `pnpm typecheck` is green — the second half is what
+#     proves the barrels moved rather than dangling.
+#   - the SHARED-FILE declaration is re-measured: still 44 files in total (both
+#     barrels were already shared across phases 2/3/5/6/7), but 31 now touch
+#     phase 11 and 13 are shared without it; of the sixteen listed first, five
+#     touch phase 11 and eleven are shared only among phases 1–10.
+#
+# v1.10 — a micro-amendment to phase 11's documentation carriers:
 #   - the inventory (a) discovery rule was RUN over the documentation roots rather
 #     than trusted: `185 entries|185 identities|185 machine|184 delivered|
 #     BASELINE_ROWS.length + 151` (plus the older 177 family) returns NINE lines
@@ -493,12 +549,12 @@
 # phase 10 does the post-doc-sync registration.
 #
 # ---------------------------------------------------------------------------
-# SHARED FILES, DECLARED ONCE HERE. Forty-four files are edited by more than one
+# SHARED FILES, DECLARED ONCE HERE. Forty-six files are edited by more than one
 # phase, because the work genuinely spans them and hiding the second edit would
 # misstate the change. The set is stated in two parts: SIXTEEN files that phases
-# 1–10 share (below, with the reason each is touched twice; fifteen of them are
-# shared only among phases 1–10, because phase 11 re-touches the sixteenth), and
-# TWENTY-NINE that the appended phase 11 re-touches BY CONSTRUCTION — a
+# 1–10 share (below, with the reason each is touched twice; ten of them are
+# shared only among phases 1–10, because phase 11 re-touches six), and
+# THIRTY-FOUR that the appended phase 11 re-touches BY CONSTRUCTION — a
 # remediation edits the file that carries the defect, so its overlaps are
 # systematic, not ad hoc, and are listed once after the first part. v1.0's
 # summary claimed four;
@@ -542,27 +598,32 @@
 #     imports for the envelope move (phase 1) and the fold modules (phase 7).
 #   - `packages/core/src/contracts/index.ts` [1, 3, 7] re-exports the change,
 #     capsule, spend, metrics, error-table, port and fold contracts.
-#   - `packages/core/src/domain/index.ts` [2, 3, 5, 6, 7] re-exports the domain
-#     modules each of those phases adds.
-#   - `packages/core/src/index.ts` [2, 3, 5, 6, 7] re-exports the public domain
-#     surface each of those phases adds.
+#   - `packages/core/src/domain/index.ts` [2, 3, 5, 6, 7, 11] re-exports the
+#     domain modules each of those phases adds, and carries the renamed
+#     `projectSpendChange` binding in phase 11 (a barrel that lags a rename is a
+#     `pnpm typecheck` failure).
+#   - `packages/core/src/index.ts` [2, 3, 5, 6, 7, 11] re-exports the public
+#     domain surface each of those phases adds, and the same renamed binding in
+#     phase 11.
 #   - `tests/structure/inventory.json` [1, 2, 3, 5, 6, 7] asserts the exact
 #     committed file set, so every phase that adds a module moves it.
 #   - `tests/fixtures/ports/v1-contract-inventory.json` [1, 5, 7] asserts the
 #     exact contract export surface, so every phase that adds a contract export
 #     moves it.
-#   - `tests/structure/content-inventory.test.ts` [1, 2, 3, 4, 5, 6, 7] holds
+#   - `tests/structure/content-inventory.test.ts` [1, 2, 3, 4, 5, 6, 7, 11] holds
 #     the per-file executable allowlist, so every phase that adds a file with an
-#     executable export names it there.
+#     executable export names it there — and phase 11 renames one of the listed
+#     exports (`projectSpendChange`), so the allowlist moves with the rename.
 #   - `doc/spec/features/feature-install-lifecycle.md` [1, 4, 11] restates the
 #     177-identity total and the prompt-required family count and tail (phases 1
 #     and 4), and the error-table total again when the row addition moves it to
 #     186 (phase 11).
 # The twenty-eight phase 11 re-touches (a remediation edits the defective file):
-#   the FOUR above it overlaps with are `packages/cli/src/production.ts`,
+#   the SIX above it overlaps with are `packages/cli/src/production.ts`,
 #   `tests/checks/doc-conformance.test.ts`,
-#   `doc/spec/features/feature-metrics.md` and
-#   `doc/spec/features/feature-install-lifecycle.md`, and the twenty-five below;
+#   `doc/spec/features/feature-install-lifecycle.md`,
+#   `packages/core/src/domain/index.ts`, `packages/core/src/index.ts` and
+#   `tests/structure/content-inventory.test.ts`, and the twenty-eight below;
 #   each is the SAME identity moving again — the error-table total 185 -> 186, the
 #   same spend seam, the same help entry, the same fence — never a second purpose:
 #     `doc/spec/features/feature-result-contract.md` [1, 11],
@@ -570,6 +631,7 @@
 #     `doc/quality/test-specs/test-spec-merge-verify-deploy.md` [1, 11],
 #     `doc/spec/features/feature-metrics.md` [1, 4, 11],
 #     `packages/core/src/contracts/error-table.ts` [1, 11],
+#     `packages/adapters/src/file/index.ts` [3, 11],
 #     `tests/structure/error-table.test.ts` [1, 11],
 #     `tests/checks/error-table-sync.test.ts` [1, 11],
 #     `tests/checks/supervision-error-socialization.test.ts` [1, 11],
@@ -580,6 +642,7 @@
 #     `tests/behaviour/ceremony-nonregression.test.ts` [1, 11],
 #     `tests/fixtures/dispatch/operator/contract-baseline.ts` [1, 11],
 #     `packages/core/src/domain/spend-change.ts` [5, 11],
+#     `packages/cli/src/commands/spend.ts` [5, 11],
 #     `tests/behaviour/spend-change-live.test.ts` [5, 11],
 #     `tests/behaviour/spend-change-landed.test.ts` [5, 11],
 #     `tests/checks/spend-change-bounds.test.ts` [5, 11],
@@ -2734,6 +2797,20 @@ phases:
     #    `tests/behaviour/closeout-cost-row.test.ts` and
     #    `tests/behaviour/closeout-cost-partial.test.ts` (the row and the
     #    partial-row proofs over a shipped composition).
+    #    THE COMPOSITION IMPORTS THE V3 WRITER THROUGH THE ADAPTERS SUBPATH
+    #    (v1.13): `production.ts` reaches `writeMetricsBaselineLog` as
+    #    `@delivery-os/adapters/file`, and that package's barrel
+    #    (`packages/adapters/src/file/index.ts`) must RE-EXPORT it from its
+    #    `./metrics-baseline.js` block — at the base commit it does not, so the
+    #    composition does not typecheck (`'"@delivery-os/adapters/file"' has no
+    #    exported member named 'writeMetricsBaselineLog'`). The one-line addition
+    #    goes in the barrel, NOT a deep import into
+    #    `adapters/src/file/metrics-baseline.ts`: the workspace forbids a subpath
+    #    consumer reaching past a package's declared barrel (the boundary cruise
+    #    and the port discipline both read the barrel), so the re-export is the
+    #    only legal path. `pnpm typecheck` — already a verify line — is the proof,
+    #    and the file is in this phase's scope because that re-export is part of
+    #    the wiring, not of phase 3's original transaction work.
     # 3. `decisions close` refuses with the UNDECLARED `decisions.unknown-id`
     #    (`packages/cli/src/commands/decisions.ts` line ~110). No delivered row
     #    is semantically right: `blockers.unknown-id` names a QUESTION id (its
@@ -2816,10 +2893,29 @@ phases:
     #    `tests/checks/spend-join-privacy.test.ts`. The segment here is the VERB
     #    "project", not the retired noun, and the function is new in this change,
     #    so the honest fix is to RENAME it (and its call sites) to a name the
-    #    fence does not read as the retired noun; the declared alternative is
-    #    five reasoned `scripts/checks/new-code-naming.baseline.json` entries,
-    #    which is debt the shrink-only baseline exists to avoid. State which was
-    #    taken in the commit message.
+    #    fence does not read as the retired noun.
+    #    THE RENAME IS NINE FILES, NOT SEVEN (v1.12): five declarations and call
+    #    sites (the ones above), TWO barrel re-exports, the CLI handler and one
+    #    pin. The exported binding is re-exported from
+    #    `packages/core/src/domain/index.ts` (~line 889) and
+    #    `packages/core/src/index.ts` (~line 1460), so a rename that stops at the
+    #    declaration leaves both barrels exporting a name that no longer exists
+    #    and `pnpm typecheck` fails; `packages/cli/src/commands/spend.ts` imports
+    #    it (~line 15) and calls it in the `spend change` handler (~line 135), so
+    #    it fails the same way; and
+    #    `tests/structure/content-inventory.test.ts` (~line 2361) pins the export
+    #    name in its per-file executable-export allowlist for
+    #    `core/src/domain/spend-change.ts`, so a rename without it fails that suite,
+    #    which gates `pnpm check` and CI. All nine move in ONE edit-set: the
+    #    declarations and call sites, the two barrels, the CLI handler and the
+    #    inventory pin.
+    #    THE BASELINE REMAINS THE DECLARED ALTERNATIVE: if the rename proves wider
+    #    than the nine files (another consumer outside this change's surface), the
+    #    fix becomes reasoned entries in `scripts/checks/new-code-naming.baseline.json`
+    #    — which is debt the shrink-only baseline exists to avoid, and which is NOT
+    #    declared here, because the rename is the primary path and adding the
+    #    baseline file now would pre-authorize the fallback. State in the commit
+    #    message which path was taken.
     # 6. `tests/structure/error-table.test.ts` fails three cases on a SCANNER
     #    FALSE POSITIVE: `packages/cli/src/production.ts:7939` reads
     #    `fallback.separator` — a local object's field access inside
@@ -2836,6 +2932,7 @@ phases:
     # Verify: bun test tests/behaviour/closeout-cost-row.test.ts tests/behaviour/closeout-cost-partial.test.ts tests/behaviour/measurement-spine.test.ts tests/behaviour/measurement-status.test.ts
     # Verify: bun test tests/behaviour/entrypoint-help.test.ts tests/structure/blockers-cli-seam.test.ts tests/checks/reference-page-parity.test.ts
     # Verify: bun test tests/checks/spend-change-bounds.test.ts tests/checks/spend-join-privacy.test.ts tests/checks/operator-contract-invariance.test.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts
     # Verify: bun run scripts/checks/error-table-sync.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
     # Verify: pnpm check:boundaries
@@ -2844,8 +2941,14 @@ phases:
     # Verify: git diff --check
     # Verify: ./node_modules/.bin/jaiship plan validate GH-434
     # Exit criteria:
-    #   - every verify line exits 0 and `scripts/checks/new-code-naming.ts`
-    #     reports no finding;
+    #   - every verify line exits 0; `scripts/checks/new-code-naming.ts` reports 0
+    #     findings after the NINE-file rename (the definition, its four suites, the
+    #     two barrel re-exports, the `spend change` CLI handler and the
+    #     content-inventory allowlist entry carry no retired-noun segment and no
+    #     dangling name); `pnpm typecheck` is green, which proves the barrels and
+    #     the handler moved with the declaration; and
+    #     `bun test tests/structure/content-inventory.test.ts` is green, which
+    #     proves the per-file executable-export allowlist names the renamed export;
     #   - a `spend change` read at the production seam attributes a real capsule
     #     phase event to its `runId` and yields the four figures non-zero for a
     #     fixture that has telemetry, while a fixture that does not still reports
@@ -2882,8 +2985,12 @@ phases:
         - packages/cli/src/commands/decisions.ts
         - packages/cli/src/help.ts
         - packages/cli/src/commands/blockers.ts
+        - packages/cli/src/commands/spend.ts
+        - packages/adapters/src/file/index.ts
         - packages/core/src/contracts/error-table.ts
         - packages/core/src/domain/spend-change.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
         - doc/spec/features/feature-result-contract.md
         - doc/spec/features/feature-metrics.md
         - doc/spec/features/feature-ceremony-runner.md
@@ -2901,6 +3008,7 @@ phases:
         - tests/structure/dispatch-attempts-taxonomy.test.ts
         - tests/structure/verify-gates-suite-map-contract.test.ts
         - tests/structure/supervision-error-family.test.ts
+        - tests/structure/content-inventory.test.ts
         - tests/checks/error-table-sync.test.ts
         - tests/checks/doc-conformance.test.ts
         - tests/checks/supervision-error-socialization.test.ts

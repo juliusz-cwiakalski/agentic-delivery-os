@@ -2159,6 +2159,17 @@ export const ERROR_TABLE = [
     summary: "The per-change lock was not acquired within the retry budget.",
   },
   {
+    code: "change.decision.unknown",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "List the open decisions with `decisions list <ref>` and close one of the named refs; an unknown or already-closed ref writes nothing.",
+    projectionClass: "user-validation",
+    summary: "The named decision is not open in this change's store.",
+  },
+  {
     code: "change.repair.unsafe",
     domainKind: "change",
     category: "user",

@@ -37,7 +37,7 @@ const totalOf = (totals: Readonly<Record<string, number>>): number =>
   Object.values(totals).reduce((sum, value) => sum + value, 0);
 
 /** Build the `delivery.spend.change.v1` projection. */
-export const projectSpendChange = (input: SpendChangeInput): SpendChangeReport => {
+export const buildSpendChangeReport = (input: SpendChangeInput): SpendChangeReport => {
   const figures = joinFigures(input.join);
   const fourFigures: SpendChangeFigures = {
     "MET-TOKENS-PHASE": figures.tokensPhase,
