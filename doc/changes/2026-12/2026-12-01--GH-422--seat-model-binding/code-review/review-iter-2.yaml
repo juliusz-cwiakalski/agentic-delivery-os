@@ -1,0 +1,620 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-422
+branch: feat/GH-422/seat-model-binding
+status: FAIL
+reviewed_head: c0a332897a77e4fdf724930b0b56ee7da79d3e4c
+base: 571c9353c48ca59a8cbe58b62e262e4827f36bc3
+previous_iteration:
+  artifact: code-review/review-iter-1.yaml
+  head: c3fb8fe96b52fd2faefc5555ff7383704a949165
+  union_note: >-
+    Iteration 1 is taken as the union of the persisted artifact (F-1 to F-18)
+    and the three items the second independent review added at the same head
+    (format:check red on 16 files; nine paths outside every declared scope;
+    the binding set carrying the declared seat model rather than the
+    substitution-applied seatModels). The persisted artifact already carries
+    all three (F-1, F-6, F-4).
+summary: >-
+  Review iteration 2 of GH-422 at HEAD c0a33289 (34 commits over the
+  main-tools merge-base 571c9353), on a quiet tree, against spec v1.9, plan
+  v1.11 (10 phases), test plan v1.13 and TDR-0081. Of iteration 1's eighteen
+  findings, fourteen are closed in the code and verified here by probe: the
+  format gate is green over 3 384 files and lint, typecheck and the boundaries
+  are green; the projection now walks parent_id breadth-first from every
+  requested root, selects no data blob, no cost and no tokens column (every
+  row it receives carries exactly the declared field set, asserted on the
+  rows), and on the delivered fixtures its group set equals the delivered
+  extractor's records[] projection, while a root-only read fails a test; the
+  record-only environment still fails closed with no parent fallback; the
+  binding set now carries the selection's substitution-applied seatModels at
+  the gate and at read time; the lane's values come from the validated data-v1
+  record; a null-seat entry reads unbound; the comparison is total and shrinks
+  with a counted truncation; counts describe the whole pass; a refused
+  verification append is disclosed; the nine undeclared paths are declared
+  under phase 10; and the reference-host document no longer misattributes the
+  missing seats to the store. Three things block the change. First, the walk
+  the critical fix added is bounded at the capture's 64 sessions and stops
+  SILENTLY: the port's return type has no member for a walk-level cut, so the
+  record, dispatch status and lanes show present the kept sessions as the
+  whole lane, and a whole divergent seat whose sessions sort last is
+  invisible (proven). The reference lane itself exceeds the bound (116 nodes
+  under one root, 64 read; 13 recorded agent identities, 11 classified; the
+  second root not read), so AC-F5-4 clause (a), which says a read that omits
+  a recorded group fails it, is unmet by a now-disclosed bound, and DEC-16's
+  boundary list does not carry it. Second, the F-3 fix (every held session id
+  passed to every pass) is in the code but no test asserts which ids a pass
+  requests, the delivered stall double cannot produce two root ids because it
+  models a restart as a resume of the same session, and the pm-notes
+  completion entry claims an arm that does not exist. Third, the gate's
+  injection into the production composition is unasserted: every refusal test
+  hand-injects the gate into runDispatch, the test plan's step 8 requires the
+  production composer, and the plan's own trigger names an unasserted
+  injection a stop. The remaining items are bounded: one path still outside
+  every declared scope (disclosed one commit late), stale evidence-ref
+  counts, seven in-code review citations that do not resolve to the committed
+  review, a cut that drops the out-of-roster detection class first, and five
+  notes. Verdict FAIL; append phase 11 and re-review.
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 0
+  low: 4
+  info: 6
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_compliance_note: >-
+  FAIL on one path and on two exit criteria of phase 10. Every phase from 1
+  to 10 carries a pm-notes completion entry naming the phase, commit hashes
+  and a test result, and no declared path is missing from the tree. A
+  mechanical audit of the 95 changed paths outside the change folder against
+  all ten phases' files, globs and folders classifies 94 as declared (the
+  nine iteration-1 paths now under phase 10; four via globs; five via the
+  tests/fixtures/seat-binding folder) and ONE as undeclared:
+  tests/checks/fixture-store-shape.test.ts (F-4), committed in bf0b0a6d2
+  before its pm-notes disclosure in c0a332897. Phase 10's exit criteria
+  "a mechanical scope audit over the branch finds no undeclared path" and
+  "AC-F5-4 clause (a): ... no group omitted" are therefore unmet at HEAD,
+  and its F-3 exit criterion ("every pass requests every root session id")
+  is met by the code and asserted by no test. The tool's own audit remains
+  unavailable: jaiship plan diff GH-422 answers input.value.rejected for
+  main-tools (iteration 1 F-18; F-13 here).
+acceptance_criteria:
+  - id: AC-F1-1
+    verdict: satisfied
+    evidence: >-
+      Closed since iteration 1. composeSeatBindingCoverageGate resolves the
+      set with readSeatModels(input.profile), production.ts supplies
+      selectedSeatModels (the current selection's decision.seatModels, the
+      map resolveBinding uses for pm's argv belt), and
+      TC-SEATB-ADMIT-001's arm at tests/behaviour/seat-binding-admission.test.ts
+      lines 248-264 proves the map, not the declared seat model, supplies pm's
+      entry. At read time the same map is used when the current selection is
+      the recorded profile and the declared models otherwise (DM-8 v1.9).
+  - id: AC-F2-1
+    verdict: satisfied
+    evidence: >-
+      Unchanged since iteration 1 (this review's own parse was not repeated;
+      the invariant reports 0 findings over 25 roster agents and one
+      discovered configuration).
+  - id: AC-F2-2
+    verdict: satisfied
+    evidence: >-
+      Unchanged: 29 child keys, zero hostile names, zero parent reads, the
+      defect-present control. The composed-path arm tests the pure
+      sessionBindingEnvironmentEntries, not a spawn through the composition
+      (F-11, optional item not built).
+  - id: AC-F3-1
+    verdict: satisfied
+    evidence: >-
+      Re-checked at HEAD: packages/core/src/domain/harness-spawn-env.ts
+      lines 77-91 read input.record only for a valueFrom "record" entry and
+      fail harness.spawn.variable-missing naming the variable; the parent
+      branch (line 93) is unreachable for such an entry.
+  - id: AC-F3-2
+    verdict: satisfied
+    evidence: >-
+      packages/core/src/config/harness.ts line 169 refuses valueFrom together
+      with optional; the file is now declared under phase 10.
+  - id: AC-F3-3
+    verdict: satisfied
+    evidence: >-
+      Unchanged; the version probe at production.ts lines 4908-4939 builds
+      its own minimal descriptor with harnessEnvironmentEntries(settings)
+      and no binding entry.
+  - id: AC-F4-1
+    verdict: satisfied
+    evidence: >-
+      The refusal, its grammar, the zero effects and the single-seat arm are
+      driven behaviourally from a validated configuration (partial() and
+      twoSeats() through the delivered parser) and the checkout-source arm at
+      25/26 (tests/behaviour/seat-binding-admission.test.ts). The composed
+      path supplies the gate unconditionally at production.ts line 5359.
+      That injection is not asserted by any test (F-3): the criterion's
+      behaviour holds, the spec's "that injection is asserted" does not.
+  - id: AC-F4-2
+    verdict: satisfied
+    evidence: >-
+      Unchanged: provider.profile.invalid reused, facts in the bounded
+      summary only, no error-table row or envelope member added.
+  - id: AC-F5-1
+    verdict: unproven
+    evidence: >-
+      The fold, the (attempt, session, agent) identity and append-on-change
+      hold at the unit level over every group the projection reads. The
+      projection reads at most 64 sessions per pass and says nothing when it
+      stops (F-1), so a divergent session beyond the bound states no fact at
+      all; proven with a decision-advisor seat on a wrong model that the read
+      never reaches.
+  - id: AC-F5-2
+    verdict: satisfied
+    evidence: >-
+      Closed since iteration 1: the unbound arm is reachable (a null-seat or
+      null-model entry reads unbound, never unobserved; the partial-entry arm
+      at tests/behaviour/seat-binding-pivot.test.ts lines 127-147), the
+      unreadable-store arm appends nothing (production.ts lines 5363-5365
+      answer an empty projection; dispatch.ts lines 1257-1263 catch a throw
+      and state nothing). Coverage of the lane is F-1's subject, not this
+      criterion's arms.
+  - id: AC-F5-3
+    verdict: unproven
+    evidence: >-
+      The code passes every held session id to each pass (dispatch.ts line
+      1258 over heldSessionIds accumulated at lines 1592-1594) and the attempt
+      record carries all of them (line 1379); no test asserts the requested
+      list, and the delivered stall double cannot produce two root ids
+      (F-2). The pass's coverage is bounded at 64 sessions without disclosure
+      (F-1).
+  - id: AC-F5-4
+    verdict: unproven
+    evidence: >-
+      Clause (a): reference-host-pivot.md is now HONEST. It states the
+      116-node tree, the 64-session bound, the 52 unread descendants, the 13
+      recorded agent identities against the 11 classified seats, and the
+      second pm root it does not read; its 64 lines carry session, agent,
+      recorded model, verdict and binding model in roster order; the per-seat
+      rollup names the seven multi-group seats and sums 64 = 64; it carries
+      no account figure; and section 7 no longer attributes the missing seats
+      to the store. What it reports is what the code reads on that lane. But
+      the criterion's own words are "no recorded group is omitted ... a read
+      that omits a recorded group ... fails it", and this read omits: 52
+      nodes under the read root, two recorded seats (decision-advisor,
+      toolsmith) and the second root's subtree. A disclosed bound is not a
+      complete classification, so clause (a) is unproven until the read
+      covers the lane (F-1) or a PM ruling records that a disclosed bounded
+      read satisfies it. Clause (b) is a post-merge obligation and is
+      correctly recorded as outstanding.
+  - id: AC-F6-1
+    verdict: satisfied
+    evidence: >-
+      dispatch status lists each seat and carries the live verification with
+      basis, counts and entries; the read now requests every session id the
+      lane's attempt records carry plus the lane record's own
+      (laneSeatSessionIds, production.ts lines 4833-4847) and appends
+      nothing. The verification's completeness inherits F-1 and its
+      multi-session path is untested (F-2).
+  - id: AC-F6-2
+    verdict: satisfied
+    evidence: >-
+      seatBounds on both forms, the per-seat list on lanes show only,
+      byte-identical member-less output, and the differing verdict lines now
+      precede the matched ones inside the line budget with a full-roster
+      golden (tests/golden/lanes-seat-bounds.test.ts). The human form prints
+      neither the entry truncation nor sessionCap; the machine form does.
+  - id: AC-F6-3
+    verdict: satisfied
+    evidence: >-
+      Strengthened: the projection's SQL selects type plus
+      json_extract(data, '$.agent') and json_extract(data, '$.model'), never
+      the data column, and tests/checks/seat-binding-boundary.test.ts asserts
+      the exact field set of every row the projection receives with the
+      privacy canary absent. This review's statement capture confirms it.
+  - id: AC-F7-1
+    verdict: satisfied
+    evidence: >-
+      The invariant is green on the delivered tree (0 findings, 25 agents)
+      and the omitted-agent class now holds over every profile (F-10 notes
+      that the implemented class is wider than the criterion's wording).
+  - id: AC-F7-2
+    verdict: satisfied
+    evidence: >-
+      Unchanged since iteration 1.
+iteration_1_closure:
+  closed:
+    - F-1 (format gate): pnpm format:check exit 0 over 3 384 files.
+    - F-2 (tree walk): the projection walks parent_id breadth-first from every requested root; the child-session arm fails a root-only read.
+    - F-4 (seatModels): the gate and the read-time resolver supply the selection's substitution-applied map, with an arm.
+    - F-5 (validated record): validatedSeatBindingRecordValues over buildProfileEnvRecord, with an equality arm and a colliding-pair refusal.
+    - F-6 (scope): the nine paths are declared under phase 10.
+    - F-7 (unbound): verdictOf returns unbound for a null-seat entry, with the arm.
+    - F-8 (throw): the comparison is total and shrinks with a counted truncation (24 of 64 entries kept at 16 054 bytes in this review's probe).
+    - F-9 (counts): counts tally the whole pass; the ledger reconciles them with entryCount (80 entries, unbound 20, omitted 16 in this review's probe).
+    - F-10 (data column): json_extract selection pinned on the received rows.
+    - F-11 (README): narrowed to discovered configurations, copilot template named.
+    - F-12 (append result): seat-binding:append-failed reserved ahead of the slice, with an arm.
+    - F-13 (line budget): differing verdicts first, full-roster golden.
+    - F-14 (omitted-agent): evaluated over every profile, with an arm.
+    - F-17 (quiet tree): clean at start and end; the in-flight edits are committed and reviewed here.
+    - F-18 (plan diff): unchanged, tooling note (F-13 here).
+  closed_in_code_unverified_by_test:
+    - F-3 (every session id): the code is right; no test asserts it, and the pm-notes claim an arm that does not exist (F-2 here).
+  closed_as_optional:
+    - F-15 and F-16 are closed by the arms of F-2 and F-16's item respectively; F-16's composed-spawn arm was not built and was optional (F-11 here).
+  reopened_as_new:
+    - F-2's fix introduced the walk bound that F-1 here reports; F-3's fix is F-2 here.
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/harness/telemetry-opencode.ts:735
+    message: >-
+      The tree walk the critical fix added is bounded at the capture's
+      HARNESS_MAX_SESSIONS = 64 (maxSessions, default 64; production passes
+      none, so 64 binds everywhere) and stops SILENTLY. SeatBindingProjectionSession
+      carries sessionId, groups and an optional sessionCap for the
+      per-session GROUP cap only; nothing on the port's return, in
+      compareSeatBinding, in the EVT-1 record, on dispatch status or on lanes
+      show states that the walk was cut, so the kept sessions read as the
+      whole lane and counts (DM-7 v1.9: "the WHOLE pass") count half a lane.
+      Proven twice in this review's probes: a root with 100 runner children
+      followed by 5 decision-advisor children on a wrong model returns 64
+      sessions naming pm and runner only, so a whole divergent seat is
+      invisible with no disclosure (the RSK-11 detection class); a 151-node
+      tree returns 64 sessions whose only member keys are sessionId and
+      groups. The reference lane exceeds the bound (116 nodes under the read
+      root, 64 read; 13 recorded agent identities, 11 classified; the second
+      root unread), so AC-F5-4 clause (a)'s "a read that omits a recorded
+      group fails it" is unmet by a disclosed bound, and the plan's trigger
+      "the reference-host evidence omits a recorded group" is tripped. DEC-16
+      lists three boundaries and this is a fourth; no seat-binding test sets
+      maxSessions. The capture's own sessionTruncation does not cover this
+      case (it compares sessions considered with the number of held ROOTS),
+      so there is no disclosure to mirror.
+    suggestion: >-
+      Give the identity-only read its own declared session bound, larger
+      than a lane's realistic session count (its motivation is not the
+      capture's spend read), as a named constant; disclose a walk-level cut
+      as an additive, closed, integer-only member on the port's return,
+      carried into EVT-1 and both surfaces and absent when nothing was cut
+      (a payload member needs the spec revision first, per the plan's own
+      closed-set trigger); state the bound in DEC-16 and NFR-5; add an arm
+      over a tree wider than the bound asserting the disclosure and one
+      asserting a last-sorting divergent seat is read; then redo the
+      reference-host read over the whole tree and both roots, and rewrite
+      reference-host-pivot.md.
+  - id: F-2
+    severity: high
+    confidence: high
+    category: testing
+    location: tests/behaviour/seat-binding-pivot.test.ts:625
+    message: >-
+      Iteration 1's F-3 fix is in the code but is asserted by no test, and
+      the completion evidence says otherwise. Every injected projection in
+      the one file that injects seatBindingProjection reads sessionIds[0]
+      (lines 625, 648-650, 677-679, 697, 717-719, 737) and none asserts the
+      requested list; seatBindingProjection is injected nowhere else in the
+      tree. The pm-notes phase-10 entry (chg-GH-422-pm-notes.yaml line 1079)
+      states "with an arm asserting the requested list after a restart":
+      that arm does not exist. The delivered stall double models a restart
+      as a RESUME of the same ses-loop-1 (tests/fixtures/dispatch/parity/terminate.ts
+      lines 271-283), so the runLane harness cannot produce two distinct root
+      ids and the arm cannot be built on it as it stands (this review's
+      probe: both passes receive ["ses-loop-1"]). Reverting
+      runSeatBindingPass to [heldSession.sessionId] leaves the suite green.
+      laneSeatSessionIds, the status-side half of the fix, is likewise
+      untested with a lane whose attempt records name different roots (the
+      status golden uses one session-422). A completion entry that names a
+      test which does not exist is how an unmet item reaches dod_check.
+    suggestion: >-
+      Add a dispatch double whose second acquisition returns a distinct
+      session id (a fresh spawn on restart, or a wrapper that issues a new
+      id), assert that each later pass and the terminal pass receive every
+      held id in acquisition order, assert the attempt record's sessionIds,
+      and add a status arm with two attempt records naming different roots
+      asserting both are requested. Correct the pm-notes sentence.
+  - id: F-3
+    severity: high
+    confidence: high
+    category: testing
+    location: packages/cli/src/production.ts:5354
+    message: >-
+      The gate's injection into the composed dispatch path is unasserted.
+      Every test that asserts the coverage refusal
+      (tests/behaviour/seat-binding-admission.test.ts line 141,
+      tests/checks/seat-binding-vocabulary.test.ts line 59) hand-injects
+      seatBindingCoverage into runDispatch; no test drives
+      createProductionComposer with a partial profile (every test asserting
+      "does not bind seat" calls runDispatch directly). The test plan's
+      TC-SEATB-ADMIT-001 step 8 requires "the production composition ... the
+      composer the CLI uses, not a hand-built port bundle ... assert that the
+      composed path supplied the coverage gate (the injection is observed,
+      not assumed)", with two negative controls (drop the gate; gate it
+      behind a switch) that today fail no test. The comment at lines
+      5354-5358 ("the injection is asserted by TC-SEATB-ADMIT-001 step 8") is
+      therefore not true, and the plan's own trigger names "the production
+      composition's injection is left unasserted" a stop. The code is right:
+      line 5359 supplies the gate unconditionally.
+    suggestion: >-
+      One arm through createProductionComposer over a scratch checkout and
+      state root with the partial document, asserting the refusal with the
+      pinned code and summary; and a structural pin that the composed
+      dispatch ports carry a defined seatBindingCoverage. Correct the
+      comment.
+  - id: F-4
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/checks/fixture-store-shape.test.ts:68
+    message: >-
+      One changed path sits outside every declared scope. Mechanical audit
+      over git diff --name-only main-tools...HEAD: 95 paths outside the
+      change folder, 94 declared, 1 undeclared. The edit is necessary and
+      correct (the old arm forbade the string json_extract, the mechanism
+      F-10 requires; the new arm forbids the content paths and SELECT data).
+      It was committed in bf0b0a6d2 without prior declaration and disclosed
+      in the pm-notes one commit later, which still asks for a plan revision.
+      Decision: an acceptable declared-late deviation in substance (honest,
+      necessary, bounded, and the plan's remedy for its trigger is "declare
+      it"), but plan compliance is FAIL at HEAD because phase 10's exit
+      criterion is a mechanical audit with no undeclared path and the plan's
+      rule is declare-before-commit. No other changed path is undeclared.
+    suggestion: >-
+      Phase 11 below declares the path under its own scope (the A41
+      precedent); the PM and plan-writer decide whether to back-declare it
+      under phase 10 in the next plan revision. No content change.
+  - id: F-5
+    severity: low
+    confidence: high
+    category: documentation
+    location: packages/core/src/app/dispatch.ts:1351
+    message: >-
+      The evidence-ref reservation comments are stale by one after
+      seat-binding:append-failed joined the block: "beside the five delivered
+      disclosures ... the block's maximum is seven" (lines 1351-1353) and
+      "the block's maximum is nine of the sixteen-reference budget" (lines
+      1355-1357) now read six, eight and ten. No test pins the block size.
+    suggestion: >-
+      Update the three numbers, or state the block's size once without the
+      arithmetic.
+  - id: F-6
+    severity: low
+    confidence: high
+    category: documentation
+    location: packages/core/src/app/dispatch-seat-binding.ts:83
+    message: >-
+      Seven in-code review citations do not resolve to the committed
+      code-review/review-iter-1.yaml: fitPayload (line 83) and the dispatch.ts
+      comparison guard (line 1265) cite "review F-4", which is the
+      substitution finding (the payload bound is F-8); verdictOf (line 64)
+      cites "review F-5" for the unbound verdict (F-7); the append-failed
+      disclosure (dispatch.ts line 1201) cites "review F-10" (F-12); and
+      omitted-agent cites "review F-12" in scripts/checks/harness-seat-binding.ts
+      line 209 and tests/checks/harness-seat-binding-invariant.test.ts
+      lines 55 and 216 (F-14). Two more (F-7 on the gate, F-6 on the closed
+      key sets) name findings the persisted artifact does not carry. Five
+      others (F-3, F-4 on seatModels, F-5 on the validated record, F-9, F-13)
+      match. A reader following a comment to the committed review lands on
+      the wrong finding.
+    suggestion: >-
+      Align the citations to review-iter-1.yaml's ids, or cite the finding by
+      subject rather than number.
+  - id: F-7
+    severity: low
+    confidence: medium
+    category: correctness
+    location: packages/core/src/app/dispatch-seat-binding.ts:148
+    message: >-
+      Entries are sorted with out-of-roster agents last and every cut (the
+      64-entry bound here, the 16 KiB shrink in fitPayload) removes from the
+      tail, so the RSK-11 detection class is structurally the first to lose
+      its per-entry identity. Probe: 60 matched plus 20 unbound groups give
+      counts.unbound 20 (the whole pass, per F-9) but entries keep 4 unbound
+      and differingIdentityCount(fold) is 4, so seatBounds.diverged reads 4
+      while counts.unbound reads 20. Spec v1.9 DM-7 records that the fold
+      and the lane summary read the kept entries, so the disagreement is a
+      decision, not an unrecorded defect; the residual is what a large lane
+      loses first, and it grows once F-1 lets the walk read the whole lane.
+      Separately, truncation carries cap 64 when the byte bound, not the
+      entry bound, did the cutting (24 kept, {omitted: 40, cap: 64}), while
+      EVT-1 still words the member as "when the entry bound of 64 was
+      reached".
+    suggestion: >-
+      Within the roster rule, order differing verdicts before matched ones
+      before the cut, or fold over the whole entry set and carry the fold's
+      differing count; word EVT-1's truncation sentence to cover the byte
+      bound.
+  - id: F-8
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-seat-binding.ts:232
+    message: >-
+      seatBindingEntryKey is computed over the kept entries only, so two
+      passes whose kept prefix is identical but whose cut tails differ
+      compare equal and the second appends nothing; a divergence that first
+      appears beyond the bound between two passes is never recorded as a new
+      record. Reachable only past the 64-entry or 16 KiB bound, and
+      consistent with the spec's "entry set" wording.
+    suggestion: >-
+      Include counts in the key, or state the limit beside the append-on-change
+      rule.
+  - id: F-9
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:4888
+    message: >-
+      compareSeatBinding is outside the try in statusSeatFacts while the
+      engine guards it (dispatch.ts lines 1266-1280). The comparison is
+      total (this review's probe over empty, empty-identity and 1 000-entry
+      inputs threw nothing), so no throw path exists today; the asymmetry is
+      against phase 10's own "guard both callers" wording only.
+    suggestion: >-
+      Optional: wrap it for symmetry, or drop the wording.
+  - id: F-10
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: scripts/checks/harness-seat-binding.ts:209
+    message: >-
+      omitted-agent is now an agent that ANY profile fails to bind (the
+      detail names the omitting profiles), which is wider than AC-F7-1's "an
+      agent definition present in the checkout that no profile binds". It is
+      stricter, passes on the delivered tree, and its detail text is
+      accurate; a future profile that intentionally serves a subset would
+      fail the invariant.
+    suggestion: >-
+      State the wider class in AC-F7-1, or narrow the check to the
+      criterion's wording.
+  - id: F-11
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/behaviour/seat-binding-hostile-env.test.ts:156
+    message: >-
+      Iteration 1's F-16 optional composed-spawn arm is not built (the
+      pm-notes say so); the composed-path arm tests the pure
+      sessionBindingEnvironmentEntries, and the builder-level arms still
+      build the record with the plain seatBindingRecordValues rather than
+      the validated path the lane now uses. The validated path's behaviour
+      is covered in seat-binding-set.test.ts.
+    suggestion: >-
+      No action required; optional as before.
+  - id: F-12
+    severity: info
+    confidence: high
+    category: process
+    location: packages/adapters/src/harness/telemetry-opencode.ts:696
+    message: >-
+      The commit primitive labelled the remediation 7b4ab7887 "docs(GH-422):
+      update .opencode/README.md" (36 files, 27 of them TypeScript including
+      the critical projection fix) and bf0b0a6d2 "docs(GH-422): update
+      packages/core/src/provider/seat-binding.ts". The commit-range gate
+      passes (34 commits, 0 offending), so this is not a gate failure; but
+      the critical fix is not locatable by message in the history.
+    suggestion: >-
+      A tooling note for the PM (as iteration 1 F-18 was), not a GH-422
+      remediation item.
+  - id: F-13
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-plan.yaml:2293
+    message: >-
+      jaiship plan diff GH-422 --against main-tools still answers
+      input.value.rejected ("repository diff for GH-422 could not be read"),
+      so the tool's scope audit was unavailable again and F-4 was established
+      by a mechanical audit over the parsed plan (iteration 1 F-18).
+    suggestion: >-
+      The PM notes it for the tooling's own tracker.
+remediation:
+  - order: 1
+    finding: F-1
+    action: >-
+      Give the identity-only walk its own declared, larger session bound as a
+      named constant; disclose a walk-level cut as an additive closed
+      integer-only member on the port's return, carried into EVT-1 and both
+      surfaces (spec and test plan revised first); state the bound in DEC-16
+      and NFR-5; add the wide-tree and last-sorting-seat arms.
+  - order: 2
+    finding: F-1
+    action: >-
+      Redo the reference-host read over the whole tree and both roots with
+      the corrected read; rewrite reference-host-pivot.md with one line per
+      recorded group, the per-seat rollup naming all 13 recorded seats and
+      every multi-group seat, the per-verdict counts, and a section 7 that
+      states the tree's true size; the PM re-records the phase-8 evidence.
+  - order: 3
+    finding: F-2
+    action: >-
+      Build a restart double that issues a distinct session id; assert every
+      later pass and the terminal pass receive every held id; assert the
+      attempt record's sessionIds; add the two-root status arm; correct the
+      pm-notes sentence.
+  - order: 4
+    finding: F-3
+    action: >-
+      Drive createProductionComposer over a scratch checkout with the partial
+      document and assert the refusal; pin structurally that the composed
+      ports carry the gate; correct the production.ts comment.
+  - order: 5
+    finding: F-4
+    action: >-
+      Declare tests/checks/fixture-store-shape.test.ts (phase 11's scope
+      below; the PM and plan-writer may back-declare it under phase 10).
+  - order: 6
+    finding: F-5
+    action: >-
+      Update the evidence-ref reservation counts in dispatch.ts.
+  - order: 7
+    finding: F-6
+    action: >-
+      Align the in-code review citations to review-iter-1.yaml.
+  - order: 8
+    finding: F-7
+    action: >-
+      Order differing verdicts before the cut or fold over the whole entry
+      set; word EVT-1's truncation sentence for the byte bound.
+  - order: 9
+    finding: F-8
+    action: >-
+      Include counts in the append-on-change key, or state the limit.
+  - order: 10
+    finding: F-10
+    action: >-
+      State the omitted-agent class in AC-F7-1 as implemented, or narrow it.
+reviewed_at: 2026-12-01T23:50:46Z
+next_step: EXECUTE_REMEDIATION_PHASE
+next_step_note: >-
+  Append plan phase 11 (delivery) from this list, execute orders 1 to 8 there
+  on a quiet tree (orders 9 and 10 are the PM's and spec-writer's), and
+  re-review iteration 3. The change is NOT ready for quality gates: phase 11
+  must land first, and the lifecycle quality_gates phase then runs the
+  aggregate pnpm check once.
+quality_gates_readiness:
+  ready: false
+  gates_run_here:
+    - "pnpm format:check -> exit 0, 3 384 files, no fixes"
+    - "pnpm lint -> exit 0 (145 warnings, 54 infos, all pre-existing; 0 diagnostics on any changed file)"
+    - "pnpm typecheck -> exit 0"
+    - "pnpm check:boundaries -> exit 0 (545 modules; ambient-globals, workspace-entrypoints, secret-read-boundary OK)"
+  would_pnpm_check_fail: >-
+    Nothing this review ran suggests it. Beyond the four gates above, the
+    targeted seat-binding and inventory battery (23 suites, 278 pass, 0
+    fail), scripts/checks/harness-seat-binding.ts (0 findings),
+    forbidden-literals, new-code-naming, check:memory, exports-parity,
+    check:prompt, check:vocabulary-prose and allowlist-tripwire are green,
+    and the commit-range gate passes over 34 commits. pnpm check itself was
+    not run, by instruction; the full bun battery is the lifecycle
+    quality_gates phase's to run.
+commands_run:
+  - "git status --porcelain at review start and end (clean); HEAD c0a332897a77e4fdf724930b0b56ee7da79d3e4c; merge-base with main-tools 571c9353c48ca59a8cbe58b62e262e4827f36bc3; 34 commits; 95 changed paths outside the change folder"
+  - "pnpm format:check -> exit 0, 3384 files"
+  - "pnpm lint -> exit 0; biome lint --max-diagnostics=400 --reporter=json: 145 warnings, 54 infos, 0 on changed files"
+  - "pnpm typecheck -> exit 0"
+  - "pnpm check:boundaries -> exit 0"
+  - "bun test over the 23 phase-10 suites -> 278 pass, 0 fail, 2015 expect() calls"
+  - "bun run scripts/checks/harness-seat-binding.ts -> 0 findings over 25 roster agents, 1 discovered configuration"
+  - "forbidden-literals, new-code-naming, check:memory, exports-parity, check:prompt, check:vocabulary-prose, allowlist-tripwire -> all exit 0"
+  - "bash ./scripts/lint-commit-range.sh --base main-tools -> PASS, 34 commits, 0 offending"
+  - "jaiship plan validate GH-422 -> verdict=valid readyForDevelopment=true; jaiship plan diff GH-422 --against main-tools -> input.value.rejected"
+  - "mechanical scope audit (bun, yaml parse of the plan, glob * as zero-or-more) -> 95 changed, 94 declared, 1 undeclared"
+  - "reviewer probe A (tmp/tmpdir/gh422-review2/probe/oracle.probe.test.ts): the projection's (session, agent, model) set against the delivered extractor's records[] on 22 fixture variants, rootGroups 17 and store A -> the projection never drops a captured group; equality on every variant except the stated 17-group cap boundary (the two 16-sets differ as DEC-16 states); the no-cost-column variant fails in the fixture builder itself"
+  - "reviewer probe B: the root id alone reaches ses_child_a on multi-group and both children on store A; a root-only read omits them and fails the arm at seat-binding-pivot.test.ts:318"
+  - "reviewer probe G (statement capture): SELECT id, parent_id, agent, model FROM session_v2; SELECT id FROM session_v2 WHERE parent_id = ? ORDER BY id LIMIT 65; SELECT type, json_extract(data, '$.agent') AS agent, json_extract(data, '$.model') AS model FROM session_message WHERE session_id = ? AND type IN (...) ORDER BY seq LIMIT 512; PRAGMA query_only = ON; no data, cost, tokens_ or content selected"
+  - "reviewer probe C: a restart lane over the delivered stall double -> acquisitions 2, each pass requested [\"ses-loop-1\"] (the double resumes the same session; it cannot produce two root ids)"
+  - "reviewer probe D: 60 matched + 20 unbound -> entryCount 80, kept 64, truncation {omitted 16, cap 64}, counts.unbound 20, fold differing 4"
+  - "reviewer probe E: 64 entries at 200 bytes -> no throw, 24 kept, 16 054 bytes, truncation {omitted 40, cap 64}, ledger-valid"
+  - "reviewer probe H: a 151-node tree -> 64 sessions, member keys sessionId and groups only; the capture's sessionTruncation is undefined on the same tree"
+  - "reviewer probe H2: 100 runner children then 5 decision-advisor children on a wrong model -> 64 sessions, agents pm and runner only"
+  - "grep: seatBindingProjection injected only in seat-binding-pivot.test.ts, every injection reads sessionIds[0]; no test asserts 'does not bind seat' through createProductionComposer; no seat-binding test sets maxSessions; SeatBindingProjectionSession has no walk-cap member"
+review_environment_note: >-
+  The tree was clean when this review began and is clean at its end; every
+  probe lives under tmp/ (git-ignored) with its own bunfig so bun's
+  pathIgnorePatterns does not exclude it, and no source file was modified.
+  Every code statement was read from HEAD and exercised there. The
+  reference host's live store was not read by this review: the evidence
+  assessment is against what the delivered code would read on that lane
+  given the document's own stated facts.

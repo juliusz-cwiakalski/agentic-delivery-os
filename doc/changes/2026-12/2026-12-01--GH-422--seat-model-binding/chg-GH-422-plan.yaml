@@ -2,6 +2,43 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
+# Plan revision v1.12 (2026-12-02): the current revision, appended by the
+# reviewer from code-review/review-iter-2.yaml (FAIL at HEAD c0a33289: 3
+# high, 4 low and 6 info findings; 15 of the 18 acceptance criteria
+# satisfied and 3 unproven). Phase 11 (delivery) is appended as the code
+# review remediation of iteration 2. Phases 1-10 keep their ids, order,
+# kinds, titles, summaries, scopes, verify lines and exit criteria
+# unchanged; no progress is recorded here; and this row supersedes v1.11's
+# "the current revision" label rather than rewriting it. The scope moves by
+# NO phase-1-to-10 entry: every path phase 11 declares is a path a phase
+# already declares or the one path the iteration-2 scope audit found
+# outside every phase (94 of 95 declared). Changelog, each row naming the
+# change and the review finding it is traceable to:
+#   A43 phase 11 is appended from review-iter-2.yaml's ordered remediation
+#       list, its comment block carrying the reviewer's items in order, its
+#       verify lines the targeted suites, the format and lint checks, the
+#       boundaries, the typecheck, the two plan gates and the whitespace
+#       check, and its exit criteria the closure of every finding the phase
+#       owns. The aggregate gate stays at the lifecycle quality_gates phase
+#       on a quiet tree. Sources: review-iter-2.yaml findings F-1 to F-13
+#       and its `remediation` list.
+#   A44 the one undeclared path (F-4: tests/checks/fixture-store-shape.test.ts,
+#       committed in bf0b0a6d2 before its pm-notes disclosure) is declared
+#       under phase 11's own scope, so a remediation edit to it is declared;
+#       whether to back-declare it under phase 10 is the PM's and the
+#       plan-writer's next revision. This row does not edit a
+#       phase-1-to-10 scope.
+#   A45 the three high findings are recorded here so a reader of the plan
+#       sees them before the phase: the identity-only walk is bounded at the
+#       capture's 64 sessions and stops silently (F-1; AC-F5-4 clause (a)'s
+#       "a read that omits a recorded group fails it" is unmet on the
+#       reference lane by a disclosed bound); the F-3 fix of iteration 1 is
+#       in the code and asserted by no test, and the pm-notes claim an arm
+#       that does not exist (F-2); and the gate's injection into the
+#       production composition is unasserted (F-3; the plan's own trigger
+#       names it a stop). A payload member for F-1's disclosure needs the
+#       spec and test plan revised first, per the closed-set trigger.
+#
 # Plan revision v1.11 (2026-12-01): the current revision, appended by the
 # reviewer from code-review/review-iter-1.yaml (FAIL at HEAD c3fb8fe9: 1
 # critical, 3 high, 6 medium, 4 low and 4 info findings; 13 of the 18
@@ -5294,6 +5331,205 @@ phases:
         role: producer
       - kind: contract-file
         target: packages/core/src/contracts/harness.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/production.ts
+        role: consumer
+  - id: 11
+    title: "Code Review Remediation (Iteration 2)"
+    kind: delivery
+    summary: "close the second review's findings: disclose and widen the identity-only walk's session bound, assert the every-session-id pass and the gate's injection, declare the one late path, and reconcile the small residuals"
+    # AC: none new. This is a compliance and quality remediation of the
+    # iteration-1 remediation. It restores the acceptance criteria iteration 2
+    # found unproven at HEAD c0a33289 (AC-F5-1, AC-F5-3 and AC-F5-4 clause (a))
+    # and keeps every satisfied criterion satisfied. No acceptance criterion in
+    # spec section 17 is added, removed or reworded by this phase; where an
+    # item needs a spec decision (F-1's bound and disclosure member, F-7's cut
+    # order, F-10's class) the spec and the test plan are in scope for the
+    # PM's recorded revision, never for a silent rewording. Clause (b) of
+    # AC-F5-4 stays a post-merge obligation and is claimed satisfied nowhere.
+    # TC ownership: none moves. Arms are added inside their existing suites.
+    #
+    # Appended at plan v1.12 from code-review/review-iter-2.yaml (FAIL at
+    # c0a33289: 3 high, 4 low and 6 info). The second review found fourteen of
+    # iteration 1's eighteen findings closed in the code and verified by probe,
+    # and three blocking gaps. The reviewer's ordered items, exactly:
+    #
+    # 1 (F-1, high; AC-F5-1, AC-F5-4 clause (a), DEC-16, NFR-5) The tree walk
+    #   createOpencodeSeatProjection added is bounded at the capture's
+    #   HARNESS_MAX_SESSIONS (64; production passes no maxSessions) and stops
+    #   SILENTLY: SeatBindingProjectionSession carries no member for a
+    #   walk-level cut, so compareSeatBinding, the EVT-1 record, dispatch
+    #   status and lanes show present the kept sessions as the whole lane. On
+    #   the reference lane that is 64 of 116 nodes, 11 of 13 recorded seats,
+    #   and the second root unread; a divergent seat whose sessions sort
+    #   last is invisible (the RSK-11 class). Give the identity-only read its
+    #   OWN declared, larger session bound as a named constant (the capture's
+    #   spend-read motivation is not its own); disclose a walk-level cut as
+    #   an additive, closed, integer-only member on the port's return that
+    #   the record and both surfaces carry and that is absent when nothing
+    #   was cut (the payload member is added only after the spec and test
+    #   plan revise EVT-1's closed set, per the closed-set trigger); state the
+    #   bound in DEC-16 as a fourth boundary and in NFR-5; add an arm over a
+    #   tree wider than the bound asserting the disclosure, and one asserting
+    #   a last-sorting divergent seat is read.
+    # 2 (F-1; AC-F5-4 clause (a)) Redo the reference-host read with the
+    #   corrected projection over the WHOLE tree and BOTH roots the lane's
+    #   records name, and rewrite reference-host-pivot.md: one line per
+    #   recorded group, the per-seat rollup naming all 13 recorded seats and
+    #   every multi-group seat, the per-verdict counts, and a section 7 that
+    #   states the tree's true size. Still identity-only, still no account
+    #   figure, still no lane dispatched or synthesised. The PM re-records
+    #   the phase-8 evidence; clause (b) stays outstanding.
+    # 3 (F-2, high; iteration 1's F-3, AC-F5-3, AC-F6-1) The every-held-
+    #   session-id pass is in the code and asserted by NO test; every
+    #   injected projection reads sessionIds[0]; the pm-notes phase-10 entry
+    #   claims an arm that does not exist; and the delivered stall double
+    #   resumes the same session on a restart, so it cannot produce two root
+    #   ids. Add a restart double that issues a distinct session id, assert
+    #   every later pass and the terminal pass receive every held id in
+    #   acquisition order, assert the attempt record's sessionIds, add a
+    #   status arm with two attempt records naming different roots asserting
+    #   both are requested, and correct the pm-notes sentence.
+    # 4 (F-3, high; spec F-4's one gate architecture, TC-SEATB-ADMIT-001 step
+    #   8) The gate's injection into the composed dispatch path is unasserted:
+    #   every refusal test hand-injects seatBindingCoverage into runDispatch,
+    #   and the production.ts comment that cites step 8 is not true. Drive
+    #   createProductionComposer over a scratch checkout and state root with
+    #   the partial document and assert the refusal with the pinned code and
+    #   summary; pin structurally that the composed dispatch ports carry a
+    #   defined seatBindingCoverage; correct the comment.
+    # 5 (F-4, low) tests/checks/fixture-store-shape.test.ts is declared here
+    #   (A44); the PM and plan-writer decide whether to back-declare it under
+    #   phase 10. No content change.
+    # 6 (F-5, low) dispatch.ts's evidence-ref reservation comments say five,
+    #   seven and nine; with seat-binding:append-failed they are six, eight
+    #   and ten.
+    # 7 (F-6, low) Seven in-code review citations do not resolve to the
+    #   committed review-iter-1.yaml (F-4 for the payload bound, F-5 for the
+    #   unbound verdict, F-10 for the append disclosure, F-12 for
+    #   omitted-agent, and F-7/F-6 for findings it does not carry). Align them
+    #   to the committed ids.
+    # 8 (F-7, low; DM-7, EVT-1) Every cut removes from the tail, where the
+    #   out-of-roster entries sort, so the detection class loses its
+    #   per-entry identity first and the lane summary's diverged count reads
+    #   the kept slice (4 while counts.unbound reads 20). Order differing
+    #   verdicts before the cut within the roster rule, or fold over the whole
+    #   entry set; word EVT-1's truncation sentence for the byte bound.
+    # 9 (F-8, info; PM and spec-writer) Include counts in the append-on-change
+    #   key or state the limit; (F-10, info) state omitted-agent's class in
+    #   AC-F7-1 as implemented or narrow it.
+    #
+    # Deliberately not in this phase: F-9 (the comparison is total; the
+    #   unguarded status caller is a wording asymmetry), F-11 (iteration 1's
+    #   optional composed-spawn arm), F-12 and F-13 (tooling notes for the
+    #   PM: the commit primitive's docs-typed remediation commits, and
+    #   `jaiship plan diff` answering input.value.rejected).
+    #
+    # Fences: no acceptance criterion is reworded to go green; the delivered
+    # capture is untouched; the new disclosure member is additive, closed and
+    # integer-only, absent when nothing was cut, and never carries an array;
+    # no cost, token, balance, quota or price value and no content reaches the
+    # record, a surface, an evidence file, the pull request or a pm-notes
+    # note (the evidence rewrite of item 2 is read identity-only, as
+    # before); the projection never writes the harness store; the per-spawn
+    # single-seat binding and the delivered targetSeatName are unchanged; no
+    # new command, verb, flag, record kind, event kind or bypass construct
+    # appears; and the full battery is not started inside this phase.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/seat-binding-pivot.test.ts tests/behaviour/seat-binding-admission.test.ts tests/behaviour/seat-binding-status-basis.test.ts tests/behaviour/seat-binding-hostile-env.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-boundary.test.ts tests/checks/seat-binding-evidence-bounds.test.ts tests/checks/seat-binding-privacy.test.ts tests/checks/seat-binding-vocabulary.test.ts tests/checks/fixture-store-shape.test.ts tests/checks/ci-checks.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/golden/dispatch-status-seats.test.ts tests/golden/lanes-seat-bounds.test.ts tests/structure/harness-seat-binding-roster.test.ts tests/structure/content-inventory.test.ts tests/structure/dispatch-contract.test.ts tests/behaviour/dispatch-production-worktree.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/harness-seat-binding.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir node_modules/.bin/jaiship plan validate GH-422
+    # Verify: TMPDIR=$PWD/tmp/tmpdir node_modules/.bin/jaiship lint plan GH-422
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0 on a quiet tree, and the lifecycle
+    #     quality_gates phase then runs the aggregate `pnpm check` green with
+    #     every suite executed;
+    #   - F-1: a tree wider than the walk's bound yields the disclosure on the
+    #     port, the record and both surfaces, absent when nothing was cut; a
+    #     last-sorting divergent seat is read and classified; DEC-16 and NFR-5
+    #     state the bound; no account figure or content reaches any surface;
+    #   - AC-F5-4 clause (a): reference-host-pivot.md lists one line per
+    #     recorded group over the whole tree and both roots (no group omitted,
+    #     none invented, each classified exactly once), the per-seat rollup
+    #     names all 13 recorded seats and every seat with more than one group,
+    #     its section 7 states the true size, no account figure appears, and
+    #     clause (b) is still recorded as outstanding;
+    #   - F-2: after a restart every pass requests every root session id the
+    #     attempt holds and a test asserts it; the attempt record's
+    #     sessionIds are asserted; `dispatch status` requests every root the
+    #     lane's attempt records name and a test asserts it; the pm-notes
+    #     sentence is corrected;
+    #   - F-3: a test drives the production composer with the partial
+    #     document and observes the refusal and the injected gate; the
+    #     production.ts comment is true;
+    #   - F-4: a mechanical scope audit over the branch finds no undeclared
+    #     path;
+    #   - F-5, F-6, F-7: the reservation counts are current, every in-code
+    #     review citation resolves to the committed review, and the cut no
+    #     longer drops the differing entries first (or the fold reads the
+    #     whole entry set), with EVT-1's truncation sentence covering the
+    #     byte bound;
+    #   - only the declared paths and the change folder changed.
+    scope:
+      files:
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-plan.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-pm-notes.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-spec.md
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-test-plan.md
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/code-review/review-iter-2.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/reference-host-pivot.md
+        - doc/spec/features/feature-dispatch-engine.md
+        - doc/spec/features/feature-harness-adapters.md
+        - doc/spec/nonfunctional.md
+        - packages/adapters/src/harness/telemetry-opencode.ts
+        - packages/cli/src/edge.ts
+        - packages/cli/src/output/dispatch-text.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/app/dispatch-lane-view.ts
+        - packages/core/src/app/dispatch-ledger.ts
+        - packages/core/src/app/dispatch-seat-binding.ts
+        - packages/core/src/app/dispatch.ts
+        - packages/core/src/contracts/dispatch.ts
+        - packages/core/src/contracts/harness-telemetry.ts
+        - packages/core/src/domain/dispatch-operator-view.ts
+        - packages/core/src/domain/queue-lanes.ts
+        - scripts/checks/harness-seat-binding.ts
+        - tests/behaviour/dispatch-production-worktree.test.ts
+        - tests/behaviour/seat-binding-admission.test.ts
+        - tests/behaviour/seat-binding-hostile-env.test.ts
+        - tests/behaviour/seat-binding-pivot.test.ts
+        - tests/behaviour/seat-binding-status-basis.test.ts
+        - tests/checks/ci-checks.test.ts
+        - tests/checks/fixture-store-shape.test.ts
+        - tests/checks/harness-seat-binding-invariant.test.ts
+        - tests/checks/seat-binding-boundary.test.ts
+        - tests/checks/seat-binding-evidence-bounds.test.ts
+        - tests/checks/seat-binding-privacy.test.ts
+        - tests/checks/seat-binding-vocabulary.test.ts
+        - tests/golden/dispatch-status-seats.test.ts
+        - tests/golden/lanes-seat-bounds.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/dispatch-contract.test.ts
+        - tests/structure/harness-seat-binding-roster.test.ts
+      packages:
+        - packages/core/src/*/seat-binding*.ts
+        - packages/core/src/app/dispatch-seat-binding*.ts
+      folders:
+        - tests/fixtures/seat-binding
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/dispatch.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/harness-telemetry.ts
         role: producer
       - kind: contract-file
         target: packages/cli/src/production.ts
