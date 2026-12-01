@@ -105,8 +105,8 @@ export const validatedSeatBindingRecordValues = (input: {
   | { readonly ok: true; readonly value: SeatBindingRecordValues }
   | { readonly ok: false; readonly summary: string } => {
   // The allowlist is the product's OWN grammar for the supplied prefix, derived
-  // rather than copied, so the compatibility alias (`delivery-os` -> a
-  // two-token prefix) validates exactly like the primary name and an
+  // rather than copied, so the compatibility alias (a two-token prefix)
+  // validates exactly like the primary name and an
   // undeclared name is still refused.
   const prefix = input.namePrefix.replace(/_+$/, "").toUpperCase();
   const built = buildProfileEnvRecord({
