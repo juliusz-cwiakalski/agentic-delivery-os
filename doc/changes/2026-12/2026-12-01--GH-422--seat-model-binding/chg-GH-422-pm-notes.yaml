@@ -932,3 +932,75 @@ notes:
       evidence-file scan now covering both committed evidence files.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 9 — the finalize and handover declaration (declaration only:
+      this phase authors no current-truth page, runs no aggregate gate, creates
+      no pull request and pushes nothing; those are lifecycle phases 7, 9 and 11
+      respectively). It is recorded here, in the change folder, because the
+      plan's phase 9 declares the current-truth pages whose handover it
+      describes and no delivery artifact of its own, and the commit primitive
+      stages no untracked file outside a declared scope. (1) THE DOCUMENTATION
+      RECONCILIATION INPUT is the page list the plan's phase-9 block carries,
+      one reason per page and unchanged: feature-provider-profiles.md (the seat
+      table's binding statement, the replaced "no per-seat model variable
+      family" line, the agent-keyed record DM-5, the narrowed binding resolution
+      beside the unchanged `targetSeatName`, DEC-14, and the brand-prefix source
+      with RSK-12 and the adopter statement); feature-harness-adapters.md (the
+      record-only marker DM-6, the derived declared entries and their
+      confinement F-3, the replacement of "declares no model variable", the one
+      declared identity-only projection with its three stated boundaries and the
+      "no account figure and no content" guarantee, and the copilot template's
+      deferred conversion); feature-dispatch-engine.md (the admission gate and
+      ruling R21(b)'s one architecture, the three-source roster DM-10/DEC-17
+      with RSK-11, the lane's `seats`, the record kind EVT-1 with `sessionCap`,
+      the two read surfaces with the disclosed basis, and the per-moment write
+      bound); feature-state-layer.md (the record kind, its bounds, its
+      `sessionCap` and its "not an event-taxonomy kind" statement); 
+      feature-config-layer.md (the record-only entry and its validation);
+      feature-scheduling-engine.md (`seatBounds` on both forms, the detail on
+      `lanes show` only, one family read per listed lane); the three M1 command
+      reference pages; and, only if reached, feature-cli-entrypoint.md (no
+      command, flag or help entry changed), feature-event-taxonomy.md,
+      feature-result-contract.md, feature-agents-and-commands.md (unreached: the
+      configuration carrier shipped), feature-board.md, doc/spec/nonfunctional.md
+      (the read posture and NFR-4/NFR-5), doc/guides/engine-first-operations.md
+      (reading a verdict and the honest limits), the two test-spec pages,
+      doc/decisions/00-register.md's "Seat binding" row (doc-syncer's own
+      decision with the PM; TDR-0081's row and prose stay where phase 2 landed
+      them), and doc/overview/glossary.md with doc/00-index.md. A page named
+      there and not reached is an `undeclared-missing` observation; a page
+      reached and not named there updates that list in the same change. (2) THE
+      RELEASE NOTE the pull request carries: ONE behaviour change at admission
+      only (a profile that binds some roster agents but not all was accepted and
+      silently lent each unnamed agent the alphabetically first seat's model,
+      and is now refused by name; with the roster widened to the checkout's
+      definitions an agent definition no profile binds refuses a lane that used
+      to be defaulted); the durable residuals (a managed or system-wide
+      configuration remains outside the repository's control and the pivot is
+      the control that remains; an agent in no checkout definition is detected
+      `unbound`, never prevented; a lane under another brand identity binds none
+      of the 24 seats the block names while `pm` keeps its argv belt and reads
+      `matched`); the adopter surface (the refusal and the pivot, no generation
+      surface in this change); the deferred per-agent literal template; the two
+      evidence links (the substitution probe and the reference-host pivot) with
+      DEC-15 clause (b)'s statement; and TDR-0081 at `Proposed` for the owner's
+      acceptance. (3) THE DEFINITION-OF-DONE STATEMENT: all eighteen ACs proven
+      by their mapped cases with AC-F5-4 clause (a) evidenced by the
+      reference-host pivot and clause (b) RECORDED AS OUTSTANDING (never
+      satisfied), ruling R6 posted on the ticket at pull-request time with
+      clause (b) assigned, the probe's evidence standing with the configuration
+      carrier it selected; every plan phase complete with its pm-notes `notes:`
+      evidence (phases 1 to 9, phase 6's gap closure included); TDR-0081 landed
+      as `Proposed` with its index row and prose at ruling R3's anchors, its two
+      questions closed and TDR-0040 unedited; the invariant green on the
+      delivered tree with its planted drift classes failing it by name; the
+      seven declared pin updates applied by exactly their deltas; the gate
+      battery green with every suite executed and the commit-range gate PASS
+      (its documented SKIP the one alternative) — both the LIFECYCLE
+      quality-gates phase's execution; and the reconciliation input handed over
+      with `@doc-syncer` reporting no unresolved gap. (4) THE TICKET POSTING
+      owed at pull-request time: ruling R6 in both clauses and the spec's one
+      voice, clause (a) evidenced by the reference-host pivot link and clause
+      (b) named as a post-merge obligation with its owner assigned.
+    type: info
+    date: "2026-12-01"
