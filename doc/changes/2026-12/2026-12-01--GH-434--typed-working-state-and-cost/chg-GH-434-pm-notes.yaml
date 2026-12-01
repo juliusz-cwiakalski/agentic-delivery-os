@@ -13,7 +13,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-01T17:41:45.081Z }
   review_fix: { started: null, completed: 2026-12-01T20:48:55.010Z }
   quality_gates: { started: null, completed: 2026-12-01T21:14:07.542Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-01T21:15:06.477Z }
   pr_creation: { started: null, completed: null }
 decisions:
   - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
@@ -1233,4 +1233,23 @@ notes:
       node_modules/.bin/commitlint (repository-local). Both gate conditions are
       met."
     type: info
+    date: "2026-12-01"
+  - text: "Definition of Done (lifecycle phase 10): all nine prior lifecycle phases
+      are complete (clarify_scope, specification, test_planning,
+      delivery_planning, dor_check, delivery, system_spec_update, review_fix,
+      quality_gates) with verified registry evidence. All thirteen plan phases
+      have a pm-notes evidence note naming the phase id, its commit and its test
+      result: 1 eb1c2a28, 2 8dab7935, 3 39e97db8 (+ addendum 1617a788), 4
+      a7f7a215, 5 8023cf58 (+ addendum fb55ac68), 6 f3a88cfa, 7 6aef3c00, 8
+      f25222be, 9 ba8b8fc4 (declaration), 10 24c293a3, 11 a9206e03, 12 2a3de8f7
+      (+ addendum 2f12d8bb), 13 f1079e94. All 48 ACs are proven by the 59 cases
+      and by the review iteration 3 PASS (spec_compliance PASS, plan_compliance
+      PASS); the whole battery is 13 892 pass / 4 skip / 0 fail and pnpm check
+      exits 0 with every gate; the commit-range gate is PASS (50 commits, 0
+      offending). The current-truth documentation is reconciled (three new
+      feature pages plus twelve reconciled pages), registered and indexed with
+      no unresolved gap; the one persistent review advisory (LOW-1, a
+      null-folder closeout row appends on re-run, narrow reach) is recorded for
+      the PR and a future change. DoD PASSED."
+    type: decision
     date: "2026-12-01"
