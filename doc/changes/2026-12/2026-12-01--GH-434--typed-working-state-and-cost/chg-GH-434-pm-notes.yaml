@@ -9,7 +9,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
   delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
   dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-01T16:53:49.959Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -637,89 +637,90 @@ notes:
     date: "2026-12-01"
   - text: "Plan phase 2 complete: the open-items domain. Commit
       8dab79351282fb4f4a519bc7cd3d8c4734aa277e (plan v1.7 phase 2 scope). New
-      pure modules change-open-items.ts (closed header/list/item key sets in both
-      directions, the question-default/owner-gate expiry inversion, ref as a
-      positive integer, the injected-grammar identifier validation with the
+      pure modules change-open-items.ts (closed header/list/item key sets in
+      both directions, the question-default/owner-gate expiry inversion, ref as
+      a positive integer, the injected-grammar identifier validation with the
       scoped form, PH-/DEC- reference resolution and the command policy, the
       secret scan that names the field only, the one canonical YAML emitter and
       the byte cap, revision/receipt arithmetic, ranking) and change-repair.ts
-      (canonical / formatting-only / value-change / unparseable, never guessing a
-      value). Evidence: all 8 verify lines exit 0 — open-items suites 29 tests 0
-      fail, fixture-privacy 3 pass, content+port inventories 28 pass, typecheck,
-      check:boundaries, format:check and git diff --check clean, plan validate
-      valid/ready. The commit also carries a formatting-only normalization of
-      tests/fixtures/ports/v1-contract-inventory.json (biome's JSON short-array
-      rule; one line, no value change) that phase 1's commit left unformatted and
-      that this phase's own format:check gate requires."
+      (canonical / formatting-only / value-change / unparseable, never guessing
+      a value). Evidence: all 8 verify lines exit 0 — open-items suites 29 tests
+      0 fail, fixture-privacy 3 pass, content+port inventories 28 pass,
+      typecheck, check:boundaries, format:check and git diff --check clean, plan
+      validate valid/ready. The commit also carries a formatting-only
+      normalization of tests/fixtures/ports/v1-contract-inventory.json (biome's
+      JSON short-array rule; one line, no value change) that phase 1's commit
+      left unformatted and that this phase's own format:check gate requires."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 3 complete: the write transaction and the state generation.
       Commit 39e97db885e3034b558445320023ed41cc84b0d6 (plan v1.7 phase 3 scope).
       New domain modules change-lock.ts (8 x 25 ms bounded retry through the
       injected sleeper, typed change.lock.busy with the age and the over-stale
-      report, host-local path), change-generation.ts (gen-<n> over the event count,
-      the tail identity and the sorted artifact digests) and
-      change-write-transaction.ts (the declared order exactly once: resolve, lock,
-      idempotency receipt, committed-blob comparison, expected revision,
+      report, host-local path), change-generation.ts (gen-<n> over the event
+      count, the tail identity and the sorted artifact digests) and
+      change-write-transaction.ts (the declared order exactly once: resolve,
+      lock, idempotency receipt, committed-blob comparison, expected revision,
       generation, role, whole-file validation, same-directory temp plus rename,
       optional state event, stage-only-written files through the commit port,
       release, report; every refusal restores the previous bytes), the change
       ports in contracts/ports.ts, the two repair-trailer keys in
       contracts/commit.ts with the intact-trailer helpers in commit-message.ts,
-      and the filesystem store/lock adapter change-open-items.ts. Evidence: all 10
-      verify lines exit 0 — write-transaction/lock/revision/generation/
+      and the filesystem store/lock adapter change-open-items.ts. Evidence: all
+      10 verify lines exit 0 — write-transaction/lock/revision/generation/
       idempotency/prevalidation/classification/open-items-validation 45 tests 0
       fail, latency+determinism 4 pass, commit pin suites 86 pass, contract and
       content inventories 28 pass, typecheck, check:boundaries, format:check and
       git diff --check clean, plan validate valid/ready."
     type: info
     date: "2026-12-01"
-  - text: "Plan phase 4 blocker: the phase adds two prompt-required families and
-      the M6 page root, but packages/cli/src/help.ts — the static COMMAND_HELP
-      list and its page-root helpers read by the runtime renderer — is in no
-      phase. pnpm check:help is green only because the gate reads the inventory
+  - text: "Plan phase 4 blocker: the phase adds two prompt-required families and the
+      M6 page root, but packages/cli/src/help.ts — the static COMMAND_HELP list
+      and its page-root helpers read by the runtime renderer — is in no phase.
+      pnpm check:help is green only because the gate reads the inventory
       fixture; the runtime fails entrypoint-help TC-ENTRY-003 (error: state),
       entrypoint-composition TC-ENTRY-009 and TC-BIN-003, entrypoint-bin
-      TC-BIN-067, and metrics-mounting (root help renders 32 against the declared
-      34). Published as blocker q-ccfe57f0-f671-4e44-95e6-df76b0e0db8d. Phase-4
-      in-scope work is in the tree, uncommitted."
+      TC-BIN-067, and metrics-mounting (root help renders 32 against the
+      declared 34). Published as blocker q-ccfe57f0-f671-4e44-95e6-df76b0e0db8d.
+      Phase-4 in-scope work is in the tree, uncommitted."
     type: blocker
     date: "2026-12-01"
   - text: "Phase-3 addendum: phase 4's production wiring required the typed-write
       transaction to await the delivered commit primitive, so the write
-      transaction, contracts/ports.ts and the phase-3 test files became async, and
-      commit-act.ts gained the additive draft admission (caller-rendered subject
-      and body so the repair trailers ride the one commit path). All four are
-      phase-3 scope; they land as a phase-3 follow-up commit with phase 3's suites
-      re-run green (74 pass / 0 fail on the current tree). No new path is
-      needed."
+      transaction, contracts/ports.ts and the phase-3 test files became async,
+      and commit-act.ts gained the additive draft admission (caller-rendered
+      subject and body so the repair trailers ride the one commit path). All
+      four are phase-3 scope; they land as a phase-3 follow-up commit with phase
+      3's suites re-run green (74 pass / 0 fail on the current tree). No new
+      path is needed."
     type: decision
     date: "2026-12-01"
   - text: "Blocked-phase resolution: plan v1.8 adds packages/cli/src/help.ts to
-      phase 4 and declares the phase-3 addendum. The DoR gate runs a focused delta
-      and records it as readiness-iter-8; the ledger's delivery_planning and
-      dor_check remain complete (they were re-completed on a clean tree at
+      phase 4 and declares the phase-3 addendum. The DoR gate runs a focused
+      delta and records it as readiness-iter-8; the ledger's delivery_planning
+      and dor_check remain complete (they were re-completed on a clean tree at
       a7f953cb4 and 14:09), because each later plan revision is a
-      delivery-discovered scope completion recorded by its own delta verdict, and
-      reopening the lifecycle phases again would force the uncommitted delivery
-      work into a planning commit (the CLI cannot run with a stashed module
-      graph)."
+      delivery-discovered scope completion recorded by its own delta verdict,
+      and reopening the lifecycle phases again would force the uncommitted
+      delivery work into a planning commit (the CLI cannot run with a stashed
+      module graph)."
     type: decision
     date: "2026-12-01"
   - text: "Plan phase 3 addendum complete (plan v1.8): the typed write transaction
       awaits the delivered commit primitive. Commit
       1617a7880467da426fdfd0e0caf4ae9da17ff896 changes
-      change-write-transaction.ts and contracts/ports.ts to async (the repository
-      port returns a promise), admits a caller-rendered `draft` in commit-act.ts
-      (sanitized and validated like a generated draft, no transport spend) so the
-      repair trailers ride the one commit path, and updates the phase-3 suites and
-      the change-txn harness. No new path and no second commit route. Evidence:
-      open-items/change-write suites 45 pass / 0 fail, latency+determinism 4 pass,
-      typecheck green. Disclosure: the same commit also carried three untracked
-      phase-4 artifacts the primitive staged because they sit inside the plan's
-      declared scope (the two M6 command pages and commands/decisions.ts,
-      commands/state.ts); they are phase-4 content committed early, and phase 4
-      keeps their tests, registration and evidence."
+      change-write-transaction.ts and contracts/ports.ts to async (the
+      repository port returns a promise), admits a caller-rendered `draft` in
+      commit-act.ts (sanitized and validated like a generated draft, no
+      transport spend) so the repair trailers ride the one commit path, and
+      updates the phase-3 suites and the change-txn harness. No new path and no
+      second commit route. Evidence: open-items/change-write suites 45 pass / 0
+      fail, latency+determinism 4 pass, typecheck green. Disclosure: the same
+      commit also carried three untracked phase-4 artifacts the primitive staged
+      because they sit inside the plan's declared scope (the two M6 command
+      pages and commands/decisions.ts, commands/state.ts); they are phase-4
+      content committed early, and phase 4 keeps their tests, registration and
+      evidence."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 4 complete: the command surface. Commit
@@ -737,30 +738,31 @@ notes:
       gate and parity suite, the 17 family-count pins and the two meta-pins at
       34, the alias baseline at 34 with the +6 withoutNew rollup, and the
       documented truth at 34 across the eight pages. Evidence: every declared
-      verify line exits 0 (65+57+92+26+63+3+195 tests and the 22-file pin family,
-      check:help, forbidden-literals, content inventory, typecheck, boundaries,
-      format:check, git diff --check, plan validate valid/ready); the advisory
-      entrypoint-help-coverage suite and the two provider suites are green. The
-      commit also carries a formatting-only normalization of two phase-3 test
-      files that phase 4's own format:check requires."
+      verify line exits 0 (65+57+92+26+63+3+195 tests and the 22-file pin
+      family, check:help, forbidden-literals, content inventory, typecheck,
+      boundaries, format:check, git diff --check, plan validate valid/ready);
+      the advisory entrypoint-help-coverage suite and the two provider suites
+      are green. The commit also carries a formatting-only normalization of two
+      phase-3 test files that phase 4's own format:check requires."
     type: info
     date: "2026-12-01"
   - text: "Phase 5 interruption: the coder completed phases 2, 3, the phase-3
       addendum and phase 4, then ran out of working capacity inside phase 5 with
       spend-join.ts, spend-change.ts and spend-change-text.ts uncommitted and
-      typecheck-clean. Phases 5-9 are approximately forty declared test files, so
-      the remaining work is split across separate runs: phase 5, then 6-7, then
-      8-9."
+      typecheck-clean. Phases 5-9 are approximately forty declared test files,
+      so the remaining work is split across separate runs: phase 5, then 6-7,
+      then 8-9."
     type: info
     date: "2026-12-01"
   - text: "Phase-5 design seam decided (PM): `spend change` is a subcommand with its
-      own flag grammar, parsed by its own handler before the family's shared flag
-      validation; the delivered `SPEND_FLAGS` array and the delivered `spend`
-      surface stay byte-unchanged, and tests/behaviour/spend-grammar.test.ts runs
-      unmodified. This satisfies AC-F8-1 (delivered spend byte-identical) and
-      AC-F8-2 (`--by` on the subcommand) at once; it widens no delivered
-      grammar and adds no second read path. The plan's phase-5 comment is read as
-      consistent with this seam, so no plan revision is required."
+      own flag grammar, parsed by its own handler before the family's shared
+      flag validation; the delivered `SPEND_FLAGS` array and the delivered
+      `spend` surface stay byte-unchanged, and
+      tests/behaviour/spend-grammar.test.ts runs unmodified. This satisfies
+      AC-F8-1 (delivered spend byte-identical) and AC-F8-2 (`--by` on the
+      subcommand) at once; it widens no delivered grammar and adds no second
+      read path. The plan's phase-5 comment is read as consistent with this
+      seam, so no plan revision is required."
     type: decision
     date: "2026-12-01"
   - text: "Plan phase 5 complete: the telemetry join and `spend change`. Commit
@@ -772,20 +774,20 @@ notes:
       `delivery.spend.change.v1` projection with the four MET- figures, the
       bounded human digest, the `spend change` subcommand with its own flag
       grammar parsed in its handler before the shared flag check (the delivered
-      SPEND_FLAGS array and the six delivered spend suites are byte-unchanged and
-      run unmodified), the landed read over the committed capsule and the ledger
-      with no worktree, the edge/production seam, and the M1 `spend change`
-      section. Evidence: every declared verify line exits 0 — 21 new behaviour
-      tests, 4 checks, 17 contract/structure/mutants, the delivered spend
-      behaviour suites 19, the delivered golden/grammar/attribution suites 20
-      unmodified, content+port inventories, typecheck, boundaries, format:check,
-      git diff --check, plan validate valid/ready."
+      SPEND_FLAGS array and the six delivered spend suites are byte-unchanged
+      and run unmodified), the landed read over the committed capsule and the
+      ledger with no worktree, the edge/production seam, and the M1 `spend
+      change` section. Evidence: every declared verify line exits 0 — 21 new
+      behaviour tests, 4 checks, 17 contract/structure/mutants, the delivered
+      spend behaviour suites 19, the delivered golden/grammar/attribution suites
+      20 unmodified, content+port inventories, typecheck, boundaries,
+      format:check, git diff --check, plan validate valid/ready."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 5 addendum: the two delivered suites were restored. The phase
       commit 8023cf58a had replaced tests/structure/spend-contract.test.ts and
-      spend-imports.test.ts with compact copies instead of appending to them; the
-      originals (TC-SPEND-001/002 and their mutant controls, 19 cases) are
+      spend-imports.test.ts with compact copies instead of appending to them;
+      the originals (TC-SPEND-001/002 and their mutant controls, 19 cases) are
       restored from the parent and the GH-434 additive describes are appended
       (the three new identities, the unchanged delivered SPEND_FLAGS array, the
       join tier's purity and the CLI subcommand grammar). Evidence on the
@@ -793,26 +795,27 @@ notes:
       inventories green."
     type: info
     date: "2026-12-01"
-  - text: "Plan phase 6 complete: the closeout aggregate and the measurement log
-      v3. Commit f3a88cfac351a370e1561f0d754ec60cc5dc5b8a (plan v1.8 phase 6).
+  - text: "Plan phase 6 complete: the closeout aggregate and the measurement log v3.
+      Commit f3a88cfac351a370e1561f0d754ec60cc5dc5b8a (plan v1.8 phase 6).
       Delivered: the pure row builder (four figures, per-phase/per-seat/per-gate
       aggregates, sorted join-manifest provenance, closed status with its
       missing-source reason) and the idempotent append (a re-run returns
       `already-present` and the same document), `planCloseoutMeasurement` on the
       closeout domain, the pure v2->v3 migration (schema 3, `change_folder`
       derived from the retained pm_notes parent, null plus a limitation where it
-      cannot be derived, the empty UNAVAILABLE cost block, the four MET rows with
-      their INS- slices; idempotent, no value changed — verified against the
-      pre-migration document with zero mismatches over 41 rows, 4 metric rows and
-      the window), the closeout command's additive measurement report, the
-      adapter's v3 write and retained v2/v3 read, and the log itself migrated to
-      schema 3. Boundary note: the migration stays in the core domain because
-      adapters may import only `@delivery-os/core/contracts`; the adapter exposes
-      the write seam and calls no second implementation. Evidence: every declared
-      verify line exits 0 — 16 behaviour, 27 checks (including the four MET/INS
-      pairings), the identifier lint 0 findings, the five delivered closeout
-      golden/conformance suites 10 pass, content inventory, typecheck,
-      boundaries, format:check, git diff --check, plan validate valid/ready."
+      cannot be derived, the empty UNAVAILABLE cost block, the four MET rows
+      with their INS- slices; idempotent, no value changed — verified against
+      the pre-migration document with zero mismatches over 41 rows, 4 metric
+      rows and the window), the closeout command's additive measurement report,
+      the adapter's v3 write and retained v2/v3 read, and the log itself
+      migrated to schema 3. Boundary note: the migration stays in the core
+      domain because adapters may import only `@delivery-os/core/contracts`; the
+      adapter exposes the write seam and calls no second implementation.
+      Evidence: every declared verify line exits 0 — 16 behaviour, 27 checks
+      (including the four MET/INS pairings), the identifier lint 0 findings, the
+      five delivered closeout golden/conformance suites 10 pass, content
+      inventory, typecheck, boundaries, format:check, git diff --check, plan
+      validate valid/ready."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 7 complete: the capsule read side. Commit
@@ -820,59 +823,61 @@ notes:
       `contracts/capsule-fold.ts` declaring the ten inputs once (nine capsule
       inputs and the measurement-log cost record, the two T3-only inputs marked
       absent-but-verified-empty, the `gate.outcome` -> gate-run and
-      `review.verdict` -> round-decision read-side mappings, and the two declared
-      `change.classified` producers), `domain/capsule-fold.ts` reading a parsed
-      capsule against that set (present with its count or verified-empty, the
-      cost record from the log) with no parsing and no write, the v2/v1 fixtures,
-      and the three suites. The envelope identity itself moved in phase 1 with
-      its pins; this phase changes no fixture and reads the already-moved
-      additivity baseline. Evidence: every declared verify line exits 0 — 8 fold
-      behaviour tests, capsule contract/imports/additivity 21 pass, contract and
-      content inventories 28 pass, typecheck, boundaries, format:check,
-      git diff --check, plan validate valid/ready."
+      `review.verdict` -> round-decision read-side mappings, and the two
+      declared `change.classified` producers), `domain/capsule-fold.ts` reading
+      a parsed capsule against that set (present with its count or
+      verified-empty, the cost record from the log) with no parsing and no
+      write, the v2/v1 fixtures, and the three suites. The envelope identity
+      itself moved in phase 1 with its pins; this phase changes no fixture and
+      reads the already-moved additivity baseline. Evidence: every declared
+      verify line exits 0 — 8 fold behaviour tests, capsule
+      contract/imports/additivity 21 pass, contract and content inventories 28
+      pass, typecheck, boundaries, format:check, git diff --check, plan validate
+      valid/ready."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 8 complete: the surfaces. Commit
       f25222becb0d9bcde6e84f68cfc725aee4333d2d (plan v1.8 phase 8). The prompt
-      edits were authored through @toolsmith: `.opencode/agent/pm.md` now carries
-      the typed working-state policy (the store, the seven typed commands, the
-      change-arm `blockers publish`, `state repair` as the repair path, `notes:`
-      stay prose) and its pm-notes template/discipline no longer teaches a hand
-      edit; `coder.md` and `command/run-plan.md` name the change arm; the prompt
-      inventory requires the typed commands and forbids the removed sentences (no
-      check rule change). The guide names `chg-<ref>-open-items.yaml` and the
-      typed commands; `.ados-claude/` is regenerated from the edited sources by
-      `scripts/build-claude-plugin.sh` in this commit; the changeset declares
-      lockstep `minor` on the five fixed packages; no document was registered
-      (the guide is corpus-baseline) and no index row was added. Evidence: every
-      declared verify line exits 0 — prompt conformance and plugin-current 6
-      pass, `check:prompt` 5 prompts clean, the generator run, doc-conformance 63
-      pass, forbidden-literals 0 violations, `pnpm lint` 0 errors, format:check,
-      git diff --check, plan validate valid/ready. The commit also carries
-      lint-only normalizations of two earlier phase test files (an unsafe
-      optional chain and a duplicate-key merge in doc-conformance's own rows)
-      that this phase's `pnpm lint` gate requires."
+      edits were authored through @toolsmith: `.opencode/agent/pm.md` now
+      carries the typed working-state policy (the store, the seven typed
+      commands, the change-arm `blockers publish`, `state repair` as the repair
+      path, `notes:` stay prose) and its pm-notes template/discipline no longer
+      teaches a hand edit; `coder.md` and `command/run-plan.md` name the change
+      arm; the prompt inventory requires the typed commands and forbids the
+      removed sentences (no check rule change). The guide names
+      `chg-<ref>-open-items.yaml` and the typed commands; `.ados-claude/` is
+      regenerated from the edited sources by `scripts/build-claude-plugin.sh` in
+      this commit; the changeset declares lockstep `minor` on the five fixed
+      packages; no document was registered (the guide is corpus-baseline) and no
+      index row was added. Evidence: every declared verify line exits 0 — prompt
+      conformance and plugin-current 6 pass, `check:prompt` 5 prompts clean, the
+      generator run, doc-conformance 63 pass, forbidden-literals 0 violations,
+      `pnpm lint` 0 errors, format:check, git diff --check, plan validate
+      valid/ready. The commit also carries lint-only normalizations of two
+      earlier phase test files (an unsafe optional chain and a duplicate-key
+      merge in doc-conformance's own rows) that this phase's `pnpm lint` gate
+      requires."
     type: info
     date: "2026-12-01"
   - text: "Plan phase 9 declaration (no production file authored). Review: the
-      delivered tree is reviewed against chg-GH-434-spec.md v1.4 and this plan in
-      the lifecycle `review_fix` phase; a FAIL appends a remediation plan phase
-      with its own exact scope rather than editing this one. Doc-sync handoff:
-      @doc-syncer reconciles the current-truth pages spec §16 names (blockers,
-      state layer, capsule, spend, measurement baseline, closeout, event
-      taxonomy, ledger/phase, identifier register, commit primitive, delivery
-      lifecycle, result contract) and authors the three pages
+      delivered tree is reviewed against chg-GH-434-spec.md v1.4 and this plan
+      in the lifecycle `review_fix` phase; a FAIL appends a remediation plan
+      phase with its own exact scope rather than editing this one. Doc-sync
+      handoff: @doc-syncer reconciles the current-truth pages spec §16 names
+      (blockers, state layer, capsule, spend, measurement baseline, closeout,
+      event taxonomy, ledger/phase, identifier register, commit primitive,
+      delivery lifecycle, result contract) and authors the three pages
       `doc/spec/features/feature-open-items-store.md`,
       `feature-change-write-transaction.md` and `feature-cost-join.md`; plan
       phase 10 registers those pages, adds their `doc/00-index.md` rows and the
-      index assertion in the same commit that carries them, before
-      `phase complete system_spec_update`. Release obligations: one pull request
-      to `main-tools`, one squash merge, and the whole-change `pnpm check`
-      battery as the lifecycle `quality_gates` phase, not as a local gate.
-      Post-merge observations declared rather than asserted: AC-F9-5's
-      first-ten-changes cost-row count and the AC-F6-3/AC-G1-5 eleven-folder
-      replay repeated at DoD over the same committed pin. The delivered-tree
-      bases are green as delivered: 13 720+ tests before this change's phases,
-      and each phase's own verify lines exit 0."
+      index assertion in the same commit that carries them, before `phase
+      complete system_spec_update`. Release obligations: one pull request to
+      `main-tools`, one squash merge, and the whole-change `pnpm check` battery
+      as the lifecycle `quality_gates` phase, not as a local gate. Post-merge
+      observations declared rather than asserted: AC-F9-5's first-ten-changes
+      cost-row count and the AC-F6-3/AC-G1-5 eleven-folder replay repeated at
+      DoD over the same committed pin. The delivered-tree bases are green as
+      delivered: 13 720+ tests before this change's phases, and each phase's own
+      verify lines exit 0."
     type: info
     date: "2026-12-01"
