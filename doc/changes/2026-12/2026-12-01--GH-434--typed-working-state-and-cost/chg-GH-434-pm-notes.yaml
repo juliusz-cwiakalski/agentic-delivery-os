@@ -793,3 +793,25 @@ notes:
       inventories green."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 6 complete: the closeout aggregate and the measurement log
+      v3. Commit f3a88cfac351a370e1561f0d754ec60cc5dc5b8a (plan v1.8 phase 6).
+      Delivered: the pure row builder (four figures, per-phase/per-seat/per-gate
+      aggregates, sorted join-manifest provenance, closed status with its
+      missing-source reason) and the idempotent append (a re-run returns
+      `already-present` and the same document), `planCloseoutMeasurement` on the
+      closeout domain, the pure v2->v3 migration (schema 3, `change_folder`
+      derived from the retained pm_notes parent, null plus a limitation where it
+      cannot be derived, the empty UNAVAILABLE cost block, the four MET rows with
+      their INS- slices; idempotent, no value changed — verified against the
+      pre-migration document with zero mismatches over 41 rows, 4 metric rows and
+      the window), the closeout command's additive measurement report, the
+      adapter's v3 write and retained v2/v3 read, and the log itself migrated to
+      schema 3. Boundary note: the migration stays in the core domain because
+      adapters may import only `@delivery-os/core/contracts`; the adapter exposes
+      the write seam and calls no second implementation. Evidence: every declared
+      verify line exits 0 — 16 behaviour, 27 checks (including the four MET/INS
+      pairings), the identifier lint 0 findings, the five delivered closeout
+      golden/conformance suites 10 pass, content inventory, typecheck,
+      boundaries, format:check, git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
