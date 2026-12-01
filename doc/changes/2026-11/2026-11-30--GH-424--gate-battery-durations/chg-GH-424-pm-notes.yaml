@@ -16,7 +16,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
   review_fix: { started: null, completed: 2026-12-01T00:11:20.650Z }
   quality_gates: { started: null, completed: 2026-12-01T04:33:45.979Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-01T04:34:48.338Z }
   pr_creation: { started: null, completed: null }
 
 decisions:
@@ -395,6 +395,29 @@ notes:
       Range lint `./scripts/lint-commit-range.sh --base origin/main-tools` PASS:
       31 commits, 0 offending, 0 rules hit, head c89a0d71. Log:
       tmp/run-logs-runner/2026-12-01/051037-pnpm-check-rerun.log."
+    type: info
+    date: "2026-12-01"
+  - text: "Definition of Done walkthrough (all fourteen Appendix G bullets
+      evidenced). DoD-1: the gate run printed 1 620 rows, the ten slowest in
+      minutes, and the table footer; the absent-budget `target unset` path is
+      TC-RUN-008 and TC-RENDER-003. DoD-2: red-run rendering and the child's
+      code is TC-RUN-004. DoD-3: truncation is TC-RUN-001. DoD-4: the shape
+      refusals are TC-RENDER-007 and TC-RUN-006. DoD-5: the wiring and four
+      re-pins are TC-GWIRE-001..004 with no assertion deleted. DoD-6: the
+      declaration is TC-DECL-001. DoD-7: the data-file remainder arm is
+      TC-SELECT-002. DoD-8: the five fail-open arms and the declared exits (0
+      nothing-selected, 2 pre-spawn/malformed) are TC-SELECT-004/005,
+      TC-DECL-004/006. DoD-9: the docs-only arm is TC-DECL-003. DoD-10: the
+      map/rule match is TC-GMAP-001/002 (15 pass). DoD-11: the target contract
+      is AC-F3-1..AC-F3-5. DoD-12: NFR-1..5 are one child per run, zero new
+      dependencies, the bounded deterministic renderer, and the git-ignored
+      secret-free scratch file. DoD-13: the `pnpm check` battery is PASS (13 790
+      pass / 4 skip / 0 fail) and the commit-range gate is PASS (31 commits, 0
+      offending). DoD-14: TDR-0081 is tracked and its index row is unchanged;
+      `.ai/rules/testing-strategy.md` is reconciled; no `doc/spec/**` page
+      changed. Plan completion: each plan phase P1-P4 has a pm-notes note naming
+      its commit and test result. Reviews: iteration 1 PASS and iteration 2 PASS
+      (0 blocking)."
     type: info
     date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
