@@ -46,6 +46,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "declaredBindingEntries",
     "seatBindingRecordValues",
   ],
+  "core/src/domain/seat-binding-coverage.ts": ["evaluateSeatBindingCoverage"],
   "core/src/contracts/metrics.ts": [
     "ALARM_EVALUATION_STATUSES",
     "ALARM_KINDS",
@@ -2672,6 +2673,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createHarnessVersionProbe",
     "harnessFactsRefusal",
     "PROFILE_SUMMARY_MAX_CHARS",
+    "renderSeatBindingCoverageSummary",
     "productionHarnessRegistrations",
     "PRODUCTION_OPENCODE_ARGS",
     "reconcileOpencodeStorePath",

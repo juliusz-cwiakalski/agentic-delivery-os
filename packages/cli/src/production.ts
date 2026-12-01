@@ -134,11 +134,14 @@ import {
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
   type CoordinatorSettings,
+  type DispatchSeatBindingCoveragePort,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   declaredBindingEntries,
+  evaluateSeatBindingCoverage,
+  type SeatBindingCoverage,
   seatBindingRecordValues,
   corroborateDelivery,
   createDispatchLogSink,
@@ -380,6 +383,7 @@ import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  resolveSeatBindingSet,
   selectProfile,
   UTC_ZONE_FACTS,
 } from "@delivery-os/core/provider";
@@ -1674,6 +1678,26 @@ export const boundedSummaryValue = (value: string): string => {
   return single.length <= PROFILE_SUMMARY_MAX_CHARS
     ? single
     : `${single.slice(0, PROFILE_SUMMARY_MAX_CHARS - 1)}…`;
+};
+
+/**
+ * The binding-coverage refusal's summary (GH-422 DEC-5, NFR-2, NFR-5).
+ *
+ * The first unbound seat names the seat; the list is in roster order; at most
+ * three are named and then an exact counted remainder inside the same
+ * parenthesis; every value is single-lined and bounded at
+ * `PROFILE_SUMMARY_MAX_CHARS`. The constant and the helper are reused in place.
+ */
+export const renderSeatBindingCoverageSummary = (
+  profileName: string,
+  coverage: SeatBindingCoverage,
+): string => {
+  const profile = boundedSummaryValue(profileName);
+  const first = coverage.unbound[0] ?? "";
+  const named = coverage.unbound.slice(0, 3).map((seat) => boundedSummaryValue(seat));
+  const remainder = coverage.unbound.length - named.length;
+  const unbound = `${named.join(", ")}${remainder > 0 ? ` +${String(remainder)} more` : ""}`;
+  return `profile ${profile} does not bind seat ${boundedSummaryValue(first)} (${String(coverage.bound)}/${String(coverage.required)} seats bound; unbound: ${unbound})`;
 };
 
 /**
@@ -4590,6 +4614,74 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * The binding-coverage refusal's bounded summary (GH-422 DEC-5, NFR-2,
+     * NFR-5): rendered at module scope beside `boundedSummaryValue`, so the
+     * grammar and the 64-character bound are reused in place and never copied.
+     */
+
+    /**
+     * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DEC-17, DM-10).
+     *
+     * The composed dispatch path always supplies it. It resolves the nominated
+     * profile's binding set ONCE over the three-source roster — the roster's
+     * third source is `.opencode/agent/` of the checkout the lane runs in, read
+     * here at the launch checkout because the lane's worktree does not exist at
+     * admission — and refuses an unbound roster agent before any lease, session
+     * or record. The facts are computed in core; only this summary is rendered
+     * here, because the 64-character bound lives in this composition.
+     */
+    const seatBindingCoverageGate: DispatchSeatBindingCoveragePort = (input) => {
+      const profileName = input.profile;
+      if (profileName === undefined) {
+        return { ok: true as const };
+      }
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) {
+        return {
+          ok: false as const,
+          summary: `provider configuration rejected (${acquired.error.code})`,
+        };
+      }
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) {
+        return {
+          ok: false as const,
+          summary: `provider configuration rejected (${resolved.error.code})`,
+        };
+      }
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) {
+        return { ok: false as const, summary: providerParsed.error.detail };
+      }
+      const profileParsed = parseAndValidateProfileConfiguration(
+        resolved.value.values,
+        providerParsed.config,
+      );
+      if (!profileParsed.ok) {
+        return { ok: false as const, summary: profileParsed.error.detail };
+      }
+      const agentDirectory = join(cwd, ".opencode/agent");
+      const checkoutAgents = existsSync(agentDirectory)
+        ? readdirSync(agentDirectory)
+            .filter((entry) => entry.endsWith(".md"))
+            .map((entry) => entry.slice(0, -3))
+            .sort()
+        : [];
+      const set = resolveSeatBindingSet({
+        profiles: profileParsed.config,
+        profileName,
+        checkoutAgents,
+        namePrefix: brand.environmentPrefix,
+      });
+      const coverage = evaluateSeatBindingCoverage(set);
+      if (coverage.unbound.length === 0) {
+        dispatchSeatBindingSet = set;
+        return { ok: true as const };
+      }
+      return { ok: false as const, summary: renderSeatBindingCoverageSummary(profileName, coverage) };
+    };
+
+    /**
      * The pre-session harness admission for one dispatch (GH-335 F-1, F-2).
      *
      * The version window is evaluated on the opencode delivery harness only:
@@ -5043,6 +5135,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // by default, so a fresh installation refuses `provider.profile.absent`
       // until it declares its profiles (the branch's fail-closed contract).
       nominate: nominationPredicate,
+      // GH-422 F-4: the composed dispatch path ALWAYS supplies the
+      // binding-coverage gate, and the injection is asserted by
+      // TC-SEATB-ADMIT-001 step 8. Its optionality on the port type is a
+      // type-level affordance for the delivered unedited `runDispatch` doubles
+      // only; nothing inside this path conditions whether the check runs.
+      seatBindingCoverage: seatBindingCoverageGate,
       // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
       // queue-entry lookup. An absent or unreadable plan keeps today's
       // `queue.entry.unobserved`; only a parsed plan with two or more distinct

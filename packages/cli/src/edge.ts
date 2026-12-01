@@ -7981,6 +7981,12 @@ export type DispatchComposition = {
    * profiles branch has no enforcement key to record).
    */
   readonly nominate?: DispatchPorts["nominate"];
+  /**
+   * The binding-coverage gate (GH-422 F-4, DEC-5): the composed dispatch path
+   * always supplies it; a direct composition that omits it is the declared
+   * fail-open residual, never a supported dispatch configuration.
+   */
+  readonly seatBindingCoverage?: DispatchPorts["seatBindingCoverage"];
   readonly repository: (ref: string) => string;
   readonly readTruth: (ref: string) => Promise<DispatchTruthReads>;
   /**
@@ -8478,6 +8484,9 @@ export const createDispatchCommandRuntime = (
         handoverState: handover,
         nowIso: composition.nowIso,
         ...(composition.nominate === undefined ? {} : { nominate: composition.nominate }),
+        ...(composition.seatBindingCoverage === undefined
+          ? {}
+          : { seatBindingCoverage: composition.seatBindingCoverage }),
         newAttemptId: () => composition.newAttemptId(input.ref),
         newDivergenceId: () => composition.newDivergenceId(input.ref),
         readTruth: () => composition.readTruth(input.ref),

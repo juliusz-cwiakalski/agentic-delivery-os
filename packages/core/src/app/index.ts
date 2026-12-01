@@ -90,6 +90,8 @@ export {
   type DispatchPeakWatchPorts,
   type DispatchPorts,
   type DispatchRunResult,
+  type DispatchSeatBindingCoveragePort,
+  type DispatchSeatBindingCoverageResult,
   type DispatchTruthReads,
   type DispatchWorktreeProvisioning,
   dispatchRenewalCadenceMs,

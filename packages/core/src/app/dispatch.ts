@@ -337,6 +337,26 @@ export type DispatchNomination =
  */
 export type DispatchNominatePort = () => DispatchNomination;
 
+/** The binding-coverage gate's result (GH-422 F-4). */
+export type DispatchSeatBindingCoverageResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly summary: string };
+
+/**
+ * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DM-10).
+ *
+ * Runs immediately after the nomination and before the credential preflight,
+ * the multi-repository refusal and the lease claim. The composed dispatch path
+ * ALWAYS supplies it and that injection is asserted; its optionality is a
+ * type-level affordance for the delivered unedited `runDispatch` doubles only.
+ * Nothing inside the supported path conditions whether the check runs; a
+ * composition that omits the gate is the declared fail-open residual and not a
+ * supported dispatch configuration.
+ */
+export type DispatchSeatBindingCoveragePort = (input: {
+  readonly profile?: string;
+}) => DispatchSeatBindingCoverageResult | Promise<DispatchSeatBindingCoverageResult>;
+
 /** Everything the one-shot run consumes; every field is injected. */
 /**
  * The one provision-after-lease outcome (GH-404 F-2, F-8, DEC-8): either the
@@ -432,6 +452,12 @@ export type DispatchPorts = {
    * Absent keeps the delivered no-nomination behavior for pre-change suites.
    */
   readonly nominate?: DispatchNominatePort;
+  /**
+   * The binding-coverage gate (GH-422 F-4): mandatory wherever admission runs,
+   * always supplied by the composed dispatch path and asserted there, optional
+   * only as a type-level affordance for the delivered unedited doubles.
+   */
+  readonly seatBindingCoverage?: DispatchSeatBindingCoveragePort;
   /**
    * The multi-repository refusal (GH-412 F-8, DM-9, DEC-8): one bounded plan
    * read that precedes the claim and its queue-entry lookup. A refusal is
@@ -953,6 +979,28 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       };
     }
     nomination = { profile: nominated.profile };
+  }
+
+  // The binding-coverage gate (GH-422 F-4, DEC-5): immediately after the
+  // nomination and before the multi-repository refusal, the credential
+  // preflight, the harness admission and the one lease claim. A refusal is
+  // pre-session on the delivered `provider.profile.invalid`: no lease,
+  // worktree, attempt, divergence, handover, lane or queue record, no event,
+  // no spawn and no resume.
+  if (ports.seatBindingCoverage !== undefined) {
+    const coverage = await ports.seatBindingCoverage(
+      nomination === undefined ? {} : { profile: nomination.profile },
+    );
+    if (!coverage.ok) {
+      return {
+        ok: false,
+        error: {
+          kind: "provider",
+          code: "provider.profile.invalid",
+          summary: coverage.summary,
+        },
+      };
+    }
   }
 
   // The multi-repository refusal (GH-412 F-8): the one bounded plan read runs

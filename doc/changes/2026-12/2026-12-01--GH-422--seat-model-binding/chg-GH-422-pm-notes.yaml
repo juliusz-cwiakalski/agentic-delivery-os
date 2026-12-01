@@ -703,3 +703,41 @@ notes:
       declared barrel (phase 3, phase 5) and carries the new module's exports.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 5 scope deviation, declared before the phase commit. The plan
+      places the composed dispatch path's port bundle in
+      `packages/cli/src/production.ts` and asserts the injection there. The
+      engine-facing composition TYPE (`DispatchComposition`) and the one
+      `runDispatch({...})` call that forwards its members live in
+      `packages/cli/src/edge.ts`, which phase 5's declared scope does not name
+      (phase 7 declares it for the `lanes` runtime). The injected
+      `seatBindingCoverage` member therefore crosses edge.ts as one additive
+      optional member and one conditional forward; without it the composed path
+      cannot supply the gate and the phase's own exit criterion would fail. The
+      edit is additive only, touches no delivered member, and is declared here.
+      `packages/cli/src/production.ts` still holds the gate's renderer, the
+      three-source roster read and the port's injection.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 4 complete at commit 1d2438bd23bdf8dc365eef6e206bb6cc2e19986e
+      (the record-only seam, the derived declaration, the agent-keyed record
+      and the confinement). `HarnessEnvironmentVariable` gains the additive
+      optional `valueFrom: "record"`; `resolveHarnessSettings` refuses
+      record-only plus optional and the marker on a credential entry as
+      `config.value.invalid`; `buildHarnessSpawnEnvironment` takes a record-only
+      entry's value only from the validated record and fails
+      `harness.spawn.variable-missing` with zero parent reads and no partial
+      environment. `declaredBindingEntries` and `seatBindingRecordValues` derive
+      the declared entries from the binding set (one function, no second list),
+      `buildProfileEnvRecord` gains the agent-keyed path over a complete binding
+      set while the standalone `provider profile resolve --for-spawn` keeps its
+      delivered seat-keyed output, and the cli composition declares the derived
+      entries on the session-bearing descriptor only (opencode kind), leaving
+      the bounded version probe byte-identical. The scope deviation above is the
+      only undeclared path. Verify: the four phase lines (set/hostile/spawn-env
+      plus the delivered provider control; the marker, the two inventories; the
+      sixteen delivered controls; `pnpm check:boundaries`) exit 0 — 57 pass,
+      37 pass, 202 pass, boundaries green, 0 fail everywhere.
+    type: info
+    date: "2026-12-01"
