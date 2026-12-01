@@ -900,3 +900,35 @@ notes:
       byte-identical with the members absent.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 8 complete at commit
+      fa28ce9d2421b3494e2458d1e6763ec20720e3df (the reference-host pivot: ruling
+      R6 clause (a) as an artifact). The lane read is `GH-412`, a delivery lane
+      of this repository that ran on this host BEFORE this change: its lane
+      record carries no `seats[]` (the pre-change shape) and no
+      `dispatch.seat-binding` record exists for it, so the path read is the LIVE
+      PROJECTION and the disclosed basis is `resolved-at-read` — never claimed as
+      `recorded`. Two recorded session identities yielded two groups, both `pm`
+      on `deepseek/deepseek-flash`, each classified `diverged` against the
+      profile's `zai-coding-plan/glm-5.3-flash` binding (counts: matched 0,
+      diverged 2, unobserved 0, unbound 0, over two `(attempt, session, agent)`
+      identities). The evidence is one line per recorded group with the binding
+      model beside it, a per-seat rollup that NAMES `pm` as the seat carrying
+      more than one group (2 groups, one distinct recorded model, verdict set
+      `diverged`) and closes arithmetically (2 = 2), the profile's 25 bindings
+      beside it, the read instant, the second enumeration with its stated limit
+      (it validates the classification, never the projection's completeness),
+      and zero account figures of any kind. Clause (b) — the ticket's "matches
+      seat for seat" — is RECORDED AS OUTSTANDING and claimed satisfied nowhere;
+      the evidence file and this note say it is discharged by the first lane
+      dispatched after merge, read back on the ticket with the same per-group
+      lines and per-seat rollup compared row by row. The one honest limit the
+      file states: this lane's store records one grouped identity per session,
+      so the read classifies what the store holds and makes no claim about the
+      wider 25-seat roster, which is clause (b)'s subject. No lane was
+      dispatched, parked, stopped, resumed or synthesised; the read wrote
+      nothing. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/seat-binding-privacy.test.ts` — 8 pass, 0 fail, with the
+      evidence-file scan now covering both committed evidence files.
+    type: info
+    date: "2026-12-01"
