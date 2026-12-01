@@ -1004,3 +1004,21 @@ notes:
       (b) named as a post-merge obligation with its owner assigned.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 9 complete at commit
+      6edd85ee2c793f84e180b98f993994686eae3c56 (the finalize and handover
+      declaration, recorded above in this change folder: the documentation
+      reconciliation input for the lifecycle's phase 7, the release note, the
+      Definition-of-Done statement with AC-F5-4 clause (b) outstanding, and the
+      ticket posting ruling R6 requires at pull-request time). Declaration only:
+      no current-truth page is edited, no aggregate gate is run and no pull
+      request is created by any delivery phase. No phase-specific verify line
+      exists for this phase (the plan declares none); the state it hands over
+      was produced by the phases before it, whose verify commands all exited 0.
+      With this entry all nine plan phases are complete, each with its own
+      `notes:` evidence naming its plan phase id, its commit and its test
+      result; the lifecycle `phase complete GH-422 delivery` remains for the
+      lifecycle boundary, and the aggregate gate battery, the documentation
+      reconciliation and the pull request are lifecycle phases 9, 7 and 11.
+    type: info
+    date: "2026-12-01"
