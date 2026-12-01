@@ -5,9 +5,9 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
-  specification: { started: null, completed: 2026-12-01T10:57:37.024Z }
-  test_planning: { started: null, completed: 2026-12-01T11:05:27.536Z }
-  delivery_planning: { started: null, completed: 2026-12-01T11:27:48.284Z }
+  specification: { started: null, completed: 2026-12-01T12:05:41.105Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -279,4 +279,64 @@ notes:
       same commit as its page, so phase 4 registers its two pages and phase 8
       declares and registers the doc-syncer pages with their index rows."
     type: decision
+    date: "2026-12-01"
+  - text: "DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      3 critical, 7 major, 3 minor, 2 nit, 10 blocking; Pause Required: no).
+      Facets PASS: ac_quality, dod_defined. FAIL: spec_completeness,
+      plan_coverage, test_traceability, cross_artifact_consistency,
+      decision_capture (minor only), system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. Critical findings: (1)
+      packages/cli/src/production.ts, the real composer where blockers: and
+      spend: are registered, is in no phase, and selectPromptRequiredProgram
+      throws on an uncomposed prompt-required name; (2) the prompt-required
+      count moves 32 to 34 and the tail shifts, pinned in
+      tests/fixtures/metrics/mounting.ts plus 17 PINNING_FILES, the
+      metrics-mounting self-scan, install-migration-retirement's
+      toHaveLength(32) and provider-mounting's source-text meta-pin; phase 4
+      names 2 of 17; (3) phase 8 registers three feature pages that do not exist
+      yet, and forbidden-literals fails closed on a registered-but-missing doc,
+      while no phase owns their registration when doc-sync creates them. Major
+      findings: (4) packages/testkit/src/conformance/capsule.ts is a bijection
+      with CAPSULE_EVENT_KINDS and needs two entries; (5)
+      feature-ceremony-runner (3 sites) and feature-install-lifecycle still pin
+      177 and doc-conformance enforces the phrases in phase 1; (6) phase 2 tells
+      a pure domain module to consume an I/O register loader; (7) spend change
+      carries a timestamp-attributed report beside a runId-attributed phase cost
+      with no stated precedence; (8) the in-transaction change.classified append
+      is unreconciled with capsule.opened as the first event, the per-capsule
+      append lock ordering and the torn-tail refusal; (9) stage-and-commit and
+      the Repaired-By trailer never route through the delivered commit
+      primitive, and the commit-* files are in no phase; (10)
+      tests/structure/lint-surface.test.ts pins the flags to exactly --pm-notes
+      and --registry. Minor/nit: the header says four shared files where
+      fourteen are; AC-F8-1's golden tests are uncited and no case owns the
+      family-count move; the INS adoption reverses the register's NG-5 reason
+      without reconciling ODR-0002 (routed to @decision-advisor); the M6 page
+      root; AC-F6-3's 'most recent' against the eleven-folder fixture. Five of
+      the six declared plan deviations are accepted on merit; deviation 6
+      (forbidden-literals ordering) is rejected. The reviewer cleared the
+      error-table arithmetic as matching the tree, INS as not tripping R5, the
+      catalog as needing no edit, the telemetry runId as present, and AC/TC
+      ownership as exact (48/48, 59/59)."
+    type: decision
+    date: "2026-12-01"
+  - text: "Reopened delivery_planning and specification for the iteration-1
+      remediation (specification first: findings 6, 7, 8, 9 and any INS/ODR
+      reconciliation; then delivery_planning: findings 1, 2, 3, 4, 5, 10, 11,
+      12, 14, 15). Re-run dor_check as iteration 2 after both are re-completed.
+      Iteration cap 3."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: the plan enumerated pin files by targeted search but stopped at
+      the ones its search terms reached, so it missed the production composer
+      and the 17-file prompt-count pin family; the spec left three
+      cross-contract seams unstated (a pure domain module told to consume an I/O
+      loader, two per-phase attributions with no precedence, and the capsule
+      append ordering against capsule.opened and the append lock). The DoR
+      caught ten blocking findings that PM validation had accepted. Lesson: for
+      any change that adds a command, the plan must start from the composer and
+      the prompt-required count, not from the command file; and a spec that adds
+      events to a locked append-only store must state the first-event, lock and
+      torn-tail interaction explicitly."
+    type: retro
     date: "2026-12-01"
