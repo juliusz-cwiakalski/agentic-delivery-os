@@ -452,6 +452,21 @@ notes:
       clean; tree clean. The full battery was re-run on the merged tree."
     type: info
     date: "2026-12-01"
+  - text: "Post-park final evidence on the merged head bdca4dee (the base-sync
+      merge 8754d9f0, the aggregate pin fix ac9476fc, and the merge note): the
+      full `TMPDIR=$PWD/tmp/tmpdir pnpm check` exited 0 with 13 834 pass / 4 skip
+      / 0 fail across 13 838 tests and 1 623 files in 1 416.99 s; every gate step
+      is green, including GH-441's `id-prefix-register`; the per-file table
+      printed 1 623 rows and named the ten slowest (queue-reconcile-bounds 2.7m,
+      queue-reconcile-read-cost 2.5m, boundaries 1.7m) with `target = 0.1m` (27
+      files over, advisory, verdict unchanged). Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 37 commits,
+      0 offending, merge-base 571c9353, head bdca4dee. This is the evidence the
+      earlier base-sync note anticipated. The only post-merge code/test
+      correction is ac9476fc (the aggregate step count 14 to 15, GH-441's
+      `id-prefix-register` step)."
+    type: info
+    date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the
