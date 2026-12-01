@@ -1022,3 +1022,24 @@ notes:
       reconciliation and the pull request are lifecycle phases 9, 7 and 11.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 7 correction after the final read-through, at commit
+      d38099a22efa218553b015b1d5d6db1f1b9c4af1 (still inside phase 7's declared
+      surface: `packages/core/src/domain/queue-lanes.ts`,
+      `tests/golden/lanes-seat-bounds.test.ts`,
+      `tests/checks/seat-binding-privacy.test.ts`). The fold gated the per-seat
+      list on a `seatDetail` flag the lanes runtime never passed, so a
+      production `lanes show` would have answered `seatBounds` only — the
+      single-lane detail the phase's own exit criterion requires was reachable
+      only from a test that set the flag. The fold now carries the detail on the
+      row and the form decision lives where the grammar is decided: the
+      `lanes list` branch strips `seats` and `seatVerification`, `lanes show`
+      keeps them, and the human renderer emits one `seat <ref> …` line per kept
+      entry plus the record's own counted truncation and stored entry lines.
+      Verify: the four lane/status goldens and the privacy suite 21 pass, 0
+      fail; the whole delivered lanes/board/queue behaviour group 746 pass, 1
+      skip, 0 fail; `tsc -p tests/types/tsconfig.json` clean. The full delivered
+      suite was green immediately before this correction (13 856 pass, 4 skip,
+      0 fail across 1 632 files), so this commit is the only delta.
+    type: info
+    date: "2026-12-01"
