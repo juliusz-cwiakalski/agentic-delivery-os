@@ -1110,3 +1110,69 @@ notes:
       and 3; F-18 is a tooling note, not a change item.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 10 scope deviation, declared after its commit and before this
+      notes commit: `tests/checks/fixture-store-shape.test.ts` is NOT in phase
+      10's declared file list, and it had to change. Its
+      "message JSON ... never projected" arm forbade the string `json_extract`
+      anywhere in the telemetry adapter, which is the exact mechanism review
+      F-10 requires; the arm now forbids the content paths (`data.content`,
+      `$.content`) and a whole-document `SELECT data` instead, so the privacy
+      property it exists for (content is a store-only canary) still fails on a
+      content read. The file needs a plan scope addition by the PM/plan-writer
+      at the next plan revision. The commit primitive committed it with the
+      follow-up fix (`bf0b0a6d2`); this note is the declaration the rule asks
+      for, recorded one commit late.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 10 complete at commits 7b4ab7887 (the remediation itself) and
+      bf0b0a6d2 (the two follow-ups the first full-suite run surfaced: the
+      forbidden-literal `delivery-os` in a new comment, and the fixture-shape
+      arm reconciled to the `json_extract` selection). `jaiship commit GH-422
+      --phase delivery` was run first and answered `stagedFiles: []` with
+      `ledgerTransition.delivery.noOp: true` — the lifecycle `delivery` phase
+      completed at 2026-12-01T22:05Z, so the atomic form has no transition to
+      make; the commits went through the same primitive without `--phase`, which
+      records the same ledger entry. Verify results, each run on the quiet tree:
+      `pnpm lint` no error (145 pre-existing warnings, none in this diff);
+      `pnpm format:check` exit 0 over 3 384 files (19 files were formatted; the
+      review's 16 plus three the first run surfaced); the six behaviour suites
+      73 pass; the five checks suites 35 pass; the four golden/structure
+      suites 32 pass; the seven ci/inventory/conformance suites 134 pass;
+      `scripts/checks/harness-seat-binding.ts` 0 findings over 25 agents;
+      `pnpm check:boundaries` green (545 modules, 4 sub-checks);
+      `pnpm typecheck` exit 0; `jaiship plan validate` valid and
+      `jaiship lint plan` valid; `git diff --check` clean. The whole suite, run
+      by directory on the committed tree: `tests/checks` 1 846 pass, 0 fail;
+      `tests/structure` + `tests/golden` + `tests/conformance` +
+      `tests/boundaries` 3 187 pass, 0 fail; `tests/behaviour` 8 841 pass,
+      4 skip, 0 fail — 13 874 pass, 4 skip, 0 fail over 1 632 files, with the
+      one failure the first full run reported (`tests/checks/
+      ci-baseline-parity.test.ts`, caused by HEAD still carrying the
+      `delivery-os` literal) re-run green after `bf0b0a6d2` (1 pass). The
+      reference-host read was re-done after the fixes and is unchanged (64
+      nodes, 64 groups, 63 `matched` + 1 `diverged`). The named acceptances:
+      AC-F1-1's resolved model now comes from the selection's
+      substitution-applied `seatModels`; AC-F5-1/2/3 read every session id the
+      attempt holds and walk each root's tree; AC-F5-4 clause (a) is the
+      rewritten reference-host read; clause (b) stays OUTSTANDING and is
+      claimed satisfied nowhere.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Review findings verified REAL but NOT remediated by plan phase 10's
+      ordered list, recorded so iteration 2 schedules them rather than
+      discovering them again: none. The two the earlier note listed as open
+      (the declared-model binding set, and the lane path bypassing the validated
+      data-v1 record) are items 5 and 6 of phase 10 and are FIXED with arms; the
+      counts semantics (item 10) and the human lanes ordering (item 14) are
+      fixed too. The residual this pass knowingly leaves: the live read starts
+      from the lane record's one `sessionId` and the attempt-recorded roots of
+      the same ref, so a root session recorded outside both is not read (the
+      reference-host document states it); and the phase-10 optional item 16
+      (a full spawn through the composed session path under a hostile parent)
+      is not built — the composed environment is driven at the exported
+      `sessionBindingEnvironmentEntries` seam instead.
+    type: info
+    date: "2026-12-02"
