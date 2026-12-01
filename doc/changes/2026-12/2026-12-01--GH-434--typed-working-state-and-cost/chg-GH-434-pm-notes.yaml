@@ -614,3 +614,18 @@ notes:
       delivery."
     type: decision
     date: "2026-12-01"
+  - text: "Plan phase 1 complete: foundation contracts, the change error identity,
+      capsule v2, and the identifier register. Commit eb1c2a2816a6b1fde0603f3c3dcb34d864b675a8
+      (chg-GH-434-plan.yaml v1.7 phase 1, scope plus the change folder). Evidence:
+      all 13 declared verify lines exit 0 — five bun-test lines (351 + 83 + 21 +
+      89 + 28 tests, 0 fail), error-table-sync entries=185 documented=185, the
+      identifier lint 27 rows / 24 exemptions / 0 findings, forbidden-literals 0
+      violations, typecheck, check:boundaries, git diff --check, and plan validate
+      valid/readyForDevelopment. Delivery moved to 185/184 machine and documented
+      rows with the allowlist at 76 and the sync arithmetic at +151; the `change`
+      kind's eight rows, capsule `delivery.capsule.event.v2` with thirteen kinds
+      and the `contract` writer, `delivery.spend.join.v1` and
+      `delivery.spend.change.v1`, measurement schema v3 with the four `MET-`
+      ids and four `INS-` slices, and the `INS` register row are in the tree."
+    type: info
+    date: "2026-12-01"
