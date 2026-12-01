@@ -315,6 +315,13 @@ export {
   type BriefTruncationTarget,
 } from "./brief.js";
 export {
+  CAPSULE_CHANGE_CLASSIFIED_PRODUCERS,
+  CAPSULE_FOLD_INPUT_NAMES,
+  CAPSULE_FOLD_INPUTS,
+  CAPSULE_FOLD_NAME_MAPPINGS,
+  type CapsuleFoldInput,
+} from "./capsule-fold.js";
+export {
   CAPSULE_ACCEPTED_SCHEMA_IDS,
   CAPSULE_CANDIDATE_CLASSES,
   CAPSULE_CANDIDATE_OPTIONAL_KEYS,

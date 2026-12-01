@@ -39,6 +39,14 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
+  capsuleFoldInputNames,
+  type CapsuleFoldInputState,
+  type CapsuleFoldRead,
+  foldInputOfKind,
+  foldKindOf,
+  readCapsuleFoldInputs,
+} from "./capsule-fold.js";
+export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,

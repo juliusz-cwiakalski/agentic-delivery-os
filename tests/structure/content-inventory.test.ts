@@ -1762,6 +1762,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CHANGE_CLASSIFIED_PAYLOAD_FIELDS",
     "CONTRACT_WRITTEN_PAYLOAD_FIELDS",
   ],
+  "core/src/contracts/capsule-fold.ts": [
+    "CAPSULE_CHANGE_CLASSIFIED_PRODUCERS",
+    "CAPSULE_FOLD_INPUT_NAMES",
+    "CAPSULE_FOLD_INPUTS",
+    "CAPSULE_FOLD_NAME_MAPPINGS",
+  ],
   "core/src/contracts/capsule.ts": [
     "CAPSULE_SCHEMA_ID",
     "CAPSULE_LEGACY_SCHEMA_ID",
@@ -1804,6 +1810,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CLOSEOUT_DIFF_MARKERS",
     "CAPSULE_LOCK_MAX_ATTEMPTS",
     "CAPSULE_LOCK_RETRY_MS",
+  ],
+  "core/src/domain/capsule-fold.ts": [
+    "capsuleFoldInputNames",
+    "foldInputOfKind",
+    "foldKindOf",
+    "readCapsuleFoldInputs",
   ],
   "core/src/domain/capsule-candidates.ts": [
     "candidateFileViolations",

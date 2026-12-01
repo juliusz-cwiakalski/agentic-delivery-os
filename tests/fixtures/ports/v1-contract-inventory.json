@@ -222,6 +222,13 @@
       "BriefTruncation",
       "BriefTruncationTarget"
     ],
+    "capsule-fold.ts": [
+      "CAPSULE_CHANGE_CLASSIFIED_PRODUCERS",
+      "CAPSULE_FOLD_INPUTS",
+      "CAPSULE_FOLD_INPUT_NAMES",
+      "CAPSULE_FOLD_NAME_MAPPINGS",
+      "CapsuleFoldInput"
+    ],
     "capsule.ts": [
       "CAPSULE_ACCEPTED_SCHEMA_IDS",
       "CAPSULE_CANDIDATES_DIRECTORY",
@@ -1792,6 +1799,7 @@
       "CAPSULE_CANDIDATE_STATUSES",
       "CAPSULE_CANDIDATE_TRUST",
       "CAPSULE_CAPTURE_BAR_BASES",
+      "CAPSULE_CHANGE_CLASSIFIED_PRODUCERS",
       "CAPSULE_CONTRACT_VERSION",
       "CAPSULE_DIFF_ACTIONS",
       "CAPSULE_DIFF_MARKER_KINDS",
@@ -1799,6 +1807,9 @@
       "CAPSULE_EVENTS_FILE",
       "CAPSULE_EVENT_KINDS",
       "CAPSULE_EVIDENCE_PREFIXES",
+      "CAPSULE_FOLD_INPUTS",
+      "CAPSULE_FOLD_INPUT_NAMES",
+      "CAPSULE_FOLD_NAME_MAPPINGS",
       "CAPSULE_LEGACY_SCHEMA_ID",
       "CAPSULE_LOCK_MAX_ATTEMPTS",
       "CAPSULE_LOCK_RETRY_MS",
@@ -2079,6 +2090,7 @@
       "CapsuleEventSchemaId",
       "CapsuleFileRuntime",
       "CapsuleFileSystemFacts",
+      "CapsuleFoldInput",
       "CapsuleGatePayload",
       "CapsuleLocation",
       "CapsuleLockScheduler",
