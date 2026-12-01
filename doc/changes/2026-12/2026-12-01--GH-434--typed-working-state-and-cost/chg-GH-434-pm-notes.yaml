@@ -1051,3 +1051,30 @@ notes:
       lifecycle quality_gates aggregate is the only complete proof."
     type: retro
     date: "2026-12-01"
+  - text: "Plan phase 12 (blocking findings) complete: F-1..F-5. Commit
+      2a3de8f7743965690f71bbf9f47d3af96cc209fd (plan v1.14 phase 12). F-1:
+      tests/fixtures/spend/join-fixtures.ts re-exports the delivered spend harness
+      surface, so all 23 delivered spend suites import from it and run green
+      again; no delivered suite was edited to accommodate the change (232 pass
+      across 44 spend files). F-2: a state-carrying write stages the target and
+      the change folder's events.jsonl through the commit primitive, and the new
+      assertion proves the committed event tail is the tail the report's
+      generation folded (change-write-transaction 9 tests). F-3: the derived
+      idempotency key for blockers add/publish and decisions add comes from the
+      command, verb, ref and payload text, never highestRef()+1, and command-level
+      replay tests re-run the real invocation and observe replayed:true with one
+      item. F-4: the closeout cost block derives perPhase/perGate from the join
+      and perSeat from the captured records, and its status is derived (MEASURED
+      only with no unattributed/missing/ambiguous, PARTIAL otherwise, UNAVAILABLE
+      with no source), with a committed partial-join fixture and an end-to-end
+      PARTIAL test; a fully-unattributed change is never MEASURED with four
+      zeros. F-5: spec section 8.5 and section 16 state nine change rows,
+      feature-result-contract and feature-change-write-transaction say nine.
+      Evidence: every declared verify line exits 0 — 232 spend tests, 32
+      transaction tests, 25 blockers/decisions tests, 19 closeout/measurement, 7
+      state-repair, 3 replay, 42 inventories, 66 doc-conformance, typecheck,
+      boundaries, lint, format:check, git diff --check, plan validate
+      valid/ready. The mediums/lows/info (F-6..F-18) follow as a phase-12
+      addendum."
+    type: info
+    date: "2026-12-01"
