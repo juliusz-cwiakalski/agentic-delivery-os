@@ -1,5 +1,7 @@
 # Scanned snippet: one planted defect per line, as "<token> | <expected clue>".
+
 # The table-driven grammar case reads this fixture as its input and requires
+
 # exactly one grammar finding per line whose message carries the expected clue.
 
 Z-01 | shorter than
