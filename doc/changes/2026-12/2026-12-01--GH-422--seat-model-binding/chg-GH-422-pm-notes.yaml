@@ -11,9 +11,9 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:54:08.203Z }
-  specification: { started: null, completed: 2026-12-01T12:15:20.673Z }
-  test_planning: { started: null, completed: 2026-12-01T13:40:19.864Z }
-  delivery_planning: { started: null, completed: 2026-12-01T13:41:00.556Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-01T13:57:29.112Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -268,4 +268,52 @@ notes:
       placement-only micro-amendment and states no decision the record depends
       on.
     type: decision
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iteration 1 (evidence:
+      readiness-review/readiness-iter-1.md): NOT_READY, nine facets failing and
+      one passing. Blocking findings: B-1 (the ticket's manual acceptance
+      criterion is weakened across three artifacts — the ticket requires a
+      lane's pivot to MATCH seat for seat, ruling R1 evidences it with a
+      pre-change lane that ran without the binding, and phase 8's exit criterion
+      and EVID-002's oracle accept "matches or diverges", so the phase cannot
+      fail on substance and dod_check can pass with the criterion unmet; no lane
+      can run under this change before merge, so the owner must rule what the
+      criterion's evidence is), B-2 ("identity columns only, never read" is
+      unachievable as specified because the delivered extractor selects cost and
+      every tokens column and reads message rows, and no phase declares the
+      adapter file), B-3 (the refusal-grammar builder's declared home cannot
+      reach boundedSummaryValue, which lives in packages/cli while the declared
+      glob is core-only and the dependency rules forbid core to cli). Majors M-4
+      (the roster derives from the same configuration the gate checks, so a
+      configuration omitting an agent from every profile admits at N-1/N-1), M-5
+      (the legacy family is OC_ADOS_AGENT_*_MODEL, not bare ADOS_*), M-6 (the
+      FAIL branch ships an unprobed alternate carrier), M-7 (the 65-character
+      seat-name arm is unconstructible). Minors m-1..m-7 as recorded. Reopened:
+      specification, test_planning, delivery_planning.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Gate evidence that held: the reachability argument survived an adversarial
+      check (the parser has no per-agent rule, so a two-or-more-seat profile
+      that omits a roster agent validates and is refused, while delivered
+      targetSeatName stays pinned), phase 2's single-commit landing of an
+      untracked record plus a tracked index is executable under the commit
+      primitive, no phase runs the aggregate gate or edits the lifecycle core,
+      the 32-case ownership map is complete, and RSK-1 states the
+      machine-wide-configuration residual honestly. The gate also spot-checked
+      the load-bearing file:line claims and they matched.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Retro: the first DoR pass found three blocking defects the artifact chain
+      did not catch, and two of them (B-2, B-3) are claims about DELIVERED code
+      the spec asserted without reading the implementation — the telemetry
+      extractor's actual column set, and where the bounded-summary helper lives
+      relative to the package boundary. A spec that names a delivered seam
+      should cite the file that implements it, not only the page that describes
+      it. B-1 is different in kind: the ticket's criterion is unachievable
+      before merge, which no authoring fixes and which intake should have
+      flagged.
+    type: retro
     date: "2026-12-01"
