@@ -11,7 +11,7 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:54:08.203Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-01T15:33:50.418Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: 2026-12-01T13:57:29.112Z }
   dor_check: { started: null, completed: null }
@@ -256,8 +256,9 @@ notes:
     type: decision
     date: "2026-12-01"
   - text: >-
-      Ruling R5 (version citations in the decision record, raised by plan
-      amendment A5). The plan's phase-2 citation instruction must name the
+      Ruling R5 (version citations in the decision record, raised by the plan's
+      amendment recorded there as A4 and originally numbered A5 in this note's
+      first draft). The plan's phase-2 citation instruction must name the
       artifact versions current at the commit rather than a hardcoded plan
       version, because the plan was revised twice after the record was
       reconciled (v1.1 for the rulings, v1.2 for the placement). The record's
@@ -316,4 +317,85 @@ notes:
       before merge, which no authoring fixes and which intake should have
       flagged.
     type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R6 (B-1, ticket acceptance criterion 5). No lane can run under this
+      change before it merges: single flight refuses a second dispatch of
+      GH-422's own ref, and the installed binary on this host is main-tools. The
+      criterion is therefore restated as two clauses in one voice across the
+      spec, the test plan and the plan: clause (a), in-change and gated,
+      requires the delivered pivot to CLASSIFY a pre-change lane's recorded
+      groups correctly against the nominated profile, recorded on the pull
+      request as detector evidence with no account figures, and either verdict
+      is a correct classification outcome; clause (b), a post-merge obligation,
+      discharges the ticket's "matches seat for seat" by the first lane
+      dispatched after merge, read back on the ticket, and dod_check records it
+      as outstanding rather than satisfied. A non-interactive run cannot ask the
+      owner, so this ruling is the PM's and is stated on the ticket at
+      pull-request time.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R7 (B-2, the pivot's read surface). Option (a): the change declares
+      an additive identity-only projection in the delivered harness adapter
+      (packages/adapters/src/harness/telemetry-opencode.ts), selecting only
+      session identity, parent, agent and model and reading no message rows, so
+      the guarantee that no cost, token, balance or quota value is read survives
+      rather than being weakened to "read then dropped". No second store reader
+      is added, and the adapter file becomes part of the declared delivery
+      surface.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R8 (M-4, the roster). The roster widens to the union of the
+      configuration's declared seats, every agentOverrides key, and the harness
+      agent definitions present in the checkout, injected as a deterministic
+      input rather than read ambiently by the pure resolver, so an agent file
+      that no profile binds is refused at admission — the ticket's behaviour 2.
+      The residual is stated: an agent that exists only in a global install and
+      in no checkout definition is detected as unbound, never prevented.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R9 (M-5, the legacy family). The legacy seat family is the
+      pre-rename brand prefix inside the product variable grammar, today
+      OC_ADOS_AGENT_<TOKEN>_MODEL, plus bare ADOS_* names. The invariant's
+      legacy class, the hostile-environment fixture and the old-brand name set
+      all use both forms; a bare ADOS_* definition alone would have tested a
+      paste nobody makes.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R10 (M-6, the alternate carrier). A substitution FAIL is remedied
+      by a second bounded delivery-time probe of the agent-definition model
+      surface, recorded in the same evidence file before the carrier moves. A
+      precedence FAIL is not remedied by moving the carrier at all: it stops
+      delivery and reports, because prevention then fails on every machine
+      carrying a global profile and RSK-1 becomes the operating mode.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R11 (M-8, version citations). The "versions current at the commit"
+      rule applies to the test-plan version as well as the plan version: phase
+      2's instruction, its exit criteria and its escalation trigger never
+      hardcode a version, because this gate reopens the test plan and a
+      hardcoded target would be stale on arrival.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R12 (changeset, plan finding I-5). The change ships a changeset
+      (.changeset/gh-422-seat-model-binding-minor.md) because version_impact is
+      minor, the lockstep fixed group requires it, the changeset-additivity pin
+      requires at least one addition, and every delivered change of this kind
+      carries one. Recorded so the requirement is a decision rather than an
+      inferred convention.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R13 (copilot template question). TDR-0081's open question about the
+      per-agent literal model template is closed as deferred by NG-11: the
+      template is not a discovered configuration, the invariant inspects only
+      discovered configurations, and a copied-in template would be recorded as a
+      divergence by the pivot. No conversion work is added.
+    type: decision
     date: "2026-12-01"

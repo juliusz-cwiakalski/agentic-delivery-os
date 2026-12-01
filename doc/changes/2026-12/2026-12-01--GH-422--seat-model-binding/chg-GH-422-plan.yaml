@@ -2,7 +2,136 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
-# Plan revision v1.2 (2026-12-01): the current revision, a micro-amendment of
+# Plan revision v1.4 (2026-12-01): the current revision, a micro-amendment of
+# v1.3 aligned to spec v1.3. Phase ids, order, kinds, titles, summaries,
+# tier, leases, weight class and every scope entry are unchanged; no phase
+# was added, removed, renumbered or re-summaried, and no progress is
+# recorded here. Changelog, each row naming the change and the source it is
+# traceable to:
+#   A14 phase 6, and the header, phase 2 and phase 9 where they repeat it
+#       (spec v1.3, NFR-4): every per-invocation pass figure is withdrawn.
+#       Spec v1.3 removed "at most two recorded passes per invocation"
+#       because it is false when an invocation contains a restart re-entered
+#       inside the run (packages/core/src/app/dispatch.ts:2122-2125, the
+#       liveness-stall path that increments the restart count and continues
+#       the same attempt) or a resume after a standing park
+#       (packages/core/src/app/dispatch.ts:1783-1790, a resumed wait that
+#       carries no restart increment): each adds a qualifying moment without
+#       beginning a new invocation. NFR-4 now states ONE invariant, per
+#       qualifying write moment: at most 1 bounded read-only read and at
+#       most 1 recorded pass, at most 1 record per pass, append-on-change.
+#       An invocation may contain more than one qualifying moment, so no
+#       figure is asserted for an invocation; every lane total is DERIVED
+#       from the configured `lane.restart-budget` plus the lane's resumes
+#       after a standing park plus the one terminal classification, never a
+#       constant. The live statements are rewritten to that rule: phase 6's
+#       recorded-pass paragraph and its exit-criteria line, the pivot
+#       escalation trigger, the header's pivot fence bullet and Sources
+#       bullet, phase 2's reconciliation text and phase 9's two
+#       documentation lines. The prohibition that must not regress is kept
+#       and widened by one figure: a lane-level pass constant, and now a
+#       per-invocation pass cap, each escalates; the append-on-change and
+#       one-record-per-pass rules are untouched. The v1.3 row A6 keeps its
+#       record of what v1.3 stated, marked withdrawn here. Sources: spec
+#       v1.3 (F-5, section 9 NFR-4, section 22, section 23 "Recorded pass",
+#       section 17's quality-strategy row, revision log row 1.3); test plan
+#       TC-SEATB-PIVOT-005 (its NFR-4 row, scenario (vi) and step 7, its
+#       negative control, OQ-TP-6), which asserts per moment.
+#
+# Plan revision v1.3 (2026-12-01): remediated against
+# the Definition-of-Ready gate's iteration 1 (readiness-review/
+# readiness-iter-1.md, NOT_READY) under the PM's rulings R6 to R13, aligned to
+# spec v1.2 (DEC-15..DEC-18 and the restated NFR-4) and test plan v1.3 (33
+# cases). Phase ids, order, kinds, titles, summaries, tier, leases and
+# weight class are unchanged; no phase was added, removed, renumbered or
+# re-summaried, and no progress is recorded here. The scope moves by exactly
+# TWO entries: A6 adds one file to phase 6, A7 narrows phase 5's glob; the
+# roster input (A12) adds none. Changelog, each row naming the change and
+# the source it is traceable to (a pm-notes `notes:` entry of type
+# `decision`, or the gate finding it closes):
+#   A6  phase 6 (B-2, DEC-16, ruling R7): packages/adapters/src/harness/
+#       telemetry-opencode.ts joins scope.files as the home of ONE declared
+#       additive identity-only projection (the session table's id,
+#       parent_id, agent and model; no message-row read) that both pivot
+#       paths read through. It is the only reader beyond the adapter's
+#       delivered capture, which is UNTOUCHED (it keeps selecting cost and
+#       every tokens_* column and reading its message rows). "Identity
+#       columns only; no new reader, no second SQL projection" is withdrawn;
+#       the pivot's escalation trigger is rewritten around the four-column
+#       projection, the message-table ban and the no-second-reader rule. The
+#       pass bound is restated per invocation (at most 2) with the lane
+#       total the restarts the budget allows plus every standing-park
+#       resume plus the terminal classification, never a constant (NFR-4 as
+#       revised). Phase 6 also carries the detection arm (step 7) of
+#       TC-SEATB-ADMIT-004. Sources: findings 2 and 14; ruling R7; test
+#       plan TC-SEATB-PIVOT-006 step 4, TC-SEATB-BOUND-001 step 4. The
+#       per-invocation figure is withdrawn at v1.4 (A14); the derived lane
+#       total stands.
+#   A7  phase 5 (B-3): the refusal-summary builder's home is executable.
+#       The core-facing predicate returns the unbound seat list in roster
+#       order and the bound/required counts; the bounded summary is
+#       rendered by the composition IN packages/cli/src/production.ts,
+#       beside the delivered nomination binding (`:1717-1724`), reusing
+#       PROFILE_SUMMARY_MAX_CHARS and boundedSummaryValue in place
+#       (`:1660-1673`, transcribed nowhere), because
+#       .dependency-cruiser.cjs:20-21 forbids packages/core to import
+#       packages/cli. Phase 5's core glob is narrowed to
+#       packages/core/src/*/seat-binding-coverage*.ts so a builder under
+#       core is no longer implied, and no core-side glob is added for it.
+#       The SPECNUM-TP citation is corrected to match (three spec-declared
+#       bounds; one delivered cli constant the cli-side renderer reads).
+#       Source: finding 3; test plan section 3.5 SPECNUM-TP.
+#   A8  phase 1 (M-6, ruling R10): the probe's two FAIL conditions are
+#       split. A SUBSTITUTION FAIL is remedied by a second bounded
+#       delivery-time probe of the agent-definition model surface, recorded
+#       in the same evidence file, before phase 3 edits anything; a
+#       PRECEDENCE FAIL is not remedied by moving the carrier: delivery
+#       stops and reports, because prevention then fails on every machine
+#       carrying a global profile and RSK-1 becomes the operating mode.
+#       All three outcomes are pre-declared, the residual of a declined second
+#       probe is stated, and AGENTS.md stays phase 3's FAIL-branch edit
+#       (ruling R4). The probe escalation trigger follows it. Source:
+#       finding 6.
+#   A9  phase 2 (M-8, ruling R11): no version is hardcoded in phase 2's
+#       instruction, its exit criteria or the decision-record escalation
+#       trigger; the plan version AND the test-plan version are read at the
+#       commit, because this gate reopens the test plan. Header finding
+#       I-11 is rewritten and the A4/A5 attribution corrected (ruling R5
+#       was raised by the v1.1 amendment this plan numbers A4; the
+#       pm-notes note's "A5" label names that amendment, not this plan's
+#       v1.2 A5). Source: finding 8.
+#   A10 phase 2 and phase 3 (m-10, rulings R12 and R13): phase 2 closes
+#       TDR-0081's copilot-template question as deferred by NG-11 (spec
+#       OQ-3) in the same edit that lands the record, and states that the
+#       record's plan and test-plan citations name the versions current at
+#       the commit; phase 3 states the changeset is required by ruling R12,
+#       a decision and not an inferred convention. Header finding I-5 is
+#       closed as ruled. Source: finding 10.
+#   A11 phase 3 (m-13): the FAIL branch edits agent-definition FRONTMATTER
+#       model fields only; prompt bodies stay byte-identical, and this is
+#       not an NG-2 lifecycle-core edit. Source: finding 13.
+#   A12 phase 5 (M-4, DEC-17, ruling R8): the roster's third source is the
+#       agent identities under .opencode/agent/, read once at the
+#       composition edge (packages/cli/src/production.ts, already declared)
+#       and injected as a sorted list into the pure resolution; for it
+#       .opencode/agent/ is a read-only input, so no scope entry is added.
+#       Phase 5 owns TC-SEATB-ADMIT-004 (steps 1 to 6 and 8), with its
+#       step-7 detection arm in phase 6 and its `dispatch status` half in
+#       phase 7; phase 3's resolver paragraph states the three-source
+#       roster it receives. Source: finding 4; test plan
+#       TC-SEATB-BIND-003, TC-SEATB-ADMIT-004.
+#   A13 phase 8 and phase 9 (B-1, DEC-15, ruling R6): AC-F5-4 is stated in
+#       its two clauses in the spec's one voice. Clause (a), in change and
+#       gated, is the correctness of the pivot's CLASSIFICATION of a
+#       pre-change lane (every recorded group classified exactly once, each
+#       verdict the one the recorded facts imply, the basis disclosed);
+#       any of the four verdicts is a correct outcome. Clause (b), the
+#       ticket's seat-for-seat match, is a post-merge obligation recorded
+#       on the pull request and claimed satisfied nowhere. The
+#       reference-host escalation trigger and phase 9's Definition of Done
+#       follow it. Source: finding 1; ruling R6.
+#
+# Plan revision v1.2 (2026-12-01): a micro-amendment of
 # v1.1 (pm-notes ruling R4). Phase ids, order, kinds, titles, summaries, tier,
 # leases and weight class are unchanged, and so is every scope entry except
 # the ONE path A5 moves; no phase was added, removed, renumbered or
@@ -89,27 +218,40 @@
 # per plan phase, written by `@coder`.
 #
 # Sources, the single source of truth for every phase, case and path below:
-#   chg-GH-422-spec.md (v1.1: F-1..F-7 and section 5.1, flows 1..5, DM-1
-#   ..DM-10, EVT-1, NFR-1..NFR-8, RSK-1..RSK-10, A-1..A-8, DEC-1..DEC-14,
-#   OQ-1..OQ-2, NG-1..NG-12, the eighteen acceptance criteria AC-F1-1
-#   ..AC-F7-2, the Definition of Done of section 17.8, the rollout order of
+#   chg-GH-422-spec.md (v1.3: F-1..F-7 and section 5.1, flows 1..5, DM-1
+#   ..DM-10, EVT-1, NFR-1..NFR-8 (NFR-4's per-qualifying-moment invariant
+#   only: no per-invocation figure, every lane total derived; restated at
+#   v1.3), RSK-1..RSK-11, A-1..A-8, DEC-1..DEC-18, OQ-1..OQ-4 (all
+#   closed), NG-1..NG-12,
+#   the eighteen acceptance criteria AC-F1-1..AC-F7-2 (AC-F5-4 in its two
+#   clauses), the Definition of Done of section 17.8, the rollout order of
 #   section 18, the seeding of section 19, the affected components of section
-#   16, Appendices A, C, E and F), this folder;
-#   chg-GH-422-test-plan.md (v1.1 as read at v1.0, v1.2 now, the same cases:
-#   the 32 cases TC-SEATB-BIND-001..004,
-#   CONF-001..003, ENV-001..004, ADMIT-001..003, PIVOT-001..007, VIEW-001
-#   ..004, INV-001..004, BOUND-001, EVID-001..002; the traceability tables of
-#   section 3; the assertion bases SEAM-TP-1, BYTE-TP, READ-TP, ORDER-TP,
-#   NOEMPTY-TP, DEC14-TP and SPECNUM-TP; the declared gaps GAP-T1..GAP-T5; the
-#   file layout of section 6.3; the recorded verification commands V0..V9 of
-#   section 6.4; the automation map of section 7), this folder;
+#   16 (the telemetry adapter named as a declared surface), Appendices A, C,
+#   E and F), this folder;
+#   chg-GH-422-test-plan.md (v1.4; read in full at revision v1.3 and, at
+#   this revision, at every site that states the pass bound: its NFR-4 row,
+#   TC-SEATB-PIVOT-005, OQ-TP-6, the automation map and the execution log;
+#   the 33
+#   cases TC-SEATB-BIND-001..004, CONF-001..003, ENV-001..004,
+#   ADMIT-001..004, PIVOT-001..007, VIEW-001..004, INV-001..004, BOUND-001,
+#   EVID-001..002; the traceability tables of section 3; the assertion bases
+#   SEAM-TP-1, BYTE-TP, READ-TP, ORDER-TP, NOEMPTY-TP, DEC14-TP, SPECNUM-TP,
+#   CLASSIFY-TP and LEGACY-TP; the declared gaps GAP-T1..GAP-T4 (GAP-T5
+#   retired); the file layout of section 6.3 with its seven declared pin
+#   updates; the recorded verification commands V0..V10 of section 6.4; the
+#   automation map of section 7), this folder;
 #   chg-GH-422-pm-notes.yaml, whose notes bind this plan: the retro note that
 #   records why TDR-0081 could not be committed by a plan-absent commit (the
 #   commit primitive stages an untracked file only inside a declared scope),
 #   the note that carries the verbatim index row and register prose the
-#   landing phase re-applies, and the four decision notes R1, R2, R3 and R4
-#   (2026-12-01): the first three bind revision v1.1 and R4 binds revision
-#   v1.2 (the changelog above).
+#   landing phase re-applies, and the thirteen decision notes R1..R13
+#   (2026-12-01). R1, R2 and R3 bind revision v1.1; R4 binds revision v1.2;
+#   R5 binds the citation rule (it was raised by the v1.1 amendment this
+#   plan numbers A4, and the note's own label "plan amendment A5" names that
+#   amendment, not this plan's v1.2 A5, which is the AGENTS.md placement
+#   move); R6..R13 bind revision v1.3 (the changelog above).
+#   readiness-review/readiness-iter-1.md: the gate's findings 1, 2, 3, 4, 6,
+#   8, 10, 13 and 14 are the ones revision v1.3 closes (A6..A13).
 # Precedent plans read for shape and for pinned-surface discipline:
 #   chg-GH-412-plan.yaml (the header fences, the per-phase `# AC:`,
 #   `# TC ownership:`, `# Verify:` and `# Exit criteria:` comments, the
@@ -204,11 +346,32 @@
 #     packages/core/src/contracts/queue.ts:908-942 `QueueLane` (`leaseHolder`
 #     `:919`, `worktreePath` `:935`, `behind` `:942`).
 #   - packages/cli/src/production.ts:1660-1673 `PROFILE_SUMMARY_MAX_CHARS`
-#     and `boundedSummaryValue` (the delivered 64-character single-line rule);
+#     and `boundedSummaryValue` (the delivered 64-character single-line
+#     rule, defined ONLY here: the test plan's one delivered numeric
+#     constant under SPECNUM-TP); `:1717-1724` the nomination binding's own
+#     `provider.profile.invalid` composition, which already renders
+#     "agent ... has no seat in profile ..." through `boundedSummaryValue`
+#     and is where phase 5's roster-refusal summary is rendered beside it;
 #     `:1825-1898` the per-spawn binding for a caller-supplied identity;
 #     `:1929` the spawn argv `["--standalone", "run", "--format", "json"]`;
 #     `:5001` `harnessAgent: () => "pm"`; `:3765-3774` the record the dispatch
 #     path supplies today.
+#   - packages/adapters/src/harness/telemetry-opencode.ts: `:254-256`
+#     `SESSION_COLUMNS` (the delivered capture's session projection selects
+#     `cost` and every `tokens_*` column beside the identity columns);
+#     `:265-268` `messageSql` (it reads `session_message` / `message`
+#     content rows to build its groups). It is the home of the declared
+#     identity-only projection of DEC-16 (phase 6), added BESIDE that
+#     capture, which stays untouched (A-7, NFR-5).
+#   - .dependency-cruiser.cjs:20-21 (`matrix-core-importer`): packages/core
+#     must not import adapters, cli, mcp or opencode. The refusal summary's
+#     64-character rule lives only in packages/cli, so its renderer is the
+#     cli composition (phase 5), never a core module (finding B-3).
+#   - .opencode/agent/: 25 agent definitions, the roster's third source
+#     (DM-10, DEC-17). For the roster it is a READ-ONLY input of the
+#     composition edge, read once and injected as a sorted list; its only
+#     edit in this change is phase 3's FAIL-branch carrier edit of the
+#     frontmatter `model` fields (ALT-6), a different act.
 #   - The commit scope (packages/cli/src/commands/commit.ts:374-386): with
 #     `--phase` the phase's declared scope plus the change folder; without it
 #     the union of every phase's scope plus the change folder. Staging
@@ -273,8 +436,10 @@
 #     is committed to the carrier before it; the captures precede any edit);
 #   2 the successor decision record TDR-0081 (the carrier of phase 3 commits
 #     against a standing record; its index row and prose land in the same
-#     commit, at ruling R3's anchors, with its citations on the plan version
-#     current at that commit);
+#     commit, at ruling R3's anchors, with its citations on the plan and
+#     test-plan versions current at that commit, its two closable open
+#     questions closed and its content reconciled with the specification's
+#     current text, v1.3 at this revision);
 #   3 the binding set, the committed binding block on the carrier the probe
 #     selected, and the invariant (the block without the invariant is true
 #     only by inspection; the binding set is the single input of every later
@@ -295,7 +460,7 @@
 # appends one when a review fails (the GH-412 pattern).
 #
 # Test plan alignment: the plan is the authority for phase numbering. Each of
-# the 32 cases is owned by exactly one phase, the phase that completes it; a
+# the 33 cases is owned by exactly one phase, the phase that completes it; a
 # case whose steps span two phases has its arms named under both:
 #   phase 1  TC-SEATB-EVID-001 (manual; its evidence file is scanned by the
 #            evidence-file arm of TC-SEATB-VIEW-004's suite, created here)
@@ -313,17 +478,32 @@
 #            declared entries; of TC-SEATB-BIND-002 steps 4 and 5; of
 #            TC-SEATB-BIND-004 step 5; and the probe-environment arm of
 #            TC-SEATB-BOUND-001)
-#   phase 5  TC-SEATB-ADMIT-001, TC-SEATB-ADMIT-002, TC-SEATB-ADMIT-003
+#   phase 5  TC-SEATB-ADMIT-001, TC-SEATB-ADMIT-002, TC-SEATB-ADMIT-003,
+#            TC-SEATB-ADMIT-004 (its steps 1 to 6 and 8: the roster widened
+#            by the injected checkout identities, the 25/26 refusal naming
+#            an agent definition no profile binds, the union-not-intersection
+#            arm, no refusal for a non-roster agent, the zero-read arm on the
+#            injected list; its step 7 is the detection arm named under
+#            phases 6 and 7)
 #   phase 6  TC-SEATB-PIVOT-001..006, TC-SEATB-INV-004, TC-SEATB-BOUND-001
-#            (it carries the recorded-pass arm of TC-SEATB-PIVOT-007)
+#            (it carries the recorded-pass arm of TC-SEATB-PIVOT-007 and the
+#            pivot half of TC-SEATB-ADMIT-004 step 7: the non-roster group
+#            recorded `unbound`)
 #   phase 7  TC-SEATB-VIEW-001..004, TC-SEATB-PIVOT-007, TC-SEATB-BIND-001
-#            (completes its step 6 with the lane record's `seats[]`)
+#            (completes its step 6 with the lane record's `seats[]`; carries
+#            the `dispatch status` half of TC-SEATB-ADMIT-004 step 7)
 #   phase 8  TC-SEATB-EVID-002 (manual; its evidence file joins the scan)
 #   phase 9  none owned (the manual documentation check and the gate)
-# The two constants the specification declares and no delivered counterpart
-# carries (the 3 named seats and the 32-entry list) are asserted from the
-# specification under SPECNUM-TP; the 64-character value bound and the
-# 64-entry verification bound are read from the delivered constants.
+# The bounds under SPECNUM-TP (test plan section 3.5): THREE are the
+# specification's own, with no delivered counterpart before this change (the
+# 3 named seats, the 32-entry list, and the 64-entry verification bound,
+# which is EVT-1's declared bound delivered by this change), and are asserted
+# from the specification; ONE has a delivered counterpart and is read from
+# the tree, never transcribed: `PROFILE_SUMMARY_MAX_CHARS = 64`
+# (packages/cli/src/production.ts:1660-1673). That constant is a CLI
+# constant, so the renderer that reads it is the cli composition of phase 5
+# (finding B-3); a case that cannot find the delivered constant fails
+# naming it, and a transcribed copy fails the same arm.
 #
 # AC ownership: each of the eighteen acceptance criteria is owned by exactly
 # one phase, the phase that completes it. The phases in brackets carry a
@@ -337,16 +517,21 @@
 #   AC-F3-1  phase 4
 #   AC-F3-2  phase 4
 #   AC-F3-3  phase 4  (the boundary scan in 6)
-#   AC-F4-1  phase 5  (the delivered rule pinned apart in 3)
+#   AC-F4-1  phase 5  (the delivered rule pinned apart in 3; the injected
+#                     three-source roster resolved in 3, its checkout read
+#                     wired in 5)
 #   AC-F4-2  phase 5
 #   AC-F5-1  phase 6
-#   AC-F5-2  phase 6  (the live projection's disclosed basis in 7)
+#   AC-F5-2  phase 6  (the live projection's disclosed basis in 7; the
+#                     admission's no-refusal half of the non-roster arm in 5,
+#                     its `dispatch status` half in 7)
 #   AC-F5-3  phase 6
-#   AC-F5-4  phase 8  (the surfaces it reads in 7)
+#   AC-F5-4  phase 8  (the surfaces it reads in 7; clause (b) recorded as a
+#                     post-merge obligation, never claimed)
 #   AC-F6-1  phase 7
 #   AC-F6-2  phase 7
 #   AC-F6-3  phase 7
-#   AC-F7-1  phase 3
+#   AC-F7-1  phase 3  (the omitted-agent case of the widened roster)
 #   AC-F7-2  phase 3
 #
 # Declaration discipline
@@ -357,11 +542,31 @@
 #     found.
 #   - Module paths beyond the entry points the test plan names are
 #     delivery-bound (GAP-T3). They are declared as narrow `packages` globs
-#     (`packages/core/src/*/seat-binding*.ts`,
-#     `packages/core/src/app/dispatch-seat-binding*.ts`), so a new module is
+#     (`packages/core/src/*/seat-binding*.ts` in phases 3, 4, 6 and 7 for
+#     the resolver, the derived declaration and the comparison module;
+#     `packages/core/src/app/dispatch-seat-binding*.ts` in phases 6 and 7
+#     for the engine-side pass; and, in phase 5 ONLY, the narrowed
+#     `packages/core/src/*/seat-binding-coverage*.ts`), so a new module is
 #     staged by the phase that creates it and no wider directory is opened.
 #     A sibling name outside the globs is declared drift, never a silent
-#     rename: the plan is updated before that commit.
+#     rename: the plan is updated before that commit. The phase-5 narrowing
+#     (finding B-3, revision v1.3): that glob admits the core-facing
+#     coverage predicate only (the pure evaluation that returns the unbound
+#     seat list in roster order and the bound/required counts); NO summary,
+#     grammar or rendering module is declared under packages/core, because
+#     `PROFILE_SUMMARY_MAX_CHARS` and `boundedSummaryValue` exist only in
+#     packages/cli/src/production.ts and .dependency-cruiser.cjs:20-21
+#     forbids core to import cli. The summary is rendered by the composition
+#     in packages/cli/src/production.ts, a declared file; a
+#     `seat-binding-summary*` module under packages/core would be within no
+#     glob and is `outside-declared` by design.
+#   - A read-only input adds no scope entry. `.opencode/agent/` is the
+#     roster's third source (DM-10, DEC-17), read once at the composition
+#     edge and injected as a sorted list; phase 5, which wires that read,
+#     therefore declares packages/cli/src/production.ts (already in its
+#     scope) and NOT the directory. The directory's one declared edit is
+#     phase 3's FAIL-branch carrier edit (ALT-6, rulings R2 and R4), a
+#     different act from the roster read.
 #   - A pinned surface moves in the same commit as the code it pins (the
 #     GH-413 rule), each declared beside its code with its declared delta.
 #     Four pin families the test plan under-names are declared here with
@@ -412,14 +617,23 @@
 #     folder; gate evidence uses TMPDIR=$PWD/tmp/tmpdir; commits go through
 #     the commit primitive; the pull request targets `main-tools` and stays
 #     open.
-#   - One mechanism, one binding set (F-1, DEC-1, DEC-3): the roster agent's
-#     identity, its seat under the narrowed binding seat resolution of DEC-14
-#     (its `agentOverrides` entry, else the seat named exactly after it, else
-#     the profile's only seat when the profile declares exactly one, else NO
-#     SEAT), that seat's resolved model, and the agent-keyed variable name;
-#     resolved once at admission, pure, in ascending byte order of the agent
-#     identity (DM-10), and the single input of the lane record, the
-#     environment record, the declared entries and the verification.
+#   - One mechanism, one binding set (F-1, DEC-1, DEC-3, DEC-17): the roster
+#     agent's identity, its seat under the narrowed binding seat resolution
+#     of DEC-14 (its `agentOverrides` entry, else the seat named exactly
+#     after it, else the profile's only seat when the profile declares
+#     exactly one, else NO SEAT), that seat's resolved model, and the
+#     agent-keyed variable name; resolved once at admission, pure, in
+#     ascending byte order of the agent identity (DM-10), and the single
+#     input of the lane record, the environment record, the declared entries
+#     and the verification. The ROSTER is the union of three sources: every
+#     seat name the configuration declares, every key of every profile's
+#     `agentOverrides`, and the agent identities under `.opencode/agent/`
+#     (DM-10, DEC-17); the last is read once at the composition edge and
+#     handed to the resolution as an injected, sorted list, so the
+#     resolution performs no filesystem read; none is hardcoded. An agent
+#     definition that no profile binds is unbound and refused at admission;
+#     an agent in no checkout definition is not in the roster, is never
+#     refused, and is detected `unbound` by the pivot (RSK-11).
 #   - The delivered `targetSeatName` is unchanged (DEC-14, NFR-6): its
 #     unconditional first-sorted-seat fallback stays on the delivered
 #     selection paths (the vision capability gate and the per-seat
@@ -446,25 +660,40 @@
 #     at 64 characters), no error-table row, no `detail` member, no envelope
 #     change, and zero lease, worktree, attempt, divergence, handover, lane or
 #     queue records, zero events, zero spawn and resume calls.
-#   - The pivot (F-5, EVT-1, DEC-6, DEC-8): one bounded read-only read of the
-#     identity columns per pass, at most one pass per qualifying write moment
-#     (a later acquisition, the terminal classification; never the first
-#     acquisition), at most one record per pass, append-on-change keyed on
-#     `(attempt, session, agent)`, four closed verdicts, an unreadable store
-#     that appends nothing and is never a match, no harness-store write, no
-#     network call, no new store reader, and no event-taxonomy kind.
+#   - The pivot (F-5, EVT-1, DEC-6, DEC-8, DEC-16): one bounded read-only
+#     read per pass through the ONE declared additive identity-only
+#     projection in packages/adapters/src/harness/telemetry-opencode.ts
+#     (the session table's id, parent_id, agent and model; no message-row
+#     read), at most one pass per qualifying write moment (a later
+#     acquisition, including every resume after a standing park, and the
+#     terminal classification; never the first acquisition), an invocation
+#     that may contain more than one qualifying moment and for which no
+#     pass figure is asserted, the lane total the restarts the configured
+#     budget allows plus every standing-park resume plus the terminal
+#     classification, derived and never a constant (NFR-4), at most one
+#     record per pass, append-on-change keyed on `(attempt, session, agent)`,
+#     four closed verdicts, an unreadable store that appends nothing and is
+#     never a match, no harness-store write, no network call, no reader
+#     beyond that projection (the adapter's delivered capture is untouched,
+#     neither reused nor narrowed), no cost, token, balance, quota or price
+#     value read, compared, stored or rendered, and no event-taxonomy kind.
 #   - The read surfaces (F-6, DM-8, DM-9, DEC-7): additive optional members
 #     only, byte-identical when absent, `SEATS_MAX_ENTRIES = 32` with a
 #     counted truncation, at most 64 verification entries, no array member on
 #     `seatBounds`, the live projection appends nothing and discloses its
 #     basis, and no `board` member.
 #   - The bounds are the specification's where no delivered constant carries
-#     them (SPECNUM-TP): 3 named seats, 32 entries; and the tree's where one
-#     does: `PROFILE_SUMMARY_MAX_CHARS = 64`, the 64-entry verification bound.
-#   - No account figure, at any point (DEC-12, NG-10, NFR-5): no cost, token,
-#     balance, quota percentage or price value on the record, the surfaces,
-#     the evidence, the pull request or a pm-notes note; the evidence records
-#     a seat-to-model mapping only.
+#     them (SPECNUM-TP): 3 named seats, 32 entries, and the 64-entry
+#     verification bound (EVT-1's own declared bound, delivered by this
+#     change); and the tree's where one does: `PROFILE_SUMMARY_MAX_CHARS =
+#     64`, read from packages/cli/src/production.ts by the cli-side renderer
+#     of phase 5 and never transcribed.
+#   - No account figure, at any point (DEC-12, DEC-16, NG-10, NFR-5): no
+#     cost, token, balance, quota percentage or price value is READ by the
+#     pivot (its projection names four session columns and issues no
+#     message-table read), and none is named, compared, stored or rendered
+#     on the record, the surfaces, the evidence, the pull request or a
+#     pm-notes note; the evidence records a seat-to-model mapping only.
 #   - No runtime harness invocation and no delivery-time harness write (NG-7,
 #     TDR-0040 C-2's retained clauses): the only pre-session child remains the
 #     bounded version probe; `opencode debug agents` and any second
@@ -474,12 +703,17 @@
 #   - The lifecycle core is not edited (NG-2): the state fold and write
 #     transaction, the `contract`/`state`/`workflow`/`step`/`brief`/`blockers`/`decisions`
 #     families, the `pm`/`coder`/`reviewer`/contract-author prompts, and the
-#     change-lifecycle guide. No seat, role or tier is added (NG-1); no seat
-#     is moved, changed or retired (NG-3); no quota, balance or price is read
-#     (NG-4); no alias (NG-5); no command family, verb or flag (NG-8); the
-#     copilot template stays inert (NG-11); no install or doctor surface
-#     (NG-12).
-#   - Four PM rulings bind this revision (pm-notes, 2026-12-01). R1: the
+#     change-lifecycle guide. On the alternate-carrier branch (a SUBSTITUTION
+#     FAIL whose second probe passed), phase 3 edits the FRONTMATTER
+#     `model` field of the 25 agent definitions through `@toolsmith`
+#     (ALT-6): every prompt BODY stays byte-identical, and that edit is not
+#     an NG-2 lifecycle-core edit (m-13). No seat, role or tier is added
+#     (NG-1); no seat is moved, changed or retired (NG-3); no quota, balance
+#     or price is read (NG-4); no alias (NG-5); no command family, verb or
+#     flag (NG-8); the copilot template stays inert (NG-11); no install or
+#     doctor surface (NG-12).
+#   - Thirteen PM rulings bind this plan (pm-notes, 2026-12-01; R1..R5 at
+#     revisions v1.1 and v1.2, R6..R13 at revision v1.3). R1: the
 #     reference-host evidence is the delivered live projection read over the
 #     store groups of a PRE-CHANGE lane, never a self-dispatched or
 #     synthesised one, and the first post-merge lane is the re-check. R2: a
@@ -490,6 +724,35 @@
 #     commit that moves the carrier, and in no earlier phase's, so no
 #     intermediate commit asserts a carrier the tree does not yet carry;
 #     a FAIL probe leaves AGENTS.md out of the changed set of phases 1 and 2.
+#     R5: the decision record's plan citations name the plan version current
+#     at the commit, never a hardcoded one (raised by this plan's v1.1
+#     amendment A4). R6: AC-F5-4 is two clauses in one voice, (a) the gated
+#     correctness of the pivot's classification of a pre-change lane and (b)
+#     the ticket's seat-for-seat match as a post-merge obligation, recorded
+#     as outstanding and never as satisfied (DEC-15). R7: the pivot's read
+#     is one declared additive identity-only projection in the delivered
+#     telemetry adapter, selecting session identity, parent, agent and model
+#     and reading no message rows; no second store reader; the adapter file
+#     is declared (DEC-16). R8: the roster is the union of the configuration's
+#     seats, every `agentOverrides` key and the checkout's agent
+#     definitions, injected as a deterministic input, so an agent file no
+#     profile binds is refused at admission; the residual for an agent in no
+#     checkout definition is detection only (DEC-17). R9: the legacy seat
+#     family is both the pre-rename brand inside the product variable
+#     grammar and the bare older-prefix names (DEC-18). R10: a SUBSTITUTION
+#     FAIL is remedied by a second bounded delivery-time probe of the
+#     agent-definition model surface, recorded in the same evidence file
+#     before the carrier moves; a PRECEDENCE FAIL stops delivery and
+#     reports. R11: "current at the commit" applies to the test-plan version
+#     as well as the plan version; phase 2's instruction, exit criteria and
+#     trigger hardcode neither. R12: the change ships a changeset
+#     (.changeset/gh-422-seat-model-binding-minor.md) because
+#     `version_impact` is minor, the lockstep fixed group requires it, the
+#     changeset-additivity pin requires at least one addition and every
+#     delivered change of this kind carries one; it is a decision, not an
+#     inferred convention. R13: TDR-0081's copilot-template question is
+#     closed as deferred by NG-11 (spec OQ-3), with no conversion work
+#     added.
 #   - The aggregate gate runs ONCE, at the lifecycle quality_gates phase,
 #     never in a plan phase:
 #       TMPDIR=$PWD/tmp/tmpdir pnpm check
@@ -512,8 +775,23 @@
 #      reconciliation is a content edit inside the declared scope, made by
 #      the record's author before the record lands. CARRIED at revision
 #      v1.1: the record holds that reconciliation as its dated Revision entry
-#      ("consistency sync with specification v1.1"); the edits phase 2 still
-#      makes in it are finding I-11's.
+#      ("consistency sync with specification v1.1"). CARRIED AGAIN at
+#      revision v1.3 (finding 2's closing instruction, "reconcile TDR-0081
+#      in phase 2"): the record now lags spec v1.2, and on NFR-4 its v1.3
+#      restatement (A14), on the points DEC-15..
+#      DEC-18 and the restated NFR-4 name. Its Decision 4 passage (`:372`)
+#      still bounds a lane's moments by the restart budget plus the terminal
+#      classification and says "identity columns only", where NFR-4 adds
+#      every standing-park resume and, as restated at spec v1.3, states the
+#      per-qualifying-moment invariant alone with no per-invocation figure,
+#      and DEC-16 names the declared projection;
+#      its DC-1 roster is the configuration's alone, where DEC-17 widens it
+#      to the checkout's agent definitions; its Negative Outcomes and legacy
+#      class predate DEC-18's two forms. Same mechanism: a dated Revision
+#      entry by the record's author, a content edit inside the declared
+#      record path, in the same edit that lands the record and its index.
+#      The record stays `Proposed` with a null decision date; TDR-0040 is
+#      not touched for it.
 #   I-2 (ruled: pm-notes R3; owned by phase 2) The pm-notes note anchors the
 #      register prose "after the ODR-0007 paragraph". At HEAD
 #      doc/decisions/00-index.md carries no ODR-0007 paragraph: its
@@ -544,18 +822,23 @@
 #      moves with every exported contract name (the record kind's constants,
 #      the member types); and the invariant's gate entry is a five-suite
 #      re-pin, not a one-file edit. All are declared with their deltas.
-#   I-5 (routed to the PM; owned by phase 3) The spec and the test plan name
-#      no changeset. `version_impact: minor`, the lockstep fixed group of
+#   I-5 (RULED: pm-notes R12; owned by phase 3) The spec and the test plan
+#      name no changeset. `version_impact: minor`, the lockstep fixed group of
 #      five packages (.changeset/config.json), the GH-412 precedent (the
 #      change's changeset before the first gate run) and
 #      tests/structure/changeset-additivity.test.ts (every addition declares
-#      exactly the five packages at `minor`) declare one. Declared:
+#      exactly the five packages at `minor`) declare one. RULED (R12,
+#      revision v1.3): the change SHIPS
 #      .changeset/gh-422-seat-model-binding-minor.md in phase 3, the first
-#      phase that edits a package. If the PM rules none is wanted, the entry
-#      is dropped from the plan before that commit.
-#   I-6 (routed to the PM; ruled twice, R2 and R4; owned by phase 3) The
-#      alternate carrier contradicts a standing repository rule: AGENTS.md
-#      states that model configuration is separate and "models are assigned in
+#      phase that edits a package. The requirement is the PM's decision,
+#      recorded in pm-notes, and not a convention this plan inferred from the
+#      tree; spec v1.2 (section 7.1, section 16, section 17.8) now names the
+#      changeset as required by the release additivity pin, so the earlier
+#      "if the PM rules none is wanted" exit is withdrawn.
+#   I-6 (routed to the PM; ruled three times, R2, R4 and R10; owned by phases 1
+#      and 3) The alternate carrier contradicts a standing repository rule:
+#      AGENTS.md states that model configuration is separate and "models are
+#      assigned in
 #      opencode*.jsonc config files, not in agent definitions", and routes
 #      agent-definition edits through `@toolsmith` with the generated
 #      `.ados-claude/` projection committed alongside. The spec selects that
@@ -575,17 +858,35 @@
 #      observation of phase 3 (finding I-10); an edit to it in phase 1 or
 #      phase 2 is `outside-declared`. The substitution of the agent
 #      definition's `model` field is itself unprobed (the probe tests the
-#      configuration file's field).
-#   I-7 (ruled: pm-notes R1; owned by phase 8) AC-F5-4's evidence form (an
-#      existing lane read after the change lands, or the first post-merge
-#      lane) was a PM-owned open question (RSK-8; TDR-0081's TO-CONFIRM).
-#      RULED: the delivered live projection read over the store groups of a
-#      lane that already ran on this host, a pre-change lane, recorded on
-#      the pull request as a seat-to-model mapping only; delivery does not
-#      self-dispatch (a dispatch would be refused `queue.single-flight`, a
-#      synthetic lane would be fabricated evidence); the first lane
-#      dispatched after this lands re-runs the read as the post-merge
-#      re-check, and the pull request says so. Phase 8 states that one form.
+#      configuration file's field). RULED (R10, revision v1.3, closing
+#      finding 6): the probe's two FAIL conditions are split. A
+#      SUBSTITUTION FAIL is remedied by a SECOND bounded delivery-time probe
+#      of the agent-definition `model` surface, recorded in the same evidence
+#      file BEFORE phase 3 edits anything (phase 1 states it, with the
+#      residual if that probe is declined); a PRECEDENCE FAIL is not
+#      remedied by moving the carrier, because prevention then fails on
+#      every machine carrying a global profile: delivery stops and reports,
+#      and RSK-1 becomes the operating mode. NG-2 (m-13): the FAIL-branch
+#      edit touches the agent definitions' FRONTMATTER `model` fields only;
+#      every prompt body stays byte-identical, so the edit is not a
+#      lifecycle-core edit.
+#   I-7 (ruled: pm-notes R1, restated by R6 as DEC-15; owned by phases 8 and
+#      9) AC-F5-4's evidence form was a PM-owned open question (RSK-8;
+#      TDR-0081's TO-CONFIRM). RULED (R1): the delivered live projection
+#      read over the store groups of a lane that already ran on this host, a
+#      pre-change lane, recorded on the pull request as a seat-to-model
+#      mapping only; delivery does not self-dispatch (a dispatch would be
+#      refused `queue.single-flight`, a synthetic lane would be fabricated
+#      evidence). RULED (R6, revision v1.3, closing finding 1): the
+#      criterion is TWO CLAUSES in one voice. Clause (a), in change and
+#      gated, is the correctness of the pivot's CLASSIFICATION of that
+#      pre-change lane: every recorded group classified exactly once, each
+#      verdict the one the recorded facts imply, the basis disclosed, any of
+#      the four verdicts a correct outcome. Clause (b), the ticket's
+#      seat-for-seat match, is a POST-MERGE OBLIGATION discharged by the
+#      first lane dispatched after merge and read back on the ticket;
+#      claimed satisfied nowhere in this change, and dod_check records it as
+#      outstanding rather than satisfied. Phases 8 and 9 state exactly that.
 #   I-8 (declared; owned by phase 7) The `lanes` surfaces gain one bounded
 #     `dispatch.seat-binding` family read per listed lane that carries a
 #     nomination or `seats[]` (zero for a member-less lane) to answer
@@ -598,33 +899,83 @@
 #     entry (packages/core/src/config/catalog.ts:425-434) with its
 #     mutual-exclusion rule, beside the contract type. The test plan names
 #     only the contract type.
-#   I-10 (declared; phase attribution revised at v1.2 by ruling R4) The four
+#   I-10 (declared; phase attribution revised at v1.2 by ruling R4; outcomes
+#     restated at v1.3 by ruling R10) The four
 #     conditional concrete files, two of them the complementary pair of
 #     DEC-10's outcome, both in phase 3: phase 3's AGENTS.md (edited only on
-#     a FAIL probe, rulings R2 and R4; untouched on PASS) and phase 3's
-#     .opencode/opencode.jsonc (untouched on a FAIL probe, by the probe's own
-#     design), so on EITHER outcome exactly one of the two is the one
-#     expected `undeclared-missing` observation of phase 3, never a failure.
+#     a SUBSTITUTION FAIL whose second probe passed, rulings R2, R4 and R10;
+#     untouched on PASS) and phase 3's
+#     .opencode/opencode.jsonc (untouched on that alternate-carrier branch,
+#     by the probe's own design), so on EITHER outcome that reaches phase 3
+#     exactly one of the two is the one
+#     expected `undeclared-missing` observation of phase 3, never a failure
+#     (a PRECEDENCE FAIL stops delivery before phase 2, so phase 3 never
+#     commits and the question does not arise).
 #     Phase 1 declares neither and reports no AGENTS.md observation on
-#     either outcome. The other two: phase 2's
+#     any outcome. The other two: phase 2's
 #     tests/checks/decision-record.test.ts (only if the delivery adds a case
 #     for the record) and phase 4's
 #     tests/fixtures/ports/v1-contract-inventory.json (it moves only if the
 #     marker adds an exported type name). Each is named in its phase's
 #     comment.
-#   I-11 (declared at revision v1.1; owned by phase 2) The record names plan
+#   I-11 (declared at revision v1.1; rewritten at v1.3 by rulings R11 and
+#     R13; owned by phase 2) The record names plan
 #     v1.0 at four current-state sites (its front-matter governance
 #     contributors entry `:32`, its Decision Rights contributors line
 #     `:204`, its Implementation Plan opening line `:489`, its References
-#     `:533`) and test plan v1.1 at the four beside them; the plan was
-#     revised to v1.1 and then v1.2, and the test plan is v1.2. Declared:
-#     phase 2 moves those eight version mentions in the edit that lands the
-#     index, to the versions current at that commit (ruling R5: the plan
-#     version is read at the commit, never a hardcoded one),
-#     marks the record's reference-host open question closed by ruling R1
-#     (one line) and names ruling R2 in its first revisit trigger. The
-#     dated Revision entry that records plan v1.0 as its own trigger
-#     (`:547`) is history and is not rewritten.
+#     `:533`) and test plan v1.1 at the four beside them (`:31`, `:204`,
+#     `:489`, `:533`). RULED (R5): the plan version is READ AT THE COMMIT
+#     from this document's own revision header, never a hardcoded number.
+#     RULED (R11, revision v1.3, closing finding 8): the same rule applies
+#     to the TEST-PLAN version, because this gate reopens the test plan and
+#     a hardcoded target is stale on arrival; phase 2's instruction, its
+#     exit criteria and the decision-record escalation trigger hardcode
+#     NEITHER version. Declared: phase 2 moves those eight version
+#     mentions, in the edit that lands the index, to the versions current at
+#     that commit, and closes the record's two open items in the same edit
+#     (ruling R13, closing finding 10): its reference-host question by
+#     ruling R1 as spec v1.2's DEC-15 states it (R6), and its
+#     copilot-template question as DEFERRED BY NG-11 (spec OQ-3: not a
+#     discovered configuration, the invariant inspects only discovered
+#     configurations, no conversion work added); its first revisit trigger
+#     names ruling R2. The dated Revision entry that records plan v1.0 as
+#     its own trigger (`:547`) is history and is not rewritten. Attribution
+#     (finding 8): the pm-notes note R5 says it was "raised by plan
+#     amendment A5"; the amendment that raised it is this plan's v1.1 A4,
+#     and this plan's A5 is the v1.2 AGENTS.md placement move. This plan
+#     records the attribution; the pm-notes text is the PM's to align.
+#   I-12 (declared at revision v1.3; owned by phase 5; closes finding 3, B-3)
+#     The refusal summary's bounded values are rendered by the CLI
+#     composition in packages/cli/src/production.ts, beside the nomination
+#     binding (`:1717-1724`) that already renders the same identity through
+#     `boundedSummaryValue`; the core-facing predicate returns the unbound
+#     seat list in roster order and the bound/required counts and bounds
+#     nothing. Why: `PROFILE_SUMMARY_MAX_CHARS` and `boundedSummaryValue`
+#     exist only in packages/cli (`:1660-1673`) and
+#     .dependency-cruiser.cjs:20-21 forbids core to import cli, so a builder
+#     under the core glob could not "read the constant and never transcribe"
+#     (test plan SPECNUM-TP, TC-SEATB-ADMIT-001 step 4). Phase 5's glob is
+#     narrowed to packages/core/src/*/seat-binding-coverage*.ts; no
+#     core-side glob is added for a builder; a summary module under
+#     packages/core is `outside-declared` by design and a stop (the
+#     admission trigger).
+#   I-13 (declared at revision v1.3; owned by phases 3, 5, 6 and 7; closes
+#     findings 2 and 4) Two declared surfaces the v1.2 plan implied but did
+#     not name. (a) packages/adapters/src/harness/telemetry-opencode.ts is
+#     in phase 6's scope as the home of the declared identity-only
+#     projection (DEC-16, ruling R7): the delivered extractor selects
+#     `cost` and every `tokens_*` column (`:254-256`) and reads message
+#     rows (`:265-268`), so "identity columns only, never read" was
+#     unreachable by reuse; the projection is added BESIDE that capture,
+#     which is untouched, and is the only reader beyond it. (b) The
+#     roster's third source is the agent identities under .opencode/agent/
+#     (DEC-17, ruling R8): the resolver of phase 3 takes them as an injected
+#     input; the read lands at the composition edge in phase 5
+#     (packages/cli/src/production.ts), once, as a sorted list; the
+#     directory is a read-only input and no scope entry is added for it.
+#     Phase 5 owns TC-SEATB-ADMIT-004, whose step 7 (the `unbound`
+#     detection of a non-roster agent) is carried by phase 6 (the pivot)
+#     and phase 7 (`dispatch status`).
 #
 schemaVersion: delivery.plan.v1
 workItemRef: GH-422
@@ -633,23 +984,23 @@ tier:
   phases: [1, 2, 3, 4, 5, 6, 7, 8, 9]
   escalationTriggers:
     - "A harness configuration document is authored, generated or written per spawn or at delivery time, the product reads a harness configuration at spawn time, a second discovered configuration binds a roster agent's model, the committed block carries a model literal, a legacy-prefixed name, another agent's variable or a name taken from a per-seat envName override, or any setting in the document other than the per-agent model map changes (F-2, DM-1, DM-2, NG-7, NG-11, AC-F2-1): stop and report."
-    - "The substitution probe is skipped, is recorded without an explicit verdict, the recorded model identity or the precedence outcome, edits the committed configuration to make itself pass, is run as a runtime call or a second pre-session child, or the carrier it selected is not the surface phase 3 edited (DEC-10, TDR-0081 C-7, NG-7, TC-SEATB-EVID-001): stop and report."
-    - "The alternate carrier (the agent definition's model field, after a FAIL probe) is treated as a specification or decision change, an acceptance criterion or a TDR-0081 clause is rewritten for it, an agent definition is hand-edited outside the toolsmith route, the generated .ados-claude projection is edited by hand or committed stale, the AGENTS.md model-configuration paragraph is edited in any phase other than the one that moves the carrier (phase 3), so an intermediate commit asserts a carrier the tree does not yet carry, is left stating the configuration file after a FAIL probe selected the agent definition, or is edited on a PASS probe (DEC-10, ALT-6, AGENTS.md, finding I-6, rulings R2 and R4): stop and report; it is a plan change recorded against TDR-0081."
+    - "The substitution probe is skipped, is recorded without an explicit verdict, the recorded model identity or the precedence outcome, edits the committed configuration to make itself pass, is run as a runtime call or a second pre-session child, a FAIL verdict is acted on without its two conditions split (a substitution FAIL moves the carrier without a second bounded delivery-time probe of the agent-definition model surface, recorded in the same evidence file before phase 3 edits anything; a precedence FAIL moves the carrier instead of stopping delivery and reporting), the second probe becomes a runtime child or is recorded outside the probe's evidence file, or the carrier the probes selected is not the surface phase 3 edited (DEC-10, RSK-1, RSK-2, TDR-0081 C-7, NG-7, ruling R10, TC-SEATB-EVID-001): stop and report; on a precedence FAIL the stop IS the outcome, never a remediation by carrier move."
+    - "The alternate carrier (the agent definition's frontmatter model field, after a substitution FAIL whose second delivery-time probe passed) is treated as a specification or decision change, an acceptance criterion or a TDR-0081 clause is rewritten for it, an agent definition is hand-edited outside the toolsmith route, any prompt body of an agent definition changes (the edit is frontmatter-only, m-13), the generated .ados-claude projection is edited by hand or committed stale, the AGENTS.md model-configuration paragraph is edited in any phase other than the one that moves the carrier (phase 3), so an intermediate commit asserts a carrier the tree does not yet carry, is left stating the configuration file after the alternate carrier was selected, or is edited on a PASS probe or on a stopped delivery (DEC-10, ALT-6, AGENTS.md, finding I-6, rulings R2, R4 and R10): stop and report; it is a plan change recorded against TDR-0081."
     - "The delivered targetSeatName changes, its unconditional first-sorted-seat fallback is narrowed, the vision capability gate or the per-seat substitution re-check is routed through the binding seat resolution, tests/behaviour/provider-policy-adoption.test.ts has an assertion moved, or the provider profile resolve --for-spawn output changes (DEC-14, RSK-10, NFR-6, TC-SEATB-BIND-004): stop and report."
     - "The per-spawn binding is widened into a seat map, a spawn carries more than one agent or model pair, one dispatch attempt spawns N sessions, or the single agent-and-model pair the composition emits for pm changes (NG-6, DEC-2, TDR-0040 C-1, TDR-0054 DC-1, TC-SEATB-BIND-004): stop and report."
     - "A record-only declared entry takes its value from the parent environment, a parent value for a record-only name is read, probed or consulted for precedence, an absent record-only entry inherits instead of failing harness.spawn.variable-missing, a partial environment is produced, record-only and optional validate together, an opt-out configuration key appears, or the declared binding entries are authored as a second list rather than derived from the binding set (F-3, DM-6, DEC-4, NFR-3, AC-F3-1, AC-F3-2, TC-SEATB-ENV-001, TC-SEATB-ENV-002): stop and report."
     - "The bounded version probe or any pre-session read declares a binding entry, its environment differs by one byte from the pre-change pin, the probe is invoked more than once, or the four delivered declared names change name, order or optionality (F-3, AC-F3-3, NFR-6, TC-SEATB-ENV-003, TC-SEATB-ENV-004): stop and report."
-    - "A profile that binds no seat for a roster agent reaches a lease claim, a worktree, an attempt, lane, queue, divergence or handover record, an event, a spawn or a resume; the binding-coverage check runs after the credential preflight or the lease claim; the refusal uses any identity, exit, detail member, error-table row or envelope shape other than the delivered provider.profile.invalid; or its summary departs from the pinned grammar, the roster order, the three named seats or the exact counted remainder (F-4, DEC-5, DEC-14, NFR-2, AC-F4-1, AC-F4-2, TC-SEATB-ADMIT-001 to TC-SEATB-ADMIT-003): stop and report."
+    - "A profile that binds no seat for a roster agent reaches a lease claim, a worktree, an attempt, lane, queue, divergence or handover record, an event, a spawn or a resume; the binding-coverage check runs after the credential preflight or the lease claim; the refusal uses any identity, exit, detail member, error-table row or envelope shape other than the delivered provider.profile.invalid; or its summary departs from the pinned grammar, the roster order, the three named seats or the exact counted remainder; a refusal-summary builder, a grammar renderer or a transcribed copy of the 64-character rule lands under packages/core or anywhere but the cli composition of packages/cli/src/production.ts beside the nomination binding, so core imports cli against the dependency matrix or the delivered constant is copied; the resolution reads the agent directory itself instead of taking the injected sorted identity list, the roster is computed from a literal list, an agent definition present in the checkout that no profile binds is admitted (a roster read from the configuration alone), a non-roster agent is refused at admission instead of being detected unbound by the pivot, or the agent directory is edited for the roster read (F-4, DEC-5, DEC-14, DEC-17, NFR-1, NFR-2, AC-F4-1, AC-F4-2, TC-SEATB-ADMIT-001 to TC-SEATB-ADMIT-004, finding I-12): stop and report."
     - "The gate refuses a profile that declares exactly one seat, refuses a complete profile, refuses at the parser rather than at admission, or a seat whose resolved model cannot be expressed as provider/model[#variant] is refused by this gate instead of by the delivered harness.profile.model-unrepresentable (DEC-14, F-4, TC-SEATB-ADMIT-002): stop and report."
-    - "The pivot writes to the harness store, reads a column other than the identity columns, reads a cost, token, balance, quota or price value, makes a network call, spawns a child, reads the store more than once per pass, runs two passes at one write moment, appends more than one record per pass, appends on an unchanged entry set, appends at the first acquisition, projects an unreadable, corrupt or empty store as matched or as a zero-divergence summary, or translates the store's state.* identity into another identity (F-5, EVT-1, NFR-4, NFR-5, AC-F5-1 to AC-F5-3, TC-SEATB-PIVOT-001 to TC-SEATB-PIVOT-006): stop and report."
+    - "The pivot writes to the harness store, reads a store column outside the four of the declared identity-only projection (the session table's id, parent_id, agent and model), issues any message-table read, adds a second store reader or SQL projection beyond that projection, reuses the adapter's delivered capture for the pivot or narrows or alters that capture (its cost and tokens columns, its message rows), reads, compares, stores or renders a cost, token, balance, quota or price value, makes a network call, spawns a child, reads the store more than once per pass, runs two passes at one write moment, appends more than one record per pass, appends on an unchanged entry set, appends at the first acquisition, asserts a lane-level pass constant or a per-invocation pass cap instead of the per-qualifying-moment bound (at most one read and one pass per moment, an invocation allowed more than one qualifying moment) and the lane total derived as the restarts the configured budget allows plus every standing-park resume plus the terminal classification, omits the pass at a qualifying moment (a later acquisition, a resume after a standing park, the terminal classification), projects an unreadable, corrupt or empty store as matched or as a zero-divergence summary, or translates the store's state.* identity into another identity (F-5, EVT-1, DEC-12, DEC-16, NFR-4, NFR-5, A-7, AC-F5-1 to AC-F5-3, TC-SEATB-PIVOT-001 to TC-SEATB-PIVOT-006, TC-SEATB-BOUND-001): stop and report."
     - "A fifth verdict appears, the unobserved reason is not exactly no-model-identity, the comparison is case-insensitive or compares the variant when the binding declares none, the seat is taken from the store instead of resolved from the recorded agent, the divergence identity moves from (attempt, session, agent), or the entries are ordered by anything but the roster order of the recorded agent and then session identity (DM-7, DM-10, TC-SEATB-PIVOT-001, TC-SEATB-PIVOT-003): stop and report."
     - "A second record kind, a state schema-version bump, a migration, backfill or seed module in the state tier, a payload member outside the closed DM-7 set, a record exceeding 64 entries, a 200-byte string or 16 KiB without a counted truncation or bound, or an event-taxonomy topic or kind appears (EVT-1, NG-9, DEC-6, NFR-6, TC-SEATB-INV-004, TC-SEATB-PIVOT-006): stop and report."
     - "dispatch status, lanes list or lanes show renders a line, key, trailing space or reorder when the members are absent, regenerates a delivered golden for a member-less lane, answers seats as an empty list for a lane with neither record nor nomination, labels a resolved-at-read set as recorded, writes a resolved set back, adds a command, verb, flag, exit projection or help entry, adds a board member, or emits more than 32 seats or 64 verification entries without a counted truncation or an array member on seatBounds (F-6, DM-8, DM-9, DEC-7, DEC-8, NFR-5, NFR-6, AC-F6-1, AC-F6-2, TC-SEATB-VIEW-001 to TC-SEATB-VIEW-003): stop and report."
     - "A cost, token, balance, quota percentage or price value, a credential-shaped value, prompt text, transcript or tool output appears on the record, on dispatch status, on lanes, in the evidence files, in the pull request or in a pm-notes note (DEC-12, NG-10, NFR-5, AC-F6-3, TC-SEATB-VIEW-004): stop and report."
     - "The live projection reads only the newest record instead of the store, disagrees with the recorded pass on identical facts, or appends anything (DEC-8, RSK-9, TC-SEATB-PIVOT-007): stop and report."
     - "The invariant is green on any of the four planted drifts, on a second discovered configuration, or on a tree with nothing examined, reports the copilot template, computes the roster from a literal list, executes anything or calls a harness, is missing from the check chain or the ts-invariants job, reorders or removes a delivered chain member, or carries a bypass construct (F-7, DEC-9, NFR-7, AC-F7-1, AC-F7-2, TC-SEATB-INV-001 to TC-SEATB-INV-003): stop and report."
-    - "The reference-host evidence omits a seat, lists only the matched seats, smooths a divergence into a match, claims a recorded basis for a set resolved at read time, carries an account figure, names the first post-merge lane as the evidence form instead of the re-check, or reads no pre-change lane; or the delivery self-dispatches a lane, or synthesises one, to produce it (AC-F5-4, RSK-8, ruling R1, TC-SEATB-EVID-002): stop and report."
-    - "TDR-0040 or TDR-0054 is edited, TDR-0040 gains a superseded_by entry or leaves Proposed, a second decision record is created, TDR-0081 lands without its index row in the same commit, lands under a guessed id, its index row or prose is placed or later moved off ruling R3's anchors (the row immediately after the TDR-0080 row; the prose at the end of the file after the block that ends with the lease sentence), its citations name a plan or test-plan version other than the landed ones, or its status moves from Proposed inside delivery (DEC-11, RSK-7, ruling R3, finding I-11, phase 2): stop and report."
+    - "The reference-host evidence omits a recorded group, lists only the matched seats, relabels a verdict (a diverged or unobserved group reported as matched, an unbound group reported as diverged), requires a matched verdict as its oracle, smooths a divergence into a match, claims a recorded basis for a set resolved at read time, carries an account figure, claims the ticket's seat-for-seat match satisfied at the delivered commit or records clause (b) as a result rather than a post-merge obligation, names the first post-merge lane as the in-change evidence instead of the obligation, or reads no pre-change lane; or the delivery self-dispatches a lane, or synthesises one, to produce it (AC-F5-4 clauses (a) and (b), RSK-8, DEC-15, rulings R1 and R6, TC-SEATB-EVID-002, CLASSIFY-TP): stop and report."
+    - "TDR-0040 or TDR-0054 is edited, TDR-0040 gains a superseded_by entry or leaves Proposed, a second decision record is created, TDR-0081 lands without its index row in the same commit, lands under a guessed id, its index row or prose is placed or later moved off ruling R3's anchors (the row immediately after the TDR-0080 row; the prose at the end of the file after the block that ends with the lease sentence), its plan or test-plan citations hardcode a version instead of naming the ones current at the commit, or name a version other than those, its copilot-template question is left open or is closed by any reason other than deferral by NG-11, its content is not reconciled with the specification's DEC-15 to DEC-18 and restated NFR-4 before it lands, or its status moves from Proposed inside delivery (DEC-11, RSK-7, rulings R3, R5, R11 and R13, findings I-1 and I-11, phase 2): stop and report."
     - "Scope grows past the specification: a seat, role or tier added to the seat table (NG-1, #435, #437), a lifecycle-core edit (NG-2), a seat moved, changed or retired (NG-3, #414), a quota, balance or price read (NG-4, #420, #421), an alias (NG-5), a harness store or configuration write at delivery time or a catalogue read (NG-7), a new prompt-required command family, verb or flag (NG-8), the copilot template converted (NG-11), or an install or doctor generation surface (NG-12): stop and report."
     - "A new module, fixture, golden or source file lands outside the declared scope, so a commit is green locally and red on a fresh checkout; a delivered suite's assertion is rewritten to go green; one of the two declared pin updates is regenerated by a blanket rewrite instead of edited as data; or the ports contract inventory or the source inventory is left stale (the staging rule, TC-SEATB-INV-003, TC-SEATB-INV-004): stop and declare it before committing."
     - "The full battery is started inside a plan phase, the probe's harness invocation is added to the suite battery, a gate is reported green while a check was skipped, disabled or made vacuous, or a command that did not run is reported as passing (owner delivery note 2, the testing strategy): stop; pnpm check runs once, at the lifecycle quality_gates phase."
@@ -674,8 +1025,9 @@ phases:
     # Scope: spec DEC-10, section 12 A-1 and A-2, section 14 OQ-1, section 18
     # ("the substitution probe and its evidence first"), TDR-0081 C-7;
     # test plan TC-SEATB-EVID-001, GAP-T4, section 6.3 (the two pre-change
-    # captures), section 6.4 V9; pm-notes ruling R4 (the FAIL branch's
-    # AGENTS.md edit is phase 3's, not this phase's).
+    # captures), section 6.4 V9; pm-notes rulings R4 (the FAIL branch's
+    # AGENTS.md edit is phase 3's, not this phase's) and R10 (the two FAIL
+    # conditions split; finding M-6).
     #
     # The probe (TC-SEATB-EVID-001, exact oracle). On the reference host,
     # under the installed harness and the pinned supported window, in a
@@ -690,31 +1042,82 @@ phases:
     # PASS requires BOTH: the recorded model equals the variable's value
     # exactly (the field is substituted), AND the project configuration's
     # value wins over the conflicting user-global value. FAIL is either
-    # condition unmet. The evidence records, explicitly: the harness version,
-    # the configuration files in play, the variable name and value, the
-    # recorded model, the precedence outcome, the verdict (a reader cannot
-    # infer it), and the carrier that ships.
+    # condition unmet, and the two conditions are DIFFERENT failures with
+    # DIFFERENT remedies (ruling R10): a SUBSTITUTION FAIL (condition 1
+    # unmet: the configuration file's `model` value is not substituted) and a
+    # PRECEDENCE FAIL (condition 2 unmet: a user-global configuration
+    # outranks the project's). The evidence records, explicitly: the harness
+    # version, the configuration files in play, the variable name and value,
+    # the recorded model, the precedence outcome, the verdict (a reader
+    # cannot infer it), WHICH condition failed when the verdict is FAIL, and
+    # the carrier that ships.
     #
     # Which surface each outcome selects (DEC-10; the contract is
     # agent -> product variable and is carrier-independent, so no acceptance
-    # criterion and no TDR-0081 clause moves on either outcome):
+    # criterion and no TDR-0081 clause moves on any outcome). Three
+    # outcomes are pre-declared (ruling R10, finding M-6):
     #   PASS -> phase 3 edits `.opencode/opencode.jsonc`: the per-agent `model`
     #           map of the repository's committed harness configuration (the
-    #           primary surface, ALT-7 of TDR-0081).
-    #   FAIL -> phase 3 edits the `model` field of each of the 25 agent
-    #           definitions under `.opencode/agent/` (the alternate surface,
-    #           ALT-6) and commits the regenerated `.ados-claude/agents/`
-    #           projection with them (scripts/build-claude-plugin.sh); the
-    #           same invariant pins that surface; TC-SEATB-CONF-001's FILE
-    #           changes and its oracle does not (test plan TC-SEATB-CONF-001,
-    #           Notes). That selection is a plan change recorded against
-    #           TDR-0081's revisit trigger 1 (which ruling R2 has phase 2
-    #           name). On this branch the carrier move also carries the
-    #           repository-rules edit of ruling R2, the one paragraph of
-    #           AGENTS.md that states models are not assigned in agent
-    #           definitions; that edit is PHASE 3's, in the same commit as
-    #           the carrier move (ruling R4), and this phase makes it
-    #           nowhere.
+    #           primary surface, ALT-7 of TDR-0081). AGENTS.md is untouched.
+    #   SUBSTITUTION FAIL on the first probe, PASS on the second -> phase 3
+    #           edits the FRONTMATTER
+    #           `model` field of each of the 25 agent definitions under
+    #           `.opencode/agent/` (the alternate surface, ALT-6) and commits
+    #           the regenerated `.ados-claude/agents/` projection with them
+    #           (scripts/build-claude-plugin.sh); the same invariant pins that
+    #           surface; TC-SEATB-CONF-001's FILE changes and its oracle does
+    #           not (test plan TC-SEATB-CONF-001, Notes). That selection is a
+    #           plan change recorded against TDR-0081's revisit trigger 1
+    #           (which ruling R2 has phase 2 name). On this branch the
+    #           carrier move also carries the repository-rules edit of ruling
+    #           R2, the one paragraph of AGENTS.md that states models are not
+    #           assigned in agent definitions; that edit is PHASE 3's, in the
+    #           same commit as the carrier move (ruling R4), and this phase
+    #           makes it nowhere. The edit touches the frontmatter `model`
+    #           fields only: every prompt body stays byte-identical (m-13).
+    #   PRECEDENCE FAIL -> NO carrier moves. Delivery STOPS here and reports:
+    #           a user-global configuration outranking the project's is not
+    #           remedied by moving the carrier (the agent definitions sit in
+    #           the same project directory and lose the same way), and
+    #           prevention then fails on every machine carrying a global
+    #           profile, so RSK-1 becomes the operating mode (the pivot
+    #           detects, it does not prevent). Phases 2 and 3 do not run on
+    #           this outcome (TDR-0081 is therefore still untracked), and a
+    #           pm-notes `notes:` entry records the stop and the evidence.
+    #           The authored record's second revisit trigger (a machine-wide
+    #           configuration observed to outrank the repository's) names
+    #           exactly this condition and is the `@decision-advisor`'s input.
+    #           Decision needed: consult `@decision-advisor`; decision record
+    #           placeholder: a successor to DEC-10 recording the precedence
+    #           outcome and what, if anything, ships without prevention.
+    #
+    # The second probe (SUBSTITUTION FAIL only; ruling R10). The first
+    # probe tests the configuration file's `model` field; the alternate
+    # carrier's field was, before this revision, unprobed, so a FAIL branch
+    # would have shipped the same unprobed assumption RSK-2 claims is
+    # settled. The remedy is a SECOND bounded delivery-time probe of the
+    # agent-definition `model` surface, the same shape as the first (scratch
+    # project, ONE controlled binding variable, ONE session-bearing
+    # invocation), with the variable reference placed in the frontmatter
+    # `model` field of one agent definition of the scratch copy instead of
+    # in the configuration file: PASS when the recorded model equals the
+    # variable's value exactly. It runs in THIS phase, is recorded in the
+    # SAME evidence file (substitution-probe.md, a second dated section with
+    # its own explicit verdict: no new file, no new scope entry), and
+    # precedes any edit of phase 3: the carrier moves only on its PASS. It
+    # is a delivery-time evidence act like the first (NG-7): never a runtime
+    # call, never a pre-session child, never added to the suite battery. Its
+    # own FAIL (neither surface substitutes) stops delivery and reports;
+    # Decision needed: consult `@decision-advisor` (the mechanism of DEC-1
+    # has no carrier, which is a decision change, not a plan change).
+    # Residual if the second probe is DECLINED (by the PM or the owner):
+    # the alternate carrier then ships on an unprobed surface, RSK-2 is not
+    # settled for the carrier that ships, and the readiness reviewer's
+    # residual stands verbatim: the committed block would be the only
+    # evidence the substitution works, the first lane's pivot would record
+    # `diverged` on every seat if it does not, and TDR-0081's revisit
+    # trigger 2 would fire. A declined probe is recorded as a pm-notes
+    # decision note with that residual, before phase 3 edits anything.
     #
     # The repository-rules edit is not this phase's (ruling R4 moves ruling
     # R2's edit out of the v1.1 placement; finding I-6, closed by the two).
@@ -749,11 +1152,13 @@ phases:
     # itself pass (a probe that did is invalid: the committed document under
     # test is the one that ships); it is a delivery-time evidence act, never a
     # runtime call, and the runtime gains no child process and reads no
-    # catalogue (NG-7); it is `manual` because no `opencode` session exists in
-    # CI (SEAM-TP-1, GAP-T4), so it is never added to the suite battery; the
-    # scratch directory lives under the checkout's tmp root and is removed;
-    # the operator's real harness configuration and store are neither read
-    # nor written by any suite.
+    # catalogue (NG-7); the second probe is the same kind of act and nothing
+    # more (one more session-bearing invocation, delivery-time only, never a
+    # third pre-session child of the runtime); it is `manual` because no
+    # `opencode` session exists in CI (SEAM-TP-1, GAP-T4), so neither probe
+    # is ever added to the suite battery; the scratch directory lives under
+    # the checkout's tmp root and is removed; the operator's real harness
+    # configuration and store are neither read nor written by any suite.
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-privacy.test.ts
     # Exit criteria:
     #   - the verify line exits 0, and the privacy suite's evidence-file arm
@@ -763,22 +1168,29 @@ phases:
     #     classes in its non-vacuity arm (TC-SEATB-VIEW-004 steps 4 and 5);
     #   - the evidence file states the harness version, the files in play,
     #     the variable name and value, the recorded model, the precedence
-    #     outcome, an explicit PASS or FAIL verdict, and the carrier that
-    #     ships;
-    #   - the working tree shows no change under `.opencode/` (the probe ran
+    #     outcome, an explicit PASS or FAIL verdict, WHICH condition failed
+    #     on a FAIL, and the carrier that ships; on a SUBSTITUTION FAIL it
+    #     also carries the second probe's own dated section with ITS explicit
+    #     verdict (or the recorded decision that it was declined, with the
+    #     residual stated above); on a PRECEDENCE FAIL it carries the stop;
+    #   - the working tree shows no change under `.opencode/` (both probes ran
     #     in a scratch project), and the two captures are byte-identical to
     #     the delivered document and the delivered probe environment;
-    #   - a pm-notes `notes:` entry records the verdict and the selected
-    #     carrier (both outcomes are pre-declared here: PASS needs no edit
-    #     beyond the carrier decision; a FAIL moves the carrier to the agent
-    #     definitions, so PHASE 3 applies ruling R2's AGENTS.md edit beside
-    #     that move, ruling R4, and finding I-6 routes no further; the
-    #     carrier move is the plan change TDR-0081's revisit trigger 1
-    #     records, which phase 2 names ruling R2 in);
+    #   - a pm-notes `notes:` entry records the verdict, which condition
+    #     failed if one did, the second probe's verdict or its decline, and
+    #     the selected carrier or the stop (all three outcomes are
+    #     pre-declared here: PASS needs no edit beyond the carrier decision;
+    #     a SUBSTITUTION FAIL whose second probe PASSES moves the carrier to
+    #     the agent definitions, so PHASE 3 applies ruling R2's AGENTS.md edit
+    #     beside that move, ruling R4, and finding I-6 routes no further; a
+    #     PRECEDENCE FAIL, or a second probe that FAILS or is declined
+    #     without a recorded ruling, STOPS delivery before phase 2 and
+    #     reports; the carrier move is the plan change TDR-0081's revisit
+    #     trigger 1 records, which phase 2 names ruling R2 in);
     #   - only the declared paths changed. AGENTS.md is not among them on
-    #     either outcome: it is phase 3's on a FAIL verdict and no phase's
-    #     edit on a PASS verdict, so a changed AGENTS.md at this phase's
-    #     commit is `outside-declared` (ruling R4).
+    #     any outcome: it is phase 3's on the alternate-carrier branch and no
+    #     phase's edit on PASS or on a stop, so a changed AGENTS.md at this
+    #     phase's commit is `outside-declared` (ruling R4).
     scope:
       files:
         - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/substitution-probe.md
@@ -800,10 +1212,11 @@ phases:
     # as the permission for the committed document and the record-only
     # widening, before phase 3 commits the carrier against it (spec section
     # 18, "The successor decision record precedes the carrier").
-    # Scope: spec DEC-11, section 7.1, section 13 (Requests), section 16,
-    # section 17.8, section 18; the pm-notes retro note, the pm-notes note
-    # "TDR-0081 index row to re-apply at the landing phase, verbatim", and
-    # the pm-notes decision notes R1, R2 and R3.
+    # Scope: spec DEC-11, section 7.1, section 13 (Requests), section 14
+    # (OQ-3, closed as deferred by NG-11), section 16, section 17.8, section
+    # 18; the pm-notes retro note, the pm-notes note "TDR-0081 index row to
+    # re-apply at the landing phase, verbatim", and the pm-notes decision
+    # notes R1, R2, R3, R5, R6, R11 and R13.
     #
     # The landing constraint (the pm-notes retro note, binding). The record
     # is already authored on this branch at its declared path as a `Proposed`
@@ -853,8 +1266,7 @@ phases:
     # set's seat through `targetSeatName(profile, agent)`, where DEC-14
     # narrows the BINDING seat resolution and leaves `targetSeatName`
     # unchanged; and its Negative Outcomes said "at most two records per
-    # lane", where NFR-4 as revised bounds passes per write moment with the
-    # lane total derived from `lane.restart-budget` plus one. That
+    # lane", where NFR-4 as revised bounds passes per write moment. That
     # reconciliation is MADE: the record carries it as its dated Revision
     # entry ("consistency sync with specification v1.1"; DEC-14, NFR-4, the
     # governance block's DEC-1..DEC-14 citation), made by
@@ -864,48 +1276,94 @@ phases:
     # form, ODR-0004 DC-5 and ODR-0007): TDR-0040 stays `Proposed` with an
     # empty `superseded_by`.
     #
-    # The record's citations follow this revision (finding I-11, ruling R5).
-    # The record names the plan's version at FOUR current-state sites, and each
-    # moves to THE PLAN VERSION CURRENT AT THIS COMMIT (read it from this
-    # document's own revision header; never a hardcoded number, because the
-    # plan was revised after the record was reconciled) in the same edit that
-    # lands the index: the front-matter
-    # governance `contributors` entry for `@plan-writer` (`:32`), the
+    # The record now lags spec v1.2, and on NFR-4 its v1.3 restatement, and
+    # this phase reconciles it BEFORE it lands (finding I-1, carried at
+    # revision v1.3; finding 2's closing instruction, "reconcile TDR-0081
+    # in phase 2"; A14). Its Decision 4 passage (`:372`) still bounds a
+    # lane's moments by the restart budget plus the terminal classification
+    # and says "identity columns only", where NFR-4 as restated at v1.3 adds
+    # every standing-park resume and states the per-qualifying-moment
+    # invariant alone (at most one read and one pass per moment, at most
+    # one record per pass, append-on-change; an invocation may hold more
+    # than one moment, so no per-invocation figure; the lane total derived
+    # from the restart budget, the resume count and the terminal
+    # classification, never a constant), and DEC-16 names the declared
+    # identity-only projection;
+    # its DC-1 roster is the configuration's alone, where DEC-17 widens it
+    # to the checkout's agent definitions; its Negative Outcomes and its
+    # legacy class predate DEC-18's two forms; its AC-F5-4 reading predates
+    # DEC-15's two clauses. Same mechanism as before: a dated Revision entry
+    # by the record's author ("consistency sync with specification v1.3"),
+    # a content edit inside the declared record path, made in the SAME edit
+    # that lands the record and its index; the record stays `Proposed` with
+    # a null decision date, its index row and prose are the note's verbatim
+    # blocks (nothing in the reconciliation may re-word them), and
+    # TDR-0040 and TDR-0054 are not touched. The content is the author's;
+    # this phase declares the obligation and the place, not the wording.
+    #
+    # The record's citations follow the versions CURRENT AT THE COMMIT
+    # (finding I-11; rulings R5 and R11). The record names the plan's version
+    # at FOUR current-state sites and the test plan's version at the four
+    # beside them. ALL EIGHT move, in the same edit that lands the index, to
+    # THE PLAN VERSION AND THE TEST-PLAN VERSION CURRENT AT THIS COMMIT, each
+    # READ AT THE COMMIT and never hardcoded here: the plan version from
+    # this document's own revision header, the test-plan version from
+    # chg-GH-422-test-plan.md's front matter and revision log. The rule
+    # covers BOTH artifacts because this gate reopens the test plan, so a
+    # hardcoded target would be stale on arrival and would fire this plan's
+    # own decision-record escalation trigger. The sites: the front-matter
+    # governance `contributors` entries (`:31` test plan, `:32` plan), the
     # Decision Rights contributors line (`:204`), the Implementation Plan
-    # opening line (`:489`) and References (`:533`). The record says "test
-    # plan v1.1" at `:31`, `:204`, `:489` and `:533`; each is re-checked to
-    # name TEST PLAN v1.2 (the test plan's revision log: v1.2 is the
-    # 2026-12-01 classification correction against this plan's phase 7; no
-    # case id, oracle, negative control or automation level moved; 32 cases,
-    # 18/18), and each is re-checked to name SPEC v1.1, which it already
-    # does. The dated Revision entry (`:547`) records plan v1.0 as THAT
-    # revision's trigger and is history: it is not rewritten; a dated entry
-    # the author appends for these edits names the plan version current at that
-    # commit and test plan v1.2.
+    # opening line (`:489`) and References (`:533`). The specification
+    # citation is re-checked the same way against the spec version current
+    # at the commit. The dated Revision entry (`:547`) records plan v1.0 as
+    # THAT revision's trigger and is history: it is not rewritten; the dated
+    # entry the author appends for these edits names the plan and test-plan
+    # versions current at that commit.
     # The `# Verify:` line below runs the pair that reads the record and the
     # index, tests/checks/decision-record.test.ts and
     # tests/checks/doc-conformance.test.ts; the record's author reports that
     # pair at 80 pass, 0 fail on the reconciled text BEFORE these edits (a
     # report, not a run by this plan), and the phase runs it after them.
     #
-    # Two ruled lines in the record, made by its author in the same edit
+    # Three ruled lines in the record, made by its author in the same edit
     # (inside the declared record path; the record stays `Proposed` with a
-    # null decision date):
+    # null decision date; each closes one of the record's Unresolved
+    # Questions or revisit triggers, so after this phase the record's open
+    # items are exactly the two that are NOT this change's to close, the
+    # DEC-10 probe itself and the register row):
     #   - the Unresolved Questions item "Is the reference-host check taken
     #     on an existing lane before merge or on the first post-merge lane?"
-    #     is marked CLOSED BY RULING R1, in one line: the evidence is the
-    #     delivered live projection read over the store groups of a
-    #     pre-change lane that already ran on the reference host, recorded
-    #     on the pull request as a seat-to-model mapping only, and the first
-    #     post-merge lane re-runs the read as the re-check. The Evidence
-    #     table's TO-CONFIRM row on the same question is the author's to keep
-    #     consistent with that line.
+    #     (`:483`) is marked CLOSED BY RULINGS R1 AND R6 (spec DEC-15), in
+    #     one line: in change, the gated evidence is the delivered pivot's
+    #     correct CLASSIFICATION of a pre-change lane that already ran on
+    #     the reference host, recorded on the pull request as a
+    #     seat-to-model mapping only (any of the four verdicts a correct
+    #     outcome); the ticket's seat-for-seat match is a post-merge
+    #     obligation discharged by the first lane dispatched after merge and
+    #     read back on the ticket, claimed satisfied nowhere in the change.
+    #     The Evidence table's TO-CONFIRM row on the same question is the
+    #     author's to keep consistent with that line.
+    #   - the Unresolved Questions item "Should the copilot literal template
+    #     be converted to the same variable family?" (`:485`) is marked
+    #     CLOSED AS DEFERRED BY NG-11 (ruling R13; spec OQ-3), in one line:
+    #     the template is not a discovered configuration, the invariant
+    #     inspects only discovered configurations, a template copied into
+    #     one would be recorded as a divergence by the pivot, and no
+    #     conversion work is added. It closes HERE, in the edit that lands
+    #     the record, and not by a later phase.
     #   - the first revisit trigger (the carrier move to the agent
-    #     definition's `model` field after a FAIL probe) names RULING R2:
-    #     the same change edits the AGENTS.md "Model configuration is
-    #     separate" paragraph to state the new truth (phase 3's FAIL-branch
-    #     edit, beside the carrier move; ruling R4), so the repository's
-    #     bootstrap file never contradicts the carrier it ships.
+    #     definition's `model` field after a FAIL probe, `:57`) names RULING
+    #     R10 (a SUBSTITUTION FAIL moves the carrier only after a second
+    #     bounded probe of that surface passes; a PRECEDENCE FAIL stops
+    #     delivery and no carrier moves) and RULING R2 (the same change
+    #     edits the AGENTS.md "Model configuration is separate" paragraph
+    #     to state the new truth, phase 3's FAIL-branch edit beside the
+    #     carrier move, ruling R4), so the repository's bootstrap file never
+    #     contradicts the carrier it ships. The record's second revisit
+    #     trigger (a machine-wide configuration observed to outrank the
+    #     repository's) is the one a precedence FAIL fires, and phase 1
+    #     says so.
     # A pm-notes `notes:` entry records the landing of all of it.
     #
     # TDR-0040 and TDR-0054 are OUTSIDE every scope: a superseding record
@@ -928,12 +1386,16 @@ phases:
     #   - exactly one new decision record exists, tracked, at its declared
     #     path, `id: TDR-0081`, `status: Proposed`, `decision_date: null`,
     #     `links.supersedes: ["TDR-0040"]`, `links.superseded_by: []`;
-    #     its content agrees with spec v1.1 (DEC-14, NFR-4); its four plan
-    #     citations name the plan version current at this commit (ruling R5)
-    #     and its four test-plan citations name
-    #     v1.2, beside spec v1.1; its reference-host open question is closed
-    #     by ruling R1 in one line; and its first revisit trigger names
-    #     ruling R2;
+    #     its content agrees with the specification version current at this
+    #     commit (DEC-14, DEC-15..DEC-18, NFR-4 as restated); its four plan
+    #     citations name the plan version current at this commit and its
+    #     four test-plan citations name the test-plan version current at
+    #     this commit (rulings R5 and R11: both READ at the commit, neither
+    #     hardcoded by this plan), beside the specification's version; its
+    #     reference-host open question is closed by rulings R1 and R6 in
+    #     one line; its copilot-template open question is closed as
+    #     deferred by NG-11 in one line (ruling R13); and its first revisit
+    #     trigger names rulings R10 and R2;
     #   - doc/decisions/00-index.md carries the row verbatim IMMEDIATELY
     #     after the TDR-0080 row, and the register prose verbatim from the
     #     pm-notes note at the END OF THE FILE after "... not by the lease.",
@@ -972,24 +1434,41 @@ phases:
     # Scope: spec F-1, F-2, F-7 and section 5.1, flows 1 and 5, DM-1, DM-2,
     # DM-3, DM-10, DEC-1, DEC-3, DEC-9, DEC-10 (the alternate carrier and the
     # repository-rules edit that rides its commit, on the FAIL branch only),
-    # DEC-13, DEC-14, NFR-1, NFR-7, NFR-8, section 19 (seeding), Appendix A
-    # and Appendix E; test plan section 4 (structure, behaviour, checks),
-    # section 6.3 (the fixture root, the mutants, the config seeds), section
-    # 6.4 V1, V2 and V7, section 7; pm-notes rulings R2 and R4.
+    # DEC-13, DEC-14, DEC-17, NFR-1, NFR-7, NFR-8, section 19 (seeding),
+    # section 16 (the change's own changeset), Appendix A and Appendix E;
+    # test plan section 4 (structure, behaviour, checks), section 6.3 (the
+    # fixture root, the mutants, the config seeds), section 6.4 V1, V2 and
+    # V7, section 7; pm-notes rulings R2, R4, R8 and R12; NG-2 (m-13).
     #
-    # The binding set (F-1, DM-3, DM-10, DEC-14). One pure function of the
-    # nominated profile, the roster and the clock: for every roster agent,
-    # in ascending byte order of the agent identity, `{agent, seat, model,
-    # variable}` where the seat is the agent's `agentOverrides` entry, else
-    # the seat named exactly after it, else the profile's only seat when the
-    # profile declares exactly one, else NO seat (the unbound state phase 5
-    # refuses); the model is that seat's pacing-applied `seatModels` value,
-    # else its declared `model`; the variable is the agent-keyed name (DM-2).
-    # The ROSTER is the union of every profile's declared seat names and
-    # every profile's `agentOverrides` keys across the configuration, read
-    # through the delivered parser and never hardcoded. The resolver reads no
-    # ambient environment, no store, no network and no harness (NFR-1) and
-    # lives in a new module under the declared glob; `targetSeatName`
+    # The binding set (F-1, DM-3, DM-10, DEC-14, DEC-17). One pure function of
+    # the nominated profile, the roster and the clock: for every roster
+    # agent, in ascending byte order of the agent identity, `{agent, seat,
+    # model, variable}` where the seat is the agent's `agentOverrides`
+    # entry, else the seat named exactly after it, else the profile's only
+    # seat when the profile declares exactly one, else NO seat (the unbound
+    # state phase 5 refuses); the model is that seat's pacing-applied
+    # `seatModels` value, else its declared `model`; the variable is the
+    # agent-keyed name (DM-2). The ROSTER is the union of THREE sources
+    # (DM-10, DEC-17): every seat name the configuration declares and every
+    # key of every profile's `agentOverrides` (configuration values, read
+    # through the delivered parser and never hardcoded), and the agent
+    # identities under `.opencode/agent/` (the harness's own definition
+    # directory, 25 today; A-5). The resolver TAKES the third source as an
+    # injected, sorted input: its signature accepts the checkout identities
+    # as a declared argument (TC-SEATB-BIND-003 precondition 2), performs no
+    # filesystem read of its own (TC-SEATB-BIND-003 step 9), and the roster
+    # stays a pure function of its declared inputs. WHERE that list is read
+    # is the composition edge, packages/cli/src/production.ts, once per
+    # resolution; that wiring lands in PHASE 5 with the admission gate that
+    # first consumes it (finding I-13), so this phase delivers the pure
+    # resolution and its three-source union, injected. The widening is what
+    # makes requirement 2 reachable for the case that matters: a definition
+    # present in the checkout and bound by no profile is unbound and refused
+    # (F-4, TC-SEATB-ADMIT-004); the stated limit is that an agent in NO
+    # checkout definition is not in the roster and is detected `unbound`,
+    # never prevented (RSK-11). The resolver reads no ambient environment,
+    # no store, no network and no harness (NFR-1) and lives in a new module
+    # under the declared glob; `targetSeatName`
     # (packages/core/src/provider/profile.ts:143-150) is NOT edited: the
     # delivered rule keeps its unconditional first-sorted-seat fallback on
     # the delivered selection paths, and tests/behaviour/provider-policy-adoption.test.ts
@@ -1014,22 +1493,32 @@ phases:
     # in user-global configs is rewritten as a comment, which the parsed-tree
     # oracle does not see). The surface is the one the probe selected
     # (phase 1): PASS edits `.opencode/opencode.jsonc` (the concrete file
-    # below; on a FAIL it is the expected `undeclared-missing` observation,
-    # finding I-10, and on a PASS the expected one is AGENTS.md, next
-    # paragraph); FAIL edits the `model` field of the 25 agent definitions
-    # under `.opencode/agent/` through `@toolsmith` and commits the
-    # regenerated `.ados-claude/agents/` projection (the two folder entries;
-    # AGENTS.md's generated-plugin rule). `.opencode/opencode-github-copilot.jsonc`
-    # is in no scope (NG-11, DEC-13).
+    # below; on the alternate carrier it is the expected `undeclared-missing`
+    # observation, finding I-10, and on PASS the expected one is AGENTS.md,
+    # next paragraph); a SUBSTITUTION FAIL whose second probe PASSED edits
+    # the FRONTMATTER `model` field of the 25 agent definitions under
+    # `.opencode/agent/` through `@toolsmith` and commits the regenerated
+    # `.ados-claude/agents/` projection (the two folder entries; AGENTS.md's
+    # generated-plugin rule). A PRECEDENCE FAIL never reaches this phase
+    # (phase 1 stops delivery, ruling R10), so no third outcome is edited
+    # here. The agent-definition edit is FRONTMATTER ONLY: each of the 25
+    # files gains or changes exactly its frontmatter `model` key, every
+    # prompt BODY (the markdown after the closing front-matter fence) stays
+    # byte-identical, and the regenerated `.ados-claude/agents/` projection
+    # differs from its delivered bytes by exactly the projected `model`
+    # lines (m-13). `.opencode/opencode-github-copilot.jsonc`
+    # is in no scope (NG-11, DEC-13, ruling R13: the record closes its
+    # conversion question as deferred, phase 2).
     #
     # The repository-rules edit on the FAIL branch (ruling R2, placed here by
     # ruling R4; finding I-6, closed by the two). AGENTS.md:169 states, under
     # "Model configuration is separate", that models are assigned in
-    # `opencode*.jsonc` config files and not in agent definitions. On a FAIL
-    # verdict the carrier this change ships is the agent definition's `model`
-    # field, and a fallback that silently contradicts the repository's own
-    # bootstrap file is not acceptable: the SAME CHANGE edits that one
-    # paragraph to state the new truth. The edit is THIS phase's, in the same
+    # `opencode*.jsonc` config files and not in agent definitions. On a
+    # SUBSTITUTION FAIL (second probe PASS) the carrier this change ships is
+    # the agent definition's frontmatter `model` field, and a fallback that
+    # silently contradicts the repository's own bootstrap file is not
+    # acceptable: the SAME CHANGE edits that one paragraph to state the new
+    # truth. The edit is THIS phase's, in the same
     # commit as the carrier move, because the sentence and the carrier it
     # describes must land together (ruling R4): placed in phase 1, it would
     # make an intermediate commit assert that models live in agent
@@ -1052,17 +1541,29 @@ phases:
     # (the current-truth phrase scan of tests/checks/doc-conformance.test.ts
     # and the vocabulary scan of scripts/checks/vocabulary-prose.ts, run at
     # the FAIL-branch Verify line below). The record's first revisit trigger
-    # names the same edit (phase 2, ruling R2).
+    # names the same edit (phase 2, rulings R10 and R2). This is not an NG-2
+    # edit (m-13): NG-2 protects the `pm`/`coder`/`reviewer`/contract-author
+    # PROMPTS, which are the bodies of these same files; a frontmatter
+    # `model` key is the carrier surface DEC-10 selects, edited through the
+    # toolsmith route the repository rule prescribes, and the bodies are
+    # asserted byte-identical by the regenerated projection's diff.
     #
-    # The invariant (F-7, DEC-9). scripts/checks/harness-seat-binding.ts
-    # (new) computes the roster through the delivered parser, the derived
-    # names through the production derivation and the values the carrier
-    # must carry, and asserts the committed binding is exactly that: one
-    # entry per roster agent, each value the derived variable for that
-    # agent, no model literal (class `model-literal`), no legacy-prefixed
-    # name (`legacy-variable-name`), no missing roster entry
+    # The invariant (F-7, DEC-9, DEC-17). scripts/checks/harness-seat-binding.ts
+    # (new) computes the roster from the SAME three sources F-1 names (every
+    # seat the configuration declares, every `agentOverrides` key, and the
+    # agent definitions present in the checkout under `.opencode/agent/`,
+    # which the CHECK reads itself as a static script, never the
+    # resolution), the derived names through the production derivation and
+    # the values the carrier must carry, and asserts the committed binding
+    # is exactly that: one entry per roster agent, each value the derived
+    # variable for that agent, no model literal (class `model-literal`), no
+    # legacy-prefixed name (`legacy-variable-name`), no missing roster entry
     # (`missing-binding-entry`), no mistyped name (`mistyped-variable-name`),
-    # and no second discovered configuration binding a roster agent's model.
+    # and no second discovered configuration binding a roster agent's
+    # model. Because its roster includes the checkout's definitions, an
+    # agent file that no profile binds fails the gate by name (the planted
+    # omitted-agent case, TC-SEATB-INV-002 step 5; NFR-7), and the gate and
+    # the admission check cannot disagree about which agents exist.
     # Its discovered-configuration set is a DECLARED list of the harness's
     # own configuration file names (the primary document and the alternate
     # `opencode.json` spelling), never a glob: the copilot template stays
@@ -1106,17 +1607,28 @@ phases:
     # tests/fixtures/ports/v1-contract-inventory.json gains the contract
     # names the binding entry type and the set's bounds add to
     # packages/core/src/contracts/dispatch.ts (finding I-4). The changeset
-    # (finding I-5): .changeset/gh-422-seat-model-binding-minor.md (new),
-    # the five fixed-group packages at `minor`, the repository's lockstep
-    # convention for `version_impact: minor`; it exists from this phase, the
-    # first that edits a package, before any gate run.
+    # (finding I-5, RULED by pm-notes R12):
+    # .changeset/gh-422-seat-model-binding-minor.md
+    # (new), the five fixed-group packages at `minor`. It is REQUIRED, and
+    # the requirement is a DECISION recorded in pm-notes, not a convention
+    # this plan inferred from the tree: `version_impact: minor` (spec front
+    # matter), the lockstep fixed group of five packages
+    # (.changeset/config.json), the `changeset-additivity` pin
+    # (tests/structure/changeset-additivity.test.ts: every addition declares
+    # exactly the five packages at `minor`, and at least one addition over
+    # the pinned baseline), and every delivered change of this kind carrying
+    # one (spec v1.2 section 7.1, section 16, section 17.8 name it). It
+    # exists from this phase, the first that edits a package, before any
+    # gate run; its absence is the changeset-additivity suite's failure at
+    # the gate and a stop here.
     #
     # Fences: the block is a committed document and the product reads it
     # nowhere at spawn time; no harness configuration is written at delivery
-    # time (NG-7); no seat, role or tier is added (NG-1); the roster is read
-    # from configuration (A-5); the delivered `provider profile resolve
-    # --for-spawn` output is unchanged (DM-5's delivered half, pinned by
-    # TC-SEATB-BIND-004 step 5).
+    # time (NG-7); no seat, role or tier is added (NG-1); the roster is the
+    # three-source union, never a literal list, its checkout source
+    # injected into the resolution (A-5, DEC-17); the delivered `provider
+    # profile resolve --for-spawn` output is unchanged (DM-5's delivered
+    # half, pinned by TC-SEATB-BIND-004 step 5).
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/harness-seat-binding-config.test.ts tests/structure/harness-seat-binding-roster.test.ts tests/behaviour/seat-binding-set.test.ts tests/behaviour/provider-policy-adoption.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/harness-seat-binding-invariant.test.ts tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/milestone-gate.test.ts tests/structure/content-inventory.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/changeset-additivity.test.ts
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/harness-seat-binding.ts && TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/ci-topology.ts && TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/ci-bindingness.ts && TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
@@ -1132,7 +1644,10 @@ phases:
     #     and the rest of the document unchanged (AC-F2-1; TC-SEATB-CONF-001,
     #     TC-SEATB-CONF-003); on the primary carrier the on-FAIL folders are
     #     untouched and AGENTS.md is byte-unchanged and absent from the
-    #     changed set; on the alternate carrier the generated projection is
+    #     changed set; on the alternate carrier the 25 agent definitions
+    #     differ from their delivered bytes by exactly their frontmatter
+    #     `model` lines and every prompt body is byte-identical (m-13; not
+    #     an NG-2 edit), the generated projection is
     #     current, AGENTS.md's "Model configuration is separate" bullet
     #     states that the agent definition's `model` field carries the
     #     per-agent binding, nothing else in AGENTS.md changed, and the
@@ -1141,13 +1656,21 @@ phases:
     #     byte-identical across two resolutions and under a hostile parent
     #     environment and reversed key insertion, in ascending byte order of
     #     the agent identity, with the override arm on the agent's own
-    #     variable, and `targetSeatName` and the delivered selection paths
-    #     unchanged (AC-F1-2; TC-SEATB-BIND-002, TC-SEATB-BIND-003,
-    #     TC-SEATB-BIND-004; the resolver arms of TC-SEATB-BIND-001);
+    #     variable; its roster is the three-source union with the checkout
+    #     identities INJECTED (the resolver records zero filesystem reads
+    #     while the planted-read control records one), so an added
+    #     definition with no seat lands in the roster unbound and a
+    #     definition removed while its seat stays keeps the agent bound
+    #     (union, not intersection); and `targetSeatName` and the delivered
+    #     selection paths unchanged (AC-F1-1, AC-F1-2; TC-SEATB-BIND-002,
+    #     TC-SEATB-BIND-003, TC-SEATB-BIND-004; the resolver arms of
+    #     TC-SEATB-BIND-001);
     #   - the invariant exits zero on the delivered tree reporting 25 roster
     #     agents and at least one discovered configuration, and exits non-zero
     #     naming the agent, the mismatch class and the file on each of the
-    #     four planted drifts and on a second discovered configuration, never
+    #     four planted drifts, on a second discovered configuration and on
+    #     the planted omitted-agent case (a checkout definition no profile
+    #     binds), never
     #     reports the copilot template, and fails a tree with nothing
     #     examined (AC-F7-1; TC-SEATB-INV-001, TC-SEATB-INV-002);
     #   - the check is a member of the `check` chain exactly once and a step
@@ -1360,13 +1883,19 @@ phases:
     kind: delivery
     summary: "refuse an unbound seat at admission by name"
     # AC: owns AC-F4-1 (the refusal and the single-seat arm, DEC-5, DEC-14,
-    # DM-10, NFR-2, NFR-5) and AC-F4-2 (the unchanged vocabulary and envelope,
-    # NFR-6).
-    # TC ownership: TC-SEATB-ADMIT-001, TC-SEATB-ADMIT-002, TC-SEATB-ADMIT-003.
-    # Scope: spec F-4 and section 5.1, flow 1, DEC-5, DEC-14, RSK-10, NFR-2,
-    # A-8; test plan section 4 (behaviour, checks), section 6.3
-    # (config/partial-two-seat.yaml, the admission fixture), section 6.4 V3,
-    # section 7.
+    # DEC-17, DM-10, NFR-2, NFR-5, NFR-8) and AC-F4-2 (the unchanged
+    # vocabulary and envelope, NFR-6); it carries the unbound-detection arm
+    # of AC-F5-2 for an agent in no checkout definition (RSK-11, the step-7
+    # arm of TC-SEATB-ADMIT-004, completed by phases 6 and 7).
+    # TC ownership: TC-SEATB-ADMIT-001, TC-SEATB-ADMIT-002, TC-SEATB-ADMIT-003,
+    # TC-SEATB-ADMIT-004 (its steps 1 to 6 and 8; its step 7 is carried by
+    # phase 6, the pivot's `unbound` record, and phase 7, `dispatch status`).
+    # Scope: spec F-4 and section 5.1, flow 1, DM-10, DEC-5, DEC-14, DEC-17,
+    # RSK-10, RSK-11, NFR-1, NFR-2, A-5, A-8; test plan section 4 (behaviour,
+    # checks), section 3.5 (READ-TP, ORDER-TP, SPECNUM-TP), section 6.3
+    # (config/partial-two-seat.yaml, the checkout-source seeds, the `general`
+    # store group, the admission fixture), section 6.4 V3, section 7; pm-notes
+    # ruling R8; finding 3 (B-3) and finding 4 (M-4) of readiness iteration 1.
     #
     # The rule (F-4, DEC-5). In `runDispatch` (packages/core/src/app/dispatch.ts)
     # the binding-coverage check lands IMMEDIATELY after the nomination gate
@@ -1374,8 +1903,9 @@ phases:
     # preflight (`:977-980`), the harness admission (`:986-1000`) and the one
     # `claimLease` call (`:1022`): admission resolves the nominated profile's
     # binding set (the phase-3 resolver, the single resolution every later
-    # consumer reads) and validates that it covers the whole roster. If any
-    # roster agent resolves no seat under the narrowed binding seat
+    # consumer reads, over the THREE-SOURCE roster of DM-10 with the checkout
+    # identities injected) and validates that it covers the whole roster. If
+    # any roster agent resolves no seat under the narrowed binding seat
     # resolution (no `agentOverrides` entry, no seat named exactly after it,
     # and either no seat at all or more than one, so the single-seat fallback
     # cannot serve it), the delivery refuses pre-session: `{kind: "provider",
@@ -1384,7 +1914,31 @@ phases:
     # profile that declares the seat), no error-table row, no `detail`
     # member, no exit projection, no envelope change. The refusal appends no
     # lease, worktree, attempt, divergence, handover, lane or queue record,
-    # publishes no event, and calls neither spawn nor resume.
+    # publishes no event, and calls neither spawn nor resume. The refusal's
+    # FACTS are computed in core and its SUMMARY is rendered in the cli
+    # composition (the builder's home, below).
+    #
+    # The roster input, and where its read lands (DM-10, DEC-17, ruling R8;
+    # finding M-4). The roster's third source is the agent identities under
+    # `.opencode/agent/`, the harness's own definition directory and the set
+    # a reviewer sees in a diff. It is read ONCE, at the COMPOSITION EDGE, in
+    # packages/cli/src/production.ts (the file this phase already declares
+    # for the nomination port's binding): the composition lists the
+    # definition directory, takes each file's basename without extension as
+    # the agent identity, sorts the list in ascending byte order, and
+    # injects that list into the pure resolution beside the parsed
+    # configuration. The resolution itself performs NO filesystem read
+    # (TC-SEATB-BIND-003 step 9, TC-SEATB-ADMIT-004 step 1: a recording
+    # file-access stub records zero reads during every resolution while a
+    # planted-read control records one), so the roster stays a pure function
+    # of its declared inputs and two injection orders yield byte-identical
+    # output. `.opencode/agent/` is a READ-ONLY INPUT of this read: no scope
+    # entry is declared for it in this phase (the directory's one declared
+    # edit is phase 3's FAIL-branch carrier edit, a different act), and an
+    # edit to it here is `outside-declared`. The same injected list is what
+    # the phase-3 invariant computes for itself as a static script, so the
+    # gate and the check cannot disagree about which agents exist. Today the
+    # three sources coincide at the 25 definitions (A-5); none is hardcoded.
     #
     # The given is reachable (DEC-14, TC-SEATB-ADMIT-002). The delivered
     # parser requires only a non-empty `seats` map (validate.ts:874-876) and
@@ -1404,6 +1958,34 @@ phases:
     # delivered port-boundary refusal (`harness.profile.model-unrepresentable`,
     # after the lease claim, appending no attempt record).
     #
+    # The checkout-source arm (DEC-17, TC-SEATB-ADMIT-004; the hole a
+    # configuration-only roster could not reach). A configuration whose
+    # EVERY profile omits an agent defines a roster without it, reads N-1 of
+    # N-1 and admits, and the harness defaults that agent: requirement 2's
+    # own case. With the third source injected, an agent definition present
+    # in the checkout and bound by no profile is IN the roster (at its
+    # ascending-byte-order position), is unbound, and is refused by name
+    # with the same pinned summary and zero effects: `profile delivery does
+    # not bind seat architect (25/26 seats bound; unbound: architect)` over
+    # the real definition set plus one, the counts computed from the roster
+    # and never transcribed. The arm discriminates the roster source on ONE
+    # document: a configuration-only roster reads 25 of 25 and admits; the
+    # widened roster reads 25 of 26 and refuses. The union is not an
+    # intersection: a configuration identity whose definition was removed
+    # while both profiles still declare its seat stays in the roster and
+    # binds its own seat with no refusal. The stated limit (RSK-11): an agent
+    # in NO checkout definition and no profile (the host's global-only
+    # `general`) is in no roster source, is NOT refused at admission, and the
+    # delivery proceeds to the delivered preflight; prevention does not reach
+    # an agent the repository cannot review, and detection is the pivot's
+    # (step 7, phases 6 and 7). The case records that in its own failure
+    # message, so a reader never reads prevention into the fixture. Its
+    # negative controls: a roster from the configuration's seats and
+    # overrides alone admits scenario (a) and fails step 3 by name; dropping
+    # the checkout source fails steps 1 to 3; treating it as an intersection
+    # fails step 5; refusing `general` at admission fails step 6; reading
+    # the directory inside the resolution fails step 1's zero-read arm.
+    #
     # The pinned summary (DEC-5, NFR-2, NFR-5). `profile <profile> does not
     # bind seat <seat> (<bound>/<required> seats bound; unbound: <seat>[,
     # <seat>...][ +<n> more])`: the first unbound seat names the seat after
@@ -1415,9 +1997,40 @@ phases:
     # `boundedSummaryValue` rule (`PROFILE_SUMMARY_MAX_CHARS = 64`,
     # packages/cli/src/production.ts:1660-1673, read from the constant and
     # never transcribed). The 3-seat bound is the specification's own stated
-    # number (SPECNUM-TP). The grammar builder is a new module under the
-    # declared glob, beside the production binding of the nomination port in
-    # packages/cli/src/production.ts.
+    # number (SPECNUM-TP).
+    #
+    # The builder's home (finding 3, B-3; ruled executable at revision
+    # v1.3). The summary is produced in TWO parts, each where its inputs
+    # live. (1) The CORE-FACING PREDICATE, in packages/core (a module under
+    # this phase's narrowed glob, or inline in dispatch.ts if the delivery
+    # keeps it there), is the pure evaluation over the binding set: it
+    # returns the unbound seat list in roster order and the bound/required
+    # counts, and it bounds and renders NOTHING. (2) The RENDERER is the
+    # composition IN packages/cli/src/production.ts, beside the delivered
+    # nomination binding at `:1717-1724`, which already composes the same
+    # identity's summary for one caller-named agent through
+    # `boundedSummaryValue`: the composition takes the predicate's list and
+    # counts, applies `boundedSummaryValue` to the profile name and to each
+    # named seat, applies the specification's 3-seat bound and the counted
+    # remainder, and emits the pinned grammar. The constant and the helper
+    # are REUSED IN PLACE and transcribed nowhere: they exist only in
+    # packages/cli, and .dependency-cruiser.cjs:20-21 forbids
+    # packages/core to import packages/cli, so a builder under the core glob
+    # could not "read the constant and never transcribe" (SPECNUM-TP,
+    # TC-SEATB-ADMIT-001 step 4). No core-side glob is added for a builder;
+    # this phase's glob is narrowed to
+    # packages/core/src/*/seat-binding-coverage*.ts so that a
+    # `seat-binding-summary*` module under packages/core is within no glob
+    # and is `outside-declared` in `plan diff`, and the admission
+    # escalation trigger stops it. The refusal keeps its delivered envelope:
+    # core's refusal carries the facts, the composition renders the
+    # summary into the delivered summary member, and `runDispatch` returns
+    # the same four-member shape the nomination gate returns today; the
+    # renderer reaches the engine as an INJECTED port beside the nomination
+    # port's binding (tests/fixtures/dispatch/admission.ts injects it in
+    # TC-SEATB-ADMIT-001), and core never imports cli. The two
+    # key-insertion-order variants of the fixture produce byte-identical
+    # summaries (ORDER-TP).
     #
     # Zero effects (NFR-2, TC-SEATB-ADMIT-001 steps 5 to 7). The gate's ports
     # in tests/fixtures/dispatch/admission.ts are throwing fakes with call
@@ -1447,10 +2060,24 @@ phases:
     #     and the lease claim, is reached from the accepted document, the
     #     single-seat profile binds every agent and is admitted, and the
     #     complete profile reaches the preflight (TC-SEATB-ADMIT-002);
+    #   - with the real definition set plus one unbound definition injected,
+    #     the roster carries that identity once at its byte-order position
+    #     with zero filesystem reads inside the resolution, the same document
+    #     reads 25 of 26 and refuses naming the agent with zero effects where
+    #     a configuration-only roster reads 25 of 25, a definition removed
+    #     while its seat stays keeps the agent bound, and a non-roster agent
+    #     is not refused and the delivery reaches the preflight (AC-F4-1;
+    #     TC-SEATB-ADMIT-004 steps 1 to 6 and 8);
+    #   - the summary is rendered in packages/cli/src/production.ts from the
+    #     core predicate's list and counts, `PROFILE_SUMMARY_MAX_CHARS` and
+    #     `boundedSummaryValue` are referenced in place and copied nowhere
+    #     (the boundary check stays green: core imports no cli), and no
+    #     summary module lands under packages/core (finding I-12);
     #   - no error-table row, `detail` member, exit projection or envelope
     #     shape moves and the remediation is the delivered text (AC-F4-2;
     #     TC-SEATB-ADMIT-003);
-    #   - only the declared paths changed.
+    #   - only the declared paths changed. `.opencode/agent/` is not among
+    #     them: it is this phase's read-only input.
     scope:
       files:
         - packages/cli/src/production.ts
@@ -1465,7 +2092,10 @@ phases:
       folders:
         - tests/fixtures/seat-binding
       packages:
-        - packages/core/src/*/seat-binding*.ts
+        # Narrowed at v1.3 from packages/core/src/*/seat-binding*.ts
+        # (finding B-3): the core-facing coverage predicate only; no
+        # summary, grammar or rendering module is declared under core.
+        - packages/core/src/*/seat-binding-coverage*.ts
     interactions:
       - kind: contract-file
         target: packages/core/src/app/dispatch.ts
@@ -1481,15 +2111,21 @@ phases:
     # AC: owns AC-F5-1 (one fact per difference, EVT-1, DM-7, NFR-4), AC-F5-2
     # (the verdicts and the unreadable store, DM-7, NFR-5; its live-projection
     # basis arm is carried by phase 7) and AC-F5-3 (the write moments, DEC-8,
-    # NFR-4).
+    # NFR-4); it carries the `unbound` detection arm of AC-F5-2 for an agent
+    # in no checkout definition (RSK-11, the pivot half of TC-SEATB-ADMIT-004
+    # step 7).
     # TC ownership: TC-SEATB-PIVOT-001, TC-SEATB-PIVOT-002, TC-SEATB-PIVOT-003,
     # TC-SEATB-PIVOT-004, TC-SEATB-PIVOT-005, TC-SEATB-PIVOT-006,
     # TC-SEATB-INV-004, TC-SEATB-BOUND-001; it carries the recorded-pass arm
-    # of TC-SEATB-PIVOT-007.
+    # of TC-SEATB-PIVOT-007 and step 7's pivot half of TC-SEATB-ADMIT-004
+    # (the non-roster group recorded `unbound` with `counts.unbound === 1`).
     # Scope: spec F-5 and section 5.1, flow 2 and flow 4, EVT-1, DM-7, DEC-6,
-    # DEC-8, DEC-12, NFR-4, NFR-5, RSK-5, RSK-9, A-4, A-7, section 8.2,
-    # Appendix B; test plan section 4 (behaviour, checks), section 6.3
-    # (store.ts), section 6.4 V4 and V6, section 7.
+    # DEC-8, DEC-12, DEC-16, NFR-4, NFR-5, RSK-5, RSK-9, RSK-11, A-4, A-7,
+    # section 8.2, section 8.4, section 16 (the telemetry adapter as a
+    # declared surface), Appendix B; test plan section 4 (behaviour, checks),
+    # section 3.5 (NOEMPTY-TP, SPECNUM-TP), section 6.3 (store.ts), section
+    # 6.4 V4 and V6, section 7; pm-notes ruling R7; finding 2 (B-2) and
+    # finding 14 of readiness iteration 1.
     #
     # The record kind (EVT-1, DM-7, DEC-6). Three constants join the
     # contracts home (packages/core/src/contracts/dispatch.ts) beside the
@@ -1517,15 +2153,20 @@ phases:
     # `STATE_SCHEMA_VERSION` is unchanged and no migration module appears.
     #
     # The one comparison (F-5, DM-7, DM-10). A pure module under the declared
-    # glob compares, for every `(session, agent, model)` group the delivered
-    # observed-store contract attributes to the lane's sessions, the recorded
-    # model, normalised from `{providerID, id, variant}` into
+    # glob compares, for every `(session, agent, model)` group the declared
+    # identity-only projection (below) yields for the lane's sessions, the
+    # recorded model, normalised from `{providerID, id, variant}` into
     # `provider/model[#variant]`, with the binding of the seat the RECORDED
     # AGENT resolves to: exact and case-sensitive, the variant compared only
     # when the binding declares one. Four closed verdicts: `matched`;
     # `diverged` (both identities present and unequal); `unobserved` (no model
     # identity, reason `no-model-identity`); `unbound` (the recorded agent
-    # has no binding entry; `seat` and `bindingModel` are null). Entries are
+    # has no binding entry; `seat` and `bindingModel` are null), which is
+    # also the verdict for an agent OUTSIDE the roster, such as a harness
+    # built-in or a globally installed definition no checkout defines
+    # (RSK-11): the operator's only evidence for that class, since no
+    # committed configuration can bind it (TC-SEATB-ADMIT-004 step 7).
+    # Entries are
     # ordered by the roster order of the recorded agent and then by session
     # identity in ascending byte order, so two passes over the same facts
     # serialise to the same bytes and the append-on-change comparison needs
@@ -1533,24 +2174,81 @@ phases:
     # at this admission (F-1's one resolution); the fold over the family for a
     # ref yields the latest verdict per `(attempt, session, agent)`.
     #
-    # The recorded pass (DEC-8, NFR-4). In the engine
-    # (packages/core/src/app/dispatch.ts) the pass runs at the lane's own
-    # write moments: a session acquisition that follows an earlier acquisition
-    # (a restart or a resume, when the store already holds groups for the
-    # ref) and the terminal classification; never the first acquisition. At
-    # most one pass per qualifying moment, exactly one bounded read-only read
-    # of the identity columns per pass, at most one record per pass, and
-    # append-on-change: a pass whose entry set equals the newest record for
-    # the attempt appends nothing; a pass with no group to compare appends
-    # nothing (all counts zero, no record); a pass with a new or changed entry
-    # identity appends exactly one record whose fold supersedes the earlier
-    # one. The lane-level pass count is the injected `lane.restart-budget`
-    # plus one (4 with the shipped 3, 6 with an injected 5), never a constant
-    # of the implementation's own. The pass reads through the delivered
-    # observed-store reader (packages/adapters/src/harness/telemetry-opencode.ts,
-    # identity columns only; no new reader, no second SQL projection, A-7)
-    # injected by the composition (packages/cli/src/production.ts), and never
-    # writes the harness store.
+    # The recorded pass (DEC-8, NFR-4 as stated in spec v1.3). In the
+    # engine (packages/core/src/app/dispatch.ts) the pass runs at the lane's
+    # own write moments: a session acquisition that follows an earlier
+    # acquisition (a restart, or a resume after a standing park, when the
+    # store already holds groups for the ref) and the terminal
+    # classification; never the first acquisition. At most one pass per
+    # qualifying moment, exactly one bounded read-only read per pass, at
+    # most one record per pass, and append-on-change: a pass whose entry set
+    # equals the newest record for the attempt appends nothing; a pass with
+    # no group to compare appends nothing (all counts zero, no record); a
+    # pass with a new or changed entry identity appends exactly one record
+    # whose fold supersedes the earlier one. THE BOUND IS PER QUALIFYING
+    # MOMENT, AND A LANE TOTAL IS DERIVED, NEVER A CONSTANT. Per qualifying
+    # moment: at most one recorded pass and exactly one bounded read. AN
+    # INVOCATION MAY CONTAIN MORE THAN ONE QUALIFYING MOMENT, so no pass
+    # figure is asserted, computed or needed for an invocation: a restart
+    # re-entered inside the run (packages/core/src/app/dispatch.ts:2122-2125,
+    # the liveness-stall path that increments the restart count and
+    # continues the same attempt) and a resume after a standing park
+    # (packages/core/src/app/dispatch.ts:1783-1790, a resumed wait that
+    # carries no restart increment) each add a moment without beginning a
+    # new invocation, and each moment's pass stands on its own. Across a
+    # lane: one pass per qualifying moment, where the moments are the
+    # restarts the injected `lane.restart-budget` allows (shipped 3,
+    # packages/core/src/config/defaults.ts:79), EVERY resume after a
+    # standing park (a qualifying moment that is not a restart and consumes
+    # no budget), and the one terminal classification; so the lane total is
+    # a function of those configured and observed facts, derived as the
+    # budget plus the resume count plus the one terminal classification,
+    # and append-on-change keeps the record count at or below the pass
+    # count. TC-SEATB-PIVOT-005 injects two budgets AND a resume count and
+    # asserts each tuple (budget 3 with no resume; budget 5; budget 3 with
+    # one standing-park resume), and its scenario (vi) drives ONE
+    # invocation holding a restart and a standing-park resume: two
+    # qualifying moments, one pass and one bounded read each; a lane-level
+    # constant, a per-invocation pass cap, or a pass silently dropped from
+    # a later acquisition or from a resume to stay under either, fails that
+    # case. The pass reads through the declared
+    # identity-only projection (next paragraph) injected by the composition
+    # (packages/cli/src/production.ts), and never writes the harness store.
+    #
+    # The declared identity-only projection (DEC-16, A-7, NFR-5; ruling R7;
+    # finding 2). Both pivot paths, the recorded pass and the live projection
+    # of phase 7, read the observed store through ONE additive projection
+    # added INSIDE the harness telemetry adapter,
+    # packages/adapters/src/harness/telemetry-opencode.ts (declared in this
+    # phase's scope for that purpose): the session table's `id`,
+    # `parent_id`, `agent` and `model` columns, and NO message-row read. It
+    # is NOT a second reader. The adapter's DELIVERED capture, which does
+    # select `cost` and every `tokens_*` column (`:254-256`) and does read
+    # its `session_message` / `message` content rows (`:265-268`) to build
+    # its groups, is UNTOUCHED: neither reused by the pivot, nor narrowed,
+    # nor altered, so no delivered telemetry record changes. The projection
+    # is the ONLY reader beyond that capture; no other store reader, SQL
+    # projection or adapter method is added (TC-SEATB-BOUND-001 step 4
+    # enumerates the adapter's exported read surface and finds the delivered
+    # capture plus exactly this one). What makes the prohibition literal
+    # rather than polite: the projection selects no `cost` column and no
+    # `tokens_*` column, issues no statement against a message table, and no
+    # cost, token, balance, quota or price value is read, compared, stored
+    # or rendered on either path (DEC-12). TC-SEATB-PIVOT-006 step 4 asserts
+    # it at the seam that would issue a second statement: a recording SQL
+    # seam over one pass shows at most one statement against the session
+    # table naming only the four columns, zero against `session_message` or
+    # `message`, the column-set equality over the projection's declared
+    # list, a source assertion that no statement on the path names `cost` or
+    # a `tokens_*` column, and a delivered telemetry record over the same
+    # store byte-identical to its pre-change value. The projection's read
+    # port (the injected function type the engine consumes) is declared
+    # beside the record kind's types in packages/core/src/contracts/dispatch.ts
+    # (already declared), so the adapter edit adds no exported contract name
+    # outside a declared file; placing that type in another contracts module
+    # is declared drift (the plan is updated before that commit). The
+    # adapter may import nothing from cli or core's state tier
+    # (.dependency-cruiser.cjs), and the engine imports only the port type.
     #
     # The classified unreadable store (AC-F5-2, RSK-5). A torn, corrupt or
     # throwing read appends nothing, keeps the store's own `state.*` identity
@@ -1558,11 +2256,15 @@ phases:
     # never swallowed), and is projected by no surface as a match; a prior
     # divergence is never overwritten by a failed pass.
     #
-    # The boundary (TC-SEATB-BOUND-001, NG-7, NFR-1, NFR-4). Armed fakes at
-    # zero calls: no ambient environment read, no file read, no network
-    # module import, no `child_process`, no `process.env` read, no wall clock,
-    # no second `createHarnessVersionProbe` construction site, no write to the
-    # harness configuration or store; exactly one store read per pass; the
+    # The boundary (TC-SEATB-BOUND-001, NG-7, NFR-1, NFR-4, DEC-16). Armed
+    # fakes at zero calls: no ambient environment read, no file read, no
+    # network module import, no `child_process`, no `process.env` read, no
+    # wall clock, no second `createHarnessVersionProbe` construction site,
+    # no write to the harness configuration or store; exactly one store read
+    # per pass, through the one declared projection whose column set is
+    # exactly `id`, `parent_id`, `agent`, `model`, with no `message` /
+    # `session_message` read and no `cost` or `tokens_*` column, and no
+    # second reader beside the adapter's delivered capture (step 4); the
     # control arm plants one call per fake and must fail.
     #
     # The pins. tests/fixtures/events/state-additivity-baseline.json (the
@@ -1582,15 +2284,29 @@ phases:
     #     over the same difference appends nothing (AC-F5-1; TC-SEATB-PIVOT-001,
     #     TC-SEATB-PIVOT-002);
     #   - the four verdicts with the exact normalisation, case sensitivity and
-    #     variant rule, 100% of the groups with exactly one verdict, an
+    #     variant rule, 100% of the groups with exactly one verdict, the
+    #     non-roster group recorded `unbound` with the agent and the recorded
+    #     model named and `counts.unbound === 1`, an
     #     unreadable, corrupt or empty store appending nothing and projected
-    #     by no surface as a match, and the bounds, the identity-column read
-    #     scope and the torn-payload classification holding (AC-F5-2;
-    #     TC-SEATB-PIVOT-003, TC-SEATB-PIVOT-004, TC-SEATB-PIVOT-006);
+    #     by no surface as a match, and the bounds and the torn-payload
+    #     classification holding (AC-F5-2; TC-SEATB-PIVOT-003,
+    #     TC-SEATB-PIVOT-004, TC-SEATB-PIVOT-006; TC-SEATB-ADMIT-004 step 7);
+    #   - the pivot's read is exactly the four-column identity projection
+    #     with no message-table statement and no `cost` or `tokens_*` column
+    #     (one session-table statement per pass, zero against a message
+    #     table), the adapter's delivered capture still selects and reads
+    #     exactly what it did and a delivered telemetry record over the same
+    #     store is byte-identical to its pre-change value, and no second
+    #     reader exists (TC-SEATB-PIVOT-006 step 4, TC-SEATB-BOUND-001 step
+    #     4; DEC-16, A-7, NFR-5);
     #   - at most one read and one pass per qualifying write moment, at most
-    #     one record per pass, no pass at the first acquisition, and the lane
-    #     total equal to the injected `lane.restart-budget` plus one
-    #     (AC-F5-3; TC-SEATB-PIVOT-005);
+    #     one record per pass, no pass at the first acquisition, no pass
+    #     figure asserted per invocation (an invocation may hold more than
+    #     one qualifying moment, as TC-SEATB-PIVOT-005's scenario (vi)
+    #     holds a restart and a resume), and the lane total asserted only as
+    #     the injected `lane.restart-budget` plus the injected count of
+    #     resumes after a standing park plus the one terminal
+    #     classification, never as a constant (AC-F5-3; TC-SEATB-PIVOT-005);
     #   - the record kind is additive against the pinned baseline (exactly
     #     three constants added, none removed or changed, no schema bump, no
     #     migration, no taxonomy kind) (TC-SEATB-INV-004), and the boundary
@@ -1599,6 +2315,9 @@ phases:
     #   - only the declared paths changed.
     scope:
       files:
+        # Added at v1.3 (finding 2, DEC-16): the home of the declared
+        # identity-only projection; the delivered capture in it is untouched.
+        - packages/adapters/src/harness/telemetry-opencode.ts
         - packages/cli/src/production.ts
         - packages/core/src/app/dispatch-ledger.ts
         - packages/core/src/app/dispatch.ts
@@ -1642,11 +2361,13 @@ phases:
     # the evidence-file scan), TC-SEATB-PIVOT-007 (completes it: the live
     # projection against the recorded pass), TC-SEATB-BIND-001 (completes its
     # step 6: all four consumers carry the same 25 rows and the resolution
-    # counter is exactly 1).
+    # counter is exactly 1); it carries the `dispatch status` half of
+    # TC-SEATB-ADMIT-004 step 7 (the `unbound` entry for a non-roster agent
+    # shown on the surface, RSK-11).
     # Scope: spec F-6 and section 5.1, flow 3, DM-4, DM-8, DM-9, DEC-7,
-    # DEC-8, DEC-12, NFR-5, NFR-6, RSK-9; test plan section 4 (golden,
-    # behaviour, checks), section 6.3 (the golden sub-root), section 6.4 V4
-    # and V5, section 7.
+    # DEC-8, DEC-12, DEC-16, NFR-5, NFR-6, RSK-9, RSK-11; test plan section 4
+    # (golden, behaviour, checks), section 6.3 (the golden sub-root),
+    # section 6.4 V4 and V5, section 7.
     #
     # The lane record's `seats[]` (DM-4). The `dispatch.lane` record gains the
     # additive optional member in packages/core/src/contracts/dispatch.ts (the
@@ -1676,14 +2397,20 @@ phases:
     # human rendering and NEVER written back; and NO seat member at all
     # (never `seats: []`, never a zero-count "all matched") for a lane with
     # neither. The LIVE PROJECTION computes the phase-6 comparison at read
-    # time over the observed store's identity columns (one bounded read, zero
-    # appends, the state root unchanged) so a mid-lane divergence is visible
-    # without waiting for a write moment (RSK-9); a lane with no recorded
-    # verification and no readable store answers no `seatVerification`
-    # member. The verification shown is the newest recorded one or the live
-    # comparison, and both are the same comparison (TC-SEATB-PIVOT-007).
-    # The composition (packages/cli/src/production.ts) supplies the store
-    # reader to the resolver.
+    # time over the SAME declared identity-only projection of phase 6
+    # (DEC-16: the session table's four identity columns, no message-row
+    # read; one bounded read, zero appends, the state root unchanged) so a
+    # mid-lane divergence is visible without waiting for a write moment
+    # (RSK-9); a lane with no recorded verification and no readable store
+    # answers no `seatVerification` member. The verification shown is the
+    # newest recorded one or the live comparison, and both are the same
+    # comparison (TC-SEATB-PIVOT-007). An `unbound` entry for an agent in
+    # no checkout definition is shown with its agent, its recorded model and
+    # null seat and binding: the operator's only evidence for that class
+    # (TC-SEATB-ADMIT-004 step 7, RSK-11).
+    # The composition (packages/cli/src/production.ts) supplies the
+    # projection's read to the resolver; this phase adds no store reader of
+    # its own.
     #
     # `lanes` (DM-9). `QueueLane` (packages/core/src/contracts/queue.ts:908-942)
     # gains `seatBounds` (`bound`, `diverged`, `verifiedAt` when a
@@ -1816,49 +2543,82 @@ phases:
     title: "The reference-host pivot (AC-F5-4): the manual read over a lane that ran, recorded on the pull request as a seat-to-model mapping with zero account figures"
     kind: delivery
     summary: "read a reference-host lane; record its seat-to-model map"
-    # AC: owns AC-F5-4 (F-5, F-6, DEC-12, NFR-5).
-    # TC ownership: TC-SEATB-EVID-002 (manual). Its evidence file joins the
-    # evidence-file scan of TC-SEATB-VIEW-004's suite (owned by phase 7), so
-    # the suite is in this phase's scope for that one path.
-    # Scope: spec section 17.5 AC-F5-4, section 17.8, RSK-8, DEC-12, section
-    # 20; test plan TC-SEATB-EVID-002, GAP-T4, section 6.4 V9; TDR-0081 C-5
-    # (the demonstration), whose open question on the evidence form ruling
-    # R1 closes (phase 2); pm-notes ruling R1.
+    # AC: owns AC-F5-4 in its two clauses (DEC-15, ruling R6; F-5, F-6,
+    # DEC-12, NFR-5): clause (a), the in-change gated classification, is this
+    # phase's evidence; clause (b), the post-merge obligation, is RECORDED
+    # here and claimed satisfied nowhere.
+    # TC ownership: TC-SEATB-EVID-002 (manual; its oracle is CLASSIFY-TP).
+    # Its evidence file joins the evidence-file scan of TC-SEATB-VIEW-004's
+    # suite (owned by phase 7), so the suite is in this phase's scope for
+    # that one path.
+    # Scope: spec section 17.5 AC-F5-4 (clauses (a) and (b)), section 17.8,
+    # RSK-8, DEC-12, DEC-15, OQ-4, section 18, section 20; test plan
+    # TC-SEATB-EVID-002, CLASSIFY-TP, GAP-T4, section 6.4 V9; TDR-0081 C-5
+    # (the demonstration), whose open question on the evidence form rulings
+    # R1 and R6 close (phase 2); pm-notes rulings R1 and R6.
     #
     # The rule. One PRE-CHANGE lane on the reference host, one that already
     # ran there and whose store groups exist, is read with the delivered
     # surfaces phase 7 shipped (`dispatch status <ref>` and/or `lanes show
     # <ref>`), and the pivot path is the LIVE PROJECTION (ruling R1: a
     # pre-change lane carries no `dispatch.seat-binding` record, so there is
-    # no recorded pass to read; which surface was read is stated). The
+    # no recorded pass to read; which surface and which path were read is
+    # stated). Its lane record is asserted to carry NO `seats[]`, so the read
+    # is a pre-change read and its basis is `resolved-at-read`, disclosed as
+    # non-authoritative and never claimed as `recorded` (the escalation
+    # trigger refuses that claim). The
     # evidence records one line per seat naming the seat, its model in
     # `provider/model[#variant]` form and its verdict, SEAT-TO-MODEL MAPPING
     # ONLY, in roster order (ascending byte order of the agent identity) so
     # it matches the surfaces' order; the nominated profile's binding seat
     # for seat beside it, so the comparison is visible without a second
     # document; and the basis, the instant and the per-verdict counts, which
-    # equal the mapping's verdict tally. The basis is `resolved-at-read`,
-    # because a pre-change lane carries only its nomination: it is disclosed
-    # as non-authoritative and never claimed as `recorded` (the escalation
-    # trigger refuses that claim). The seat set is the 25-seat roster
-    # exactly; a divergence is reported with its verdict and the recorded
-    # model, never smoothed into a match.
+    # equal the mapping's verdict tally. The read goes through the same
+    # declared identity-only projection phase 6 delivered (DEC-16): no cost,
+    # token, balance, quota percentage or price value is read, selected,
+    # named or recorded.
     #
-    # Why last, and the ONE decided form (RSK-8; finding I-7, closed by
-    # ruling R1). It needs a lane whose store groups exist, which no suite
-    # may produce (GAP-T4) and which this change cannot create before it
-    # lands. The evidence form is R1's and the only one: the DELIVERED LIVE
-    # PROJECTION read over the store groups of a lane that ALREADY ran on
-    # this host, a PRE-CHANGE lane, recorded on the pull request as a
-    # seat-to-model mapping only. Delivery does NOT self-dispatch, for the
-    # two reasons the rule names: a live `dispatch GH-422` would claim this
-    # work item's own lease and be refused `queue.single-flight`, and a lane
-    # synthesised for the purpose would be fabricated evidence. The first
-    # lane dispatched after this lands re-runs the same read: that is the
-    # POST-MERGE RE-CHECK, the one named fallback and never the evidence
-    # form, and the pull request says so in those words. A divergence the
-    # read reports is the defect the pivot exists to detect: it is recorded
-    # with its verdict, never withheld for the re-check.
+    # What the gate checks: CLASSIFICATION CORRECTNESS, not the verdict
+    # (DEC-15 clause (a); CLASSIFY-TP). The recorded groups are enumerated
+    # INDEPENDENTLY through the same projection, every `(session, agent,
+    # model)` group the observed-store contract attributes to the lane's
+    # sessions with its normalised model, and compared one-for-one against
+    # the pivot's entries: no group omitted, none invented, each group
+    # classified EXACTLY ONCE, and each verdict the one the closed rule
+    # implies for the recorded facts (`matched` when the identities are
+    # equal; `diverged` when both are present and unequal; `unobserved` with
+    # the closed reason when the group carries no model identity; `unbound`
+    # when the recorded agent has no binding entry). ANY of the four verdicts
+    # is a correct outcome, reported as observed: a pre-change lane ran
+    # without this binding, so its correct classification on this host is
+    # frequently `diverged` (the ticket's own Observed state) or `unbound`.
+    # The read FAILS when a recorded group is omitted, when a verdict is
+    # relabelled (a `diverged` or `unobserved` group reported as `matched`,
+    # an `unbound` group as `diverged`), or when a resolved-at-read set is
+    # presented as the lane's recorded set (TDR-0040's rule). The mapping's
+    # seat set and the counts equal the pivot's own entries and tally. A
+    # divergence is recorded with its verdict, never smoothed into a match
+    # and never withheld: it is the defect the pivot exists to detect.
+    #
+    # Clause (b), the post-merge obligation (DEC-15; recorded, never
+    # claimed). The ticket's "the recorded seats match the nominated
+    # profile, seat for seat" CANNOT be shown before merge (single flight on
+    # this ref; the installed binary is the integration branch's), so it is
+    # an obligation discharged by the FIRST LANE DISPATCHED AFTER THIS
+    # CHANGE MERGES, read back on the ticket with the same seat-to-model
+    # mapping and per-verdict counts and no account figure. The evidence
+    # file and the pull request say so in those words: the match is NOT
+    # claimed at the delivered commit, and this phase asserts nothing about
+    # that lane. dod_check records clause (b) as outstanding, never as
+    # satisfied (phase 9). No other evidence form is named anywhere.
+    #
+    # Why last, and why no lane is produced for it (RSK-8; finding I-7,
+    # closed by rulings R1 and R6). It needs a lane whose store groups
+    # exist, which no suite may produce (GAP-T4) and which this change
+    # cannot create before it lands. Delivery does NOT self-dispatch: a live
+    # `dispatch GH-422` would claim this work item's own lease and be
+    # refused `queue.single-flight`, and a lane synthesised for the purpose
+    # would be fabricated evidence.
     #
     # Fences: zero account figures of any kind (cost, tokens, balance, quota
     # percentage, price) in the mapping, the evidence or the pull-request
@@ -1866,24 +2626,32 @@ phases:
     # appears); the read never writes (the live projection appends nothing);
     # no lane is dispatched, parked, stopped, resumed or SYNTHESISED to
     # produce the evidence; no absolute path, home directory or host name
-    # reaches the evidence.
+    # reaches the evidence; no artifact of this change reports the ticket's
+    # match satisfied.
     # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-privacy.test.ts
     # Exit criteria:
     #   - the verify line exits 0 with the suite scanning this file beside the
     #     probe's;
     #   - the evidence file states the pre-change lane read (by work-item
     #     reference, never by path or host name), the surface and the
-    #     live-projection path read, the 25-seat mapping with its verdicts in
-    #     roster order, the nominated profile's binding beside it, the basis
-    #     disclosed as `resolved-at-read`, the instant and the per-verdict
-    #     counts, and zero account figures;
-    #   - the mapping's seat set equals the roster exactly and each model
-    #     equals the nominated profile's, or the line carries a `diverged` or
-    #     `unbound` verdict with the recorded model;
-    #   - the evidence is linked from the pull request, which states that the
-    #     first lane dispatched after this change lands re-runs the same read
-    #     as the post-merge re-check and names no other evidence form, and a
-    #     pm-notes `notes:` entry records the lane read and the basis;
+    #     live-projection path read, the absent `seats[]` and the
+    #     `resolved-at-read` basis, the 25-seat mapping with its verdicts in
+    #     roster order, the nominated profile's binding beside it, the
+    #     instant and the per-verdict counts, the independent enumeration it
+    #     was compared against, and zero account figures;
+    #   - every recorded group of the lane is classified exactly once and
+    #     each verdict is the one the recorded facts imply under the closed
+    #     rule, the mapping's seat set and counts equal the pivot's own
+    #     entries and tally, and any of the four verdicts is accepted as the
+    #     observed outcome (AC-F5-4 clause (a); CLASSIFY-TP; TC-SEATB-EVID-002
+    #     steps 1 to 6);
+    #   - the evidence file and the pull request state that the ticket's
+    #     seat-for-seat match is NOT claimed at the delivered commit and name
+    #     its evidence form, the first lane dispatched after merge read back
+    #     on the ticket, and no other (AC-F5-4 clause (b); TC-SEATB-EVID-002
+    #     step 7); the evidence is linked from the pull request, and a
+    #     pm-notes `notes:` entry records the lane read, the basis, the
+    #     per-verdict counts and clause (b) as outstanding;
     #   - only the declared paths changed.
     scope:
       files:
@@ -1941,18 +2709,26 @@ phases:
     #     the "declares no model variable" statement (`:458-465`) and of the
     #     seat-propagation paragraph's "resolves only the caller-supplied
     #     identity" reading (the mechanism of record now reaches every seat,
-    #     the per-spawn binding retained as a belt, DEC-2); the store pivot
-    #     over the observed store's identity columns (F-5) in the telemetry
+    #     the per-spawn binding retained as a belt, DEC-2); the store pivot's
+    #     one declared additive identity-only projection in the telemetry
+    #     adapter (session id, parent_id, agent, model; no message-row read;
+    #     the delivered capture untouched, DEC-16) in the telemetry
     #     extraction section; the precedence risk of the copilot literal
-    #     template (RSK-6) and its deferred conversion (NG-11); and, only on
-    #     the alternate carrier, the agent definition as the carrier;
+    #     template (RSK-6) and its deferred conversion (NG-11, ruling R13);
+    #     and, only on the alternate carrier, the agent definition as the
+    #     carrier;
     #   - doc/spec/features/feature-dispatch-engine.md: the admission step
     #     (the binding-coverage check immediately after the nomination, before
-    #     the credential preflight and the lease claim, F-4) and the pinned
+    #     the credential preflight and the lease claim, F-4), the roster as
+    #     the three-source union with the checkout's agent definitions
+    #     injected at the composition edge (DM-10, DEC-17) and its stated
+    #     limit (RSK-11), and the pinned
     #     refusal summary; the lane record's additive `seats[]` (DM-4); the
     #     `dispatch.seat-binding` verification record in the record-kind
     #     inventory (EVT-1); the two read surfaces' additive members and the
-    #     disclosed basis (DM-8, DEC-8); and the write moments (NFR-4);
+    #     disclosed basis (DM-8, DEC-8); and the write moments with the
+    #     per-qualifying-moment bound and the standing-park resume (NFR-4 as
+    #     stated at spec v1.3, no per-invocation figure);
     #   - doc/spec/features/feature-state-layer.md: the new additive record
     #     kind, its payload schema, key prefix, bounds and fold (EVT-1), and
     #     the statement that it is a state-layer record and not an
@@ -1992,7 +2768,13 @@ phases:
     #   - doc/spec/nonfunctional.md: the operator read-posture rows (one
     #     bounded `dispatch.seat-binding` family read per listed lane,
     #     zero for a member-less lane) and the verification cost guarantee as
-    #     NFR-4 states it (per write moment);
+    #     NFR-4 states it (per qualifying write moment, at most one read and
+    #     one pass, at most one record per pass, append-on-change; an
+    #     invocation may hold more than one moment and no per-invocation
+    #     figure is asserted; and a lane total that is a function of the
+    #     restarts, every standing-park resume and the terminal
+    #     classification, never a constant), with the zero-column-read rule
+    #     of NFR-5 (the declared identity-only projection);
     #   - doc/guides/engine-first-operations.md: how to read a `diverged` or
     #     `unbound` verdict, that its remediation is the configuration, and
     #     the two honest limits (a machine-wide configuration can still
@@ -2019,13 +2801,19 @@ phases:
     # behaviour change, at admission only (RSK-10: a profile that declares a
     # seat for some roster agents but not all was accepted and silently lent
     # each unnamed agent the alphabetically first seat's model, and is now
-    # refused by name); the durable residual (RSK-1: a managed or system-wide
-    # harness configuration remains outside the repository's control and the
-    # pivot is the control that remains); the adopter surface (NG-12); the
-    # declared deferred items (NG-11, section 7.3); the two evidence links
-    # (the probe and the reference-host pivot) with the statement ruling R1
-    # requires (the first lane dispatched after the merge re-runs the
-    # reference-host read as the post-merge re-check); and the settlements
+    # refused by name; and, with the roster widened to the checkout's agent
+    # definitions, an agent definition no profile binds refuses a lane that
+    # used to be defaulted, DEC-17); the durable residual (RSK-1: a managed
+    # or system-wide harness configuration remains outside the repository's
+    # control and the pivot is the control that remains; RSK-11: an agent
+    # in no checkout definition is detected, never prevented); the adopter
+    # surface (NG-12); the
+    # declared deferred items (NG-11, section 7.3, closed by ruling R13);
+    # the two evidence links (the probe and the reference-host pivot) with
+    # the statement DEC-15's clause (b) requires (the ticket's seat-for-seat
+    # match is NOT claimed at the delivered commit; it is discharged by the
+    # first lane dispatched after the merge, read back on the ticket;
+    # rulings R1 and R6); and the settlements
     # the owner reviews there (TDR-0081's acceptance and, if the probe
     # selected it, the alternate carrier with its AGENTS.md edit, ruling R2).
     # The gate, once, at the lifecycle quality_gates phase (never in a plan
@@ -2042,14 +2830,23 @@ phases:
     # Exit criteria: the Definition of Done (spec section 17.8). What dod_check
     # verifies, each from evidence rather than assertion:
     #   - all eighteen ACs are proven by their mapped cases (the test plan's
-    #     section 3.1), including AC-F5-4's reference-host evidence in ruling
-    #     R1's form (the live projection read over a pre-change lane, with
-    #     the post-merge re-check stated on the pull request) and the probe's
-    #     evidence with the carrier it selected being the one that shipped;
+    #     section 3.1): AC-F5-4's clause (a) by the reference-host
+    #     classification evidence of phase 8 (every recorded group of a
+    #     pre-change lane classified exactly once and correctly, any of the
+    #     four verdicts a correct outcome; rulings R1 and R6, DEC-15), its
+    #     clause (b) RECORDED AS OUTSTANDING, never as satisfied (the
+    #     ticket's seat-for-seat match is the first post-merge lane's
+    #     obligation, read back on the ticket), and the probe's evidence with
+    #     the carrier the probes selected being the one that shipped (on a
+    #     substitution FAIL, the second probe's PASS recorded in the same
+    #     evidence file; on a precedence FAIL, no delivery reached Done);
     #   - every plan phase is complete with its pm-notes `notes:` evidence;
     #   - TDR-0081 has landed as Proposed with its index row and prose at
-    #     ruling R3's anchors and its citations on the plan version landed at
-    #     phase 2's commit (ruling R5),
+    #     ruling R3's anchors, its citations on the plan and test-plan
+    #     versions current at phase 2's commit (rulings R5 and R11), its
+    #     reference-host and copilot-template questions closed (rulings R1,
+    #     R6 and R13) and its content reconciled with DEC-15..DEC-18 and
+    #     the restated NFR-4,
     #     TDR-0040 unedited;
     #   - the invariant is green on the delivered tree, red on each of the
     #     four planted drifts, present and binding in both the aggregate gate
