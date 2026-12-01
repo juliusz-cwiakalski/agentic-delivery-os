@@ -2,8 +2,37 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.2 (2026-12-01) — DoR iteration-2 remediation, authored
-# against the completed spec (chg-GH-434-spec.md, v1.4), the completed test plan
+# Plan revision: v1.3 (2026-12-01) — a DELIVERY-DISCOVERED SCOPE OMISSION, fixed
+# in place while plan phase 1 was in flight. No requirement, acceptance
+# criterion, test case, phase, phase order or assertion changes: the 48-AC /
+# 59-TC ownership ledger and the ten-phase set are exactly v1.2's. What was
+# wrong, and what moved:
+#   - `tests/structure/event-additivity-inventory.test.ts` compares
+#     `CAPSULE_EVENT_KINDS` element-for-element with the `capsuleEventKinds`
+#     array in `tests/fixtures/events/additivity-baseline.json`, which still held
+#     the eleven delivered kinds. That path appeared in NO phase, so phase 1's
+#     own verify line was red by construction on its first run. The fixture is
+#     now in phase 1's scope, beside `state-additivity-baseline.json`.
+#   - inventory (b) had attributed the kind list to the WRONG FILE: it named
+#     `tests/fixtures/events/state-additivity-baseline.json`, which pins only the
+#     `capsule.ts:CAPSULE_SCHEMA_ID` constant and carries no kind list. Each pin
+#     now names the file that actually carries it — the schema-id constant in one
+#     fixture, the eleven -> thirteen kind array in the other — and the second
+#     fixture's `dependencies`, `lockfileSha256`, `effectKinds`, `stateFiles` and
+#     `writableRoots` blocks are declared untouched, because each is compared
+#     against an unchanged delivered surface.
+#   - phase 1's exit criteria now require the thirteen-kind vocabulary to be
+#     proven by the suite's equality assertion instead of by reading fixture
+#     text, and name the SECOND assertion in the same suite: the distinct-domain-
+#     kind count (`toHaveLength(32)` over `ERROR_TABLE`) moves to 33 with the
+#     `change` kind. That was found while fixing the omission; the file was
+#     already in phase 1's scope, so no path was added for it.
+#   - phase 7 runs the same suite against the fixture phase 1 already moved, and
+#     states why that path is deliberately NOT in phase 7's scope: a second
+#     writer of one pin is how a half-moved fixture happens.
+#
+# v1.2 — DoR iteration-2 remediation, authored against the completed spec
+# (chg-GH-434-spec.md, v1.4), the completed test plan
 # (chg-GH-434-test-plan.md, v1.4) and ODR-0002 (v1.3, DC-6). Iteration 1's three
 # critical and seven major findings were closed by v1.1; iteration 2 confirmed
 # every one of them closed and raised one blocking residue plus seven single-line
@@ -386,9 +415,21 @@
 #         phase-producer,producer-nongating,producer-port,reader,
 #         verify-producer}.test.ts
 #       tests/fixtures/capsule/harness.ts
-#       tests/fixtures/events/state-additivity-baseline.json (pins
-#         capsule.ts:CAPSULE_SCHEMA_ID and the kind list)
-#       tests/structure/event-additivity-inventory.test.ts
+#       tests/fixtures/events/state-additivity-baseline.json — pins the
+#         `capsule.ts:CAPSULE_SCHEMA_ID` constant (`delivery.capsule.event.v1` ->
+#         `.v2`) and nothing else about the kind vocabulary; it has no kind list
+#       tests/fixtures/events/additivity-baseline.json — pins the
+#         `capsuleEventKinds` array, the eleven-kind list that becomes thirteen
+#         (the two new kinds appended in their declared order), and is compared
+#         element-for-element with `CAPSULE_EVENT_KINDS` by the suite below; its
+#         `dependencies`, `lockfileSha256`, `effectKinds`, `stateFiles` and
+#         `writableRoots` blocks are NOT touched by this change (the suite
+#         compares each against an unchanged delivered surface)
+#       tests/structure/event-additivity-inventory.test.ts — two assertions in
+#         one file: the capsule-kind equality above, and the distinct-domain-kind
+#         count (`expect(kinds).toHaveLength(32)` over `ERROR_TABLE`), which moves
+#         to 33 because the eight `change` rows introduce the `change` kind; the
+#         comment that enumerates each change's added kind gains `change`
 #       packages/testkit/src/conformance/capsule.ts (`CAPSULE_CONFORMANCE_REGISTRY`
 #         is a bijection with `CAPSULE_EVENT_KINDS`, so the two new kinds need
 #         two entries, each carrying the one declared writer identity from
@@ -679,6 +720,20 @@ phases:
     #   - `packages/core/src/domain/capsule.ts` + `packages/adapters/src/file/
     #     capsule.ts`: the v2 reader accepts v1 and v2 and drops no content; a
     #     new append carries v2; no existing capsule is rewritten.
+    #   - the two committed additivity fixtures, each carrying a different pin
+    #     (inventory (b)): `tests/fixtures/events/state-additivity-baseline.json`
+    #     carries the `capsule.ts:CAPSULE_SCHEMA_ID` constant only, so only that
+    #     string moves to `.v2`; `tests/fixtures/events/additivity-baseline.json`
+    #     carries the `capsuleEventKinds` ARRAY, the delivered eleven that become
+    #     thirteen with `change.classified` and `contract.written` appended in
+    #     their declared order, because `event-additivity-inventory.test.ts`
+    #     compares it element-for-element with `CAPSULE_EVENT_KINDS`. That
+    #     fixture's `dependencies`, `lockfileSha256`, `effectKinds`, `stateFiles`
+    #     and `writableRoots` blocks are NOT touched: each is compared against an
+    #     unchanged delivered surface (the dependency set, the lockfile digest,
+    #     the effect kinds, the state-tier file set, the declared writable roots).
+    #     The same suite's distinct-domain-kind count (`toHaveLength(32)` over
+    #     `ERROR_TABLE`) moves to 33 with the `change` kind.
     #   - `packages/testkit/src/conformance/capsule.ts` +
     #     `tests/structure/conformance-coverage.test.ts`: the conformance
     #     registry is a BIJECTION with `CAPSULE_EVENT_KINDS`, so the two new
@@ -761,6 +816,17 @@ phases:
     #   - the delivered eleven capsule kinds and their payload key sets compare
     #     byte-identical against the v1 goldens; a v1 fixture capsule reads
     #     under the v2 reader with zero content dropped; a new append carries v2;
+    #   - the additivity inventory holds: `tests/fixtures/events/
+    #     additivity-baseline.json`'s `capsuleEventKinds` equals the thirteen-kind
+    #     vocabulary element for element — proven by
+    #     `tests/structure/event-additivity-inventory.test.ts`'s equality
+    #     assertion, not by reading the fixture's text — with the two new kinds
+    #     appended in their declared order and the fixture's `dependencies`,
+    #     `lockfileSha256`, `effectKinds`, `stateFiles` and `writableRoots` blocks
+    #     byte-unchanged; `tests/fixtures/events/state-additivity-baseline.json`
+    #     carries only the moved `capsule.ts:CAPSULE_SCHEMA_ID` string; and the
+    #     same suite's distinct-domain-kind count reads 33 for the added `change`
+    #     kind;
     #   - the testkit conformance registry has exactly one entry per kind (13 for
     #     13), the two new entries carry the one declared writer identity and one
     #     non-empty named producer each, and the delivered eleven entries are
@@ -841,6 +907,7 @@ phases:
         - tests/behaviour/capsule-verify-producer.test.ts
         - tests/fixtures/capsule/harness.ts
         - tests/fixtures/events/state-additivity-baseline.json
+        - tests/fixtures/events/additivity-baseline.json
         - tests/fixtures/ports/v1-contract-inventory.json
     interactions:
       - kind: contract-file
@@ -1747,6 +1814,12 @@ phases:
     # T2/T3 commands later) fill the one declared payload key set; this phase
     # proves the read path and the declaration, not a second producer.
     # No envelope identity moves here: it moved in phase 1 with its pin suites.
+    # The second verify line runs `tests/structure/event-additivity-inventory.test.ts`
+    # against the fixture PHASE 1 ALREADY MOVED: `tests/fixtures/events/
+    # additivity-baseline.json` carries the thirteen-kind `capsuleEventKinds` from
+    # phase 1 onward, so this phase asserts the same equality and changes no
+    # fixture. The path is deliberately NOT in this phase's scope — a second
+    # writer of one pin is how a half-moved fixture happens.
     #
     # Verify: bun test tests/behaviour/capsule-fold-inputs.test.ts tests/behaviour/capsule-v2-reader.test.ts tests/behaviour/capsule-v1-immutable.test.ts
     # Verify: bun test tests/structure/capsule-contract.test.ts tests/structure/capsule-imports.test.ts tests/structure/event-additivity-inventory.test.ts
@@ -1757,7 +1830,9 @@ phases:
     # Verify: git diff --check
     # Verify: ./node_modules/.bin/jaiship plan validate GH-434
     # Exit criteria:
-    #   - every verify line exits 0;
+    #   - every verify line exits 0, including the additivity inventory running
+    #     against phase 1's already-moved `additivity-baseline.json` (this phase
+    #     edits no fixture);
     #   - the ten inputs are declared exactly once, with the two readings of a
     #     delivered name recorded as read-side mappings and no new wire alias;
     #   - `change.classified` has exactly two declared producers, one writer

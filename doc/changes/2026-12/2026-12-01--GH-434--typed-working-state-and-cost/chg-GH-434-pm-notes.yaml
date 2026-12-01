@@ -7,7 +7,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
   specification: { started: null, completed: 2026-12-01T13:31:36.785Z }
   test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
-  delivery_planning: { started: null, completed: 2026-12-01T13:32:32.894Z }
+  delivery_planning: { started: null, completed: 2026-12-01T13:59:48.165Z }
   dor_check: { started: null, completed: 2026-12-01T13:43:04.465Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -470,4 +470,35 @@ notes:
       that makes one commit carry both agents' writes. The DoR gate is cleared;
       delivery may start."
     type: decision
+    date: "2026-12-01"
+  - text: "Delivery blocker at plan phase 1: the coder stopped before any commit
+      because the phase's edit-set moves CAPSULE_EVENT_KINDS from eleven to
+      thirteen kinds and its own verify line
+      (tests/structure/event-additivity-inventory.test.ts) fails on the kind
+      list pinned in tests/fixtures/events/additivity-baseline.json, which no
+      phase declares. Plan inventory (b) misnames
+      tests/fixtures/events/state-additivity-baseline.json as the kind-list
+      carrier; that file pins only the capsule.ts:CAPSULE_SCHEMA_ID constant,
+      and grep for additivity-baseline finds no plan mention. The lane was left
+      clean at 64e363517 with the four prototype edits reverted and no phase-1
+      commit."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Blocker resolution: reopen delivery_planning, amend plan phase 1's scope
+      with tests/fixtures/events/additivity-baseline.json and correct inventory
+      (b) so each pin names the file that actually carries it, re-complete the
+      phase, re-run the DoR gate as a focused iteration 4 over the delta, then
+      re-invoke @coder. The plan defect is a scope omission, not a requirement
+      change: no AC, TC, phase or assertion moves."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the plan's pin inventory named a file whose name was close but
+      whose content differs (state-additivity-baseline.json pins the schema
+      constant; additivity-baseline.json pins the kind array), and the coder
+      caught it on the phase's first verify line before committing. Lesson: a
+      pin inventory entry must be derived by grepping for the pinned values in
+      the fixture, not by matching the fixture's name; the plan-writer's own
+      discovery step should assert that each named pin file contains the literal
+      it claims to pin."
+    type: retro
     date: "2026-12-01"
