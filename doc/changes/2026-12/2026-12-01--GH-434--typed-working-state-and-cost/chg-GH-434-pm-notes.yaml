@@ -963,3 +963,35 @@ notes:
       commits phase 11, and completes the delivery boundary."
     type: decision
     date: "2026-12-01"
+  - text: "Plan phase 11 complete: the six remediation defects. Commit
+      a9206e0312ee6c7703c26ff488637b7912a70281 (plan v1.13 phase 11, 34 declared
+      paths plus the change folder). (1) `spend change` now maps the verified
+      readSpendLedger records into the runId join in production.ts, so a capsule
+      phase/gate event attributes to its runId and the four figures are non-zero
+      for telemetry-bearing fixtures while an absent record still reports
+      `missing`; the three delivered spend suites run unmodified and the delivered
+      `spend` output is byte-identical. (2) The closeout cost row is composed in
+      production.ts: the closeout command runtime is rebuilt with the
+      `measurement` seam filled (one row per change folder through
+      planCloseoutMeasurement and the v3 writer, `already-present` on re-run) and
+      registered in the composed command map; the adapter barrel re-exports the
+      writer (packages/adapters/src/file/index.ts). (3) `decisions close` refuses
+      with the new declared `change.decision.unknown` on the existing `change`
+      kind: machine 186, documented 186, delivered 185, allowlist 76, distinct
+      kinds 33, arithmetic +152, the change tail slice -22; the five documentation
+      pages, nine pin suites, the operator baseline and the doc-conformance rows
+      all moved. (4) Root `blockers` help describes both arms with the change
+      arm's five verbs and its flags and promises no refused flag. (5) The
+      `projectSpendChange` identifier is renamed `buildSpendChangeReport` across
+      all nine files (five declarations/call sites, the two barrels,
+      commands/spend.ts and content-inventory) with no alias and no dangling
+      export; new-code-naming is 0 findings. (6) production.ts no longer exposes a
+      dotted lowercase chain to the error-table scanner (the local is
+      `grammarDefaults`), with no assertion weakened and no row added. Evidence:
+      every declared verify line exits 0 — 380 error/identity pin tests, 30 spend
+      tests, 9 closeout/measurement, 16 help/seam/parity, 7 spend checks and the
+      operator contract, new-code-naming 0 violations, error-table-sync
+      186/186 OK, typecheck, boundaries, lint 0 errors, format:check,
+      git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
