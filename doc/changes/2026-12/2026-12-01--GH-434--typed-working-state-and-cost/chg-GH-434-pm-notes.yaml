@@ -9,7 +9,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
   delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
   dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-01T17:40:45.646Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -916,51 +916,53 @@ notes:
       doc-syncer's pages (the three new feature pages plus the reconciled
       current-truth pages), their three forbidden-literals registry entries and
       their three doc/00-index.md rows, the CLI-entrypoint index row moved to
-      thirty-four families, the three GH-320/GH-350 IDENTITY and mount rows moved
-      to thirty-four with the retired 'thirty-two families' phrase in their stale
-      lists, and the new per-change index-completeness block with its four mutant
-      controls (missing row, duplicate row, unresolved link, row not naming the
-      feature). No corpus-baseline doc was registered; doc/00-index.md takes rows
-      only. Evidence: every declared verify line exits 0 — forbidden-literals
-      0 violations with 270 registered docs, doc-conformance 66 pass,
-      forbidden-literals suite 30 pass, format:check, git diff --check, plan
-      validate valid/ready. This commit lands before phase complete
-      system_spec_update, which the PM owns."
+      thirty-four families, the three GH-320/GH-350 IDENTITY and mount rows
+      moved to thirty-four with the retired 'thirty-two families' phrase in
+      their stale lists, and the new per-change index-completeness block with
+      its four mutant controls (missing row, duplicate row, unresolved link, row
+      not naming the feature). No corpus-baseline doc was registered;
+      doc/00-index.md takes rows only. Evidence: every declared verify line
+      exits 0 — forbidden-literals 0 violations with 270 registered docs,
+      doc-conformance 66 pass, forbidden-literals suite 30 pass, format:check,
+      git diff --check, plan validate valid/ready. This commit lands before
+      phase complete system_spec_update, which the PM owns."
     type: info
     date: "2026-12-01"
   - text: "Phase 11 blocker (defect 5): the `new-code-naming` fence needs
       `projectSpendChange` renamed in its five declared files and in two barrel
       re-exports no phase declares (packages/core/src/domain/index.ts and
       packages/core/src/index.ts); without them typecheck fails. Five of the six
-      defects are implemented, verified and uncommitted; the other five are green:
-      spend change wired to the verified telemetry read, closeout measurement
-      runtime composed, `change.decision.unknown` declared (machine 186/documented
-      186, allowlist 76, kinds 33, arithmetic +152, five documentation carriers and
-      all nine pin suites moved), blockers help two-armed, and the
-      `fallback.separator` scanner false positive cleared by renaming the local."
+      defects are implemented, verified and uncommitted; the other five are
+      green: spend change wired to the verified telemetry read, closeout
+      measurement runtime composed, `change.decision.unknown` declared (machine
+      186/documented 186, allowlist 76, kinds 33, arithmetic +152, five
+      documentation carriers and all nine pin suites moved), blockers help
+      two-armed, and the `fallback.separator` scanner false positive cleared by
+      renaming the local."
     type: blocker
     date: "2026-12-01"
   - text: "Phase 11 blocker resolution: plan v1.11 adds the two barrel paths to
       phase 11 (the reasoned baseline entries remain the declared alternative);
-      the coder renames, re-runs every phase-11 verify line, commits, and completes
-      the delivery boundary. The PM then completes system_spec_update."
+      the coder renames, re-runs every phase-11 verify line, commits, and
+      completes the delivery boundary. The PM then completes
+      system_spec_update."
     type: decision
     date: "2026-12-01"
   - text: "Phase 11 blocker 2 (defect 5): the rename is nine source files, not
       seven. Beyond the declarations and the two barrels, it also needs
       packages/cli/src/commands/spend.ts (the import at line 15 and the call at
-      135; without it typecheck fails) and tests/structure/content-inventory.test.ts
-      (its per-file export allowlist pins the name at line 2361; without it the
-      suite that gates pnpm check fails). An in-scope alias cannot avoid the
-      content-inventory file. Published as
-      q-6f2a419e-e880-47d6-b8af-55ce3f4df72d; the other five defects remain
-      implemented and green, uncommitted."
+      135; without it typecheck fails) and
+      tests/structure/content-inventory.test.ts (its per-file export allowlist
+      pins the name at line 2361; without it the suite that gates pnpm check
+      fails). An in-scope alias cannot avoid the content-inventory file.
+      Published as q-6f2a419e-e880-47d6-b8af-55ce3f4df72d; the other five
+      defects remain implemented and green, uncommitted."
     type: blocker
     date: "2026-12-01"
   - text: "Phase 11 blocker-2 resolution: plan v1.12 adds those two paths to phase
       11 and includes the content-inventory suite in the phase-11 verify/exit
-      criteria; the coder renames across all nine files, re-runs every verify line,
-      commits phase 11, and completes the delivery boundary."
+      criteria; the coder renames across all nine files, re-runs every verify
+      line, commits phase 11, and completes the delivery boundary."
     type: decision
     date: "2026-12-01"
   - text: "Plan phase 11 complete: the six remediation defects. Commit
@@ -969,29 +971,30 @@ notes:
       readSpendLedger records into the runId join in production.ts, so a capsule
       phase/gate event attributes to its runId and the four figures are non-zero
       for telemetry-bearing fixtures while an absent record still reports
-      `missing`; the three delivered spend suites run unmodified and the delivered
-      `spend` output is byte-identical. (2) The closeout cost row is composed in
-      production.ts: the closeout command runtime is rebuilt with the
-      `measurement` seam filled (one row per change folder through
-      planCloseoutMeasurement and the v3 writer, `already-present` on re-run) and
-      registered in the composed command map; the adapter barrel re-exports the
-      writer (packages/adapters/src/file/index.ts). (3) `decisions close` refuses
-      with the new declared `change.decision.unknown` on the existing `change`
-      kind: machine 186, documented 186, delivered 185, allowlist 76, distinct
-      kinds 33, arithmetic +152, the change tail slice -22; the five documentation
-      pages, nine pin suites, the operator baseline and the doc-conformance rows
-      all moved. (4) Root `blockers` help describes both arms with the change
-      arm's five verbs and its flags and promises no refused flag. (5) The
-      `projectSpendChange` identifier is renamed `buildSpendChangeReport` across
-      all nine files (five declarations/call sites, the two barrels,
-      commands/spend.ts and content-inventory) with no alias and no dangling
-      export; new-code-naming is 0 findings. (6) production.ts no longer exposes a
-      dotted lowercase chain to the error-table scanner (the local is
-      `grammarDefaults`), with no assertion weakened and no row added. Evidence:
-      every declared verify line exits 0 — 380 error/identity pin tests, 30 spend
-      tests, 9 closeout/measurement, 16 help/seam/parity, 7 spend checks and the
-      operator contract, new-code-naming 0 violations, error-table-sync
-      186/186 OK, typecheck, boundaries, lint 0 errors, format:check,
-      git diff --check, plan validate valid/ready."
+      `missing`; the three delivered spend suites run unmodified and the
+      delivered `spend` output is byte-identical. (2) The closeout cost row is
+      composed in production.ts: the closeout command runtime is rebuilt with
+      the `measurement` seam filled (one row per change folder through
+      planCloseoutMeasurement and the v3 writer, `already-present` on re-run)
+      and registered in the composed command map; the adapter barrel re-exports
+      the writer (packages/adapters/src/file/index.ts). (3) `decisions close`
+      refuses with the new declared `change.decision.unknown` on the existing
+      `change` kind: machine 186, documented 186, delivered 185, allowlist 76,
+      distinct kinds 33, arithmetic +152, the change tail slice -22; the five
+      documentation pages, nine pin suites, the operator baseline and the
+      doc-conformance rows all moved. (4) Root `blockers` help describes both
+      arms with the change arm's five verbs and its flags and promises no
+      refused flag. (5) The `projectSpendChange` identifier is renamed
+      `buildSpendChangeReport` across all nine files (five declarations/call
+      sites, the two barrels, commands/spend.ts and content-inventory) with no
+      alias and no dangling export; new-code-naming is 0 findings. (6)
+      production.ts no longer exposes a dotted lowercase chain to the
+      error-table scanner (the local is `grammarDefaults`), with no assertion
+      weakened and no row added. Evidence: every declared verify line exits 0 —
+      380 error/identity pin tests, 30 spend tests, 9 closeout/measurement, 16
+      help/seam/parity, 7 spend checks and the operator contract,
+      new-code-naming 0 violations, error-table-sync 186/186 OK, typecheck,
+      boundaries, lint 0 errors, format:check, git diff --check, plan validate
+      valid/ready."
     type: info
     date: "2026-12-01"
