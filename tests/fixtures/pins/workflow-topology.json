@@ -57,7 +57,8 @@
       "forbidden-literal CI job",
       "DEC-7 scoped ci-topology allowance",
       "GH-172 CI binding",
-      "GH-181 secret-read invariant binding"
+      "GH-181 secret-read invariant binding",
+      "GH-441 identifier lint binding"
     ],
     "tests/checks/conformance-workflow.test.ts": [
       "TC-CONF-026 scheduled workflow contract",

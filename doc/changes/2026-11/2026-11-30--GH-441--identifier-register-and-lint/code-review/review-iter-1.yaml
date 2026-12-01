@@ -1,0 +1,291 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-441
+branch: feat/GH-441/identifier-register-and-lint
+status: FAIL
+summary: >-
+  The register, the loader, the lint and its wiring are delivered, green and well
+  tested: the lint reports zero findings on the delivered tree in 0.08 s, all 35
+  test cases are owned exactly once (19 + 13 + 3) and pass, the aggregate chain and
+  the ts-invariants job both name the check with no bypass construct, the four
+  exact-chain pins and the topology pin moved consistently, plan phases 1-8 carry
+  pm-notes evidence, every changed path is inside a declared plan scope, and no
+  packages/** file or changeset exists. One blocking gap remains on the change's
+  headline property, rules-as-data: the register declares its grammar
+  (segmentPattern, numericPattern, casePolicy, prefixMinLength) as data the lint
+  reads (DM-3, DEC-3, AC-F7-1), but the check hardcodes the segment alphabet and
+  case rule and uses r5.minLength as the grammar prefix minimum, so
+  grammar.prefixMinLength is inert while an R5 parameter silently produces grammar
+  findings. The functional verdicts and all negative fixtures are otherwise sound;
+  remediation is small and contained to the grammar check plus one flip test.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 3
+  low: 5
+  info: 5
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: scripts/checks/id-prefix-register.ts:51
+    message: >-
+      The grammar's segment, case and prefix-minimum rules are held as code
+      constants in the check instead of being read from the register, which is the
+      change's headline requirement (spec DM-3 says the grammar is data the lint
+      reads; DEC-3; AC-F7-1 holds no catalog rule as a constant; NFR-7). The
+      register declares grammar.segmentPattern, numericPattern, casePolicy and
+      prefixMinLength (doc/planning/concepts/id-prefix-register.yaml lines 19, 23,
+      24 and 26; loaded at register-loader.ts lines 101-108 and 474-499) but the
+      check ignores all four: it validates segments with the hardcoded
+      NUMERIC_SEGMENT / WORD_SEGMENT / PREFIX_LETTERS regexes (id-prefix-register.ts
+      lines 51-55 and 66-104) and tests lowercase with a literal character-class
+      regex. Worse, line 132 compares the prefix against rules.r5.minLength for the
+      grammar rule, so the R5 minimum drives grammar findings while
+      grammar.prefixMinLength does nothing. Verified by a temporary-register probe:
+      setting grammar.segmentPattern to allow lowercase, or casePolicy to mixed,
+      leaves PH-01-s02 a finding; setting grammar.prefixMinLength to 4 changes
+      nothing; setting r5.minLength to 3 emits both the R5 findings and a grammar
+      finding that says prefix AC is shorter than the 3-character minimum. This is
+      exactly the rule-drift and two-truths failure the change exists to prevent,
+      and it is invisible today because it only manifests on a future register edit.
+    suggestion: >-
+      Derive the segment decision from register.rules.grammar (match each segment
+      against grammar.numericPattern versus grammar.segmentPattern, honour
+      grammar.casePolicy and grammar.prefixMinLength) instead of the hardcoded
+      regexes, and use grammar.prefixMinLength rather than r5.minLength for the
+      grammar prefix-minimum check. Add one register-only flip case that changes
+      grammar.segmentPattern (or casePolicy / prefixMinLength) and asserts the
+      grammar verdict flips, and extend TC-IDREG-032's literal scan to reject a
+      grammar character-class regex in the check so the property cannot regress. A
+      reasonable remediation phase 9 scope is scripts/checks/id-prefix-register.ts,
+      tests/checks/id-prefix-register.test.ts (TC-IDREG-032) and
+      tests/checks/id-prefix-register-mutants.test.ts (TC-IDREG-013).
+    suppressed: false
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: scripts/checks/id-prefix-register.ts:159
+    message: >-
+      Row forms is loaded and validated (register-loader.ts lines 44-49 and
+      245-257) and asserted by TC-IDREG-002, but the lint never consults it: the
+      grammar check takes only bodyStyle and widths.accepted. Consequence: the
+      TC-<FEATURE>-<nnn> form width of 3 is not enforced per shape, so TC-SCAN-01
+      passes on the row's accepted [2, 3] even though the declared form says a suite
+      identifier is three-digit. Functionally harmless today (AC-F2-3 only requires
+      width-in-accepted behaviour) but the data model's per-form width is dead for
+      the lint.
+    suggestion: >-
+      Either apply the matching form's width when a row declares forms, or state in
+      the feature spec (feature-identifier-register.md section 3.1) that forms are a
+      T1/T2 seam the T0 lint does not narrow by, so the unused field is documented
+      rather than accidental.
+    suppressed: false
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: doc/planning/concepts/id-prefix-register.yaml:277
+    message: >-
+      The delivered extraction predicate is not the one the spec and plan declare.
+      Spec F-3 and plan phases 1 and 2 name the catalog grammar with a two-to-five
+      uppercase-letter prefix and uppercase-only segments; the register ships
+      `\b[A-Z][A-Z0-9]{0,4}-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\b`. The widening is
+      correct engineering (the strict pattern could never surface the lowercase and
+      short-prefix defects AC-F2-3 requires the grammar check to catch, and the
+      register comment explains it), but the spec sentence is now false as written,
+      so the extraction predicate is the catalog grammar no longer describes the
+      delivered system.
+    suggestion: >-
+      Reconcile spec F-3 (and the plan's phase 1 and 2 wording) to the delivered
+      predicate by stating that the extraction pattern is deliberately widened to
+      surface off-grammar near-misses and that conformance is judged against
+      rules.grammar. Documentation-only change.
+    suppressed: false
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: testing
+    location: tests/checks/ci-checks.test.ts:839
+    message: >-
+      The test "dropping the member from a copy fails the inventory assertion" is
+      vacuous. It computes chain().replace of the member and then asserts the
+      mutated string does not contain the member, i.e. it asserts that its own
+      string replacement worked. No production assertion is ever run against the
+      mutated copy, so the test cannot fail if the real membership check stops
+      working. The binding suite (id-prefix-register-binding.test.ts lines 96-136)
+      already proves removal, rename and every bypass construct fail with a
+      diagnostic, so this test adds no coverage and gives false assurance.
+    suggestion: >-
+      Delete this second test (keep the first, which verifies both memberships), or
+      rewrite it to invoke a real predicate over the mutated chain and assert the
+      failure diagnostic, as the binding suite does.
+    suppressed: false
+  - id: F-5
+    severity: low
+    confidence: high
+    category: testing
+    location: tests/checks/id-prefix-register.test.ts:473
+    message: >-
+      The assertion comparing live().inventory?.census to census re-loads the
+      register and compares its census to the value already read from the same
+      register; it can never fail and asserts nothing about the system.
+    suggestion: >-
+      Remove the line; the surrounding set-difference assertions already carry
+      TC-IDREG-025.
+    suppressed: false
+  - id: F-6
+    severity: low
+    confidence: high
+    category: maintainability
+    location: tests/fixtures/id-prefix-register/scanned-defects.md:1
+    message: >-
+      This committed fixture (documented as one planted grammar, width and case
+      defect per line) and its README entry promise negative cases, but no suite
+      reads it: TC-IDREG-010 builds its defect tokens inline. A fixture that looks
+      load-bearing but is unread misleads the next maintainer.
+    suggestion: >-
+      Use scanned-defects.md in TC-IDREG-010 (assert one finding per line with its
+      expected clue), or delete the file and its README bullet.
+    suppressed: false
+  - id: F-7
+    severity: low
+    confidence: high
+    category: maintainability
+    location: tests/checks/id-prefix-register.test.ts:695
+    message: >-
+      The exported type IdentifierSuitesProbe is dead code kept for the strict
+      typechecker, but both imported types are already used elsewhere in the file
+      (Register in the helpers, Finding in runTemp's return type), so the export
+      exists only to silence an import that is not in fact unused.
+    suggestion: >-
+      Delete the export and keep only the imports actually used.
+    suppressed: false
+  - id: F-8
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/id-prefix/register-loader.ts:692
+    message: >-
+      requireAllocatablePrefix returns any row it finds without consulting
+      row.allocatable, although the loader computes allocatable when status is not
+      retired (register-loader.ts lines 321 and 351). A future row with a retired
+      status would therefore be handed out as an allocation source, contradicting
+      DEC-9 (a retired space keeps its row with a retired status) and the loader's
+      own flag. No retired row exists today, so the delivered behaviour is
+      unaffected.
+    suggestion: >-
+      In requireAllocatablePrefix, refuse a row whose allocatable is false with a
+      register.not-allocatable diagnostic, and add a one-line control.
+    suppressed: false
+  - id: F-9
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/id-prefix/register-loader.ts:451
+    message: >-
+      The schema check parses schema_version and validates only the major (v1), so
+      any document named anything.v1 loads as the register. Spec F-7 requires the
+      loader to validate the schema version; accepting a different family with the
+      same major is laxer than that and would let a wrong file pass a future
+      consumer. Non-blocking because the register path is fixed.
+    suggestion: >-
+      Also require the id-prefix-register family (or compare the whole version to
+      REGISTER_SCHEMA_VERSION and treat a differing family as register.schema-major),
+      and state the intent in the feature spec edge cases.
+    suppressed: false
+  - id: F-10
+    severity: info
+    confidence: medium
+    category: security
+    location: scripts/checks/id-prefix-register.ts:298
+    message: >-
+      Declared scan paths are joined to the root and read with no containment check,
+      so a parent-directory entry in scan.documents, scan.registers or
+      scan.contracts would read a file outside the repository. The register is
+      committed and reviewed so the exposure is low, and the lint prints only tokens
+      and locations, never file content.
+    suggestion: >-
+      Optionally reject a declared path that escapes the root (normalise and verify
+      the resolved path starts with the root) as a scan finding.
+    suppressed: false
+  - id: F-11
+    severity: info
+    confidence: medium
+    category: spec-compliance
+    location: doc/planning/concepts/id-prefix-register.yaml:700
+    message: >-
+      Nineteen one-letter corpus tokens (A, B, D, E, G, I, L, M, N, O, P, Q, R, S,
+      T, U, V, W, X) are modelled as doc-local grandfather entries with a generic
+      observed-as-a-label evidence line. These look like table and list labels rather
+      than live identifier prefixes; treating them as a non-identifier exemption
+      would be tighter and would keep the grandfather list meaning a live prefix with
+      an observed item usage. Defensible under AC-F4-1's three dispositions, hence
+      informational.
+    suggestion: >-
+      If kept, add one register comment stating why a one-letter table label is a
+      grandfather entry rather than a non-identifier token; otherwise move them to
+      the non-identifier kind.
+    suppressed: false
+  - id: F-12
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-monorepo-scaffold-toolchain.md:208
+    message: >-
+      The page still says "Sixteen additive ts-* jobs" and lists sixteen while the
+      workflow runs seventeen (ts-namespace-tree). Plan phase 6 explicitly declines
+      to fix it because GH-441 adds no job, which is correct for this change, but the
+      stale sentence is current truth at delivery and the plan is not a tracker.
+    suggestion: >-
+      Open a doc-sync follow-up work item for the count and the job list (the plan
+      already names the obligation), so the staleness is owned outside this change.
+    suppressed: false
+  - id: F-13
+    severity: info
+    confidence: medium
+    category: maintainability
+    location: scripts/checks/id-prefix-register.ts:223
+    message: >-
+      Findings are ordered with localeCompare (check lines 223-225, 241 and
+      320-322). For the ASCII-uppercase token set this is stable and every run
+      agrees (NFR-1 holds; two runs were verified equal), but locale-sensitive
+      collation is the one input that could differ across hosts.
+    suggestion: >-
+      Optional; a byte-order comparator would make the ordering
+      environment-independent by construction.
+    suppressed: false
+  - id: F-14
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-30--GH-441--identifier-register-and-lint/chg-GH-441-pm-notes.yaml:592
+    message: >-
+      Plan phase 6 declares six current-truth files, but they landed inside phase
+      8's commit a23cea2d7 and there is no phase-6-specific notes line naming its
+      commit and verify result; the phase-8 entry explains the shared commit. The
+      evidence is reconstructable, so this does not gate, but per-phase evidence is
+      the lifecycle's standard shape.
+    suggestion: >-
+      When the PM records remediation completion, add a phase-6 notes line naming
+      a23cea2d7 and its verify result (doc-conformance, identifier check, link check)
+      so each declared phase has its own evidence entry.
+    suppressed: false
+reviewed_at: 2026-12-01T09:30:00Z
+next_step: EXECUTE_REMEDIATION_PHASE
+remediation_recommendation: >-
+  Append plan phase 9 (delivery) for F-1 only, with exact scope
+  scripts/checks/id-prefix-register.ts, tests/checks/id-prefix-register.test.ts and
+  tests/checks/id-prefix-register-mutants.test.ts: consume rules.grammar
+  (segmentPattern, numericPattern, casePolicy, prefixMinLength) instead of the
+  hardcoded segment regexes and r5.minLength, add a register-only grammar flip
+  control (TC-IDREG-013) and extend the literal scan (TC-IDREG-032). Then re-run the
+  aggregate gate, the three identifier suites and jaiship plan validate GH-441, and
+  re-review. F-2 to F-14 are non-blocking and may be taken in the same phase or a
+  follow-up at the PM's discretion; F-3 is a documentation-only reconciliation of
+  spec F-3 and should ride the same commit if taken.

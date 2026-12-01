@@ -27,6 +27,10 @@ from the [structured change artifacts](structured-change-artifacts/README.md)
 (`14-review-decisions.md`, decisions 45 to 47 and 66 to 76). They stand outside what ODR-0002
 adopts until that record is revised.
 
+**The machine truth.** The rows and rules below are mirrored in the schema-versioned register at
+[`id-prefix-register.yaml`](id-prefix-register.yaml), which the identifier lint and later tooling
+read. The register is the machine-readable truth; this catalog remains its human explanation.
+
 ## Why this exists
 
 Delivery documents accumulate durable item IDs: decisions, change-local
@@ -129,7 +133,8 @@ non-functional requirements of a change. No meaning is inferred beyond the evide
 prefix (`F-`, `C-`) is kept for live identifiers only; no new space takes one, and no live
 identifier is renumbered. `CEO-D-` is the prefix `CEO-` with the scope segment `D` (R12). T0 of
 epic #440 carries the discovery as an acceptance task: for every prefix in live use, the evidence
-that establishes its meaning, and a grandfather entry where none exists.
+that establishes its meaning, and a grandfather entry where none exists. Their machine-readable
+rows are in [`id-prefix-register.yaml`](id-prefix-register.yaml).
 
 ### Change-local identifiers under the structured change artifacts
 

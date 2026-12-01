@@ -279,6 +279,7 @@ jobs:
           bun run scripts/checks/retro-render-purity.ts
           bun run scripts/checks/retro-key-containment.ts
           bun run scripts/checks/memory-lint.ts
+          bun run scripts/checks/id-prefix-register.ts
 
   ts-typecheck:
     name: TS typecheck

@@ -3,7 +3,7 @@
  * the aggregate gate so later prompt or guide edits cannot drift.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -42,5 +42,22 @@ describe("ci checks wiring", () => {
     expect(
       readFileSync(join(ROOT, "tests/checks/vocabulary-prose.test.ts"), "utf8").length,
     ).toBeGreaterThan(0);
+  });
+
+  test("the identifier lint rides the aggregate gate and the ts-invariants job", () => {
+    const command = "bun run scripts/checks/id-prefix-register.ts";
+    expect(manifest.scripts.check).toContain(command);
+    expect(ci).toContain(command);
+    for (const file of [
+      "scripts/checks/id-prefix-register.ts",
+      "scripts/checks/id-prefix/register-loader.ts",
+      "tests/checks/id-prefix-register-mutants.test.ts",
+      "tests/checks/id-prefix-register-binding.test.ts",
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+    expect(ci).toContain("ts-invariants:");
+    expect(ci).toContain("ts-test:");
+    expect(manifest.scripts.check).toContain("pnpm test");
   });
 });

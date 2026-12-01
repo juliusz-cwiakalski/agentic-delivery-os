@@ -1,0 +1,91 @@
+# A minimal, schema-valid identifier register used by the GH-441 mutation suites.
+# It is an independent excerpt, so the loader is exercised on data that is not
+# the delivered register. The prefix PRC is a temporary baseline entry; PR is a
+# non-baseline row that is a strict prefix of it.
+schema_version: id-prefix-register.v1
+artifact: id-prefix-register-fixture
+rules:
+  grammar:
+    prefixMinLength: 2
+    prefixMaxLength: 5
+    segmentWordMinLength: 2
+    segmentWordMaxLength: 14
+    segmentPattern: "^[A-Z][A-Z0-9_]*$"
+    numericPattern: "^[0-9]+$"
+    separator: "-"
+    casePolicy: uppercase
+  r5:
+    minLength: 2
+    conditions:
+      - strict-prefix
+      - hamming-distance-1-equal-length
+    baseline: [PRC, AC, TC, C]
+    baselineReason: fixture baseline
+    admission: both-prefixes-in-baseline
+  r11:
+    abbreviations:
+      - value: PRC
+        meaning: fixture abbreviation
+        admitted: [PRC]
+        reason: the fixture baseline admits its own row
+  r12:
+    scoped: true
+    citation: full
+  scopeCitation:
+    bodyless: not-an-item
+    definition: a prefix plus scope segments but no item body is a citation, not an item
+  exemptions:
+    - kind: tracker-key
+      prefix: GH
+      reason: fixture tracker key
+    - kind: non-identifier
+      prefix: A
+      reason: grammar character-class literals in the extraction pattern are not identifiers
+  scan:
+    registers:
+      - fixture-register.yaml
+    documents:
+      - scanned.md
+    contracts: []
+    exclude: []
+  extract:
+    pattern: '\b[A-Z][A-Z0-9]{0,4}-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\b'
+    prefixSplit: first-hyphen
+    read: [prose, inline-code, fenced-code]
+    skip: [url, file-path, line-reference]
+rows:
+  - prefix: PRC
+    identifies: fixture baseline row
+    homes:
+      - { scope: change-local, allocator: the fixture change folder }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+  - prefix: AC
+    identifies: fixture acceptance criterion
+    homes:
+      - { scope: change-local, allocator: the fixture change folder }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+  - prefix: TC
+    identifies: fixture test case
+    homes:
+      - { scope: change-local, allocator: the fixture change folder }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [2, 3] }
+    scoped: true
+    forms:
+      - { pattern: "TC-<nn>", width: 2, scoped: false, allocator: the fixture change folder }
+      - { pattern: "TC-<FEATURE>-<nnn>", width: 3, scoped: true, allocator: the fixture suite }
+    status: active
+  - prefix: C
+    identifies: fixture constraint
+    homes:
+      - { scope: change-local, allocator: the fixture change folder }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: live-only
