@@ -7,7 +7,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
   specification: { started: null, completed: 2026-12-01T13:31:36.785Z }
   test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
   dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -507,65 +507,69 @@ notes:
       lines, but three suites failed on four undeclared pin files: the
       seven-site error-table total 177 in
       tests/behaviour/ceremony-nonregression.test.ts, DOMAIN_KINDS.at(-1)
-      install in tests/checks/install-error-domain.test.ts, TC-IDREG-031's sorted
-      row set in tests/checks/id-prefix-register-binding.test.ts, and the
+      install in tests/checks/install-error-domain.test.ts, TC-IDREG-031's
+      sorted row set in tests/checks/id-prefix-register-binding.test.ts, and the
       operator contract baseline's errorRowCount 177 plus domainKinds tail in
       tests/fixtures/dispatch/operator/contract-baseline.ts (read by
-      operator-contract-invariance). The coder published it as
-      blocker q-38178512-1f1c-4ced-88e8-469890eabb13 and left the phase-1
-      edit-set uncommitted (35 files) with no commit."
+      operator-contract-invariance). The coder published it as blocker
+      q-38178512-1f1c-4ced-88e8-469890eabb13 and left the phase-1 edit-set
+      uncommitted (35 files) with no commit."
     type: blocker
     date: "2026-12-01"
   - text: "Second blocker resolution: plan v1.4 declares the four paths in phase 1
-      and names the two directions of the same identity (row total 177 to 185 and
-      the closed kind order ending at change), plus a phase-1 verify line for the
-      three failing suites and the baseline's reader. Scoped stash attempts to
-      keep the phase-1 work out of the planning commit failed twice because the
-      jaiship CLI loads the dirty contract barrel; the work was restored
-      byte-intact both times. The adopted path is: focused DoR delta for plan
-      v1.4, then the coder commits the now-fully-declared phase 1, then complete
-      delivery_planning and dor_check on a clean tree, then resume phases 2-9."
+      and names the two directions of the same identity (row total 177 to 185
+      and the closed kind order ending at change), plus a phase-1 verify line
+      for the three failing suites and the baseline's reader. Scoped stash
+      attempts to keep the phase-1 work out of the planning commit failed twice
+      because the jaiship CLI loads the dirty contract barrel; the work was
+      restored byte-intact both times. The adopted path is: focused DoR delta
+      for plan v1.4, then the coder commits the now-fully-declared phase 1, then
+      complete delivery_planning and dor_check on a clean tree, then resume
+      phases 2-9."
     type: decision
     date: "2026-12-01"
-  - text: "retro: two scoped-stash attempts to keep uncommitted delivery work out
-      of a planning commit both broke the CLI, because the dirty files are the
+  - text: "retro: two scoped-stash attempts to keep uncommitted delivery work out of
+      a planning commit both broke the CLI, because the dirty files are the
       module graph the binary itself loads (the barrel re-exports symbols that
       only the dirty modules define). Lesson: never stash a partially built
-      module graph; instead order the work so the phase that owns the dirty files
-      commits them first, or accept the plan artifact riding that phase commit."
+      module graph; instead order the work so the phase that owns the dirty
+      files commits them first, or accept the plan artifact riding that phase
+      commit."
     type: retro
     date: "2026-12-01"
-  - text: "DoR delta iteration 5 verdict: NOT_READY (readiness-review/readiness-iter-5.md;
-      1 major, 1 minor, Pause Required: no). All six v1.4 delta claims verified
-      true, but the reviewer found a fifth carrier of the error-table identity:
+  - text: "DoR delta iteration 5 verdict: NOT_READY
+      (readiness-review/readiness-iter-5.md; 1 major, 1 minor, Pause Required:
+      no). All six v1.4 delta claims verified true, but the reviewer found a
+      fifth carrier of the error-table identity:
       doc/quality/test-specs/test-spec-merge-verify-deploy.md line 31 still says
-      177 identities (76 allowlist unchanged). It is in no phase and is invisible
-      to inventory (a)'s discovery grep, which searched tests doc/spec scripts but
-      not doc/quality, while inventory (d)'s family grep already includes that
-      root. The minor: inventory (a)'s supervision-error-family entry names one of
-      its four movements. Fix: plan v1.5 adds the page to phase 1, widens the
-      discovery grep root to tests doc/spec doc/quality scripts, and names all
-      four movements."
+      177 identities (76 allowlist unchanged). It is in no phase and is
+      invisible to inventory (a)'s discovery grep, which searched tests doc/spec
+      scripts but not doc/quality, while inventory (d)'s family grep already
+      includes that root. The minor: inventory (a)'s supervision-error-family
+      entry names one of its four movements. Fix: plan v1.5 adds the page to
+      phase 1, widens the discovery grep root to tests doc/spec doc/quality
+      scripts, and names all four movements."
     type: decision
     date: "2026-12-01"
   - text: "retro: three consecutive delivery attempts and two plan revisions each
       discovered one more carrier of the same identity total, because the
       discovery grep's roots were narrower than the places the repository states
       that total. Lesson: a pin inventory must be built by grepping the literal
-      across every documentation root the repository has (including doc/quality),
-      and the inventory's own discovery command must cover exactly those roots,
-      or the next attempt rediscovers the gap."
+      across every documentation root the repository has (including
+      doc/quality), and the inventory's own discovery command must cover exactly
+      those roots, or the next attempt rediscovers the gap."
     type: retro
     date: "2026-12-01"
-  - text: "DoR delta iteration 6 verdict: NOT_READY (readiness-review/readiness-iter-6.md;
-      1 major, 1 minor, Pause Required: no). All four v1.5 delta claims verified
-      true and no sixth carrier exists, but inventory (d)'s family-count grep is
-      unsatisfiable in the same way (a)'s was: it declares that grepping tests for
-      '32 families' must print nothing, while two doc-conformance stale/forbidden
-      phrase arrays legitimately keep the retired family literals. Fix (plan
-      v1.6): split (d) exactly like (a) into a documentation-root vanish set and a
-      five-root read-and-classify step whose tests hits must be stale/forbidden,
-      update phase 4's exit criterion, and state the general rule once."
+  - text: "DoR delta iteration 6 verdict: NOT_READY
+      (readiness-review/readiness-iter-6.md; 1 major, 1 minor, Pause Required:
+      no). All four v1.5 delta claims verified true and no sixth carrier exists,
+      but inventory (d)'s family-count grep is unsatisfiable in the same way
+      (a)'s was: it declares that grepping tests for '32 families' must print
+      nothing, while two doc-conformance stale/forbidden phrase arrays
+      legitimately keep the retired family literals. Fix (plan v1.6): split (d)
+      exactly like (a) into a documentation-root vanish set and a five-root
+      read-and-classify step whose tests hits must be stale/forbidden, update
+      phase 4's exit criterion, and state the general rule once."
     type: decision
     date: "2026-12-01"
   - text: "retro: the plan's two discovery inventories were written as absolute
@@ -581,8 +585,8 @@ notes:
       family-count pins in unscoped files, now declared in phase 4
       (provider-entrypoint-reachability with its full-set 32 to 34 and its
       mutant-minus-one 31 to 33 control, provider-alias-baseline with seven
-      re-based tail assertions, afterOther 31 to 33 and after.rows 32 to 34) plus
-      a third carrier the literal grep cannot see, the byte-compared
+      re-based tail assertions, afterOther 31 to 33 and after.rows 32 to 34)
+      plus a third carrier the literal grep cannot see, the byte-compared
       tests/fixtures/entrypoint/alias-baseline.json (32 to 34). The full sweep
       reported 43 hits in 26 files over five roots, all classified, 0 unowned
       remaining; the two historical git-show captures (beforeOther 25, loopOther
@@ -592,40 +596,42 @@ notes:
     date: "2026-12-01"
   - text: "retro: the plan's family-count pin list was assembled from grep-visible
       literals, so it missed a fixture whose help text is compared byte-for-byte
-      against live output, and a mutant-minus-one control whose count is a second
-      literal in the same file. The widened read step plus the sweep found both.
-      Lesson: a count pin inventory must include the fixtures whose content is
-      compared to live output, and a file with a count control usually carries two
-      counts, not one."
+      against live output, and a mutant-minus-one control whose count is a
+      second literal in the same file. The widened read step plus the sweep
+      found both. Lesson: a count pin inventory must include the fixtures whose
+      content is compared to live output, and a file with a count control
+      usually carries two counts, not one."
     type: retro
     date: "2026-12-01"
-  - text: "DoR delta iteration 7 verdict: READY (readiness-review/readiness-iter-7.md;
-      0 blocking, Pause Required: no). The (d) split is verified, the three added
-      carriers are real (the alias fixture's byte-compared help cell, the
-      mutant-minus-one 31, the seven tail assertions), the historical git-show
-      captures correctly do not move, and an independent re-run of the read step
-      found ZERO unowned live pins (it counted 44 hits in 27 files, the extra hit
-      being phase 1's distinct-domain-kind 32, and the conclusion unchanged).
-      Three non-gating advisories: run the two newly scoped suites in a phase-4
-      verify line, correct the sweep arithmetic (43/26 vs the actual 44/27), and
-      change provider-alias-baseline's withoutNew rollup from +4 to +6. The first
-      and third are passed to the coder as phase-4 directives; the second is a
+  - text: "DoR delta iteration 7 verdict: READY
+      (readiness-review/readiness-iter-7.md; 0 blocking, Pause Required: no).
+      The (d) split is verified, the three added carriers are real (the alias
+      fixture's byte-compared help cell, the mutant-minus-one 31, the seven tail
+      assertions), the historical git-show captures correctly do not move, and
+      an independent re-run of the read step found ZERO unowned live pins (it
+      counted 44 hits in 27 files, the extra hit being phase 1's
+      distinct-domain-kind 32, and the conclusion unchanged). Three non-gating
+      advisories: run the two newly scoped suites in a phase-4 verify line,
+      correct the sweep arithmetic (43/26 vs the actual 44/27), and change
+      provider-alias-baseline's withoutNew rollup from +4 to +6. The first and
+      third are passed to the coder as phase-4 directives; the second is a
       report-only arithmetic correction. Plan v1.7 is the accepted plan for
       delivery."
     type: decision
     date: "2026-12-01"
   - text: "Plan phase 1 complete: foundation contracts, the change error identity,
-      capsule v2, and the identifier register. Commit eb1c2a2816a6b1fde0603f3c3dcb34d864b675a8
-      (chg-GH-434-plan.yaml v1.7 phase 1, scope plus the change folder). Evidence:
-      all 13 declared verify lines exit 0 — five bun-test lines (351 + 83 + 21 +
-      89 + 28 tests, 0 fail), error-table-sync entries=185 documented=185, the
-      identifier lint 27 rows / 24 exemptions / 0 findings, forbidden-literals 0
-      violations, typecheck, check:boundaries, git diff --check, and plan validate
-      valid/readyForDevelopment. Delivery moved to 185/184 machine and documented
-      rows with the allowlist at 76 and the sync arithmetic at +151; the `change`
-      kind's eight rows, capsule `delivery.capsule.event.v2` with thirteen kinds
-      and the `contract` writer, `delivery.spend.join.v1` and
-      `delivery.spend.change.v1`, measurement schema v3 with the four `MET-`
-      ids and four `INS-` slices, and the `INS` register row are in the tree."
+      capsule v2, and the identifier register. Commit
+      eb1c2a2816a6b1fde0603f3c3dcb34d864b675a8 (chg-GH-434-plan.yaml v1.7 phase
+      1, scope plus the change folder). Evidence: all 13 declared verify lines
+      exit 0 — five bun-test lines (351 + 83 + 21 + 89 + 28 tests, 0 fail),
+      error-table-sync entries=185 documented=185, the identifier lint 27 rows /
+      24 exemptions / 0 findings, forbidden-literals 0 violations, typecheck,
+      check:boundaries, git diff --check, and plan validate
+      valid/readyForDevelopment. Delivery moved to 185/184 machine and
+      documented rows with the allowlist at 76 and the sync arithmetic at +151;
+      the `change` kind's eight rows, capsule `delivery.capsule.event.v2` with
+      thirteen kinds and the `contract` writer, `delivery.spend.join.v1` and
+      `delivery.spend.change.v1`, measurement schema v3 with the four `MET-` ids
+      and four `INS-` slices, and the `INS` register row are in the tree."
     type: info
     date: "2026-12-01"
