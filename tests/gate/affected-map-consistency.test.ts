@@ -284,6 +284,7 @@ describe("TC-GMAP-002 the delivered data file's shape and loader refusals", () =
       ["nonArraySuites", "suites"],
       ["wildcardPrefix", "unusable prefix"],
       ["globRootConfig", "unusable prefix"],
+      ["flagSuite", "flag-like suite"],
     ];
     for (const [name, marker] of expectations) {
       const refused = loadMap({ path: DATA_FILE_RELATIVE, text: MALFORMED_MAP_VARIANTS[name] });

@@ -41,12 +41,10 @@ entries:
   - prefix: "tsconfig*.json"
     suites: ["tests/structure"]
 `,
-  equalLengthAmbiguous: `version: 1
+  flagSuite: `version: 1
 budgetMs: 300000
 entries:
-  - prefix: "ab/"
-    suites: []
-  - prefix: "ab/c"
-    suites: ["tests/structure"]
+  - prefix: "tests/conformance/"
+    suites: ["-rf", "tests/checks"]
 `,
 } as const;

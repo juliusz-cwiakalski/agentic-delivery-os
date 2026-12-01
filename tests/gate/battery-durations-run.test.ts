@@ -173,7 +173,12 @@ describe("TC-RUN-002 one child, wrapper-owned timing flags, forwarded positional
   });
 
   test("a caller-supplied timing flag is refused before the spawn", async () => {
-    for (const supplied of ["--timings=elsewhere.json", "--update-timings", "--filter=x"]) {
+    for (const supplied of [
+      "--timings=elsewhere.json",
+      "--update-timings",
+      "--changed=refs/heads/example-base",
+      "--filter=x",
+    ]) {
       const root = scratchRoot();
       try {
         const calls: string[][] = [];

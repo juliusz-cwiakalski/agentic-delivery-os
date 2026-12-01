@@ -320,6 +320,31 @@ describe("TC-SELECT-006 the selective path aggregates codes and stays two invoca
   });
 });
 
+describe("a flag-like --base value is refused before any child", () => {
+  test("exit 2 with a diagnostic and zero invocations", async () => {
+    const root = mkScratch();
+    try {
+      const calls: string[][] = [];
+      const diagnostics: string[] = [];
+      const outcome = await runAffected({
+        base: "--not-a-ref",
+        root,
+        git: scriptedGit({ committed: ["doc/example.md"] }),
+        loadMap: loadMapOf(fixtureText(MAP("valid.yaml"))),
+        childRunner: scriptedChild([{ code: 0 }], calls),
+        write: () => undefined,
+        writeDiagnostic: (line) => diagnostics.push(line),
+      });
+      expect(outcome.exitCode).toBe(2);
+      expect(calls.length).toBe(0);
+      expect(diagnostics.join("\n")).toContain("--not-a-ref");
+      expect(diagnostics.join("\n")).toContain("not a usable base reference");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("the selector never spawns an empty-argument child", () => {
   test("the both-empty arm invokes only the flagged step-1 child", async () => {
     const { calls } = await runSelective({

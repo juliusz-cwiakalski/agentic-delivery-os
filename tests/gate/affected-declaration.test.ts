@@ -18,6 +18,7 @@ import {
   type GitReader,
   loadMap,
   type MapEntry,
+  parseBaseArguments,
   planSelection,
   resolveAffected,
   runAffected,
@@ -326,6 +327,29 @@ describe("TC-DECL-006 an unresolvable base fails open at 0; a malformed invocati
     expect(diagnostics.join("\n")).toContain("--base");
     expect(lines.length).toBe(0);
     expect(result.changedPaths).toEqual([]);
+  });
+
+  test("a flag-like --base value exits 2 before any git read", () => {
+    const calls: string[][] = [];
+    const lines: string[] = [];
+    const diagnostics: string[] = [];
+    const result = declareAffected({
+      base: "--not-a-ref",
+      git: scriptedGit({ committed: ["doc/example.md"] }, calls),
+      loadMap: loadMapOf(mapText("valid.yaml")),
+      write: (line) => lines.push(line),
+      writeDiagnostic: (line) => diagnostics.push(line),
+    });
+    expect(result.exitCode).toBe(2);
+    expect(calls.length).toBe(0);
+    expect(lines.length).toBe(0);
+    expect(diagnostics.join("\n")).toContain("--not-a-ref");
+    expect(diagnostics.join("\n")).toContain("not a usable base reference");
+
+    const parsed = parseBaseArguments(["--base", "-x"]);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.detail).toContain("-x");
+    expect(parseBaseArguments(["--base", "refs/heads/example-base"]).ok).toBe(true);
   });
 });
 

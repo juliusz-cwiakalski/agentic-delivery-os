@@ -131,6 +131,15 @@ describe("TC-GWIRE-002 the aggregate check is byte-unchanged and script-surface 
     expect(aggregate).not.toContain("test:affected");
     expect(validateScriptSurface(ROOT)).toEqual([]);
   });
+
+  test("the selective run builds first through an additive pretest hook", () => {
+    expect(scripts()["pretest:affected:run"]).toBe("pnpm build");
+    expect(scripts()["test:affected:run"]).toBe(AFFECTED_RUN);
+    expect(scripts().pretest).toBe("pnpm build");
+    expect(scripts().test).toBe(TOOL_INVOCATION);
+    expect(scripts().check ?? "").not.toContain("pretest:affected:run");
+    expect(validateScriptSurface(ROOT)).toEqual([]);
+  });
 });
 
 /** The preserved property identifiers, each bound to the suite that asserts it. */

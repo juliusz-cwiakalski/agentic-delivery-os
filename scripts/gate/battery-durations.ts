@@ -462,13 +462,18 @@ const defaultSpawnChild: ChildRunner = (input) => {
   return { code: result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE };
 };
 
-/** The flags the wrapper owns; a caller may supply neither. */
-const ownedTimingFlagOf = (arguments_: readonly string[]): string | undefined =>
+/**
+ * The flags the wrapper owns: the two timing flags and `--changed` (which would
+ * narrow the whole-tree gate). A caller may supply none of them.
+ */
+const ownedFlagOf = (arguments_: readonly string[]): string | undefined =>
   arguments_.find(
     (token) =>
       token === TIMING_FLAGS[0] ||
       token.startsWith(`${TIMING_FLAGS[0]}=`) ||
-      token === TIMING_FLAGS[1],
+      token === TIMING_FLAGS[1] ||
+      token === "--changed" ||
+      token.startsWith("--changed="),
   );
 
 /** The child flags the wrapper refuses to forward (they would bypass or narrow). */
@@ -540,7 +545,7 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
   const write = options.write ?? defaultWrite;
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
 
-  const owned = ownedTimingFlagOf(forwarded);
+  const owned = ownedFlagOf(forwarded);
   if (owned !== undefined) {
     const diagnostic = `battery-durations: "${owned}" is owned by the wrapper and cannot be supplied by a caller`;
     writeDiagnostic(diagnostic);
@@ -825,13 +830,26 @@ export const loadMap = (source: MapSource): AffectedMap | MapRefusal => {
       );
     }
     const suites = rawEntry.suites;
-    if (!Array.isArray(suites) || suites.some((suite) => typeof suite !== "string" || suite.length === 0)) {
+    if (
+      !Array.isArray(suites) ||
+      suites.some((suite) => typeof suite !== "string" || suite.length === 0)
+    ) {
       return refusal(
         "map.shape",
         `the declared map ${source.path} entry "${prefix}" declares "suites" as ${describeShape(suites)}; an array of non-empty strings is required`,
       );
     }
-    entries.push({ prefix, suites: suites.map((suite) => String(suite)) });
+    const stringSuites: string[] = suites.filter(
+      (suite): suite is string => typeof suite === "string",
+    );
+    const flagLike = stringSuites.find((suite) => suite.startsWith("-"));
+    if (flagLike !== undefined) {
+      return refusal(
+        "map.shape",
+        `the declared map ${source.path} entry "${prefix}" carries the flag-like suite ${describeValue(flagLike)}; a suite filter may not start with "-"`,
+      );
+    }
+    entries.push({ prefix, suites: stringSuites });
   }
   const prefixes = entries.map((entry) => entry.prefix);
   for (const prefix of prefixes) {
@@ -840,21 +858,6 @@ export const loadMap = (source: MapSource): AffectedMap | MapRefusal => {
         "map.shape",
         `the declared map ${source.path} declares the prefix "${prefix}" more than once`,
       );
-    }
-  }
-  for (let left = 0; left < prefixes.length; left += 1) {
-    for (let right = left + 1; right < prefixes.length; right += 1) {
-      const leftPrefix = prefixes[left] ?? "";
-      const rightPrefix = prefixes[right] ?? "";
-      if (
-        leftPrefix.length === rightPrefix.length &&
-        (leftPrefix.startsWith(rightPrefix) || rightPrefix.startsWith(leftPrefix))
-      ) {
-        return refusal(
-          "map.shape",
-          `the declared map ${source.path} declares the equal-length ambiguous prefixes "${leftPrefix}" and "${rightPrefix}"`,
-        );
-      }
     }
   }
   return { version: SUPPORTED_MAP_VERSION, budgetMs: budget, entries };
@@ -1038,6 +1041,12 @@ export const declareAffected = (options: DeclarationOptions): DeclarationResult 
     writeDiagnostic("battery-durations: the declaration requires --base <ref>");
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, changedPaths: [], affected: [], unplaced: [] };
   }
+  if (options.base.startsWith("-")) {
+    writeDiagnostic(
+      `battery-durations: the --base value "${options.base}" is not a usable base reference`,
+    );
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, changedPaths: [], affected: [], unplaced: [] };
+  }
   const evaluation = evaluateDeclaration(options);
   if (evaluation.failOpen === "unresolvable-base") {
     write(`whole battery will run: ${evaluation.reason ?? "the base could not be resolved"}`);
@@ -1128,6 +1137,12 @@ export const runAffected = async (options: SelectiveRunOptions): Promise<Selecti
   const writeDiagnostic = options.writeDiagnostic ?? defaultWriteDiagnostic;
   if (options.base === undefined || options.base.length === 0) {
     writeDiagnostic("battery-durations: the selective run requires --base <ref>");
+    return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations: [] };
+  }
+  if (options.base.startsWith("-")) {
+    writeDiagnostic(
+      `battery-durations: the --base value "${options.base}" is not a usable base reference`,
+    );
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, executed: [], remainder: [], invocations: [] };
   }
   const base = options.base;
@@ -1269,6 +1284,9 @@ export const parseBaseArguments = (
     const value = arguments_[index + 1];
     if (value === undefined || value.length === 0) {
       return { ok: false, detail: "--base requires a base reference value" };
+    }
+    if (value.startsWith("-")) {
+      return { ok: false, detail: `the --base value "${value}" is not a usable base reference` };
     }
     base = value;
     index += 1;
