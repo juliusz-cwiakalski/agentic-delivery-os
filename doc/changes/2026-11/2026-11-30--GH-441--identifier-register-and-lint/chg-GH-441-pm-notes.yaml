@@ -13,7 +13,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-11-30T23:55:23.443Z }
   review_fix: { started: null, completed: 2026-12-01T00:27:18.731Z }
   quality_gates: { started: null, completed: 2026-12-01T04:31:07.419Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-01T04:32:10.429Z }
   pr_creation: { started: null, completed: null }
 decisions:
   - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
@@ -740,4 +740,34 @@ notes:
       the format:check stage) in its own Verify line, not only the targeted
       test."
     type: retro
+    date: "2026-12-01"
+  - text: "Plan phases 5-6 evidence (declaration-only, closing review F-14): plan
+      phase 5 code review — review-iter-1.yaml (FAIL, blocking F-1) landed in
+      f82fad7 and review-iter-2.yaml (PASS, 0 blocking; F-15/F-16 doc fixes) in
+      46e01cab; the phase-9 remediation is f82fad7; test evidence 42/0
+      identifier suites, 48/0 ci-checks+ci-wiring, aggregate 13,723/4/0. Plan
+      phase 6 finalize/doc handoff — the six current-truth docs
+      (feature-decision-records, ODR-0002 in place, glossary,
+      feature-monorepo-scaffold-toolchain, doc/00-index, and the new
+      feature-identifier-register) landed in a23cea2d7, with doc-conformance
+      63/0, forbidden-literals/privacy 0 and the identifier check 0 findings.
+      The pull request is created in lifecycle phase 11."
+    type: info
+    date: "2026-12-01"
+  - text: "Definition of Done (lifecycle phase 10): all nine prior lifecycle phases
+      are complete (clarify_scope, specification, test_planning,
+      delivery_planning, dor_check, delivery, system_spec_update, review_fix,
+      quality_gates). All nine plan phases have pm-notes evidence (1 f166d7ca7,
+      2 d0f8a19a9, 3 9d442fbdc, 4 ae31fba19+6fea7160a, 5 review-iter-1/2 with
+      remediation f82fad7, 6 doc handoff a23cea2d7, 7 55aff05cc, 8 a23cea2d7, 9
+      f82fad7); the quality-gate fixture fix 73ff4d597 and the quality_gates
+      transition 8a0710a1c are recorded. All 22 ACs are proven by the 35 TCs and
+      review iteration 2 PASS (spec compliance PASS); the register/lint is green
+      on the delivered tree (26 rows/33 grandfathered/25 exemptions/0 findings);
+      the aggregate is 13,723 pass/4 skip/0 fail; the commit-range gate is PASS
+      (28 commits, 0 offending); current-truth docs are reconciled with no
+      unresolved gap other than the pre-existing 16-vs-17 ts-* job-count
+      follow-up (F-12), which is outside GH-441's changed surface and is
+      tracked. DoD PASSED."
+    type: decision
     date: "2026-12-01"
