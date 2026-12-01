@@ -12,9 +12,12 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createBunSqliteStoreOpener } from "../../packages/adapters/src/harness/index";
 import { createOpencodeSeatProjection } from "../../packages/adapters/src/harness/telemetry-opencode";
+import { runDispatch } from "../../packages/core/src/app/dispatch";
 import {
   appendDispatchSeatBinding,
   isDispatchSeatBindingPayload,
+  readDispatchAttempts,
+  readDispatchLanes,
   readDispatchSeatBindings,
 } from "../../packages/core/src/app/dispatch-ledger";
 import {
@@ -23,9 +26,21 @@ import {
   foldSeatBinding,
   seatBindingEntryKey,
 } from "../../packages/core/src/app/dispatch-seat-binding";
-import type { SeatBindingProjectionSession } from "../../packages/core/src/contracts/index";
+import type {
+  DispatchSeatBindingPayload,
+  QueueParkRecord,
+  SeatBindingProjectionSession,
+} from "../../packages/core/src/contracts/index";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
-import { createDispatchState } from "../fixtures/dispatch/harness";
+import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
+import { createPeakFixture, readsFrom } from "../fixtures/dispatch/golden/harness";
+import {
+  createProcessTreeModel,
+  createStallPort,
+  type IterationScript,
+  sourcedReadings,
+} from "../fixtures/dispatch/parity/terminate";
+import { artifacts, readOk } from "../fixtures/dispatch/truth";
 import { buildOpencodeStore } from "../fixtures/harness/opencode-store/build";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
 
@@ -207,5 +222,345 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     if (!read.ok) return;
     expect(read.records).toHaveLength(1);
     expect(read.records[0]).toEqual(payload);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* TC-SEATB-PIVOT-005 — the per-moment bound and the derived lane total       */
+/* ------------------------------------------------------------------------- */
+
+const LANE_REF = "GH-422";
+const LANE_START = "2026-12-01T06:30:00.000Z";
+
+/** The iteration scripts the stall double consumes, one per acquisition. */
+const STALL: IterationScript = {
+  liveness: [
+    sourcedReadings({ traffic: 1, worktree: 1, process: 1 }),
+    sourcedReadings({ traffic: 1, worktree: 1, process: 1 }),
+  ],
+  evidence: COMPLETED_EVIDENCE,
+};
+const CLEAN: IterationScript = {
+  liveness: [
+    sourcedReadings({ traffic: 1, worktree: 1, process: 1 }),
+    sourcedReadings({ traffic: 5, worktree: 5, process: 5 }),
+  ],
+  evidence: COMPLETED_EVIDENCE,
+};
+
+/** One expired-but-still-parked standing park awaiting its recovery. */
+const standingPark = (input: {
+  readonly until: string;
+  readonly recordedAt: string;
+}): QueueParkRecord => ({
+  schema: "delivery.queue.park.v1",
+  ref: LANE_REF,
+  cause: "peak-window",
+  conditionType: "provider-window",
+  condition: { type: "provider-window", expiresAt: input.until },
+  recheckMs: 60_000,
+  evaluatedAt: input.recordedAt,
+  recoveryState: "parked",
+  providerProfile: "delivery",
+  until: input.until,
+  graceDeadline: input.recordedAt,
+  windowEnd: input.until,
+  stoppedAt: input.recordedAt,
+  preservation: "preserved",
+  episodeId: "episode-1",
+  recordedAt: input.recordedAt,
+});
+
+type LaneObservation = {
+  readonly result: Awaited<ReturnType<typeof runDispatch>>;
+  /** One pass per qualifying moment: the projection is invoked once each. */
+  readonly passes: number;
+  readonly acquisitions: number;
+  /** The acquisitions already completed when each pass ran. */
+  readonly acquisitionsAtPass: readonly number[];
+  /** The `collect` calls already issued when each pass ran. */
+  readonly collectsAtPass: readonly number[];
+  readonly restarts: number;
+  readonly resumes: number;
+  readonly records: readonly DispatchSeatBindingPayload[];
+  readonly attempts: number;
+  readonly laneRecords: number;
+};
+
+type LaneOptions = {
+  readonly label: string;
+  readonly restartBudget: number;
+  readonly iterations: readonly IterationScript[];
+  readonly projection: (input: {
+    readonly sessionIds: readonly string[];
+  }) => readonly SeatBindingProjectionSession[];
+  /** A composed peak watch; absent keeps the one-shot delivered path. */
+  readonly peak?: boolean;
+  /** A park visible as the run's own open episode, seeded before the run. */
+  readonly seededPark?: boolean;
+  /** A park that appears when a restart is recorded (the two-moment arm). */
+  readonly parkOnRestart?: boolean;
+};
+
+/**
+ * One lane over the injected dispatch ports: the injected restart budget, an
+ * injected standing-park resume count, the counting projection, and the
+ * counting restart seam. No harness store, no network, no wall clock.
+ */
+const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
+  const state = createDispatchState(options.label);
+  const peak = options.peak === true
+    ? createPeakFixture({ startMs: Date.parse(LANE_START), rules: {}, watchEnabled: false })
+    : undefined;
+  let clockMs = Date.parse(LANE_START);
+  const advance = (ms: number): void => {
+    if (peak === undefined) clockMs += ms;
+    else peak.clock.advance(ms);
+  };
+  const nowIso = (): string =>
+    peak === undefined ? new Date(clockMs).toISOString() : peak.clock.iso();
+  const stall = createStallPort({
+    model: createProcessTreeModel({ nowMs: () => Date.parse(nowIso()) }),
+    iterations: options.iterations,
+    delay: async (ms) => {
+      advance(ms);
+    },
+    terminateCapable: true,
+  });
+  if (peak !== undefined && options.seededPark === true) {
+    peak.parks.push(standingPark({ until: LANE_START, recordedAt: LANE_START }));
+  }
+  const acquisitionsAtPass: number[] = [];
+  const collectsAtPass: number[] = [];
+  let restarts = 0;
+  let passes = 0;
+  try {
+    const result = await runDispatch({
+      store: state.store,
+      fenceToken: state.fenceToken,
+      harness: stall.port,
+      harnessKind: "opencode",
+      descriptor: { kind: "host", workDirectory: state.root, environment: [] },
+      prompt: "synthetic",
+      ref: LANE_REF,
+      evidenceClass: "pilot",
+      repository: "github.com/owner/repo",
+      handoverState: "dual-run",
+      nowIso,
+      newAttemptId: () => "attempt-1",
+      newDivergenceId: () => "DIV-1",
+      // A decisive artifact OUTSIDE the terminal pre-restart set: a stall keeps
+      // its restart arm instead of short-circuiting on a terminal token.
+      readTruth: async () =>
+        readsFrom({ artifacts: readOk(artifacts({ branchCommits: 2, pmNotes: "complete" })) }),
+      nominate: () => ({ ok: true, profile: "delivery" }),
+      claimLease: () => ({ ok: true, leaseId: "lease-1" }),
+      releaseLease: () => true,
+      phaseLedger: { completed: 0, total: 9, variant: "full" },
+      restartBudget: options.restartBudget,
+      livenessIntervalMs: 30_000,
+      waitForCadence:
+        peak === undefined
+          ? () => ({ promise: Promise.resolve(), cancel: () => {} })
+          : peak.waitForCadence,
+      delay: async (ms) => {
+        advance(ms);
+      },
+      killGraceMs: 20_000,
+      appendRestart: ({ recordedAt }) => {
+        restarts += 1;
+        if (peak !== undefined && options.parkOnRestart === true) {
+          peak.parks.push(
+            standingPark({ until: new Date(Date.parse(recordedAt) - 60_000).toISOString(), recordedAt }),
+          );
+        }
+        return true;
+      },
+      ensureRestartExhaustion: () => true,
+      seatBindingProjection: (request) => {
+        passes += 1;
+        acquisitionsAtPass.push(stall.acquisitions());
+        collectsAtPass.push(stall.calls.filter((call) => call === "collect").length);
+        return options.projection(request);
+      },
+      seatBindingSet: () => set(),
+      ...(peak === undefined ? {} : { peak: peak.peak }),
+    });
+    const records = readDispatchSeatBindings(state.store);
+    const attempts = readDispatchAttempts(state.store);
+    const lanes = readDispatchLanes(state.store);
+    return {
+      result,
+      passes,
+      acquisitions: stall.acquisitions(),
+      acquisitionsAtPass,
+      collectsAtPass,
+      restarts,
+      resumes: peak === undefined ? 0 : peak.resumed(),
+      records: records.ok ? records.records : [],
+      attempts: attempts.ok ? attempts.records.length : -1,
+      laneRecords: lanes.ok ? lanes.records.length : -1,
+    };
+  } finally {
+    state.dispose();
+  }
+};
+
+/** One group per session, all matched, for a lane's projected facts. */
+const matchedSessions = (
+  observed: string,
+  count: number,
+): readonly SeatBindingProjectionSession[] => {
+  const pm = set().entries.find((entry) => entry.agent === "pm");
+  if (pm?.model === null || pm?.model === undefined) throw new Error("pm is unbound");
+  return Array.from({ length: count }, (_, index) => ({
+    sessionId: index === 0 ? observed : `${observed}-${String(index)}`,
+    groups: [
+      {
+        sessionId: index === 0 ? observed : `${observed}-${String(index)}`,
+        agent: "pm",
+        model: pm.model,
+      },
+    ],
+  }));
+};
+
+/** The derived lane total: the restarts it took, the resumes, the terminal pass. */
+const derivedTotal = (restarts: number, resumes: number): number => restarts + resumes + 1;
+/** The derived upper bound: the INJECTED budget, the INJECTED resumes, the one. */
+const derivedBound = (budget: number, resumes: number): number => budget + resumes + 1;
+
+describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", () => {
+  test("(i) a first acquisition only: no pass at the acquisition, no record", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-005-i",
+      restartBudget: 3,
+      iterations: [CLEAN],
+      projection: () => [],
+    });
+    expect(lane.acquisitions).toBe(1);
+    // The one pass is the terminal classification: restarts 0 + resumes 0 + 1.
+    expect(lane.passes).toBe(derivedTotal(lane.restarts, lane.resumes));
+    expect(lane.passes).toBe(1);
+    // No pass ever runs before a session was acquired or before it collected.
+    expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
+    expect(lane.records).toHaveLength(0);
+    expect(lane.attempts).toBe(1);
+    expect(lane.laneRecords).toBe(0);
+  });
+
+  test("(ii) one restart out of a budget of 3: one pass per moment, append-on-change", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-005-ii",
+      restartBudget: 3,
+      iterations: [STALL, CLEAN],
+      // A constant entry set: the later moments re-read it and append nothing
+      // beyond the first record.
+      projection: ({ sessionIds }) => matchedSessions(sessionIds[0] ?? "", 1),
+    });
+    expect(lane.restarts).toBe(1);
+    expect(lane.acquisitions).toBe(2);
+    // Exactly one pass at the second acquisition and one at the terminal
+    // classification; each pass made exactly one bounded read.
+    expect(lane.passes).toBe(derivedTotal(lane.restarts, lane.resumes));
+    expect(lane.passes).toBe(2);
+    expect(lane.acquisitionsAtPass).toEqual([2, 2]);
+    expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
+    // Append-on-change: the second pass reads the store and appends nothing.
+    expect(lane.records).toHaveLength(1);
+    // The lane took one restart of the injected budget, so it runs strictly
+    // fewer passes than the derived bound and NEVER more.
+    expect(lane.passes).toBeLessThan(derivedBound(3, 0));
+  });
+
+  test("(iii) the budget of 3 exhausted: the realised total is the derived bound", async () => {
+    let call = 0;
+    const lane = await runLane({
+      label: "gh422-pivot-005-iii",
+      restartBudget: 3,
+      iterations: [STALL],
+      projection: ({ sessionIds }) => {
+        call += 1;
+        return matchedSessions(sessionIds[0] ?? "", call);
+      },
+    });
+    const budget = 3;
+    expect(lane.restarts).toBe(budget);
+    // One pass per later acquisition plus the terminal pass.
+    expect(lane.passes).toBe(derivedTotal(lane.restarts, lane.resumes));
+    expect(lane.passes).toBe(derivedBound(budget, lane.resumes));
+    // Every later pass found a new entry set: one record per pass at most.
+    expect(lane.records).toHaveLength(lane.passes);
+    // The newest record is the lane's one fact per identity: the append folds
+    // the earlier record, so no identity appears twice inside one record.
+    const newest = lane.records[lane.records.length - 1];
+    if (newest === undefined) throw new Error("no record was appended");
+    const identities = newest.entries.map(
+      (entry) => `${newest.attemptId}\u0000${entry.sessionId}\u0000${entry.agent}`,
+    );
+    expect(new Set(identities).size).toBe(identities.length);
+    expect(lane.result.ok).toBe(true);
+  });
+
+  test("(iv) the bound moves with the injected budget, never with a constant", async () => {
+    let call = 0;
+    const lane = await runLane({
+      label: "gh422-pivot-005-iv",
+      restartBudget: 5,
+      iterations: [STALL],
+      projection: ({ sessionIds }) => {
+        call += 1;
+        return matchedSessions(sessionIds[0] ?? "", call);
+      },
+    });
+    const budget = 5;
+    expect(lane.restarts).toBe(budget);
+    expect(lane.passes).toBe(derivedBound(budget, lane.resumes));
+    expect(lane.passes).toBe(6);
+    // A lane-level constant of 4 (the shipped budget's total) would stop here.
+    expect(lane.passes).toBeGreaterThan(4);
+  });
+
+  test("(v) a standing-park resume is a moment that consumes no restart budget", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-005-v",
+      restartBudget: 3,
+      iterations: [CLEAN],
+      peak: true,
+      seededPark: true,
+      projection: ({ sessionIds }) => matchedSessions(sessionIds[0] ?? "", 1),
+    });
+    // The resume is the only extra moment: no restart ordinal was consumed.
+    expect(lane.restarts).toBe(0);
+    expect(lane.resumes).toBe(1);
+    expect(lane.acquisitions).toBe(2);
+    expect(lane.passes).toBe(derivedTotal(lane.restarts, lane.resumes));
+    expect(lane.passes).toBe(2);
+    expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
+    expect(lane.records).toHaveLength(1);
+  });
+
+  test("(vi) one invocation holding a restart and a resume: two moments, one pass each", async () => {
+    let call = 0;
+    const lane = await runLane({
+      label: "gh422-pivot-005-vi",
+      restartBudget: 3,
+      iterations: [STALL, CLEAN],
+      peak: true,
+      parkOnRestart: true,
+      projection: ({ sessionIds }) => {
+        call += 1;
+        return matchedSessions(sessionIds[0] ?? "", call);
+      },
+    });
+    expect(lane.restarts).toBe(1);
+    expect(lane.resumes).toBe(1);
+    // BOTH moments belong to ONE invocation, and neither was merged or skipped.
+    expect(lane.acquisitions).toBe(3);
+    expect(lane.passes).toBe(derivedTotal(lane.restarts, lane.resumes));
+    expect(lane.passes).toBe(3);
+    expect(lane.passes - 1).toBeGreaterThan(1);
+    expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
+    expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
   });
 });
