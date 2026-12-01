@@ -1078,3 +1078,38 @@ notes:
       addendum."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 12 addendum (F-6..F-17) complete: commit
+      2f12d8bbff7b585cde6a9d4c0ce93ce4f4986269. F-6: the AC-F6-3 replay reads
+      each pinned folder's ACTUAL open-items file and records absent/valid/
+      schema-invalid/non-canonical, asserting zero new failures and the
+      absent-or-valid set. F-7: the join carries absence — a token class a record
+      does not carry is reported in the phase's absentClasses and never folded as
+      zero, and minutes is null when no record carried a sourced duration; the
+      gate dimension no longer carries a fabricated verify phase. F-8: the
+      `as never` and double `as unknown as` casts are gone — the adapter events
+      are SpendJoinEvent[], the breakdown is SpendChangeBreakdown, and the lint
+      read error is mapped field by field. F-9: the delivered
+      createCapsuleProducerPort is driven over a real temp change folder: an
+      empty capsule takes capsule.opened first, then change.classified, and a torn
+      tail refuses capsule.torn-tail with the bytes unchanged; production also
+      completes an empty capsule with capsule.opened before a typed write's event.
+      F-10: state repair takes the per-change lock for the whole read/rewrite/
+      commit window (busy refuses change.lock.busy with no rewrite) and restores
+      the previous bytes on a refused commit; the spec records the declared
+      exemption from the expected revision/generation (repair is only accepted on
+      a lint-rejected file and preserves every parsed value). F-11: an
+      unresolvable change writes change_folder null, never an empty key. F-12: a
+      failed spend-ledger read at closeout records its own reason, not telemetry
+      absence. F-13: the join's comment, unused state and docstring agree, and
+      duplicate identical events dedupe to one candidate. F-14: a replay omits
+      the commit identity explicitly (commitSha is optional) because the receipt
+      records {key, outcome} only. F-15: CHANGE_RECEIPT_OUTCOMES contains only
+      the reachable `applied`. F-16/F-17: the test plan cites ODR-0002 v1.3 and
+      records OQ-6 Closed with the phase-10 pointer. F-18 needed no file.
+      Evidence: every declared verify line exits 0 — 233 spend tests, 33
+      transaction/capsule tests, 25 blockers/decisions, 19 closeout/measurement,
+      9 state-repair, 3 replay, 42 inventories, 66 doc-conformance, typecheck,
+      boundaries, lint, format:check, git diff --check, plan validate
+      valid/ready."
+    type: info
+    date: "2026-12-01"
