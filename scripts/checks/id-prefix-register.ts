@@ -11,9 +11,11 @@
  * token or scan root is a constant here.
  */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   exemptionForToken,
+  type Form,
+  type GrammarRules,
   loadRegister,
   prefixOf,
   REGISTER_PATH,
@@ -48,11 +50,13 @@ type TokenAnalysis =
   | { readonly status: "citation"; readonly prefix: string }
   | { readonly status: "finding"; readonly ruleId: "grammar" | "scan"; readonly message: string };
 
-const NUMERIC_SEGMENT = /^[0-9]+$/;
-const WORD_SEGMENT = /^[A-Z][A-Z0-9_]*$/;
-const PREFIX_LETTERS = /^[A-Z]+$/;
-const LINE_REFERENCE = /^L[0-9]+-L?[0-9]+$/;
-const MINIMUM_TOKEN = /^[A-Za-z0-9_]+$/;
+const LINE_REFERENCE = /^L\d+-L?\d+$/;
+
+// The declared case policy names the accepted case. A case-pinned policy is
+// matched case-sensitively; any other declared policy admits mixed case. The
+// value itself is register data; this module only applies what the register
+// declares (DEC-3, NFR-7).
+const CASE_PINNED_POLICY = "uppercase";
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -63,23 +67,32 @@ const lineOfPrefix = (text: string, prefix: string): number => {
   return index < 0 ? 1 : index + 1;
 };
 
+const matchesDeclaredPattern = (pattern: string, value: string, flags = ""): boolean => {
+  try {
+    return new RegExp(`^(?:${pattern})$`, flags).test(value);
+  } catch {
+    return false;
+  }
+};
+
+const isCasePinned = (grammar: GrammarRules): boolean => grammar.casePolicy === CASE_PINNED_POLICY;
+
+// Segment conformance is decided by the two declared patterns and the declared
+// case policy; the check holds no character class of its own (DEC-3, NFR-7).
 const segmentDefect = (
   row: Row,
   segments: readonly string[],
   register: Register,
 ): string | undefined => {
   const grammar = register.rules.grammar;
+  const pinned = isCasePinned(grammar);
   for (const [index, segment] of segments.entries()) {
     if (segment.length === 0) return "has an empty segment (extra separator)";
-    const numeric = NUMERIC_SEGMENT.test(segment);
-    if (!MINIMUM_TOKEN.test(segment)) {
-      return `segment "${segment}" is not uppercase alphanumeric or underscore`;
-    }
-    if (numeric) continue;
-    if (/[a-z]/.test(segment)) {
-      return `segment "${segment}" is lowercase; catalog segments are uppercase`;
-    }
-    if (!WORD_SEGMENT.test(segment)) {
+    if (matchesDeclaredPattern(grammar.numericPattern, segment)) continue;
+    if (!matchesDeclaredPattern(grammar.segmentPattern, segment, pinned ? "" : "i")) {
+      if (pinned && matchesDeclaredPattern(grammar.segmentPattern, segment, "i")) {
+        return `segment "${segment}" is lowercase; the register's casePolicy is "${grammar.casePolicy}"`;
+      }
       return `segment "${segment}" is neither a number nor a word`;
     }
     if (row.codeNative) continue;
@@ -103,8 +116,58 @@ const segmentDefect = (
   return undefined;
 };
 
+// The prefix decision is grammar data too: its alphabet comes from the declared
+// numeric and segment patterns, its case from the declared policy, and its
+// length range from the declared prefix minimum and maximum. A numeric
+// character is a body segment, never a prefix character.
+const prefixDefect = (
+  prefix: string,
+  row: Row | undefined,
+  grammar: GrammarRules,
+): string | undefined => {
+  if ([...prefix].some((character) => matchesDeclaredPattern(grammar.numericPattern, character))) {
+    return `prefix "${prefix}" must be letters; the register's grammar allows a digit only in a body segment`;
+  }
+  const pinned = isCasePinned(grammar);
+  if (!matchesDeclaredPattern(grammar.segmentPattern, prefix, pinned ? "" : "i")) {
+    if (pinned && matchesDeclaredPattern(grammar.segmentPattern, prefix, "i")) {
+      return `prefix "${prefix}" is lowercase; the register's casePolicy is "${grammar.casePolicy}"`;
+    }
+    return `prefix "${prefix}" is not a word under the register's segmentPattern`;
+  }
+  if (prefix.length > grammar.prefixMaxLength) {
+    return `prefix "${prefix}" is longer than the ${grammar.prefixMaxLength}-character maximum`;
+  }
+  if (prefix.length < grammar.prefixMinLength && row?.status !== "live-only") {
+    return `prefix "${prefix}" is shorter than the ${grammar.prefixMinLength}-character minimum`;
+  }
+  return undefined;
+};
+
+const PLACEHOLDER = /^<[^>]+>$/;
+
+// A declared form matches a token by its shape: the literal parts are equal and
+// each placeholder stands for one body segment. The form's own width then
+// governs the numeric body, never the row's accepted union (F-2, DM-2).
+const matchingForm = (
+  row: Row,
+  prefix: string,
+  segments: readonly string[],
+  separator: string,
+): Form | undefined =>
+  row.forms.find((form) => {
+    const parts = form.pattern.split(separator);
+    if (parts.length !== segments.length + 1) return false;
+    return parts.every((part, index) => {
+      if (index === 0) return part === prefix;
+      if (PLACEHOLDER.test(part)) return true;
+      return part === segments[index - 1];
+    });
+  });
+
 export const analyzeToken = (register: Register, token: string): TokenAnalysis => {
-  const separator = register.rules.grammar.separator;
+  const grammar = register.rules.grammar;
+  const separator = grammar.separator;
   const exemption = exemptionForToken(register, token);
   if (exemption !== undefined) return { status: "exempt", kind: exemption.kind };
 
@@ -114,27 +177,9 @@ export const analyzeToken = (register: Register, token: string): TokenAnalysis =
   }
 
   const row = register.rowByPrefix.get(prefix);
-  if (!PREFIX_LETTERS.test(prefix)) {
-    return {
-      status: "finding",
-      ruleId: "grammar",
-      message: `prefix "${prefix}" must be uppercase letters (the first hyphen separates the prefix)`,
-    };
-  }
-  const grammar = register.rules.grammar;
-  if (prefix.length > grammar.prefixMaxLength) {
-    return {
-      status: "finding",
-      ruleId: "grammar",
-      message: `prefix "${prefix}" is longer than the ${grammar.prefixMaxLength}-character maximum`,
-    };
-  }
-  if (prefix.length < register.rules.r5.minLength && row?.status !== "live-only") {
-    return {
-      status: "finding",
-      ruleId: "grammar",
-      message: `prefix "${prefix}" is shorter than the ${register.rules.r5.minLength}-character minimum`,
-    };
+  const prefixIssue = prefixDefect(prefix, row, grammar);
+  if (prefixIssue !== undefined) {
+    return { status: "finding", ruleId: "grammar", message: prefixIssue };
   }
 
   if (row === undefined) {
@@ -159,7 +204,18 @@ export const analyzeToken = (register: Register, token: string): TokenAnalysis =
   if (row.bodyStyle === "slug") {
     return { status: "valid", prefix };
   }
-  if (NUMERIC_SEGMENT.test(last)) {
+  if (matchesDeclaredPattern(grammar.numericPattern, last)) {
+    const form = matchingForm(row, prefix, segments, separator);
+    if (form !== undefined) {
+      if (last.length !== form.width) {
+        return {
+          status: "finding",
+          ruleId: "grammar",
+          message: `identifier "${token}" uses width ${last.length}; the "${form.pattern}" form of prefix "${prefix}" requires width ${form.width}`,
+        };
+      }
+      return { status: "valid", prefix };
+    }
     const accepted = row.widths?.accepted ?? [];
     if (!accepted.includes(last.length)) {
       return {
@@ -284,6 +340,15 @@ const globToRegExp = (pattern: string): RegExp => {
 const isExcluded = (register: Register, path: string): boolean =>
   register.rules.scan.exclude.some((exclusion) => globToRegExp(exclusion.path).test(path));
 
+// A declared scan path is confined to the repository root: a parent-directory
+// segment, or a resolved path outside the root, is refused as a scan finding
+// and never read (F-10).
+const escapesRoot = (root: string, path: string): boolean => {
+  if (path.split(/[\\/]/).includes("..")) return true;
+  const relativePath = relative(root, resolve(root, path));
+  return relativePath.startsWith("..") || isAbsolute(relativePath);
+};
+
 const checkCorpus = (root: string, register: Register): Finding[] => {
   const findings: Finding[] = [];
   const scan = register.rules.scan;
@@ -292,6 +357,15 @@ const checkCorpus = (root: string, register: Register): Finding[] => {
   for (const path of declared) {
     if (seen.has(path)) continue;
     seen.add(path);
+    if (escapesRoot(root, path)) {
+      findings.push({
+        ruleId: "scan",
+        token: path,
+        location: path,
+        message: `declared scan path "${path}" escapes the repository root and is not read`,
+      });
+      continue;
+    }
     if (isExcluded(register, path)) continue;
     let text: string;
     try {

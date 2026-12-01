@@ -1,10 +1,12 @@
-# Scanned snippet: one planted defect per line. Each must produce a grammar finding.
+# Scanned snippet: one planted defect per line, as "<token> | <expected clue>".
+# The table-driven grammar case reads this fixture as its input and requires
+# exactly one grammar finding per line whose message carries the expected clue.
 
-A prefix shorter than the minimum: Z-01.
-A lowercase segment: PH-01-s02.
-A bad segment: PH-01-S-02.
-An underscore where a separator belongs: PH-01_S02.
-A width outside its row's accepted set: PH-001.
-A repo-local three-digit decision clause is outside its accepted width: DC-10.
-A non-exempt width-four local decision: DEC-0055.
-A prefix carrying a digit: P1-01.
+Z-01 | shorter than
+PH-01-s02 | lowercase
+PH-01-S-02 | shorter than
+PH-01_S02 | neither a number nor a word
+PH-001 | width 3
+DC-10 | width 2
+DEC-0055 | width 4
+P1-01 | must be letters

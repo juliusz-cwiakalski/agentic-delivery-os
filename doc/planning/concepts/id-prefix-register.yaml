@@ -23,6 +23,10 @@ rules:
     segmentPattern: "^[A-Z][A-Z0-9_]*$"
     numericPattern: "^[0-9]+$"
     separator: "-"
+    # The case policy names the accepted case: `uppercase` pins case and
+    # matches the segment pattern case-sensitively, while any other declared
+    # policy (for example `mixed`) admits lowercase segments. The lint applies
+    # the declared value; it holds no case rule of its own (DEC-3, NFR-7).
     casePolicy: uppercase
   r5:
     minLength: 2
@@ -697,6 +701,17 @@ grandfathered:
   # live tokens with no registered durable space; each is accounted for and
   # stays non-allocatable. They are not rows: no new space takes a one-letter
   # prefix (F and C are the only one-letter rows, both live-only).
+  #
+  # Why these are grandfather entries rather than non-identifier tokens: a
+  # table or list label is not a prose term that merely looks like an
+  # identifier (UTF-8, ISO-8601), it is an observed live label used with an
+  # item shape (A-1, D-2, R-1). A non-identifier exemption declares a token
+  # that is not an identifier at all, so classifying these there would empty
+  # the grandfather list of its meaning: "a live prefix with an observed item
+  # usage and no recorded semantics". They therefore stay grandfathered, which
+  # records the observed usage, declares `semantics: none-recorded`, and keeps
+  # every one of them non-allocatable. Moving them later is a register change
+  # with its own evidence, never a silent reclassification.
   - prefix: R
     observedHomes:
       - { scope: doc-local, allocator: "the documents that use it" }

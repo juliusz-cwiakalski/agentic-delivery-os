@@ -26,6 +26,7 @@ import {
   loadRegister,
   REGISTER_PATH,
   type Register,
+  RegisterError,
   type Row,
   requireAllocatablePrefix,
 } from "../../scripts/checks/id-prefix/register-loader";
@@ -177,6 +178,11 @@ describe("TC-IDREG-002 row shape, numeric widths, width: not-applicable and a si
         .forms.map((form) => form.width)
         .sort(),
     ).toEqual([2, 3]);
+    expect(analyzeToken(register, "TC-01").status).toBe("valid");
+    expect(analyzeToken(register, "TC-SCAN-006").status).toBe("valid");
+    const formDefect = analyzeToken(register, "TC-SCAN-01");
+    if (formDefect.status !== "finding") throw new Error("expected the three-digit form to fail");
+    expect(formDefect.message).toContain("width 3");
     for (const entry of register.rows) {
       if (entry.bodyStyle !== "numeric") continue;
       if (entry.prefix === "CEO" || entry.prefix === "DC") continue;
@@ -291,6 +297,25 @@ describe("TC-IDREG-016 the scan corpus, the pinned scope and the contracts seam"
     expect(register.rules.scan.contracts).toEqual([]);
     expect(register.rules.scan.exclude.every((entry) => entry.reason.length > 0)).toBe(true);
     expect(runCheck({ root: ROOT }).findings).toEqual([]);
+  });
+
+  test("a declared scan path that escapes the root is refused and never read", () => {
+    const escaping = liveDoc();
+    const escapingScan = scanOf(escaping);
+    const escapingPaths = ["../outside.md", "../register.yaml", "doc/../../etc/passwd"];
+    escapingScan.documents = [escapingPaths[0] as string, "doc/scanned.md"];
+    escapingScan.registers = [REGISTER_PATH, escapingPaths[1] as string];
+    escapingScan.contracts = [escapingPaths[2] as string];
+    const findings = withTree(
+      { [REGISTER_PATH]: stringify(escaping), "doc/scanned.md": "ZZ-01\n" },
+      (directory) => runCheck({ root: directory }).findings,
+    );
+    for (const path of escapingPaths) {
+      const finding = findings.find((entry) => entry.ruleId === "scan" && entry.token === path);
+      expect(finding, path).toBeDefined();
+      expect(finding?.message, path).toContain("escapes the repository root");
+    }
+    expect(findings.some((entry) => entry.token === "ZZ-01")).toBe(true);
   });
 });
 
@@ -434,6 +459,25 @@ describe("TC-IDREG-023 grandfather entries are accounted for and never allocatab
     expect(findings.some((finding) => finding.token === "ZZ-01")).toBe(true);
     expect(findings.some((finding) => finding.token.startsWith("SC-"))).toBe(false);
   });
+
+  test("a retired row still resolves but is never an allocation source", () => {
+    const doc = liveDoc();
+    const retired = rowsOf(doc).find((entry) => entry.prefix === "PH") as Loose;
+    retired.status = "retired";
+    const mutated = deriveRegister(doc, "register.yaml");
+    expect(mutated.rowByPrefix.get("PH")?.status).toBe("retired");
+    expect(mutated.rowByPrefix.get("PH")?.allocatable).toBe(false);
+    let refusal: unknown;
+    try {
+      requireAllocatablePrefix(mutated, "PH");
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(RegisterError);
+    expect((refusal as RegisterError).code).toBe("register.not-allocatable");
+    expect(requireAllocatablePrefix(mutated, "AC").prefix).toBe("AC");
+    expect(mutated.rowByPrefix.get("PH")?.prefix).toBe("PH");
+  });
 });
 
 describe("TC-IDREG-024 legacy meanings cite establishing evidence only", () => {
@@ -470,7 +514,6 @@ describe("TC-IDREG-025 the register accounts for the declared census", () => {
     for (const entry of register.grandfathered) {
       expect(isPrefixAccounted(register, entry.prefix), entry.prefix).toBe(true);
     }
-    expect(live().inventory?.census).toEqual(census);
     const doc = liveDoc();
     const inventory = loose(doc.inventory);
     inventory.census = [...census, "NEW"];
@@ -598,6 +641,28 @@ describe("TC-IDREG-032 one loader seam and no catalog rule as a code constant", 
       expect(source, widthLiteral).not.toContain(widthLiteral);
     }
     expect(source).toContain("row.widths?.accepted");
+    for (const range of ["A-Z", "a-z", "0-9"]) {
+      expect(source, `a grammar character range ${range} belongs to the register`).not.toContain(
+        range,
+      );
+    }
+    for (const declared of [
+      "grammar.segmentPattern",
+      "grammar.numericPattern",
+      "grammar.casePolicy",
+    ]) {
+      expect(source, declared).toContain(declared);
+    }
+    const grammarDecision = source.slice(0, source.indexOf("const checkR5"));
+    expect(grammarDecision).toContain("grammar.prefixMinLength");
+    expect(grammarDecision).not.toContain("r5.minLength");
+    const r5Decision = source.slice(
+      source.indexOf("const checkR5"),
+      source.indexOf("const checkR11"),
+    );
+    expect(r5Decision).toContain("rules.r5.minLength");
+    const suiteSource = read("tests/checks/id-prefix-register.test.ts");
+    expect(suiteSource).not.toContain(["IdentifierSuites", "Probe"].join(""));
   });
 
   test("a register-only width change changes the derived value and an added row is visible", () => {
@@ -690,6 +755,3 @@ describe("TC-IDREG-035 metavariable/example tokens and bodyless scope citations"
     expect(analyzeToken(register, "FOO-BAR").status).toBe("finding");
   });
 });
-
-// Keep the type import used when the suite runs with a strict typechecker.
-export type IdentifierSuitesProbe = { register: Register; finding: Finding };

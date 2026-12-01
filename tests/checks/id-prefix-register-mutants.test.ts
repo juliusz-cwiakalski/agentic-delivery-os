@@ -117,13 +117,17 @@ const ofRule = (findings: readonly Finding[], ruleId: string): readonly Finding[
 
 const scannedDoc = (): Loose => documents(liveDoc(), ["doc/scanned.md"]);
 
-describe("TC-IDREG-005 an unknown schema major is refused loudly", () => {
-  test("the loader, the check and the spawned command all refuse an unknown major", () => {
-    const unknown = read(REGISTER_PATH).replace(
+describe("TC-IDREG-005 an unknown major and a foreign *.v1 family are refused loudly", () => {
+  const withVersion = (version: string): string =>
+    read(REGISTER_PATH).replace(
       "schema_version: id-prefix-register.v1",
-      "schema_version: id-prefix-register.v2",
+      `schema_version: ${version}`,
     );
-    withTree({ [REGISTER_PATH]: unknown }, (directory) => {
+
+  test("only the exact id-prefix-register.v1 identity loads", () => {
+    expect(loadRegister({ root: ROOT }).schemaVersion).toBe("id-prefix-register.v1");
+
+    withTree({ [REGISTER_PATH]: withVersion("id-prefix-register.v2") }, (directory) => {
       expect(() => loadRegister({ root: directory })).toThrow(
         /unsupported register schema major "v2"/,
       );
@@ -136,6 +140,21 @@ describe("TC-IDREG-005 an unknown schema major is refused loudly", () => {
       expect(spawned.status).not.toBe(0);
       expect(spawned.stderr).toContain("id-prefix-register");
     });
+
+    for (const foreign of ["foo.v1", "metrics-register.v1"]) {
+      withTree({ [REGISTER_PATH]: withVersion(foreign) }, (directory) => {
+        expect(() => loadRegister({ root: directory }), foreign).toThrow(
+          /is not the identifier register/,
+        );
+        expect(() => loadRegister({ root: directory }), foreign).toThrow(/id-prefix-register\.v1/);
+      });
+    }
+
+    for (const malformed of ["id-prefix-register", "id-prefix-register.v1.1"]) {
+      withTree({ [REGISTER_PATH]: withVersion(malformed) }, (directory) => {
+        expect(() => loadRegister({ root: directory }), malformed).toThrow(/schema version/);
+      });
+    }
   });
 });
 
@@ -257,23 +276,24 @@ describe("TC-IDREG-009 R11 honours the admitted set and flags an unadmitted coll
 });
 
 describe("TC-IDREG-010 the grammar rejects each defect and the accepted widths pass", () => {
-  test("prefix length, lower case, bad segment, width and separator defects fail by name", () => {
-    const cases: Array<[string, string]> = [
-      ["Z-01", "shorter than"],
-      ["PH-01-s02", "lowercase"],
-      ["PH-01-S-02", "shorter than"],
-      ["PH-01_S02", "neither a number nor a word"],
-      ["PH-001", "width 3"],
-      ["DC-10", "width 2"],
-      ["DEC-0055", "width 4"],
-      ["P1-01", "uppercase letters"],
-    ];
+  test("each planted fixture line yields exactly one grammar finding with its clue", () => {
+    const fixture = read(`${FIXTURES}/scanned-defects.md`);
+    const cases = fixture
+      .split("\n")
+      .filter((line) => line.trim().length > 0 && !line.startsWith("#"))
+      .map((line) => {
+        const [token, clue] = line.split("|").map((part) => part.trim());
+        if (token === undefined || clue === undefined) {
+          throw new Error(`malformed defect fixture line: ${line}`);
+        }
+        return [token, clue] as [string, string];
+      });
+    expect(cases.length).toBeGreaterThan(0);
+    const findings = ofRule(runTemp(scannedDoc(), fixture), "grammar");
     for (const [token, clue] of cases) {
-      const finding = ofRule(runTemp(scannedDoc(), `${token}\n`), "grammar").find(
-        (entry) => entry.token === token,
-      );
-      expect(finding, token).toBeDefined();
-      expect(finding?.message, token).toContain(clue);
+      const matches = findings.filter((entry) => entry.token === token);
+      expect(matches, token).toHaveLength(1);
+      expect(matches[0]?.message, token).toContain(clue);
     }
   });
 
@@ -381,17 +401,53 @@ describe("TC-IDREG-012 a register-only R11 list change flips the verdict", () =>
 });
 
 describe("TC-IDREG-013 a register-only grammar change flips the verdict", () => {
-  test("a narrower prefix range turns a previously valid identifier into a grammar finding", () => {
+  const grammarOf = (doc: Loose): Loose => loose(rulesOf(doc).grammar);
+  const grammarFindingsFor = (doc: Loose, scanned: string, token: string): readonly Finding[] =>
+    ofRule(runTemp(doc, scanned), "grammar").filter((finding) => finding.token === token);
+
+  test("segmentPattern, casePolicy and prefixMinLength each flip the verdict from data alone", () => {
+    const sourceBefore = read(CHECK_SOURCE);
+
     const control = documents(scannedDoc(), ["doc/scanned.md"]);
-    expect(runTemp(control, "AC-01\n")).toEqual([]);
+    expect(runTemp(control, "PH-01-S02\nTC-SCAN-006\n")).toEqual([]);
+    const lower = grammarFindingsFor(control, "PH-01-s02\n", "PH-01-s02");
+    expect(lower).toHaveLength(1);
+    expect(lower[0]?.message).toContain("lowercase");
+
+    const widened = documents(scannedDoc(), ["doc/scanned.md"]);
+    grammarOf(widened).segmentPattern = "^[A-Za-z][A-Za-z0-9_]*$";
+    expect(grammarFindingsFor(widened, "PH-01-s02\n", "PH-01-s02")).toEqual([]);
+
+    const mixed = documents(scannedDoc(), ["doc/scanned.md"]);
+    grammarOf(mixed).casePolicy = "mixed";
+    expect(grammarFindingsFor(mixed, "PH-01-s02\n", "PH-01-s02")).toEqual([]);
+
+    expect(grammarFindingsFor(control, "PH-01-s02\n", "PH-01-s02")).toHaveLength(1);
 
     const narrowed = documents(scannedDoc(), ["doc/scanned.md"]);
-    loose(rulesOf(narrowed).grammar).prefixMaxLength = 1;
-    const finding = ofRule(runTemp(narrowed, "AC-01\n"), "grammar").find(
-      (entry) => entry.token === "AC-01",
-    );
-    expect(finding).toBeDefined();
-    expect(finding?.message).toContain("longer than");
+    grammarOf(narrowed).prefixMaxLength = 1;
+    const longer = grammarFindingsFor(narrowed, "AC-01\n", "AC-01");
+    expect(longer.length).toBeGreaterThan(0);
+    expect(longer.some((finding) => finding.message.includes("longer than"))).toBe(true);
+
+    const raised = documents(scannedDoc(), ["doc/scanned.md"]);
+    grammarOf(raised).prefixMinLength = 4;
+    const shorter = grammarFindingsFor(raised, "PH-01\n", "PH-01");
+    expect(shorter.length).toBeGreaterThan(0);
+    expect(shorter.some((finding) => finding.message.includes("4-character minimum"))).toBe(true);
+    expect(grammarFindingsFor(control, "PH-01\n", "PH-01")).toEqual([]);
+
+    const r5Raised = documents(scannedDoc(), ["doc/scanned.md"]);
+    r5Of(r5Raised).minLength = 3;
+    const r5Findings = runTemp(r5Raised, "PH-01\n");
+    expect(ofRule(r5Findings, "grammar")).toEqual([]);
+    expect(
+      ofRule(r5Findings, "R5").some((finding) => finding.token === "PH"),
+      "the R5 minimum is R5's own finding",
+    ).toBe(true);
+
+    expect(ofRule(runTemp(raised, "PH-01\n"), "R5")).toEqual([]);
+    expect(read(CHECK_SOURCE)).toBe(sourceBefore);
   });
 });
 

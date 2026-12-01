@@ -835,10 +835,4 @@ describe("GH-441 identifier lint binding", () => {
     expect(job).toContain(MEMBER);
     expect(job).not.toContain("continue-on-error");
   });
-
-  test("dropping the member from a copy fails the inventory assertion", () => {
-    const mutated = chain().replace(` && ${MEMBER}`, "");
-    expect(mutated).not.toContain(MEMBER);
-    expect(mutated.split("&&").map((part) => part.trim())).not.toContain(MEMBER);
-  });
 });

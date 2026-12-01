@@ -448,11 +448,19 @@ const deriveInventory = (file: string, value: unknown): Inventory | undefined =>
   };
 };
 
-const schemaMajor = (file: string, version: unknown): string => {
+// The accepted identity is the exact `id-prefix-register.v1`, not merely a
+// supported major: a foreign document at the same major (`foo.v1`) is refused,
+// so a differently named file is never loaded as the register (F-9).
+const schemaVersionOf = (file: string, version: unknown): string => {
   const text = requireString(file, "schema_version", version);
+  if (text === REGISTER_SCHEMA_VERSION) return text;
   const match = /^(?<family>.+)\.(?<major>v\d+)$/.exec(text);
   if (match?.groups === undefined) {
-    return fail(file, "schema_version", `unrecognised schema version "${text}"`);
+    return fail(
+      file,
+      "schema_version",
+      `unrecognised schema version "${text}"; expected "${REGISTER_SCHEMA_VERSION}"`,
+    );
   }
   const major = match.groups.major as string;
   if (major !== REGISTER_SCHEMA_MAJOR) {
@@ -461,12 +469,15 @@ const schemaMajor = (file: string, version: unknown): string => {
       `${file}: schema_version: unsupported register schema major "${major}" (version "${text}"); expected "${REGISTER_SCHEMA_MAJOR}" (${REGISTER_SCHEMA_VERSION})`,
     );
   }
-  return text;
+  throw new RegisterError(
+    "register.schema-major",
+    `${file}: schema_version: "${text}" is not the identifier register; expected "${REGISTER_SCHEMA_VERSION}"`,
+  );
 };
 
 export const deriveRegister = (document: unknown, file: string): Register => {
   const root = requireRecord(file, "register", document);
-  const schemaVersion = schemaMajor(file, root.schema_version);
+  const schemaVersion = schemaVersionOf(file, root.schema_version);
   const artifact = requireString(file, "artifact", root.artifact);
 
   const rules = requireRecord(file, "rules", root.rules);
@@ -691,7 +702,17 @@ export const isPrefixAccounted = (register: Register, prefix: string): boolean =
 
 export const requireAllocatablePrefix = (register: Register, prefix: string): Row => {
   const row = register.rowByPrefix.get(prefix);
-  if (row !== undefined) return row;
+  if (row !== undefined) {
+    // A retired row keeps its place and still resolves, but it is never an
+    // allocation source (DEC-9).
+    if (!row.allocatable) {
+      throw new RegisterError(
+        "register.not-allocatable",
+        `${prefix}: row status "${row.status}" is not an allocation source`,
+      );
+    }
+    return row;
+  }
   if (register.grandfatherByPrefix.has(prefix)) {
     throw new RegisterError(
       "register.not-allocatable",

@@ -2,6 +2,28 @@
 # GH-441: Identifiers — the register and the lint (structured change
 # artifacts, T0 of epic #440).
 #
+# Plan revision: v1.7 (2026-12-01) — remediation after review iteration 1
+# (code-review/review-iter-1.yaml: verdict FAIL, 1 high, 3 medium, 5 low and
+# 5 info findings). Phase 9 is appended (delivery) and phases 1-8 keep their
+# ids and order. The blocking finding is F-1: the register declares its
+# grammar as data (`grammar.segmentPattern`, `grammar.numericPattern`,
+# `grammar.casePolicy`, `grammar.prefixMinLength`), but the check holds the
+# segment alphabet and the case rule as code constants and compares the prefix
+# against `r5.minLength` in the grammar rule, so the grammar data is inert
+# while an R5 parameter silently produces grammar findings (spec DM-3, DEC-3,
+# AC-F7-1, NFR-7). Phase 9 makes the grammar decision read `rules.grammar`
+# only and closes the review's remaining correctness and test-quality findings
+# (F-2, F-4, F-5, F-6, F-7, F-8, F-9, F-10, F-11). No new AC and no new TC:
+# this is a compliance and quality remediation of already-delivered behaviour,
+# and the 35 cases keep their single owners — 32 by phase 3 and the 3 wiring
+# cases by phase 4 — with TC-IDREG-013 and TC-IDREG-032 extended in place for
+# the grammar-flip and source-scan assertions. F-3 (the extraction-predicate
+# sentence in spec F-3 and this plan's phase-1/phase-2 wording) is a
+# documentation-only reconciliation outside phase 9's file scope, so it is
+# left to the PM; F-12 is the pre-existing `ts-*`-job count staleness phase 6
+# already records as a follow-up; F-13 is optional and untouched; F-14 is
+# pm-notes evidence the PM records, not a plan edit.
+#
 # Plan revision: v1.6 (2026-12-01) — doc-sync amendment after lifecycle
 # phase 7. `@doc-syncer` reconciled the current-truth pages and authored one
 # new one: doc/spec/features/feature-identifier-register.md, because the
@@ -193,7 +215,10 @@
 #   7 the doc-registration remediation (appended at v1.5 after delivery: one
 #     registry entry so the new user-facing doc is a registered doc);
 #   8 the new-spec doc-registration gate (appended at v1.6 after the doc sync:
-#     one registry entry so the new feature spec is a registered doc).
+#     one registry entry so the new feature spec is a registered doc);
+#   9 the review-iteration-1 remediation (appended at v1.7: the grammar reads
+#     the register's own grammar data, the per-form widths are enforced, and
+#     the review's remaining correctness and test-quality findings are closed).
 #   A failing review appends a remediation phase with its own exact scope at
 #   that time (the GH-413 pattern); no conditional fix phase is declared up
 #   front, because its paths are unknown until the review reports.
@@ -1305,3 +1330,150 @@ phases:
     scope:
       files:
         - scripts/checks/forbidden-literals.registry.json
+
+  - id: 9
+    title: "Make the grammar check read the register's grammar data and close the review findings"
+    kind: delivery
+    summary: "read grammar data, enforce forms, and fix the review findings"
+    # AC: none new. This is a compliance and quality remediation of
+    # already-delivered behaviour: it restores the acceptance criteria the
+    # review found only partly met (AC-F2-3's grammar decision and AC-F2-5's
+    # register-only flip, AC-F7-1's no-catalog-rule-as-a-constant, NFR-7's
+    # rules-as-data for the grammar family), plus the arms of AC-F1-4/AC-F7-2
+    # (a row fact is honoured by the loader), AC-F3-1/AC-F3-3 (the declared
+    # scan corpus is read and nothing outside it is) and AC-F4-1 (every live
+    # one-letter label is accounted for with a recorded reason) that the
+    # remaining findings touch. No acceptance criterion in spec section 17 is
+    # added, removed or reworded.
+    # TC ownership: none. All 35 cases keep their single owners — 32 by phase
+    # 3 and the 3 wiring cases (TC-IDREG-028, TC-IDREG-029, TC-IDREG-031) by
+    # phase 4 — and none moves here. Two of phase 3's cases gain cases inside
+    # their existing suites: TC-IDREG-013 (a register-only flip of
+    # `grammar.segmentPattern`, `grammar.casePolicy` and
+    # `grammar.prefixMinLength`) and TC-IDREG-032 (the source scan rejects a
+    # grammar character-class regex in the check). TC-IDREG-004 is untouched.
+    #
+    # Appended at plan v1.7 from code-review/review-iter-1.yaml (FAIL). The
+    # review found the register, the loader, the lint and the wiring delivered,
+    # green and well tested, with one blocking gap on the change's headline
+    # property. The required fixes, exactly:
+    #
+    # F-1 (blocking, high) — the grammar decision must read `rules.grammar`.
+    #   The check currently validates segments with hard-coded
+    #   NUMERIC_SEGMENT/WORD_SEGMENT/PREFIX_LETTERS regexes, tests lowercase
+    #   with a literal character class, and compares the prefix against
+    #   `rules.r5.minLength` for the grammar rule, so all four declared grammar
+    #   fields are dead and an R5 parameter changes grammar verdicts. Rewrite
+    #   the grammar decision to read `grammar.segmentPattern`,
+    #   `grammar.numericPattern`, `grammar.casePolicy` and
+    #   `grammar.prefixMinLength` from the loader; the grammar minimum is
+    #   `grammar.prefixMinLength` and never `r5.minLength`. Add the
+    #   register-only flip tests (TC-IDREG-013): a temporary register that
+    #   changes only `grammar.segmentPattern` (a widened or narrowed alphabet),
+    #   only `grammar.casePolicy` (uppercase to mixed) and only
+    #   `grammar.prefixMinLength` each flips the same identifier's grammar
+    #   verdict with no code file differing, and a temporary register that
+    #   changes only `r5.minLength` produces no grammar finding change.
+    # F-2 (medium) — enforce the per-`forms` widths instead of the row's union
+    #   alone: when a row declares `forms`, the identifier that matches a form
+    #   is judged against that form's width (the `TC-<FEATURE>-<nnn>` form is
+    #   width 3, so `TC-SCAN-01` fails that form while the change-local
+    #   `TC-<nn>` form stays width 2), and the row's `widths.accepted` remains
+    #   the fallback only where no form matches.
+    # F-4 (medium) — rewrite or delete the vacuous "dropping the member from a
+    #   copy fails the inventory assertion" test in
+    #   tests/checks/ci-checks.test.ts: it asserts that its own string
+    #   replacement worked, so it cannot fail when the real membership check
+    #   stops working. Either run a production assertion over the mutated chain
+    #   and assert its failure diagnostic, or delete the second test and keep
+    #   the first (which verifies both memberships); the binding suite already
+    #   covers removal, rename and every bypass construct.
+    # F-5 / F-6 / F-7 (low) — remove the tautological census assertion in
+    #   tests/checks/id-prefix-register.test.ts that re-loads the register and
+    #   compares its census to the value already read from it (the surrounding
+    #   set-difference assertions carry TC-IDREG-025); use or delete the unused
+    #   `tests/fixtures/id-prefix-register/scanned-defects.md` fixture and its
+    #   README bullet so no committed fixture looks load-bearing while unread;
+    #   remove the dead `IdentifierSuitesProbe` type export and keep only the
+    #   imports actually used.
+    # F-8 (low) — `requireAllocatablePrefix` must honour `row.allocatable` and
+    #   the row's status: a retired row (or any row whose computed
+    #   `allocatable` is false) is refused with the
+    #   `register.not-allocatable` diagnostic instead of being handed out as an
+    #   allocation source (DEC-9), with a one-line control.
+    # F-9 (low) — validate the exact schema version
+    #   (`id-prefix-register.v1`), not only its major, so a document named
+    #   `anything.v1` is refused rather than loaded as the register.
+    # F-10 (info) — add a containment check for declared scan paths: a
+    #   `scan.documents`/`scan.registers`/`scan.contracts` entry that resolves
+    #   outside the repository root (a `..` segment) is rejected as a scan
+    #   finding and never read.
+    # F-11 (info) — record in the register, as a comment or rationale field,
+    #   why the nineteen one-letter labels are doc-local grandfather entries
+    #   rather than non-identifier tokens (a table/list label is an observed
+    #   live label with no recorded semantics, not a declared non-identifier
+    #   token), so the grandfather list keeps meaning "a live prefix with an
+    #   observed item usage".
+    #
+    # Deliberately not in this phase, each with its reason: F-3 names the
+    # extraction-predicate sentence in spec F-3 and this plan's phase-1/phase-2
+    # wording (documentation-only, outside this phase's file scope; the PM's
+    # documentation decision); F-12 is the pre-existing `ts-*`-job count
+    # staleness phase 6 already records as a follow-up for a later doc-sync;
+    # F-13 is optional and untouched; F-14 is a pm-notes `notes:` evidence line
+    # the PM records for phase 6, not a plan or code edit.
+    #
+    # The register YAML is in scope only for the F-11 rationale and for a
+    # grammar value or comment correction the F-1 work proves wrong: no row,
+    # width, exemption, grandfather entry or scan-corpus value is added,
+    # removed or re-signed, so the delivered verdicts do not move.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/id-prefix-register.test.ts tests/checks/id-prefix-register-mutants.test.ts tests/checks/id-prefix-register-binding.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/id-prefix-register.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/ci-topology.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir jaiship plan validate GH-441
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0 and the three identifier suites, the two
+    #     wiring suites and the topology check are green;
+    #   - F-1: temporary-register probes flip the grammar verdict for
+    #     `grammar.segmentPattern`, `grammar.casePolicy` and
+    #     `grammar.prefixMinLength` with no code change, and `r5.minLength` no
+    #     longer affects grammar;
+    #   - per-form widths are enforced (`TC-SCAN-01` fails the
+    #     `TC-<FEATURE>-<nnn>` form while `TC-01` passes the `TC-<nn>` form),
+    #     and a row with no declared form still falls back to
+    #     `widths.accepted`;
+    #   - the vacuous `ci-checks.test.ts` assertion, the tautological census
+    #     assertion, the unread `scanned-defects.md` fixture and the dead type
+    #     export are each resolved rather than muted, and the suites that carry
+    #     their coverage stay green;
+    #   - a retired row is refused as an allocation source, an exact-major-only
+    #     schema document is refused, and a declared scan path that escapes the
+    #     root is rejected without being read;
+    #   - the register states why the one-letter labels are grandfather entries,
+    #     and no row, width, exemption or corpus value moved;
+    #   - the check remains green on the delivered tree (zero findings, one OK
+    #     line) and every finding still names rule, token and location;
+    #   - only the declared files and the change folder changed; no
+    #     `packages/**` file, no changeset, no CI job added, removed or renamed,
+    #     and no bypass construct.
+    scope:
+      files:
+        - doc/planning/concepts/id-prefix-register.yaml
+        - scripts/checks/id-prefix-register.ts
+        - scripts/checks/id-prefix/register-loader.ts
+        - tests/checks/ci-checks.test.ts
+        - tests/checks/id-prefix-register-mutants.test.ts
+        - tests/checks/id-prefix-register.test.ts
+      folders:
+        - tests/fixtures/id-prefix-register
+    interactions:
+      - kind: contract-file
+        target: scripts/checks/id-prefix/register-loader.ts
+        role: producer
+      - kind: contract-file
+        target: scripts/checks/id-prefix-register.ts
+        role: consumer

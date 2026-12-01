@@ -2,12 +2,12 @@
 id: chg-GH-441-test-plan
 status: Updated
 created: "2026-11-30T00:00:00Z"
-last_updated: "2026-12-01T00:00:00Z"
+last_updated: "2026-12-01T12:00:00Z"
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 labels: [identifiers, lint, structured-change-artifacts, invariants, M6]
 version_impact: none
-summary: "Verification plan for the schema-versioned identifier register and the R5/R11/grammar invariant lint: register completeness and evidence (including the live DC- row and the width: not-applicable marker), rules-as-data flips, Hamming-plus-strict-prefix R5 over the complete registered-prefix baseline (every prefix registered at the baseline, both-sides admission, so a row the change itself adds cannot re-open a collision), scan scope and the T2 contracts seam, the full exemption model including metavariables (the catalog's DEC-0054, which does not widen DEC's accepted [1, 2]) and bodyless scope citations, grandfathered prefixes that are accounted for and never allocatable, zero unaccounted live prefixes, zero false positives, determinism, and binding into the aggregate gate and the ts-invariants CI job."
+summary: "Verification plan for the schema-versioned identifier register and the R5/R11/grammar invariant lint: register completeness and evidence (including the live DC- row and the width: not-applicable marker), rules-as-data flips for the grammar decision parameters (segmentPattern, casePolicy, prefixMinLength) with numericPattern read as data, Hamming-plus-strict-prefix R5 over the complete registered-prefix baseline (every prefix registered at the baseline, both-sides admission, so a row the change itself adds cannot re-open a collision), per-form widths (the TC-<FEATURE>-<nnn> form enforces width 3, not only the row's union [2, 3]), scan scope with the declared extraction predicate (a broad, uppercase-led matcher whose body class admits mixed case, distinct from the acceptance grammar, so a lowercase segment or a short-prefix token is extracted and then fails grammar rather than being skipped), scan-path containment, the exact `id-prefix-register.v1` schema identity, the T2 contracts seam, the full exemption model including metavariables (the catalog's DEC-0054, which does not widen DEC's accepted [1, 2]) and bodyless scope citations, grandfathered prefixes that are accounted for and never allocatable (retired rows likewise), zero unaccounted live prefixes, zero false positives, determinism, and binding into the aggregate gate and the ts-invariants CI job with assertions that run production predicates rather than their own mutations."
 links:
   change_spec: ./chg-GH-441-spec.md
   implementation_plan: ./chg-GH-441-plan.yaml
@@ -22,13 +22,15 @@ This plan verifies that the identifier catalog's rules and rows become one machi
 
 ### 1.1 In Scope
 
-- `doc/planning/concepts/id-prefix-register.yaml` (`id-prefix-register.v1`): schema version, per-prefix rows, rules block, grandfather entries, exemptions, scan scope and the empty contracts seam.
-- `scripts/checks/id-prefix-register.ts` (the invariant check) and `scripts/checks/id-prefix/register-loader.ts` (the single loader, in the subdirectory the non-recursive `ci-topology.ts` readdir skips).
+- `doc/planning/concepts/id-prefix-register.yaml` (`id-prefix-register.v1`): exact schema identity, per-prefix rows, rules block, grandfather entries, exemptions, scan scope, the declared extraction predicate and the empty contracts seam.
+- `scripts/checks/id-prefix-register.ts` (the invariant check) and `scripts/checks/id-prefix/register-loader.ts` (the single loader, in the subdirectory the non-recursive `ci-topology.ts` readdir skips); scan paths declared by the register are resolved under the repository root only.
 - R5, R11 and grammar enforcement over the declared scan scope, with diagnostics that name rule, token and location; R5 is evaluated over the complete registered-prefix baseline (a pair is admitted only when both of its prefixes are in the baseline, and a new non-baseline row is compared against every row).
-- Rules-as-data mutations of R5 parameters, the R11 abbreviation list and the grammar.
+- The declared extraction predicate as the delivered broad, uppercase-led matcher (`\b[A-Z][A-Z0-9]{0,4}-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\b`) whose body class admits mixed case, so a lowercase body segment or a short-prefix defect is surfaced while an uppercase-led prefix is required; kept distinct from the catalog acceptance grammar the lint judges conformance against. A token the broad matcher extracts is then judged, never silently skipped.
+- Rules-as-data mutations of the grammar decision parameters (`segmentPattern`, `casePolicy`, `prefixMinLength`, with `numericPattern` read as data too) as well as R5 parameters, the R11 abbreviation list and the grammar as a whole; `r5.minLength` never drives the grammar minimum.
+- Per-form widths where a row declares `forms` (the `TC-<FEATURE>-<nnn>` form enforces width 3 independently of the row's union `[2, 3]`).
 - Scan scope: registers, the catalog, the structured-change-artifacts design documents/schemas/stored examples, exclusions and the contracts entry.
 - The exemption model: tracker keys, story codes, one-letter live-only prefixes, scoped identifiers, code-native `API-`/`EVT-` names, declared non-identifier tokens, external `CG-` identifiers, `not-adopted` design spaces, `metavariable`/`example` tokens (including the catalog's `DEC-0054`) and bodyless scope citations; the `MET-` row ODR-0002 adopted, the live-only `CEO-` row with its declared one-character scope-segment allowance, and the live repo-local `DC-` decision-clause row (evidence `ODR-0002` `DC-1`..`DC-5` and `ODR-0003` `DC-4`).
-- Grandfather entries, the legacy `C-`/`NFR-`/`DC-` evidence, and the live-prefix inventory accounting, including that a prefix with a grandfathered entry is accounted for, not a finding, and stays non-allocatable.
+- Grandfather entries, the legacy `C-`/`NFR-`/`DC-` evidence, and the live-prefix inventory accounting, including that a prefix with a grandfathered entry is accounted for, not a finding, and stays non-allocatable; a retired (or otherwise non-allocatable) row is likewise never an allocation source.
 - Binding into the `check` aggregate chain and the `ts-invariants` job, negative fixtures, and the check-inventory/topology/bindingness meta-tests.
 - Determinism, offline behavior and the ≤ 5 s latency target.
 
@@ -43,7 +45,7 @@ This plan verifies that the identifier catalog's rules and rows become one machi
 
 ## 2. References
 
-- Change specification: [`chg-GH-441-spec.md`](./chg-GH-441-spec.md) (v1.6), especially §5, §8.3, §9 and §17.
+- Change specification: [`chg-GH-441-spec.md`](./chg-GH-441-spec.md) (v1.7), especially §5, §8.3, §9 and §17.
 - Implementation plan: [`chg-GH-441-plan.yaml`](./chg-GH-441-plan.yaml) (phases, declared file scope and suite ownership; the spec remains the truth where the two differ).
 - Repository testing strategy: [`.ai/rules/testing-strategy.md`](../../../../.ai/rules/testing-strategy.md).
 - Narrative design source: `doc/planning/concepts/id-prefix-catalog.md` (2026-11-29 revision).
@@ -77,7 +79,7 @@ This plan verifies that the identifier catalog's rules and rows become one machi
 | AC-F6-1 | The lint is in the aggregate gate and the `ts-invariants` job; a wiring meta-test fails on removal, rename or bypass | TC-IDREG-028, TC-IDREG-029 | Covered |
 | AC-F6-2 | Planted R5, R11 and grammar cases fail the lint in the same CI run (lint in `ts-invariants`, suite in `ts-test`, both under `pnpm check` locally) while the delivered tree stays green | TC-IDREG-030 | Covered |
 | AC-F6-3 | Inventory, topology and bindingness meta-tests are updated and green; no existing check removed or reordered | TC-IDREG-031 | Covered |
-| AC-F7-1 | Consumers derive prefix/kind/scope/body style/widths/forms from the row through one loader; no catalog rule is a constant | TC-IDREG-032 | Covered |
+| AC-F7-1 | Consumers derive prefix/kind/scope/body style/widths/forms from the row through one loader; no catalog rule is a constant | TC-IDREG-032, TC-IDREG-013 | Covered |
 | AC-F7-2 | An added row is visible without a code change; an unknown schema major is refused with a typed diagnostic | TC-IDREG-005, TC-IDREG-006 | Covered |
 
 All 22 acceptance criteria are covered by the 35 scenarios below. No AC is marked TODO and no open question blocks a scenario.
@@ -126,7 +128,7 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 | TC-IDREG-002 | Row shape complete; numeric widths and `width: not-applicable`; R12 declared once | Integration | Check | High | AC-F1-2, DM-2, DM-3 |
 | TC-IDREG-003 | Grouped rows expanded; catalog prefixes covered by a row or a declared entry, including `DC-` | Integration | Check | High | AC-F1-1, F-1 |
 | TC-IDREG-004 | `C-`/`NFR-`/`DC-` rows cite evidence and invent no meaning | Integration | Check | High | AC-F1-3, AC-F4-2 |
-| TC-IDREG-005 | Unknown schema major is refused loudly | Negative | Check | High | AC-F1-4, AC-F7-2, NFR-6 |
+| TC-IDREG-005 | Unknown schema major and foreign `*.v1` families are refused; only `id-prefix-register.v1` loads | Negative | Check | High | AC-F1-4, AC-F7-2, NFR-6 |
 | TC-IDREG-006 | An added row is visible with no code change | Integration | Check | High | AC-F1-4, AC-F7-2, NFR-6 |
 | TC-IDREG-007 | R5 catches a strict-prefix collision outside the complete baseline | Negative | Check | High | AC-F2-1, NFR-2 |
 | TC-IDREG-008 | R5 catches a Hamming-distance-1 collision; `RTC`/`TC` is not one, and baseline `C`/`CEO`, `AC`/`DC`, `TC`/`DC`, `DM`/`DC`, `ADR`/`PDR` produce no finding | Negative | Check | High | AC-F2-1, NFR-2 |
@@ -134,17 +136,17 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 | TC-IDREG-010 | Grammar rejects prefix-length, lowercase, bad-segment, width and separator defects; one-digit live widths pass | Negative | Check | High | AC-F2-3, NFR-2 |
 | TC-IDREG-011 | A register-only R5 baseline/min-length change flips the verdict | Edge Case | Check | High | AC-F2-5, NFR-7 |
 | TC-IDREG-012 | A register-only R11 list change flips the verdict | Edge Case | Check | High | AC-F2-5, NFR-7 |
-| TC-IDREG-013 | A register-only grammar change flips the verdict | Edge Case | Check | High | AC-F2-5, NFR-7 |
+| TC-IDREG-013 | A register-only grammar change flips the verdict (`segmentPattern`, `casePolicy`, `prefixMinLength`); `r5.minLength` never drives grammar | Edge Case | Check | High | AC-F2-5, AC-F7-1, NFR-7 |
 | TC-IDREG-014 | An unregistered prefix in a declared `scan.documents` file fails | Negative | Check | High | AC-F3-1, NFR-5 |
 | TC-IDREG-015 | An excluded file with a reason and a declared token produce no finding; later change-folder prose is safe | Negative | Check | Medium | AC-F3-3, NFR-4 |
-| TC-IDREG-016 | Design chapters, schemas and examples are scanned; the contracts seam is present, empty and data-populatable | Integration | Check | High | AC-F3-2, F-3 |
+| TC-IDREG-016 | Design chapters, schemas and examples are scanned; the extraction predicate is the broad uppercase-led matcher; the contracts seam is present, empty and data-populatable; declared paths stay contained | Integration | Check | High | AC-F3-2, F-3 |
 | TC-IDREG-017 | Tracker keys and story codes are exempt | Integration | Check | High | AC-F5-1 |
 | TC-IDREG-018 | One-letter live-only prefixes are exempt but remain rows | Integration | Check | High | AC-F5-1 |
 | TC-IDREG-019 | Scoped identifiers are checked under R12; a bodyless `CEO-D` citation is not an item | Integration | Check | High | AC-F5-1, AC-F1-2, AC-F3-3 |
 | TC-IDREG-020 | Code-native `API-`/`EVT-` names are exempt | Integration | Check | Medium | AC-F5-1 |
 | TC-IDREG-021 | Declared non-identifier tokens are exempt; the metavariable class is data; a new exemption is a register change | Integration | Check | High | AC-F5-2 |
 | TC-IDREG-022 | External `CG-` identifiers are reasoned exemptions | Integration | Check | Medium | AC-F5-1, AC-F4-1 |
-| TC-IDREG-023 | Grandfather entries have the required shape, are accounted for rather than a finding, and are never allocation sources | Integration | Check | High | AC-F4-3, AC-F3-1 |
+| TC-IDREG-023 | Grandfather entries have the required shape, are accounted for rather than a finding, and are never allocation sources, retired rows included | Integration | Check | High | AC-F4-3, AC-F3-1 |
 | TC-IDREG-024 | Legacy meanings cite establishing evidence only | Integration | Check | High | AC-F4-2, AC-F1-3 |
 | TC-IDREG-025 | The register accounts for the declared census, grandfathered prefixes included, with zero unaccounted prefixes | Integration | Check | Critical | AC-F4-1, NFR-5 |
 | TC-IDREG-026 | The delivered tree yields zero findings | Happy Path | Check | Critical | AC-F2-4, AC-F3-3, NFR-4 |
@@ -152,8 +154,8 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 | TC-IDREG-028 | The check is in the aggregate gate and the `ts-invariants` job | Integration | Check | Critical | AC-F6-1 |
 | TC-IDREG-029 | Wiring meta-test rejects removal, rename or bypass; no suppression | Negative | Check | Critical | AC-F6-1, NFR-3 |
 | TC-IDREG-030 | The negative-fixture suite plants R5, R11 and grammar failures while the tree stays green | Negative | Check | Critical | AC-F6-2, NFR-3 |
-| TC-IDREG-031 | Inventory, topology and bindingness meta-tests are updated; additivity holds | Integration | Check | High | AC-F6-3, NFR-8 |
-| TC-IDREG-032 | One loader seam; no catalog rule is a code constant | Integration | Check | High | AC-F7-1, NFR-7 |
+| TC-IDREG-031 | Inventory, topology and bindingness meta-tests are updated; additivity holds; the aggregate membership assertion runs a production predicate | Integration | Check | High | AC-F6-3, NFR-8 |
+| TC-IDREG-032 | One loader seam; no catalog rule is a code constant, grammar character classes included; `r5.minLength` does not set the grammar minimum | Integration | Check | High | AC-F7-1, NFR-7 |
 | TC-IDREG-033 | Every failure names rule, token and location | Negative | Check | High | NFR-2, AC-F2-1..3 |
 | TC-IDREG-034 | `not-adopted` design spaces, the `MET-` row and the `CEO-` allowance produce no finding; NG-5 holds | Happy Path | Check | High | AC-F5-2, AC-F5-1, AC-F4-1, NFR-5 |
 | TC-IDREG-035 | `metavariable`/`example` tokens (incl. the catalog's `DEC-0054`) are exempt by exact value or `*` wildcard; bodyless scope citations are not items | Happy Path | Check | High | AC-F3-3, AC-F5-2, AC-F2-4, AC-F4-1, NFR-4, NFR-5, NFR-7 |
@@ -214,8 +216,8 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 2. Assert `homes` is a non-empty list of `{scope, allocator}` pairs (one or more; `NFR` and `C` each carry two homes, change folder and decision record; `DC` is repo-local with the decision record as allocator).
 3. Assert `bodyStyle` is `slug` or `numeric`. For a **numeric** row assert `widths.allocation` is a positive integer and `widths.accepted` is a non-empty list containing `allocation`. For a **slug/code-native** row (`API`, `EVT`, `MET`) assert an explicit `width: not-applicable` marker and no numeric `widths` object.
 4. Assert `scoped` is an explicit boolean on every row, so a row records R12 applicability or its non-applicability.
-5. Where a prefix has two shapes, assert a `forms` list of `{pattern, width, scoped, allocator}`: `TC-` carries `TC-<nn>` (width 2) and `TC-<FEATURE>-<nnn>` (width 3).
-6. Assert the accepted-width data follows the DEC-11 union-plus-floor rule (allocation union every observed live width, `[1, 2]` floor for base-registry and change-local numeric rows unless a `forms` entry narrows it): `NFR` accepted `[1, 2, 3]` (for `NFR-1`..`NFR-10` and `NFR-TOOL-001`), `C` accepted `[1, 2]` (for `C-1`..`C-6`), `TC` accepted `[2, 3]`, `DC` accepted `[1]` (for `DC-1`..`DC-5`), and each change-local numeric row (`AC`, `PROOF`, `VFACT`, `PH`, `RSK`, `RFIND`, `OQ`, `DEC`, `ALT`, `F`, `NG`, `DM`) accepts `[1, 2]`. Explicitly assert the live `DC` row carries `bodyStyle: numeric` and `widths {allocation: 1, accepted: [1]}` (per spec v1.5/DEC-18), and that as a repo-local row it does not inherit the `[1, 2]` floor; a `DC` row declaring `accepted: [1, 2]` or a wider set fails the check. Assert `DEC` therefore keeps `accepted: [1, 2]` even though the catalog carries `DEC-0054`: that token is a declared `metavariable`/`example` entry (TC-IDREG-035), not a live `DEC-` identifier, so it neither widens the set nor contradicts AC-F2-4's zero findings.
+5. Where a prefix has two shapes, assert a `forms` list of `{pattern, width, scoped, allocator}`: `TC-` carries `TC-<nn>` (width 2) and `TC-<FEATURE>-<nnn>` (width 3). Assert the lint evaluates an identifier against the width of the **form it matches**, not only the row's union: `TC-01` is judged under `TC-<nn>` at width 2 and `TC-SCAN-006` under `TC-<FEATURE>-<nnn>` at width 3, while a planted `TC-SCAN-01` is rejected because the three-digit form requires width 3 even though the row's `accepted` union `[2, 3]` would admit it. Assert a token matching neither declared form is rejected rather than falling back to the union.
+6. Assert the accepted-width data follows the DEC-11 union-plus-floor rule (allocation union every observed live width, `[1, 2]` floor for base-registry and change-local numeric rows, narrowed by the matching `forms` entry where one applies): `NFR` accepted `[1, 2, 3]` (for `NFR-1`..`NFR-10` and `NFR-TOOL-001`), `C` accepted `[1, 2]` (for `C-1`..`C-6`), `TC` accepted `[2, 3]` with the per-form widths above, `DC` accepted `[1]` (for `DC-1`..`DC-5`), and each change-local numeric row (`AC`, `PROOF`, `VFACT`, `PH`, `RSK`, `RFIND`, `OQ`, `DEC`, `ALT`, `F`, `NG`, `DM`) accepts `[1, 2]`. Explicitly assert the live `DC` row carries `bodyStyle: numeric` and `widths {allocation: 1, accepted: [1]}` (per spec v1.5/DEC-18), and that as a repo-local row it does not inherit the `[1, 2]` floor; a `DC` row declaring `accepted: [1, 2]` or a wider set fails the check. Assert `DEC` therefore keeps `accepted: [1, 2]` even though the catalog carries `DEC-0054`: that token is a declared `metavariable`/`example` entry (TC-IDREG-035), not a live `DEC-` identifier, so it neither widens the set nor contradicts AC-F2-4's zero findings.
 7. Assert the R12 scoped-identifier rule is declared exactly once in `rules` and is not duplicated per row.
 8. Mutate one row to drop each required field in turn and assert the check names the row and field; mutate a numeric row to a `width: not-applicable` marker with a leftover `widths` object (and vice versa) and assert it is rejected.
 
@@ -223,6 +225,7 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 
 - The live register passes; each mutated row fails with a diagnostic naming the offending prefix and field.
 - `homes`, explicit `scoped` and `forms` are present as DM-2 requires; a numeric row carries `widths`, a slug/code-native row carries `width: not-applicable`; R12 is present once in `rules`.
+- A token is judged against the width of the form it matches, so `TC-SCAN-01` fails the three-digit form while `TC-01` and `TC-SCAN-006` pass; the row's union `[2, 3]` alone never decides a form-bearing identifier.
 - The accepted-width sets follow the union-plus-floor rule and express every live identifier the catalog cites (including the one-digit `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1`, `DM-1`), so AC-F2-3 ("outside accepted") and AC-F2-4 (zero findings) are jointly satisfiable.
 
 #### TC-IDREG-003 - Grouped rows expanded; catalog prefixes covered by a row or a declared entry, including `DC-`
@@ -298,15 +301,17 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 
 **Steps**:
 
-1. Load the live register and assert success.
-2. Rewrite `schema_version` to an unknown major (for example `id-prefix-register.v2`).
-3. Invoke the loader and the check.
-4. Assert a non-zero exit and a typed diagnostic naming the unsupported major, the expected major and the file location.
-5. Assert the check does not fall back, guess or pass vacuously.
+1. Load the live register and assert success, and that `schema_version` is exactly `id-prefix-register.v1`.
+2. Rewrite `schema_version` to an unknown major (for example `id-prefix-register.v2`) and invoke the loader and the check.
+3. Assert a non-zero exit and a typed diagnostic naming the unsupported major, the expected major and the file location.
+4. **Foreign family, same major:** rewrite `schema_version` to a different family at the same major (`foo.v1`, and a second example such as `metrics-register.v1`) and assert it is **refused**: the accepted value is the exact `id-prefix-register.v1`, so a differently-named document with a v1 major is not loaded as the register, and the diagnostic names the expected exact version.
+5. Assert a malformed version string (for example `id-prefix-register` without a major, or `id-prefix-register.v1.1`) is refused rather than accepted leniently.
+6. Assert the check does not fall back, guess or pass vacuously; restore the exact version and assert success.
 
 **Expected Outcome**:
 
-- The live register loads; the mutated register is refused loudly with a typed diagnostic and non-zero exit.
+- The live register loads only under the exact `id-prefix-register.v1`; an unknown major, a foreign `*.v1` family and a malformed version are each refused loudly with a typed diagnostic and a non-zero exit.
+- No fallback path or lenient major-only match exists, so a future file named `anything.v1` cannot pass as the register.
 
 #### TC-IDREG-006 - An added row is visible with no code change
 
@@ -458,21 +463,23 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 
 **Steps**:
 
-1. Plant an identifier whose prefix is shorter than the declared minimum and is not marked live-only (for example `X-01`).
-2. Plant a lowercase prefix or lowercase segment where the grammar requires uppercase.
-3. Plant a malformed segment (empty, non-alphanumeric, or an illegal separator position).
-4. Plant a numeric body whose width is outside its row's `accepted` set (for example `PH-001` where `PH` accepts `[1, 2]`); assert the rule uses the DEC-11 `accepted` set, i.e. the union of the allocation width and every observed live width with the `[1, 2]` floor for base-registry and change-local numeric rows.
-5. Plant an extra separator (for example `PH-01-S-02` or `PH--01`).
-6. Run the check for each case.
-7. Assert the **one-digit live controls** `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1` and `DM-1` all pass, because each width lies inside its row's `accepted` set under the general union-plus-floor rule and none is renumbered.
-8. Assert the scoped and multi-width controls `NFR-1`, `NFR-10`, `NFR-TOOL-001`, `C-1`, `DC-1`..`DC-5`, `TC-01` and `TC-SCAN-006` all pass for the same reason.
-9. **Repo-local `DC-` width boundary:** assert `DC-1` and `DC-5` (width 1) pass, and plant a `DC-10` (width 2) and assert it is rejected as an out-of-`accepted` grammar finding, proving the live repo-local `DC` row's `accepted: [1]` does not inherit the DEC-11 `[1, 2]` floor that applies to base-registry and change-local rows (spec v1.5/DEC-18).
+1. Read the committed fixture `tests/fixtures/id-prefix-register/scanned-defects.md` as the table-driven input: it carries one planted grammar, width or case defect per line (the prefix-length, lowercase, malformed-segment and extra-separator classes), so assert each planted line yields exactly one finding with its expected clue. The fixture is load-bearing, not decorative: no committed fixture is left unread by a suite.
+2. Plant an identifier whose prefix is shorter than the declared minimum and is not marked live-only (for example `X-01`); assert the token is **extracted** by the declared broad predicate and then fails grammar, rather than being skipped by a narrow extractor.
+3. **Case control:** plant a lowercase **segment** inside an uppercase-led identifier where the grammar requires uppercase (`PH-01-s02`); assert the extraction predicate surfaces the token (the prefix is uppercase-led, the body class admits mixed case) and the acceptance grammar then reports the case defect. A lowercase-prefix prose token such as `dec-2` is not extracted and is not an identifier.
+4. Plant a malformed segment (empty, non-alphanumeric, or an illegal separator position).
+5. Plant a numeric body whose width is outside its row's `accepted` set (for example `PH-001` where `PH` accepts `[1, 2]`); assert the rule uses the DEC-11 `accepted` set, i.e. the union of the allocation width and every observed live width with the `[1, 2]` floor for base-registry and change-local numeric rows.
+6. Plant an extra separator (for example `PH-01-S-02` or `PH--01`).
+7. Run the check for each case.
+8. Assert the **one-digit live controls** `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1` and `DM-1` all pass, because each width lies inside its row's `accepted` set under the general union-plus-floor rule and none is renumbered.
+9. Assert the scoped and multi-width controls `NFR-1`, `NFR-10`, `NFR-TOOL-001`, `C-1`, `DC-1`..`DC-5`, `TC-01` and `TC-SCAN-006` all pass for the same reason.
+10. **Repo-local `DC-` width boundary:** assert `DC-1` and `DC-5` (width 1) pass, and plant a `DC-10` (width 2) and assert it is rejected as an out-of-`accepted` grammar finding, proving the live repo-local `DC` row's `accepted: [1]` does not inherit the DEC-11 `[1, 2]` floor that applies to base-registry and change-local rows (spec v1.5/DEC-18).
 
 **Expected Outcome**:
 
-- Each defect exits non-zero with a grammar diagnostic naming the identifier, the rule (`grammar`), the specific defect and the document location.
+- Each defect exits non-zero with a grammar diagnostic naming the identifier, the rule (`grammar`), the specific defect and the document location; each case is driven by the committed `scanned-defects.md` fixture line.
 - Every one-digit live control and every scoped/multi-width control passes, proving that "wrong width" means outside the row's `accepted` set (DEC-11 union-plus-floor) and that AC-F2-3 does not contradict the zero-findings target.
 - `DC-1`/`DC-5` pass at width 1 while `DC-10` is rejected as outside `DC`'s `accepted: [1]`, proving the repo-local `DC` row does not inherit the `[1, 2]` floor.
+- A lowercase body segment (`PH-01-s02`) is extracted and then fails grammar, and a short-prefix token likewise; neither is absent from the findings because an extractor skipped it.
 
 #### TC-IDREG-011 - A register-only R5 baseline/min-length change flips the verdict
 
@@ -537,7 +544,7 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 **Scenario Type**: Edge Case
 **Impact Level**: Critical
 **Priority**: High
-**Related IDs**: F-2, F-7, AC-F2-5, NFR-7
+**Related IDs**: F-2, F-7, AC-F2-5, AC-F7-1, DM-3, NFR-7
 **Test Type(s)**: Integration
 **Automation Level**: Automated
 **Target Layer / Location**: `tests/checks/id-prefix-register-mutants.test.ts`
@@ -545,18 +552,23 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 
 **Preconditions**:
 
-- A temporary register whose `rules.grammar` is data.
+- A temporary register whose `rules.grammar` is data read by the check; no TypeScript source change is made in any step.
+- A scanned document carrying a grammar-valid identifier (`PH-01-S02`, `TC-SCAN-006`) and a near-miss token whose defect each flip targets.
 
 **Steps**:
 
-1. Run the check on a scanned document with a grammar-valid identifier and assert zero grammar findings.
-2. Change only the register's grammar data (for example the segment separator or the allowed prefix length range) so that same identifier becomes invalid.
-3. Re-run the check without code changes.
-4. Assert a grammar finding appears for the previously valid identifier.
+1. Run the check on the grammar-valid identifiers and on the near-miss tokens; assert zero grammar findings for the valid ones and a grammar finding for each near-miss (for example `PH-01-s02`).
+2. **`segmentPattern` flip:** change only `rules.grammar.segmentPattern` in the temporary register so it accepts lowercase (for example `^[A-Za-z][A-Za-z0-9_]*$`), leaving every other field untouched; re-run and assert the previously failed lowercase token (`PH-01-s02`) is now accepted — the grammar verdict flips from the register data alone.
+3. **`casePolicy` flip:** restore, then change only `rules.grammar.casePolicy` from `uppercase` to `mixed`; re-run and assert the same lowercase token is admitted, and restore `uppercase` to assert it is a finding again.
+4. **`prefixMinLength` flip:** restore, then change only `rules.grammar.prefixMinLength` from 2 to 4; re-run and assert a two-character non-live-only prefix (for example `PH-01`) now fails with a grammar diagnostic naming the 4-character minimum; restore and assert it passes.
+5. **Separation from R5:** change only `rules.r5.minLength` (2 → 3) and assert **no new grammar finding** appears for a token whose prefix meets `grammar.prefixMinLength`; any finding that appears must be an R5 finding. Conversely, changing only `grammar.prefixMinLength` must not change R5's verdict, proving the grammar minimum and the R5 minimum are two data parameters, not one.
+6. Assert no code file differs between any two runs; restore the data and assert the original verdict returns.
 
 **Expected Outcome**:
 
-- The grammar verdict flips from a register-only mutation; the check holds no grammar constant.
+- Each of `grammar.segmentPattern`, `grammar.casePolicy` and `grammar.prefixMinLength` alone flips the grammar verdict with no source change, and the check holds none of them as a constant.
+- `r5.minLength` never produces a grammar finding and `grammar.prefixMinLength` never produces an R5 finding, so an R5 parameter cannot silently drive the grammar rule.
+- No code file differs between the runs; the delivered verdict is restored by restoring the data.
 
 #### TC-IDREG-014 - An unregistered prefix in a declared `scan.documents` file fails
 
@@ -630,14 +642,18 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 **Steps**:
 
 1. Assert `scan.documents` names the catalog, the structured-change-artifacts identifier-bearing design chapters, its `schemas/` and its `examples/` (an explicit document list, not a glob).
-2. Assert identifiers in those artifacts are checked against the register (plant one invalid identifier in a temporary copy and observe a finding).
-3. Assert `scan.contracts` exists and is an empty list at delivery.
-4. Add a contracts path to `scan.contracts` and a valid identifier in a temporary contract file; assert the check scans it with no code change, and that an invalid identifier in the populated contract produces a grammar finding.
-5. Assert the scan scope declares the register itself and the catalog (a pinned-scope assertion).
+2. **Extraction predicate:** assert `rules.extract.pattern` is the delivered broad matcher (`\b[A-Z][A-Z0-9]{0,4}-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\b`): the prefix class is **uppercase-led** while the body class admits mixed case, so a lowercase body segment or a short-prefix defect is surfaced and then judged by the catalog acceptance grammar declared in `rules.grammar` (`segmentPattern`, `casePolicy`, `prefixMinLength`), rather than being skipped. Assert `prefixSplit: first-hyphen` and the declared `read`/`skip` lists (prose, inline code and fenced code read; URLs, file paths and line references skipped). Plant a lowercase-segment token (`PH-01-s02`) and a one-character-prefix token in a scanned document and assert each is **extracted and then fails grammar**, not absent from the findings; assert a lowercase-prefix prose token such as `dec-2` is not extracted.
+3. Assert identifiers in those artifacts are checked against the register (plant one invalid identifier in a temporary copy and observe a finding).
+4. Assert `scan.contracts` exists and is an empty list at delivery.
+5. Add a contracts path to `scan.contracts` and a valid identifier in a temporary contract file; assert the check scans it with no code change, and that an invalid identifier in the populated contract produces a grammar finding.
+6. **Scan-path containment:** declare a path containing `..` (for example `../outside.md` or `doc/../../etc/passwd`) in each of `scan.documents`, `scan.registers` and `scan.contracts` in a temporary register; assert the check refuses it (a scan finding or typed diagnostic) instead of reading a file outside the repository root, and that the message names the offending declared path. Assert a legitimate in-root path in the same list still scans, and that the resolved path of every declared entry stays under the root.
+7. Assert the scan scope declares the register itself and the catalog (a pinned-scope assertion).
 
 **Expected Outcome**:
 
 - The design/schema/example corpus is scanned; the contracts entry is present and empty and becomes effective by data alone when populated.
+- The extraction predicate is the broad, uppercase-led matcher whose body class admits mixed case: a lowercase body segment or a short-prefix token is extracted and then rejected by the acceptance grammar, never silently omitted; a lowercase-prefix prose token is not extracted.
+- A declared scan path that escapes the root is refused, and every accepted declared path resolves inside the repository.
 
 #### TC-IDREG-017 - Tracker keys and story codes are exempt
 
@@ -709,15 +725,17 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 **Steps**:
 
 1. Assert `PH-01-S02`, `TC-SCAN-006`, `NFR-TOOL-001` and `CEO-D-...` in scanned documents produce no finding when cited in full, each width lying in its row's `accepted` set.
-2. Assert `CEO-D-...` is accepted only because the `CEO` row declares a one-character scope-segment allowance: the allowance is data on that row, not a blanket one-character-segment rule. Assert a one-character segment on a row without the allowance fails the grammar.
-3. **Bodyless scope citation:** assert the token `CEO-D` (what the extraction yields from `CEO-D-…`/`CEO-D-`) produces no finding and is not treated as an item; assert it is not allocatable and that allocation never mints it. Cross-reference the same rule for `NFR-TOOL` in TC-IDREG-035.
-4. Assert a bodyless citation such as `TC-SCAN` is treated as a citation (no finding, not allocatable) while a malformed, non-conforming scope chain is still reported as a grammar finding; only a full identifier (prefix plus the item's own body segment) is checked and allocatable.
-5. Assert the scoped identifiers are validated against their row's width and body style, not a hard-coded width.
-6. Assert R12's "cite in full" statement is read from the rules block.
+2. **Per-form width:** assert `TC-SCAN-006` is judged under the `TC-<FEATURE>-<nnn>` form at width 3 and `TC-01` under the `TC-<nn>` form at width 2, and that a planted `TC-SCAN-01` fails because the three-digit form requires width 3 even though the row's union `[2, 3]` admits width 2 (cross-referenced in TC-IDREG-002). Assert a scoped identifier matching neither declared form is rejected rather than falling back to the union.
+3. Assert `CEO-D-...` is accepted only because the `CEO` row declares a one-character scope-segment allowance: the allowance is data on that row, not a blanket one-character-segment rule. Assert a one-character segment on a row without the allowance fails the grammar.
+4. **Bodyless scope citation:** assert the token `CEO-D` (what the extraction yields from `CEO-D-…`/`CEO-D-`) produces no finding and is not treated as an item; assert it is not allocatable and that allocation never mints it. Cross-reference the same rule for `NFR-TOOL` in TC-IDREG-035.
+5. Assert a bodyless citation such as `TC-SCAN` is treated as a citation (no finding, not allocatable) while a malformed, non-conforming scope chain is still reported as a grammar finding; only a full identifier (prefix plus the item's own body segment) is checked and allocatable.
+6. Assert the scoped identifiers are validated against their row's width and body style, not a hard-coded width, and against the matching form's width where the row declares `forms`.
+7. Assert R12's "cite in full" statement is read from the rules block.
 
 **Expected Outcome**:
 
 - Full scoped identifiers, including `CEO-D-...` under its declared allowance, are accepted under R12; the allowance is data, not a blanket one-character rule.
+- `TC-SCAN-006` passes at the three-digit form's width while `TC-SCAN-01` fails it, so the per-form width is enforced rather than the row's union alone.
 - A bodyless `CEO-D` (or `NFR-TOOL`) citation is not an item and produces no finding; only a full identifier is checked and allocatable.
 
 #### TC-IDREG-020 - Code-native `API-`/`EVT-` names are exempt
@@ -819,12 +837,14 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 3. Assert each entry either cites an artifact or explicitly states that no evidence exists.
 4. Assert no grandfather prefix appears in the allocatable-row set and that the loader returns it as non-allocatable.
 5. Assert an attempted allocation against a grandfather prefix fails with a typed diagnostic.
-6. **Accounted, not a finding:** place a token using a grandfathered prefix in a temporary copy of a `scan.documents` file, run the check, and assert **no** scan-scope finding is reported for it — the prefix is accounted for by its entry, not treated as an unregistered prefix (AC-F3-1). Assert a genuinely unregistered prefix planted in the same document still fails, so the exemption is not a blanket pass.
-7. Assert the grandfathered prefix is in the register's accounted set (cross-referenced in TC-IDREG-025), so an entry is neither unaccounted nor a finding while remaining non-allocatable.
+6. **Retired row is not an allocation source:** in a temporary register, mark a row `status: retired` (the loader derives `allocatable: false` when the status is retired, per DEC-9) and assert `requireAllocatablePrefix` refuses it with the `register.not-allocatable` diagnostic even though a plain prefix lookup still returns the row. Assert a live active row of the same shape is still returned as allocatable, so the control is not vacuous.
+7. **Accounted, not a finding:** place a token using a grandfathered prefix in a temporary copy of a `scan.documents` file, run the check, and assert **no** scan-scope finding is reported for it — the prefix is accounted for by its entry, not treated as an unregistered prefix (AC-F3-1). Assert a genuinely unregistered prefix planted in the same document still fails, so the exemption is not a blanket pass.
+8. Assert the grandfathered prefix is in the register's accounted set (cross-referenced in TC-IDREG-025), so an entry is neither unaccounted nor a finding while remaining non-allocatable.
 
 **Expected Outcome**:
 
 - Every grandfather entry has the full observed shape and no semantics; it cannot be used for new allocation.
+- A retired row is never handed out as an allocation source; the `register.not-allocatable` refusal is asserted while a plain lookup still resolves the row.
 - A prefix with a grandfathered entry produces no scan-scope finding and counts as accounted, while an unregistered prefix is still reported.
 
 #### TC-IDREG-024 - Legacy meanings cite establishing evidence only
@@ -866,6 +886,7 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 **Preconditions**:
 
 - The one-time inventory over `doc/**` (including change folders) is recorded in the register as inventory evidence; the permanent lint does not rescan change folders.
+- The inventory was gathered with the declared extraction predicate, which is uppercase-led over the prefix while its body class admits mixed case (so a lowercase body segment such as `PH-01-s02` is counted and classified and then rejected by the acceptance grammar, never dropped, while a lowercase-prefix prose token such as `dec-2` is not extracted); conformance is still judged against the acceptance grammar, not by the extractor.
 
 **Steps**:
 
@@ -875,16 +896,20 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 4. Assert a grandfathered prefix is counted as **accounted** — it is never in the unaccounted difference and never a scan-scope finding (cross-referenced in TC-IDREG-023) — and that it stays non-allocatable, so accounting does not become allocation.
 5. Assert the set difference (declared census minus accounted-for) is empty; assert the check is not a live scan of every change folder.
 6. Assert the accounting is deterministic: a second run yields the same set, and the accounted-for set can grow only through a register change (a row, a grandfather entry or a reasoned exemption).
+7. **No tautological assertion:** assert the accounting is proven by the empty set difference and the register's `unaccounted: 0` value, never by comparing the census to a value re-read from the same register (a line of that shape can never fail and is removed, not kept).
 
 **Expected Outcome**:
 
 - Zero prefixes in the declared census are unaccounted; the register is the recorded result of the one-time inventory, not a live rescan of history.
+- A lowercase body segment inside an uppercase-led identifier from the inventory is classified by the broad extraction predicate and then judged by the acceptance grammar, so the census is not narrowed by a case-sensitive body class.
 - A grandfathered prefix counts as accounted and is neither an unaccounted prefix nor a scan-scope finding, while remaining non-allocatable.
 - A new prefix introduced later fails this accounting until a row, grandfather entry or exemption is added.
+- Every assertion in this scenario can fail: no comparison re-reads the same register value as its own expected value.
 
 **Notes / Clarifications**:
 
 - This test asserts the accounting property over the declared census, not a fragile count: the empty set difference is the invariant, and the accounted-for set may grow.
+- The census is the register's own recorded evidence, gathered once with the broad, uppercase-led extraction predicate whose body class admits mixed case; the permanent lint neither rescans change folders nor narrows the corpus to case-sensitive body matches.
 
 #### TC-IDREG-026 - The delivered tree yields zero findings
 
@@ -1041,10 +1066,12 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 2. Assert the new check is present in the inventory and the topology's additions-only model.
 3. Assert no existing check, job or step was removed or reordered (compare against the declared lists; additions are allowed).
 4. Assert no existing identifier was renamed (a static scan of the register rows and cited examples).
+5. **The aggregate membership assertion is not vacuous:** the `tests/checks/ci-checks.test.ts` aggregate-chain assertion must invoke the production predicate over a mutated copy (for example `membershipFailures(chain.replace(...))` or `scanBindingness(...)`) and assert the failure diagnostic naming the missing member, exactly as the binding suite does. Assert no test asserts merely that its own string replacement removed the member; a mutated copy that drops the member must fail a production assertion, and the suite must fail if the real membership check stops working.
 
 **Expected Outcome**:
 
 - The meta-tests are green with the addition; any removal or reorder fails; no identifier rename is observed.
+- The aggregate-chain assertion runs a production predicate and fails with a diagnostic when the member is dropped; no test asserts the result of its own string mutation.
 
 #### TC-IDREG-032 - One loader seam; no catalog rule is a code constant
 
@@ -1066,12 +1093,17 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 1. Assert a lookup returns prefix, kind (`identifies`), scope, body style, `widths`, `forms` and `scoped` from the row, with no fallback table in the check.
 2. **Parse-path property:** assert the check imports no YAML parser and imports the loader (`scripts/checks/id-prefix/register-loader.ts`); assert no other module parses the register (the loader is the only parse path).
 3. **Literal property:** assert no string literal in the check equals a registered prefix (for example `NFR`, `TC`, `C`), an exemption value or pattern (for example `GH-`, `M<n>-S<n>`, `UTF-8`, `INV-`), an abbreviation `value` (for example `API`, `RTC`), or a scope value (for example `change-local`, `repo-local`); assert no width literal appears outside the loader's schema handling.
-4. **Row-derived property:** assert a register-only width change (for example amending `NFR` accepted widths in a temporary register) changes the derived value with no code edit, and a register-only prefix addition is returned by the lookup.
-5. Treat the data-flip cases TC-IDREG-011/012/013 as the primary proof; this case is their structural complement.
+4. **Grammar-character-class property:** assert the check holds no character-class regex used as a grammar rule — no `[A-Z]`, `[a-z]`, `[0-9]` or equivalent literal that classifies a segment or decides case. Segment conformance must read `grammar.segmentPattern`/`grammar.numericPattern` and case must read `grammar.casePolicy`; the source scan must **reject** a reintroduced hardcoded segment or case regex, so the rules-as-data property cannot regress silently.
+5. **Grammar-minimum property:** assert the grammar prefix minimum reads `rules.grammar.prefixMinLength`, and that `rules.r5.minLength` is referenced only by the R5 condition and never by the grammar prefix-minimum branch (the behavioural proof is TC-IDREG-013 step 5).
+6. **Row-derived property:** assert a register-only width change (for example amending `NFR` accepted widths in a temporary register) changes the derived value with no code edit, and a register-only prefix addition is returned by the lookup.
+7. **Clean-up:** assert the suite exports no type or value kept only to silence an unused import; the dead type export is removed and only the imports actually used remain.
+8. Treat the data-flip cases TC-IDREG-011/012/013 as the primary proof; this case is their structural complement.
 
 **Expected Outcome**:
 
-- One loader is the only parse path; the check holds no string literal of the named classes and no width literal outside the loader; values are row-derived and change on a data-only mutation.
+- One loader is the only parse path; the check holds no string literal of the named classes, no grammar character-class regex and no width literal outside the loader; values are row-derived and change on a data-only mutation.
+- The grammar minimum is `grammar.prefixMinLength`, never `r5.minLength`; the source scan rejects a reintroduced segment or case regex.
+- The suite carries no dead type export kept only for an unused import.
 
 #### TC-IDREG-033 - Every failure names rule, token and location
 
@@ -1172,47 +1204,48 @@ API-# and EVT-# are N/A per spec §8.1 and §8.2; this change exposes no HTTP or
 
 - **Environment:** local developer checkout, the CI `ts-invariants` job (the lint) and the `ts-test` job (the suites); Bun and Node only. No database, network, container or external service. The `yaml` package already pinned in the workspace is the only parser.
 - **Isolation:** every mutation test creates a temporary workspace with `mkdtempSync` and copies only the register, the scanned fixture documents and the check/loader sources it needs; it removes the workspace in a `finally` block. The live repository is never mutated by a test.
-- **Fixtures:** committed case definitions live under `tests/fixtures/id-prefix-register/` (base register excerpts and scanned snippets per rule family); fixtures are data, never `*.test.ts`, so they are not discovered as suites.
-- **Test data:** planted prefixes and identifiers are synthetic and reserved for fixtures (`PR`/`PRC` where `PRC` is a **temporary** `r5.baseline` entry only, `PRJ`/`PRC` at Hamming distance 1, an unadmitted `MS`, the malformed `PH-` variants, `ZZ` for the added-row case, and the `not-adopted` design patterns). Baseline controls use the real complete baseline: the strict-prefix control is `C`/`CEO`, the equal-length Hamming controls are `AC`/`DC`, `TC`/`DC`, `DM`/`DC` and `ADR`/`PDR`, and the `RTC`/`TC` pair is the not-a-collision control; the data-only flip removes `DC`, then `CEO`, from the temporary baseline. Accepted-width controls use the real `NFR-1`, `NFR-10`, `NFR-TOOL-001`, `C-1`, `DC-1`..`DC-5`, `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1`, `DM-1`, `TC-01` and `TC-SCAN-006`, plus `DEC-2` as a second live two-digit-width control. Metavariable controls use `ACME-123`, `REPO-SLUG`, `UPPER-DASH`, `YYYY-MM`, the catalog's `DEC-0054` (the exempt exact-value entry) and `DEC-0055` (the non-exempt width-4 control that must still fail); the bodyless controls are `CEO-D` and `NFR-TOOL` against their full forms `CEO-D-01` and `NFR-TOOL-001`. No real identifier is renamed, and planted tokens must not collide with a real repository identifier.
+- **Fixtures:** committed case definitions live under `tests/fixtures/id-prefix-register/` (base register excerpts and scanned snippets per rule family); fixtures are data, never `*.test.ts`, so they are not discovered as suites. The committed `tests/fixtures/id-prefix-register/scanned-defects.md` is read by the table-driven grammar case TC-IDREG-010, so no committed fixture is decorative.
+- **Test data:** planted prefixes and identifiers are synthetic and reserved for fixtures (`PR`/`PRC` where `PRC` is a **temporary** `r5.baseline` entry only, `PRJ`/`PRC` at Hamming distance 1, an unadmitted `MS`, the malformed `PH-` variants, `ZZ` for the added-row case, and the `not-adopted` design patterns). Baseline controls use the real complete baseline: the strict-prefix control is `C`/`CEO`, the equal-length Hamming controls are `AC`/`DC`, `TC`/`DC`, `DM`/`DC` and `ADR`/`PDR`, and the `RTC`/`TC` pair is the not-a-collision control; the data-only flip removes `DC`, then `CEO`, from the temporary baseline. Accepted-width controls use the real `NFR-1`, `NFR-10`, `NFR-TOOL-001`, `C-1`, `DC-1`..`DC-5`, `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1`, `DM-1`, `TC-01` and `TC-SCAN-006`, plus `DEC-2` as a second live two-digit-width control. Per-form width controls are `TC-01` under `TC-<nn>` (width 2), `TC-SCAN-006` under `TC-<FEATURE>-<nnn>` (width 3) and `TC-SCAN-01` as the rejected three-digit-form token. The case control is `PH-01-s02` (lowercase body segment inside an uppercase-led identifier), extracted by the broad predicate and then rejected by the acceptance grammar; a lowercase-prefix prose token (`dec-2`) is not extracted. Grammar-flip fixtures change one of `grammar.segmentPattern`, `grammar.casePolicy` or `grammar.prefixMinLength` per run, and a separate control changes only `r5.minLength` and expects no grammar finding. Metavariable controls use `ACME-123`, `REPO-SLUG`, `UPPER-DASH`, `YYYY-MM`, the catalog's `DEC-0054` (the exempt exact-value entry) and `DEC-0055` (the non-exempt width-4 control that must still fail); the bodyless controls are `CEO-D` and `NFR-TOOL` against their full forms `CEO-D-01` and `NFR-TOOL-001`. Schema controls are `id-prefix-register.v2`, a foreign `foo.v1`, and the malformed `id-prefix-register` and `id-prefix-register.v1.1`. Allocation controls mark a temporary row `status: retired` and compare it with an active row of the same shape. Containment controls declare `../outside.md` (and a deeper `doc/../../etc/passwd`) in `scan.documents`, `scan.registers` and `scan.contracts`. No real identifier is renamed, and planted tokens must not collide with a real repository identifier.
 - **Determinism:** the check reads only committed files and the injected temporary workspace; no ambient configuration, clock, random source or network. Findings are compared as ordered values including locations.
 - **No mocks of the parser or filesystem:** real temporary files and the real pinned parser are used so the test exercises the production read path. Network absence is enforced by the check's own design (no imports of network modules) and asserted.
+- **Assertion quality:** every assertion can fail against a plausible regression. No test asserts the result of its own string mutation or compares a value re-read from the same source as its own expectation; a wiring assertion invokes the production predicate over a mutated copy and asserts the failure diagnostic.
 
 ## 7. Automation Plan and Implementation Mapping
 
 | TC ID | Test file to create/update | Execution command | Mocking / notes | Status |
 |-------|---------------------------|-------------------|-----------------|--------|
 | TC-IDREG-001 | `tests/checks/id-prefix-register.test.ts` | `bun test tests/checks/id-prefix-register.test.ts` | Real register + pinned parser; row-or-declared-entry coverage incl. `DC` | To Implement |
-| TC-IDREG-002 | `tests/checks/id-prefix-register.test.ts` | same | Temporary row mutations; numeric widths vs `width: not-applicable`; `DEC` `[1, 2]` pinned against `DEC-0054` | To Implement |
+| TC-IDREG-002 | `tests/checks/id-prefix-register.test.ts` | same | Temporary row mutations; per-form widths (`TC-SCAN-01` rejected, `TC-01`/`TC-SCAN-006` pass); `DEC` `[1, 2]` pinned against `DEC-0054` | To Implement |
 | TC-IDREG-003 | `tests/checks/id-prefix-register.test.ts` | same | Catalog-to-register coverage scan incl. declared entries and `DC` | To Implement |
 | TC-IDREG-004 | `tests/checks/id-prefix-register.test.ts` | same | Artifact path existence; `C`/`NFR`/`DC` evidence | To Implement |
-| TC-IDREG-005 | `tests/checks/id-prefix-register-mutants.test.ts` | `bun test tests/checks/id-prefix-register-mutants.test.ts` | Temporary `schema_version` mutation | To Implement |
+| TC-IDREG-005 | `tests/checks/id-prefix-register-mutants.test.ts` | `bun test tests/checks/id-prefix-register-mutants.test.ts` | Exact `id-prefix-register.v1`; `.v2`, foreign `foo.v1`, malformed versions | To Implement |
 | TC-IDREG-006 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Temporary added row | To Implement |
 | TC-IDREG-007 | `tests/checks/id-prefix-register-mutants.test.ts` | same | `tests/fixtures/id-prefix-register/r5-strict/`; new `PR` vs temporary baseline `PRC`; `C`/`CEO` admitted | To Implement |
 | TC-IDREG-008 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Hamming-at-equal-length; `RTC`/`TC` not a collision; `C`/`CEO`, `AC`/`DC`, `TC`/`DC`, `DM`/`DC`, `ADR`/`PDR` admitted by the complete baseline | To Implement |
 | TC-IDREG-009 | `tests/checks/id-prefix-register-mutants.test.ts` | same | R11 collision case | To Implement |
-| TC-IDREG-010 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Table-driven grammar cases; one-digit accepted-width controls | To Implement |
+| TC-IDREG-010 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Table-driven from `tests/fixtures/id-prefix-register/scanned-defects.md`; one-digit accepted-width controls; lowercase segment (`PH-01-s02`) extracted then rejected | To Implement |
 | TC-IDREG-011 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Data-only R5 baseline/min-length mutation; remove `DC` then `CEO` from the temporary baseline | To Implement |
 | TC-IDREG-012 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Data-only R11 mutation | To Implement |
-| TC-IDREG-013 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Data-only grammar mutation | To Implement |
+| TC-IDREG-013 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Data-only flips of `segmentPattern`, `casePolicy`, `prefixMinLength`; `r5.minLength` produces no grammar finding | To Implement |
 | TC-IDREG-014 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Temporary scanned document | To Implement |
 | TC-IDREG-015 | `tests/checks/id-prefix-register-mutants.test.ts` | same | Excluded doc + declared token | To Implement |
-| TC-IDREG-016 | `tests/checks/id-prefix-register.test.ts` and `-mutants` | both commands | Scope assertions + contracts data seam | To Implement |
+| TC-IDREG-016 | `tests/checks/id-prefix-register.test.ts` and `-mutants` | both commands | Extraction predicate (uppercase-led prefix, mixed-case body) + scope assertions + contracts data seam + `..` containment | To Implement |
 | TC-IDREG-017 | `tests/checks/id-prefix-register.test.ts` | `bun test tests/checks/id-prefix-register.test.ts` | `GH-`, `M<n>-S<n>` tokens | To Implement |
 | TC-IDREG-018 | `tests/checks/id-prefix-register.test.ts` | same | `F-`, `C-` live-only | To Implement |
-| TC-IDREG-019 | `tests/checks/id-prefix-register.test.ts` | same | Scoped identifiers under R12; bodyless `CEO-D` citation | To Implement |
+| TC-IDREG-019 | `tests/checks/id-prefix-register.test.ts` | same | Scoped identifiers under R12; per-form width (`TC-SCAN-01` rejected); bodyless `CEO-D` citation | To Implement |
 | TC-IDREG-020 | `tests/checks/id-prefix-register.test.ts` | same | `API-`, `EVT-` names | To Implement |
 | TC-IDREG-021 | `tests/checks/id-prefix-register.test.ts` | same | `UTF-8`, `ISO-8601`, `SHA-256`; metavariable class cross-ref | To Implement |
 | TC-IDREG-022 | `tests/checks/id-prefix-register.test.ts` | same | `CG-` external | To Implement |
-| TC-IDREG-023 | `tests/checks/id-prefix-register.test.ts` | same | Grandfather shape + non-allocatable + accounted-not-a-finding control | To Implement |
+| TC-IDREG-023 | `tests/checks/id-prefix-register.test.ts` | same | Grandfather shape + non-allocatable + retired-row refusal + accounted-not-a-finding control | To Implement |
 | TC-IDREG-024 | `tests/checks/id-prefix-register.test.ts` | same | Evidence resolution | To Implement |
-| TC-IDREG-025 | `tests/checks/id-prefix-register.test.ts` | same | Census accounting; grandfathered prefixes counted as accounted | To Implement |
+| TC-IDREG-025 | `tests/checks/id-prefix-register.test.ts` | same | Census accounting over the declared evidence (uppercase-led predicate, mixed-case body); grandfathered prefixes counted as accounted; no self-comparison assertion | To Implement |
 | TC-IDREG-026 | `tests/checks/id-prefix-register.test.ts` | same, plus `bun run scripts/checks/id-prefix-register.ts` | Live-tree invocation; complete-baseline admissions and `DEC-0054` | To Implement |
 | TC-IDREG-027 | `tests/checks/id-prefix-register.test.ts` | same | Two-run diff, no-network assertion, timer | To Implement |
 | TC-IDREG-028 | `tests/checks/id-prefix-register-binding.test.ts` | `bun test tests/checks/id-prefix-register-binding.test.ts` | Reads manifest + workflow text | To Implement |
 | TC-IDREG-029 | `tests/checks/id-prefix-register-binding.test.ts` + `tests/checks/ci-checks.test.ts` + `tests/checks/ci-wiring.test.ts` | `bun test tests/checks` | Temporary workflow/manifest copies | To Implement |
 | TC-IDREG-030 | `tests/checks/id-prefix-register-mutants.test.ts` | `bun test tests/checks/id-prefix-register-mutants.test.ts` | Three planted cases + green control | To Implement |
-| TC-IDREG-031 | `scripts/checks/ci-topology.ts`, `scripts/checks/ci-bindingness.ts`, `tests/checks/ci-checks.test.ts`, `tests/checks/ci-wiring.test.ts` | `bun test tests/checks/ci-*.test.ts` and `bun run scripts/checks/ci-topology.ts` | Additions-only assertions | Existing – Update |
-| TC-IDREG-032 | `tests/checks/id-prefix-register.test.ts` + source scan | `bun test tests/checks/id-prefix-register.test.ts` | Parse path + literal-class properties; data flips primary | To Implement |
+| TC-IDREG-031 | `scripts/checks/ci-topology.ts`, `scripts/checks/ci-bindingness.ts`, `tests/checks/ci-checks.test.ts`, `tests/checks/ci-wiring.test.ts` | `bun test tests/checks/ci-*.test.ts` and `bun run scripts/checks/ci-topology.ts` | Additions-only assertions; aggregate membership runs a production predicate over the mutated chain | Existing – Update |
+| TC-IDREG-032 | `tests/checks/id-prefix-register.test.ts` + source scan | `bun test tests/checks/id-prefix-register.test.ts` | Parse path + literal-class + grammar-character-class properties; `r5.minLength` not the grammar minimum; dead export removed | To Implement |
 | TC-IDREG-033 | `tests/checks/id-prefix-register-mutants.test.ts` | same mutants command | Diagnostic-completeness assertions | To Implement |
 | TC-IDREG-034 | `tests/checks/id-prefix-register.test.ts` | `bun test tests/checks/id-prefix-register.test.ts` | `not-adopted` patterns + `MET`/`CEO` controls | To Implement |
 | TC-IDREG-035 | `tests/checks/id-prefix-register.test.ts` | same | Metavariable/example class incl. `DEC-0054` vs `DEC` `[1, 2]`; bodyless scope citation | To Implement |
@@ -1240,6 +1273,11 @@ Run the narrow suite while iterating, then `pnpm check` (or `pnpm test && bun ru
 - **Wiring meta-tests reject the addition (spec RSK-4).** Mitigation: TC-IDREG-028/029/031 assert additions-only topology and updated inventory/bindingness before merge.
 - **The T2 seam is wrong in shape (spec RSK-5).** Mitigation: TC-IDREG-016 proves the contracts entry is data and populated without code; TC-IDREG-032 proves a single loader.
 - **Scope narrowing hides violations (spec RSK-7).** Mitigation: TC-IDREG-015 requires a reason per exclusion and TC-IDREG-016 pins the register and catalog in scope.
+- **The grammar is hardcoded again and an R5 parameter silently drives it (review iteration 1, F-1).** A check that classifies segments with a literal character-class regex, or reads `r5.minLength` for the grammar minimum, defeats the change's headline promise. Mitigation: TC-IDREG-013 flips `segmentPattern`, `casePolicy` and `prefixMinLength` one at a time and asserts `r5.minLength` produces no grammar finding; TC-IDREG-032 rejects a reintroduced segment/case regex and pins the grammar minimum to `grammar.prefixMinLength`.
+- **A form-bearing row's per-form width is loaded but never enforced (review F-2).** The `TC-<FEATURE>-<nnn>` width of 3 is then only a union member. Mitigation: TC-IDREG-002/019 require `TC-SCAN-01` to fail the three-digit form while `TC-01` and `TC-SCAN-006` pass.
+- **The extraction predicate is narrowed back to the strict catalog grammar, or widened past it (review F-3).** Narrowing hides the lowercase and short-prefix defects AC-F2-3 requires; widening changes what counts as prose. Mitigation: TC-IDREG-016/025 pin the delivered predicate as the broad, uppercase-led matcher whose body class admits mixed case, distinct from the acceptance grammar, and TC-IDREG-010 drives both classes from the committed fixture.
+- **A test asserts its own mutation or re-reads its own expectation (review F-4, F-5).** Such an assertion cannot fail and gives false assurance. Mitigation: TC-IDREG-031 requires the aggregate membership assertion to run the production predicate over a mutated chain, and TC-IDREG-025 requires the census assertion to be the empty set difference, not a self-comparison.
+- **A retired row or an escaped scan path is accepted (review F-8, F-9, F-10).** A retired row handed out as an allocation source contradicts DEC-9; a foreign `*.v1` family or a `..` path is laxer than the declared contract. Mitigation: TC-IDREG-023 asserts the `register.not-allocatable` refusal for a retired row, TC-IDREG-005 requires the exact `id-prefix-register.v1` identity, and TC-IDREG-016 refuses a declared path that escapes the root.
 - **Test brittleness from absolute counts.** Mitigation: assert set differences, floors and structural properties (per the testing strategy's invariant-authoring rules), not growth-sensitive counts.
 
 ### 8.2 Assumptions
@@ -1248,8 +1286,8 @@ Run the narrow suite while iterating, then `pnpm check` (or `pnpm test && bun ru
 - The register's `r5.baseline` names every prefix registered at the baseline (the complete 26-prefix initial register), so admission is a property of baseline membership rather than a curated pair list, and a row added by this change cannot re-open a collision.
 - The repository's pinned `yaml` parser is the only reader; no second parser is introduced.
 - The `ts-invariants` job admits an additional static check under the additions-only topology rule without an exception.
-- The inventory corpus is `doc/**`; the permanent lint scans only the declared corpus, excluding historical review/working records with a recorded reason.
-- The delivered commit is the verification point; `chg-GH-441-plan.yaml` declares the phases and suite ownership, and this plan derives from the spec (v1.6) as the truth where the two differ.
+- The inventory corpus is `doc/**`; the permanent lint scans only the declared corpus, excluding historical review/working records with a recorded reason. The declared extraction predicate is deliberately broader than the acceptance grammar: its prefix class is uppercase-led while its body class admits mixed case, so a lowercase body segment or a short-prefix defect becomes a grammar finding instead of escaping extraction; a lowercase-prefix prose token is not an identifier.
+- The delivered commit is the verification point; `chg-GH-441-plan.yaml` declares the phases and suite ownership, and this plan derives from the spec (v1.7) as the truth where the two differ.
 
 ### 8.3 Open Questions
 
@@ -1264,6 +1302,7 @@ None. The spec's §14 records no open questions; the former ones are settled as 
 | 1.2 | 2026-11-30 | @test-plan-writer | DoR iteration-2 remediation derived from spec v1.4: 35 scenarios, all 22 ACs still covered (TC-IDREG-001..035). R5 is pinned to Hamming distance 1 between equal-length prefixes plus a separate strict-prefix condition; TC-IDREG-008 adds the `RTC`/`TC` not-a-collision control and the baseline `C`/`CEO` control while a non-baseline `PR` against baseline `PRC` still fails, and TC-IDREG-011 flips on `r5.baseline`/minimum-length data (DEC-12, finding 15/19). The live repo-local `DC-` row is asserted in TC-IDREG-001/003 and its `ODR-0002`/`ODR-0003` evidence in TC-IDREG-004 (DEC-18, finding 16). TC-IDREG-002/010 apply the DEC-11 union-plus-floor rule and add the one-digit live controls `RSK-1`, `F-1`, `DEC-1`, `OQ-1`, `ALT-1`, `NG-1`, `DM-1`; TC-IDREG-001/002 distinguish allocatable rows from declared entries and assert `width: not-applicable` for slug/code-native rows (finding 16/17). New TC-IDREG-035 covers the `metavariable`/`example` class (exact value or `*` wildcard, never regex) and bodyless scope citations (`CEO-D`, `NFR-TOOL`); TC-IDREG-019 and TC-IDREG-021 cross-reference them (DEC-19, finding 18). |
 | 1.3 | 2026-11-30 | @test-plan-writer | Pinned the `DC` row widths to spec v1.5/DEC-18: TC-IDREG-002 asserts `bodyStyle: numeric` and `widths {allocation: 1, accepted: [1]}`, and TC-IDREG-010 asserts `DC-1`/`DC-5` pass while a planted `DC-10` is rejected as out-of-`accepted`, proving the repo-local row does not inherit DEC-11's `[1, 2]` floor. No scenario count or coverage change (still 35 scenarios, all 22 ACs). |
 | 1.4 | 2026-12-01 | @test-plan-writer | DoR iteration-3 remediation derived from spec v1.6 (findings 20-22); still 35 scenarios and 22 ACs. **Finding 20:** R5 now runs over the complete registered-prefix baseline (every prefix registered at the baseline), so TC-IDREG-007/008/011 pin the 26-prefix baseline, both-sides admission and a new non-baseline `PR` against a temporary baseline `PRC`; TC-IDREG-008 adds the `C`/`CEO`, `AC`/`DC`, `TC`/`DC`, `DM`/`DC` and `ADR`/`PDR` no-finding controls and states that `status: live-only` does not admit a pair; TC-IDREG-011 flips on baseline data (removing `DC` reproduces exactly the three `DC` collisions, removing `CEO` the `C`/`CEO` collision) and TC-IDREG-026 attributes the green tree to the complete baseline. **Finding 21:** TC-IDREG-035 adds the catalog's `DEC-0054` as a `metavariable`/`example` entry with its reason, asserts it does not widen `DEC`'s `accepted: [1, 2]`, and keeps `DEC-1`/`DEC-2` live while a non-exempt `DEC-0055` still fails; TC-IDREG-002 cross-references the pinning. **Finding 22:** TC-IDREG-023 asserts a grandfathered prefix is accounted for, not a scan-scope finding, while staying non-allocatable, and TC-IDREG-025 counts it as accounted; AC-F3-1/F-4-1/F-4-3, §3.1-§3.3, §6 test data, the automation map and the risks are updated accordingly. |
+| 1.5 | 2026-12-01 | @test-plan-writer | Review iteration-1 remediation and the spec v1.7 extraction-predicate reconciliation; still 35 scenarios and 22 ACs, every AC covered and no unresolved placeholder. **F-1 (blocking):** TC-IDREG-013 now flips `grammar.segmentPattern`, `grammar.casePolicy` and `grammar.prefixMinLength` one at a time and asserts `r5.minLength` produces no grammar finding; TC-IDREG-032 adds a grammar-character-class property that rejects a reintroduced segment/case regex and pins the grammar minimum to `grammar.prefixMinLength`. **F-2:** TC-IDREG-002/019 assert per-form widths — the `TC-<FEATURE>-<nnn>` form enforces width 3, so `TC-SCAN-01` fails while `TC-01` and `TC-SCAN-006` pass despite the row's union `[2, 3]`. **F-3:** TC-IDREG-016/025 state the declared extraction predicate as the delivered broad, uppercase-led matcher whose body class admits mixed case, distinct from the acceptance grammar, so a lowercase body segment or short-prefix token is extracted and then fails grammar rather than being skipped; a lowercase-prefix prose token is not extracted. **F-4:** TC-IDREG-031 requires the aggregate membership assertion to run a production predicate over a mutated chain and assert its diagnostic, not its own string replacement. **F-5/F-6/F-7:** TC-IDREG-025 forbids the self-comparison census assertion, TC-IDREG-010 drives the table from the committed `scanned-defects.md` fixture, and TC-IDREG-032 requires the dead type export to be removed. **F-8/F-9/F-10:** TC-IDREG-023 asserts a retired row is refused with `register.not-allocatable`, TC-IDREG-005 requires the exact `id-prefix-register.v1` identity and refuses a foreign `*.v1` family, and TC-IDREG-016 refuses a declared scan path containing `..`. The scope, test-data, automation-map and risk sections carry the same changes. |
 
 ## 10. Test Execution Log
 

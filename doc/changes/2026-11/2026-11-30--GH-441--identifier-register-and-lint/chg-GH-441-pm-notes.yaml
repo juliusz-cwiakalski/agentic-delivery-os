@@ -606,3 +606,52 @@ notes:
       quality_gates obligation."
     type: info
     date: "2026-12-01"
+  - text: "Review iteration 1: FAIL (code-review/review-iter-1.yaml; 1 blocking,
+      3 medium, 5 low, 5 info). Everything else is green: the three identifier
+      suites 40/0, the six wiring suites + topology pin 78/0, ci-topology (17 TS
+      jobs), ci-bindingness, script-surface, forbidden-literals, privacy-literals,
+      plan validate valid, biome clean on new files, git diff --check clean; all
+      35 TCs and 22 ACs mapped; all changed paths in plan scope; no packages/**,
+      no changeset; docs reconciled. Blocking F-1: the grammar check bypasses the
+      rules-as-data model — it hardcodes NUMERIC_SEGMENT/WORD_SEGMENT/
+      PREFIX_LETTERS regexes and a lowercase test, ignores grammar.segmentPattern/
+      numericPattern/casePolicy/prefixMinLength, and uses r5.minLength as the
+      grammar prefix minimum. A temporary-register probe proves the grammar
+      fields are inert and an R5 parameter drives grammar. Medium: F-2 row.forms
+      loaded but never enforced; F-3 the delivered extraction predicate is
+      broader than the spec's catalog-grammar text (needed to surface
+      lowercase/short-prefix defects; reconcile the spec text); F-4 a vacuous
+      assertion in tests/checks/ci-checks.test.ts. Low: F-5 tautological census
+      assertion, F-6 unused scanned-defects fixture, F-7 dead type export, F-8
+      requireAllocatablePrefix ignores row.allocatable, F-9 schema check accepts
+      any *.v1. Info: F-10 no scan-path containment, F-11 one-letter labels as
+      doc-local grandfather entries (rationale), F-12 pre-existing 16-vs-17 jobs
+      follow-up, F-13 localeCompare, F-14 phase-6 docs landed in phase 8's commit."
+    type: decision
+    date: "2026-12-01"
+  - text: "Review-remediation decision: append plan phase 9 (delivery) scoped to
+      scripts/checks/id-prefix-register.ts, scripts/checks/id-prefix/register-loader.ts,
+      tests/checks/id-prefix-register.test.ts, tests/checks/id-prefix-register-mutants.test.ts,
+      tests/checks/ci-checks.test.ts, doc/planning/concepts/id-prefix-register.yaml
+      and tests/fixtures/id-prefix-register/ (as needed). The coder must make the
+      grammar decision read grammar.segmentPattern/numericPattern/casePolicy/
+      prefixMinLength (and use grammar.prefixMinLength, never r5.minLength, for
+      the grammar minimum), enforce per-form widths (F-2), rewrite/delete the
+      vacuous test (F-4), clean up F-5/F-6/F-7, honor row.allocatable (F-8),
+      validate the exact schema major (F-9), add the scan-path containment check
+      (F-10), and record the F-11 rationale. The spec and test plan get a small
+      doc reconciliation for the extraction predicate (F-3) in parallel; the
+      change folder is always commit scope. Then re-run @reviewer (iteration 2).
+      Max 3 review iterations."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the change exists to stop a command hard-coding catalog rules,
+      yet its own grammar path hardcoded the segment/case rules and used an R5
+      parameter for the grammar minimum. The test suite's literal scan checked
+      prefix/width/exemption values but not character-class regexes, so the
+      central promise failed its own acceptance test. Lesson: a rules-as-data
+      claim needs a register-only mutation for every rule parameter, including
+      character classes and case policy, and the source scan must reject
+      character-class regexes used as grammar."
+    type: retro
+    date: "2026-12-01"
