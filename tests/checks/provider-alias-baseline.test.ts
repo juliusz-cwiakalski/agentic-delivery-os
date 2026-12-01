@@ -227,8 +227,15 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       (row) => !row.startsWith("  products  ") && !row.startsWith("  clones  "),
     );
     expect(withoutNew).toHaveLength(beforeOther.length + 6);
+    // GH-434 phase 13 B8: the blockers row moved to the two-armed help, so the
+    // expected pre-GH-408 set takes that one row from the live render.
+    const liveBlockersRow = afterOther.find((row) => row.startsWith("  blockers  "));
+    expect(liveBlockersRow).toBeDefined();
+    const loopOtherWithBlockers = loopOther.map((row) =>
+      row.startsWith("  blockers  ") ? (liveBlockersRow as string) : row,
+    );
     expect(withoutNew).toEqual([
-      ...loopOther,
+      ...loopOtherWithBlockers,
       `  provider  ${providerSummary ?? ""}`,
       `  push  ${pushSummary ?? ""}`,
       `  state  ${stateSummary ?? ""}`,

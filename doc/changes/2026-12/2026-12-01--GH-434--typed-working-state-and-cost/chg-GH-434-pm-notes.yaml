@@ -1113,3 +1113,33 @@ notes:
       valid/ready."
     type: info
     date: "2026-12-01"
+  - text: "Review iteration 2 verdict: FAIL (code-review/review-iter-2.yaml; 0
+      critical, 8 high blocking, 2 medium, 5 low, 1 info). All iteration-1
+      findings are closed except F-9's empty-capsule completion half (the torn-tail
+      half is real; production still manually prepends capsule.opened, duplicating
+      the runtime). The eight blockers are pre-existing tree-red invariants the
+      per-phase verifies never ran: B1 production.ts shell-outs to git show
+      (no-shell-dispatch, harness-imports, loop-parity-battery); B2 the state-scope
+      pin refuses the new state family; B3 vocabulary-conformance commandPages
+      46 to 48; B4 event-mount guards' missing set lacks state and decisions; B5
+      provider-budgets-contract's computeSpendReport pin; B6 the metrics-baseline
+      adapter is no longer pure (node:fs/yaml through the v3 writer); B7
+      capsule-fold's review.finding literal trips the cross-repository review.<x>
+      forbid pattern; B8 the stale blockers cell in the alias baseline. Ten suites
+      fail in isolation; the branch is not mergeable."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: review iteration 2 confirmed phase 12 fixed the blocking defects
+      but found eight pre-existing invariant suites red, because no phase ran the
+      aggregate. The delivery's per-phase verifies were a floor and the reviewer is
+      the first full-suite run. Lesson: the lifecycle quality_gates aggregate must
+      be run before review, not after; a change that adds a command family and
+      moves an identity will touch invariants no phase names."
+    type: retro
+    date: "2026-12-01"
+  - text: "Review-2 remediation: plan v1.15 appends phase 13 (kind delivery, no
+      AC/TC owner) scoped to B1-B8 and the persistent F-9, with the exit criterion
+      the whole repository battery (pnpm test / pnpm check) green, not the phase's
+      targeted suites. Then the reviewer runs iteration 3."
+    type: decision
+    date: "2026-12-01"

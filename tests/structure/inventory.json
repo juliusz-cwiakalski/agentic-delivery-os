@@ -348,6 +348,7 @@
     "src/file/install-state-roots.ts",
     "src/file/memory-promotion.ts",
     "src/file/memory-scan.ts",
+    "src/file/metrics-baseline-write.ts",
     "src/file/metrics-baseline.ts",
     "src/file/metrics-config.ts",
     "src/file/metrics-corpus.ts",

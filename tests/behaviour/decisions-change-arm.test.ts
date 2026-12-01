@@ -172,3 +172,44 @@ describe("GH-434 F-3 the decisions key replays a real retry", () => {
     expect(harness.current()?.decisions).toHaveLength(1);
   });
 });
+
+describe("GH-434 L-1 the decisions key carries the canonical payload", () => {
+  test("the same text with a different owner lands two decisions", async () => {
+    const { runChangeWrite } = await import(
+      "../../packages/core/src/domain/change-write-transaction"
+    );
+    const { makeTxnHarness, seededDocument, TXN_REF } = await import(
+      "../fixtures/change-txn/harness"
+    );
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    const realArm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => {
+        const doc = harness.current();
+        return doc === undefined
+          ? { ok: false, code: "capsule.folder-absent", detail: "absent" }
+          : { ok: true, document: doc };
+      },
+      apply: async (write) =>
+        runChangeWrite(harness.runtime, {
+          changeRef: TXN_REF,
+          role: write.role,
+          idempotencyKey: write.idempotencyKey,
+          generatedBy: write.generatedBy,
+          mutate: write.mutate,
+          message: write.message,
+        }),
+    };
+    const definition = createDecisionsCommandDefinition({ change: realArm });
+    await definition.handler?.({
+      positionals: ["add", TXN_REF, "Same decision"],
+      flags: { "--owner": "pm", "--due": "PH-05" },
+    } as never);
+    await definition.handler?.({
+      positionals: ["add", TXN_REF, "Same decision"],
+      flags: { "--owner": "owner", "--due": "PH-05" },
+    } as never);
+    expect(harness.current()?.decisions).toHaveLength(2);
+  });
+});

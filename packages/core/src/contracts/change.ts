@@ -232,8 +232,9 @@ export type ChangeWriteReport = {
   readonly file: string;
   /**
    * The landed commit identity. Absent on an idempotency replay: the receipt
-   * records the bounded result `{key, outcome, revision, generation}` and the
-   * commit identity is not part of it (DM-3).
+   * records `{key, outcome}`, and the replay derives the revision and generation
+   * from the unchanged file; the commit identity is not part of the receipt
+   * (DM-3).
    */
   readonly commitSha?: string;
   readonly revisionBefore: number;

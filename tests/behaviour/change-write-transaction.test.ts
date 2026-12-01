@@ -171,3 +171,148 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(TXN_LOCK).toContain("change-locks");
   });
 });
+
+describe("GH-434 M-1 the committed capsule tail reproduces the reported generation", () => {
+  test("a state-carrying write commits events.jsonl and the committed facts give report.generationAfter", async () => {
+    const { createCommitHarness, commitRepositoryPort } = await import(
+      "../fixtures/commit/harness"
+    );
+    const { createChangeOpenItemsStore, createChangeLockPort } = await import(
+      "../../packages/adapters/src/file/index"
+    );
+    const { readCommittedFile } = await import("../../packages/adapters/src/git");
+    const { createCapsuleProducerPort } = await import("../../packages/cli/src/edge");
+    const { parseCapsuleEvents } = await import("../../packages/core/src/domain/capsule");
+    const { computeChangeGeneration } = await import(
+      "../../packages/core/src/domain/change-generation"
+    );
+    const { sha256Hex } = await import("../../packages/core/src/domain/sha256");
+    const { readFileSync } = await import("node:fs");
+    const { join, relative } = await import("node:path");
+    const { parse } = await import("yaml");
+
+    const harness = createCommitHarness({
+      seedFiles: { "src/existing.ts": "export const v = 1;\n" },
+    });
+    try {
+      const root = harness.repo.root;
+      const changeRef = "GH-310";
+      const changesDirectory = join(root, "doc", "changes");
+      const folder = join(changesDirectory, "2026-11", "2026-11-05--GH-310--commit-fixture");
+      const store = createChangeOpenItemsStore({
+        changesDirectory,
+        committedBlob: (file) => readCommittedFile({ path: relative(root, file), cwd: root }),
+      });
+      const capsule = createCapsuleProducerPort({
+        changesDirectory,
+        nowIso: () => "2026-12-01T10:00:00Z",
+      });
+      const eventsFile = join(folder, "events.jsonl");
+      const itemsFile = join(folder, "chg-GH-310-open-items.yaml");
+      const generationFacts = () => {
+        const read = (path: string): string | undefined => {
+          try {
+            return readFileSync(path, "utf8");
+          } catch {
+            return undefined;
+          }
+        };
+        const eventsText = read(eventsFile);
+        const parsed = eventsText === undefined ? undefined : parseCapsuleEvents(eventsText);
+        const events = parsed?.ok === true ? parsed.events : [];
+        const artifacts = [itemsFile]
+          .map((path) => ({ path, text: read(path) }))
+          .filter((entry): entry is { path: string; text: string } => entry.text !== undefined)
+          .map((entry) => ({
+            name: entry.path.slice(entry.path.lastIndexOf("/") + 1),
+            contentHash: sha256Hex(entry.text),
+          }));
+        return {
+          eventCount: events.length,
+          ...(events.length === 0
+            ? {}
+            : { tailEventKey: events[events.length - 1]?.eventKey as string }),
+          artifacts,
+        };
+      };
+      const outcome = await runChangeWrite(
+        {
+          clock: { nowIso: () => "2026-12-01T10:00:00Z" },
+          store,
+          repository: commitRepositoryPort(harness),
+          decode: (text) => parse(text),
+          lockPath: join(harness.stateRoot, "change-locks", `${changeRef}.lock`),
+          lock: { port: createChangeLockPort({ nowMs: () => Date.now() }), sleep: () => undefined },
+          generationFacts,
+          validate: () => [],
+          capsule: {
+            append: (event) => {
+              const appended = capsule.append({
+                changeRef: event.changeRef,
+                writer: "contract",
+                kind: event.kind,
+                eventKey: event.eventKey,
+                payload: event.payload,
+                runId: "run-gh-434",
+              });
+              return appended.ok
+                ? { ok: true, appended: appended.appended }
+                : { ok: false, code: appended.code, detail: appended.detail };
+            },
+          },
+        },
+        {
+          changeRef,
+          role: "pm",
+          idempotencyKey: "idem-0123456789abcdef0123456789abcdef",
+          generatedBy: "blockers add@0.1.0",
+          mutate: () => ({
+            schemaVersion: "change.open-items.v1",
+            changeRef,
+            revision: 1,
+            generatedBy: "blockers add@0.1.0",
+            blockers: [],
+            questions: [],
+            decisions: [],
+            receipt: { key: "idem-0123456789abcdef0123456789abcdef", outcome: "applied" },
+          }),
+          message: { subject: `feat(${changeRef}): add an open item` },
+          stateEvent: {
+            kind: "change.classified",
+            eventKey: "change.classified:GH-310:owner-only",
+            payload: { flag: "owner-only", reason: "signed" },
+          },
+        },
+      );
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      // The COMMITTED capsule tail, not the working tree, gives the generation.
+      const committedEvents = readCommittedFile({
+        path: relative(root, eventsFile),
+        cwd: root,
+      });
+      const parsedCommitted = parseCapsuleEvents(committedEvents ?? "");
+      expect(parsedCommitted.ok).toBe(true);
+      if (!parsedCommitted.ok) return;
+      const committedItems =
+        readCommittedFile({ path: relative(root, itemsFile), cwd: root }) ?? "";
+      const expected = computeChangeGeneration({
+        changeRef,
+        eventCount: parsedCommitted.events.length,
+        ...(parsedCommitted.events.length === 0
+          ? {}
+          : { tailEventKey: parsedCommitted.events[parsedCommitted.events.length - 1]?.eventKey }),
+        artifacts: [
+          {
+            name: "chg-GH-310-open-items.yaml",
+            contentHash: sha256Hex(committedItems),
+          },
+        ],
+      });
+      expect(outcome.report.generationAfter).toBe(expected);
+      expect(harness.repo.statusPorcelain().trim()).toBe("");
+    } finally {
+      harness.cleanup();
+    }
+  });
+});

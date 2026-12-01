@@ -464,7 +464,7 @@ const changeAddHandler = async (
         due,
         raisedAt: arm.clockIso(),
       }),
-    { role: "pm", keyParts: [text] },
+    { role: "pm", keyParts: [text, owner, due] },
   );
 };
 
@@ -550,7 +550,7 @@ const changePublishHandler = async (
         ...(fallback === undefined ? {} : { default: fallback }),
         ...(expiry === undefined ? {} : { expires: expiry }),
       }),
-    { role: "pm", keyParts: [type, text] },
+    { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""] },
   );
 };
 

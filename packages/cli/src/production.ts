@@ -23,7 +23,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   CHANGE_LOCK_MAX_ATTEMPTS,
@@ -85,6 +84,7 @@ import {
 } from "@delivery-os/adapters/file";
 import {
   createGitBranchSeam,
+  readCommittedFile,
   createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
@@ -7233,17 +7233,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // primitive (no shell-out and no second commit path), and the injected
     // register grammar mapped from the delivered loader's row facts.
     const readCommittedBlob = (file: string): string | undefined => {
-      try {
-        const relativeFile = file.startsWith(`${checkoutRoot}/`)
-          ? relativePath(checkoutRoot, file)
-          : file;
-        return execFileSync("git", ["show", `HEAD:${relativeFile}`], {
-          cwd: checkoutRoot,
-          encoding: "utf8",
-        });
-      } catch {
-        return undefined;
-      }
+      // The committed-blob read goes through the delivered git adapter (the
+      // declared spawn surface), never a shell-out from the composition.
+      const relativeFile = file.startsWith(`${checkoutRoot}/`)
+        ? relativePath(checkoutRoot, file)
+        : file;
+      return readCommittedFile({ path: relativeFile, cwd: checkoutRoot });
     };
     const changeStore = createChangeOpenItemsStore({
       changesDirectory,
@@ -7380,31 +7375,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               validateOpenItemsDocument(document, { grammar: registerGrammarValue(cwd) }),
             capsule: {
               append: (event) => {
-                // The delivered append runtime never invents the opening event:
-                // an empty change capsule is completed by `capsule.opened` first
-                // (spec F-10), then the typed write's own event follows.
-                const folder = changeStore.resolve(event.changeRef);
-                const capsuleFile = folder.ok ? `${folder.folder}/events.jsonl` : undefined;
-                if (capsuleFile !== undefined) {
-                  const empty =
-                    !existsSync(capsuleFile) || readFileSync(capsuleFile, "utf8") === "";
-                  if (empty) {
-                    const opened = changeCapsule.append({
-                      changeRef: event.changeRef,
-                      writer: "closeout",
-                      kind: "capsule.opened",
-                      eventKey: `capsule.opened:${event.changeRef}`,
-                      payload: {
-                        contractVersion: "delivery.capsule.v1",
-                        workItemRef: event.changeRef,
-                      },
-                      runId: "change-write",
-                    });
-                    if (!opened.ok) {
-                      return { ok: false, code: opened.code, detail: opened.detail };
-                    }
-                  }
-                }
                 const appended = changeCapsule.append({
                   changeRef: event.changeRef,
                   writer: "contract",
@@ -8023,7 +7993,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const plan = planCloseoutMeasurement(document, row);
         if (plan.outcome === "appended") {
-          writeMetricsBaselineLog({ projectRoot: checkoutRoot, document: plan.document });
+          writeMetricsBaselineLog({ repoRoot: checkoutRoot, document: plan.document });
         }
         return {
           outcome: plan.outcome,

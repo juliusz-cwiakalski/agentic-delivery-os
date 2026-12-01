@@ -454,10 +454,11 @@ export const COST_METRIC_SLICES = {
 export type MeasurementCostPerPhase = {
   readonly phase: string;
   readonly sessions: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheTokens: number;
-  readonly minutes: number;
+  /** Null when no attributed record carried the class: absence, never a zero. */
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly cacheTokens: number | null;
+  readonly minutes: number | null;
 };
 
 /** One per-seat harness/model identity of a measurement cost row (appendix D). */

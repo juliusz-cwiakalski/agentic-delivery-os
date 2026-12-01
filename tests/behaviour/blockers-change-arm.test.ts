@@ -361,3 +361,46 @@ describe("GH-434 F-3 the derived key replays a real retry", () => {
     expect(revision).toBe(2);
   });
 });
+
+describe("GH-434 L-1 the key carries the canonical payload", () => {
+  test("the same text with a different owner lands two items, not a replay", async () => {
+    const { runChangeWrite } = await import(
+      "../../packages/core/src/domain/change-write-transaction"
+    );
+    const { makeTxnHarness, seededDocument, TXN_REF } = await import(
+      "../fixtures/change-txn/harness"
+    );
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    const arm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => {
+        const doc = harness.current();
+        return doc === undefined
+          ? { ok: false, code: "capsule.folder-absent", detail: "absent" }
+          : { ok: true, document: doc };
+      },
+      apply: async (write) =>
+        runChangeWrite(harness.runtime, {
+          changeRef: TXN_REF,
+          role: write.role,
+          idempotencyKey: write.idempotencyKey,
+          generatedBy: write.generatedBy,
+          mutate: write.mutate,
+          message: write.message,
+        }),
+    };
+    const definition = createBlockersCommandDefinition(blockers(arm));
+    const first = (await definition.handler?.({
+      positionals: ["add", TXN_REF, "Same text"],
+      flags: { "--owner": "pm", "--due": "PH-05" },
+    } as never)) as { data?: { replayed?: boolean } };
+    const second = (await definition.handler?.({
+      positionals: ["add", TXN_REF, "Same text"],
+      flags: { "--owner": "owner", "--due": "PH-05" },
+    } as never)) as { data?: { replayed?: boolean } };
+    expect(first.data?.replayed).toBe(false);
+    expect(second.data?.replayed).toBe(false);
+    expect(harness.current()?.blockers).toHaveLength(3);
+  });
+});

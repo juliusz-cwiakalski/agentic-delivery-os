@@ -128,10 +128,13 @@ export const measurementAggregates = (join: {
   perPhase: join.phases.map((entry) => ({
     phase: entry.phase,
     sessions: entry.sessions,
-    inputTokens: entry.tokensByClass.input ?? 0,
-    outputTokens: entry.tokensByClass.output ?? 0,
-    cacheTokens: (entry.tokensByClass.cacheRead ?? 0) + (entry.tokensByClass.cacheWrite ?? 0),
-    minutes: entry.minutes ?? 0,
+    inputTokens: entry.tokensByClass.input ?? null,
+    outputTokens: entry.tokensByClass.output ?? null,
+    cacheTokens:
+      entry.tokensByClass.cacheRead === undefined && entry.tokensByClass.cacheWrite === undefined
+        ? null
+        : (entry.tokensByClass.cacheRead ?? 0) + (entry.tokensByClass.cacheWrite ?? 0),
+    minutes: entry.minutes,
   })),
   perGate: join.gates.map((entry) => ({
     gateSet: entry.gateSet,

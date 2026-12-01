@@ -3428,7 +3428,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "invalidKey",
     "serializeProductionSchema",
   ],
-  "adapters/src/git/commit.ts": ["createGitCommitSeam", "parsePorcelainStatus"],
+  "adapters/src/git/commit.ts": [
+    "createGitCommitSeam",
+    "parsePorcelainStatus",
+    "readCommittedFile",
+  ],
   "adapters/src/git/merge.ts": ["createGitMergeSeam", "MERGE_SEAM_OPERATIONS"],
   "adapters/src/git/fetch.ts": ["FETCH_DEFAULT_TIMEOUT_MS", "createGitFetchSeam"],
   "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS", "createGitPushSeam"],
@@ -3507,8 +3511,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/file/metrics-baseline.ts": [
     "readMetricsBaselineLog",
     "validateMetricsBaselineDocument",
-    "writeMetricsBaselineLog",
   ],
+  "adapters/src/file/metrics-baseline-write.ts": ["writeMetricsBaselineLog"],
   "adapters/src/file/metrics-config.ts": ["extractMetricsBurnRateNode", "readMetricsBurnRateNode"],
   "adapters/src/file/metrics-corpus.ts": [
     "METRICS_CORPUS_BLOCK",

@@ -76,10 +76,6 @@ const repairHandler = async (
   if (ref === undefined || !/^[A-Z][A-Z0-9]*-[0-9]+$/u.test(ref) || file === undefined) {
     return invocationFailure("state repair requires: repair <ref> --file <path>");
   }
-  const workingBytes = runtime.readFile(file);
-  if (workingBytes === undefined) {
-    return repairFailure("change.repair.unsafe", `the file ${file} does not exist`);
-  }
   const lock = runtime.lock;
   const acquisition =
     lock === undefined
@@ -97,6 +93,13 @@ const repairHandler = async (
     return repairFailure(acquisition.code, "another writer holds the per-change lock");
   }
   try {
+    // The working-tree read happens INSIDE the locked region: a concurrent typed
+    // write between a pre-lock read and the rewrite would otherwise race the
+    // repair the lock claims to serialise.
+    const workingBytes = runtime.readFile(file);
+    if (workingBytes === undefined) {
+      return repairFailure("change.repair.unsafe", `the file ${file} does not exist`);
+    }
     const committedBytes = runtime.committedBlob(file) ?? "";
     const working = parseOpenItemsValue(runtime.decode(workingBytes));
     const committed = parseOpenItemsValue(runtime.decode(committedBytes));

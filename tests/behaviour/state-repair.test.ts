@@ -175,3 +175,43 @@ describe("GH-434 F-10 repair atomicity and the per-change lock", () => {
     expect(wrote).toBe(false);
   });
 });
+
+describe("GH-434 L-3 the working-tree read is inside the locked region", () => {
+  test("the read is observed only after the lock is held", async () => {
+    const order: string[] = [];
+    const runtimeValue: StateCommandRuntime = {
+      repairedBy: "pm",
+      readFile: () => {
+        order.push("read");
+        return handEdited;
+      },
+      committedBlob: () => healthy,
+      decode: (text) => {
+        try {
+          return parse(text);
+        } catch {
+          return undefined;
+        }
+      },
+      writeFile: () => undefined,
+      lock: {
+        path: (ref) => `/host/state/change-locks/${ref}.lock`,
+        port: {
+          tryAcquire: () => {
+            order.push("lock");
+            return true;
+          },
+          ageMs: () => 0,
+          release: () => {
+            order.push("release");
+          },
+        },
+        sleep: () => undefined,
+      },
+      commit: async () => ({ ok: true, sha: "sha" }),
+    };
+    await run(runtimeValue);
+    expect(order.indexOf("lock")).toBeLessThan(order.indexOf("read"));
+    expect(order.at(-1)).toBe("release");
+  });
+});

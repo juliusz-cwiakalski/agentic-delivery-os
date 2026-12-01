@@ -107,14 +107,6 @@ describe("GH-434 F-9 the delivered capsule runtime", () => {
       runId: () => "run-gh-434",
     });
     try {
-      const opened = port.append({
-        changeRef: "GH-434",
-        writer: "closeout",
-        kind: "capsule.opened",
-        eventKey: "capsule.opened:GH-434",
-        payload: { contractVersion: "delivery.capsule.v1", workItemRef: "GH-434" },
-      });
-      expect(opened.ok).toBe(true);
       const classified = port.append({
         changeRef: "GH-434",
         writer: "contract",
@@ -126,10 +118,13 @@ describe("GH-434 F-9 the delivered capsule runtime", () => {
       const events = parseCapsuleEvents(readFileSync(join(folder, "events.jsonl"), "utf8"));
       expect(events.ok).toBe(true);
       if (events.ok) {
+        // The DELIVERED runtime completes the empty capsule: one append call
+        // yields the opening event first, and both carry the request's writer.
         expect(events.events.map((event) => event.kind)).toEqual([
           "capsule.opened",
           "change.classified",
         ]);
+        expect(events.events.map((event) => event.writer)).toEqual(["contract", "contract"]);
       }
       // A torn tail refuses with the delivered classified code and zero bytes.
       const torn = '{"schemaId":"delivery.capsule.event.v2","sequence":1';

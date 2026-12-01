@@ -2,12 +2,100 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.14 (2026-12-01) — PHASE 12 APPENDED for the code-review
-# iteration-1 findings (`code-review/review-iter-1.yaml`, status FAIL, head
-# 9521601b1: 4 blocking, 7 medium, 4 low, 3 info). No requirement or acceptance
-# criterion changes: the 48-AC / 59-TC ledger and phases 1–11 are unchanged, and
-# phase 12 owns no AC and no TC — every criterion it repairs stays with the phase
+# Plan revision: v1.16 (2026-12-01) — a micro-amendment declaring the two
+# whole-battery carriers phase 13's aggregate run surfaced, and nothing else.
+#   - THE AGGREGATE FOUND, AGAIN, WHAT A SELECTED LINE COULD NOT — and this time it
+#     found it inside phase 6's OWN SANCTIONED MIGRATION. Phase 13's whole-battery
+#     run reports 13 889 pass / 3 fail, and TWO of those three failures ride
+#     carriers that NO phase declares (measured on this tree, per suite: expected 2,
+#     received 3 in the first; the expected list four short in the second):
+#     * `tests/golden/ceremony-comparison.test.ts` (~:24) pins
+#       `log.schema_version` to 2. Phase 6's declared v2 -> v3 migration moved the
+#       committed measurement log to 3, so the golden reads 3.
+#     * `tests/behaviour/metrics-baseline.test.ts` (~:272) expects the committed
+#       log's four delivered metric ids. Phase 6 appended the four DECLARED cost
+#       rows, so the expected list gains `MET-TOKENS-PHASE`, `MET-TOKENS-GATE`,
+#       `MET-CATCHES-GATE` and `MET-ROUNDS-GATE` in the log's committed order.
+#   - NEITHER MOVE IS A WEAKENING: the golden moves because the schema migration is
+#     sanctioned (phase 6 declared v3 and the committed log IS v3), and the metric
+#     list gains the four declared rows and loses none of the four delivered ones.
+#     No assertion is deleted, relaxed, made conditional or excluded, and no
+#     fixture is dropped from either comparison.
+#   - NO COMMITTED BASELINE FIXTURE PINS THE SAME ID SET, and that was derived, not
+#     assumed: `doc/planning/oss-tooling/measurement-baseline.yaml` is the one file
+#     carrying the id set and it is already phase 6's and already holds the four
+#     rows; `tests/fixtures/metrics/baseline.ts`'s `MET-FALSE-SIGNAL-INCIDENTS` row
+#     is the deliberately-not-surfaced fourth row of an independent case, and the
+#     `tests/fixtures/metrics/golden/*.json` captures are reports over that
+#     independent baseline, never over the committed log — so none of them moves.
+#   - the third failure in that run, `tests/checks/privacy-ci-wiring.test.ts`'s
+#     TC-WIRE-003, passes 14/14 when run on its own (measured); it names no carrier,
+#     no file of it is edited, and the phase's exit criterion already treats ANY
+#     aggregate failure as blocking.
+#   - the two files are phase 13's ALONE (no earlier phase names either), so the
+#     shared count does not change: v1.15's SIXTY-THREE-file declaration stands as
+#     written, phase 13's overlaps stay twenty-one, and only its alone-owned set
+#     goes nine -> eleven.
+#   - no AC, no TC, no phase order and no other phase's scope moves: the 48-AC /
+#     59-TC ledger is unchanged and phase 13 still owns neither.
+#
+# v1.15 — PHASE 13 APPENDED for the code-review iteration-2 findings
+# (`code-review/review-iter-2.yaml`, status FAIL, head
+# 4afc0b03c: 8 blocking, 2 medium, 5 low, 1 info). No requirement or acceptance
+# criterion changes: the 48-AC / 59-TC ledger and phases 1–12 are unchanged, and
+# phase 13 owns no AC and no TC — every criterion it repairs stays with the phase
 # that declared it.
+#   - ITERATION 1 UNDER-REPORTED THE RED SET, AND THAT IS THE FINDING THIS
+#     REVISION IS BUILT AROUND. Ten suites fail in isolation today, every one of
+#     them GH-434-caused and present since the initial delivery, and phase 12
+#     repaired none of them. Four come from a single `git` shell-out in
+#     `packages/cli/src/production.ts` (TC-SHELL-002, TC-HARN-014, TC-BATTLE-001,
+#     TC-BATTLE-004); six come from half-moved pins for the new `state` and
+#     `decisions` families and the new types (TC-STATE-023, TC-DPKCONF-001,
+#     TC-EVT-064, TC-BUD-016, TC-METRICS-100, TC-XCTR-007), plus the stale
+#     entrypoint alias baseline (TC-BIN-002, TC-MOUNT-008, TC-BIN-084). They
+#     survived two remediations because every phase's exit evidence was a
+#     SELECTED verify line and never the aggregate. Phase 13's exit criterion is
+#     therefore the WHOLE repository battery — `pnpm test` and `pnpm check`,
+#     delegated to `@runner` — and one failing suite blocks the phase.
+#   - B1 is the only production defect and it is a shell-out: `execFileSync` is
+#     imported at `production.ts:26` and called at `:7240` to read a committed
+#     blob. The read moves into the delivered git adapter family
+#     (`packages/adapters/src/git/commit.ts`, already on the declared
+#     `node:child_process` allowlist and off the declared no-shell surface) and is
+#     re-exported through the barrel production already imports. No allowlist
+#     moves: the no-shell allowlist is asserted EMPTY, so it can absorb nothing,
+#     and TC-HARN-014's site set is unchanged.
+#   - B2–B8 are pin reconciliations, and each is resolved by the test's OWN
+#     declared mechanism, never by weakening an assertion: a declared command
+#     surface with a paired canary (B2), the count and the two page names (B3),
+#     the expected-missing set in its declared order (B4), the composition edge
+#     added to the fold's owner set (B5), the writer moved to a non-pure adapter
+#     module so the purity boundary holds and TC-METRICS-100 is NOT edited (B6),
+#     the ninth `change` row added to the additive set plus a name-level
+#     recognizer for the two declared T3 fold inputs so the `review.` pattern is
+#     NOT weakened and the fold is NOT renamed (B7), and the two-armed blockers
+#     cell (B8).
+#   - F-9 stays open at iteration 2 because the empty-capsule half is still
+#     unproven: the delivered runtime completes an empty capsule at
+#     `packages/adapters/src/file/capsule.ts:262`, yet the composition manually
+#     prepends `capsule.opened` first. Phase 13 removes that prepend, proves a
+#     SINGLE classified append completes the capsule, and adds the end-to-end case
+#     the review asks for (the committed `events.jsonl` tail reproduces the
+#     reported generation).
+#   - MEDIUM/LOW: M-2 is the exit criterion itself; L-1 the idempotency key's
+#     canonical payload, L-2 the measurement row's fabricated zero, L-3 the repair
+#     read inside the lock, L-4 the null-folder row's key, L-5 the test plan's
+#     "unmodified" claim, I-1 the receipt comment.
+#   - the shared-file declaration is re-measured for the fourth remediation:
+#     THIRTY files, of which TWENTY-ONE are edited by an earlier phase as well and
+#     NINE are new to the plan.
+#
+# v1.14 — PHASE 12 APPENDED for the code-review iteration-1 findings
+# (`code-review/review-iter-1.yaml`, status FAIL, head 9521601b1: 4 blocking, 7
+# medium, 4 low, 3 info). No requirement or acceptance criterion changes: the
+# 48-AC / 59-TC ledger and phases 1–11 are unchanged, and phase 12 owns no AC and
+# no TC — every criterion it repairs stays with the phase that declared it.
 #   - the tree is RED and that is the first job: the delivered spend suites were
 #     repointed at `tests/fixtures/spend/join-fixtures.ts`, which exports six join
 #     helpers and not the harness symbols they import, so 23+ suites fail at import
@@ -729,6 +817,59 @@
 #     `doc/spec/features/feature-change-write-transaction.md` [10, 12].
 #   (The eighteenth, `packages/core/src/contracts/spend.ts`, is named in the base
 #   list above with its updated phase set.)
+# PHASE 13's overlaps, twenty-one files. Each is the same defective surface seen
+# again by a third review pass and carried by a pin or a proof the earlier phase
+# wrote, never a new purpose. THIRTEEN of them carry BOTH remediation passes
+# (phase 12's and this one), because a remediation edits the file that still holds
+# the defect:
+#     `packages/cli/src/production.ts` [4, 5, 11, 12, 13] (the shell-out removed,
+#       the manual capsule prepend removed),
+#     `packages/cli/src/commands/blockers.ts` [4, 11, 12, 13] (the key's payload),
+#     `packages/cli/src/commands/decisions.ts` [4, 11, 12, 13] (the key's payload),
+#     `packages/cli/src/commands/state.ts` [4, 12, 13] (the read inside the lock),
+#     `packages/core/src/contracts/change.ts` [1, 12, 13] (the receipt comment),
+#     `packages/core/src/contracts/metrics.ts` [1, 13] (the per-phase aggregate's
+#       absence-capable figures),
+#     `packages/core/src/domain/measurement-row.ts` [6, 12, 13] (the zero-fill and
+#       the null-folder key),
+#     `packages/adapters/src/file/metrics-baseline.ts` [6, 13] (the writer leaves
+#       the purity-scanned module),
+#     `packages/adapters/src/file/index.ts` [3, 11, 13] (the same exported name,
+#       re-exported from its new module),
+#     `tests/structure/cross-repository-contract.test.ts` [1, 13] (the additive
+#       set and the fold-input recognizer),
+#     `tests/structure/content-inventory.test.ts` [1, 2, 3, 4, 5, 6, 7, 11, 13]
+#       (three executable-export rows move),
+#     `tests/structure/inventory.json` [1, 2, 3, 5, 6, 7, 13] (one new source
+#       module),
+#     `tests/fixtures/entrypoint/alias-baseline.json` [4, 13] (the blockers cell
+#       the help change left behind),
+#     `tests/behaviour/change-write-transaction.test.ts` [3, 12, 13],
+#     `tests/behaviour/capsule-classification-generation.test.ts` [3, 12, 13],
+#     `tests/behaviour/blockers-change-arm.test.ts` [4, 12, 13],
+#     `tests/behaviour/decisions-change-arm.test.ts` [4, 12, 13],
+#     `tests/behaviour/closeout-cost-partial.test.ts` [6, 11, 12, 13],
+#     `tests/behaviour/state-repair.test.ts` [4, 12, 13],
+#     `tests/behaviour/measurement-spine.test.ts` [6, 13],
+#     `doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md`
+#       [12, 13] (the "unmodified" claim).
+#   The eleven files phase 13 owns ALONE and no earlier phase names are
+#   `packages/adapters/src/git/commit.ts` and `packages/adapters/src/git/index.ts`
+#   (the sanctioned committed-blob read), the new
+#   `packages/adapters/src/file/metrics-baseline-write.ts`,
+#   `tests/fixtures/commit/harness.ts`, `tests/structure/state-scope.test.ts`,
+#   `tests/structure/vocabulary-conformance.test.ts`,
+#   `tests/structure/provider-budgets-contract.test.ts`,
+#   `tests/checks/event-mount-guards.test.ts`, the new
+#   `tests/behaviour/git-adapter-committed-blob.test.ts`, and the two v1.16
+#   whole-battery migration carriers `tests/golden/ceremony-comparison.test.ts` and
+#   `tests/behaviour/metrics-baseline.test.ts`.
+#   FOUR suites that fail today are deliberately ABSENT from phase 13's scope,
+#   because their failure is repaired by production code and not by an edit: the
+#   no-shell suite, the harness-import allowlist suite and the loop-parity battery
+#   go green when the shell-out leaves `production.ts`, and TC-METRICS-100 goes
+#   green when the writer leaves the purity-scanned module. Editing any of them
+#   would be the pin deletion this plan forbids everywhere.
 #   The remaining shared files outside phase 11 are `doc/00-index.md` [4, 10]
 #   (the family-count sentence in phase 4, the index rows in phase 10),
 #   `doc/spec/features/feature-cli-entrypoint.md` [4, 10] (the count and tail in
@@ -1176,14 +1317,23 @@
 # DECLARATION DISCIPLINE. Every phase lists every file or folder it edits. This
 # plan holds no task list, no step-by-step narration and no progress: progress is
 # a pm-notes `notes:` entry. Gate names are cited only where the phase must pass
-# them; the whole-change `pnpm check` battery is the lifecycle `quality_gates`
-# obligation and is never claimed as a phase-local verify.
+# them.
+#
+# THE WHOLE-BATTERY EXCEPTION, STATED ONCE (v1.15). For phases 1–12 the
+# whole-change `pnpm check` battery is the lifecycle `quality_gates` obligation
+# and is never claimed as a phase-local verify. Phase 13 is the declared exception,
+# because the iteration-2 review proved that a selected verify line is a FLOOR, not
+# the gate: its verify lines include the aggregate `pnpm test` and the whole
+# `pnpm check` battery, delegated to `@runner`, and a single failing suite blocks
+# the phase. That is the lesson iteration 2 taught, and it is written here rather
+# than in a phase comment so no later amendment can quietly drop it back to a
+# subset.
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-434
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
   escalationTriggers:
     - "A second parser or a second fold appears: a second YAML parser, a second open-items parser, a second read of the identifier register (the delivered `scripts/checks/id-prefix/register-loader.ts` is consumed, never copied — DEC-6, spec §22), or a second cost fold beside the delivered spend fold (DEC-6, DEC-7): stop and report, because one read path per fact is the whole guarantee."
     - "The delivered `spend` output (the `delivery.spend.v1` machine or human digest) or the lane `blockers` arm (record kinds, ranking, audience routing, digest/brief/board/daemon projection) changes in a single byte (AC-F8-1, AC-F2-2, NFR-14): stop and report; both are additive-only surfaces."
@@ -3406,4 +3556,442 @@ phases:
         role: producer
       - kind: contract-file
         target: packages/core/src/contracts/spend.ts
+        role: producer
+
+  - id: 13
+    title: "Remediation after code review iteration 2: the ten red suites, the sanctioned read, and the whole-battery exit criterion"
+    kind: delivery
+    summary: "route the committed-blob read through the delivered git adapter, move the six half-moved pins and the stale alias baseline, restore the metrics purity boundary, close F-9, and prove the whole repository battery green"
+    # AC: none. Every criterion this phase repairs belongs to the phase that
+    # declared it (AC-F4-1/NFR-14 to phases 3 and 5, AC-F5-1/F-5 to phase 4,
+    # AC-F11-2/F-11 to phases 4 and 10, AC-F8-1 to phase 5, AC-F9-2/NFR-11 to
+    # phase 6, AC-F10-2/AC-F9-6 to phases 7 and 1, AC-F2-1/AC-F2-3 to phase 4,
+    # AC-F9-4/DM-8 and AC-F9-1/NFR-8 to phase 6, AC-F4-5/DEC-5 to phase 4);
+    # phase 13 is a remediation of ALREADY-DECLARED behaviour and owns no
+    # criterion and no case. The 48-AC / 59-TC ledger is unchanged and this phase
+    # sits outside its totals.
+    # TC ownership: none. It REPAIRS the cases that fail and authors no case of
+    # its own; every TC it touches (TC-SHELL-002, TC-HARN-014, TC-BATTLE-001,
+    # TC-BATTLE-004, TC-STATE-023, TC-DPKCONF-001, TC-EVT-064, TC-BUD-016,
+    # TC-METRICS-100, TC-XCTR-007, TC-BIN-002, TC-MOUNT-008, TC-BIN-084,
+    # TC-CAPS-003, TC-STATE-016, TC-STATE-020) stays owned by the phase that
+    # authored it.
+    #
+    # SOURCE: `code-review/review-iter-2.yaml` (iteration 2, status FAIL, head
+    # 4afc0b03c: eight blocking, two medium, five low, one info). Iteration 1's
+    # F-1..F-18 are re-judged there: all closed except F-9, which is carried in
+    # below as M-1 and is closed by this phase. This phase covers the eight
+    # blocking findings, M-1, M-2, L-1..L-5 and I-1, and states each
+    # finding -> path mapping explicitly so nothing is inferred.
+    #
+    # ORDERING. Appended after the lifecycle `review_fix` FAIL at iteration 2, so
+    # it runs after phases 10, 11 and 12. No earlier phase is edited, and a further
+    # FAIL appends the next amendment.
+    #
+    # WHY THIS PHASE EXISTS AT ALL. Ten suites fail in isolation, every one of them
+    # GH-434-caused and present since the initial delivery; phases 11 and 12
+    # repaired none of them, because every exit evidence was a SELECTED verify line.
+    # The measured receipts are quoted per finding below: a finding that names an
+    # expected/received pair is a proof, and a finding that names only a file is an
+    # opinion. Every receipt here was re-measured on this tree before the phase was
+    # written, not copied from the review.
+    #
+    # B1 — A `git` SHELL-OUT IN THE COMPOSITION. `production.ts` imports
+    # `execFileSync` from `node:child_process` at :26 and calls it at :7240
+    # (`execFileSync("git", ["show", "HEAD:<relative>"], { cwd })`) to read a
+    # committed blob for the hand-edit comparison. Measured receipts: TC-SHELL-002
+    # reports exactly one violation, `{file: "packages/cli/src/production.ts",
+    # line: 26, rule: "shell-exec import"}`, against an expected empty list;
+    # TC-HARN-014's `node:child_process` allowlist equality receives one file too
+    # many; TC-BATTLE-001 and TC-BATTLE-004 both fail through the same scanner
+    # (TC-BATTLE-004's "the static invariant is clean over the declared surface"
+    # receives the seven-item delta that scanner produces). The plan's own
+    # escalation trigger forbids a spawned `git`, so this is a defect, not a policy
+    # gap. FIX: the read moves into the delivered git adapter family and
+    # `production.ts` imports nothing from `node:child_process`. The new
+    # `readCommittedFile` lives in `packages/adapters/src/git/commit.ts` — the
+    # module that already reads commit objects (`git cat-file -e`) and is already a
+    # declared `node:child_process` site — with fixed argv, no shell string, a
+    # bounded timeout, the same `checkoutRoot`-relative path resolution and the
+    # same "any failure yields undefined" behaviour the composition has today; it
+    # is re-exported through `packages/adapters/src/git/index.ts`, the barrel
+    # `production.ts` already imports. NO ALLOWLIST MOVES, and that is the point:
+    # the no-shell allowlist is declared EMPTY and its suite ASSERTS the emptiness,
+    # so the entry cannot be excused there; TC-HARN-014's site set is unchanged
+    # because `commit.ts` is already on it; and the adapters git family matches no
+    # dispatch glob, so the surface equality does not move either. The alternative
+    # the review also offers — moving the read into the declared surface and
+    # allowlisting it — is NOT declared, because the no-shell allowlist is a pinned
+    # empty set and widening it is the pin deletion this plan forbids everywhere.
+    # The read's behaviour is proved separately, not only through the invariant
+    # suites. Files: `packages/cli/src/production.ts`,
+    # `packages/adapters/src/git/commit.ts`, `packages/adapters/src/git/index.ts`;
+    # the new export joins the `adapters/src/git/commit.ts` executable-export row in
+    # `tests/structure/content-inventory.test.ts`; and the new
+    # `tests/behaviour/git-adapter-committed-blob.test.ts` proves, over a temp
+    # repository, that the committed bytes are returned, that an absent path yields
+    # undefined, and that a worktree-only (uncommitted) change is NOT what the read
+    # returns.
+    #
+    # B2 — TC-STATE-023 STILL ASSERTS THAT NO `state` COMMAND EXISTS. Measured
+    # receipt: the suite is 10 pass / 1 fail and the failure is
+    # `cliStateCommandViolations(ROOT)` returning
+    # `["packages/cli/src/commands/index.ts: state command registered",
+    # "packages/cli/src/commands/state.ts: state command implemented"]`. The
+    # invariant predates GH-434 and was green at the base, so it is a pin that did
+    # not move, not a rule GH-434 broke. FIX: the absence assertion becomes the
+    # DECLARED-SURFACE assertion the pin's intent actually is — a
+    # `STATE_COMMAND_SURFACE` constant naming `packages/cli/src/commands/state.ts`,
+    # the `state` registry key and the reason (AC-F5-1: the `state repair`
+    # surface), with the scan reporting any state-family file or registration
+    # OUTSIDE that declared set, plus a paired canary that a planted SECOND,
+    # undeclared state command fails by name. The pin keeps its power (it still
+    # fails on a new state command) and stops failing on the declared one. The
+    # suite's OTHER equality does NOT move: `STATE_CONSUMERS` is unchanged because
+    # `state.ts` imports `@delivery-os/core` and `@delivery-os/core/contracts`, not
+    # `@delivery-os/core/state`, and that case passes today (measured). Files:
+    # `tests/structure/state-scope.test.ts`.
+    #
+    # B3 — TC-DPKCONF-001 PINS THE COMMAND-PAGE COUNT AT 46. Measured receipt:
+    # expected 46, received 48 (`vocabulary-conformance.test.ts:225`), because
+    # GH-434 added `doc/planning/oss-tooling/milestones/m6/commands/state.md` and
+    # `.../decisions.md`. The count is a pin of the two arms' page set, not a
+    # second invariant. FIX: the pin reads 48 AND the two new pages are asserted by
+    # name, so the count can never move again without naming the page that moved
+    # it. Files: `tests/structure/vocabulary-conformance.test.ts`.
+    #
+    # B4 — TC-EVT-064's EXPECTED MISSING SET IS ONE FAMILY SHORT. Measured receipt:
+    # the scanned set receives `["events", "steer", "supervise", "install", "loop",
+    # "provider", "push", "state", "decisions", "sync"]` against the pinned eight,
+    # so `state` and `decisions` are missing from the literal. The negative control
+    # is what fails, not the coverage equality. FIX: the expected set gains the two
+    # families in the scanned, declared order (after `push`, before `sync`).
+    # Files: `tests/checks/event-mount-guards.test.ts`.
+    #
+    # B5 — TC-BUD-016's FOLD-OWNER SET LACKS THE COMPOSITION EDGE. Measured
+    # receipt: expected
+    # `["packages/cli/src/edge.ts", "packages/core/src/domain/index.ts",
+    # "packages/core/src/domain/spend.ts", "packages/core/src/index.ts"]`, received
+    # the same plus `"packages/cli/src/production.ts"`, because the `spend change`
+    # composition now calls `computeSpendReport`. FIX: the composition root joins
+    # the declared owner set in its sorted position — it IS the composition edge,
+    # and routing around it through `edge.ts` would hide the call site the
+    # invariant exists to enumerate. The "one fold, no second cost path" property is
+    # unchanged: one `computeSpendReport`, one call site per arm. Files:
+    # `tests/structure/provider-budgets-contract.test.ts`.
+    #
+    # B6 — THE METRICS PURITY BOUNDARY. Measured receipt: TC-METRICS-100 receives
+    # `["packages/adapters/src/file/metrics-baseline.ts: forbidden import node:fs",
+    # "...: forbidden import yaml"]`, because the v3 writer
+    # (`writeMetricsBaselineLog`) landed in a module the invariant treats as
+    # metrics-pure. FIX: the writer MOVES to a non-pure adapter module,
+    # `packages/adapters/src/file/metrics-baseline-write.ts`, which owns
+    # `node:fs`/`yaml` and imports `./metrics-baseline.js` for nothing it does not
+    # need; `metrics-baseline.ts` keeps the reader, the validator and its read types
+    # and loses both forbidden imports; and `packages/adapters/src/file/index.ts`
+    # re-exports the SAME name (`writeMetricsBaselineLog`) from its new module, so
+    # the composition's import site does not change and no deep import past the
+    # barrel appears. TC-METRICS-100 IS NOT EDITED — its tier vocabulary, its
+    # module list and its ambient-globals half all stay as written; the invariant is
+    # satisfied by production code moving, which is the only way it may be
+    # satisfied. The new module joins `tests/structure/inventory.json` (the
+    # committed file set) and gains its own executable-export row while
+    # `metrics-baseline.ts`'s row loses the writer. Files:
+    # `packages/adapters/src/file/metrics-baseline-write.ts` (new),
+    # `packages/adapters/src/file/metrics-baseline.ts`,
+    # `packages/adapters/src/file/index.ts`, `tests/structure/inventory.json`,
+    # `tests/structure/content-inventory.test.ts`.
+    #
+    # B7 — TC-XCTR-007 FAILS TWICE, AND BOTH ARE PIN RECONCILIATIONS. (a) The
+    # error-table membership case expects `preChange.length` (150 committed rows
+    # plus the 3 events rows = 153) to equal the delivered rows minus the additive
+    # set, and receives 154: the additive set lists EIGHT `change.*` rows although
+    # the `change` kind has NINE since phase 11 (`change.decision.unknown` is the
+    # ninth, and phase 12's F-5 prose fix already says nine). FIX: the additive set
+    # gains `change.decision.unknown` with its comment, taking it from 32 to the
+    # delivered 33 and the table from 186/32 to 186/33. (b) The forbid scan's
+    # pattern `/"review\.(?!verdict\b)[a-z]/u` matches `"review.finding"` in
+    # `packages/core/src/contracts/capsule-fold.ts`, which DECLARES it on purpose:
+    # spec appendix E's ten-input fold names the two T3-produced inputs
+    # (`step.done`, `review.finding`) as absent-but-verified-empty, so the kind is a
+    # requirement, not an invention. FIX: the test's OWN mechanism is extended, not
+    # weakened and not bypassed — the scan collects each pattern's matched literal
+    # and excuses it ONLY when that literal is one of the declared fold inputs or
+    # folded kinds in `CAPSULE_FOLD_INPUTS`, imported from the contract module
+    # itself; every other match still fails, and a paired canary (`"review.invented"`
+    # in a planted contract text) proves the recognizer is not a blanket exemption.
+    # `capsule-fold.ts` is NOT edited and the pattern is NOT widened: the
+    # reconciliation goes to the test, which is what the review asks for. Files:
+    # `tests/structure/cross-repository-contract.test.ts`.
+    #
+    # B8 — THE ENTRYPOINT ALIAS BASELINE'S BLOCKERS CELL IS STALE. Measured receipt
+    # (`entrypoint-two-bins.test.ts:175` and `provider-alias-baseline.test.ts`):
+    # expected `  blockers  Publish, list, and answer typed questions`, received
+    # `  blockers  Record, close, list and answer typed questions and owner gates:
+    # the lane arm with --lane, or the change arm on a resolved change ref` (the
+    # live `--help`). The fixture is compared byte-for-byte against the LIVE help,
+    # so the cell must equal the delivered text; the phase-11 two-armed help change
+    # moved the help and left the fixture. FIX: the blockers cell becomes the
+    # two-armed description, byte for byte, and nothing else in the fixture moves
+    # (the `state` and `decisions` rows are already there). Files:
+    # `tests/fixtures/entrypoint/alias-baseline.json`.
+    #
+    # F-9 / M-1 — THE EMPTY-CAPSULE HALF IS STILL UNPROVEN AND THE COMPOSITION
+    # DUPLICATES THE RUNTIME. The delivered runtime already completes an empty
+    # capsule: `packages/adapters/src/file/capsule.ts:262` prepends
+    # `capsule.opened` (writer = the request's writer) whenever the capsule has no
+    # events and the requested kind is not `capsule.opened`. The composition at
+    # `production.ts:7387-7413` nonetheless prepends it MANUALLY with writer
+    # `"closeout"` before appending `change.classified`, so one atomic append
+    # becomes two lock acquisitions, the opening event's writer is not the typed
+    # write's, and the runtime's own completion is never exercised. And the
+    # delivered test opens the capsule itself, so the delivered behaviour is still
+    # unproven. FIX, three parts: (a) the manual prepend is DELETED from
+    # `production.ts` and the single classified append relies on the delivered
+    # runtime; (b) the test appends ONLY `change.classified` to an empty capsule
+    # through `createCapsuleProducerPort` and asserts TWO events in order
+    # (`capsule.opened`, then `change.classified`), both carrying the request's
+    # writer, which is the observable difference that proves the composition no
+    # longer prepends; the torn-tail half the phase-12 attempt already made real
+    # stays exactly as it is; (c) the end-to-end case M-1 asks for: the committed
+    # `events.jsonl` tail must reproduce the REPORTED generation. The transaction
+    # runs over a real temp git repository with the delivered store, capsule and lock
+    # adapters, and commits through the delivered commit primitive composed exactly
+    # as `tests/fixtures/commit/harness.ts` already composes it
+    # (`createCommitCommandRuntime` over `createTempGitRepository`, whose only child
+    # process is `git`); the case re-reads the COMMITTED `events.jsonl`, derives its
+    # generation facts and asserts the result equals `report.generationAfter`, then
+    # asserts the working tree is clean (nothing left uncommitted). The fixture gains
+    # ONE exported helper that shapes its already-composed runtime as the
+    # transaction's `ChangeRepositoryPort` — a test seam over the same `runAct` call
+    # production makes, never a second commit path. Files:
+    # `packages/cli/src/production.ts`,
+    # `tests/behaviour/capsule-classification-generation.test.ts`,
+    # `tests/behaviour/change-write-transaction.test.ts`,
+    # `tests/fixtures/commit/harness.ts`.
+    #
+    # M-2 — THE EXIT EVIDENCE WAS A FLOOR. The review's process finding: every
+    # declared verify line and the phase-12 evidence are selected suites, and the
+    # aggregate `bun test` / `pnpm test` was red throughout. This is a PLAN-TEXT fix
+    # and this revision writes it: phase 13's verify lines carry the aggregate
+    # `pnpm test` AND the whole `pnpm check` battery, delegated to `@runner`, and the
+    # exit criterion states that ONE failing suite blocks the phase. It needs no file
+    # in this phase's scope, because the plan is not a delivery artifact; the
+    # pm-notes `notes:` entry that records the run is the lifecycle evidence and is
+    # never written into this plan.
+    #
+    # MEDIUM AND LOW FINDINGS:
+    #
+    # L-1 — THE STABILISED KEY DROPS THE PAYLOAD. `blockers add` keys on `[text]`
+    # and `blockers publish` on `[type, text]` and `decisions add` on
+    # `["decisions","add",ref,text]`, so two open items that share text but differ in
+    # owner/due (or a question that differs in default/expires) collide and the
+    # second is a false replay that never lands — DEC-5 names the canonical payload
+    # as part of the key. FIX: the key parts gain the canonical payload fields
+    # (owner, due, default, expires) while staying independent of the computed next
+    # ref, so stability across a retry is preserved and distinct payloads stay
+    # distinct. The replay cases stay green unchanged, and each command gains ONE
+    # paired case proving the distinction: same text with a different owner lands
+    # TWO items, not a replay. Files: `packages/cli/src/commands/blockers.ts`,
+    # `packages/cli/src/commands/decisions.ts`,
+    # `tests/behaviour/blockers-change-arm.test.ts`,
+    # `tests/behaviour/decisions-change-arm.test.ts`.
+    #
+    # L-2 — THE ROW FABRICATES A ZERO. The join carries absence
+    # (`tokensByClass` optional, `minutes: number | null`), then the measurement row
+    # zero-fills it (`entry.tokensByClass.input ?? 0`, `minutes: entry.minutes ?? 0`)
+    # because `MeasurementCostPerPhase` types every figure as `number`. FIX: the
+    # aggregate type becomes absence-capable (`number | null` for `minutes` and the
+    # three token figures) and the row carries the absence through instead of
+    # inventing a zero, so a sourced zero still reads zero and an unsourced value
+    # reads absent (NFR-7, DM-8). Nothing validates these fields as numbers today, so
+    # the change is the type, the builder and the proof. Files:
+    # `packages/core/src/contracts/metrics.ts`,
+    # `packages/core/src/domain/measurement-row.ts`,
+    # `tests/behaviour/closeout-cost-partial.test.ts`.
+    #
+    # L-3 — THE REPAIR READS BEFORE IT LOCKS. `state repair` reads the working file
+    # (`state.ts:63`) before acquiring the per-change lock (`:88`) and then repairs
+    # from that pre-lock snapshot inside the lock, so a concurrent typed write
+    # between the read and the acquisition still races the repair it claims to
+    # serialise (F-5, NFR-1, DEC-3). FIX: the working-tree read moves INSIDE the
+    # locked region, and the test asserts the ordering (the read is observed only
+    # after the lock is held) rather than only the outcome. Files:
+    # `packages/cli/src/commands/state.ts`,
+    # `tests/behaviour/state-repair.test.ts`.
+    #
+    # L-4 — A NULL-FOLDER ROW IS APPENDED EVERY RUN. `appendMeasurementRow` computes
+    # `present = folder !== null && changes.some(...)`, so the row F-11 writes with
+    # `change_folder: null` (the unresolved-change path) never matches and is
+    # appended again on a re-run, breaking the "a re-run appends no row" guarantee
+    # for exactly that row. FIX: the key handles the null folder — a row whose folder
+    # is null matches on its `ref` — so the second append reports
+    # `already-present`. Files: `packages/core/src/domain/measurement-row.ts`,
+    # `tests/behaviour/measurement-spine.test.ts`.
+    #
+    # L-5 — "UNMODIFIED" IS NOT TRUE OF THE DELIVERED SPEND SUITES. Twenty-three
+    # delivered spend suites carry a one-line import repoint
+    # (`../fixtures/spend/harness` -> `../fixtures/spend/join-fixtures`, which
+    # re-exports the harness) from the phase-12 F-1 fix, while the six
+    # load-bearing compatibility suites (`tests/golden/spend.test.ts`,
+    # `spend-grammar`, `spend-phase-attribution`, `spend-bounds`, `spend-envelope`,
+    # `spend-determinism`) ARE byte-unchanged, so AC-F8-1's byte-identity evidence
+    # stands and only the wording is wrong. FIX: the test plan states "assertions
+    # unchanged; the import line alone was repointed" instead of "re-run
+    # unmodified". Reverting twenty-three delivered import lines is NOT declared: it
+    # is churn with no behavioural gain, and the current wording overstates the
+    # evidence in the one direction a reviewer cannot verify by reading the suite.
+    # Files: the change's test plan.
+    #
+    # INFO FINDINGS:
+    #
+    # I-1 — the commitSha-optional comment in `packages/core/src/contracts/change.ts`
+    # (:233-240) says the receipt records `{key, outcome, revision, generation}`
+    # while `CHANGE_RECEIPT_KEYS` is still `["key","outcome"]` and the replay
+    # recomputes revision/generation from the unchanged file. FIX: the comment reads
+    # `{key, outcome}` and states that the replay derives revision/generation from the
+    # unchanged file. Files: `packages/core/src/contracts/change.ts`.
+    #
+    # WHOLE-BATTERY CARRIERS (v1.16): the aggregate surfaced TWO more, and they are
+    # the reason this phase's exit criterion is the aggregate rather than a selected
+    # line. Both ride MIGRATION reconciliation, never an assertion change: phase 6
+    # moved the committed measurement log to schema v3 and appended the four declared
+    # cost rows, so (a) `tests/golden/ceremony-comparison.test.ts`'s
+    # `log.schema_version` pin moves 2 -> 3 — the migration is SANCTIONED, so the
+    # golden follows it — while its additive `comparisons` list and its
+    # builder deep-equality stay exactly as written; and (b)
+    # `tests/behaviour/metrics-baseline.test.ts`'s expected id list gains
+    # `MET-TOKENS-PHASE`, `MET-TOKENS-GATE`, `MET-CATCHES-GATE` and
+    # `MET-ROUNDS-GATE` in the log's committed order, losing none of the four
+    # delivered ids. NO WEAKENING in either: no assertion is deleted, relaxed, made
+    # conditional or excluded, and no fixture is dropped from the comparison.
+    #
+    # Verify (the targeted signal first; the aggregate gate last, and it is the
+    # contract of this phase):
+    # Verify: bun test tests/checks/no-shell-dispatch.test.ts tests/structure/harness-imports.test.ts tests/conformance/loop/loop-parity-battery.test.ts
+    # Verify: bun test tests/structure/state-scope.test.ts tests/structure/vocabulary-conformance.test.ts tests/checks/event-mount-guards.test.ts tests/structure/provider-budgets-contract.test.ts tests/structure/metrics-imports.test.ts tests/structure/cross-repository-contract.test.ts tests/structure/content-inventory.test.ts
+    # Verify: bun test tests/behaviour/entrypoint-two-bins.test.ts tests/checks/provider-alias-baseline.test.ts tests/checks/prior-identity-hermetic.test.ts
+    # Verify: bun test tests/behaviour/git-adapter-committed-blob.test.ts tests/behaviour/capsule-classification-generation.test.ts tests/behaviour/change-write-transaction.test.ts tests/behaviour/change-write-idempotency.test.ts
+    # Verify: bun test tests/behaviour/blockers-change-arm.test.ts tests/behaviour/decisions-change-arm.test.ts tests/behaviour/closeout-cost-partial.test.ts tests/behaviour/measurement-spine.test.ts tests/behaviour/state-repair.test.ts
+    # Verify: bun test tests/golden/ceremony-comparison.test.ts tests/behaviour/metrics-baseline.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm test
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - THE WHOLE REPOSITORY BATTERY IS GREEN. `TMPDIR=$PWD/tmp/tmpdir pnpm test`
+    #     (the aggregate `bun test` over the entire tree) exits 0 AND
+    #     `TMPDIR=$PWD/tmp/tmpdir pnpm check` (lint, format, typecheck, the
+    #     aggregate tests, boundaries, the allowlist tripwire, memory, forbidden
+    #     literals, new-code naming, vocabulary prose, the namespace tree, the
+    #     identifier register, prompt conformance, help-guide coverage and exports
+    #     parity) exits 0, both run through `@runner` with the log archived. ONE
+    #     failing suite blocks this phase: a green set of selected verify lines is
+    #     NOT the exit criterion and is never accepted as evidence of a green tree.
+    #     This is iteration 2's lesson, and it is the reason M-2 is a finding.
+    #   - B1: `packages/cli/src/production.ts` imports nothing from
+    #     `node:child_process`; the committed-blob read goes through the delivered
+    #     git adapter; TC-SHELL-002, TC-HARN-014, TC-BATTLE-001 and TC-BATTLE-004 are
+    #     green WITHOUT an allowlist entry (the no-shell allowlist is still empty and
+    #     TC-HARN-014's site set is byte-unchanged); and the read's own behaviour is
+    #     proved over a temp repository (committed bytes returned, absent path
+    #     undefined, an uncommitted worktree-only edit not returned).
+    #   - B2: TC-STATE-023 is green, the `state` family is admitted as a DECLARED
+    #     surface with its reason, and the paired canary proves a second, undeclared
+    #     state command still fails by name (the pin keeps its power).
+    #   - B3: TC-DPKCONF-001 reads 48 command pages AND names the two new pages, so a
+    #     future page cannot move the count silently.
+    #   - B4: TC-EVT-064's expected missing set names `state` and `decisions` in the
+    #     scanned order, and the coverage equality against
+    #     `PROMPT_REQUIRED_COMMANDS` still holds.
+    #   - B5: TC-BUD-016's owner set names the composition root, with one
+    #     `computeSpendReport` and one call site per arm (no second cost path).
+    #   - B6: TC-METRICS-100 is green with the suite UNEDITED; the v3 writer lives in
+    #     a non-pure adapter module; `@delivery-os/adapters/file` still exports
+    #     `writeMetricsBaselineLog`; the composition's import site is unchanged; and
+    #     the committed file set and the executable-export inventory name the new
+    #     module exactly once.
+    #   - B7: TC-XCTR-007 is green on both halves: the additive set carries the ninth
+    #     `change` row (`change.decision.unknown`, 32 -> 33, table 186/33), and the
+    #     forbid scan admits `"review.finding"` and `"step.done"` ONLY as declared
+    #     fold inputs, with `capsule-fold.ts` unedited, the `review.` pattern
+    #     unwidened, and a canary (`"review.invented"`) still failing.
+    #   - B8: TC-BIN-002, TC-MOUNT-008 and TC-BIN-084 are green; the blockers cell
+    #     equals the live two-armed help byte for byte and no other fixture cell
+    #     moved.
+    #   - F-9/M-1: the composition carries NO manual `capsule.opened` prepend; a
+    #     SINGLE `change.classified` append to an empty capsule yields two events in
+    #     order, both written by the request's writer; the torn-tail half is
+    #     unchanged; and the end-to-end case proves the COMMITTED `events.jsonl`
+    #     facts reproduce `report.generationAfter` with a clean working tree.
+    #   - L-1: `blockers add`, `blockers publish` and `decisions add` derive the key
+    #     from the canonical payload, so two items sharing text but differing in
+    #     owner/due (or default/expires) land as TWO items; the identical-invocation
+    #     replay still returns `replayed: true` with one item and no second revision.
+    #   - L-2: an unsourced duration or token class reads ABSENT (null) in the
+    #     measurement row, a sourced zero still reads zero, and no figure is
+    #     fabricated.
+    #   - L-3: `state repair` reads the working tree INSIDE the locked region, and the
+    #     test asserts that ordering.
+    #   - L-4: a second append of the same unresolved-change row (a null folder)
+    #     reports `already-present`; no duplicate row is written.
+    #   - L-5: the test plan states "assertions unchanged; the import line alone was
+    #     repointed" and no longer claims the twenty-three delivered spend suites are
+    #     unmodified.
+    #   - I-1: the receipt comment reads `{key, outcome}` and states that the replay
+    #     derives revision/generation from the unchanged file.
+    #   - the two WHOLE-BATTERY carriers: `tests/golden/ceremony-comparison.test.ts`
+    #     pins the committed log's schema version at 3 (the sanctioned migration) with
+    #     its comparisons list and builder equality untouched, and
+    #     `tests/behaviour/metrics-baseline.test.ts` expects the committed log's EIGHT
+    #     rows in order — the four delivered ids plus the four declared cost rows —
+    #     with neither assertion deleted, relaxed or made conditional.
+    #   - no criterion, no test case, no phase order and no earlier phase's scope
+    #     moves: the 48-AC / 59-TC ledger is unchanged, phase 13 owns none of it, and
+    #     `jaiship plan validate GH-434` still reports `valid` with
+    #     `readyForDevelopment=true`.
+    scope:
+      files:
+        - packages/adapters/src/git/commit.ts
+        - packages/adapters/src/git/index.ts
+        - packages/adapters/src/file/index.ts
+        - packages/adapters/src/file/metrics-baseline.ts
+        - packages/adapters/src/file/metrics-baseline-write.ts
+        - packages/cli/src/commands/blockers.ts
+        - packages/cli/src/commands/decisions.ts
+        - packages/cli/src/commands/state.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/contracts/change.ts
+        - packages/core/src/contracts/metrics.ts
+        - packages/core/src/domain/measurement-row.ts
+        - tests/behaviour/blockers-change-arm.test.ts
+        - tests/behaviour/capsule-classification-generation.test.ts
+        - tests/behaviour/change-write-transaction.test.ts
+        - tests/behaviour/closeout-cost-partial.test.ts
+        - tests/behaviour/decisions-change-arm.test.ts
+        - tests/behaviour/git-adapter-committed-blob.test.ts
+        - tests/behaviour/measurement-spine.test.ts
+        - tests/behaviour/metrics-baseline.test.ts
+        - tests/behaviour/state-repair.test.ts
+        - tests/checks/event-mount-guards.test.ts
+        - tests/fixtures/commit/harness.ts
+        - tests/fixtures/entrypoint/alias-baseline.json
+        - tests/golden/ceremony-comparison.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/cross-repository-contract.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/provider-budgets-contract.test.ts
+        - tests/structure/state-scope.test.ts
+        - tests/structure/vocabulary-conformance.test.ts
+        - doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/metrics.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/change.ts
         role: producer
