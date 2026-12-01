@@ -1143,3 +1143,49 @@ notes:
       targeted suites. Then the reviewer runs iteration 3."
     type: decision
     date: "2026-12-01"
+  - text: "Plan phase 13 complete: review-iteration-2 remediation with the whole
+      repository battery green. Commit
+      f1079e94be2269d4cb9500fd64a85d6fa347bff7 (plan v1.16 phase 13, 30 declared
+      paths plus the two sanctioned carriers and the change folder). B1: the
+      committed-blob read moved to the delivered git adapter
+      (readCommittedFile, fixed argv, bounded timeout) with the barrel export,
+      the inventory row and a temp-repo behaviour test (committed bytes, absent
+      path undefined, worktree-only edit not returned); production.ts imports
+      nothing from node:child_process and no allowlist entry was added.
+      B2: state-scope admits the declared STATE_COMMAND_SURFACE (file, registry
+      key, AC-F5-1 reason) and a planted second state command still fails by
+      name. B3: 48 command pages, with the two M6 pages asserted by name.
+      B4: the event-mount guard set names state and decisions. B5: the fold-owner
+      set names the composition root. B6: the v3 writer moved to
+      metrics-baseline-write.ts (node:fs/yaml there), metrics-baseline.ts is
+      pure again, the barrel still exports writeMetricsBaselineLog, TC-METRICS-100
+      unedited, inventories moved. B7: the additive set names the ninth change
+      row (186/33); the forbid recognizer excuses only literals declared in
+      CAPSULE_FOLD_INPUTS and a planted review.invented still fails.
+      B8: the alias baseline blockers cell is the two-armed help, with the
+      suite's expected row taken from the live render. F-9/M-1: the manual
+      capsule.opened prepend is deleted (the delivered runtime completes the
+      empty capsule with the request writer), the capsule case asserts the two
+      delivered events, and an end-to-end case over a real temp repository
+      commits through the commit harness's commitRepositoryPort and proves the
+      committed events.jsonl tail reproduces report.generationAfter with a clean
+      tree. L-1: keys carry the canonical payload (owner/due/default/expires/
+      cites) with paired same-text-different-owner cases. L-2: the cost
+      aggregates are absence-capable. L-3: the repair reads inside the lock
+      (ordering asserted). L-4: a null-folder row matches by ref. L-5: the test
+      plan states assertions-unchanged instead of unmodified. I-1: the receipt
+      comment matches {key, outcome}. The two sanctioned carriers moved: the
+      ceremony golden's schema pin 2 -> 3 and the metrics-baseline row-id list
+      gains the four cost rows in committed order, with no assertion relaxed.
+      WHOLE-BATTERY EVIDENCE (runner, logs at tmp/tmpdir/gh434-p13b-pnpm-test.log
+      and ...-pnpm-check.log, archived under tmp/run-logs-runner/2026-12-01/):
+      pnpm test exit 0 — 13 892 pass, 4 skip, 0 fail across 13 896 tests / 1 659
+      files (1399.57s); pnpm check exit 0 — the same test stage, then lint (0
+      errors), format:check, build/typecheck, boundaries, allowlist-tripwire,
+      memory, forbidden-literals, new-code-naming, vocabulary-prose,
+      namespace-tree, id-prefix-register, prompt-conformance,
+      help-guide-coverage and exports-parity, every stage ran, none skipped.
+      privacy-ci-wiring did not fail in either run (so no standalone re-run was
+      needed; no flake observed or recorded)."
+    type: info
+    date: "2026-12-01"
