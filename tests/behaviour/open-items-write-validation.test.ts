@@ -12,11 +12,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import {
-  canonicalOpenItemsBytes,
   type ChangeIssue,
   type ChangeOpenItemsContext,
   type ChangeOpenItemsDocument,
   type ChangeRegisterGrammarValue,
+  canonicalOpenItemsBytes,
   identifierViolations,
   openItemsByteLength,
   parseOpenItemsValue,
@@ -191,5 +191,41 @@ describe("TC-STATE-024 the module is pure and the register is not parsed here", 
     expect(text.includes("node:")).toBe(false);
     expect(text.includes('from "yaml"')).toBe(false);
     expect(text.includes("readFileSync")).toBe(false);
+  });
+});
+
+describe("TC-STATE-003 a malformed write through the transaction", () => {
+  test("a schema failure refuses with the typed code, zero bytes and no event", async () => {
+    const { runChangeWrite } = await import(
+      "../../packages/core/src/domain/change-write-transaction"
+    );
+    const { makeTxnHarness, seededDocument, TXN_REF } = await import(
+      "../fixtures/change-txn/harness"
+    );
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    const before = harness.bytes();
+    const outcome = runChangeWrite(harness.runtime, {
+      changeRef: TXN_REF,
+      role: "pm",
+      idempotencyKey: "idem-0123456789abcdef0123456789abcdef",
+      generatedBy: "blockers add@0.1.0",
+      mutate: (current) => ({
+        ...current,
+        blockers: [...current.blockers, { ...current.blockers[0]!, owner: "" }],
+      }),
+      message: { subject: "feat(GH-434): add" },
+      stateEvent: {
+        kind: "change.classified",
+        eventKey: "classify-1",
+        payload: { flag: "owner-only", reason: "signed" },
+      },
+    });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.code).toBe("change.schema.invalid");
+    expect(harness.bytes()).toBe(before);
+    expect(harness.events).toHaveLength(0);
+    expect(harness.commits).toHaveLength(0);
   });
 });

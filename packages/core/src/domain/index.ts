@@ -39,45 +39,6 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
-  addOpenItem,
-  canonicalOpenItemsBytes,
-  CHANGE_DATE_PATTERN,
-  CHANGE_OPEN_ITEMS_REQUIRED_HEADER_KEYS,
-  CHANGE_REF_PATTERN,
-  CHANGE_SECRET_PATTERNS,
-  CHANGE_TIMESTAMP_PATTERN,
-  type ChangeIssue,
-  type ChangeOpenItemsContext,
-  type ChangeOpenItemsParseResult,
-  type ChangeRegisterGrammarValue,
-  type ChangeScannedString,
-  deriveChangeIdempotencyKey,
-  emptyOpenItemsDocument,
-  hasOpenItems,
-  highestRef,
-  identifierViolations,
-  isGenerationToken,
-  nextRevision,
-  openItemsByteLength,
-  parseOpenItemsValue,
-  type RankedOpenItem,
-  rankedOpenItems,
-  referenceViolations,
-  removeOpenItem,
-  scannedStrings,
-  secretScanViolations,
-  utf8Length,
-  validateOpenItemsDocument,
-  withReceipt,
-} from "./change-open-items.js";
-export {
-  type ChangeRepairDecision,
-  type ChangeRepairInput,
-  type ChangeRepairOutcome,
-  decideChangeRepair,
-  isCanonicalBytes,
-} from "./change-repair.js";
-export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,
@@ -107,6 +68,63 @@ export {
   normalizeCandidateStatement,
   validateCandidate,
 } from "./capsule-candidates.js";
+export { computeChangeGeneration, generationMoved } from "./change-generation.js";
+export {
+  acquireChangeLock,
+  type ChangeLockAcquisition,
+  type ChangeLockInput,
+  changeLockPath,
+  releaseChangeLock,
+} from "./change-lock.js";
+export {
+  addOpenItem,
+  CHANGE_DATE_PATTERN,
+  CHANGE_OPEN_ITEMS_REQUIRED_HEADER_KEYS,
+  CHANGE_REF_PATTERN,
+  CHANGE_SECRET_PATTERNS,
+  CHANGE_TIMESTAMP_PATTERN,
+  type ChangeIssue,
+  type ChangeOpenItemsContext,
+  type ChangeOpenItemsParseResult,
+  type ChangeRegisterGrammarValue,
+  type ChangeScannedString,
+  canonicalOpenItemsBytes,
+  deriveChangeIdempotencyKey,
+  emptyOpenItemsDocument,
+  hasOpenItems,
+  highestRef,
+  identifierViolations,
+  isGenerationToken,
+  nextRevision,
+  openItemsByteLength,
+  parseOpenItemsValue,
+  type RankedOpenItem,
+  rankedOpenItems,
+  referenceViolations,
+  removeOpenItem,
+  scannedStrings,
+  secretScanViolations,
+  utf8Length,
+  validateOpenItemsDocument,
+  withReceipt,
+} from "./change-open-items.js";
+export {
+  type ChangeRepairDecision,
+  type ChangeRepairInput,
+  type ChangeRepairOutcome,
+  decideChangeRepair,
+  isCanonicalBytes,
+} from "./change-repair.js";
+export {
+  type ChangeCapsulePort,
+  type ChangeGenerationFacts,
+  type ChangeStateEvent,
+  type ChangeTransactionOutcome,
+  type ChangeTransactionRefusal,
+  type ChangeTransactionRuntime,
+  type ChangeWriteRequest,
+  runChangeWrite,
+} from "./change-write-transaction.js";
 export {
   boundCloseoutData,
   branchConvention,
@@ -167,9 +185,12 @@ export {
 } from "./commit-bundle.js";
 export { classifyCommitDelta } from "./commit-converge.js";
 export {
+  appendTrailerLines,
   type CommitMessageValidation,
   type CommitMessageValidationInput,
+  hasIntactRepairTrailers,
   renderCommitMessage,
+  repairTrailerLines,
   sanitizeCommitMessage,
   stripInventedRefs,
   templateCommitMessage,

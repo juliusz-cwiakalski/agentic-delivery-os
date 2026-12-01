@@ -39,6 +39,14 @@ export {
   relativeChangeFolder,
   resolveChangeFolder,
 } from "./change-folder.js";
+export {
+  type ChangeOpenItemsStoreOptions,
+  changeLockFilePath,
+  changeLockStateRoot,
+  createChangeLockPort,
+  createChangeOpenItemsStore,
+  openItemsFileName,
+} from "./change-open-items.js";
 export { type CiWorkflowJobNamesRead, readCiWorkflowJobNames } from "./ci-workflow.js";
 export {
   COMMITLINT_CONFIG_FILES,

@@ -1046,6 +1046,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/commit.ts": [
     "COMMIT_DEFAULT_TYPE",
+    "COMMIT_REPAIR_TRAILER_KEYS",
     "COMMIT_DELTA_STATES",
     "COMMIT_DIFF_PER_FILE_CAP",
     "COMMIT_DIFF_TOP_FILES",
@@ -1686,6 +1687,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/commit-staging.ts": ["computeStagingPlan"],
   "core/src/domain/commit-safety.ts": ["classifyCommitSafety", "findingClasses"],
   "core/src/domain/commit-message.ts": [
+    "appendTrailerLines",
+    "hasIntactRepairTrailers",
+    "repairTrailerLines",
     "renderCommitMessage",
     "sanitizeCommitMessage",
     "stripInventedRefs",
@@ -1842,6 +1846,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "relativeChangeFolder",
     "resolveChangeFolder",
   ],
+  "adapters/src/file/change-open-items.ts": [
+    "changeLockFilePath",
+    "changeLockStateRoot",
+    "createChangeLockPort",
+    "createChangeOpenItemsStore",
+    "openItemsFileName",
+  ],
+  "core/src/domain/change-generation.ts": ["computeChangeGeneration", "generationMoved"],
+  "core/src/domain/change-lock.ts": ["acquireChangeLock", "changeLockPath", "releaseChangeLock"],
+  "core/src/domain/change-write-transaction.ts": ["runChangeWrite"],
   "testkit/src/conformance/capsule.ts": [
     "CAPSULE_CONFORMANCE_REGISTRY",
     "capsuleConformanceViolations",
