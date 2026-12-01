@@ -172,7 +172,7 @@ export const makeTxnHarness = (options: TxnHarnessOptions = {}): TxnHarness => {
   };
 
   const repository: ChangeRepositoryPort = {
-    commit: (request) => {
+    commit: async (request) => {
       trace.push("commit");
       if (options.failCommit === true) {
         return { ok: false, code: "commit.atomic-abort", detail: "the primitive refused" };

@@ -28,9 +28,9 @@ const classify = (overrides: Partial<ChangeWriteRequest> = {}): ChangeWriteReque
 });
 
 describe("TC-CAPS-003 classification and the capsule envelope", () => {
-  test("an empty capsule is completed by capsule.opened before change.classified", () => {
+  test("an empty capsule is completed by capsule.opened before change.classified", async () => {
     const harness = makeTxnHarness();
-    const outcome = runChangeWrite(harness.runtime, classify());
+    const outcome = await runChangeWrite(harness.runtime, classify());
     expect(outcome.ok).toBe(true);
     expect(harness.events.map((event) => event.kind)).toEqual([
       "capsule.opened",
@@ -38,11 +38,11 @@ describe("TC-CAPS-003 classification and the capsule envelope", () => {
     ]);
   });
 
-  test("the classification changes the generation and not the content revision", () => {
+  test("the classification changes the generation and not the content revision", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.generation();
-    const outcome = runChangeWrite(harness.runtime, classify());
+    const outcome = await runChangeWrite(harness.runtime, classify());
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.report.revisionAfter).toBe(outcome.report.revisionBefore);
@@ -50,9 +50,9 @@ describe("TC-CAPS-003 classification and the capsule envelope", () => {
     expect(harness.current()?.revision).toBe(1);
   });
 
-  test("the classified payload carries the flag, the reason and the change ref", () => {
+  test("the classified payload carries the flag, the reason and the change ref", async () => {
     const harness = makeTxnHarness();
-    const outcome = runChangeWrite(
+    const outcome = await runChangeWrite(
       harness.runtime,
       classify({
         stateEvent: {
@@ -77,11 +77,11 @@ describe("TC-CAPS-003 classification and the capsule envelope", () => {
     });
   });
 
-  test("a capsule refusal refuses the signature and repairs nothing", () => {
+  test("a capsule refusal refuses the signature and repairs nothing", async () => {
     const harness = makeTxnHarness({ failCapsule: true });
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, classify());
+    const outcome = await runChangeWrite(harness.runtime, classify());
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("capsule.torn-tail");

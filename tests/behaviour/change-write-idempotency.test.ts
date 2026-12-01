@@ -33,17 +33,17 @@ const request = (overrides: Partial<ChangeWriteRequest> = {}): ChangeWriteReques
 });
 
 describe("TC-STATE-016 the idempotency receipt", () => {
-  test("the replay returns the recorded result with no second revision, event or byte", () => {
+  test("the replay returns the recorded result with no second revision, event or byte", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const first = runChangeWrite(harness.runtime, request());
+    const first = await runChangeWrite(harness.runtime, request());
     expect(first.ok).toBe(true);
     if (!first.ok) return;
     const bytesAfterFirst = harness.bytes();
     const eventsAfterFirst = harness.events.length;
     const commitsAfterFirst = harness.commits.length;
 
-    const replay = runChangeWrite(harness.runtime, request());
+    const replay = await runChangeWrite(harness.runtime, request());
     expect(replay.ok).toBe(true);
     if (!replay.ok) return;
     expect(replay.report.replayed).toBe(true);
@@ -54,11 +54,11 @@ describe("TC-STATE-016 the idempotency receipt", () => {
     expect(harness.commits).toHaveLength(commitsAfterFirst);
   });
 
-  test("a different key is not a replay and lands", () => {
+  test("a different key is not a replay and lands", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    expect(runChangeWrite(harness.runtime, request()).ok).toBe(true);
-    const second = runChangeWrite(
+    expect((await runChangeWrite(harness.runtime, request())).ok).toBe(true);
+    const second = await runChangeWrite(
       harness.runtime,
       request({
         idempotencyKey: "idem-ffffffffffffffffffffffffffffffff",
@@ -77,14 +77,14 @@ describe("TC-STATE-016 the idempotency receipt", () => {
     expect(harness.commits).toHaveLength(2);
   });
 
-  test("the replay of an applied key needs no lock steal and no second commit", () => {
+  test("the replay of an applied key needs no lock steal and no second commit", async () => {
     const harness = makeTxnHarness();
     harness.seed({
       ...seededDocument(),
       receipt: { key: KEY, outcome: "applied" },
     });
     const bytesBefore = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.report.replayed).toBe(true);

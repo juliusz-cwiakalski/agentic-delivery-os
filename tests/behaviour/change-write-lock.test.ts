@@ -22,7 +22,7 @@ import {
 } from "../fixtures/change-txn/harness";
 
 describe("TC-STATE-013 the bounded lock retry", () => {
-  test("a held lock is attempted exactly 8 times at 25 ms and refuses change.lock.busy", () => {
+  test("a held lock is attempted exactly 8 times at 25 ms and refuses change.lock.busy", async () => {
     const harness = makeTxnHarness({ lockHeld: true });
     harness.seed(seededDocument());
     const before = harness.bytes();
@@ -34,7 +34,7 @@ describe("TC-STATE-013 the bounded lock retry", () => {
       mutate: (current) => ({ ...current, blockers: [...current.blockers, blockerItem(2)] }),
       message: { subject: "feat(GH-434): add" },
     };
-    const outcome = runChangeWrite(harness.runtime, request);
+    const outcome = await runChangeWrite(harness.runtime, request);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("change.lock.busy");
@@ -46,10 +46,10 @@ describe("TC-STATE-013 the bounded lock retry", () => {
     expect(harness.commits).toHaveLength(0);
   });
 
-  test("the first writer's result is not overwritten by the refused second writer", () => {
+  test("the first writer's result is not overwritten by the refused second writer", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const first = runChangeWrite(harness.runtime, {
+    const first = await runChangeWrite(harness.runtime, {
       changeRef: TXN_REF,
       role: "pm",
       idempotencyKey: "idem-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -60,7 +60,7 @@ describe("TC-STATE-013 the bounded lock retry", () => {
     expect(first.ok).toBe(true);
     const afterFirst = harness.bytes();
     harness.runtime.lock.port.tryAcquire(TXN_LOCK);
-    const second = runChangeWrite(harness.runtime, {
+    const second = await runChangeWrite(harness.runtime, {
       changeRef: TXN_REF,
       role: "pm",
       idempotencyKey: "idem-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

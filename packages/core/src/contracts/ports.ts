@@ -393,9 +393,9 @@ export type ChangeCommitRequest = {
 export type ChangeRepositoryPort = {
   readonly commit: (
     request: ChangeCommitRequest,
-  ) =>
-    | { readonly ok: true; readonly sha: string }
-    | { readonly ok: false; readonly code: string; readonly detail: string };
+  ) => Promise<
+    { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
 };
 
 /** The injected clock the transaction stamps writes with. */

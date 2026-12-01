@@ -65,11 +65,11 @@ describe("TC-STATE-015 the state generation", () => {
     );
   });
 
-  test("a stale generation refuses with the observed token and zero bytes", () => {
+  test("a stale generation refuses with the observed token and zero bytes", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(
+    const outcome = await runChangeWrite(
       harness.runtime,
       request({ expectedGeneration: "gen-0000000000000000" }),
     );
@@ -80,19 +80,19 @@ describe("TC-STATE-015 the state generation", () => {
     expect(harness.bytes()).toBe(before);
   });
 
-  test("the observed generation is accepted", () => {
+  test("the observed generation is accepted", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const observed = harness.generation();
-    const outcome = runChangeWrite(harness.runtime, request({ expectedGeneration: observed }));
+    const outcome = await runChangeWrite(harness.runtime, request({ expectedGeneration: observed }));
     expect(outcome.ok).toBe(true);
   });
 
-  test("a classification keeps the revision and moves the generation", () => {
+  test("a classification keeps the revision and moves the generation", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const generationBefore = harness.generation();
-    const outcome = runChangeWrite(harness.runtime, classification());
+    const outcome = await runChangeWrite(harness.runtime, classification());
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.report.revisionBefore).toBe(1);
@@ -104,12 +104,12 @@ describe("TC-STATE-015 the state generation", () => {
     ]);
   });
 
-  test("a writer that read the pre-classification generation is refused", () => {
+  test("a writer that read the pre-classification generation is refused", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const readerSaw = harness.generation();
-    expect(runChangeWrite(harness.runtime, classification()).ok).toBe(true);
-    const stale = runChangeWrite(
+    expect((await runChangeWrite(harness.runtime, classification())).ok).toBe(true);
+    const stale = await runChangeWrite(
       harness.runtime,
       request({
         idempotencyKey: "idem-dddddddddddddddddddddddddddddddd",

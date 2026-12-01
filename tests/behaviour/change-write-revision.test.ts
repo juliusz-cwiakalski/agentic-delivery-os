@@ -29,11 +29,11 @@ const request = (overrides: Partial<ChangeWriteRequest> = {}): ChangeWriteReques
 });
 
 describe("TC-STATE-014 the expected revision", () => {
-  test("an older expected revision refuses with the observed revision and zero bytes", () => {
+  test("an older expected revision refuses with the observed revision and zero bytes", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, request({ expectedRevision: 0 }));
+    const outcome = await runChangeWrite(harness.runtime, request({ expectedRevision: 0 }));
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("change.revision.stale");
@@ -42,19 +42,19 @@ describe("TC-STATE-014 the expected revision", () => {
     expect(harness.commits).toHaveLength(0);
   });
 
-  test("the current revision lands and reports the new revision", () => {
+  test("the current revision lands and reports the new revision", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const outcome = runChangeWrite(harness.runtime, request({ expectedRevision: 1 }));
+    const outcome = await runChangeWrite(harness.runtime, request({ expectedRevision: 1 }));
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.report.revisionAfter).toBe(2);
     expect(harness.current()?.revision).toBe(2);
   });
 
-  test("an absent expected revision is not a check, and a first write starts at revision 1", () => {
+  test("an absent expected revision is not a check, and a first write starts at revision 1", async () => {
     const first = makeTxnHarness();
-    const outcome = runChangeWrite(first.runtime, {
+    const outcome = await runChangeWrite(first.runtime, {
       ...request(),
       mutate: () => ({
         schemaVersion: "change.open-items.v1",
@@ -72,12 +72,12 @@ describe("TC-STATE-014 the expected revision", () => {
     expect(outcome.report.revisionAfter).toBe(1);
   });
 
-  test("a stale writer that read before another landed write is refused", () => {
+  test("a stale writer that read before another landed write is refused", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const first = runChangeWrite(harness.runtime, request({ expectedRevision: 1 }));
+    const first = await runChangeWrite(harness.runtime, request({ expectedRevision: 1 }));
     expect(first.ok).toBe(true);
-    const stale = runChangeWrite(
+    const stale = await runChangeWrite(
       harness.runtime,
       request({
         idempotencyKey: "idem-ffffffffffffffffffffffffffffffff",

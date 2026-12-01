@@ -26,7 +26,7 @@ const request = (overrides: Partial<ChangeWriteRequest> = {}): ChangeWriteReques
 });
 
 describe("TC-STATE-025 pre-landing validation", () => {
-  test("a document that passed the lint is validated again before its next write", () => {
+  test("a document that passed the lint is validated again before its next write", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     let validations = 0;
@@ -37,23 +37,23 @@ describe("TC-STATE-025 pre-landing validation", () => {
         return harness.runtime.validate(document);
       },
     };
-    expect(runChangeWrite(runtime, request()).ok).toBe(true);
+    expect((await runChangeWrite(runtime, request())).ok).toBe(true);
     expect(validations).toBe(1);
     // The second write validates again: the lint verdict of the first is not reused.
     harness.setNow("2026-12-01T11:00:00Z");
     expect(
-      runChangeWrite(runtime, {
+      (await runChangeWrite(runtime, {
         ...request({ idempotencyKey: "idem-ffffffffffffffffffffffffffffffff" }),
-      }).ok,
+      })).ok,
     ).toBe(true);
     expect(validations).toBe(2);
   });
 
-  test("a malformed transform refuses even though the stored file is valid", () => {
+  test("a malformed transform refuses even though the stored file is valid", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(
+    const outcome = await runChangeWrite(
       harness.runtime,
       request({
         mutate: (current) => ({
@@ -68,7 +68,7 @@ describe("TC-STATE-025 pre-landing validation", () => {
     expect(harness.bytes()).toBe(before);
   });
 
-  test("the stored file is parsed and validated before any transform", () => {
+  test("the stored file is parsed and validated before any transform", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     // A hand-edited stored file violates the schema: the write refuses at read.
@@ -80,7 +80,7 @@ describe("TC-STATE-025 pre-landing validation", () => {
       "doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       'schemaVersion: "change.open-items.v1"\n',
     );
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("change.schema.invalid");

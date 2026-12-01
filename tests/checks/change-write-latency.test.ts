@@ -33,13 +33,13 @@ const request = (index: number): ChangeWriteRequest => ({
 });
 
 describe("TC-STATE-019 the typed-write latency budget", () => {
-  test("p50 and p95 are measured and p95 is inside the budget", () => {
+  test("p50 and p95 are measured and p95 is inside the budget", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const samples: number[] = [];
     for (let index = 0; index < SAMPLES; index += 1) {
       const start = performance.now();
-      const outcome = runChangeWrite(harness.runtime, request(index));
+      const outcome = await runChangeWrite(harness.runtime, request(index));
       const elapsed = performance.now() - start;
       expect(outcome.ok).toBe(true);
       samples.push(elapsed);
@@ -53,10 +53,10 @@ describe("TC-STATE-019 the typed-write latency budget", () => {
     ).toBeLessThanOrEqual(BUDGET_MS);
   });
 
-  test("the retry budget is bounded: a busy lock spends at most 7 sleeps", () => {
+  test("the retry budget is bounded: a busy lock spends at most 7 sleeps", async () => {
     const harness = makeTxnHarness({ lockHeld: true });
     harness.seed(seededDocument());
-    const outcome = runChangeWrite(harness.runtime, request(0));
+    const outcome = await runChangeWrite(harness.runtime, request(0));
     expect(outcome.ok).toBe(false);
     expect(harness.sleepCalls).toHaveLength(7);
     expect(harness.sleepCalls.every((milliseconds) => milliseconds === 25)).toBe(true);

@@ -31,10 +31,10 @@ const request = (overrides: Partial<ChangeWriteRequest> = {}): ChangeWriteReques
 });
 
 describe("TC-STATE-012 the declared transaction order", () => {
-  test("resolve, lock, read, committed comparison, write, event, commit, release", () => {
+  test("resolve, lock, read, committed comparison, write, event, commit, release", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const outcome = runChangeWrite(harness.runtime, {
+    const outcome = await runChangeWrite(harness.runtime, {
       ...request(),
       stateEvent: {
         kind: "change.classified",
@@ -53,21 +53,21 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.trace.at(-1)).toBe("lock:release");
   });
 
-  test("the staged set is exactly the written file and the commit is one call", () => {
+  test("the staged set is exactly the written file and the commit is one call", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(true);
     expect(harness.commits).toHaveLength(1);
     expect(harness.commits[0]?.files).toEqual([TXN_FILE]);
     expect(harness.commits[0]?.subject).toBe("feat(GH-434): add an open item");
   });
 
-  test("the report names the revision, the generation, the commit and the verdict", () => {
+  test("the report names the revision, the generation, the commit and the verdict", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.generation();
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.report.revisionBefore).toBe(1);
@@ -79,11 +79,11 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(outcome.report.replayed).toBe(false);
   });
 
-  test("a validation refusal writes zero bytes, appends no event and stages nothing", () => {
+  test("a validation refusal writes zero bytes, appends no event and stages nothing", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(
+    const outcome = await runChangeWrite(
       harness.runtime,
       request({
         mutate: (current) => ({
@@ -100,11 +100,11 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.commits).toHaveLength(0);
   });
 
-  test("a capsule refusal refuses the whole write and restores the file", () => {
+  test("a capsule refusal refuses the whole write and restores the file", async () => {
     const harness = makeTxnHarness({ failCapsule: true });
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, {
+    const outcome = await runChangeWrite(harness.runtime, {
       ...request(),
       stateEvent: {
         kind: "change.classified",
@@ -120,11 +120,11 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.commits).toHaveLength(0);
   });
 
-  test("a commit-primitive refusal restores the tree and stages nothing", () => {
+  test("a commit-primitive refusal restores the tree and stages nothing", async () => {
     const harness = makeTxnHarness({ failCommit: true });
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("commit.atomic-abort");
@@ -132,17 +132,17 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.commits).toHaveLength(0);
   });
 
-  test("the lock is released on every path", () => {
+  test("the lock is released on every path", async () => {
     const harness = makeTxnHarness();
-    runChangeWrite(harness.runtime, request());
+    await runChangeWrite(harness.runtime, request());
     expect(harness.trace.at(-1)).toBe("lock:release");
   });
 
-  test("a hand edit is refused before any write and the lock path is outside the change folder", () => {
+  test("a hand edit is refused before any write and the lock path is outside the change folder", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     harness.seedCommitted('schemaVersion: "change.open-items.v1"\n');
-    const outcome = runChangeWrite(harness.runtime, request());
+    const outcome = await runChangeWrite(harness.runtime, request());
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.code).toBe("change.file.diverges");

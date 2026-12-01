@@ -31,13 +31,13 @@ const request = (): ChangeWriteRequest => ({
 });
 
 describe("TC-STATE-026 determinism", () => {
-  test("twenty identical runs produce the same bytes and the same generation", () => {
+  test("twenty identical runs produce the same bytes and the same generation", async () => {
     const bytes: string[] = [];
     const generations: string[] = [];
     for (let index = 0; index < 20; index += 1) {
       const harness = makeTxnHarness();
       harness.seed(seededDocument());
-      const outcome = runChangeWrite(harness.runtime, request());
+      const outcome = await runChangeWrite(harness.runtime, request());
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) return;
       bytes.push(harness.bytes() ?? "");

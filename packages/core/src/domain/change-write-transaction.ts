@@ -143,10 +143,10 @@ const parseCurrent = (
  * The transaction is total: every path returns an outcome, the lock is always
  * released, and a refusal never leaves a byte behind.
  */
-export const runChangeWrite = (
+export const runChangeWrite = async (
   runtime: ChangeTransactionRuntime,
   request: ChangeWriteRequest,
-): ChangeTransactionOutcome => {
+): Promise<ChangeTransactionOutcome> => {
   if (!(CHANGE_WRITER_ROLES as readonly string[]).includes(request.role)) {
     return refusal("change.schema.invalid", `role "${request.role}" is not declared`);
   }
@@ -299,7 +299,7 @@ export const runChangeWrite = (
       subject: request.message.subject,
       ...(request.message.body === undefined ? {} : { body: request.message.body }),
     };
-    const committedResult = runtime.repository.commit(commitRequest);
+    const committedResult = await runtime.repository.commit(commitRequest);
     if (!committedResult.ok) {
       rollback();
       return refusal(committedResult.code, committedResult.detail);

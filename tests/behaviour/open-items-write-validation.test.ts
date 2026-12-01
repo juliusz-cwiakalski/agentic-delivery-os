@@ -205,7 +205,7 @@ describe("TC-STATE-003 a malformed write through the transaction", () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const before = harness.bytes();
-    const outcome = runChangeWrite(harness.runtime, {
+    const outcome = await runChangeWrite(harness.runtime, {
       changeRef: TXN_REF,
       role: "pm",
       idempotencyKey: "idem-0123456789abcdef0123456789abcdef",
