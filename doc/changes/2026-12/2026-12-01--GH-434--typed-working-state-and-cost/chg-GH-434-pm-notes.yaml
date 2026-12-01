@@ -9,7 +9,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
   delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
   dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
-  delivery: { started: null, completed: 2026-12-01T16:53:49.959Z }
+  delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -880,4 +880,34 @@ notes:
       delivered: 13 720+ tests before this change's phases, and each phase's own
       verify lines exit 0."
     type: info
+    date: "2026-12-01"
+  - text: "Doc-sync surfaced delivery defects (blockers): (1) spend change's
+      production composition passes records: [] to joinSpendByRunId, so every
+      capsule phase/gate event renders missing and the four figures are zero;
+      (2) closeout's production composition supplies no measurement runtime, so
+      closeout --apply writes no cost row; (3) decisions close refuses with an
+      undeclared decisions.unknown-id that has no error-table row; (4) the root
+      blockers help advertises only the three lane verbs and none of the change
+      arm; (5) scripts/checks/new-code-naming.ts fails on
+      tests/checks/spend-change-bounds.test.ts and spend-join-privacy.test.ts
+      (projectSpendChange has no baseline entry); (6)
+      tests/structure/error-table.test.ts fails three cases because
+      packages/cli/src/production.ts:7939 (fallback.separator) is read as an
+      undeclared code. Also a doc gap: feature-cli-entrypoint.md still says
+      thirty-two families and that the state family ships no command surface;
+      its phrase is pinned by the doc-conformance GH-320 row."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Remediation plan: reopen lifecycle delivery, plan v1.9 appends phase 11
+      (kind delivery, no AC/TC owner) scoped exactly to the six defects, and
+      adds doc/spec/features/feature-cli-entrypoint.md to phase 10 (its phrase
+      row and index row move with it). Execution order: doc-syncer updates the
+      cli-entrypoint page text only; the coder then runs plan phase 10 first
+      (the three new pages' registry entries, their index rows, the
+      cli-entrypoint page row to thirty-four and the doc-conformance index
+      assertion in one commit that carries the pages), then phase 11 (the six
+      code defects), then the PM re-completes system_spec_update. Phase 10 first
+      avoids committing the pages without their entries while the plan's scope
+      staging pulls declared files into any commit."
+    type: decision
     date: "2026-12-01"

@@ -1,0 +1,195 @@
+---
+ados_distribution: internal
+id: SPEC-OPEN-ITEMS-STORE
+status: Current
+created: 2026-12-01
+last_updated: 2026-12-01
+owners: ["engineering"]
+service: delivery-os
+summary: "The typed change-folder working state: `chg-<ref>-open-items.yaml` under `change.open-items.v1`, its closed header and per-list field sets, the within-file `ref`, the blockers/questions/owner-gates/decisions model with no next-actions list, the canonical emission that makes a hand edit detectable, the 128 KiB cap, the injected register grammar the identifier and reference rules consume, the ranked read, the writers (`blockers` change arm and `decisions`), the `lint --open-items` verdicts and the `state repair` path, and its standing as a tool-written file outside both the state ledger and the capsule."
+links:
+  related_changes: ["GH-434"]
+  related_decisions: ["ODR-0002"]
+  contracts:
+    - "packages/core/src/contracts/change.ts"
+    - "packages/core/src/domain/change-open-items.ts"
+    - "packages/adapters/src/file/change-open-items.ts"
+    - "packages/cli/src/commands/blockers.ts"
+    - "packages/cli/src/commands/decisions.ts"
+    - "packages/cli/src/commands/lint.ts"
+    - "packages/cli/src/commands/state.ts"
+---
+
+# Feature Specification: Typed Open-Items Store
+
+> **Role of this Document:** Source of truth for the change folder's typed working state. The store is created and changed only by the tool; this page states its schema, its canonical emission, its readers and its writers. The write protocol that every change to it follows is [Change Write Transaction](feature-change-write-transaction.md).
+
+## 1. Overview
+
+Each change keeps its open working state in one tool-written file beside its other artifacts: `chg-<workItemRef>-open-items.yaml` in the change folder, under schema identity `change.open-items.v1`. The file carries a four-key header (`schemaVersion`, `changeRef`, `revision`, `generatedBy`) plus an optional `receipt`, and exactly three lists — `blockers`, `questions`, `decisions`. It holds **open items only**: a closed item leaves the file, and the commit that removed it is the record. There is no next-actions list anywhere in the store.
+
+The file is the PM's working state, not delivery history. History lives in the state ledger's phase transitions, the capsule's append-only `events.jsonl`, and git itself; the open-items file is mutable state with a content revision and a single writer. Its writers are the `blockers` change arm (`add`, `clear`, `list`, `publish`, `answer`) and the `decisions` family (`add`, `close`). Every write goes through the one transaction described in [Change Write Transaction](feature-change-write-transaction.md); a hand edit is detected, reported and repairable, and a write that does not validate changes nothing.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A working state written by hand has no schema enforcement at write time. A malformed or semantically edited ledger is found by the delivered phase-11 lint only after it has landed, the landing chain then refuses, and no path exists from a rejecting lint to a valid file. Two PM surfaces — the pm-notes `blockers:` collection and the lane question channel — can disagree about what is actually blocking a change.
+- **Affected Users:** The `@pm` agent and the humans who run the lifecycle; reviewers and verifiers that read the working state; the `blockers` and `decisions` command surfaces; the lint and repair surfaces that guard the file.
+- **Business Impact:** One committed home with one schema and one writer removes the corruption class where an artifact alone can break verification, and it makes the question "what is open on this change" answerable from a typed document instead of prose.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** A malformed open-items document cannot be written, and an existing malformed one is detected and repairable without guessing a value.
+- **KPIs:** 0 artifact-caused verification failures over the first ten changes after merge; 0 typed writes that land without passing every file validation step; 0 in-place semantic repairs; every open item closed by a commit that removes it.
+
+## 3. User Experience & Functionality
+
+### 3.1 Capabilities
+
+- **Location and identity.** The store is `<change folder>/chg-<workItemRef>-open-items.yaml`; the file-name pattern is `^chg-[A-Za-z]+-[0-9]+-open-items\.yaml$`. The change folder is resolved by the delivered read-only month-scan resolver, so the store shares the capsule's and the plan's folder resolution and never creates a folder. The document's schema name is `change.open-items`, its version `v1`, and its identifier `change.open-items.v1`; the header and every write carry that identity.
+- **Open items only.** A blocker, a question (with its default and expiry), an owner gate (the same record without a default) and a decision are the four record shapes in three lists. An item is closed by removing it; the removal commit is the record. Nothing is retained as a tombstone and no "done" list exists.
+- **A question is not a gate.** `default` and `expires` are present together on a question and absent together on an owner gate. An owner gate therefore cannot expire and is closed only by the owner signature.
+- **One writer.** Only the `blockers` change arm and the `decisions` family write the file. An absent file is verified-empty rather than an error, and the file is created by the first typed write at revision `1`.
+- **Detectable emission.** The canonical emission pins key order, quoting and the LF ending, so an unchanged document re-emits byte for byte and any hand edit — key order, whitespace, quote style, line endings — is a reported divergence rather than a silently accepted file.
+- **Bounded input.** The canonical document is capped at 128 KiB (131 072 UTF-8 bytes); a document over the cap is refused before any byte lands. Every string content path is scanned for secret-shaped material, and a hit names the field without echoing the value.
+- **Typed references.** The `due` date of a blocker or decision is a `PH-` phase reference; an optional `oq` names an `OQ-` question; `cites[]` entries name registered identifiers and resolve to the change's own declared decision identifiers when they carry the `DEC` prefix, while a whitespace-bearing entry is a cited command and must be on the injected command policy. Identifiers are checked against the **injected** register grammar, never against a second register parse.
+
+### 3.2 The document
+
+| Header key | Requirement |
+|---|---|
+| `schemaVersion` | Exactly `change.open-items.v1`. |
+| `changeRef` | The change's work-item ref; it must equal the ref the write resolved. |
+| `revision` | A positive integer. A content write increments it; a refusal never does. |
+| `generatedBy` | The producing command identity, for example `blockers add@0.1.0`. |
+| `receipt` | Optional `{ key, outcome }`: the last applied idempotency key and its closed outcome (`applied` or `refused`). |
+
+| List | Required record fields | Optional record fields |
+|---|---|---|
+| `blockers` | `ref`, `text`, `owner`, `due`, `raisedAt` | — |
+| `questions` | `ref`, `text`, `owner`, `askedAt` | `oq`, `expires`, `default`, `answer`, `answeredAt` |
+| `decisions` | `ref`, `text`, `owner`, `due`, `raisedAt` | `cites` |
+
+`ref` is a **within-file** positive integer, not a catalog identifier; the next item takes the highest ref in use plus one. `raisedAt`, `askedAt` and `answeredAt` are ISO-8601 UTC timestamps; `expires` may also be a calendar date. Every record's field set is closed: a missing required field and an undeclared field are both `change.schema.invalid`. The `answer` and `answeredAt` fields are admitted by the schema, while the `blockers answer` verb closes and removes the question instead of storing an answer, so a stored answer is opaque content rather than a write path.
+
+A first write that finds no file starts from the verified-empty document (revision `0`) and lands revision `1`; every later content write increments. The header's `receipt` is the replay record: when the same idempotency key arrives again the recorded result is returned and nothing is written (see [Change Write Transaction](feature-change-write-transaction.md)).
+
+### 3.3 Canonical emission
+
+The emitter is one pinned serializer over the parsed document:
+
+- keys are emitted in a fixed order — `schemaVersion`, `changeRef`, `revision`, `generatedBy`, `receipt`, then `blockers`, `questions`, `decisions`;
+- an empty list is emitted inline (`blockers: []`), a populated list holds one block per record in the document's own order;
+- every string is quoted with its JSON string literal, and the file ends with a single LF;
+- nothing else — comments, anchors, aliases, blank lines — is emitted, so a document that parsed and re-emits its own bytes is canonical by construction.
+
+Because the emission is total over the parsed document, `state repair` can restore it without touching a value, and the lint target can compare the stored bytes with the emission to detect a formatting-only edit.
+
+### 3.4 Writers
+
+| Command | Arm | Effect |
+|---|---|---|
+| `blockers add <ref> "<text>" --owner <owner> --due <PH-id>` | change | Appends one blocker. |
+| `blockers clear <ref> <item-ref>` | change | Closes and removes a blocker. |
+| `blockers list <ref>` | change | The open blockers, questions and gates under the ranking below. |
+| `blockers publish question <ref> "<text>" --owner <owner> --default <text> --expires <when>` | change | Appends a question with its default and expiry. |
+| `blockers publish owner-gate <ref> "<text>" --owner <owner>` | change | Appends an owner gate: no default and no expiry, and supplying either is refused. |
+| `blockers answer <ref> <item-ref> [--text <answer>] [--flag <name>]` | change | Closes and removes the question or gate as the owner; `--flag` names the owner-only flag the signature removes and appends the `change.classified` capsule event. |
+| `decisions add <ref> "<text>" --owner <owner> --due <PH-id> [--cites a,b]` | change | Appends a decision to take. |
+| `decisions close <ref> <item-ref>` | change | Closes and removes the decision; the commit is the record. |
+
+The arm is selected when a change ref resolves and no `--lane` is supplied; with `--lane` the delivered lane arm runs unchanged against the state ledger ([Typed Blocker and Question Channel](feature-blockers.md)). The change arm's machine payload carries `arm: "change"`, so a consumer never confuses a change-folder item with a lane question.
+
+The ranking is one pure order over the three lists: blockers first, then questions, then decisions; within a list the oldest `raisedAt`/`askedAt` first, and a tie breaks on the within-file `ref` ascending. The list payload carries the three lists, the revision, and the ranked `{list, ref}` projection; the ranking is computed over the whole open set before any render cap.
+
+### 3.5 Reading, linting and repair
+
+- **Readers.** `blockers list <ref>` reads the store, and `decisions add`/`close` read it before closing an item; the write transaction reads it under its lock before transforming. A read of an absent file returns the verified-empty document, never an error.
+- **`lint <ref> --open-items`.** The lint target validates the stored document: an absent file reports `verdict: "absent"` (verified-empty, not a failure), a schema failure is `change.schema.invalid`, and a document that does not re-emit its canonical bytes is `change.canonical.diverges` with the remediation to run `state repair`. A conformant file reports `verdict: "valid"` with its path. The target detects and never repairs: it writes no document, acquires no lock and appends no event.
+- **`state repair <ref> --file <path>`.** The repair path is accepted only on a file the lint target rejects. It restores the canonical emission of the parsed document, preserving every parsed value: a clean file is `change.repair.not-needed`, a formatting-only divergence is repaired, and a divergence that would change a parsed value or a document that does not parse is refused `change.repair.unsafe` with the remediation to rewrite the item through a typed command. The repair commit routes through the delivered commit primitive with only the repaired file staged and carries the `Repaired-By` and `Repaired-File` trailer lines in its message body ([Commit Primitive](feature-commit-primitive.md)).
+- **A hand edit is refused on the next write.** The transaction compares the stored bytes with the committed blob before anything else and refuses `change.file.diverges`; the hand-edited bytes are never staged.
+
+### 3.6 Edge cases and error handling
+
+- A missing required key, an undeclared key, a duplicate key, an off-grammar identifier, an unresolved `PH-`/`DEC-` reference, an over-cap document or a secret hit refuses the write with `change.schema.invalid` (or the secret refusal), writes zero bytes and appends no event.
+- A document that does not parse is `change.schema.invalid` on a write and `change.repair.unsafe` on a repair; it is never repaired by guessing.
+- A file whose stored bytes differ from the committed blob is `change.file.diverges`; a formatting-only divergence is `change.canonical.diverges` at the lint target.
+- A closed item must not remain: a write that leaves a closed item in the file is a schema-level defect of the writing command, not an accepted state.
+- The store is never rewritten by the new commands from the legacy pm-notes collections: those collections stay opaque content in the pm-notes document and are not imported.
+
+## 4. Technical Architecture & Codebase Map
+
+| Path | Responsibility |
+|---|---|
+| `packages/core/src/contracts/change.ts` | The store vocabulary: schema identity and file pattern, header keys, the three list names, per-list required and optional field sets, the receipt, the generation pattern, the idempotency-key shape, the lock budget, the 128 KiB cap, the repair outcomes, the reference prefixes, the eight `change` codes and the two open-items lint codes, the injected register-grammar value, and the document, item, target and report types. Types and `as const` data only. |
+| `packages/core/src/domain/change-open-items.ts` | The pure store rules: closed-key parsing, required fields, value types, the byte cap, identifier and reference validation against the injected grammar, the secret scan, the canonical emitter, the idempotency-key derivation, the ranking, the item add/remove transforms and the verified-empty document. No I/O, clock, parser or randomness. |
+| `packages/core/src/domain/change-repair.ts` | `decideChangeRepair`: canonical / formatting-only / value-change / unparseable, with no value ever invented. |
+| `packages/adapters/src/file/change-open-items.ts` | The file adapter: folder resolution, read, the same-directory temporary plus rename, restore-on-refusal, and the host-local lock port. |
+| `packages/cli/src/commands/blockers.ts` | The change arm (`add`, `clear`, `list`, `publish`, `answer`) beside the untouched lane arm. |
+| `packages/cli/src/commands/decisions.ts` | The `decisions` family (`add`, `close`). |
+| `packages/cli/src/commands/lint.ts` | The `--open-items` target and its two verdict codes. |
+| `packages/cli/src/commands/state.ts` | `state repair` over the repair decision and the delivered commit primitive. |
+
+The contracts tier is data only. The domain tier is total over its injected values and imports contracts plus its own modules; the register grammar arrives as a value from the composition edge, which maps the delivered loader's row facts ([Identifier Register and Lint](feature-identifier-register.md)). No `packages/**` module imports from `scripts/**`, and no second register parse exists.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security & Privacy
+
+- **No secret material.** Every string path is scanned before the write; a hit refuses the write, names the field and never echoes the value.
+- **No host paths.** The document carries the change ref, item refs, timestamps, owners, free text and typed references only; the file's folder is never stored inside it.
+- **Bounded free text.** The whole document is capped at 128 KiB, and every field set is closed, so an oversized or unexpected document is refused rather than truncated.
+- **No execution surface.** The document is data. A cited command is validated against the injected policy; it is never invoked.
+
+### 5.2 Determinism and performance
+
+Identical parsed content emits byte-identical bytes; the ranking is deterministic and total; the validation is linear in the document. Reads and writes are local file reads and one commit, with no network call, no provider call and no ambient clock inside the pure tier.
+
+### 5.3 Accessibility and localization
+
+No UI and no localized surface: the file is machine-readable YAML with bounded free text, and the human renders are the commands' own deterministic lines.
+
+## 6. Quality Assurance Strategy
+
+| Level | Suites | Scope |
+|---|---|---|
+| Structure | `tests/structure/content-inventory.test.ts`, `tests/structure/error-table.test.ts` | Contract data only, the eight `change` rows in both error tables, the injected-grammar seam, and inventory registration. |
+| Behaviour — store and schema | `tests/behaviour/open-items-store.test.ts`, `open-items-write-validation.test.ts` | Creation at revision 1, verified-empty reads, closed keys, per-list field sets, ref allocation, the byte cap, the secret scan, identifier and reference validation. |
+| Behaviour — hand edit and repair | `tests/behaviour/open-items-hand-edit.test.ts`, `state-repair.test.ts`, `state-repair-trailers.test.ts` | Divergence detection, the lint verdicts, formatting-only repair with every value preserved, `change.repair.unsafe` on a semantic edit or an unparseable file, `change.repair.not-needed` on a clean file, and the repair commit's trailer lines. |
+| Behaviour — writers | `tests/behaviour/blockers-change-arm.test.ts`, `blockers-owner-gate.test.ts`, `decisions-change-arm.test.ts`, `blockers-nonregression.test.ts` | The five change verbs and the two decision verbs, the question/gate shape rule, the ranking, the arm identity in the payload, and the lane arm's unchanged behaviour. |
+| Checks | `tests/checks/change-artifact-baseline-replay.test.ts`, `change-write-determinism.test.ts` | The pinned eleven-folder replay of the artifact validation and canonical emission, and byte-identical determinism. |
+
+Every suite runs in process over per-test temporary change trees; fixture documents live under `tests/fixtures/open-items/` (`healthy.yaml`, `hand-edited.yaml`). The live tree, the real state directory and the network are never read.
+
+## 7. Operational & Support
+
+The store adds no configuration key and no environment variable. Its lock lives under the host-local state area, never in the change folder or the repository ([State Layer](feature-state-layer.md)), so no committed artifact depends on a host path. The document is committed with the change, so the working state is reviewable and auditable in the same diff as the work it describes.
+
+Changing a list name, a field set, the cap, the emission order or the reference rules is a contract-data edit plus a validation, test and specification update; it is never a second parser. The delivered whole-change lint remains the phase-11 gate; it is no longer the first validation a document receives.
+
+## 8. Dependencies & Risks
+
+- **Depends on** the write transaction ([Change Write Transaction](feature-change-write-transaction.md)) for the lock, revision, generation, idempotency, validation and commit order.
+- **Depends on** the delivered commit primitive ([Commit Primitive](feature-commit-primitive.md)) for the only commit path a write or a repair may use.
+- **Depends on** the identifier register and its single loader ([Identifier Register and Lint](feature-identifier-register.md)) for the grammar value the reference and identifier rules consume.
+- **Depends on** the state layer ([State Layer](feature-state-layer.md)) for the host-local area the per-change lock lives in; the store itself is not a state record.
+- **Feeds** the `blockers` and `decisions` surfaces ([Typed Blocker and Question Channel](feature-blockers.md)) and the PM's lifecycle prompts ([Delivery Lifecycle](feature-delivery-lifecycle.md)).
+- **Risk — the file is hand-edited anyway:** mitigated by the committed-blob comparison, the canonical-divergence verdict and the repair path; a semantic edit is refused and only a typed command can change it.
+- **Risk — the store and the lane channel are confused:** mitigated by distinct stores, distinct payload identities (`arm`) and distinct error families.
+- **Risk — a closed item lingers:** mitigated by closing as removal plus the commit as the record; no status field exists to drift.
+
+## 9. Glossary & References
+
+| Term | Definition |
+|---|---|
+| Open-items store | `chg-<workItemRef>-open-items.yaml` under `change.open-items.v1`; the tool-written change-folder working state. |
+| Open item | A blocker, a question, an owner gate or a decision currently listed; a closed item is absent. |
+| Within-file `ref` | The positive integer identifying an item inside one document; never a catalog identifier. |
+| Owner gate | A question-shaped record carrying no `default` and no `expiry`, closed only by the owner signature. |
+| Canonical emission | The one pinned serialization; an unchanged document re-emits byte for byte and an edit is detectable. |
+| Content revision | The header's `revision`; incremented by a content write, never by a refusal. |
+| Verified-empty | An absent file read as the empty document, which is evidence of no open items rather than an error. |
+| Repair | The canonical re-emission of a parsed document, preserving every parsed value, performed only on a file the lint target rejects. |
+
+See also: the [write transaction](feature-change-write-transaction.md), the [blocker channel](feature-blockers.md), the [commit primitive](feature-commit-primitive.md), the [state layer](feature-state-layer.md), the [identifier register](feature-identifier-register.md), the [delivery lifecycle](feature-delivery-lifecycle.md), and the [change lifecycle guide](../../guides/change-lifecycle.md).

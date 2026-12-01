@@ -429,11 +429,12 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
       "twenty-eight families",
       "twenty-nine families",
       "thirty families",
+      "thirty-two families",
     ],
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "thirty-two families",
+      "thirty-four families",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -701,9 +702,10 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "twenty-eight families",
       "twenty-nine families",
       "exactly the declared five-site inventory",
+      "thirty-two families",
     ],
     required: [
-      "thirty-two families",
+      "thirty-four families",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -1599,9 +1601,10 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth and last prompt-required family",
       "The `provider` family is the twenty-eighth and last prompt-required family, appended after `loop`",
       "(`config`, `provider`, `db`, `watchdog`)",
+      "thirty-two families",
     ],
     required: [
-      "thirty-two families",
+      "thirty-four families",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the thirtieth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -1649,10 +1652,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "twenty-eight-family prompt-required set",
       "twenty-nine-family prompt-required set",
       "thirty-family prompt-required set",
+      "thirty-two-family prompt-required set",
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "thirty-two-family prompt-required set",
+      "thirty-four-family prompt-required set",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -3065,5 +3069,101 @@ describe("GH-419 documentation truth: the live watch shapes and the currency key
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-434 phase 10 — the three doc-sync pages: exactly one `doc/00-index.md` row
+ * each, its link resolving, and its text naming the feature. Four mutant
+ * controls prove the block non-vacuous in the suite's injected-read idiom.
+ */
+const CHG434_INDEX_PAGES = [
+  { page: "doc/spec/features/feature-open-items-store.md", name: "Open Items Store" },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    name: "Change Write Transaction",
+  },
+  { page: "doc/spec/features/feature-cost-join.md", name: "Cost Join" },
+] as const;
+
+const indexLinkOf = (page: string): string => page.replace(/^doc\//u, "");
+
+export const chg434IndexViolations = (
+  pages: readonly { readonly page: string; readonly name: string }[],
+  indexText: string,
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const rows = indexText.split("\n").filter((line) => line.trimStart().startsWith("| ["));
+  for (const { page, name } of pages) {
+    const link = indexLinkOf(page);
+    const matching = rows.filter((row) => row.includes(`](${link})`));
+    if (matching.length === 0) {
+      failures.push(`missing index row for ${page}`);
+      continue;
+    }
+    if (matching.length > 1) failures.push(`duplicate index row for ${page}`);
+    const row = matching[0] as string;
+    const target = /\]\(([^)]+)\)/u.exec(row)?.[1];
+    const resolved = target === undefined ? undefined : pageText(`doc/${target}`);
+    if (resolved === undefined) failures.push(`index row link does not resolve for ${page}`);
+    if (!row.includes(name)) failures.push(`index row does not name the feature for ${page}`);
+  }
+  return failures;
+};
+
+describe("GH-434 the three doc-sync pages are registered and indexed", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("each declared page has exactly one resolving, named index row", () => {
+    expect(chg434IndexViolations(CHG434_INDEX_PAGES, read("doc/00-index.md"), pageText)).toEqual(
+      [],
+    );
+  });
+
+  test("the three pages are each registered once and absent from the baseline", () => {
+    const registry = JSON.parse(
+      readFileSync(join(ROOT, "scripts/checks/forbidden-literals.registry.json"), "utf8"),
+    ) as { readonly registered: readonly string[] };
+    for (const { page } of CHG434_INDEX_PAGES) {
+      expect(registry.registered.filter((entry) => entry === page)).toHaveLength(1);
+    }
+    expect(registry.registered).not.toContain("doc/00-index.md");
+  });
+
+  test("the four mutant controls each fail by name", () => {
+    const index = read("doc/00-index.md");
+    const [first] = CHG434_INDEX_PAGES;
+    if (first === undefined) return;
+    const link = indexLinkOf(first.page);
+    const row = index.split("\n").find((line) => line.includes(`](${link})`)) as string;
+    const withoutRow = index
+      .split("\n")
+      .filter((line) => line !== row)
+      .join("\n");
+    expect(chg434IndexViolations([first], withoutRow, pageText).join("\n")).toContain(
+      "missing index row",
+    );
+    const duplicated = `${index}\n${row}`;
+    expect(chg434IndexViolations([first], duplicated, pageText).join("\n")).toContain(
+      "duplicate index row",
+    );
+    const unresolvedReader = (candidate: string): string | undefined =>
+      candidate === `doc/${link}` ? undefined : pageText(candidate);
+    expect(chg434IndexViolations([first], index, unresolvedReader).join("\n")).toContain(
+      "index row link does not resolve",
+    );
+    const unnamed = index
+      .replace(`](${link})`, "](spec/features/feature-open-items-store.md)")
+      .replace(row, row.replace(first.name, "An Unrelated Page"));
+    expect(chg434IndexViolations([first], unnamed, pageText).join("\n")).toContain(
+      "index row does not name the feature",
+    );
   });
 });

@@ -2,38 +2,77 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.8 (2026-12-01) — the RUNTIME-HELP scope completion plus a
-# declared phase-3 addendum. No requirement, acceptance criterion, test case,
-# phase, phase order or assertion changes: the 48-AC / 59-TC ledger and the
-# ten-phase set are exactly v1.7's, and every phase's file set is unchanged except
-# phase 4's ONE addition (the phase-3 addendum adds no path — all four of its
-# files were already declared). What was wrong, and what moved:
-#   - `packages/cli/src/help.ts` was in NO phase. It is the STATIC runtime half of
-#     the command surface: `COMMAND_HELP`, the list `allHelpEntries`,
-#     `renderRootHelp` and `helpEntryFor` read, plus the milestone page-root
-#     helpers (`m2PageEntry`, `m4PageEntry`). `pnpm check:help` stayed green
-#     without it because that gate reads the coverage inventory FIXTURE, not
-#     `ALL_HELP`, so only the runtime cases see the gap — `entrypoint-help`
-#     TC-ENTRY-003 (`error: state`), `entrypoint-composition`
-#     TC-ENTRY-009/TC-BIN-003, `entrypoint-bin` TC-BIN-067 and `metrics-mounting`
-#     (root help renders 32 against the declared 34). The file is now phase 4's,
-#     with its movements: two new `COMMAND_HELP` entries (`state`, `decisions`),
-#     an `m6PageEntry` helper and `M6_REFERENCE_ROOT` beside the delivered roots,
-#     the 32 -> 34 family rendering, and the `sync`-last ordering.
-#   - phase 4 gains the matching exit criterion: the rendered surface carries 34
-#     families with the two new ones immediately before `sync`, every known family
-#     answers `--version` without composing, and those four suites exit 0 — the
-#     gate is necessary and not sufficient.
-#   - the PHASE-3 ADDENDUM (no new paths): phase 4's wiring must await the
-#     delivered commit primitive, so `change-write-transaction.ts`,
-#     `contracts/ports.ts` and the phase-3 test files became async and
-#     `commit-act.ts` gained the additive `draft` admission (a caller-rendered
-#     subject + body, so the repair trailers ride the one commit path). All four
-#     were already phase 3's; the addendum fixes their ORDERING — a phase-3
-#     follow-up commit BEFORE phase 4, with phase 3's suites re-run green (74
-#     pass / 0 fail on the current tree) and no second commit path.
+# Plan revision: v1.10 (2026-12-01) — a MICRO-AMENDMENT to phase 11's scope: the
+# row addition is a TOTAL change, so every documentation carrier of the total must
+# move with it, not only the two pages that carry the arithmetic paragraph. No
+# requirement, acceptance criterion, test case, phase order or assertion changes:
+# the 48-AC / 59-TC ledger and the eleven-phase set are v1.9's, and no phase other
+# than 11 moved.
+#   - the inventory (a) discovery rule was RUN over the documentation roots rather
+#     than trusted: `185 entries|185 identities|185 machine|184 delivered|
+#     BASELINE_ROWS.length + 151` (plus the older 177 family) returns NINE lines
+#     in FIVE pages — after the literal set was widened to the count-pins spelling
+#     (`185 / 184`, `+151`), because the first pass matched only the spelled-out
+#     forms and would have missed `feature-metrics.md`'s "(185 / 184 / 76 /
+#     +151)" sentence. Two pages were already phase 11's
+#     (`feature-result-contract.md`, `feature-metrics.md`); THREE were not, and
+#     are now phase 11's:
+#     `doc/spec/features/feature-ceremony-runner.md` (three sites),
+#     `doc/spec/features/feature-install-lifecycle.md` (one site) and
+#     `doc/quality/test-specs/test-spec-merge-verify-deploy.md` (one site). Phase
+#     11's scope goes 26 -> 29 paths.
+#   - inventory (a)'s discovery literal set now carries BOTH generations and each
+#     phase asserts over the generation RETIRED AT ITS OWN BOUNDARY — phase 1 the
+#     177 family (185 is current there and must appear), phase 11 the 177 AND 185
+#     families (186 is current there). This is what makes the rule a completeness
+#     test instead of a one-generation grep.
+#   - phase 11 gains the matching exit criterion: the (a) discovery step reports
+#     no live 185/184/+151 (nor an older 177/176/+143) in any documentation root
+#     after the phase, and a page still stating 185 that the scope does not name
+#     is an escalation, not a tolerance.
+#   - the SHARED-FILE declaration is re-measured: 44 files now (was 42), 29
+#     touching phase 11 and 15 shared only among phases 1–10; the two newly shared
+#     documentation carriers are named, and `feature-install-lifecycle.md`'s phase
+#     list gains 11.
 #
-# v1.7 — the last family-count scope completion:
+# v1.9 — the doc-sync's remediation tail:
+#   - PHASE 11 IS APPENDED (kind delivery, remediation) and owns no AC and no TC:
+#     every criterion it makes true belongs to the phase that declared it
+#     (AC-F8-1/-8-3/-8-4 to phase 5, AC-F9-1/-9-4 to phase 6, AC-F3-2 to phase
+#     4). It runs after `system_spec_update` — and so after phase 10 — because
+#     only a read of the reconciled docs against the shipped tree exposes these.
+#     Its six defects, each with the exact file: (1) `spend change` unwired at the
+#     `production.ts` seam (`records: []` into `joinSpendByRunId`), so phase/gate
+#     events render `missing` and the four figures are 0 — the verified
+#     `readSpendLedger` read the fold already consumes is the fix, and `edge.ts`
+#     is NOT needed; (2) `closeout --apply` has no `measurement` runtime in the
+#     production composition, so no cost row is written — the command's seam
+#     already exists and `commands/closeout.ts` is NOT needed; (3) `decisions
+#     close` refuses with the undeclared `decisions.unknown-id` — one new row on
+#     the EXISTING `change` kind (`change.decision.unknown`), so the table moves
+#     185 -> 186 / 184 -> 185 / `+ 151` -> `+ 152` with the allowlist at 76 and
+#     the distinct-kind count still 33; (4) the ROOT `blockers` help describes the
+#     lane arm only — it must describe both arms of the one family; (5) the
+#     naming fence fails on `projectSpendChange` in FIVE files (the definition and
+#     four suites, not the two first reported), fixed by renaming the new
+#     identifier rather than by five reasoned baseline entries; (6) the
+#     error-table scanner reads `production.ts`'s local `fallback.separator` as a
+#     code — fixed by removing the dotted chain from the scanner's view, never by
+#     weakening the assertion or adding a row for a variable name.
+#   - PHASE 10 gains `doc/spec/features/feature-cli-entrypoint.md`: the doc-sync
+#     left its summary at "thirty-two families" and one sentence saying the
+#     `state` family ships no command surface. Its count is a REQUIRED phrase of
+#     the GH-320 identity row in `tests/checks/doc-conformance.test.ts` (already
+#     phase 10's), so the page and that row move together to thirty-four and name
+#     `state`/`decisions`; `doc/00-index.md`'s CLI-entrypoint row (also phase 10's)
+#     moves only if it states the retired number.
+#   - the SHARED-FILE declaration is restated for the first time since v1.2: 42
+#     files are now edited by more than one phase — 16 by phases 1–10, and 26 that
+#     phase 11 re-touches BY CONSTRUCTION (a remediation edits the defective
+#     file). All 26 are named once, with the rule that they are the same identity
+#     moving again, never a second purpose.
+#
+# v1.8 — the runtime-help scope completion plus a declared phase-3 addendum:
 #   - v1.6's read step surfaced two unowned live pins, and following the first of
 #     them surfaced a third carrier the literal grep cannot see. All three are now
 #     phase 4's, with their exact movements:
@@ -358,6 +397,7 @@
 #   phase 8  surfaces               AC 3  (AC-F11-1, AC-F11-3, AC-F11-4)      TC 3  (TC-SURF-001, -003, -004)
 #   phase 9  review + finalize      AC 0                                      TC 0
 #   phase 10 doc registration       AC 0                                      TC 0
+#   phase 11 remediation            AC 0                                      TC 0
 #   ----------------------------------------------------------------------------------
 #   total                           AC 48                                     TC 59
 #
@@ -368,6 +408,12 @@
 # TC-SURF-004's substantive half while TC-SURF-004 stays phase 8's in the ledger,
 # so phase 10 is outside the totals above, which stay 48 ACs and 59 TCs, each
 # named by exactly one phase.
+#
+# Phase 11 is appended and owns neither: it is a REMEDIATION of already-declared
+# behaviour (phase 5's `spend change` and its landed read, phase 6's closeout
+# aggregate, phase 4's `decisions close` and its `blockers` help), so every
+# criterion it makes true stays with the phase that declared it. It too sits
+# outside the totals, which remain 48 ACs and 59 TCs.
 #
 # ---------------------------------------------------------------------------
 # PHASE ORDER (spec §18, with the declared deviations below)
@@ -407,6 +453,12 @@
 #     from the tree", "unregistered user-facing doc absent at corpusBaseline"), so
 #     an entry and its page can only land together, and only a step that shares
 #     the doc-sync's commit holds both.
+#   11 remediation of the defects the doc-sync surfaced in the SHIPPED tree: the
+#     two unwired production compositions (`spend change`, `closeout`), the
+#     undeclared `decisions` refusal, the root `blockers` help that still
+#     describes one arm, the naming-fence failure on a new identifier, and the
+#     error-table scanner's false positive — appended last, because only a read of
+#     the reconciled docs against the shipped tree exposes them.
 #
 # PHASE-10 PLACEMENT, DECLARED. Phases run in id order except for this one: phase
 # 10 is the registration-and-assertion step of the doc-sync's own commit, so it
@@ -441,14 +493,22 @@
 # phase 10 does the post-doc-sync registration.
 #
 # ---------------------------------------------------------------------------
-# SHARED FILES, DECLARED ONCE HERE. Eighteen files are edited by more than one
+# SHARED FILES, DECLARED ONCE HERE. Forty-four files are edited by more than one
 # phase, because the work genuinely spans them and hiding the second edit would
-# misstate the change. v1.0's summary claimed four; readiness-iter-1 counted
-# fourteen against v1.0's scope, and v1.1's own scope additions (the composer,
-# the two identity pages and the index) made eighteen. v1.2 adds no shared file:
-# it puts `tests/checks/doc-conformance.test.ts` in a fourth phase (the phase-10
-# index block) and `tests/fixtures/capsule/shapes/` in exactly one (phase 4, a
-# folder, not a file). All eighteen are named, with the phases that edit each:
+# misstate the change. The set is stated in two parts: SIXTEEN files that phases
+# 1–10 share (below, with the reason each is touched twice; fifteen of them are
+# shared only among phases 1–10, because phase 11 re-touches the sixteenth), and
+# TWENTY-NINE that the appended phase 11 re-touches BY CONSTRUCTION — a
+# remediation edits the file that carries the defect, so its overlaps are
+# systematic, not ad hoc, and are listed once after the first part. v1.0's
+# summary claimed four;
+# readiness-iter-1 counted fourteen against v1.0's scope; v1.1's own additions
+# made eighteen; v1.2 put `doc-conformance.test.ts` in a fourth phase; v1.9 adds
+# `feature-cli-entrypoint.md` as a fourth-phase page and phase 11 as a
+# remediation tail; v1.10 adds the two remaining documentation carriers of the
+# error-table total to phase 11, which is why the shared count is measured rather
+# than edited by hand.
+# The sixteen phases 1–10 share:
 #   - `tests/behaviour/open-items-store.test.ts` [2, 4] holds TC-STATE-002 (a
 #     pure domain case) and TC-STATE-001 (the first write through the CLI).
 #   - `tests/behaviour/open-items-write-validation.test.ts` [2, 3, 4] holds
@@ -465,13 +525,16 @@
 #   - `packages/cli/src/edge.ts` [4, 5] composes the change store, lock, run id,
 #     capsule append and grammar value in phase 4, and the landed-change read
 #     (committed folder plus state ledger, no worktree) in phase 5.
-#   - `packages/cli/src/production.ts` [4, 5] mounts the `blockers` change arm
+#   - `packages/cli/src/production.ts` [4, 5, 11] mounts the `blockers` change arm
 #     and the `decisions`/`state` runtimes (the `ConfigProgramOptions` object)
-#     in phase 4 and the `spend change` landed-read seam in phase 5.
-#   - `tests/checks/doc-conformance.test.ts` [1, 4, 8, 10] carries the error-table
-#     arithmetic rows (177 -> 185 in phase 1), the prompt-required family
-#     phrases (32 -> 34 in phase 4), the guide's phrase rows (phase 8) and the
-#     per-change index block for the three doc-syncer pages (phase 10).
+#     in phase 4, the `spend change` landed-read seam in phase 5, and the two
+#     unwired compositions (the join's records, the closeout measurement runtime)
+#     in phase 11.
+#   - `tests/checks/doc-conformance.test.ts` [1, 4, 8, 10, 11] carries the
+#     error-table arithmetic rows (177 -> 185 in phase 1 and 185 -> 186 in phase
+#     11), the prompt-required family phrases (32 -> 34 in phase 4), the guide's
+#     phrase rows (phase 8), the per-change index block (phase 10) and the
+#     CLI-entrypoint count row (phase 10).
 #   - `tests/checks/id-prefix-register.test.ts` [1, 6] asserts the register
 #     shape (the `INS` row and TC-IDREG-034's `not-adopted` set) in phase 1 and
 #     the four `MET-`->`INS-` pairings in phase 6.
@@ -491,13 +554,48 @@
 #   - `tests/structure/content-inventory.test.ts` [1, 2, 3, 4, 5, 6, 7] holds
 #     the per-file executable allowlist, so every phase that adds a file with an
 #     executable export names it there.
-#   - `doc/spec/features/feature-install-lifecycle.md` [1, 4] restates the
-#     177-identity total (phase 1) and the prompt-required family count and
-#     tail (phase 4).
-#   - `doc/spec/features/feature-metrics.md` [1, 4] restates the same
-#     error-table arithmetic (phase 1) and the family-count pins (phase 4).
-#   - `doc/00-index.md` [4, 10] carries the family-count sentence (phase 4) and
-#     the rows for the three new feature pages (phase 10).
+#   - `doc/spec/features/feature-install-lifecycle.md` [1, 4, 11] restates the
+#     177-identity total and the prompt-required family count and tail (phases 1
+#     and 4), and the error-table total again when the row addition moves it to
+#     186 (phase 11).
+# The twenty-eight phase 11 re-touches (a remediation edits the defective file):
+#   the FOUR above it overlaps with are `packages/cli/src/production.ts`,
+#   `tests/checks/doc-conformance.test.ts`,
+#   `doc/spec/features/feature-metrics.md` and
+#   `doc/spec/features/feature-install-lifecycle.md`, and the twenty-five below;
+#   each is the SAME identity moving again — the error-table total 185 -> 186, the
+#   same spend seam, the same help entry, the same fence — never a second purpose:
+#     `doc/spec/features/feature-result-contract.md` [1, 11],
+#     `doc/spec/features/feature-ceremony-runner.md` [1, 11],
+#     `doc/quality/test-specs/test-spec-merge-verify-deploy.md` [1, 11],
+#     `doc/spec/features/feature-metrics.md` [1, 4, 11],
+#     `packages/core/src/contracts/error-table.ts` [1, 11],
+#     `tests/structure/error-table.test.ts` [1, 11],
+#     `tests/checks/error-table-sync.test.ts` [1, 11],
+#     `tests/checks/supervision-error-socialization.test.ts` [1, 11],
+#     `tests/structure/ceremony-contract.test.ts` [1, 11],
+#     `tests/structure/dispatch-attempts-taxonomy.test.ts` [1, 11],
+#     `tests/structure/verify-gates-suite-map-contract.test.ts` [1, 11],
+#     `tests/structure/supervision-error-family.test.ts` [1, 11],
+#     `tests/behaviour/ceremony-nonregression.test.ts` [1, 11],
+#     `tests/fixtures/dispatch/operator/contract-baseline.ts` [1, 11],
+#     `packages/core/src/domain/spend-change.ts` [5, 11],
+#     `tests/behaviour/spend-change-live.test.ts` [5, 11],
+#     `tests/behaviour/spend-change-landed.test.ts` [5, 11],
+#     `tests/checks/spend-change-bounds.test.ts` [5, 11],
+#     `tests/checks/spend-join-privacy.test.ts` [5, 11],
+#     `tests/behaviour/closeout-cost-row.test.ts` [6, 11],
+#     `tests/behaviour/closeout-cost-partial.test.ts` [6, 11],
+#     `packages/cli/src/help.ts` [4, 11],
+#     `packages/cli/src/commands/blockers.ts` [4, 11],
+#     `packages/cli/src/commands/decisions.ts` [4, 11],
+#     `tests/behaviour/entrypoint-help.test.ts` [4, 11],
+#     `tests/structure/blockers-cli-seam.test.ts` [4, 11].
+#   The remaining shared files outside phase 11 are `doc/00-index.md` [4, 10]
+#   (the family-count sentence in phase 4, the index rows in phase 10),
+#   `doc/spec/features/feature-cli-entrypoint.md` [4, 10] (the count and tail in
+#   phase 4, the reconciled body and its pinned count row in phase 10) and
+#   `packages/cli/src/edge.ts` [4, 5] above.
 # The generic rule below is bounded by exactly those six paths and covers no
 # other file: a phase that adds a module edits the barrel of its tier, adds the
 # module to `tests/structure/inventory.json`, adds any new contract export to
@@ -608,13 +706,19 @@
 #         is composed from name + version, so no new literal trips the sync
 #         recognizer. If that composition design changes, this file enters phase
 #         1's scope and the escalation trigger applies; it is not declared now.
-#     Discovery, run by phase 1 in TWO steps, because one grep cannot answer both
-#     questions honestly. Both steps scan the UNION of this inventory's roots and
-#     inventory (d)'s — `tests doc/spec doc/quality scripts doc/planning` — so
-#     neither identity is looked for in a place the other is not; that
+#     Discovery, run by phase 1 AND phase 11 in TWO steps, because one grep cannot
+#     answer both questions honestly. Both steps scan the UNION of this inventory's
+#     roots and inventory (d)'s — `tests doc/spec doc/quality scripts doc/planning`
+#     — so neither identity is looked for in a place the other is not; that
 #     inconsistency is exactly what let `test-spec-merge-verify-deploy.md`
 #     survive two delivery attempts (`doc/quality` was in (d)'s root set and not
-#     in (a)'s):
+#     in (a)'s). The literal set carries BOTH generations, and each phase asserts
+#     over the generation RETIRED AT ITS OWN BOUNDARY: phase 1 the 177 family (185
+#     is current there and must appear), phase 11 the 177 AND 185 families (186 is
+#     current there). A current total appearing is correct; a retired one
+#     appearing is the defect. This is the completeness test for a row-count
+#     change, and the reason phase 11's scope must name every documentation
+#     carrier rather than the two pages that carry the arithmetic paragraph.
 #       (i) THE DOCUMENTATION ROOTS, required to print nothing — no current-truth
 #           page may still state a RETIRED number. `doc/quality` is here for BOTH
 #           identities: the test-spec pages restate the error-table total (this
@@ -624,7 +728,7 @@
 #           literal set: the allowlist STAYS 76, so a "76 allowlisted two-segment
 #           codes" sentence is delivered truth and must survive — grepping for it
 #           would demand deleting a correct sentence:
-#         grep -rn "177 entries\|177 identities\|177 machine identities\|176 delivered rows\|BASELINE_ROWS.length + 143" \
+#         grep -rn "177 entries\|177 identities\|177 machine\|176 delivered\|BASELINE_ROWS.length + 143\|185 entries\|185 identities\|185 machine\|184 delivered\|185 / 184\|BASELINE_ROWS.length + 151\|+151\|+ 151" \
 #           doc/spec doc/quality doc/planning --include=*.md
 #       (ii) THE FULL ROOT SET, an inventory step to READ rather than to satisfy.
 #           `tests` is in the SCAN root but out of the must-vanish assertion,
@@ -633,7 +737,7 @@
 #           belongs, and asserting its absence there would demand deleting the pin
 #           that proves it retired. A hit under `tests` is read and must be a
 #           stale/forbidden phrase, never a `required` one:
-#         grep -rn "177 entries\|177 identities\|177 machine identities\|176 delivered rows\|BASELINE_ROWS.length + 143" \
+#         grep -rn "177 entries\|177 identities\|177 machine\|176 delivered\|BASELINE_ROWS.length + 143\|185 entries\|185 identities\|185 machine\|184 delivered\|185 / 184\|BASELINE_ROWS.length + 151\|+151\|+ 151" \
 #           tests doc/spec doc/quality scripts doc/planning --include=*.ts --include=*.md
 #
 # (b) The capsule envelope identity (`delivery.capsule.event.v1` -> `.v2`,
@@ -941,7 +1045,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-434
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
   escalationTriggers:
     - "A second parser or a second fold appears: a second YAML parser, a second open-items parser, a second read of the identifier register (the delivered `scripts/checks/id-prefix/register-loader.ts` is consumed, never copied — DEC-6, spec §22), or a second cost fold beside the delivered spend fold (DEC-6, DEC-7): stop and report, because one read path per fact is the whole guarantee."
     - "The delivered `spend` output (the `delivery.spend.v1` machine or human digest) or the lane `blockers` arm (record kinds, ranking, audience routing, digest/brief/board/daemon projection) changes in a single byte (AC-F8-1, AC-F2-2, NFR-14): stop and report; both are additive-only surfaces."
@@ -2531,6 +2635,23 @@ phases:
     # writes NO page body: the bodies are the doc-sync's, and the three page paths
     # are in scope as the objects of registration and of the index assertion.
     #
+    # THE ONE RECONCILED PAGE THIS PHASE EDITS (v1.9): the doc-sync left
+    # `doc/spec/features/feature-cli-entrypoint.md` stale in two sentences — its
+    # SUMMARY still says "thirty-two families including the `dispatch`,
+    # `coordinator`, `daemon`, …", and one body sentence still says the `state`
+    # family "ships no command surface", which stopped being true in phase 4. The
+    # count is a REQUIRED phrase of the GH-320 identity row in
+    # `tests/checks/doc-conformance.test.ts` (a suite this phase already owns), so
+    # the page and that row move together: the page reads "thirty-four families"
+    # and names `state` and `decisions`, the row's required phrase moves to
+    # thirty-four and the retired "thirty-two families" joins its stale list (the
+    # same house pattern the 25–30 variants already follow), and the state
+    # sentence is corrected at the same time. `doc/00-index.md`'s CLI-entrypoint
+    # row — already this phase's — may need the same count in its text; it is
+    # edited only if it states the retired number. This is a page BODY edit, which
+    # is why it is declared here rather than left to the registration step's
+    # "no page body" rule.
+    #
     # Verify: bun run scripts/checks/forbidden-literals.ts
     # Verify: bun test tests/checks/doc-conformance.test.ts
     # Verify: bun test tests/checks/forbidden-literals.test.ts
@@ -2563,5 +2684,233 @@ phases:
         - doc/spec/features/feature-open-items-store.md
         - doc/spec/features/feature-change-write-transaction.md
         - doc/spec/features/feature-cost-join.md
+        - doc/spec/features/feature-cli-entrypoint.md
         - doc/00-index.md
         - tests/checks/doc-conformance.test.ts
+
+  - id: 11
+    title: "Remediation: the six production-composition and error-identity defects the doc-sync surfaced"
+    kind: delivery
+    summary: "wire the two unwired production compositions, declare the undeclared refusal, and clear the three red checks — without moving a criterion"
+    # AC: none. Every criterion this phase repairs belongs to the phase that
+    # declared it (AC-F8-1/-8-3/-8-4 to phase 5, AC-F9-1/-9-4 to phase 6,
+    # AC-F3-2 to phase 4); phase 11 is a remediation of ALREADY-DECLARED
+    # behaviour, so it claims no criterion and no case: the 48-AC / 59-TC ledger
+    # is unchanged and this phase sits outside its totals.
+    # TC ownership: none.
+    #
+    # ORDERING. This phase runs AFTER the lifecycle `system_spec_update` (and so
+    # after phase 10), because the doc-sync is what surfaced the defects: it read
+    # the reconciled pages against the shipped tree and found two production
+    # compositions that were never wired, one undeclared refusal, one
+    # under-described help entry, and two checks red on the shipped tree. It is
+    # an appended phase, not a re-opening of phases 4–6: no earlier phase is
+    # edited, and a further FAIL appends the next amendment with its own scope.
+    #
+    # THE SIX DEFECTS, with the exact file each one needs and the movement:
+    #
+    # 1. `spend change` is UNWIRED. `packages/cli/src/production.ts` calls
+    #    `joinSpendByRunId({ …, records: [] })` at the `spend.change` seam, so
+    #    every capsule phase/gate event renders `missing` and the four figures are
+    #    0. The verified read is already in the same closure — `readSpendLedger`
+    #    returns the same `SpendLedgerRead` the delivered fold consumes — so the
+    #    join takes `records` from that read instead of an empty array. No new
+    #    read, no second fold, and the delivered `spend` output stays
+    #    byte-identical (it is the same fold over the same value). The
+    #    composition lives in `production.ts` only: `packages/cli/src/edge.ts`
+    #    holds no band of this seam and is NOT in scope.
+    #    Files: `packages/cli/src/production.ts`; the suites that must now see
+    #    attributed records — `tests/behaviour/spend-change-live.test.ts`,
+    #    `tests/behaviour/spend-change-landed.test.ts`.
+    # 2. `closeout --apply` writes NO cost row: the production closeout
+    #    composition supplies no `measurement` runtime, so the command's optional
+    #    seam (`packages/cli/src/commands/closeout.ts` line ~41) is never filled
+    #    and the additive operation never runs. The writer already exists; the
+    #    fix is the composition. `commands/closeout.ts` is NOT in scope — its
+    #    seam is present and correctly optional; a missing seam would be a
+    #    different defect. The additive, idempotent behaviour is unchanged: one
+    #    row per change folder, a re-run reports `already-present`.
+    #    Files: `packages/cli/src/production.ts`;
+    #    `tests/behaviour/closeout-cost-row.test.ts` and
+    #    `tests/behaviour/closeout-cost-partial.test.ts` (the row and the
+    #    partial-row proofs over a shipped composition).
+    # 3. `decisions close` refuses with the UNDECLARED `decisions.unknown-id`
+    #    (`packages/cli/src/commands/decisions.ts` line ~110). No delivered row
+    #    is semantically right: `blockers.unknown-id` names a QUESTION id (its
+    #    documented summary is "The named question id does not exist in the
+    #    store"), `input.value.rejected` is the generic value refusal, and
+    #    `change.schema.invalid` is about the document, not a missing item. So
+    #    the honest choice is ONE new row on the EXISTING `change` kind —
+    #    `change.decision.unknown`, three-segment, meaning "the named decision is
+    #    not open in this change's store" with a `decisions list` remediation.
+    #    Because the kind already exists, the DISTINCT-KIND count stays 33; the
+    #    ROW count moves: 185 -> 186 identities and documented rows, 184 -> 185
+    #    delivered rows, the two-segment allowlist stays 76, the sync arithmetic
+    #    `+ 151` -> `+ 152`, and the `change`-kind tail slice grows one row.
+    #    Files: `packages/core/src/contracts/error-table.ts`,
+    #    `packages/cli/src/commands/decisions.ts`,
+    #    `doc/spec/features/feature-result-contract.md` (the documented row and
+    #    the arithmetic paragraph), `doc/spec/features/feature-metrics.md` (its
+    #    restatement of the same numbers),
+    #    `tests/checks/error-table-sync.test.ts`,
+    #    `tests/structure/error-table.test.ts`,
+    #    `tests/checks/doc-conformance.test.ts` (the required/stale rows),
+    #    `tests/checks/supervision-error-socialization.test.ts`,
+    #    `tests/structure/ceremony-contract.test.ts`,
+    #    `tests/structure/dispatch-attempts-taxonomy.test.ts`,
+    #    `tests/structure/verify-gates-suite-map-contract.test.ts`,
+    #    `tests/structure/supervision-error-family.test.ts` (slice `-21` -> `-22`
+    #    and the expected tail array gains one `change` entry),
+    #    `tests/behaviour/ceremony-nonregression.test.ts` (the seven-site total),
+    #    `tests/fixtures/dispatch/operator/contract-baseline.ts`
+    #    (`errorRowCount` 185 -> 186).
+    #    NOT in scope: `tests/structure/cross-repository-contract.test.ts` (it
+    #    pins the KIND count, which does not move) and
+    #    `scripts/checks/error-table-sync.ts` (the new code is three-segment, so
+    #    no reserved allowlist entry is needed — the sync check states the truth
+    #    if that reading is wrong).
+    #    THE ROW ADDITION IS A TOTAL CHANGE, SO EVERY DOCUMENTATION CARRIER MOVES
+    #    WITH IT (v1.10). `change.decision.unknown` takes the table to 186, so
+    #    every page that states the total must read 186, not 185: the inventory
+    #    (a) discovery rule run over the documentation roots finds NINE lines in
+    #    FIVE pages — `feature-result-contract.md` (the documented row and the
+    #    arithmetic paragraph, both this phase's), `feature-metrics.md` (three
+    #    sites: the "185 entries / 184 delivered rows / +151" sentence, the
+    #    contract-sync row at 185, and the count-pins sentence "(185 / 184 / 76 /
+    #    +151)" — that last one is why the literal set carries `185 / 184` and
+    #    `+151` as well as the spelled-out forms), `feature-ceremony-runner.md`
+    #    (three sites: the two-way-sync sentence, the "Delivered at 185" summary
+    #    row and the binding row's "185 identities"),
+    #    `feature-install-lifecycle.md` (the "declared table total at 185 machine
+    #    identities" sentence) and
+    #    `doc/quality/test-specs/test-spec-merge-verify-deploy.md` (the
+    #    "documented and machine-declared together at 185 identities" row). All
+    #    five are phase 11's scope; the last three are added by v1.10 because the
+    #    first draft scoped only the two pages that carry the arithmetic
+    #    paragraph. THE (a) DISCOVERY RULE IS THE COMPLETENESS TEST: its literal
+    #    set now carries both generations, and this phase asserts over the
+    #    generation retired at ITS boundary — 177 and 185 must appear nowhere in
+    #    `doc/spec doc/quality doc/planning`, while under `tests` a hit is read and
+    #    must be a `stale`/forbidden phrase (the doc-conformance rows legitimately
+    #    keep 185 once it retires).
+    # 4. The ROOT `blockers` help advertises the lane arm only
+    #    (`packages/cli/src/help.ts`, the `["blockers"]` entry: "Publish, list,
+    #    and answer typed questions" with `--lane`, `--options`, `--audience`,
+    #    `--choice`, `--text`, `--open`). `blockers` is ONE family with TWO arms
+    #    since phase 4, so the root entry must describe both: the change arm's
+    #    verbs (`add`, `clear`, `list`, `publish`, `answer` selected by a resolved
+    #    change ref with no `--lane`) and its flags, beside the unchanged lane
+    #    arm. Files: `packages/cli/src/help.ts`; `packages/cli/src/commands/
+    #    blockers.ts` ONLY if the change-arm flags are not yet declared on the
+    #    definition (the root entry's option list must not promise a flag the
+    #    command refuses); `tests/behaviour/entrypoint-help.test.ts` (the root
+    #    help content) and `tests/structure/blockers-cli-seam.test.ts` (the
+    #    command-surface pin).
+    # 5. `scripts/checks/new-code-naming.ts` fails on the new identifier
+    #    `projectSpendChange` in FIVE files absent at the pinned base — the
+    #    domain definition and four suites, not the two the first report named:
+    #    `packages/core/src/domain/spend-change.ts:40`,
+    #    `tests/behaviour/spend-change-landed.test.ts`,
+    #    `tests/behaviour/spend-change-live.test.ts`,
+    #    `tests/checks/spend-change-bounds.test.ts`,
+    #    `tests/checks/spend-join-privacy.test.ts`. The segment here is the VERB
+    #    "project", not the retired noun, and the function is new in this change,
+    #    so the honest fix is to RENAME it (and its call sites) to a name the
+    #    fence does not read as the retired noun; the declared alternative is
+    #    five reasoned `scripts/checks/new-code-naming.baseline.json` entries,
+    #    which is debt the shrink-only baseline exists to avoid. State which was
+    #    taken in the commit message.
+    # 6. `tests/structure/error-table.test.ts` fails three cases on a SCANNER
+    #    FALSE POSITIVE: `packages/cli/src/production.ts:7939` reads
+    #    `fallback.separator` — a local object's field access inside
+    #    `registerGrammarValue` — as an undeclared code. Fix it by removing the
+    #    dotted lowercase chain from the scanner's view (destructure the fallback
+    #    fields into plain locals, or hoist the literals), or by one reasoned
+    #    allowlist entry; the error-table ASSERTION is never weakened and no code
+    #    is added to `ERROR_TABLE` for a variable name. Files:
+    #    `packages/cli/src/production.ts`.
+    #
+    # Verify: bun run scripts/checks/new-code-naming.ts
+    # Verify: bun test tests/structure/error-table.test.ts tests/checks/error-table-sync.test.ts tests/checks/doc-conformance.test.ts tests/checks/supervision-error-socialization.test.ts tests/structure/ceremony-contract.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/structure/supervision-error-family.test.ts tests/behaviour/ceremony-nonregression.test.ts
+    # Verify: bun test tests/behaviour/spend-change-live.test.ts tests/behaviour/spend-change-landed.test.ts tests/behaviour/spend-change-selection.test.ts tests/behaviour/spend-change-refusals.test.ts tests/golden/spend.test.ts tests/behaviour/spend-grammar.test.ts tests/behaviour/spend-phase-attribution.test.ts
+    # Verify: bun test tests/behaviour/closeout-cost-row.test.ts tests/behaviour/closeout-cost-partial.test.ts tests/behaviour/measurement-spine.test.ts tests/behaviour/measurement-status.test.ts
+    # Verify: bun test tests/behaviour/entrypoint-help.test.ts tests/structure/blockers-cli-seam.test.ts tests/checks/reference-page-parity.test.ts
+    # Verify: bun test tests/checks/spend-change-bounds.test.ts tests/checks/spend-join-privacy.test.ts tests/checks/operator-contract-invariance.test.ts
+    # Verify: bun run scripts/checks/error-table-sync.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0 and `scripts/checks/new-code-naming.ts`
+    #     reports no finding;
+    #   - a `spend change` read at the production seam attributes a real capsule
+    #     phase event to its `runId` and yields the four figures non-zero for a
+    #     fixture that has telemetry, while a fixture that does not still reports
+    #     `missing` with its reason (never a zero); the delivered `spend` output is
+    #     byte-identical to the base (the three delivered suites run unmodified);
+    #   - a shipped `closeout --apply` writes exactly one cost row for the change
+    #     folder and a re-run reports `already-present`, with no second row — the
+    #     additive, idempotent contract unchanged;
+    #   - `decisions close` on an unknown or already-closed ref refuses with
+    #     `change.decision.unknown`, a DECLARED row present in both tables with an
+    #     executable next action, and the arithmetic agrees everywhere it is
+    #     stated: 186 identities and documented rows, 185 delivered rows, the
+    #     76-entry two-segment allowlist unchanged, `+ 152`, the distinct-kind
+    #     count still 33, and the `change` tail slice one row longer;
+    #   - THE (a) DISCOVERY STEP IS GREEN AT THIS BOUNDARY: run over the
+    #     documentation roots, it reports NO live `185`/`184`/`+151` literal and
+    #     no older `177`/`176`/`+143` in `doc/spec doc/quality doc/planning` —
+    #     every documentation carrier of the total reads 186 — while the five-root
+    #     read step over `tests` finds only `stale`/forbidden phrases, never a
+    #     `required` 185. A documentation page still stating 185 that this phase's
+    #     scope does not name is not a tolerance: it is an escalation, because the
+    #     discovery rule is the completeness test for a row-count change;
+    #   - the root `blockers` help describes BOTH arms — the change arm's five
+    #     verbs and its flags beside the lane arm's — with no flag promised that
+    #     the command refuses, and root help still renders 34 families;
+    #   - `packages/cli/src/production.ts` carries no dotted lowercase chain that
+    #     the error-table scanner reads as a code, and no row was added to
+    #     `ERROR_TABLE` for a variable name;
+    #   - no criterion, no test case, no phase order and no earlier phase's scope
+    #     moves: this phase is a remediation and its own suite is the proof.
+    scope:
+      files:
+        - packages/cli/src/production.ts
+        - packages/cli/src/commands/decisions.ts
+        - packages/cli/src/help.ts
+        - packages/cli/src/commands/blockers.ts
+        - packages/core/src/contracts/error-table.ts
+        - packages/core/src/domain/spend-change.ts
+        - doc/spec/features/feature-result-contract.md
+        - doc/spec/features/feature-metrics.md
+        - doc/spec/features/feature-ceremony-runner.md
+        - doc/spec/features/feature-install-lifecycle.md
+        - doc/quality/test-specs/test-spec-merge-verify-deploy.md
+        - tests/behaviour/spend-change-live.test.ts
+        - tests/behaviour/spend-change-landed.test.ts
+        - tests/behaviour/closeout-cost-row.test.ts
+        - tests/behaviour/closeout-cost-partial.test.ts
+        - tests/behaviour/entrypoint-help.test.ts
+        - tests/behaviour/ceremony-nonregression.test.ts
+        - tests/structure/blockers-cli-seam.test.ts
+        - tests/structure/error-table.test.ts
+        - tests/structure/ceremony-contract.test.ts
+        - tests/structure/dispatch-attempts-taxonomy.test.ts
+        - tests/structure/verify-gates-suite-map-contract.test.ts
+        - tests/structure/supervision-error-family.test.ts
+        - tests/checks/error-table-sync.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - tests/checks/supervision-error-socialization.test.ts
+        - tests/checks/spend-change-bounds.test.ts
+        - tests/checks/spend-join-privacy.test.ts
+        - tests/fixtures/dispatch/operator/contract-baseline.ts
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/error-table.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/help.ts
+        role: producer

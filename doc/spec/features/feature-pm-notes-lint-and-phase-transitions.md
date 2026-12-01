@@ -2,12 +2,12 @@
 id: SPEC-PM-NOTES-LINT-AND-PHASE-TRANSITIONS
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-19
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
 summary: "The implemented M0-S10 surface: pm-notes schema and variant conformance through a read-only lint command with named targets, the both-target divergence comparison that reports a mirror completion differing from the registry fold without repairing it, the phase command family as the only schema-validated write path for phase state with a nine-row idempotency matrix and a mirror derived from the post-transition fold on every document-writing branch, default-on atomic record-plus-commit on completion with per-call and per-project opt-outs, total four-state re-run convergence over durable commit intent, delivery-registry transition records and a derived phase-state projection over the state layer, the non-gating capsule `phase.transition` append with a bounded disclosure, the pinned evidence vocabulary, the six documented pm-notes lint error rows with `PM_NOTES_LINT_CODES` closed at the five pm-notes-only identities, and the variant-era corpus boundary with an explicit exclusion manifest."
 links:
-  related_changes: ["GH-177", "GH-178", "GH-179", "GH-222", "GH-226", "GH-227", "GH-240", "GH-242", "GH-296", "GH-349"]
+  related_changes: ["GH-177", "GH-178", "GH-179", "GH-222", "GH-226", "GH-227", "GH-240", "GH-242", "GH-296", "GH-349", "GH-434"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0055"]
 ---
 
@@ -15,7 +15,7 @@ links:
 
 ## Overview
 
-This feature makes document conformance a write-time property and gives phase state exactly one write path. The `lint` command is read-only: it validates a named change's pm-notes document, the delivery registry, both, or the machine-readable delivery plan (`lint plan`, described in [Machine-Readable Delivery Plan Schema](feature-plan-schema.md)), and reports the first classified finding. The both-target invocation additionally compares the two surfaces phase by phase and reports a document completion that disagrees with the registry fold. The `phase` command family (`list`, `complete`, `reopen`) is the only schema-validated, idempotent path for changing phase state: it validates grammar before touching any target, lints the post-transition document, appends one delivery-registry transition on a landing, preserves opaque extras in the document, and replaces a derived phase-state projection. `phase list` derives state by folding the verified registry ledger; the stored projection is a replaceable convenience document, not a read dependency.
+This feature makes document conformance a write-time property and gives phase state exactly one write path. The `lint` command is read-only: it validates a named change's pm-notes document, the delivery registry, both, the machine-readable delivery plan (`lint plan`, described in [Machine-Readable Delivery Plan Schema](feature-plan-schema.md)), or the change-folder open-items store (`--open-items`, described in [Typed Open-Items Store](feature-open-items-store.md)), and reports the first classified finding. The both-target invocation additionally compares the two surfaces phase by phase and reports a document completion that disagrees with the registry fold. The `phase` command family (`list`, `complete`, `reopen`) is the only schema-validated, idempotent path for changing phase state: it validates grammar before touching any target, lints the post-transition document, appends one delivery-registry transition on a landing, preserves opaque extras in the document, and replaces a derived phase-state projection. `phase list` derives state by folding the verified registry ledger; the stored projection is a replaceable convenience document, not a read dependency.
 
 A completion also lands a conventional commit by default. `phase complete <ref> <phase>` performs the ledger transition and the commit as one act — both land or neither — with `--no-commit` as the per-call opt-out and the typed `commit.phaseCommit` product key as the per-product opt-out; a re-run converges over the durable (record, commit) delta. The commit machinery is specified in [Commit Primitive](feature-commit-primitive.md); this document specifies the transition side it extends.
 
@@ -33,7 +33,7 @@ Verify change is a read-only consumer of this surface: it reuses the lint rules 
 
 ### pm-notes conformance
 
-A pm-notes document requires `change_id`, `title`, `delivery_mode`, and `phases`. Optional typed keys (`milestone`, `story_code`, `variant`) and optional collections (`decisions`, `open_questions`, `blockers`, `notes`) are validated only when present. Every extra top-level key, phase key, or entry key is opaque: it is preserved and never inspected (no closed key set).
+A pm-notes document requires `change_id`, `title`, `delivery_mode`, and `phases`. Optional typed keys (`milestone`, `story_code`, `variant`) and optional collections (`decisions`, `open_questions`, `blockers`, `notes`) are validated only when present. Every extra top-level key, phase key, or entry key is opaque: it is preserved and never inspected (no closed key set). The `blockers`, `open_questions` and `decisions` collections are admitted for compatibility but are not a write target: the PM's working state is the tool-written open-items store, written only through the `blockers` change arm and the `decisions` family ([Typed Open-Items Store](feature-open-items-store.md)). The free-form `notes` remain prose ([Delivery Lifecycle](feature-delivery-lifecycle.md)).
 
 The `phases` map carries one entry per applicable phase. Applicable entries expose `started` and `completed` as timestamp strings or `null`; any other entry field is opaque. The canonical lifecycle vocabulary has eleven phases. The effective variant is `full` when `variant` is absent; an explicit `lite` declares the pinned six required phases — `clarify_scope`, `specification`, `delivery`, `quality_gates`, `dod_check`, `pr_creation` — while phase keys beyond the required set stay allowed and opaque. Unknown variant values are distinct from wrong-typed ones.
 
@@ -46,9 +46,12 @@ The command takes one change ref and additive target flags:
 | `lint <ref>` (or `--pm-notes`) | pm-notes | Missing file → `lint.target.missing`; otherwise the first family finding. |
 | `lint <ref> --registry` | delivery registry | Absent store → explicit verified-empty pass; torn, schema-mismatch, unknown kind/schema, or key-set failure → classified `state.*`. |
 | `lint <ref> --pm-notes --registry` | both | pm-notes first, then registry; the first failure is the verdict. When both conformance checks pass, the divergence comparison runs and its first finding is the verdict. |
+| `lint <ref> --open-items` | change-folder open-items store | Absent file → `verdict: "absent"` (verified-empty, not a failure); schema failure → `change.schema.invalid`; a document that does not re-emit its canonical bytes → `change.canonical.diverges`; conformant → `verdict: "valid"` with the file. Never repairs. |
 | `lint plan <ref>` | machine-readable delivery plan | Cannot be combined with `--pm-notes` or `--registry`; reports per-document `valid`/`invalid`/`unreadable` verdicts with locations. |
 
 The plan target reuses the shared `plan.*` identities for non-conformant documents and `lint.document.unreadable` for a document that cannot be decoded; the pm-notes and registry identities below are unchanged. The full plan contract is in [Machine-Readable Delivery Plan Schema](feature-plan-schema.md).
+
+The open-items target is the detection half of the typed working state: it validates the tool-written `chg-<ref>-open-items.yaml` against its schema and against its own canonical emission, and reports the first failure with the two `change` codes above. It is read-only — no document write, no lock, no event — and `state repair` is accepted only on a file this target rejects. The file's schema, emission and repair path are specified in [Typed Open-Items Store](feature-open-items-store.md). The target is independent of the pm-notes and registry targets: any combination may be named, each target's verdict is reported, and the both-target phase comparison runs only when both pm-notes and the registry are selected.
 
 Lint is read-only: it never writes a target, acquires no fence, and returns the same verdict across replays. Registry pass evidence reports the record count, the verification classes performed, and whether the derived projection document is present; the both-target read additionally exposes the verified fold and reports how many ledger-backed phases it compared. `--json` always rides the result envelope.
 
@@ -148,6 +151,7 @@ Corpus acceptance derives its member set at run time from change folders dated 2
 - [Commit primitive](feature-commit-primitive.md) — the atomic record-plus-commit act, staging and safety, message generation, telemetry, and convergence classification the completion composes.
 - [State layer](feature-state-layer.md) — the ledger substrate, verified reads, fences, and derived-document replace the registry composes.
 - [Change capsule](feature-capsule.md) — the non-gating `phase.transition` append point and its bounded disclosure.
+- [Typed Open-Items Store](feature-open-items-store.md) and [Change Write Transaction](feature-change-write-transaction.md) — the `--open-items` target's document and the write path whose validation it reports.
 - [Result contract and error table](feature-result-contract.md) — the envelope, the six `lint` rows, the five `commit` rows, the `verify` row, the classification chain, and the binding sync check.
 - [Verify change and exit taxonomy](feature-verify-change-and-exit-taxonomy.md) — the read-only verification consumer, variant-aware finalization, and the delivery-result exit taxonomy.
 - [Monorepo scaffold and toolchain](feature-monorepo-scaffold-toolchain.md) and [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md) — tier rules and runtime-API confinement.

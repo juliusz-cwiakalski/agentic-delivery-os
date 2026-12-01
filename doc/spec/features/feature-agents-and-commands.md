@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-AGENTS-AND-COMMANDS
 status: Current
 created: 2026-06-28
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
 summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions, a precise two-layer model-configuration mechanism, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow, and the deterministic prompt, help/guide, and document conformance scans that enforce them."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416"]
+  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-434"]
   guides:
     - "doc/guides/opencode-model-configuration.md"
 ---
@@ -84,6 +84,7 @@ The lifecycle prompts are product code and follow these invariants. They are mac
 - **Commit path.** Lifecycle commits route through the `commit` primitive, directly or through the thin `@committer`, which only invokes `commit`. No lifecycle prompt teaches `git add`, `git commit`, `git reset`, `git stash`, or `git rebase`; read-only git inspection (`status`, `diff`, `log`, `rev-parse`, `branch --list`) stays allowed. PR/MR creation and the workflow's own pre-PR push stay with `@pr-manager`; the lane's own last evidence commit is pushed by the prompt-required `push <ref>` command at `pr_creation`, which the `pm` definition and the built lifecycle prompt both instruct.
 - **Phase state.** Phase state is written only through the `phase` family; no prompt writes `started`, `completed`, or `phases.pr_creation.url`. The PR URL is a pm-notes `notes:` entry.
 - **Typed blockers.** Lanes and the coordinator use `blockers publish`/`list`/`answer`; the pm-notes `blockers:` collection is not an agent write target.
+- **Typed working state.** The PM records and closes open blockers, questions, owner gates and decisions with `blockers add`/`clear`/`list`/`publish`/`answer` and `decisions add`/`close` over the change-folder open-items store, and repairs a non-canonical file with `state repair` after `lint --open-items` reports it; the pm-notes `blockers:`, `open_questions:` and `decisions:` collections are not agent write targets, and the store is written only through the one write transaction ([Typed Open-Items Store](feature-open-items-store.md), [Change Write Transaction](feature-change-write-transaction.md)).
 - **Plan progress.** Plans carry no `tasks` key and no progress log; plan-phase progress is a pm-notes `notes:` entry.
 - **Allowed command set.** Prompt-required invocations are the entrypoint's composed set — `status`, `brief`, `queue`, `lanes`, `blockers`, `phase`, `commit`, `lint`, `plan`, `verify`, `merge`, `closeout`, `spend`, `retro`, `dispatch`, `coordinator`, `daemon`, `projects`, `repos`, `events`, `board`, `ceremony`, `steer`, `metrics`, `supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, and `sync` — plus the retained `scripts/deliver-ticket.sh` and `scripts/ceo-loop.sh`. `sync` is the thirty-fourth prompt-required command; `decisions` is the thirty-third, `state` the thirty-second, `push` the thirty-first, `provider` the thirtieth, `loop` the twenty-ninth, `install` the twenty-eighth, `clones` the twenty-seventh, and `products` the twenty-sixth. The resident daemon is claimed through its mounted lifecycle family.
 - **Lane-side push.** The `pm` definition's `pr_creation` step orders pull request → pm-notes URL note → `phase complete <ref> pr_creation` → `push <workItemRef>` → `sync <workItemRef> --check` → the final message → stop, and the built lifecycle prompt carries one sentence stating the same rule. The push follows the phase completion so the commit pushed is the lane's actual last commit; the final message names the pull request URL, the push outcome, the sync outcome, and the CI decision label, names the cause on a refusal, and never claims the branch is on the remote; the lane never retries, forces, authors a commit, or reopens a phase. Both surfaces are asserted separately by the repository's own check, and the command's grammar, resolution, and answer contract are the [push reference page](../../planning/oss-tooling/milestones/m4/commands/push.md).

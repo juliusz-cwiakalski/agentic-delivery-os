@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CAPSULE
 status: Current
 created: 2026-11-07
-last_updated: 2026-11-19
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
-summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v1 events.jsonl stream with a closed eleven-kind/four-writer vocabulary, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, and verify producers with non-gating disclosure; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, and terminal close."
+summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v2 events.jsonl stream (the v1 envelope stays readable) with a closed thirteen-kind/five-writer vocabulary, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, verify, and contract producers with non-gating disclosure, the two declared `change.classified` producers, the ten-input fold set declared once, and the state generation the typed change-folder write reads; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, and terminal close."
 links:
-  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349"]
+  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434"]
   contracts:
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/contracts/memory-record.ts"
@@ -29,9 +29,11 @@ links:
 
 ## 1. Overview
 
-A change capsule is the existing change folder treated as a memory episode. It adds two artifacts in place: `events.jsonl`, an append-only stream of LF-terminated `delivery.capsule.event.v1` records, and `candidates/`, a directory of one memory-promotion candidate per YAML file. No archive tree, relocation, or second state file exists.
+A change capsule is the existing change folder treated as a memory episode. It adds two artifacts in place: `events.jsonl`, an append-only stream of LF-terminated `delivery.capsule.event.v2` records, and `candidates/`, a directory of one memory-promotion candidate per YAML file. No archive tree, relocation, or second state file exists.
 
-The stream has one writer per event kind. `phase` appends phase transitions, `commit` appends landed commits, `verify` appends gate outcomes, and closeout ingests review verdicts and appends its own closeout and capsule-lifecycle events. Every append is deduplicated by a deterministic event key, serialized under a per-capsule append lock, validated against the whole file before it writes, and refused when the capsule is damaged or capped. Capsule appends are non-gating: a failed append is disclosed beside the command's unchanged primary outcome.
+The envelope is version `v2`. It is additive over `v1`: every delivered kind and payload is byte-identical, the eleven-kind vocabulary becomes thirteen with `change.classified` and `contract.written`, and the four writers become five with the `contract` identity. The reader accepts both envelope identifiers, so an existing `v1` capsule keeps parsing and is never rewritten; a new append carries `v2`. `change.classified` has exactly two declared producers — the typed change-folder write transaction's owner-signature path and the T2 contract classification command — and one payload key set.
+
+The stream has one writer per event kind. `phase` appends phase transitions, `commit` appends landed commits, `verify` appends gate outcomes, `contract` appends a change classification or a contract write, and closeout ingests review verdicts and appends its own closeout and capsule-lifecycle events. Every append is deduplicated by a deterministic event key, serialized under a per-capsule append lock, validated against the whole file before it writes, and refused when the capsule is damaged or capped. Capsule appends are non-gating: a failed append is disclosed beside the command's unchanged primary outcome. The one exception is the typed change-folder write: inside that transaction the append's refusal is the write's refusal, the file is restored, and nothing is disclosed beside a landed write ([Change Write Transaction](feature-change-write-transaction.md)).
 
 Closeout is the consolidation ceremony. It validates the capsule read-only in both plan and apply modes, completes a pre-contract change folder with `capsule.opened` and `capsule.backfill-gap`, ingests readable review verdicts, records exactly one promotion decision per candidate through the capture bar, evidence link, dedup, contradiction, and routing rules, applies accepted lessons and tacit fragments to their canonical home, records sanctioned handoffs for the other promoted classes, and appends exactly one terminal `capsule.closed` event.
 
@@ -64,21 +66,21 @@ One capsule event line is exactly one JSON object with these nine keys and no ot
 
 | Key | Contract |
 |---|---|
-| `schemaId` | Exactly `delivery.capsule.event.v1`. |
+| `schemaId` | Exactly `delivery.capsule.event.v2`; the reader also accepts the delivered `delivery.capsule.event.v1`, which is never rewritten. |
 | `sequence` | Per-capsule integer, starting at `1` and equal to the 1-based line number. |
 | `eventKey` | Non-empty deterministic identity of the logical event; unique within the capsule. |
 | `workItemRef` | The capsule's work-item ref. |
 | `runId` | The producing run identity. |
-| `kind` | One of the eleven closed event kinds. |
-| `writer` | One of the four closed writer identities. |
+| `kind` | One of the thirteen closed event kinds. |
+| `writer` | One of the five closed writer identities. |
 | `occurredAt` | The injected-clock timestamp string supplied by the producer. |
 | `payload` | A bounded mapping whose key set is declared per kind. |
 
 Lines are LF-terminated. CRLF framing is invalid. No line may follow `capsule.closed`. A file whose final line is not LF-terminated is a torn tail and is refused, never repaired or truncated. In every non-empty capsule the first event is `capsule.opened`; a first event of any other kind is invalid (`capsule.invalid-vocabulary`), and a pre-contract capsule is completed by appending `capsule.opened` before any later event. Event kinds and writers are closed:
 
-**Event kinds (11):** `capsule.opened`, `phase.transition`, `commit.landed`, `gate.outcome`, `review.verdict`, `closeout.step`, `capsule.promotion`, `capsule.retro-coverage`, `capsule.compaction-checkpoint`, `capsule.backfill-gap`, `capsule.closed`.
+**Event kinds (13):** `capsule.opened`, `phase.transition`, `commit.landed`, `gate.outcome`, `review.verdict`, `closeout.step`, `capsule.promotion`, `capsule.retro-coverage`, `capsule.compaction-checkpoint`, `capsule.backfill-gap`, `capsule.closed`, `change.classified`, `contract.written`.
 
-**Writers (4):** `phase`, `commit`, `verify`, `closeout`.
+**Writers (5):** `phase`, `commit`, `verify`, `closeout`, `contract`.
 
 Per-kind payload key sets are declared once. Missing required keys and undeclared keys are both invalid.
 
@@ -95,6 +97,8 @@ Per-kind payload key sets are declared once. Missing required keys and undeclare
 | `capsule.compaction-checkpoint` | `sessions`, `sessionCount`, `workingStateFlushed`, `eventLogFlushed`, `unresolvedQuestions`, `lastVerifiedCommit` | `sessionTruncation`, `gap` |
 | `capsule.backfill-gap` | `state` | `detail` |
 | `capsule.closed` | `decisionCounts`, `eventCount`, `digest` | — |
+| `change.classified` | `flag`, `reason` | `reference`, `changeRef` |
+| `contract.written` | `revision`, `sections`, `reason`, `throughCommand` | — |
 
 For a `closeout.step` diff hit, `lineHash` is the lowercase SHA-256 content hash of the trimmed added line, not a line number; `filePath`, `markerKind`, and `workItemRef` complete the hit identity.
 
@@ -128,6 +132,8 @@ Producers write only the event kinds they own, only into the capsule of the chan
 - **`phase`** appends one `phase.transition` event when a phase completion or reopen lands. The payload carries `phaseId`, the operation (`complete` or `reopen`), `outcome: "landed"`, the commit intent (`atomic` or `record-only`), and the commit SHA when present. The event key is derived from the change ref, phase id, operation, and the commit SHA when present; when no commit SHA exists, the persisted phase-record timestamp is the deterministic `transitionId` discriminator. Two distinct no-commit transitions of one phase therefore produce distinct events, while re-running the same landed transition (same `transitionId`) appends nothing.
 - **`commit`** appends one `commit.landed` event per landed commit. The payload carries the commit SHA, the parent SHA when known, the message source, and the change ref. The event key is the commit SHA. A landed commit without a SHA cannot be keyed and is disclosed as `capsule.commit-sha-absent` with no append.
 - **`verify gates`** appends one `gate.outcome` event after the gate-verification state append for a full battery evaluation that is not refused for narrowed suite breadth; a `verify.narrowed-scope` refusal appends no capsule event. The payload carries the gate-set identity (`<schemaVersion>:<id,id,...>`), the head SHA, and one bounded `{gateId, verdict, reason}` entry per evaluated gate. The event key is derived from the gate-set identity and head SHA.
+- **The typed change-folder write transaction** appends one `change.classified` event through the delivered append runtime when a write removes an owner-only flag on the owner-signature path. The payload carries the flag, the reason, and optionally the flag reference and the change ref; the writer identity is `contract`; the event key is derived from the ref and the flag, so a replay is a duplicate no-op. A capsule refusal refuses the whole typed write with the classified capsule code and restores the file, so the signature does not land ([Change Write Transaction](feature-change-write-transaction.md)). An empty capsule is completed by the runtime appending `capsule.opened` first, and the change write-transaction lock precedes this append lock in the delivered order; no reverse order exists.
+- **The contract write commands** (T2/T3) append one `contract.written` event per contract write with the revision, the section list, the reason and the writing command. Each producer fills the one declared payload key set for its own action; no producer adds a second kind or an alias.
 
 Each producer returns a bounded disclosure `{appended, eventKey, code?, retryable?, detail?}` when the capsule port is present. An append failure or a thrown append becomes that disclosure; the command's primary outcome and its durable state record are unchanged. `verify gates` carries the disclosure on both its success data and its classified failure envelope. A producer never writes another change's capsule.
 
@@ -203,6 +209,29 @@ Home writes stay under the injected memory root. The candidate id/record name is
 
 The `capsule.compaction-checkpoint` event carries bounded session identities or a counted truncation, the session count, the working-state and event-log flushed flags, the unresolved-question count, the last verified commit, and the declared harness-compaction gap. Its event key is derived from the sorted session-id set plus the last verified commit: an identical session set and commit is a duplicate no-op, while a changed session set or commit is a distinct checkpoint event.
 
+#### The fold input set
+
+The event fold reads ten inputs, declared once as contract data. Nine are capsule inputs; one is the measurement log's cost record, which is never a capsule event.
+
+| # | Fold input | Store | Kind | Producer |
+|---|---|---|---|---|
+| 1 | `capsule.opened` | capsule | `capsule.opened` | the tool, as the first event |
+| 2 | `commit.landed` | capsule | `commit.landed` | the commit primitive |
+| 3 | `change.classified` | capsule | `change.classified` | the typed change-folder write transaction's owner-signature path, and the T2 contract classification command |
+| 4 | `contract.written` | capsule | `contract.written` | the contract write commands and `state apply` (T2/T3) |
+| 5 | `phase.transition` | capsule | `phase.transition` | the tool when a guard passes, and `workflow reopen` (T3) |
+| 6 | `step.done` | capsule (T3) | `step.done` | `step done` (T3) — declared absent until T3, verified-empty rather than damage |
+| 7 | `review.finding` | capsule (T3) | `review.finding` | the review verbs and the lint/preflight (T3) — declared absent until T3 |
+| 8 | gate-run input | capsule | `gate.outcome` | `verify gates` and the obligation commands |
+| 9 | round-decision input | capsule | `review.verdict` | the review verdict (T3) |
+| 10 | `cost.record` | measurement log | — | `closeout` |
+
+The two name mappings (`gate.outcome` → the gate-run input, `review.verdict` → the round-decision input) are a read-side declaration: they add no wire alias and rename no delivered kind. The reader reports each input as present with its event count or as verified-empty, and it never treats an absent T3 input as damage.
+
+#### The state generation
+
+The typed change-folder write carries a **state generation** beside the content revision: a deterministic `gen-<n>` token over the change ref, the verified event count, the tail event identity and the canonical digests of the tool-written stored files. It is read from the capsule, so a classification that raises no content revision still moves the token and a writer that read the old generation is refused. The token's shape, its read order and its lock placement are specified in [Change Write Transaction](feature-change-write-transaction.md); the capsule's part is that its verified event tail is the generation's state input.
+
 ### 3.2 User Flows
 
 **Capsule across phases 1–10.** Planning agents author the spec, plan, test plan, and PM notes in the change folder. `phase complete` appends a `phase.transition` event beside its state record; `commit` appends a `commit.landed` event; `verify gates` appends a `gate.outcome` event for a full battery evaluation that is not refused for narrowed suite breadth (none on a `verify.narrowed-scope` refusal). Review artifacts stay plain files until closeout. A producer append failure is disclosed and does not change the command outcome. No command touches another change's capsule.
@@ -235,7 +264,9 @@ The contract tier declares the envelope, closed vocabularies, caps, payload fiel
 
 | Path | Responsibility |
 |---|---|
-| `packages/core/src/contracts/capsule.ts` | Envelope keys, eleven event kinds, four writers, per-kind payload field sets, caps, candidate classes/scopes/statuses/trust, capture-bar bases, evidence prefixes, rejection reasons, residue kinds, marker vocabulary, and the capsule/candidate/promotion/residue types. Types and `as const` data only. |
+| `packages/core/src/contracts/capsule.ts` | Envelope keys, the accepted v1/v2 identifiers, thirteen event kinds, five writers, per-kind payload field sets, caps, candidate classes/scopes/statuses/trust, capture-bar bases, evidence prefixes, rejection reasons, residue kinds, marker vocabulary, and the capsule/candidate/promotion/residue types. Types and `as const` data only. |
+| `packages/core/src/contracts/capsule-fold.ts` | The ten-input fold set declared once: each input's store, kind, producers and T3-only marker, the order, and the two read-side name mappings. Types and `as const` data only. |
+| `packages/core/src/domain/capsule-fold.ts` | `readCapsuleFoldInputs`: the pure per-input presence/count read, the verified-empty rule and the kind-to-input mapping. |
 | `packages/core/src/domain/capsule.ts` | `parseCapsuleEvents`, `serializeCapsuleEvent`, `payloadFieldViolations`, `canonicalCapsuleJson`, `capsuleDigest`, `deriveCapsuleEventKey`, `capsulePhaseEventKey`, `capsuleGateEventKey`, `ingestReviewArtifacts`, `capsuleEventGaps`, `capsulePromotionCounts`, and `capsuleDisclosureOf`. |
 | `packages/core/src/domain/capsule-candidates.ts` | `validateCandidate`, `candidateFileViolations`, `normalizeCandidateStatement`, `evaluateCandidates`, record-id allocation, record content and index-row rendering, and the declared rejection-reason check. |
 | `packages/adapters/src/file/change-folder.ts` | The one read-only month-scan change-folder resolver. |
@@ -313,7 +344,8 @@ No localization or accessibility surface is added. Event and candidate content i
 | Structure | `tests/structure/capsule-contract.test.ts`, `capsule-imports.test.ts`, `content-inventory.test.ts`; `tests/checks/capsule-cli-parity.test.ts`, `capsule-ci-parity.test.ts` | Location resolution, envelope/vocabulary equality, contract-only imports, CLI/CI parity, and inventory coverage. |
 | Behaviour | `tests/behaviour/capsule-{append,lock,reader,bounds,commit-producer,phase-producer,verify-producer,producer-nongating}.test.ts` | Append/dedup/refusal, lock contention, torn-tail and cap handling, each producer, deterministic phase/reopen keys, and non-gating disclosure. |
 | Closeout behaviour | `tests/behaviour/closeout-capsule-{validation,close,backfill,review-ingest,plan,schema,dedup,decisions,supersession,payload,gap,idempotency,promotion,routing,naming}.test.ts` | Pre-flight (first event, naming, schema, decision completeness, confinement) before any effect, pre-contract backfill, review ingestion, candidate matrix, promotion routing and confinement, cross-check residue, terminal close, and re-run convergence. |
-| Conformance | `tests/conformance/capsule-events.test.ts`; `packages/testkit/src/conformance/capsule.ts` | Capsule event conformance across injected runtimes. |
+| Conformance | `tests/conformance/capsule-events.test.ts`; `packages/testkit/src/conformance/capsule.ts` | Capsule event conformance across injected runtimes, including the two `contract`-writer kinds. |
+| Envelope v2 and fold | `tests/behaviour/capsule-v2-reader.test.ts`, `capsule-v1-immutable.test.ts`, `capsule-reader.test.ts`, `capsule-fold-inputs.test.ts`, `capsule-classification-generation.test.ts`; `tests/structure/capsule-contract.test.ts` | The v2 envelope and the thirteen-kind/five-writer vocabulary, the v1 read with zero content dropped and no rewrite, the ten-input fold set with its two T3-only verified-empty inputs and its two name mappings, and the classification's effect on the state generation. |
 | Checks | `tests/checks/capsule-{bounds,determinism,latency,mutants,privacy}.test.ts` | Capsule bounds, byte-identical determinism and convergence, latency budgets, named mutants, and the no-content canary. |
 | Types | `tests/types/capsule.type-test.ts` | Capsule and candidate type shapes through `typecheck`. |
 
@@ -340,6 +372,7 @@ The capsule adds no runtime dependency, daemon, scheduled job, or network call. 
 - **Depends on** the result contract ([Result Contract and Error Table](feature-result-contract.md)) for the classified error identities and the `attention` outcome used by closeout.
 - **Depends on** the state layer ([State Layer](feature-state-layer.md)) for the durable phase, commit, and gate-verification records used by the closeout cross-check; the capsule itself is not a state record.
 - **Depends on** the phase and commit primitives ([pm-notes lint and phase transitions](feature-pm-notes-lint-and-phase-transitions.md), [Commit Primitive](feature-commit-primitive.md)) and verify gates ([Verify Gates](feature-verify-gates.md)) for the producer append points.
+- **Consumed by** the typed change-folder write transaction ([Change Write Transaction](feature-change-write-transaction.md)) for its `change.classified` append and its state-generation input, and by the cost join ([Cost Join and `spend change`](feature-cost-join.md)) for the phase and gate events it attributes.
 - **Depends on** the closeout transaction ([Closeout Transaction](feature-closeout.md)) for validation, ingestion, promotion, and terminal close.
 - **Depends on** the canonical memory-record schema ([Memory Records, Layout, and Lint](feature-memory-lint.md), [ADR-0011](../../decisions/ADR-0011-canonical-memory-record-schema.md)) for the record the projection renders, the four-channel `source`, and the non-projectable `fleet` scope.
 - **Consumed by** the memory lifecycle and `consolidate-memory` for the decisions and promoted records; later retro, ceremony, and retrieval surfaces read the capsule instead of re-querying transient sources.
@@ -352,9 +385,11 @@ The capsule adds no runtime dependency, daemon, scheduled job, or network call. 
 | Term | Definition |
 |---|---|
 | Change capsule | The change folder as a memory episode: existing artifacts plus append-only `events.jsonl` and `candidates/`. |
-| Capsule event | One LF-terminated `delivery.capsule.event.v1` line. |
+| Capsule event | One LF-terminated capsule event line, under `delivery.capsule.event.v2` for every new append and the delivered `v1` for an existing capsule. |
 | Event key | The deterministic identity of one logical event; a duplicate key is a no-op append. |
 | Pre-contract capsule | A change folder with no capsule events; closeout creates the stream and records `capsule.backfill-gap`. |
+| Fold input | One of the ten declared event-fold inputs: nine capsule inputs (two of them T3-only and verified-empty until T3) and the measurement log's cost record. |
+| State generation | The `gen-<n>` token over the change's event tail and stored-artifact digests that a typed change-folder write carries beside its content revision. |
 | Candidate | One YAML file under `candidates/` proposing a memory item. |
 | Capture bar | The promotion gate: repeated occurrence, review catch, human correction, verified outcome, or repeated successful workflow. |
 | Evidence link | The mandatory reference in one of the five declared shapes. |
