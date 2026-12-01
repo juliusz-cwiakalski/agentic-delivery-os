@@ -815,3 +815,20 @@ notes:
       boundaries, format:check, git diff --check, plan validate valid/ready."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 7 complete: the capsule read side. Commit
+      6aef3c00b1f61c35b45f3fff9b9ee352b8b9c328 (plan v1.8 phase 7). Delivered:
+      `contracts/capsule-fold.ts` declaring the ten inputs once (nine capsule
+      inputs and the measurement-log cost record, the two T3-only inputs marked
+      absent-but-verified-empty, the `gate.outcome` -> gate-run and
+      `review.verdict` -> round-decision read-side mappings, and the two declared
+      `change.classified` producers), `domain/capsule-fold.ts` reading a parsed
+      capsule against that set (present with its count or verified-empty, the
+      cost record from the log) with no parsing and no write, the v2/v1 fixtures,
+      and the three suites. The envelope identity itself moved in phase 1 with
+      its pins; this phase changes no fixture and reads the already-moved
+      additivity baseline. Evidence: every declared verify line exits 0 — 8 fold
+      behaviour tests, capsule contract/imports/additivity 21 pass, contract and
+      content inventories 28 pass, typecheck, boundaries, format:check,
+      git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
