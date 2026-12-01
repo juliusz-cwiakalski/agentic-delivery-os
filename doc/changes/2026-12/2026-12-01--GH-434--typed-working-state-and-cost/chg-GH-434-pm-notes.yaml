@@ -5,9 +5,9 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
-  specification: { started: null, completed: 2026-12-01T12:05:41.105Z }
-  test_planning: { started: null, completed: 2026-12-01T12:52:13.614Z }
-  delivery_planning: { started: null, completed: 2026-12-01T12:53:21.712Z }
+  specification: { started: null, completed: 2026-12-01T13:31:36.785Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -399,5 +399,58 @@ notes:
   - text: "DoR iteration 2 follows the re-completion of test_planning and
       delivery_planning; the reviewer is asked to mark each iteration-1 finding
       closed or persistent."
+    type: info
+    date: "2026-12-01"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 1 major, 6 minor, 1 nit; Pause Required: no). All fifteen
+      iteration-1 findings are closed and none is persistent; the reviewer
+      verified the mechanisms against the delivered code. The one blocking
+      finding: AC-F11-4's index-row clause has no phase that may author its
+      assertion. TC-SURF-004 is declared automated against doc-conformance but
+      the three pages are authored in system_spec_update after phase 8, phase 10
+      owns the rows but writes no test, and no existing suite enforces index
+      completeness; fix is to give phase 10 doc-conformance.test.ts (the suite's
+      injected-pageText mutant pattern supports the control). Non-blocking:
+      phase 4 edits 17 pin suites but executes one, and the text self-scan
+      cannot catch a stale at(-N) tail; spec section 18's 'same phase' and phase
+      10's 'same commit' are unsatisfiable across the doc-sync boundary and the
+      intermediate commit is red on forbidden-literals with no artifact saying
+      so; tests/fixtures/capsule/shapes/ is undeclared; spec section 19 and
+      ODR-0002 DC-6 claim INS has no strict-prefix partner and no equal-length
+      Hamming-1 neighbour when I and INV are exactly those (grandfathered); the
+      register's 26-to-27 row-count pin is unnamed; the mutants tail is
+      described four-deep where the code pins five; and the M1-snapshot rule
+      reads inconsistently between phases 4 and 5. The reviewer also corrected
+      the record: doc/decisions/00-register.md has NOT been changed yet (line 32
+      still reads 'MET- allocator'), which is correct because plan phase 1
+      declares that edit."
+    type: decision
+    date: "2026-12-01"
+  - text: "Iteration-3 remediation: reopen specification (the INS neighbour claim
+      and the doc-sync commit ordering), delivery_planning (phase 10 gets
+      doc-conformance.test.ts; phase 4 runs all 17 pin suites; capsule shapes
+      fixture; register row-count pin; five-deep tail; M1 rule consistency) and
+      test_planning (TC-SURF-004's execution location under phase 10). Correct
+      ODR-0002 DC-6's factual INS-neighbour sentence through @decision-advisor,
+      with no change to the decision. Iteration 3 is the last planned iteration
+      before escalation; a further blocking finding stops the lane for the
+      owner."
+    type: info
+    date: "2026-12-01"
+  - text: "Iteration-3 remediation artefacts: spec v1.4 (the INS R5 basis corrected
+      to the grandfathered I and INV mechanism with the no-edit conclusion kept,
+      and the real doc-sync registration ordering stated: pages authored in the
+      working tree, registration plus index rows plus the doc-conformance index
+      block landing in the same commit that carries the pages before phase
+      complete system_spec_update), test plan v1.4 (TC-SURF-004 executes in plan
+      phase 10 with the injected-pageText index block and four mutant controls),
+      plan v1.2 (phase 10 owns doc-conformance.test.ts and the index assertion;
+      phase 4 executes all 17 pin suites plus the two meta-pins and the two
+      exact length suites; the capsule shapes fixture is declared; the register
+      rows pin moves 26 to 27 while the baseline pin stays 26; the mutants tail
+      is corrected to five deep; the M1-snapshot rule is stated once in
+      inventory (h)), and ODR-0002 v1.3 (the corrected DC-6 pair-test sentence,
+      verified end to end at 27 rows and 0 findings with the row added, then
+      restored to 26)."
     type: info
     date: "2026-12-01"

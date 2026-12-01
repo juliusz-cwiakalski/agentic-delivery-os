@@ -2,12 +2,55 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.1 (2026-12-01) — DoR iteration-1 remediation, authored
-# against the completed spec (chg-GH-434-spec.md, v1.3) and the completed test
-# plan (chg-GH-434-test-plan.md, v1.2). v1.0 was NOT_READY on three critical
-# and seven major readiness findings; this revision is a scoping correction and
-# changes no requirement, adds no case and drops no criterion. What moved, and
-# why:
+# Plan revision: v1.2 (2026-12-01) — DoR iteration-2 remediation, authored
+# against the completed spec (chg-GH-434-spec.md, v1.4), the completed test plan
+# (chg-GH-434-test-plan.md, v1.4) and ODR-0002 (v1.3, DC-6). Iteration 1's three
+# critical and seven major findings were closed by v1.1; iteration 2 confirmed
+# every one of them closed and raised one blocking residue plus seven single-line
+# corrections. None of them reopens a requirement, a case or the phase order:
+# this revision is still a scoping correction, adds no requirement, adds no case
+# and drops no criterion. What moved, and why:
+#   - A. AC-F11-4's INDEX-ROW HALF IS NOW ASSERTED. v1.1 gave phase 10 the
+#     registration and the index rows but no phase could author the assertion, so
+#     the index clause was review-only while three artifacts called it automated.
+#     Phase 10 gains `tests/checks/doc-conformance.test.ts` with a per-change
+#     block: per declared page, exactly one `doc/00-index.md` row whose link
+#     resolves and whose text names the feature, no dropped row, proven
+#     non-vacuous by four mutant controls (row removed, duplicate row, unresolved
+#     link, row text not naming the feature) in the suite's injected-`pageText`
+#     idiom. TC-SURF-004's substantive execution (its steps 2, 4 and 5 over the
+#     three pages) happens in phase 10, because the pages exist only after the
+#     doc-sync; phase 8 stays AC-F11-4's and TC-SURF-004's owner in the ledger.
+#   - B. THE DOC-SYNC COMMIT ORDERING IS STATED. `@doc-syncer` authors the three
+#     pages in the working tree during `system_spec_update` and does not commit
+#     them alone; phase 10 adds the registry entries, the index rows and the
+#     doc-conformance block in the SAME commit that carries the pages, landing
+#     before `phase complete system_spec_update`, so no committed tree is ever red
+#     on forbidden-literals in either direction.
+#   - C. PHASE 4 EXECUTES THE PIN FAMILY IT EDITS. Its verify lines now run all 17
+#     `PINNING_FILES` suites plus `metrics-mounting`, `provider-mounting`,
+#     `install-migration-retirement` and `install-conformance-mutants`, because a
+#     text-only self-scan cannot see a stale `at(-N)` tail assertion.
+#   - D. `tests/fixtures/capsule/shapes/` IS DECLARED. It was absent from every
+#     phase while TC-STATE-009 composes its case over it (healthy, empty, torn
+#     tail, damaged, duplicate-key tail), so it joins phase 4's folders with its
+#     owning case.
+#   - E. THE REGISTER'S ROW-COUNT PIN IS NAMED. `register.rows` moves 26 -> 27
+#     (the `INS` row) while `register.baseline` stays 26, because the baseline is
+#     the registered-at-baseline set and `INS` is not in it; the `not-adopted` set
+#     assertion moves as already declared.
+#   - F. THE MUTANTS TAIL IS FIVE-DEEP, NOT FOUR. The delivered copy pins
+#     `at(-1)..at(-5)`; after the insertion those members are `sync`, `decisions`,
+#     `state`, `push`, `provider`, and its failure names are re-based rather than
+#     removed (`count 33 != 34` on a removal control).
+#   - G. THE M1-SNAPSHOT RULE IS STATED ONCE (inventory (h)) and referenced from
+#     phases 4 and 5: a NEW family documents itself in its own milestone root (the
+#     exited-milestone snapshot page stays byte-unchanged); an EXISTING family's
+#     page is edited in place, because `pageFor` and `reference-page-parity` read
+#     it as the command's page.
+#
+# v1.1 history (retained: the iteration-1 findings it closed, and why each edit
+# exists):
 #   - `packages/cli/src/production.ts` joins phase 4's scope and inventory (d):
 #     it is the production composer where a family is mounted and where
 #     `ConfigProgramOptions` lives, and `selectPromptRequiredProgram` throws on
@@ -32,7 +75,7 @@
 #   - the two `doc/spec/features/` pages that restate the 177-identity total are
 #     phase 1's, so the 177 -> 185 move pins nothing it does not also move
 #     (finding 5).
-#   - the register grammar's seam is declared where spec v1.3 puts it: the
+#   - the register grammar's seam is declared where spec v1.4 puts it: the
 #     `change-register-grammar` contract in phase 1 and the CLI-edge row-facts
 #     mapping in phase 4, with no `packages/**` -> `scripts/**` import and one
 #     parse (finding 6, DEC-17).
@@ -46,7 +89,7 @@
 #     carry the default-target rule are phase 4's (finding 9).
 #   - the shared-file summary names every file edited by more than one phase and
 #     bounds the generic rule (finding 10).
-#   - ODR-0002 (v1.2, DC-6), `doc/decisions/00-register.md` and the register
+#   - ODR-0002 (v1.3, DC-6), `doc/decisions/00-register.md` and the register
 #     suite's TC-IDREG-034 set assertion are phase 1's, in the same phase as the
 #     register edit (finding 11).
 #   - the M6 page root, its rationale and the partial-pack choice are stated in
@@ -57,24 +100,30 @@
 # the GH-441/GH-413 pattern).
 #
 # Sources read in full before this revision was authored:
-#   chg-GH-434-spec.md (v1.3, the binding input): F-1..F-11, §5.1 capability
+#   chg-GH-434-spec.md (v1.4, the binding input): F-1..F-11, §5.1 capability
 #   details (F-4's commit-primitive route and the two body trailer lines, F-6's
-#   injected register grammar, F-9's four MET-/INS- pairings, F-10's append
-#   runtime completion and lock order), §6 flows, §7 scope, §8.2 events
+#   injected register grammar, F-9's four MET-/INS- pairings and the corrected R5
+#   basis — `I` is a strict-prefix partner and `INV` a Hamming-1 neighbour, both
+#   `grandfathered` and outside the compared rows — F-10's append runtime
+#   completion and lock order), §6 flows, §7 scope, §8.2 events
 #   (EVT-CHANGE-CLASSIFIED, EVT-CONTRACT-WRITTEN, EVT-CAPSULE-V2), DM-1..DM-8,
 #   §8.5 backward compatibility and error identity, NFR-1..NFR-14, §10
 #   telemetry, RSK-1..RSK-10, DEC-1..DEC-17, §16 affected components, §17
 #   AC-F1-1..AC-G1-6 (48 criteria, AC-F6-3's committed-pin clause and AC-F8-1's
-#   precedence note included), §18 rollout order, §19 migrations,
-#   appendices A-E;
-#   chg-GH-434-test-plan.md (v1.2): 59 cases TC-STATE-001..026,
+#   precedence note included), §18 rollout order and its documentation-
+#   registration ordering paragraph (the doc-sync authors the three pages in the
+#   working tree, the registration step commits them together before
+#   `phase complete system_spec_update`), §19 migrations, appendices A-E;
+#   chg-GH-434-test-plan.md (v1.4): 59 cases TC-STATE-001..026,
 #   TC-SPEND-001..014, TC-MEAS-001..008, TC-CAPS-001..005, TC-SURF-001..005,
-#   TC-BASE-001; the coverage maps (3.1/3.2/3.3), the scenario details (5.2),
-#   the environment/isolation/fixture rules (6), the case-to-file map (7.1) and
-#   its OQ-5 handoff to this plan's phase-5 verify lines;
-#   readiness-review/readiness-iter-1.md (the findings this revision closes);
-#   doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md (v1.2, DC-6)
-#   and doc/decisions/00-register.md;
+#   TC-BASE-001; the coverage maps (3.1/3.2/3.3), the scenario details (5.2,
+#   TC-SURF-004's five steps and TC-STATE-009's five capsule shapes), the
+#   environment/isolation/fixture rules (6), the case-to-file map (7.1) and its
+#   OQ-5 handoff to this plan's phase-5 verify lines;
+#   readiness-review/readiness-iter-1.md and readiness-review/readiness-iter-2.md
+#   (the findings this revision closes);
+#   doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md (v1.3, DC-6,
+#   with the corrected pair-test basis) and doc/decisions/00-register.md;
 #   .ai/rules/typescript.md (layering, ports, purity, the error contract) and
 #   .ai/rules/testing-strategy.md (invariant authoring, the aggregate gate);
 #   delivered current truth: packages/core/src/contracts/{capsule,spend,metrics,
@@ -89,10 +138,14 @@
 #   forbidden-literals,id-prefix-register,ci-topology}.ts,
 #   tests/fixtures/metrics/mounting.ts (the MOUNTED_FAMILIES chain and the
 #   17-entry PINNING_FILES), tests/fixtures/supervise/mounting.ts,
+#   tests/fixtures/capsule/{harness,mutants,producer,promotion}.ts (no `shapes/`
+#   directory yet — TC-STATE-009 needs one),
 #   tests/structure/{metrics-mounting,provider-mounting,lint-surface,
 #   conformance-coverage}.test.ts, tests/checks/{doc-conformance,
-#   install-migration-retirement,install-conformance-mutants}.test.ts,
-#   doc/planning/concepts/id-prefix-register.yaml,
+#   install-migration-retirement,install-conformance-mutants}.test.ts and
+#   tests/checks/id-prefix-register.test.ts (its `register.rows` pin at
+#   `toHaveLength(26)` and its `register.baseline` pin at the same value, which
+#   move differently), doc/planning/concepts/id-prefix-register.yaml,
 #   doc/planning/oss-tooling/measurement-baseline.yaml,
 #   doc/spec/features/{feature-result-contract,feature-metrics,feature-capsule,
 #   feature-ceremony-runner,feature-install-lifecycle,feature-cli-entrypoint,
@@ -126,11 +179,13 @@
 #   ----------------------------------------------------------------------------------
 #   total                           AC 48                                     TC 59
 #
-# Phase 10 is appended and owns no criterion: the registration criterion stays
-# phase 8's, with phase 10 named as its post-doc-sync evidence (the registry
-# entries and the index rows for the pages `@doc-syncer` authors). Phase 10 is
-# therefore outside the totals above, which stay 48 ACs and 59 TCs, each named
-# by exactly one phase.
+# Phase 10 is appended and owns no criterion: the registration and index
+# criterion stays phase 8's, with phase 10 named as its post-doc-sync evidence
+# (the registry entries, the index rows and the index assertion for the pages
+# `@doc-syncer` authors, in the doc-sync's own commit). Phase 10 also EXECUTES
+# TC-SURF-004's substantive half while TC-SURF-004 stays phase 8's in the ledger,
+# so phase 10 is outside the totals above, which stay 48 ACs and 59 TCs, each
+# named by exactly one phase.
 #
 # ---------------------------------------------------------------------------
 # PHASE ORDER (spec §18, with the declared deviations below)
@@ -160,20 +215,27 @@
 #     not author (a baseline doc needs no entry, and a page that does not exist
 #     yet cannot be registered);
 #   9 code review and the finalize/release declaration (authors nothing);
-#   10 documentation registration, executed AFTER the lifecycle
-#     `system_spec_update` rather than immediately after phase 9: the three
-#     feature pages `@doc-syncer` authors gain their registry entries in the
-#     commit that creates them, and `doc/00-index.md` gains a row each. The
-#     registry fails closed in both directions ("registered doc is missing from
-#     the tree", "unregistered user-facing doc absent at corpusBaseline"), so
-#     the entry and the page can only land together, and only a phase that runs
-#     after the doc-sync holds both.
+#   10 documentation registration and its assertion, executed inside the
+#     lifecycle `system_spec_update` window rather than after phase 9: the three
+#     feature pages `@doc-syncer` authors in the working tree gain their registry
+#     entries, their `doc/00-index.md` rows and their index-completeness
+#     assertion (`tests/checks/doc-conformance.test.ts`) in the SAME commit that
+#     carries the pages, which lands before `phase complete system_spec_update`.
+#     The registry fails closed in both directions ("registered doc is missing
+#     from the tree", "unregistered user-facing doc absent at corpusBaseline"), so
+#     an entry and its page can only land together, and only a step that shares
+#     the doc-sync's commit holds both.
 #
-# PHASE-10 PLACEMENT, DECLARED. Phases run in id order except for this one:
-# phase 10 is the post-`system_spec_update` registration step, so its commit
-# follows the doc-sync's rather than phase 9's. It authors no page body: the
-# bodies are `@doc-syncer`'s, and phase 10 owns exactly the five paths in its
-# scope (the registry, the three pages it registers, the index). If the
+# PHASE-10 PLACEMENT, DECLARED. Phases run in id order except for this one: phase
+# 10 is the registration-and-assertion step of the doc-sync's own commit, so it
+# executes after `@doc-syncer` has written the three pages into the working tree
+# and BEFORE `phase complete system_spec_update` is recorded. The doc-syncer does
+# not commit the pages alone; phase 10's commit carries them plus the entries,
+# the rows and the doc-conformance block, so no committed tree exists in which a
+# new page is unregistered or a registry entry names an absent page. Phase 10
+# authors no page body: the bodies are `@doc-syncer`'s, and phase 10 owns exactly
+# the six paths in its scope (the registry, the three pages it registers, the
+# index and the one suite whose per-change block asserts the index rows). If the
 # doc-sync authors a page under a different name or a fourth page under
 # `doc/spec/features/`, the escalation trigger fires and the PM appends an
 # amendment with the exact paths (the GH-441 v1.5/v1.6 pattern).
@@ -200,9 +262,11 @@
 # SHARED FILES, DECLARED ONCE HERE. Eighteen files are edited by more than one
 # phase, because the work genuinely spans them and hiding the second edit would
 # misstate the change. v1.0's summary claimed four; readiness-iter-1 counted
-# fourteen against v1.0's scope, and this revision's own scope additions (the
-# composer, the two identity pages and the index) make eighteen. All eighteen
-# are named, with the phases that edit each:
+# fourteen against v1.0's scope, and v1.1's own scope additions (the composer,
+# the two identity pages and the index) made eighteen. v1.2 adds no shared file:
+# it puts `tests/checks/doc-conformance.test.ts` in a fourth phase (the phase-10
+# index block) and `tests/fixtures/capsule/shapes/` in exactly one (phase 4, a
+# folder, not a file). All eighteen are named, with the phases that edit each:
 #   - `tests/behaviour/open-items-store.test.ts` [2, 4] holds TC-STATE-002 (a
 #     pure domain case) and TC-STATE-001 (the first write through the CLI).
 #   - `tests/behaviour/open-items-write-validation.test.ts` [2, 3, 4] holds
@@ -222,10 +286,10 @@
 #   - `packages/cli/src/production.ts` [4, 5] mounts the `blockers` change arm
 #     and the `decisions`/`state` runtimes (the `ConfigProgramOptions` object)
 #     in phase 4 and the `spend change` landed-read seam in phase 5.
-#   - `tests/checks/doc-conformance.test.ts` [1, 4, 8] carries the error-table
+#   - `tests/checks/doc-conformance.test.ts` [1, 4, 8, 10] carries the error-table
 #     arithmetic rows (177 -> 185 in phase 1), the prompt-required family
-#     phrases (32 -> 34 in phase 4) and the remaining documentation rows
-#     (phase 8).
+#     phrases (32 -> 34 in phase 4), the guide's phrase rows (phase 8) and the
+#     per-change index block for the three doc-syncer pages (phase 10).
 #   - `tests/checks/id-prefix-register.test.ts` [1, 6] asserts the register
 #     shape (the `INS` row and TC-IDREG-034's `not-adopted` set) in phase 1 and
 #     the four `MET-`->`INS-` pairings in phase 6.
@@ -342,14 +406,28 @@
 #         evidence; the `MET` row's evidence gains the four new metric ids and
 #         the four declared `MET-`->`INS-` pairings; no live identifier is
 #         renumbered and no other row, rule, baseline or exemption moves)
-#       tests/checks/id-prefix-register.test.ts (TC-IDREG-034's asserted
-#         `not-adopted` set loses `INS` — the set is exactly the other eight —
-#         and gains the new `INS` row assertion: a slug row, its allocator, and
-#         `analyzeToken("INS-…")` reading `valid` rather than `exempt`)
-#       doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md (v1.2,
-#         DC-6: the catalog promotion-test outcome and the single allocator; the
-#         revision landed through `@decision-advisor`, so phase 1 reconciles the
-#         citation rather than re-authoring the record)
+#       tests/checks/id-prefix-register.test.ts, which moves on two counts and
+#       not on a third:
+#         * TC-IDREG-034's asserted `not-adopted` set loses `INS` — the set
+#           becomes exactly the other eight — and gains the new `INS` row
+#           assertion: a slug row, its allocator, and `analyzeToken("INS-…")`
+#           reading `valid` rather than `exempt`;
+#         * the `register.rows` pin moves 26 -> 27 (the `INS` row joins the
+#           active rows; the delivered assertion is `expect(register.rows)
+#           .toHaveLength(26)`);
+#         * the `register.baseline` pin STAYS 26 (`expect([...register.baseline])
+#           .toHaveLength(26)` and the `register.baseline.size` pin at the end of
+#           the file), because the baseline is the registered-at-baseline set and
+#           `INS` was an exemption there, never a baseline row — and the R5
+#           baseline's own length pins stay 26 for the same reason, since `I` and
+#           `INV` are `grandfathered` and outside the compared rows.
+#       doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md (v1.3,
+#         DC-6: the catalog promotion-test outcome, the single allocator and the
+#         corrected pair-test basis — `I` is a strict-prefix partner and `INV` an
+#         equal-length Hamming-1 neighbour, both `grandfathered` and therefore
+#         outside the `rules.r5` rows the check compares; the revision landed
+#         through `@decision-advisor`, so phase 1 reconciles the citation rather
+#         than re-authoring the record)
 #       doc/decisions/00-register.md (the index line's `MET-` allocator gains
 #         `+ INS-`)
 #       doc/spec/features/feature-identifier-register.md (the not-adopted list
@@ -404,9 +482,18 @@
 #         of 34", and the `at(-1)`/`at(-2)` tail assertions it reads out of the
 #         pinning files' own source)
 #       tests/checks/install-migration-retirement.test.ts's exact `toHaveLength`
-#       tests/checks/install-conformance-mutants.test.ts (its local
-#         `familyViolations` copy pins the count, the four-deep tail and the
-#         "count 31 != 32" removal controls)
+#       tests/checks/install-conformance-mutants.test.ts (its suite-owned
+#         `familyViolations` copy pins the count and a FIVE-member tail — the
+#         delivered `at(-1)..at(-5)` is `sync`/`push`/`provider`/`loop`/`install`
+#         — plus its `count 31 != 32` removal controls. After the insertion the
+#         five target members are `sync` at(-1), `decisions` at(-2), `state`
+#         at(-3), `push` at(-4) and `provider` at(-5); the count pin reads 34 and
+#         each removal control reads `count 33 != 34`. The failure names are
+#         RE-BASED, not removed or renumbered into vacuity: `tail is not sync`
+#         stays, and the four predecessor lines become "decisions is not
+#         immediately before sync", "state is not immediately before decisions",
+#         "push is not immediately before state" and "provider is not immediately
+#         before push" — still one named failure per member)
 #       tests/fixtures/supervise/mounting.ts (its own `MOUNTED_FAMILIES` chain
 #         and the "thirty-second and last" prose)
 #       tests/checks/doc-conformance.test.ts's family phrases. The phrase-pinned
@@ -464,7 +551,7 @@
 #     there is an escalation, because it would mean the primitive's message
 #     contract was not the seam.
 #
-# (g) The register-grammar seam (spec v1.3 F-6, DEC-17). The grammar shape is
+# (g) The register-grammar seam (spec v1.4 F-6, DEC-17). The grammar shape is
 #     declared once in the core contracts tier and injected; the delivered
 #     loader stays the only reader and parser. Sites: phase 1 declares the
 #     contract value in packages/core/src/contracts/change.ts; phase 4 maps the
@@ -476,6 +563,32 @@
 #     value is a projection of rows the loader already parsed. A second parse
 #     anywhere — a second `yaml` read of the register, or a grammar re-derivation
 #     inside core — is the escalation trigger.
+#
+# (h) THE MILESTONE-PAGE RULE, STATED ONCE. `scripts/checks/help-guide-coverage.ts`
+#     resolves each prompt-required family to exactly one reference page, and
+#     `doc/planning/oss-tooling/milestones/README.md` declares what a complete
+#     pack holds. The two rules that decide which page a change edits:
+#       - a NEW family documents itself in its OWN milestone root, because the
+#         earlier milestone's pack is the exited-milestone snapshot and its pages
+#         stay byte-unchanged (the delivered `pageFor` branches for `install`,
+#         `loop`, `push`, `sync`, `products` and `clones` are the precedent);
+#       - an EXISTING family's page is edited IN PLACE, because `pageFor` and
+#         `tests/checks/reference-page-parity.test.ts` read it as that command's
+#         page today, so a new member belongs on it.
+#     Applied here: `state` and `decisions` are NEW families, so they map to
+#     `doc/planning/oss-tooling/milestones/m6/commands/` and
+#     `doc/planning/oss-tooling/milestones/m1/commands/state.md` — the delivered
+#     M1 state-layer contract page, which states "the `state` family is not
+#     composed at the production entrypoint" — stays BYTE-UNCHANGED; the M6
+#     `state.md` documents the new family and carries the supersession line that
+#     names that M1 page and corrects its now-false present tense. `blockers`,
+#     `lint` and `spend` are EXISTING families, so
+#     `doc/planning/oss-tooling/milestones/m1/commands/{blockers,lint,spend}.md`
+#     are edited in place. The M6 pack is PARTIAL: this change creates only its
+#     `commands/` subtree, and `milestones/README.md` gains no M6 index row until
+#     the pack exists.
+#     Referenced from phase 4 (the page root and the M6 supersession line) and
+#     from phase 5 (the `spend change` section on the M1 `spend` page).
 #
 # ---------------------------------------------------------------------------
 # DECLARATION DISCIPLINE. Every phase lists every file or folder it edits. This
@@ -498,7 +611,7 @@ tier:
     - "A planted violation, mutant, negative control or temporary fixture is left in the delivered tree, a case passes vacuously (no paired clean control, or an assertion that cannot fail), or the ten-folder replay is satisfied by deleting a finding instead of by fixing the artifact validation (AC-F6-3, AC-G1-5, NFR-5): stop and report."
     - "A bypass construct appears (`|| true`, `set +e`, `continue-on-error`, an `exit 0` wrap, a skipped case), or a CI job is added, removed or renamed (NFR-11, RSK-9, AC-F6-1): stop and report."
     - "A `scripts/checks/*.ts` lands unnamed by the aggregate `pnpm check` chain and a CI job (or outside a subdirectory the non-recursive `ci-topology.ts` readdir skips), or an aggregate/CI exact-chain pin suite is left unmoved (spec §18 repository-invariant obligations): stop and report."
-    - "A typed write or a repair commits by any route other than the delivered `commit` primitive — a spawned `git`, a second staging path, or a message that does not carry the `Repaired-By`/`Repaired-File` trailer lines in the body (AC-F4-1, AC-F5-3, spec v1.3 F-4): stop and report."
+    - "A typed write or a repair commits by any route other than the delivered `commit` primitive — a spawned `git`, a second staging path, or a message that does not carry the `Repaired-By`/`Repaired-File` trailer lines in the body (AC-F4-1, AC-F5-3, spec v1.4 F-4): stop and report."
     - "A new document under `doc/` outside `doc/changes` and `doc/decisions` lands without its `forbidden-literals.registry.json` entry, or a new feature page lands without its `doc/00-index.md` row (AC-F11-4, NFR-12): stop and report."
     - "The doc-sync authors a feature page under a name phase 10 does not declare, or a fourth page under `doc/spec/features/` (AC-F11-4): stop and report; the PM appends an amendment with the exact paths rather than widening phase 10 silently."
     - "A pinned identity is left half-moved at a phase boundary: the error-table arithmetic, the capsule schema id or kind set, the identifier register rows, or a committed content/contract inventory disagrees with the delivered tree (spec §18, NFR-8, NFR-13): stop and report."
@@ -539,7 +652,7 @@ phases:
     #     DEC-3); the byte cap; the closed repair outcomes; the idempotency-key
     #     shape (DEC-5); and the `change-register-grammar` contract value — the
     #     injected identifier-grammar shape the pure domain validates against,
-    #     declared here once, read by no I/O and parsed nowhere (spec v1.3 F-6,
+    #     declared here once, read by no I/O and parsed nowhere (spec v1.4 F-6,
     #     DEC-17; code and types only, no executable body).
     #   - `packages/core/src/contracts/capsule.ts`: `delivery.capsule.event.v2`;
     #     the delivered eleven kinds and per-kind payload key sets stay
@@ -580,17 +693,26 @@ phases:
     #     `MET-`->`INS-` pairings; no live identifier is renumbered and no other
     #     row, rule, baseline or exemption moves. The two edits are ordered
     #     (exemption removed, row added) because an exemption is resolved before
-    #     a row. Governed by ODR-0002 DC-6 (v1.2, `Proposed`).
+    #     a row. Governed by ODR-0002 v1.3 DC-6 (with the corrected pair-test
+    #     basis: `I` is a strict-prefix partner and `INV` an equal-length Hamming-1
+    #     neighbour, both `grandfathered` and outside the `rules.r5` rows the
+    #     check compares, so the R5 baseline needs no edit and its length pins
+    #     stay 26).
     #   - `tests/checks/id-prefix-register.test.ts`: TC-IDREG-034's asserted
     #     `not-adopted` set becomes exactly the other eight (`HYP`, `INVAR`,
     #     `JR`, `MILE`, `PRC`, `QUE`, `SPEC`, `UNK`) and gains the new `INS` row
     #     assertion; the same phase, because a set assertion that lags the
-    #     register is a red boundary.
+    #     register is a red boundary. Two count pins in the same file move
+    #     DIFFERENTLY and both are stated here: `register.rows` moves 26 -> 27
+    #     (the `INS` row joins the active rows), while `register.baseline` STAYS
+    #     26 — the baseline is the registered-at-baseline set, `INS` was an
+    #     exemption there and never a baseline row, and the file's
+    #     `register.baseline.size` assertion stays 26 for the same reason.
     #   - `doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md`
-    #     (v1.2, DC-6 — the promotion-test outcome and the single allocator; the
-    #     revision landed through `@decision-advisor`, and this phase reconciles
-    #     the citation) and `doc/decisions/00-register.md` (the index line's
-    #     `MET-` allocator gains `+ INS-`).
+    #     (v1.3, DC-6 — the promotion-test outcome, the single allocator and the
+    #     corrected R5 basis; the revision landed through `@decision-advisor`, and
+    #     this phase reconciles the citation) and `doc/decisions/00-register.md`
+    #     (the index line's `MET-` allocator gains `+ INS-`).
     #   - `doc/spec/features/feature-result-contract.md`: the eight documented
     #     rows and the arithmetic paragraph (row count, delivered-rows metric,
     #     allowlist size, the `BASELINE_ROWS.length + n` tail). The delivered
@@ -653,8 +775,10 @@ phases:
     #   - the `INS` row is registered with a home and evidence, the four `MET-`
     #     ids and the four `MET-`->`INS-` pairings are named by the `MET` row,
     #     TC-IDREG-034 asserts exactly the other eight `not-adopted` entries plus
-    #     the new row, ODR-0002 (v1.2, DC-6) is cited, `doc/decisions/00-register.md`
-    #     carries `+ INS-`, and no live identifier is renumbered;
+    #     the new row, the register suite's `register.rows` pin reads 27 while its
+    #     `register.baseline` pin still reads 26, ODR-0002 (v1.3, DC-6) is cited,
+    #     `doc/decisions/00-register.md` carries `+ INS-`, and no live identifier
+    #     is renumbered;
     #   - `feature-ceremony-runner.md`, `feature-install-lifecycle.md`,
     #     `feature-result-contract.md` and `feature-metrics.md` all read 185/184
     #     machine identities with the 76-entry allowlist unchanged, and no page
@@ -760,7 +884,7 @@ phases:
     #   - reference resolution against the delivered `PH-` and `DEC-`
     #     vocabularies and the change's own declared phases and decisions;
     #   - the identifier grammar over the **injected** `change-register-grammar`
-    #     value declared in phase 1 (spec v1.3 F-6, DEC-17): the domain is total
+    #     value declared in phase 1 (spec v1.4 F-6, DEC-17): the domain is total
     #     over the value and performs no I/O, and it never imports, reads or
     #     parses the register document. The delivered loader
     #     (`scripts/checks/id-prefix/register-loader.ts`) keeps every filesystem,
@@ -807,7 +931,10 @@ phases:
     #     the domain module imports no filesystem, path or YAML module and no
     #     `scripts/**` module, and no second register parse exists in the tree.
     #   - the two fixtures under `tests/fixtures/open-items/` are data, are not
-    #     named `*.test.ts`, and pass the fixture-privacy scan.
+    #     named `*.test.ts`, and carry no secret-shaped value; the privacy suite
+    #     runs unchanged (its declared corpus does not include this directory, so
+    #     the content is proven by the secret-scan refusal cases rather than by
+    #     that suite's list).
     scope:
       files:
         - packages/core/src/domain/change-open-items.ts
@@ -859,7 +986,7 @@ phases:
     # classification changes the generation without a content revision).
     #
     # The commit step is the delivered `commit` primitive and no second path
-    # exists (AC-F4-1, AC-F5-3, spec v1.3 F-4). The transaction hands the
+    # exists (AC-F4-1, AC-F5-3, spec v1.4 F-4). The transaction hands the
     # primitive the written-file set (never the working tree) and a rendered
     # message; `Repaired-By` and `Repaired-File` are declared trailer lines in
     # the message body, the part the primitive's contract already provides
@@ -1037,7 +1164,7 @@ phases:
     # into the validation. The loader stays the only reader and parser (it keeps
     # every filesystem, path and YAML read) and no `packages/**` file imports from
     # `scripts/**`; the mapping is one projection of rows already in memory, so
-    # there is still exactly one parse (spec v1.3 F-6, DEC-17). TC-STATE-024's
+    # there is still exactly one parse (spec v1.4 F-6, DEC-17). TC-STATE-024's
     # second half is asserted in the same suite phase 2 created.
     #
     # THE PROMPT-REQUIRED COUNT AND TAIL MOVE HERE. Adding the two families takes
@@ -1093,32 +1220,44 @@ phases:
     # through the delivered capsule append runtime — an empty capsule is
     # completed by the runtime appending `capsule.opened` first, the change lock
     # precedes the per-capsule append lock, and a capsule refusal refuses the
-    # whole typed write with zero bytes (spec v1.3 F-10, AC-F2-3) — and raises no
+    # whole typed write with zero bytes (spec v1.4 F-10, AC-F2-3) — and raises no
     # content revision.
     # `packages/cli/src/help/prompt-required-commands.ts` + the help gate, its
     # page-root mapping and its inventory fixture + the two new M6 reference
     # pages + the updated M1 pages (`blockers`, `lint`) + the 17 family-count
-    # pins + the two meta-pins + the two exact-length sites + the supervise and
+    # pins + the two meta-pins + the two exact-length sites + the suite-owned
+    # mutants copy (five-member tail, re-based names) + the supervise and
     # metrics fixture chains + the doc pages the family phrases pin;
     # `scripts/checks/forbidden-literals.registry.json` registers the two new M6
     # pages in the same commit that creates them.
     #
-    # THE PAGE ROOT, STATED. `state` and `decisions` map to
+    # THE PAGE ROOT, STATED (header inventory (h) states the rule once; this is
+    # its application). `state` and `decisions` are NEW families, so they map to
     # `doc/planning/oss-tooling/milestones/m6/commands/`, and the M6 pack is
     # PARTIAL by this change: the milestone directory does not exist today and
     # this change creates only its `commands/` subtree, not `architecture.md`,
     # `journeys.md`, `man-page.md`, `contracts.md`, `interactions.md` or
     # `test-scenarios.md`. The rationale is the delivered `pageFor` rule and its
-    # own precedent (GH-346, GH-348, GH-408, GH-412, GH-416): a NEW family
+    # own precedent (GH-346, GH-348, GH-408, GH-412, GH-416): a new family
     # documents itself in its own milestone root, and the default M1 root must
     # never serve it, because the M1 pack is the exited-milestone snapshot and
     # `doc/planning/oss-tooling/milestones/m1/commands/state.md` already exists
-    # as the M1 state-layer contract page ("no command surface is registered").
-    # Overwriting that page would rewrite a snapshot; mapping `state` to M6 keeps
-    # it byte-unchanged and lets the M6 page state that it supersedes it. Two
+    # as the delivered M1 state-layer contract page. Overwriting that page would
+    # rewrite a snapshot; mapping `state` to M6 keeps it byte-unchanged. Two
     # mechanical facts make the default root unusable as well: that M1 page
     # carries neither `--help` nor `--version`, so the help gate would fail on it,
     # and no M1 page exists for `decisions` at all.
+    # The M6 `state.md` therefore carries the SUPERSESSION LINE, anchored to the
+    # M1 page's own sentence so a reader who lands on the frozen page last is not
+    # misled: it names `doc/planning/oss-tooling/milestones/m1/commands/state.md`
+    # and states that its "the `state` family is not composed at the production
+    # entrypoint" describes the M1 state layer and is superseded — the family is
+    # prompt-required and composed from this change on, and this page is its
+    # command reference.
+    # The three EXISTING families this phase touches are the other half of the
+    # same rule (inventory (h)): `blockers` and `lint` keep their M1 pages and are
+    # edited in place, because `pageFor` and `reference-page-parity` read those
+    # pages as the commands' current pages.
     # `milestones/README.md` gains no M6 index row: the row advertises a pack and
     # the M6 pack is partial, so the row lands when the pack does.
     #
@@ -1129,11 +1268,23 @@ phases:
     # the replay; adding one is a reviewed data edit. The replay's negative
     # control is a temporary folder deleted in a `finally`.
     #
+    # CAPSULE SHAPE FIXTURES. `tests/fixtures/capsule/shapes/` is created here,
+    # because TC-STATE-009 composes its append-path case over it: a healthy
+    # capsule whose first event is `capsule.opened`, an empty change folder with
+    # no `events.jsonl`, a torn tail (the final line not LF-terminated), a damaged
+    # capsule (malformed JSON) and a tail that already carries the event key the
+    # write would request again. The delivered `tests/fixtures/capsule/` holds
+    # only `harness.ts`, `mutants.ts`, `producer.ts` and `promotion.ts`, so the
+    # directory is new. It is committed data, never named `*.test.ts`, and holds
+    # no secret-shaped value and no real capsule content: the shapes are synthetic
+    # and small, because a torn tail or a broken JSON line is exactly what the
+    # case must be able to hand the runtime.
+    #
     # Verify: bun test tests/behaviour/open-items-store.test.ts tests/behaviour/open-items-hand-edit.test.ts tests/behaviour/open-items-write-validation.test.ts tests/behaviour/blockers-change-arm.test.ts tests/behaviour/blockers-nonregression.test.ts tests/behaviour/blockers-owner-gate.test.ts tests/behaviour/decisions-change-arm.test.ts tests/behaviour/state-repair.test.ts tests/behaviour/state-repair-trailers.test.ts
     # Verify: bun test tests/golden/blockers.test.ts tests/structure/blockers-contract.test.ts tests/structure/blockers-cli-seam.test.ts tests/structure/cli-edge-seam.test.ts
     # Verify: bun test tests/structure/lint-surface.test.ts tests/behaviour/pm-notes-lint.test.ts tests/behaviour/pm-notes-lint-divergence.test.ts tests/behaviour/pm-notes-lint-rejections.test.ts tests/behaviour/pm-notes-lint-determinism.test.ts
     # Verify: bun test tests/checks/help-guide-coverage.test.ts tests/checks/reference-page-parity.test.ts tests/behaviour/entrypoint-composition.test.ts tests/behaviour/entrypoint-help.test.ts
-    # Verify: bun test tests/structure/metrics-mounting.test.ts tests/structure/provider-mounting.test.ts tests/checks/install-migration-retirement.test.ts tests/checks/install-conformance-mutants.test.ts
+    # Verify: bun test tests/structure/entrypoint-bin.test.ts tests/structure/steer-mounting.test.ts tests/structure/board-mounting.test.ts tests/structure/events-production-composition.test.ts tests/structure/dispatch-attempts-composition.test.ts tests/structure/daemon-production-composition.test.ts tests/behaviour/repos-help.test.ts tests/behaviour/board-help.test.ts tests/behaviour/events-mount-help.test.ts tests/behaviour/ceremony-cli.test.ts tests/structure/metrics-mounting.test.ts tests/structure/supervision-mounting.test.ts tests/structure/install-conformance.test.ts tests/behaviour/install-family-surface.test.ts tests/behaviour/entrypoint-two-bins.test.ts tests/structure/loop-production-composition.test.ts tests/structure/loop-production-session.test.ts tests/structure/provider-mounting.test.ts tests/checks/install-migration-retirement.test.ts tests/checks/install-conformance-mutants.test.ts
     # Verify: bun test tests/checks/doc-conformance.test.ts
     # Verify: bun test tests/checks/change-artifact-baseline-replay.test.ts
     # Verify: pnpm check:help
@@ -1148,21 +1299,33 @@ phases:
     #   - every verify line exits 0, including `pnpm check:help` with the two new
     #     families in the inventory and a page each, mounted by the production
     #     composer (an uncomposed prompt-required name throws);
-    #   - THE COUNT AND TAIL: `PROMPT_REQUIRED_COMMANDS` is exactly 34 entries,
-    #     `sync` is last, `state` is 32nd and `decisions` 33rd immediately before
-    #     it, `install` is seventh-from-last and `loop` sixth-from-last; every one
-    #     of the 17 pinning files reads 34, the two meta-pins assert the new
-    #     source text, the exact length is 34, the mutate copy's rule is 34, and
-    #     the discovery greps in inventory (d) print nothing (no stale 23..32 pin
-    #     and no "thirty-second" tail sentence survives);
+    #   - THE COUNT AND TAIL, PROVEN BY EXECUTION AND NOT ONLY BY TEXT: the
+    #     `PROMPT_REQUIRED_COMMANDS` set is exactly 34 entries, `sync` is last,
+    #     `state` is 32nd and `decisions` 33rd immediately before it, `install` is
+    #     seventh-from-last and `loop` sixth-from-last; the twenty suites in the
+    #     pin verify line above all PASS (the seventeen `PINNING_FILES` members —
+    #     which include `metrics-mounting` and its text self-scan — plus
+    #     `provider-mounting`'s source-text meta-pin, the exact length and the
+    #     suite-owned mutants copy), because the self-scan reads text and cannot
+    #     see a stale `at(-N)` tail, while those suites assert it; the mutants
+    #     copy's five-member tail reads `sync` at(-1), `decisions` at(-2), `state`
+    #     at(-3), `push` at(-4), `provider` at(-5) with its failure names re-based
+    #     per member and its removal controls reading `count 33 != 34`; and the
+    #     discovery greps in inventory (d) print nothing (no stale 23..32 pin and
+    #     no "thirty-second" tail sentence survives);
     #   - the third lint target is declared with its flag, its two refusal rows
     #     and its `positionals`, the selection rule is
     #     `pmNotesSelected = flags["--pm-notes"] === true || !(registrySelected ||
     #     openItemsSelected)`, a bare invocation still targets pm-notes, and the
     #     delivered `--pm-notes`/`--registry` rows are byte-unchanged;
-    #   - the page root is M6 for both new families, the M1 `state.md` snapshot is
-    #     byte-unchanged, the M6 page names that it supersedes it, and no
-    #     `milestones/README.md` row claims an M6 pack this change does not author;
+    #   - the page root is M6 for both new families (inventory (h)'s rule: a new
+    #     family gets its own root, an existing family's page is edited in
+    #     place), the M1 `state.md` state-layer page is BYTE-UNCHANGED, the M6
+    #     `state.md` carries the supersession line that names that page and
+    #     corrects its "the `state` family is not composed at the production
+    #     entrypoint" sentence, the M1 `blockers`/`lint` pages are updated in
+    #     place, and no `milestones/README.md` row claims an M6 pack this change
+    #     does not author;
     #   - the lane `blockers` goldens are byte-identical to the base and the
     #     change arm is never selected for a lane invocation, nor the lane arm
     #     for a resolved change;
@@ -1171,7 +1334,10 @@ phases:
     #     event with the declared payload when a flag is removed and none when it
     #     is not, inside the same transaction, refusably all-or-nothing, with an
     #     empty capsule completed by `capsule.opened` first and the change lock
-    #     taken before the capsule lock;
+    #     taken before the capsule lock; the five committed shapes under
+    #     `tests/fixtures/capsule/shapes/` are each exercised by TC-STATE-009
+    #     (healthy, empty, torn tail, damaged, duplicate-key tail) and are data,
+    #     not a case;
     #   - the injected `change-register-grammar` value is the loader rows'
     #     projection: one parse, no `packages/**` -> `scripts/**` import, and a
     #     swapped value changes the validation verdict;
@@ -1262,6 +1428,8 @@ phases:
         - doc/quality/test-specs/test-spec-loop-supervision.md
         - doc/planning/oss-tooling/cli-command-registry.md
         - doc/00-index.md
+      folders:
+        - tests/fixtures/capsule/shapes
     interactions:
       - kind: contract-file
         target: packages/cli/src/commands/blockers.ts
@@ -1317,7 +1485,7 @@ phases:
     # four figures, the join and, where the two per-phase attributions disagree,
     # the `attributionDivergence` section with its per-phase delta and counts
     # (DM-7), under the delivered bounds.
-    # ATTRIBUTION PRECEDENCE, DECLARED (spec v1.3 F-7/F-8, AC-F8-1's note). The
+    # ATTRIBUTION PRECEDENCE, DECLARED (spec v1.4 F-7/F-8, AC-F8-1's note). The
     # `runId` join is authoritative for the phase cost, the gate cost and the
     # four figures. The embedded `report` stays byte-identical to the delivered
     # `delivery.spend.v1` and its capture-time phase dimension is NOT
@@ -1348,7 +1516,12 @@ phases:
     # keep their meaning). The `spend` reference page is the M1 page, so
     # `doc/planning/oss-tooling/milestones/m1/commands/spend.md` gains the
     # `spend change` section here, with the subcommand it documents, and its
-    # `--help` entry is the composed one.
+    # `--help` entry is the composed one. That is inventory (h)'s rule applied,
+    # not an exception to it: `spend` is an EXISTING family, and its delivered M1
+    # page IS the command's current page (`pageFor` and
+    # `tests/checks/reference-page-parity.test.ts` read it), so a new member is
+    # documented on it — whereas `state` is a new family, its page is the M6 page,
+    # and the M1 state-layer page stays byte-unchanged.
     # No second read, no harness re-query, no provider call, no network call and
     # no new telemetry field (NG-6, OQ-1 default, DEC-6).
     #
@@ -1630,12 +1803,16 @@ phases:
     # current-truth page is registered in `forbidden-literals.registry.json`,
     # every new feature page has a `doc/00-index.md` row, and the check exits 0).
     # AC-F11-4 keeps THIS phase as its owner: what this phase authors is
-    # registry-clean, and the three feature pages' entries and index rows are the
-    # appended phase 10's post-doc-sync evidence, named here and completed there.
+    # registry-clean, and the three feature pages' entries, index rows and index
+    # assertion are the appended phase 10's post-doc-sync evidence, named here and
+    # completed there. TC-SURF-004 stays this phase's in the ledger; its
+    # substantive execution — exactly one resolving `doc/00-index.md` row per new
+    # page, no dropped row, with its mutant controls — runs in phase 10, because
+    # the three pages it enumerates exist only after the doc-sync.
     # TC ownership: TC-SURF-001 (the prompts use the typed commands, with a
     # reintroduction mutant that must fail), TC-SURF-003 (the plugin is current,
     # with a one-line source-change non-vacuity control), TC-SURF-004 (the
-    # registration and index-row mutants).
+    # registration and index-row mutants; its index half executes in phase 10).
     #
     # Prompt edits are AUTHORED THROUGH `@toolsmith`; `@coder` never hand-edits
     # `.opencode/**` and never hand-edits `.ados-claude/**` (it regenerates it).
@@ -1673,8 +1850,10 @@ phases:
     #     fails the check). Phase 4 registered the two M6 command pages in the
     #     commit that created them. The three current-truth feature pages that
     #     `@doc-syncer` authors after this phase are registered by the appended
-    #     phase 10 in the commit that creates them, together with their
-    #     `doc/00-index.md` rows. Registering a page that does not exist yet is
+    #     phase 10, whose commit CARRIES the pages plus their registry entries,
+    #     their `doc/00-index.md` rows and their index assertion; that commit
+    #     lands before `phase complete system_spec_update`, so the doc-sync never
+    #     commits a page alone. Registering a page that does not exist yet is
     #     the one thing this check fails closed on, so v1.0's placement of that
     #     obligation here is withdrawn (readiness finding 3) instead of restated.
     #
@@ -1701,8 +1880,10 @@ phases:
     #     entry (it is a baseline doc);
     #   - the AC-F11-4 handoff is named for phase 10: the three feature pages
     #     (`doc/spec/features/feature-open-items-store.md`,
-    #     `feature-change-write-transaction.md`, `feature-cost-join.md`) and their
-    #     `doc/00-index.md` rows;
+    #     `feature-change-write-transaction.md`, `feature-cost-join.md`), their
+    #     `doc/00-index.md` rows and their index assertion in
+    #     `tests/checks/doc-conformance.test.ts`, all in the commit that carries
+    #     the pages;
     #   - no `.opencode/**` file was edited by `@coder` (the audit trail names
     #     `@toolsmith`), and no `.ados-claude/**` file was hand-edited.
     scope:
@@ -1747,8 +1928,10 @@ phases:
     #     write transaction and the cost join under `doc/spec/features/`. Those
     #     pages are declared here so the `system_spec_update` commit can admit
     #     them; their registry entries and `doc/00-index.md` rows land with them
-    #     in the appended phase 10, which runs immediately after the doc-sync
-    #     (AC-F11-4, owned by phase 8, completed there). The count and tail
+    #     in the appended phase 10, whose commit carries the pages plus their
+    #     entries and rows and lands before `phase complete system_spec_update`
+    #     (AC-F11-4, owned by phase 8, completed there; phase 10 also executes
+    #     TC-SURF-004's index half over those pages). The count and tail
     #     sentences phase 4 had to move in the same commit as their pins are not
     #     a substitute for this reconciliation: the doc-sync still owns the fuller
     #     description of the new command surface in
@@ -1778,37 +1961,77 @@ phases:
         - doc/spec/features
 
   - id: 10
-    title: "Documentation registration after the doc-sync: the three feature pages and their index rows"
+    title: "Documentation registration and its assertion, in the doc-sync's own commit"
     kind: delivery
-    summary: "register the pages @doc-syncer authored in the same commit that created them, and give each its index row"
-    # AC: none. This phase owns no criterion and no case: AC-F11-4 belongs to
-    # phase 8, which authors every document it registers, and phase 10 supplies
-    # the post-doc-sync evidence for the three pages `@doc-syncer` authors.
-    # TC ownership: none.
+    summary: "register the three pages @doc-syncer wrote, give each its index row, and assert both in the same commit that carries them"
+    # AC: none owned here. AC-F11-4 and TC-SURF-004 stay PHASE 8's in the
+    # ownership ledger; phase 10 supplies the post-doc-sync evidence for the three
+    # pages `@doc-syncer` authors and EXECUTES TC-SURF-004's substantive half
+    # (its steps 2, 4 and 5) over them, because those pages exist only after the
+    # doc-sync. Phase 8's own run covers what phase 8 authors: it adds no page
+    # under `doc/`, so its registry and index assertions are trivially green and
+    # the index half of the criterion would otherwise be review-only.
+    # TC ownership in this ledger: none (TC-SURF-004 stays phase 8's; the 59-TC
+    # total is unchanged).
     #
-    # Why this is a separate, appended phase, and why it runs late:
-    #   - `scripts/checks/forbidden-literals.ts` fails closed in both directions:
-    #     a registered path that is not in the tree is a failure ("registered doc
-    #     is missing from the tree"), and a `doc/` file that is absent at the
-    #     corpus baseline and not registered is a failure ("unregistered
-    #     user-facing doc absent at corpusBaseline"). So the entry and the page
-    #     must land in the same commit, and the commit must follow the doc-sync's.
-    #   - `doc/00-index.md` is itself a baseline doc: it gains the three index
-    #     rows (AC-F11-4's index obligation) and must NOT gain a registry entry,
-    #     because registering a doc present at the corpus baseline is a failure.
-    #   - the three pages are the doc-sync's to author and this phase's to
-    #     register, so this phase writes registry and index only and edits no page
-    #     body.
+    # ORDERING, STATED (spec v1.4 §18 "Documentation registration ordering" and
+    # §19's last clause). `@doc-syncer` AUTHORS the three pages in the working
+    # tree during the lifecycle `system_spec_update` and does NOT commit them
+    # alone. This phase then adds their `forbidden-literals.registry.json`
+    # entries, their `doc/00-index.md` rows and the `doc-conformance` block, and
+    # the commit that carries the pages carries those edits with them, landing
+    # BEFORE `phase complete system_spec_update` is recorded. Consequences:
+    #   - no committed tree ever exists in which a new page is unregistered or a
+    #     registry entry names an absent page — `forbidden-literals.ts` fails in
+    #     both directions ("registered doc is missing from the tree" and
+    #     "unregistered user-facing doc absent at corpusBaseline"), so the entry
+    #     and the page can only land together;
+    #   - the intermediate working-tree state (three pages present, not yet
+    #     registered) carries no commit and no gate: it exists only inside the
+    #     doc-sync's own step and is closed by this phase's edit-set before the
+    #     phase-complete record;
+    #   - `doc/00-index.md` is itself a corpus-baseline doc: it gains the three
+    #     index rows and must NOT gain a registry entry, because registering a doc
+    #     present at the corpus baseline is a failure.
+    #
+    # THE INDEX ASSERTION IS AUTHORED HERE (readiness-iter-2 finding 1; the test
+    # plan v1.4 TC-SURF-004 states the same mechanism, and this scope entry closes
+    # that plan's OQ-6 — the handoff it records is "the plan's phase 10 names the
+    # suite", which it now does).
+    # `tests/checks/doc-conformance.test.ts` gains a per-change block that makes
+    # AC-F11-4's index clause mechanical instead of review-only:
+    #   - a new exported predicate in the suite's own idiom — the injected-read
+    #     shape `gh350Phase1Violations(rows, pageText)` already uses — taking the
+    #     three declared pages plus a reader for `doc/00-index.md`, and returning a
+    #     named failure per defect;
+    #   - it asserts, PER DECLARED PAGE (never as an absolute row count, which
+    #     would break on the next feature page): exactly one `doc/00-index.md` row
+    #     for that page, the row's link resolving to a page that exists, and the
+    #     row's text naming the feature — one row, resolving, named, not zero and
+    #     not two;
+    #   - it asserts the complement: no delivered index row and no previously
+    #     registered page was dropped;
+    #   - and it is NON-VACUOUS by FOUR mutant controls in the suite's existing
+    #     style, each of which must FAIL by name: a copy with the row removed
+    #     ("missing index row"), a copy with the row duplicated ("duplicate index
+    #     row"), a copy whose link does not resolve ("index row link does not
+    #     resolve") and a copy whose row text does not name the feature ("index row
+    #     does not name the feature"). An assertion that cannot fail is caught in
+    #     the same run.
+    # No skip, no conditional and no `if (exists)` form: the pages exist in this
+    # commit, which is exactly why the block belongs here and not in phase 8.
     #
     # THE EXACT PATHS, DECLARED. The doc-sync authors these three under
-    # `doc/spec/features/` (spec §16: the open-items store, the write
-    # transaction, the cost join), and this phase registers exactly them:
+    # `doc/spec/features/` (spec §16: the open-items store, the write transaction,
+    # the cost join):
     #     doc/spec/features/feature-open-items-store.md
     #     doc/spec/features/feature-change-write-transaction.md
     #     doc/spec/features/feature-cost-join.md
     # If the doc-sync authors a different name or a fourth page, the escalation
     # trigger fires and the PM appends an amendment with the exact paths rather
-    # than widening this one silently (the GH-441 v1.5/v1.6 pattern).
+    # than widening this one silently (the GH-441 v1.5/v1.6 pattern). This phase
+    # writes NO page body: the bodies are the doc-sync's, and the three page paths
+    # are in scope as the objects of registration and of the index assertion.
     #
     # Verify: bun run scripts/checks/forbidden-literals.ts
     # Verify: bun test tests/checks/doc-conformance.test.ts
@@ -1820,13 +2043,22 @@ phases:
     #   - every verify line exits 0; each of the three pages is present in the
     #     tree, named once in `registry.json`'s `registered` list, and absent from
     #     the baseline set;
-    #   - `doc/00-index.md` carries one row per new page, pointing at the page that
-    #     exists, and carries no registry entry of its own;
+    #   - `doc/00-index.md` carries exactly one row per new page, the row's link
+    #     resolving to the page that exists and the row's text naming the feature,
+    #     and carries no registry entry of its own;
+    #   - the `doc-conformance` per-change block asserts the row per declared page
+    #     (not an absolute count), the resolving link, the naming, and no dropped
+    #     row, and its FOUR mutant controls each fail by name (row removed,
+    #     duplicate row, unresolved link, row text not naming the feature) — the
+    #     block is executed, not skipped, and its mutation proof is part of the
+    #     same suite run;
     #   - no entry is added for a page that does not exist and no page is left
     #     unregistered: the check's two failures are both empty;
-    #   - this phase edits `registry.json` and `doc/00-index.md` only: the three
-    #     page paths are in its scope as the objects of registration, and this
-    #     phase writes no page body, no source file and no test.
+    #   - the three pages, the registry entries, the index rows and the suite block
+    #     are ONE commit, and it lands before `phase complete system_spec_update`;
+    #   - this phase edits `registry.json`, `doc/00-index.md` and that one suite:
+    #     the three page paths are in its scope as the objects of registration, and
+    #     this phase writes no page body and no source file.
     scope:
       files:
         - scripts/checks/forbidden-literals.registry.json
@@ -1834,3 +2066,4 @@ phases:
         - doc/spec/features/feature-change-write-transaction.md
         - doc/spec/features/feature-cost-join.md
         - doc/00-index.md
+        - tests/checks/doc-conformance.test.ts
