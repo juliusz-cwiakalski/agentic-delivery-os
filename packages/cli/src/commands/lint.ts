@@ -291,8 +291,18 @@ const openItemsTarget = (
   }
   const read = runtime.readOpenItems(changeRef);
   if (!read.ok) {
-    if ("error" in read)
-      return { ok: false, error: read.error as unknown as Record<string, unknown> };
+    if ("error" in read) {
+      const failure = read.error;
+      return {
+        ok: false,
+        error: {
+          kind: failure.kind,
+          code: failure.code,
+          consequence: failure.consequence,
+          location: failure.location,
+        },
+      };
+    }
     if (read.reason === "missing") {
       return { ok: true, data: { target: "open-items", changeRef, verdict: "absent" } };
     }

@@ -50,6 +50,7 @@ export const buildSpendChangeReport = (input: SpendChangeInput): SpendChangeRepo
     .map((entry) => ({
       phase: entry.phase,
       tokensByClass: entry.tokensByClass,
+      absentClasses: entry.absentClasses,
       sessions: entry.sessions,
       minutes: entry.minutes,
     }));

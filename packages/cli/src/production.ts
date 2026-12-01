@@ -284,6 +284,8 @@ import {
   emptyOpenItemsDocument,
   joinFigures,
   planCloseoutMeasurement,
+  type SpendJoinEvent,
+  type SpendJoinRecord,
   joinSpendByRunId,
   type ChangeRegisterGrammarValue,
   parseCapsuleEvents,
@@ -7378,6 +7380,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               validateOpenItemsDocument(document, { grammar: registerGrammarValue(cwd) }),
             capsule: {
               append: (event) => {
+                // The delivered append runtime never invents the opening event:
+                // an empty change capsule is completed by `capsule.opened` first
+                // (spec F-10), then the typed write's own event follows.
+                const folder = changeStore.resolve(event.changeRef);
+                const capsuleFile = folder.ok ? `${folder.folder}/events.jsonl` : undefined;
+                if (capsuleFile !== undefined) {
+                  const empty =
+                    !existsSync(capsuleFile) || readFileSync(capsuleFile, "utf8") === "";
+                  if (empty) {
+                    const opened = changeCapsule.append({
+                      changeRef: event.changeRef,
+                      writer: "closeout",
+                      kind: "capsule.opened",
+                      eventKey: `capsule.opened:${event.changeRef}`,
+                      payload: {
+                        contractVersion: "delivery.capsule.v1",
+                        workItemRef: event.changeRef,
+                      },
+                      runId: "change-write",
+                    });
+                    if (!opened.ok) {
+                      return { ok: false, code: opened.code, detail: opened.detail };
+                    }
+                  }
+                }
                 const appended = changeCapsule.append({
                   changeRef: event.changeRef,
                   writer: "contract",
@@ -7462,6 +7489,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         writeFile: (path, text) => {
           writeFileSync(path, text);
         },
+        lock: {
+          path: (ref: string) => changeLockFilePath(hostRoot, ref),
+          port: changeLockPort,
+          sleep: (milliseconds: number) => {
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+          },
+          maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+          retryMs: CHANGE_LOCK_RETRY_MS,
+          stalenessMs: CHANGE_LOCK_STALENESS_MS,
+        },
         commit: commitTypedWrite,
       },
       dispatch,
@@ -7509,13 +7546,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return { ok: false, error: { kind: "spend", code: folded.absence.code } };
           }
           const located = changeStore.resolve(selection.workItemRef);
-          const events: {
-            kind: "phase.transition" | "gate.outcome";
-            runId: string;
-            phase: string;
-            gateSet?: string;
-            rounds?: number;
-          }[] = [];
+          const events: SpendJoinEvent[] = [];
           if (located.ok) {
             const eventsFile = `${located.folder}/events.jsonl`;
             if (existsSync(eventsFile)) {
@@ -7542,7 +7573,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                         rounds: Array.isArray(event.payload.gates)
                           ? (event.payload.gates as unknown[]).length
                           : 0,
-                        phase: "verify",
                       });
                     }
                   }
@@ -7553,23 +7583,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // The verified read the delivered fold consumed supplies the join's
           // records: one read, one fold, no second telemetry path. A class the
           // record reports as absent contributes nothing to the sum.
-          const records = read.value.records.map((record) => ({
+          const records: SpendJoinRecord[] = read.value.records.map((record) => ({
             runId: record.runId,
-            tokensByClass: {
-              input: record.tokens.input ?? 0,
-              output: record.tokens.output ?? 0,
-              reasoning: record.tokens.reasoning ?? 0,
-              cacheRead: record.tokens.cacheRead ?? 0,
-              cacheWrite: record.tokens.cacheWrite ?? 0,
-            },
+            tokensByClass: Object.fromEntries(
+              Object.entries(record.tokens).filter(
+                (entry): entry is [string, number] => entry[1] !== null,
+              ),
+            ),
             sessions: 1,
-            minutes:
-              record.durations?.status === "sourced" ? record.durations.elapsedMs / 60_000 : 0,
+            ...(record.durations?.status === "sourced"
+              ? { minutes: record.durations.elapsedMs / 60_000 }
+              : {}),
           }));
           const join = joinSpendByRunId({
             ref: selection.workItemRef,
             records,
-            events: events as never,
+            events,
             reportPhases: folded.data.perPhase.map((entry: { phase: unknown; tokens: number }) => ({
               phase: String(entry.phase),
               tokens: entry.tokens,
@@ -7900,30 +7929,25 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ...createCloseoutCommandRuntime(closeout),
       measurement: async ({ workItemRef }: { readonly workItemRef: string }) => {
         const located = changeStore.resolve(workItemRef);
-        const changeFolder = located.ok ? located.folder : "";
+        // F-11: an unresolvable change writes `change_folder: null` with the
+        // missing-source reason rather than a colliding empty key.
+        const changeFolder = located.ok ? located.folder : null;
         const read = readSpendLedger(store, workItemRef);
-        const records = read.ok
+        const records: SpendJoinRecord[] = read.ok
           ? read.value.records.map((record) => ({
               runId: record.runId,
-              tokensByClass: {
-                input: record.tokens.input ?? 0,
-                output: record.tokens.output ?? 0,
-                reasoning: record.tokens.reasoning ?? 0,
-                cacheRead: record.tokens.cacheRead ?? 0,
-                cacheWrite: record.tokens.cacheWrite ?? 0,
-              },
+              tokensByClass: Object.fromEntries(
+                Object.entries(record.tokens).filter(
+                  (entry): entry is [string, number] => entry[1] !== null,
+                ),
+              ),
               sessions: 1,
-              minutes:
-                record.durations?.status === "sourced" ? record.durations.elapsedMs / 60_000 : 0,
+              ...(record.durations?.status === "sourced"
+                ? { minutes: record.durations.elapsedMs / 60_000 }
+                : {}),
             }))
           : [];
-        const events: {
-          kind: "phase.transition" | "gate.outcome";
-          runId: string;
-          phase: string;
-          gateSet?: string;
-          rounds?: number;
-        }[] = [];
+        const events: SpendJoinEvent[] = [];
         if (located.ok) {
           const eventsFile = `${located.folder}/events.jsonl`;
           if (existsSync(eventsFile)) {
@@ -7953,10 +7977,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
           }
         }
-        const join = joinSpendByRunId({ ref: workItemRef, records, events: events as never });
+        const join = joinSpendByRunId({ ref: workItemRef, records, events });
         const figures = joinFigures(join);
-        const status = measurementStatus(join);
-        const missingSource = measurementMissingSource(join, status);
+        const status = read.ok ? measurementStatus(join) : ("UNAVAILABLE" as const);
+        // F-12: a read failure is reported as itself, never as telemetry absence.
+        const missingSource = read.ok
+          ? measurementMissingSource(join, status)
+          : `spend ledger unreadable for ${workItemRef}`;
         const aggregates = measurementAggregates(join);
         const seats = measurementSeats(
           read.ok
@@ -8000,7 +8027,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         return {
           outcome: plan.outcome,
-          changeFolder,
+          changeFolder: changeFolder ?? "",
           status,
           ...(missingSource === undefined ? {} : { missingSource }),
         };

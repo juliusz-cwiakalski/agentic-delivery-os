@@ -33,6 +33,7 @@ import {
   type SpendBreakdownField,
   type SpendCommandRuntime,
   type SpendReport,
+  type SpendChangeBreakdown,
   type SpendChangeReport,
   type SpendChangeSelection,
   type SpendSelection,
@@ -84,7 +85,7 @@ const changeHandler = (
 ): { readonly data?: unknown; readonly error?: unknown } => {
   let ref: string | undefined;
   let phase: PmNotesPhaseId | undefined;
-  let by: string | undefined;
+  let by: SpendChangeBreakdown | undefined;
   for (let index = 2; index < tokens.length; index += 1) {
     const token = tokens[index];
     if (token === undefined) continue;
@@ -127,7 +128,7 @@ const changeHandler = (
   const selection: SpendChangeSelection = {
     workItemRef: active,
     ...(phase === undefined ? {} : { phase }),
-    ...(by === undefined ? {} : { breakdown: by as never }),
+    ...(by === undefined ? {} : { breakdown: by }),
   };
   const outcome = runtime.change(selection);
   if (!outcome.ok) return { error: outcome.error };
@@ -137,7 +138,7 @@ const changeHandler = (
       report: outcome.report,
       join: outcome.join,
       ...(phase === undefined ? {} : { phase }),
-      ...(by === undefined ? {} : { breakdown: by as never }),
+      ...(by === undefined ? {} : { breakdown: by }),
     }),
   };
 };

@@ -116,3 +116,62 @@ describe("TC-STATE-020 the repair path", () => {
     expect(recorded.writes).toHaveLength(0);
   });
 });
+
+describe("GH-434 F-10 repair atomicity and the per-change lock", () => {
+  test("a refused commit restores the previous bytes", async () => {
+    let current = handEdited;
+    const runtimeValue: StateCommandRuntime = {
+      repairedBy: "pm",
+      readFile: () => current,
+      committedBlob: () => healthy,
+      decode: (text) => {
+        try {
+          return parse(text);
+        } catch {
+          return undefined;
+        }
+      },
+      writeFile: (_file, bytes) => {
+        current = bytes;
+      },
+      commit: async () => ({ ok: false, code: "commit.atomic-abort", detail: "refused" }),
+    };
+    const result = await run(runtimeValue);
+    expect(result.error?.code).toBe("commit.atomic-abort");
+    expect(current).toBe(handEdited);
+  });
+
+  test("a held per-change lock refuses change.lock.busy before any rewrite", async () => {
+    let wrote = false;
+    const runtimeValue: StateCommandRuntime = {
+      repairedBy: "pm",
+      readFile: () => handEdited,
+      committedBlob: () => healthy,
+      decode: (text) => {
+        try {
+          return parse(text);
+        } catch {
+          return undefined;
+        }
+      },
+      writeFile: () => {
+        wrote = true;
+      },
+      lock: {
+        path: (ref) => `/host/state/change-locks/${ref}.lock`,
+        port: {
+          tryAcquire: () => false,
+          ageMs: () => 60_000,
+          release: () => undefined,
+        },
+        sleep: () => undefined,
+        maxAttempts: 2,
+        retryMs: 25,
+      },
+      commit: async () => ({ ok: true, sha: "sha" }),
+    };
+    const result = await run(runtimeValue);
+    expect(result.error?.code).toBe("change.lock.busy");
+    expect(wrote).toBe(false);
+  });
+});

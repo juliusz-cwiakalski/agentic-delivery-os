@@ -197,7 +197,6 @@ export const runChangeWrite = async (
         report: {
           changeRef: request.changeRef,
           file: resolved.file,
-          commitSha: "",
           revisionBefore: current.revision,
           revisionAfter: current.revision,
           generationBefore: generation,

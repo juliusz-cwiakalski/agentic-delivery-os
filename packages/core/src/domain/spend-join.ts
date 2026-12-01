@@ -19,12 +19,18 @@ import type {
 } from "#contracts";
 import { SPEND_JOIN_SCHEMA_ID } from "#contracts";
 
-/** One captured telemetry record, already reduced to its class totals. */
+/**
+ * One captured telemetry record, already reduced to its class totals.
+ *
+ * A class the record does not carry is absent from the map; the join reports it
+ * as an absent class rather than folding a zero into the sum, and `minutes` is
+ * present only when the record carried a sourced duration (NFR-7).
+ */
 export type SpendJoinRecord = {
   readonly runId: string;
-  readonly tokensByClass: SpendTokenTotals;
+  readonly tokensByClass: Readonly<Partial<SpendTokenTotals>>;
   readonly sessions: number;
-  readonly minutes: number;
+  readonly minutes?: number;
 };
 
 /** One capsule event the join attributes against. */
@@ -65,16 +71,12 @@ export type SpendJoinInput = {
 
 const TOKEN_CLASSES = ["input", "output", "cacheRead", "cacheWrite", "reasoning"] as const;
 
-/** An empty five-class total (a class absent at capture is absent, not zero-made). */
-const emptyTotals = (): Record<string, number> => {
-  const totals: Record<string, number> = {};
-  for (const tokenClass of TOKEN_CLASSES) totals[tokenClass] = 0;
-  return totals;
-};
+/** The aggregation accumulator: a class that no record carries stays absent. */
+const emptyTotals = (): Record<string, number> => ({});
 
 const addTotals = (
   left: Readonly<Record<string, number>>,
-  right: SpendTokenTotals,
+  right: Readonly<Partial<SpendTokenTotals>>,
 ): Record<string, number> => {
   const sum = { ...left };
   for (const [key, value] of Object.entries(right)) {
@@ -118,7 +120,13 @@ export const joinSpendByRunId = (input: SpendJoinInput): SpendJoinResult => {
   };
   const phases = new Map<
     string,
-    { totals: Record<string, number>; sessions: number; minutes: number; runIds: string[] }
+    {
+      totals: Record<string, number>;
+      presentClasses: Set<string>;
+      sessions: number;
+      minutes: number | null;
+      runIds: string[];
+    }
   >();
   const gates = new Map<
     string,
@@ -133,11 +141,20 @@ export const joinSpendByRunId = (input: SpendJoinInput): SpendJoinResult => {
   >();
   const unattributed: SpendJoinUnattributed[] = [];
   const ambiguous: SpendJoinAmbiguous[] = [];
-  const attributedRunIds = new Set<string>();
   const recordingRunIds = new Set(input.records.map((record) => record.runId));
 
   for (const record of input.records) {
-    const candidates = input.events.filter((event) => event.runId === record.runId);
+    const seenCandidates = new Set<string>();
+    const candidates = input.events.filter((event) => {
+      if (event.runId !== record.runId) return false;
+      const identity =
+        event.kind === "phase.transition"
+          ? `phase:${event.phase}:${event.runId}`
+          : `gate:${event.gateSet}:${event.runId}`;
+      if (seenCandidates.has(identity)) return false;
+      seenCandidates.add(identity);
+      return true;
+    });
     if (candidates.length === 0) {
       unattributed.push({
         runId: record.runId,
@@ -156,18 +173,21 @@ export const joinSpendByRunId = (input: SpendJoinInput): SpendJoinResult => {
       continue;
     }
     const event = candidates[0] as SpendJoinEvent;
-    attributedRunIds.add(record.runId);
     basis.attributed = basis.attributed + 1;
     if (event.kind === "phase.transition") {
       const entry = phases.get(event.phase) ?? {
         totals: emptyTotals(),
+        presentClasses: new Set<string>(),
         sessions: 0,
-        minutes: 0,
+        minutes: null,
         runIds: [],
       };
       entry.totals = addTotals(entry.totals, record.tokensByClass);
+      for (const tokenClass of Object.keys(record.tokensByClass)) {
+        entry.presentClasses.add(tokenClass);
+      }
       entry.sessions += record.sessions;
-      entry.minutes += record.minutes;
+      if (record.minutes !== undefined) entry.minutes = (entry.minutes ?? 0) + record.minutes;
       entry.runIds.push(record.runId);
       phases.set(event.phase, entry);
       continue;
@@ -222,6 +242,7 @@ export const joinSpendByRunId = (input: SpendJoinInput): SpendJoinResult => {
     .map(([phase, entry]) => ({
       phase,
       tokensByClass: totalsOf(entry.totals),
+      absentClasses: TOKEN_CLASSES.filter((tokenClass) => !entry.presentClasses.has(tokenClass)),
       sessions: entry.sessions,
       minutes: entry.minutes,
       runIds: entry.runIds,

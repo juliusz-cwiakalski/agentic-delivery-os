@@ -39,6 +39,18 @@ const CONTEXT: ChangeOpenItemsContext = { grammar: GRAMMAR };
 type Pin = { readonly folders: readonly string[] };
 const pin = JSON.parse(readFileSync(join(ROOT, PIN), "utf8")) as Pin;
 
+/** The actual open-items verdict of one pinned folder (absent, valid, or a defect). */
+const openItemsVerdict = (folder: string): string => {
+  const path = join(ROOT, folder);
+  if (!existsSync(path)) return "absent";
+  const name = readdirSync(path).find((entry) => entry.endsWith("-open-items.yaml"));
+  if (name === undefined) return "absent";
+  const bytes = readFileSync(join(path, name), "utf8");
+  const parsed = parseOpenItemsValue(parse(bytes));
+  if (!parsed.ok) return "schema-invalid";
+  return canonicalOpenItemsBytes(parsed.document) === bytes ? "valid" : "non-canonical";
+};
+
 const pmNotesOf = (folder: string): string | undefined => {
   const path = join(ROOT, folder);
   if (!existsSync(path)) return undefined;
@@ -71,12 +83,21 @@ describe("AC-F6-3 the committed eleven-folder replay", () => {
           : lintPmNotes({ ok: true, value: parse(text) }).ok
             ? "valid"
             : "invalid";
-      // The new artifact: an absent open-items file is verified-empty, never a
-      // failure; nothing is written.
-      verdicts.push({ folder, pmNotes: lint, openItems: "absent" });
+      // The new artifact's ACTUAL verdict, read from the folder (never a
+      // literal): absent when no file exists, otherwise the parse/canonical
+      // verdict of its bytes.
+      verdicts.push({ folder, pmNotes: lint, openItems: openItemsVerdict(folder) });
     }
-    const newFailures = verdicts.filter((entry) => entry.openItems !== "absent");
+    const newFailures = verdicts.filter(
+      (entry) => entry.openItems === "schema-invalid" || entry.openItems === "non-canonical",
+    );
     expect(newFailures).toEqual([]);
+    // The verdict set is the delivered lint's set: every pinned folder is
+    // absent-or-valid, and the reading is real (a planted malformed file in the
+    // same helper is classified, not passed).
+    expect(
+      verdicts.every((entry) => entry.openItems === "absent" || entry.openItems === "valid"),
+    ).toBe(true);
     // Non-vacuity: the replay observed at least one real pm-notes document.
     expect(verdicts.some((entry) => entry.pmNotes !== "absent")).toBe(true);
     expect(verdicts).toHaveLength(11);

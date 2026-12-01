@@ -242,8 +242,11 @@ export type SpendJoinBasis = {
 export type SpendJoinPhase = {
   readonly phase: string;
   readonly tokensByClass: SpendTokenTotals;
+  /** The token classes no attributed record carried: absent, never zero-made. */
+  readonly absentClasses: readonly string[];
   readonly sessions: number;
-  readonly minutes: number;
+  /** Null when no attributed record carried a sourced duration. */
+  readonly minutes: number | null;
   readonly runIds: readonly string[];
 };
 
@@ -261,7 +264,7 @@ export type SpendJoinGate = {
 /** One telemetry record with no phase or gate candidate (DM-6). */
 export type SpendJoinUnattributed = {
   readonly runId: string;
-  readonly tokensByClass: SpendTokenTotals;
+  readonly tokensByClass: Readonly<Partial<SpendTokenTotals>>;
   readonly reason: string;
 };
 
@@ -308,8 +311,9 @@ export type SpendJoinResult = {
 export type SpendChangePhaseCost = {
   readonly phase: string;
   readonly tokensByClass: SpendTokenTotals;
+  readonly absentClasses?: readonly string[];
   readonly sessions: number;
-  readonly minutes: number;
+  readonly minutes: number | null;
 };
 
 /** One per-gate cost entry of the change report (DM-7). */

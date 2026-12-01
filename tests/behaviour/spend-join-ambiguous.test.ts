@@ -29,3 +29,17 @@ describe("TC-SPEND-004 ambiguity", () => {
     expect(join.basis.attributed).toBe(1);
   });
 });
+
+describe("GH-434 F-13 duplicate identical events are one candidate", () => {
+  test("the same event seen twice is attributed, not ambiguous", () => {
+    const event = { kind: "phase.transition" as const, runId: "r1", phase: "delivery" };
+    const join = joinSpendByRunId({
+      ref: "GH-434",
+      records: [record("r1")],
+      events: [event, { ...event }],
+    });
+    expect(join.ambiguous).toEqual([]);
+    expect(join.phases.map((entry) => entry.phase)).toEqual(["delivery"]);
+    expect(join.basis.attributed).toBe(1);
+  });
+});

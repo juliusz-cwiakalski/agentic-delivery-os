@@ -50,7 +50,7 @@ export const buildMeasurementCostBlock = (facts: MeasurementCostFacts): Measurem
 /** Build one `changes[]` row keyed by its folder. */
 export const buildMeasurementRow = (input: {
   readonly ref: string;
-  readonly changeFolder: string;
+  readonly changeFolder: string | null;
   readonly pmNotes?: string;
   readonly cost: MeasurementCostBlock;
 }): MeasurementChangeRow => ({
@@ -113,7 +113,7 @@ export const measurementAggregates = (join: {
     readonly phase: string;
     readonly tokensByClass: Readonly<Record<string, number>>;
     readonly sessions: number;
-    readonly minutes: number;
+    readonly minutes: number | null;
   }[];
   readonly gates: readonly {
     readonly gateSet: string;
@@ -131,7 +131,7 @@ export const measurementAggregates = (join: {
     inputTokens: entry.tokensByClass.input ?? 0,
     outputTokens: entry.tokensByClass.output ?? 0,
     cacheTokens: (entry.tokensByClass.cacheRead ?? 0) + (entry.tokensByClass.cacheWrite ?? 0),
-    minutes: entry.minutes,
+    minutes: entry.minutes ?? 0,
   })),
   perGate: join.gates.map((entry) => ({
     gateSet: entry.gateSet,

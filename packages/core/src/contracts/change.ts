@@ -72,7 +72,7 @@ export type ChangeOpenItemsList = (typeof CHANGE_OPEN_ITEMS_LISTS)[number];
 export const CHANGE_RECEIPT_KEYS = ["key", "outcome"] as const;
 
 /** The closed receipt outcomes a replay returns (DM-3). */
-export const CHANGE_RECEIPT_OUTCOMES = ["applied", "refused"] as const;
+export const CHANGE_RECEIPT_OUTCOMES = ["applied"] as const;
 
 /** The `gen-<n>` state-generation shape (DM-4, appendix B). */
 export const CHANGE_GENERATION_PATTERN = "^gen-[a-f0-9]{16}$" as const;
@@ -230,7 +230,12 @@ export type ChangeGenerationInput = {
 export type ChangeWriteReport = {
   readonly changeRef: string;
   readonly file: string;
-  readonly commitSha: string;
+  /**
+   * The landed commit identity. Absent on an idempotency replay: the receipt
+   * records the bounded result `{key, outcome, revision, generation}` and the
+   * commit identity is not part of it (DM-3).
+   */
+  readonly commitSha?: string;
   readonly revisionBefore: number;
   readonly revisionAfter: number;
   readonly generationBefore: string;
