@@ -17,6 +17,7 @@
     "src/app/dispatch-lane.ts",
     "src/app/dispatch-last-message.ts",
     "src/app/dispatch-ledger.ts",
+    "src/app/dispatch-seat-binding.ts",
     "src/app/dispatch-log-sink.ts",
     "src/app/dispatch-log-tail.ts",
     "src/app/dispatch-peak-pause.ts",

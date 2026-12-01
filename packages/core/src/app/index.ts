@@ -99,6 +99,12 @@ export {
   runDispatch,
 } from "./dispatch.js";
 export {
+  compareSeatBinding,
+  foldCounts,
+  foldSeatBinding,
+  seatBindingEntryKey,
+} from "./dispatch-seat-binding.js";
+export {
   type DispatchAttemptsReadInput,
   type DispatchAttemptsReadPorts,
   type DispatchAttemptsReadResult,
@@ -160,19 +166,23 @@ export {
   appendDispatchLane,
   appendDispatchLanePush,
   appendDispatchLaneSync,
+  appendDispatchSeatBinding,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
   isDispatchLaneRecord,
   isDispatchLaneSyncRecord,
+  isDispatchSeatBindingPayload,
   isEvidenceClass,
   latestDispatchLaneFor,
+  latestDispatchSeatBindingFor,
   readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchSeatBindings,
   resolveDispatchDivergence,
   writeDispatchAuthority,
 } from "./dispatch-ledger.js";

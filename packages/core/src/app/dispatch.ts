@@ -54,6 +54,8 @@ import {
   type ProviderZoneFacts,
   type QueueParkPreservation,
   type QueueParkRecord,
+  type SeatBindingProjectionReadPort,
+  type SeatBindingSet,
   type StateStorePort,
 } from "#contracts";
 import {
@@ -84,11 +86,18 @@ import {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchLane,
+  appendDispatchSeatBinding,
   foldDispatchDivergences,
+  latestDispatchSeatBindingFor,
   readDispatchDivergences,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
+  readDispatchSeatBindings,
 } from "./dispatch-ledger.js";
+import {
+  compareSeatBinding,
+  seatBindingEntryKey,
+} from "./dispatch-seat-binding.js";
 import {
   type DispatchPeakObservation,
   type DispatchPeakResume,
@@ -458,6 +467,13 @@ export type DispatchPorts = {
    * only as a type-level affordance for the delivered unedited doubles.
    */
   readonly seatBindingCoverage?: DispatchSeatBindingCoveragePort;
+  /**
+   * The recorded pass's inputs (GH-422 F-5, DEC-8): the one identity-only
+   * projection and the binding set admission resolved. Absent keeps every
+   * delivered double and every pre-change composition unchanged.
+   */
+  readonly seatBindingProjection?: SeatBindingProjectionReadPort;
+  readonly seatBindingSet?: () => SeatBindingSet | undefined;
   /**
    * The multi-repository refusal (GH-412 F-8, DM-9, DEC-8): one bounded plan
    * read that precedes the claim and its queue-entry lookup. A refusal is
@@ -1235,6 +1251,41 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           recordedAt: now,
         });
         if (!terminal.ok) laneAppendFailed = true;
+      }
+      // The recorded pass (GH-422 F-5, DEC-8): the terminal classification is a
+      // qualifying write moment. One bounded identity-only read, one comparison,
+      // append-on-change over the newest record for this attempt; a pass with no
+      // group appends nothing, and a failed read appends nothing. The bound is
+      // per qualifying moment and no per-invocation figure is asserted.
+      if (
+        ports.seatBindingProjection !== undefined &&
+        ports.seatBindingSet !== undefined &&
+        heldSession !== undefined &&
+        nomination !== undefined
+      ) {
+        const set = ports.seatBindingSet();
+        if (set !== undefined) {
+          const sessions = ports.seatBindingProjection({ sessionIds: [heldSession.sessionId] });
+          const payload = compareSeatBinding({
+            ref: ports.ref,
+            repository: ports.repository,
+            attemptId,
+            providerProfile: nomination.profile,
+            verifiedAt: now,
+            set,
+            sessions,
+          });
+          const read = readDispatchSeatBindings(ports.store);
+          if (payload.entryCount > 0 && read.ok) {
+            const newest = latestDispatchSeatBindingFor(read.records, ports.ref);
+            if (
+              newest === undefined ||
+              seatBindingEntryKey(newest) !== seatBindingEntryKey(payload)
+            ) {
+              appendDispatchSeatBinding(ports.store, ports.fenceToken, payload);
+            }
+          }
+        }
       }
       // Disclosure refs are RESERVED ahead of the 16-slice (GH-347 AC-F1-3,
       // NFR-7): a resumability disclosure is never silently truncated away.

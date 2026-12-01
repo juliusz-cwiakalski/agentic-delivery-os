@@ -741,3 +741,37 @@ notes:
       37 pass, 202 pass, boundaries green, 0 fail everywhere.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 5 complete at commit 4eed6b7e7b420e2dcfdd1427c04e8511269be2ab
+      (the admission gate). `evaluateSeatBindingCoverage` is the pure core
+      predicate returning the unbound roster agents in roster order and the
+      bound/required counts and rendering nothing; the bounded summary is
+      rendered in `packages/cli/src/production.ts` by
+      `renderSeatBindingCoverageSummary`, reusing `boundedSummaryValue` and
+      `PROFILE_SUMMARY_MAX_CHARS` in place. `runDispatch` runs the gate
+      immediately after the nomination and before the multi-repository refusal,
+      the preflight, the harness admission and the lease claim, refusing on the
+      delivered `provider.profile.invalid` with no `detail` member; the composed
+      path always supplies the port. The roster's third source is
+      `.opencode/agent/` of the launch checkout, read once in the composition.
+      Verify: the four phase lines (admission; vocabulary plus
+      `error-table-sync`; the seven delivered controls; the two inventories plus
+      `pnpm check:boundaries`) exit 0 — 12 pass, 3 pass with the sync gate
+      green, 334 pass, 28 pass, boundaries green, 0 fail everywhere. The one
+      declared deviation is `packages/cli/src/edge.ts`, stated above.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 6 scope deviation, declared before the phase commit. The
+      projection lives in the declared
+      `packages/adapters/src/harness/telemetry-opencode.ts`; the one line that
+      re-exports it from the adapter subpath is
+      `packages/adapters/src/harness/index.ts`, a barrel phase 6's scope does not
+      name. It is an additive re-export of the two new names and nothing else.
+      The engine wiring is placed at the terminal classification, a qualifying
+      write moment, with append-on-change over the newest record for the ref;
+      the comparison, the ordered total fold and the payload builder are the pure
+      functions the phase's tests exercise, and no per-invocation figure is
+      asserted.
+    type: info
+    date: "2026-12-01"

@@ -96,6 +96,7 @@ import {
   createClaudeInstance,
   createClaudeSession,
   createOpencodeInstance,
+  createOpencodeSeatProjection,
   createOpencodeSession,
   createOpencodeSessionTotalsReader,
   createOpencodeTranscriptReader,
@@ -5141,6 +5142,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // type-level affordance for the delivered unedited `runDispatch` doubles
       // only; nothing inside this path conditions whether the check runs.
       seatBindingCoverage: seatBindingCoverageGate,
+      // GH-422 F-5: the recorded pass reads through the one declared
+      // identity-only projection and compares against the one binding set
+      // admission resolved.
+      seatBindingProjection: (input) => {
+        const resolution = resolveProductionHarnessSettings();
+        if (!resolution.ok) return [];
+        return createOpencodeSeatProjection({
+          opener: createBunSqliteStoreOpener(),
+          storePath: resolution.settings.opencodeDatabasePath,
+          now: nowIso,
+        })(input);
+      },
+      seatBindingSet: () => dispatchSeatBindingSet,
       // GH-412 F-8/DM-9: one bounded local plan read, before the claim's
       // queue-entry lookup. An absent or unreadable plan keeps today's
       // `queue.entry.unobserved`; only a parsed plan with two or more distinct

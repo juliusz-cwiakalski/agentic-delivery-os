@@ -31,6 +31,8 @@ import {
   type HarnessTelemetryWarning,
   type HarnessTokenCounts,
   type HarnessTruncation,
+  type SeatBindingProjectionReadPort,
+  type SeatBindingProjectionSession,
 } from "@delivery-os/core/contracts";
 import {
   type HarnessSqliteHandle,
@@ -574,3 +576,128 @@ export const createOpencodeTelemetryExtractor = (
     }
   },
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 F-5, DEC-16, A-7 — the declared identity-only seat projection.      */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The identity-only projection's declared field set (DEC-16, A-7): the session
+ * row's `id`, `parent_id`, `agent` and `model` as each session's baseline, and
+ * every message row's `type` and the identity fields of its `data` over the
+ * delivered window. It selects no `cost` column, no `tokens_*` column and no
+ * body, text, parts or tool-output path.
+ */
+export const SEAT_PROJECTION_SESSION_COLUMNS = "id, parent_id, agent, model" as const;
+
+/** The per-session identity-group cap the projection mirrors (first-appearance). */
+const SEAT_PROJECTION_GROUP_CAP = 16;
+
+const seatSessionSql = (table: string): string =>
+  `SELECT ${SEAT_PROJECTION_SESSION_COLUMNS} FROM ${table} WHERE id = ? LIMIT 1`;
+
+const seatMessageSql = (generation: StoreGeneration): string =>
+  generation === "current"
+    ? `SELECT type, data FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
+    : `SELECT data FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+
+/**
+ * Project one session's rows into identity groups, reproducing the delivered
+ * `projectMessages`/`groupsOf` transformation: a switch row moves the running
+ * pair and forms no group; any other row is a usage row whose own identity wins
+ * over the running pair where it states one; occurrences collapse into one
+ * group; a message-less session states the session row's own pair when it
+ * carries an identity. At most 16 groups are kept in first-appearance order
+ * (the delivered order is a call count the pivot may not read) with the
+ * omission disclosed.
+ */
+const seatGroupsOf = (
+  baseline: { readonly agent: string | null; readonly model: string | null },
+  rows: readonly HarnessSqliteRow[],
+): {
+  readonly groups: readonly { readonly agent: string | null; readonly model: string | null }[];
+  readonly kept: number;
+} => {
+  let runningAgent = baseline.agent;
+  let runningModel = baseline.model;
+  const pairs: Array<{ readonly agent: string | null; readonly model: string | null }> = [];
+  for (const row of rows) {
+    const type = str(row.type);
+    const data = asRecord(row.data) ?? {};
+    if (type === "agent-switched") {
+      runningAgent = str(data.agent) ?? runningAgent;
+      continue;
+    }
+    if (type === "model-switched") {
+      runningModel = canonicalModel(data.model) ?? runningModel;
+      continue;
+    }
+    pairs.push({
+      agent: str(data.agent) ?? runningAgent,
+      model: canonicalModel(data.model) ?? runningModel,
+    });
+  }
+  const distinct = new Map<string, { agent: string | null; model: string | null }>();
+  if (pairs.length === 0) {
+    // The stated boundary: the delivered capture consults a spend-derived usage
+    // test here; the pivot states the session-row pair whenever it names one.
+    if (baseline.agent !== null || baseline.model !== null) {
+      distinct.set("\u0000", { agent: baseline.agent, model: baseline.model });
+    }
+  } else {
+    for (const pair of pairs) {
+      const key = `${pair.agent ?? ""}\u0000${pair.model ?? ""}`;
+      if (!distinct.has(key)) distinct.set(key, pair);
+    }
+  }
+  const all = [...distinct.values()];
+  return { groups: all.slice(0, SEAT_PROJECTION_GROUP_CAP), kept: all.length };
+};
+
+/**
+ * Build the identity-only projection over the injected read-only store seam.
+ *
+ * One bounded read-only read per pass; no harness-store write, no network, no
+ * second reader beside the delivered capture, and no account figure or content
+ * selected.
+ */
+export const createOpencodeSeatProjection = (
+  options: OpencodeTelemetryOptions,
+): SeatBindingProjectionReadPort => {
+  return (input) => {
+    const opened = openHarnessStoreReadOnly(options.opener, options.storePath, options.onStatement);
+    if (!opened.ok) throw new Error("the opencode session store could not be opened read-only");
+    const handle = opened.handle;
+    const generation = detectGeneration(handle);
+    if (generation === undefined) {
+      throw new Error("the opencode session store carries no recognised session generation");
+    }
+    const table = generation === "current" ? "session_v2" : "session";
+    const sessions: SeatBindingProjectionSession[] = [];
+    for (const sessionId of input.sessionIds) {
+      const row = handle.query(seatSessionSql(table), [sessionId])[0];
+      if (row === undefined) continue;
+      const id = str(row.id);
+      if (id === undefined) continue;
+      const baseline = { agent: str(row.agent) ?? null, model: canonicalModel(row.model) };
+      const projected = seatGroupsOf(
+        baseline,
+        handle.query(seatMessageSql(generation), [sessionId]),
+      );
+      sessions.push({
+        sessionId: id,
+        groups: projected.groups.map((group) => ({ ...group, sessionId: id })),
+        ...(projected.kept > SEAT_PROJECTION_GROUP_CAP
+          ? {
+              sessionCap: {
+                cap: SEAT_PROJECTION_GROUP_CAP,
+                kept: SEAT_PROJECTION_GROUP_CAP,
+                omitted: projected.kept - SEAT_PROJECTION_GROUP_CAP,
+              },
+            }
+          : {}),
+      });
+    }
+    return sessions;
+  };
+};

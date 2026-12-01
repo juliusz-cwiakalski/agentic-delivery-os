@@ -1096,3 +1096,93 @@ export type SeatBindingSet = {
   readonly entries: readonly SeatBindingEntry[];
 };
 
+/* GH-422 F-5, EVT-1, DM-7 — the `dispatch.seat-binding` record kind. */
+
+/** The state-layer record kind (EVT-1; not an event-taxonomy topic or kind). */
+export const DISPATCH_SEAT_BINDING_RECORD_KIND = "dispatch.seat-binding" as const;
+/** The record's payload schema (EVT-1). */
+export const DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA = "delivery.dispatch.seat-binding.v1" as const;
+/** The record's store-scoped key prefix (EVT-1). */
+export const DISPATCH_SEAT_BINDING_KEY_PREFIX = "dispatch.seat-binding:" as const;
+
+/** The four closed verdicts (DM-7). */
+export const SEAT_BINDING_VERDICTS = ["matched", "diverged", "unobserved", "unbound"] as const;
+export type SeatBindingVerdict = (typeof SEAT_BINDING_VERDICTS)[number];
+
+/** The closed `unobserved` reason (DM-7). */
+export const SEAT_BINDING_UNOBSERVED_REASON = "no-model-identity" as const;
+
+/** The record's entry bound (EVT-1): 64 entries with a counted truncation. */
+export const SEAT_BINDING_MAX_RECORD_ENTRIES = 64;
+/** The record's payload byte bound (EVT-1): 16 KiB. */
+export const SEAT_BINDING_MAX_PAYLOAD_BYTES = 16 * 1024;
+/** The per-session group cap the projection mirrors (EVT-1, DM-7). */
+export const SEAT_BINDING_SESSION_GROUP_CAP = 16;
+
+/** One recorded group as an entry (the group grain). */
+export type DispatchSeatBindingEntry = {
+  readonly sessionId: string;
+  readonly agent: string;
+  readonly seat: string | null;
+  readonly bindingModel: string | null;
+  readonly recordedModel: string | null;
+  readonly verdict: SeatBindingVerdict;
+  readonly reason?: typeof SEAT_BINDING_UNOBSERVED_REASON;
+};
+
+/** The record's closed per-verdict counts. */
+export type DispatchSeatBindingCounts = Readonly<Record<SeatBindingVerdict, number>>;
+
+/** The counted entry-bound truncation. */
+export type DispatchSeatBindingTruncation = {
+  readonly omitted: number;
+  readonly cap: number;
+};
+
+/** The additive per-session cap disclosure (three integers, no array member). */
+export type DispatchSeatBindingSessionCap = {
+  readonly cap: number;
+  readonly kept: number;
+  readonly omitted: number;
+};
+
+/** The closed EVT-1 payload. */
+export type DispatchSeatBindingPayload = {
+  readonly ref: string;
+  readonly repository: string;
+  readonly attemptId: string;
+  readonly providerProfile: string;
+  readonly verifiedAt: string;
+  readonly basis: "recorded";
+  readonly entryCount: number;
+  readonly entries: readonly DispatchSeatBindingEntry[];
+  readonly counts: DispatchSeatBindingCounts;
+  readonly truncation?: DispatchSeatBindingTruncation;
+  readonly sessionCap?: DispatchSeatBindingSessionCap;
+};
+
+/** One observed group the identity-only projection yields. */
+export type SeatBindingProjectionGroup = {
+  readonly sessionId: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+};
+
+/** One session's projected groups and its per-session cap disclosure, if capped. */
+export type SeatBindingProjectionSession = {
+  readonly sessionId: string;
+  readonly groups: readonly SeatBindingProjectionGroup[];
+  readonly sessionCap?: DispatchSeatBindingSessionCap;
+};
+
+/**
+ * The identity-only projection's read port (DEC-16, A-7): one bounded
+ * read-only read per pass over the lane's sessions, returning the delivered
+ * transformation's groups and nothing else. The adapter implements it; the
+ * engine consumes only this type.
+ */
+export type SeatBindingProjectionReadPort = (input: {
+  readonly sessionIds: readonly string[];
+}) => readonly SeatBindingProjectionSession[];
+
+

@@ -36,6 +36,15 @@ import {
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_NOTE_CHARS,
   DISPATCH_PUSH_RECORDABLE_CAUSES,
+  DISPATCH_SEAT_BINDING_KEY_PREFIX,
+  DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
+  DISPATCH_SEAT_BINDING_RECORD_KIND,
+  SEAT_BINDING_MAX_PAYLOAD_BYTES,
+  SEAT_BINDING_MAX_RECORD_ENTRIES,
+  SEAT_BINDING_SESSION_GROUP_CAP,
+  SEAT_BINDING_STRING_MAX_BYTES,
+  SEAT_BINDING_UNOBSERVED_REASON,
+  SEAT_BINDING_VERDICTS,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
   type DispatchDivergenceRecord,
@@ -43,6 +52,9 @@ import {
   type DispatchLanePushRecord,
   type DispatchLaneRecord,
   type DispatchLaneSyncRecord,
+  type DispatchSeatBindingEntry,
+  type DispatchSeatBindingPayload,
+  type DispatchSeatBindingSessionCap,
   dispatchAttemptRecordKey,
   dispatchDivergenceRecordKey,
   dispatchHandoverRecordKey,
@@ -761,4 +773,142 @@ export const appendDispatchLaneSync = (
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
   return appendLedger(store, fenceToken, DISPATCH_LANE_SYNC_RECORD_KIND, recordKey, record, false);
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 F-5, EVT-1, DM-7 — the `dispatch.seat-binding` record (DEC-6).     */
+/* ------------------------------------------------------------------------- */
+
+const seatBindingString = (value: unknown): boolean =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  value.length <= SEAT_BINDING_STRING_MAX_BYTES &&
+  !/[\r\n]/u.test(value);
+
+const isSeatBindingVerdict = (value: unknown): boolean =>
+  (SEAT_BINDING_VERDICTS as readonly unknown[]).includes(value);
+
+const isSeatBindingEntry = (value: unknown): value is DispatchSeatBindingEntry => {
+  if (!isRecord(value)) return false;
+  if (!seatBindingString(value.sessionId) || !seatBindingString(value.agent)) return false;
+  if (value.seat !== null && !seatBindingString(value.seat)) return false;
+  if (value.bindingModel !== null && !seatBindingString(value.bindingModel)) return false;
+  if (value.recordedModel !== null && !seatBindingString(value.recordedModel)) return false;
+  if (!isSeatBindingVerdict(value.verdict)) return false;
+  if (value.verdict === "unobserved") {
+    if (value.reason !== SEAT_BINDING_UNOBSERVED_REASON) return false;
+  } else if (value.reason !== undefined) {
+    return false;
+  }
+  return true;
+};
+
+const isSessionCap = (value: unknown): value is DispatchSeatBindingSessionCap => {
+  if (!isRecord(value)) return false;
+  const keys = Object.keys(value).sort();
+  if (keys.join(",") !== "cap,kept,omitted") return false;
+  return [value.cap, value.kept, value.omitted].every(
+    (figure) => typeof figure === "number" && Number.isInteger(figure) && figure >= 0,
+  );
+};
+
+/** The closed `dispatch.seat-binding` payload guard (EVT-1, DM-7). */
+export const isDispatchSeatBindingPayload = (
+  value: unknown,
+): value is DispatchSeatBindingPayload => {
+  if (!isRecord(value)) return false;
+  if (!seatBindingString(value.ref) || !seatBindingString(value.repository)) return false;
+  if (!seatBindingString(value.attemptId) || !seatBindingString(value.providerProfile)) return false;
+  if (!isInstant(value.verifiedAt)) return false;
+  if (value.basis !== "recorded") return false;
+  if (!Array.isArray(value.entries) || !value.entries.every(isSeatBindingEntry)) return false;
+  if (
+    typeof value.entryCount !== "number" ||
+    !Number.isInteger(value.entryCount) ||
+    value.entryCount < value.entries.length
+  ) {
+    return false;
+  }
+  if (value.entries.length > SEAT_BINDING_MAX_RECORD_ENTRIES) return false;
+  const counts = value.counts;
+  if (!isRecord(counts)) return false;
+  if (Object.keys(counts).sort().join(",") !== "diverged,matched,unbound,unobserved") return false;
+  const tally = { matched: 0, diverged: 0, unobserved: 0, unbound: 0 };
+  for (const entry of value.entries) tally[entry.verdict] += 1;
+  for (const verdict of SEAT_BINDING_VERDICTS) {
+    if (counts[verdict] !== tally[verdict]) return false;
+  }
+  if (value.truncation !== undefined) {
+    const truncation = value.truncation;
+    if (
+      !isRecord(truncation) ||
+      truncation.cap !== SEAT_BINDING_MAX_RECORD_ENTRIES ||
+      typeof truncation.omitted !== "number" ||
+      !Number.isInteger(truncation.omitted) ||
+      truncation.omitted < 0
+    ) {
+      return false;
+    }
+  }
+  if (value.sessionCap !== undefined) {
+    if (!isSessionCap(value.sessionCap)) return false;
+    if (value.sessionCap.cap !== SEAT_BINDING_SESSION_GROUP_CAP) return false;
+  }
+  const payloadBytes = utf8ByteCount(JSON.stringify(value));
+  return payloadBytes <= SEAT_BINDING_MAX_PAYLOAD_BYTES;
+};
+
+/** Count UTF-8 bytes without a runtime text-encoding API (the ledger is neutral). */
+const utf8ByteCount = (text: string): number => {
+  let bytes = 0;
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+};
+
+/** Read every seat-binding record in append order, bounded and verified. */
+export const readDispatchSeatBindings = (
+  store: StateStorePort,
+  options: { readonly max?: number } = {},
+): DispatchLedgerRead<DispatchSeatBindingPayload> =>
+  readLedger(store, {
+    kind: DISPATCH_SEAT_BINDING_RECORD_KIND,
+    schema: DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
+    keyPrefix: DISPATCH_SEAT_BINDING_KEY_PREFIX,
+    isRecord: isDispatchSeatBindingPayload,
+    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+  });
+
+/** Append exactly one seat-binding record under the store fence. */
+export const appendDispatchSeatBinding = (
+  store: StateStorePort,
+  fenceToken: string,
+  payload: DispatchSeatBindingPayload,
+): DispatchAppendResult<DispatchSeatBindingPayload> => {
+  const recordKey = `${DISPATCH_SEAT_BINDING_KEY_PREFIX}${payload.ref}`;
+  if (!isDispatchSeatBindingPayload(payload)) {
+    return { ok: false, code: "state.write.failed", path: recordKey };
+  }
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_SEAT_BINDING_RECORD_KIND,
+    recordKey,
+    payload,
+    false,
+  );
+};
+
+/** The newest seat-binding record for the ref, or `undefined` when none exists. */
+export const latestDispatchSeatBindingFor = (
+  records: readonly DispatchSeatBindingPayload[],
+  ref: string,
+): DispatchSeatBindingPayload | undefined => {
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record !== undefined && record.ref === ref) return record;
+  }
+  return undefined;
 };

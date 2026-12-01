@@ -7987,6 +7987,8 @@ export type DispatchComposition = {
    * fail-open residual, never a supported dispatch configuration.
    */
   readonly seatBindingCoverage?: DispatchPorts["seatBindingCoverage"];
+  readonly seatBindingProjection?: DispatchPorts["seatBindingProjection"];
+  readonly seatBindingSet?: DispatchPorts["seatBindingSet"];
   readonly repository: (ref: string) => string;
   readonly readTruth: (ref: string) => Promise<DispatchTruthReads>;
   /**
@@ -8487,6 +8489,12 @@ export const createDispatchCommandRuntime = (
         ...(composition.seatBindingCoverage === undefined
           ? {}
           : { seatBindingCoverage: composition.seatBindingCoverage }),
+        ...(composition.seatBindingProjection === undefined
+          ? {}
+          : { seatBindingProjection: composition.seatBindingProjection }),
+        ...(composition.seatBindingSet === undefined
+          ? {}
+          : { seatBindingSet: composition.seatBindingSet }),
         newAttemptId: () => composition.newAttemptId(input.ref),
         newDivergenceId: () => composition.newDivergenceId(input.ref),
         readTruth: () => composition.readTruth(input.ref),
