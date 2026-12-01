@@ -854,3 +854,25 @@ notes:
       that this phase's `pnpm lint` gate requires."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 9 declaration (no production file authored). Review: the
+      delivered tree is reviewed against chg-GH-434-spec.md v1.4 and this plan in
+      the lifecycle `review_fix` phase; a FAIL appends a remediation plan phase
+      with its own exact scope rather than editing this one. Doc-sync handoff:
+      @doc-syncer reconciles the current-truth pages spec §16 names (blockers,
+      state layer, capsule, spend, measurement baseline, closeout, event
+      taxonomy, ledger/phase, identifier register, commit primitive, delivery
+      lifecycle, result contract) and authors the three pages
+      `doc/spec/features/feature-open-items-store.md`,
+      `feature-change-write-transaction.md` and `feature-cost-join.md`; plan
+      phase 10 registers those pages, adds their `doc/00-index.md` rows and the
+      index assertion in the same commit that carries them, before
+      `phase complete system_spec_update`. Release obligations: one pull request
+      to `main-tools`, one squash merge, and the whole-change `pnpm check`
+      battery as the lifecycle `quality_gates` phase, not as a local gate.
+      Post-merge observations declared rather than asserted: AC-F9-5's
+      first-ten-changes cost-row count and the AC-F6-3/AC-G1-5 eleven-folder
+      replay repeated at DoD over the same committed pin. The delivered-tree
+      bases are green as delivered: 13 720+ tests before this change's phases,
+      and each phase's own verify lines exit 0."
+    type: info
+    date: "2026-12-01"
