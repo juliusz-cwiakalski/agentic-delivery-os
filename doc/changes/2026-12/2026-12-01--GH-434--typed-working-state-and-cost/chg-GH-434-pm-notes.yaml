@@ -722,3 +722,26 @@ notes:
       keeps their tests, registration and evidence."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 4 complete: the command surface. Commit
+      a7f7a2153d3dfeb5684539f8c022122e7c0d69f7 (plan v1.8 phase 4, 78 declared
+      paths). Delivered: the blockers change arm (add/clear/list/publish/answer
+      selected by a resolved ref with no --lane, lane arm untouched and
+      byte-identical), the decisions family (add/close, no next-actions), state
+      repair (canonical restore, unsafe/not-needed refusals, trailer-bearing
+      repair commit through the primitive), the lint --open-items target with
+      change.schema.invalid / change.canonical.diverges / verified-empty, the
+      production change arm (store, host-local lock, generation facts, capsule
+      append, commit primitive, register-grammar projection), state+decisions at
+      34 prompt-required families with sync last, the two M6 pages with the M1
+      supersession line, their registry entries, the M6 page roots in the help
+      gate and parity suite, the 17 family-count pins and the two meta-pins at
+      34, the alias baseline at 34 with the +6 withoutNew rollup, and the
+      documented truth at 34 across the eight pages. Evidence: every declared
+      verify line exits 0 (65+57+92+26+63+3+195 tests and the 22-file pin family,
+      check:help, forbidden-literals, content inventory, typecheck, boundaries,
+      format:check, git diff --check, plan validate valid/ready); the advisory
+      entrypoint-help-coverage suite and the two provider suites are green. The
+      commit also carries a formatting-only normalization of two phase-3 test
+      files that phase 4's own format:check requires."
+    type: info
+    date: "2026-12-01"
