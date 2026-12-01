@@ -15,7 +15,7 @@ phases:
   delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
   system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
   review_fix: { started: null, completed: 2026-12-01T00:11:20.650Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-01T04:33:45.979Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 
@@ -360,6 +360,41 @@ notes:
       lint 28 commits PASS. F-10 was fixed by a comment-only commit; it changes
       no code, type, or test, so no third review was run. F-1 remains the
       recorded maintainability follow-up."
+    type: info
+    date: "2026-12-01"
+  - text: "Quality-gate run 1 (started 2026-12-01T01:12 local; interrupted by the
+      04:00Z peak park) failed on exactly two cases. (a) A REAL
+      change-introduced failure: TC-PROSCAN-001 flagged the retired noun
+      `project` at `.ai/rules/testing-strategy.md:26`, introduced by the GAP-3
+      edit ('type-test project'); fixed by commit c89a0d71 to 'type-test tree',
+      and `bun test tests/checks/vocabulary-prose.test.ts` is 21 pass / 0 fail
+      with no other occurrence in the file. (b) A PRE-EXISTING, unrelated
+      host-noise failure: TC-DAEMON-121 foreground stop latency measured one
+      sample at 251.498 ms against a 250 ms budget (other four samples 228-237
+      ms); the branch changes no `packages/**` file (`git diff --stat
+      origin/main-tools...HEAD -- packages/` is empty), so the daemon code is
+      untouched. The biome `useTemplate` item at
+      `packages/cli/src/commands/verify.ts:153` is an info-only, pre-existing
+      diagnostic (biome exit 0; no `Found N error` line), not the failure. Gate
+      run 2 was started after the vocabulary fix; if TC-DAEMON-121 recurs it is
+      recorded as a base-quality flake, not this change's defect."
+    type: info
+    date: "2026-12-01"
+  - text: "Quality-gate run 2 (2026-12-01T05:10:37Z) PASS. `TMPDIR=$PWD/tmp/tmpdir
+      pnpm check` exit 0 with 13 790 pass / 4 skip / 0 fail across 13 794 tests
+      and 1 620 files in 1 315.80 s; every step green - lint (142 non-blocking
+      warnings), format:check, typecheck (6 packages + tests/types), test,
+      check:boundaries (541 modules, 1 770 dependencies), allowlist-tripwire,
+      memory-lint (0 errors), forbidden-literals (0 violations), new-code-naming
+      (2 635 files, 0 violations), vocabulary-prose (82 files, 0 unlisted),
+      namespace-tree, prompt-conformance (5 prompts), help-guide-coverage, and
+      exports-parity. The per-file table printed 1 620 rows, named the ten
+      slowest (queue-reconcile-bounds 2.5m and queue-reconcile-read-cost 2.5m
+      top), and carried `target = 0.1m` with two over-target marks; verdict
+      unchanged. The first-run TC-DAEMON-121 host-noise failure did not recur.
+      Range lint `./scripts/lint-commit-range.sh --base origin/main-tools` PASS:
+      31 commits, 0 offending, 0 rules hit, head c89a0d71. Log:
+      tmp/run-logs-runner/2026-12-01/051037-pnpm-check-rerun.log."
     type: info
     date: "2026-12-01"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
