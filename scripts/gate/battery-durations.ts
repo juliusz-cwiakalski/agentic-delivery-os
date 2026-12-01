@@ -751,9 +751,9 @@ const refusal = (code: MapRefusalCode, detail: string): MapRefusal => ({
  *
  * Absent text, unparseable YAML, an unknown `version`, a document missing
  * `entries` or `budgetMs`, and a shape violation (a non-array `suites`, a
- * wildcard or absolute prefix, a duplicate prefix, or an equal-length ambiguous
- * pair) are distinct named refusals, so a half-written file never reads as an
- * empty map.
+ * `suites` entry starting with `-` (flag-like), a wildcard or absolute prefix,
+ * or a duplicate prefix) are distinct named refusals, so a half-written file
+ * never reads as an empty map.
  */
 export const loadMap = (source: MapSource): AffectedMap | MapRefusal => {
   if (source.text === undefined) {
