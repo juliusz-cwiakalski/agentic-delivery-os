@@ -138,6 +138,8 @@ import {
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
+  declaredBindingEntries,
+  seatBindingRecordValues,
   corroborateDelivery,
   createDispatchLogSink,
   createStateSupervisionReadPort,
@@ -360,6 +362,7 @@ import {
   REPOS_COMMAND_FAMILY,
   type ReposHandoverGate,
   renderPriorIdentityNotice,
+  type SeatBindingSet,
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
@@ -3746,6 +3749,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               kind: "variable" as const,
               name: entry.name,
               ...(entry.optional === true ? { optional: true } : {}),
+              ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
             },
       );
 
@@ -3769,6 +3773,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         record: {
           DELIVERY_WORK_PATH: descriptor.workDirectory,
           ...worktreeEnvironment,
+          ...(dispatchSeatBindingSet === undefined
+            ? {}
+            : seatBindingRecordValues(dispatchSeatBindingSet)),
         },
       });
     };
@@ -3786,6 +3793,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * carried here — it travels on the spawn input as per-spawn data (DEC-16).
      */
     let dispatchHarnessFacts: ProductionHarnessFacts | undefined;
+
+    /**
+     * The binding set admission resolved for the run in flight (GH-422 F-1,
+     * DM-1): one resolution, read by the lane record, the environment record,
+     * the declared entries and the verification. Set by the admission gate;
+     * undefined before it runs and on a non-dispatch composition, which keeps
+     * the delivered minimal environment byte-for-byte.
+     */
+    let dispatchSeatBindingSet: SeatBindingSet | undefined;
 
     /** The gate the dispatch port reads; absent for the non-dispatch lanes. */
     const dispatchVersionGate = () =>
@@ -4980,14 +4996,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         },
         get environment(): readonly HarnessEnvironmentEntry[] {
           const declared = harnessEnvironmentEntries(settings);
+          // GH-422 F-3, DM-6/DEC-4: the derived binding entries are declared on
+          // the session-bearing path only, for the opencode kind (a harness that
+          // consumes variables), from the one binding set admission resolved.
+          // The bounded version probe builds its own minimal descriptor and
+          // stays byte-identical to the pre-change pin.
+          const binding =
+            settings.kind === "opencode" && dispatchSeatBindingSet !== undefined
+              ? declaredBindingEntries(dispatchSeatBindingSet)
+              : [];
           // The record channel (buildHarnessSpawnEnvironment: declared values
           // take precedence) composes PATH with the worktree bin leading it;
           // declaring TMPDIR anchors the scratch inside the worktree. Both are
           // bound through buildHarnessEnvironment's record below.
           return activeLaneEnvironment === undefined
-            ? declared
+            ? [...declared, ...binding]
             : [
                 ...declared,
+                ...binding,
                 { kind: "variable" as const, name: "PATH" },
                 { kind: "variable" as const, name: "TMPDIR" },
               ];

@@ -139,6 +139,14 @@ export type HarnessEnvironmentVariable = {
   readonly kind: "variable";
   readonly name: string;
   readonly optional?: boolean;
+  /**
+   * Additive optional, variable-only marker (GH-422 DM-6, DEC-4; the delivered
+   * `optional` precedent): a record-only entry takes its value from the
+   * validated record and from nowhere else — the parent environment is never
+   * read, probed or consulted for precedence for that name, and absence fails
+   * the spawn closed.
+   */
+  readonly valueFrom?: "record";
 };
 
 /** The declared credential reference entry (name plus reference). */

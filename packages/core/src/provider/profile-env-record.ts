@@ -21,6 +21,7 @@ import {
   type EnvRecordEntry,
   type ProviderEnvRecordPolicy,
   type ProviderProfileSeat,
+  type SeatBindingSet,
 } from "#contracts";
 
 export type EnvRecordErrorCode =
@@ -252,6 +253,14 @@ export type ProfileEnvRecordInput = {
   readonly seats: Readonly<Record<string, ProviderProfileSeat>>;
   readonly namePrefix: string;
   readonly policy?: ProviderEnvRecordPolicy;
+  /**
+   * The complete binding set (GH-422 DM-5, DEC-3): when supplied, the record is
+   * built AGENT-keyed — one entry per binding entry, named by the agent-keyed
+   * variable and valued by that agent's model — with no seat-keyed entry. The
+   * standalone `provider profile resolve --for-spawn` omits it and keeps the
+   * delivered seat-keyed output byte-for-byte.
+   */
+  readonly bindingSet?: SeatBindingSet;
 };
 
 /** The token a name grammar uses for an identity: upper-case, one `_` per run. */
@@ -294,22 +303,37 @@ export const buildProfileEnvRecord = (
   | { readonly ok: true; readonly record: EnvRecord }
   | { readonly ok: false; readonly error: EnvRecordValidationError } => {
   const entries: EnvRecordEntry[] = [];
-  for (const seatName of Object.keys(input.seats).sort()) {
-    const seat = input.seats[seatName];
-    if (seat === undefined) {
-      return {
-        ok: false,
-        error: {
-          code: "provider.env-record.malformed",
-          detail: `seat ${seatName} is not declared`,
-        },
-      };
+  if (input.bindingSet !== undefined) {
+    for (const entry of input.bindingSet.entries) {
+      if (entry.model === null) {
+        return {
+          ok: false,
+          error: {
+            code: "provider.env-record.malformed",
+            detail: `agent ${entry.agent} has no binding model`,
+          },
+        };
+      }
+      entries.push({ operation: "set", name: entry.variable, value: entry.model });
     }
-    entries.push({
-      operation: "set",
-      name: envRecordNameForSeat(seatName, seat, input.namePrefix),
-      value: input.seatModels[seatName] ?? seat.model,
-    });
+  } else {
+    for (const seatName of Object.keys(input.seats).sort()) {
+      const seat = input.seats[seatName];
+      if (seat === undefined) {
+        return {
+          ok: false,
+          error: {
+            code: "provider.env-record.malformed",
+            detail: `seat ${seatName} is not declared`,
+          },
+        };
+      }
+      entries.push({
+        operation: "set",
+        name: envRecordNameForSeat(seatName, seat, input.namePrefix),
+        value: input.seatModels[seatName] ?? seat.model,
+      });
+    }
   }
   const serialized = serializeEnvRecord(entries, input.policy);
   if (!serialized.ok) return serialized;

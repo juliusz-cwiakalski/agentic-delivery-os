@@ -12,6 +12,9 @@ import {
   type HarnessEnvironmentCredential,
   type HarnessEnvironmentVariable,
 } from "../../packages/core/src/contracts/index";
+import { PRODUCTION_DEFAULTS } from "../../packages/core/src/config/defaults";
+import { resolveHarnessSettings } from "../../packages/core/src/config/harness";
+import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
 
 const ROOT = process.cwd();
 const HARNESS_CONTRACT = "packages/core/src/contracts/harness.ts";
@@ -75,5 +78,88 @@ describe("TC-HDA-001 additive, variable-only optional marker", () => {
       "refused",
       "timed-out",
     ]);
+  });
+});
+
+describe("GH-422 record-only marker: additive-optional, variable-only, mutually exclusive", () => {
+  const defaults = () =>
+    JSON.parse(JSON.stringify(PRODUCTION_DEFAULTS.harness)) as Record<string, unknown>;
+
+  const resolve = (environment: unknown) =>
+    resolveHarnessSettings({ harness: { ...defaults(), environment } });
+
+  test("an entry carrying both markers is config.value.invalid naming the field", () => {
+    const result = resolve([
+      { name: "PATH" },
+      { name: "HOME" },
+      { name: "DELIVERY_WORK_PATH" },
+      { name: "OC_RECORD_ONLY", valueFrom: "record", optional: true },
+    ]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("config.value.invalid");
+    expect(String(result.error.key)).toContain("harness.environment");
+  });
+
+  test("each marker alone validates", () => {
+    expect(resolve([{ name: "PATH" }, { name: "HOME" }, { name: "DELIVERY_WORK_PATH" }, { name: "OC_RECORD_ONLY", valueFrom: "record" }]).ok).toBe(true);
+    expect(resolve([{ name: "PATH" }, { name: "HOME" }, { name: "DELIVERY_WORK_PATH" }, { name: "OPTIONAL_ONLY", optional: true }]).ok).toBe(true);
+  });
+
+  test("the marker is refused on a credential entry", () => {
+    const result = resolve([
+      { name: "PATH" },
+      { name: "HOME" },
+      { name: "DELIVERY_WORK_PATH" },
+      { name: "TOKEN", credentialRef: "provider", valueFrom: "record" },
+    ]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("config.value.invalid");
+  });
+
+  test("record-only is absent from the credential contract and stays on the variable", () => {
+    const text = source();
+    const variableBlock = text.slice(
+      text.indexOf("export type HarnessEnvironmentVariable"),
+      text.indexOf("export type HarnessEnvironmentCredential"),
+    );
+    const credentialBlock = text.slice(
+      text.indexOf("export type HarnessEnvironmentCredential"),
+      text.indexOf("export type HarnessEnvironmentEntry"),
+    );
+    expect(variableBlock).toContain("valueFrom?: \"record\"");
+    expect(credentialBlock).not.toContain("valueFrom");
+  });
+
+  test("the shipped four-entry declaration is unchanged in name, order and optionality", () => {
+    expect(PRODUCTION_DEFAULTS.harness.environment).toEqual([
+      { name: "PATH" },
+      { name: "HOME" },
+      { name: "TMPDIR", optional: true },
+      { name: "DELIVERY_WORK_PATH" },
+    ]);
+  });
+
+  test("a record-only entry absent from the record fails closed with the delivered code", () => {
+    const built = buildHarnessSpawnEnvironment({
+      descriptor: {
+        kind: "opencode",
+        workDirectory: "/lane",
+        environment: [
+          { kind: "variable", name: "PATH" },
+          { kind: "variable", name: "HOME" },
+          { kind: "variable", name: "DELIVERY_WORK_PATH" },
+          { kind: "variable", name: "OC_MISSING_RECORD_ONLY", valueFrom: "record" },
+        ],
+      },
+      parentEnvironment: { PATH: "/bin", HOME: "/home/probe", DELIVERY_WORK_PATH: "/lane", OC_MISSING_RECORD_ONLY: "hostile/model" },
+      credentials: { resolve: () => ({ ok: false as const, source: "fixture" }) } as never,
+      record: { DELIVERY_WORK_PATH: "/lane" },
+    });
+    expect(built.ok).toBe(false);
+    if (built.ok) return;
+    expect(built.error.code).toBe("harness.spawn.variable-missing");
+    expect(built.error.field).toBe("OC_MISSING_RECORD_ONLY");
   });
 });

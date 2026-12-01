@@ -130,8 +130,32 @@ describe("TC-SEATB-BIND-001 one pure, total binding set", () => {
   });
 });
 
-describe("TC-SEATB-BIND-002 an override redirects the seat, never the variable", () => {
-  test("the redirected agent carries the override seat's model under its own variable", () => {
+describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
+  test("the lane record is built from the binding set with no name twice", () => {
+    const profiles = readProfiles(ROOT);
+    const delivery = profiles.profiles.delivery;
+    if (delivery === undefined) throw new Error("the delivery profile is absent");
+    const set = resolve(profiles);
+    const built = buildProfileEnvRecord({
+      seatModels: {},
+      seats: delivery.seats,
+      namePrefix: NAME_PREFIX,
+      bindingSet: set,
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.record.entries).toHaveLength(25);
+    expect(built.record.entries.map((entry) => entry.name)).toEqual(
+      set.entries.map((entry) => entry.variable),
+    );
+    const names = built.record.entries.map((entry) => entry.name);
+    expect(new Set(names).size).toBe(names.length);
+    // No seat-keyed entry survives: every name is an agent-keyed name.
+    for (const entry of set.entries) expect(names).toContain(entry.variable);
+  });
+});
+
+describe("TC-SEATB-BIND-002 an override redirects the seat, never the variable", () => {  test("the redirected agent carries the override seat's model under its own variable", () => {
     const profiles = withOverride();
     const provider = parseProviderConfiguration(
       parseYaml(readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8")),

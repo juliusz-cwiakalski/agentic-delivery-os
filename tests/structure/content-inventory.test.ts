@@ -42,6 +42,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveMetricsWindow",
   ],
   "core/src/domain/metrics-text.ts": ["renderMetricsHuman"],
+  "core/src/domain/seat-binding-env.ts": [
+    "declaredBindingEntries",
+    "seatBindingRecordValues",
+  ],
   "core/src/contracts/metrics.ts": [
     "ALARM_EVALUATION_STATUSES",
     "ALARM_KINDS",

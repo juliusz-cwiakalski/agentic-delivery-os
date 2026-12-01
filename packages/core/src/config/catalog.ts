@@ -430,6 +430,7 @@ const HARNESS_ENVIRONMENT_ENTRY = {
     credentialRef: { type: "string" },
     optional: { type: "boolean" },
     value: { type: "string" },
+    valueFrom: { type: "string" },
   },
 } as const satisfies CatalogField;
 

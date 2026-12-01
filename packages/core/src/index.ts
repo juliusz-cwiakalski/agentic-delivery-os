@@ -1674,6 +1674,10 @@ export {
 // token rule the seat-keyed name uses), exported at the package root for the
 // invariant and the composition.
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
+export {
+  declaredBindingEntries,
+  seatBindingRecordValues,
+} from "./domain/seat-binding-env.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {
   type MetricsLedgerComposition,

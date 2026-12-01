@@ -637,3 +637,69 @@ notes:
       — 4 pass, 0 fail.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 2 complete at commit 122da8a63a37511ed6e3b2aedd05738d6d04f84a
+      (TDR-0081 landed with its index row and register prose). The record is
+      tracked at `Proposed` with `decision_date: null`,
+      `links.supersedes: ["TDR-0040"]` and `links.superseded_by: []`; its
+      content was verified against spec v1.8 and test plan v1.12 and its eighth
+      dated revision records that verification and the citation sync (the plan
+      stays cited at the revision current at the commit). Both open questions it
+      owns are `[x]`: the reference-host one per R1/R6/R15, the copilot-template
+      one deferred by NG-11 (R13); revisit trigger 1 names R10, R2 and R16. The
+      index row landed verbatim immediately after the TDR-0080 row and the prose
+      verbatim at the end of the file after the lease sentence; the commit
+      staged the record and the index together with no stray, and TDR-0040 and
+      TDR-0054 are byte-unchanged. Verify:
+      `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
+      — 80 pass, 0 fail.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 3 complete at commit 0167c5517590282d14de18ba45efc71fe9cd46b9
+      (the binding set, the committed block and the invariant). The block lives
+      in `.opencode/opencode.jsonc` as 25 agent-keyed
+      `{env:OC_JAISHIP_AGENT_<TOKEN>_MODEL}` references, seeded by the
+      production derivation `envRecordNameForAgent`; the pure resolver
+      `resolveSeatBindingSet` lives in `packages/core/src/provider/seat-binding.ts`
+      over the three-source roster with the checkout identities injected; the
+      binding entry type and the string/entry bounds are contracts names in
+      `packages/core/src/contracts/dispatch.ts` and the contracts barrel. The
+      invariant `scripts/checks/harness-seat-binding.ts` is static and offline
+      under the declared working name `jaiship`, reads a DECLARED discovered
+      set (never the copilot template), reports 25 roster agents and the
+      configuration count, and fails by agent/class/file on the four drifts, on
+      a second discovered configuration and on a checkout agent no profile
+      binds. Gate position: the new member sits in the aggregate `check` chain
+      immediately after `id-prefix-register.ts` and before the three trailing
+      scans, and is its own step of the `ts-invariants` job after the delivered
+      invariant run block. The five chain pins, the topology `checkNames` entry
+      and the `parts.length` arithmetic moved by exactly one; the source
+      inventory, the ports contract inventory and the changeset
+      (`.changeset/gh-422-seat-model-binding-minor.md`, five packages at minor)
+      are declared pins. Verify: the three phase lines (config/roster/set and
+      the delivered provider controls; the invariant and the five pins plus the
+      two inventories and the changeset; the invariant script, `ci-topology`,
+      `ci-bindingness` and `pnpm check:boundaries`) all exit 0 — 63 pass,
+      128 pass, 154 pass and four green scripts, 0 fail everywhere. The
+      FAIL-branch AGENTS.md line did not run, because the probe selected the
+      configuration carrier. AGENTS.md is byte-unchanged.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 4 scope deviation, declared before the phase commit. The plan
+      places the record-only marker's cross-field validation on
+      `packages/core/src/config/catalog.ts:425-434` ("where the cross-field rule
+      lives"). That is not true in the code: the catalog holds only the
+      declarative entry shape; the runtime rule lives in
+      `packages/core/src/config/harness.ts` (`resolveHarnessSettings`, the
+      `harness.environment` loop). AC-F3-2's `config.value.invalid` for
+      record-only plus optional, and the refusal of the marker on a credential
+      entry, cannot be produced from the catalog. Phase 4 therefore edits that
+      one file — `packages/core/src/config/harness.ts` — beside the declared
+      `catalog.ts` shape, and declares it here instead of silently widening the
+      scope. It is the only path this phase touches that its declared scope does
+      not name; every other edit is declared. `packages/core/src/index.ts` is a
+      declared barrel (phase 3, phase 5) and carries the new module's exports.
+    type: info
+    date: "2026-12-01"
