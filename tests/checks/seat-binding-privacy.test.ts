@@ -83,7 +83,11 @@ export const hasAbsoluteUserPath = (text: string): boolean => /\/(?:home|Users)\
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
 describe("TC-SEATB-VIEW-004 privacy scan: the evidence files", () => {
-  const evidenceFiles = [`${CHANGE_FOLDER}/substitution-probe.md`];
+  const evidenceFiles = [
+    `${CHANGE_FOLDER}/substitution-probe.md`,
+    // GH-422 TC-SEATB-EVID-002: the reference-host pivot's evidence.
+    `${CHANGE_FOLDER}/reference-host-pivot.md`,
+  ];
 
   for (const file of evidenceFiles) {
     test(`${file} carries no forbidden class and no account figure`, () => {
