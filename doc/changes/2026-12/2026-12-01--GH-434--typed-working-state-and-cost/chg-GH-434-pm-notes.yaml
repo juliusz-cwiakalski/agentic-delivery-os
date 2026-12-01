@@ -653,3 +653,24 @@ notes:
       that this phase's own format:check gate requires."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 3 complete: the write transaction and the state generation.
+      Commit 39e97db885e3034b558445320023ed41cc84b0d6 (plan v1.7 phase 3 scope).
+      New domain modules change-lock.ts (8 x 25 ms bounded retry through the
+      injected sleeper, typed change.lock.busy with the age and the over-stale
+      report, host-local path), change-generation.ts (gen-<n> over the event count,
+      the tail identity and the sorted artifact digests) and
+      change-write-transaction.ts (the declared order exactly once: resolve, lock,
+      idempotency receipt, committed-blob comparison, expected revision,
+      generation, role, whole-file validation, same-directory temp plus rename,
+      optional state event, stage-only-written files through the commit port,
+      release, report; every refusal restores the previous bytes), the change
+      ports in contracts/ports.ts, the two repair-trailer keys in
+      contracts/commit.ts with the intact-trailer helpers in commit-message.ts,
+      and the filesystem store/lock adapter change-open-items.ts. Evidence: all 10
+      verify lines exit 0 — write-transaction/lock/revision/generation/
+      idempotency/prevalidation/classification/open-items-validation 45 tests 0
+      fail, latency+determinism 4 pass, commit pin suites 86 pass, contract and
+      content inventories 28 pass, typecheck, check:boundaries, format:check and
+      git diff --check clean, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
