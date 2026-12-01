@@ -4,8 +4,8 @@
  * One statement of the delivered 23-family base (steer at index 22), one of the
  * metrics-mounted 24-family set (GH-299), the merged 25-family set (GH-295
  * appends `supervise`), the 26-family set GH-346 appends `install` to, and the
- * 27-family set GH-350 appends `provider` to, plus the pinning files every
- * count must move in.
+ * 34-family set GH-434 moves `state` and `decisions` into, plus the pinning
+ * files every count must move in.
  */
 
 /** The families through GH-298: 23 entries with steer last. */
@@ -54,10 +54,22 @@ export const INSTALL_MOUNTED_FAMILIES = [...PRODUCTS_MOUNTED_FAMILIES, "install"
 /** The mounted set after GH-348: loop appended as the twenty-ninth family. */
 export const LOOP_MOUNTED_FAMILIES = [...INSTALL_MOUNTED_FAMILIES, "loop"] as const;
 
-/** The mounted set after GH-416: provider 30th, push 31st and sync 32nd and last. */
-export const MOUNTED_FAMILIES = [...LOOP_MOUNTED_FAMILIES, "provider", "push", "sync"] as const;
+/**
+ * The mounted set after GH-416: provider 30th and push 31st.
+ *
+ * GH-434 appends the typed working-state and decisions families before the tail:
+ * state 32nd, decisions 33rd, sync 34th and last.
+ */
+export const MOUNTED_FAMILIES = [
+  ...LOOP_MOUNTED_FAMILIES,
+  "provider",
+  "push",
+  "state",
+  "decisions",
+  "sync",
+] as const;
 
-/** The suites that pin the family count and must all read 32. */
+/** The suites that pin the family count and must all read 34. */
 export const PINNING_FILES = [
   "tests/structure/entrypoint-bin.test.ts",
   "tests/structure/steer-mounting.test.ts",

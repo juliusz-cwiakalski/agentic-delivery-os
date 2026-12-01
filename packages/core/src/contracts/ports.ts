@@ -394,7 +394,8 @@ export type ChangeRepositoryPort = {
   readonly commit: (
     request: ChangeCommitRequest,
   ) => Promise<
-    { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly code: string; readonly detail: string }
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
 };
 

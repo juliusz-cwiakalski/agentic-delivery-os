@@ -29,7 +29,8 @@ export type StateCommandRuntime = {
   readonly commit: (
     request: ChangeCommitRequest,
   ) => Promise<
-    { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly code: string; readonly detail: string }
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
 };
 
@@ -57,7 +58,7 @@ const repairHandler = async (
   const ref = positionals[1];
   const file = stringFlag(flags, "--file");
   if (ref === undefined || !/^[A-Z][A-Z0-9]*-[0-9]+$/u.test(ref) || file === undefined) {
-    return invocationFailure('state repair requires: repair <ref> --file <path>');
+    return invocationFailure("state repair requires: repair <ref> --file <path>");
   }
   const workingBytes = runtime.readFile(file);
   if (workingBytes === undefined) {

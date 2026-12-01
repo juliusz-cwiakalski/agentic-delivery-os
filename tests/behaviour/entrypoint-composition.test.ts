@@ -46,6 +46,8 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "loop",
   "provider",
   "push",
+  "state",
+  "decisions",
   "sync",
 ];
 
@@ -85,7 +87,7 @@ describe("TC-ENTRY-009 composition honesty", () => {
   test("extra registrations are dropped, not advertised", () => {
     const selected = selectPromptRequiredProgram(withExtras());
     expect(Object.keys(selected.commands).sort()).toEqual([...EXPECTED].sort());
-    for (const absent of ["state", "mcp", "config", "doctor"]) {
+    for (const absent of ["mcp", "config", "doctor"]) {
       expect(Object.keys(selected.commands)).not.toContain(absent);
     }
   });
@@ -98,7 +100,7 @@ describe("TC-ENTRY-009 composition honesty", () => {
   });
 
   test("an uncomposed command fails closed through fallback.internal", async () => {
-    for (const command of ["state", "mcp", "frobnicate"]) {
+    for (const command of ["mcp", "frobnicate", "config"]) {
       const run = await invoke(["--json", command]);
       expect(run.exitCode).toBe(2);
       const envelope = JSON.parse(run.stdout) as {
@@ -119,7 +121,7 @@ describe("TC-ENTRY-009 composition honesty", () => {
   });
 
   test("an uncomposed invocation never returns a silent success", async () => {
-    const run = await invoke(["--json", "state"]);
+    const run = await invoke(["--json", "mcp"]);
     const envelope = JSON.parse(run.stdout) as { data?: unknown; error?: { code?: string } };
     expect(envelope.data).toBeUndefined();
     expect(envelope.error?.code).toBe("fallback.internal");

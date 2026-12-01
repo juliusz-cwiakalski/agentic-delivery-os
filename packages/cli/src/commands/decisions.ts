@@ -5,7 +5,9 @@
  * through the typed write transaction; `decisions close` removes it, and the
  * commit is the record. No next-actions list is ever produced (NG-3, DEC-15).
  */
-import { addOpenItem, deriveChangeIdempotencyKey,
+import {
+  addOpenItem,
+  deriveChangeIdempotencyKey,
   highestRef,
   removeOpenItem,
 } from "@delivery-os/core";
@@ -64,7 +66,7 @@ const addHandler = async (
   if (!read.ok) return changeFailure(read.code, read.detail);
   const itemRef = highestRef(read.document) + 1;
   const key = deriveChangeIdempotencyKey(["decisions", "add", ref, itemRef, text]);
-  const outcome = await runtime.change.write({
+  const outcome = await runtime.change.apply({
     changeRef: ref,
     role: "pm",
     idempotencyKey: key,
@@ -108,7 +110,7 @@ const closeHandler = async (
     return changeFailure("decisions.unknown-id", `decision ${String(itemRef)} is not open`);
   }
   const key = deriveChangeIdempotencyKey(["decisions", "close", ref, itemRef]);
-  const outcome = await runtime.change.write({
+  const outcome = await runtime.change.apply({
     changeRef: ref,
     role: "pm",
     idempotencyKey: key,

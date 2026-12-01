@@ -800,13 +800,14 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "177 entries",
       "176 delivered rows",
       "BASELINE_ROWS.length + 143",
+      "family count (32)",
     ],
     required: [
       "185 entries",
       "184 delivered rows",
       "76 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 151",
-      "family count (32)",
+      "family count (34)",
     ],
   },
   {
@@ -1621,7 +1622,17 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "at exactly 30 families",
       "the twenty-sixth prompt-required family",
     ],
-    required: ["exactly 32", "at exactly 32 families", "the twenty-eighth prompt-required family"],
+    stale: [
+      "65-member allowlist",
+      "exactly 29",
+      "at exactly 29 families",
+      "exactly 30",
+      "at exactly 30 families",
+      "the twenty-sixth prompt-required family",
+      "exactly 32",
+      "at exactly 32 families",
+    ],
+    required: ["exactly 34", "at exactly 34 families", "the twenty-eighth prompt-required family"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1637,7 +1648,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "family count (30)",
       "family-count pins read 30",
     ],
-    required: ["32-family mount", "twenty-fourth prompt-required command family"],
+    stale: ["32-family mount"],
+    required: ["34-family mount", "twenty-fourth prompt-required command family"],
   },
   {
     page: "doc/00-index.md",
@@ -1677,9 +1689,16 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "Mounted as the 28th prompt-required family",
       "the prompt-required inventory is exactly 30 with `loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last, `install` 26th, and `supervise` 25th",
     ],
+    stale: [
+      "Delivered subcommands: `resolve` (one chain decision",
+      "with eight skip reasons",
+      "Mounted as the 28th prompt-required family",
+      "the prompt-required inventory is exactly 30 with `loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last, `install` 26th, and `supervise` 25th",
+      "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
+    ],
     required: [
       "Mounted as the 30th prompt-required family",
-      "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
+      "the prompt-required inventory is exactly 34 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `state` 32nd, `decisions` 33rd, `sync` 34th and last, and `supervise` 25th",
       "`simulate --fixture <path>`",
       "`migrate legacy",
       "nine skip reasons",
@@ -2394,17 +2413,25 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the twenty-eighth prompt-required one, after `loop`",
       "the twenty-eighth prompt-required family, after",
       "the 30-family mount",
+      "the 32-family mount",
     ],
     required: [
       "the thirtieth prompt-required one, after `loop`",
       "the thirtieth prompt-required family, after",
-      "the 32-family mount",
+      "the 34-family mount",
     ],
   },
   {
     page: "doc/spec/features/feature-board.md",
     stale: ["27-family counts", "28-family counts", "29-family counts", "30-family counts"],
-    required: ["32-family counts"],
+    stale: [
+      "27-family counts",
+      "28-family counts",
+      "29-family counts",
+      "30-family counts",
+      "32-family counts",
+    ],
+    required: ["34-family counts"],
   },
   {
     page: "doc/quality/test-specs/test-spec-loop-supervision.md",
@@ -2413,7 +2440,7 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the prompt-required set at 30 families with `sync` last, `push` 29th, `provider` 28th, and `loop` 27th",
     ],
     required: [
-      "the prompt-required set at 32 families with `sync` last, `push` 31st, `provider` 30th, and `loop` 29th",
+      "the prompt-required set at 34 families with `sync` last, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th",
     ],
   },
 ];
@@ -2477,10 +2504,10 @@ describe("GH-350 documentation truth: the mount pages state 30 families", () => 
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replaceAll("the 32-family mount", "the current mount")
+        ? (pageText(page) ?? "").replaceAll("the 34-family mount", "the current mount")
         : pageText(page);
     expect(gh350TruthViolations(GH350_TRUTH_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: the 32-family mount",
+      "missing required phrase: the 34-family mount",
     );
   });
 

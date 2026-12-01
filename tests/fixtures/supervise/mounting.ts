@@ -36,8 +36,9 @@ export const BASE_FAMILIES = [
  * (GH-299), supervise as the twenty-fifth (GH-295), GH-408's `products` and
  * `clones` as the twenty-sixth and twenty-seventh, GH-346's `install` as the
  * twenty-eighth, GH-348's `loop` as the twenty-ninth, GH-350's `provider`
- * as the thirtieth, GH-416's `push` as the thirty-first, and GH-412's `sync`
- * as the thirty-second and last.
+ * as the thirtieth, GH-416's `push` as the thirty-first, GH-434's `state` as
+ * the thirty-second and `decisions` as the thirty-third, and GH-412's `sync`
+ * as the thirty-fourth and last.
  */
 export const MOUNTED_FAMILIES = [
   ...BASE_FAMILIES,
@@ -49,5 +50,7 @@ export const MOUNTED_FAMILIES = [
   "loop",
   "provider",
   "push",
+  "state",
+  "decisions",
   "sync",
 ] as const;

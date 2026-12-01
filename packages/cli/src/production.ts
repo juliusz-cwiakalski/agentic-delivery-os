@@ -23,6 +23,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  CHANGE_LOCK_MAX_ATTEMPTS,
+  CHANGE_LOCK_RETRY_MS,
+  CHANGE_LOCK_STALENESS_MS,
+  COMMIT_TYPES,
+} from "@delivery-os/core/contracts";
+import { relative as relativePath } from "node:path";
 import {
   type ChildRunner,
   createCredentialResolver,
@@ -53,6 +62,10 @@ import {
   preserveCorruptHostIndex,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
+  changeLockFilePath,
+  createChangeLockPort,
+  createChangeOpenItemsStore,
+  parseConfigYaml,
   readCommittedConfigDocument,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
@@ -260,6 +273,12 @@ import {
   type VerifyDocumentClassification,
   validateProjectGroupsDocument,
   type WorkspaceLocatedMember,
+  emptyOpenItemsDocument,
+  type ChangeRegisterGrammarValue,
+  parseCapsuleEvents,
+  parseOpenItemsValue,
+  runChangeWrite,
+  validateOpenItemsDocument,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import {
@@ -414,7 +433,9 @@ import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daem
 import {
   type ConfigProgramOptions,
   type CoordinatorComposition,
+  createCapsuleProducerPort,
   createCloseoutComposition,
+  createCommitCommandRuntime,
   createConfigProgram,
   createDispatchCommandRuntime,
   createDispatchGateRuntime,
@@ -7191,6 +7212,175 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     };
 
+    // GH-434: the typed working-state arm. One change store, one host-local
+    // lock, the delivered capsule append runtime, the delivered commit
+    // primitive (no shell-out and no second commit path), and the injected
+    // register grammar mapped from the delivered loader's row facts.
+    const readCommittedBlob = (file: string): string | undefined => {
+      try {
+        const relativeFile = file.startsWith(`${checkoutRoot}/`)
+          ? relativePath(checkoutRoot, file)
+          : file;
+        return execFileSync("git", ["show", `HEAD:${relativeFile}`], {
+          cwd: checkoutRoot,
+          encoding: "utf8",
+        });
+      } catch {
+        return undefined;
+      }
+    };
+    const changeStore = createChangeOpenItemsStore({
+      changesDirectory,
+      committedBlob: readCommittedBlob,
+    });
+    const changeLockPort = createChangeLockPort({ nowMs });
+    const decodeChangeDocument = (text: string): unknown => {
+      const parsed = parseConfigYaml(text, "repository-committed", "open-items");
+      return parsed.ok ? parsed.facts.values : undefined;
+    };
+    const changeCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    const changeGenerationFacts = (
+      folder: string,
+    ): {
+      eventCount: number;
+      tailEventKey?: string;
+      artifacts: { name: string; contentHash: string }[];
+    } => {
+      const eventsFile = `${folder}/events.jsonl`;
+      let eventCount = 0;
+      let tailEventKey: string | undefined;
+      if (existsSync(eventsFile)) {
+        const read = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+        if (read.ok && read.events.length > 0) {
+          eventCount = read.events.length;
+          tailEventKey = read.events[read.events.length - 1]?.eventKey;
+        }
+      }
+      const artifacts: { name: string; contentHash: string }[] = [];
+      for (const name of existsSync(folder) ? readdirSync(folder).sort() : []) {
+        if (!name.endsWith("-open-items.yaml")) continue;
+        const text = readFileSync(`${folder}/${name}`, "utf8");
+        artifacts.push({
+          name,
+          contentHash: createHash("sha256").update(text).digest("hex"),
+        });
+      }
+      return {
+        eventCount,
+        ...(tailEventKey === undefined ? {} : { tailEventKey }),
+        artifacts,
+      };
+    };
+    const commitTypedWrite = async (request: {
+      readonly files: readonly string[];
+      readonly subject: string;
+      readonly body?: string;
+    }): Promise<
+      | { readonly ok: true; readonly sha: string }
+      | { readonly ok: false; readonly code: string; readonly detail: string }
+    > => {
+      const header = /^([a-z]+)\(([^)]+)\): (.+)$/u.exec(request.subject);
+      if (header === null) {
+        return {
+          ok: false,
+          code: "commit.commitlint-failed",
+          detail: "the subject is not a header",
+        };
+      }
+      const type = header[1] ?? "";
+      const ref = header[2] ?? "";
+      const commitType = (COMMIT_TYPES as readonly string[]).includes(type)
+        ? (type as (typeof COMMIT_TYPES)[number])
+        : "feat";
+      const baseline = (await commitRuntime.currentHead()) ?? "";
+      const outcome = await commitRuntime.runAct({
+        mode: "standalone",
+        skeleton: {
+          ref,
+          refSource: "argument",
+          type: commitType,
+          scope: ref,
+          breaking: false,
+        },
+        scope: { paths: request.files, source: "plan-union" },
+        requiresBody: false,
+        dryRun: false,
+        baselineHead: baseline,
+        draft: {
+          subject: request.subject,
+          ...(request.body === undefined ? {} : { body: request.body }),
+          breaking: false,
+        },
+      });
+      if (outcome.kind === "failure") {
+        return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
+      }
+      if (outcome.kind === "no-pending-work") {
+        return { ok: false, code: "commit.staging-blocked-untracked", detail: "nothing to commit" };
+      }
+      return { ok: true, sha: outcome.commitSha ?? "" };
+    };
+    const commitRuntime = createCommitCommandRuntime(commitOptions);
+    const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
+      clockIso: nowIso,
+      read: (ref: string) => {
+        const located = changeStore.resolve(ref);
+        if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+        const text = changeStore.read(located.file);
+        if (text === undefined) {
+          return {
+            ok: true,
+            document: emptyOpenItemsDocument(ref, "blockers list@0.1.0"),
+          };
+        }
+        const parsed = parseOpenItemsValue(decodeChangeDocument(text));
+        return parsed.ok
+          ? { ok: true, document: parsed.document }
+          : {
+              ok: false,
+              code: "change.schema.invalid",
+              detail: `${located.file}: ${parsed.issues[0]?.field ?? "document"} ${parsed.issues[0]?.detail ?? ""}`,
+            };
+      },
+      apply: (request: Parameters<typeof runChangeWrite>[1]) =>
+        runChangeWrite(
+          {
+            clock: { nowIso },
+            store: changeStore,
+            repository: { commit: commitTypedWrite },
+            decode: decodeChangeDocument,
+            lockPath: changeLockFilePath(hostRoot, request.changeRef),
+            lock: {
+              port: changeLockPort,
+              sleep: (milliseconds) => {
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+              },
+              maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+              retryMs: CHANGE_LOCK_RETRY_MS,
+              stalenessMs: CHANGE_LOCK_STALENESS_MS,
+            },
+            generationFacts: changeGenerationFacts,
+            validate: (document) =>
+              validateOpenItemsDocument(document, { grammar: registerGrammarValue(cwd) }),
+            capsule: {
+              append: (event) => {
+                const appended = changeCapsule.append({
+                  changeRef: event.changeRef,
+                  writer: "contract",
+                  kind: event.kind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                  runId: "change-write",
+                });
+                return appended.ok
+                  ? { ok: true, appended: appended.appended }
+                  : { ok: false, code: appended.code, detail: appended.detail };
+              },
+            },
+          },
+          request,
+        ),
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -7241,6 +7431,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         store,
         clock: { nowMs, nowIso },
         newFenceToken,
+        change: changeArm,
+      },
+      decisions: { change: changeArm },
+      state: {
+        repairedBy: "pm",
+        readFile: (path) => {
+          try {
+            return readFileSync(path, "utf8");
+          } catch {
+            return undefined;
+          }
+        },
+        committedBlob: readCommittedBlob,
+        decode: decodeChangeDocument,
+        writeFile: (path, text) => {
+          writeFileSync(path, text);
+        },
+        commit: commitTypedWrite,
       },
       dispatch,
       verify: {
@@ -7591,5 +7799,82 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? [UNBOUND_SCOPE_WARNING, ...maintenanceWarnings, ...compositionNotices]
         : [...maintenanceWarnings, ...compositionNotices];
     return warnings.length === 0 ? installProgram : withScopeWarnings(installProgram, warnings);
+  };
+};
+
+/**
+ * Map the register's declared rows into the injected grammar value (DEC-17).
+ *
+ * One read of the committed register per composition, through the delivered
+ * YAML parser, projected to the contract value; the pure domain never parses it
+ * and no `packages/**` file imports `scripts/**`. The register document stays
+ * the only source of rows.
+ */
+const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
+  const fallback: ChangeRegisterGrammarValue = {
+    schemaVersion: "id-prefix-register.v1",
+    separator: "-",
+    prefixPattern: "^[A-Z][A-Z0-9_]*$",
+    segmentPattern: "^[A-Z][A-Z0-9_]*$",
+    numericPattern: "^[0-9]+$",
+    casePolicy: "uppercase",
+    rows: [],
+  };
+  const path = `${root.replace(/\/+$/u, "")}/doc/planning/concepts/id-prefix-register.yaml`;
+  if (!existsSync(path)) return fallback;
+  const parsed = parseConfigYaml(readFileSync(path, "utf8"), "repository-committed", path);
+  if (!parsed.ok) return fallback;
+  const values = parsed.facts.values;
+  const record = (value: unknown): Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  const rules = record(record(values).rules);
+  const grammar = record(rules.grammar);
+  const rows: {
+    prefix: string;
+    bodyStyle: "slug" | "numeric";
+    widths: readonly number[];
+    scoped: boolean;
+  }[] = [];
+  for (const raw of Array.isArray(record(values).rows) ? (record(values).rows as unknown[]) : []) {
+    const row = record(raw);
+    const prefix = row.prefix;
+    const bodyStyle = row.bodyStyle;
+    if (typeof prefix !== "string" || (bodyStyle !== "slug" && bodyStyle !== "numeric")) continue;
+    const widthsRecord = record(row.widths);
+    const widths = Array.isArray(widthsRecord.accepted)
+      ? (widthsRecord.accepted as unknown[]).filter(
+          (width): width is number => typeof width === "number",
+        )
+      : [];
+    rows.push({ prefix, bodyStyle, widths, scoped: row.scoped === true });
+  }
+  return {
+    schemaVersion:
+      typeof record(values).schema_version === "string"
+        ? String(record(values).schema_version)
+        : fallback.schemaVersion,
+    separator: typeof grammar.separator === "string" ? grammar.separator : fallback.separator,
+    prefixPattern:
+      typeof grammar.segmentPattern === "string" ? grammar.segmentPattern : fallback.prefixPattern,
+    segmentPattern:
+      typeof grammar.segmentPattern === "string" ? grammar.segmentPattern : fallback.segmentPattern,
+    numericPattern:
+      typeof grammar.numericPattern === "string" ? grammar.numericPattern : fallback.numericPattern,
+    casePolicy: typeof grammar.casePolicy === "string" ? grammar.casePolicy : fallback.casePolicy,
+    ...(typeof grammar.prefixMinLength === "number"
+      ? { prefixMinLength: grammar.prefixMinLength }
+      : {}),
+    ...(typeof grammar.prefixMaxLength === "number"
+      ? { prefixMaxLength: grammar.prefixMaxLength }
+      : {}),
+    ...(typeof grammar.segmentWordMinLength === "number"
+      ? { segmentWordMinLength: grammar.segmentWordMinLength }
+      : {}),
+    ...(typeof grammar.segmentWordMaxLength === "number"
+      ? { segmentWordMaxLength: grammar.segmentWordMaxLength }
+      : {}),
+    rows,
   };
 };

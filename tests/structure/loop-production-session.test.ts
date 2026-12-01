@@ -96,11 +96,11 @@ const invokeLoop = async (input: {
 
 describe("the inventory repin makes loop prompt-required", () => {
   test("the prompt-required set is 32 with loop 29th, provider 30th, push 31st, sync last, and install immediately before loop", () => {
-    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(32);
+    expect([...PROMPT_REQUIRED_COMMANDS]).toHaveLength(34);
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("loop");
   });
 });
 

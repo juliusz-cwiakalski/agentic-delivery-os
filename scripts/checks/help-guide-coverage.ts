@@ -15,6 +15,7 @@ export const COVERAGE_PATH = "tests/fixtures/help-guide/coverage.json";
 const PAGE_ROOT = "doc/planning/oss-tooling/milestones/m1/commands";
 const M2_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m2/commands";
 const M4_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m4/commands";
+const M6_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
 
 export type CoverageInventory = {
   readonly schemaVersion: string;
@@ -57,6 +58,11 @@ const pageFor = (command: string): string => {
   // M4 root; the M1 snapshot root must never serve them.
   if (command === "products") return `${M4_PAGE_ROOT}/products.md`;
   if (command === "clones") return `${M4_PAGE_ROOT}/clones.md`;
+  // GH-434: the typed working-state and decisions families are new, so they
+  // document themselves in their own M6 root; the M1 state-layer snapshot page
+  // stays byte-unchanged.
+  if (command === "state") return `${M6_PAGE_ROOT}/state.md`;
+  if (command === "decisions") return `${M6_PAGE_ROOT}/decisions.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

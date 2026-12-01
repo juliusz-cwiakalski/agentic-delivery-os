@@ -84,7 +84,10 @@ describe("TC-STATE-015 the state generation", () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());
     const observed = harness.generation();
-    const outcome = await runChangeWrite(harness.runtime, request({ expectedGeneration: observed }));
+    const outcome = await runChangeWrite(
+      harness.runtime,
+      request({ expectedGeneration: observed }),
+    );
     expect(outcome.ok).toBe(true);
   });
 

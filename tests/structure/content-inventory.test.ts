@@ -2590,6 +2590,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/commit.ts": ["createCommitCommandDefinition", "planPhaseForLifecycle"],
   "cli/src/commands/closeout.ts": ["createCloseoutCommandDefinition"],
   "cli/src/commands/db.ts": ["createDbCommandDefinition"],
+  "cli/src/commands/decisions.ts": ["createDecisionsCommandDefinition"],
+  "cli/src/commands/state.ts": ["createStateCommandDefinition"],
   "cli/src/commands/board.ts": ["createBoardCommandDefinition"],
   "cli/src/commands/blockers.ts": ["createBlockersCommandDefinition"],
   "cli/src/commands/doctor.ts": ["createDoctorCommandDefinition"],

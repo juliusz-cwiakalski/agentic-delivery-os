@@ -101,8 +101,26 @@ const m2PageEntry =
 
 /** The M4-rooted family pages (GH-346): the install lifecycle's own milestone. */
 const M4_REFERENCE_ROOT = "doc/planning/oss-tooling/milestones/m4";
+const M6_REFERENCE_ROOT = "doc/planning/oss-tooling/milestones/m6";
 
 /** An M4-rooted family page for one named reference page. */
+const m6PageEntry =
+  (pageName: string) =>
+  (
+    path: readonly string[],
+    summary: string,
+    usage: readonly string[],
+    options: readonly (readonly [string, string])[],
+    examples: readonly string[],
+  ): HelpEntry => ({
+    path,
+    summary,
+    usage,
+    options: [...options, ...GLOBAL_OPTIONS],
+    examples,
+    seeAlso: [pageIn(M6_REFERENCE_ROOT, pageName)],
+  });
+
 const m4PageEntry =
   (pageName: string) =>
   (
@@ -1396,7 +1414,32 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [],
     ["<binary> push GH-242"],
   ),
-  // GH-412: the lane's sync before the pull request is the thirtieth and last.
+  // GH-434: the typed working-state family documents itself in the M6 root.
+  m6PageEntry("state")(
+    ["state"],
+    "Repair a tool-written open-items file to its canonical emission without changing a parsed value",
+    ["<binary> state repair <ref> --file <path>"],
+    [["--file <path>", "The open-items file the lint --open-items target rejects"]],
+    [
+      "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
+    ],
+  ),
+  // GH-434: the decisions family documents itself in the M6 root.
+  m6PageEntry("decisions")(
+    ["decisions"],
+    "Record and close a decision to take in the change's typed open-items store",
+    [
+      "<binary> decisions add <ref> <text> --owner <owner> --due <PH-id> [--cites a,b]",
+      "<binary> decisions close <ref> <item-ref>",
+    ],
+    [
+      ["--owner <owner>", "The decision's owner"],
+      ["--due <PH-id>", "The phase reference the decision is due by"],
+      ["--cites <list>", "Comma-separated identifiers the decision cites"],
+    ],
+    ['<binary> decisions add GH-434 "Choose the lock path" --owner pm --due PH-03'],
+  ),
+  // GH-412: the lane's sync before the pull request is the thirty-second and last.
   m4PageEntry("sync")(
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",

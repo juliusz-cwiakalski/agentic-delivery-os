@@ -42,9 +42,11 @@ describe("TC-STATE-025 pre-landing validation", () => {
     // The second write validates again: the lint verdict of the first is not reused.
     harness.setNow("2026-12-01T11:00:00Z");
     expect(
-      (await runChangeWrite(runtime, {
-        ...request({ idempotencyKey: "idem-ffffffffffffffffffffffffffffffff" }),
-      })).ok,
+      (
+        await runChangeWrite(runtime, {
+          ...request({ idempotencyKey: "idem-ffffffffffffffffffffffffffffffff" }),
+        })
+      ).ok,
     ).toBe(true);
     expect(validations).toBe(2);
   });
