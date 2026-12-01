@@ -635,3 +635,21 @@ notes:
       and four `INS-` slices, and the `INS` register row are in the tree."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 2 complete: the open-items domain. Commit
+      8dab79351282fb4f4a519bc7cd3d8c4734aa277e (plan v1.7 phase 2 scope). New
+      pure modules change-open-items.ts (closed header/list/item key sets in both
+      directions, the question-default/owner-gate expiry inversion, ref as a
+      positive integer, the injected-grammar identifier validation with the
+      scoped form, PH-/DEC- reference resolution and the command policy, the
+      secret scan that names the field only, the one canonical YAML emitter and
+      the byte cap, revision/receipt arithmetic, ranking) and change-repair.ts
+      (canonical / formatting-only / value-change / unparseable, never guessing a
+      value). Evidence: all 8 verify lines exit 0 — open-items suites 29 tests 0
+      fail, fixture-privacy 3 pass, content+port inventories 28 pass, typecheck,
+      check:boundaries, format:check and git diff --check clean, plan validate
+      valid/ready. The commit also carries a formatting-only normalization of
+      tests/fixtures/ports/v1-contract-inventory.json (biome's JSON short-array
+      rule; one line, no value change) that phase 1's commit left unformatted and
+      that this phase's own format:check gate requires."
+    type: info
+    date: "2026-12-01"
