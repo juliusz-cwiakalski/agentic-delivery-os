@@ -293,9 +293,15 @@ export const runChangeWrite = async (
       }
     }
 
-    // 12. Stage only the written files and commit through the delivered primitive.
+    // 12. Stage only the written files — the target plus the change folder's
+    //     `events.jsonl` when the state event was appended — and commit through
+    //     the delivered primitive.
+    const writtenFiles =
+      request.stateEvent === undefined
+        ? [resolved.file]
+        : [resolved.file, `${resolved.folder}/events.jsonl`];
     const commitRequest: ChangeCommitRequest = {
-      files: [resolved.file],
+      files: writtenFiles,
       subject: request.message.subject,
       ...(request.message.body === undefined ? {} : { body: request.message.body }),
     };

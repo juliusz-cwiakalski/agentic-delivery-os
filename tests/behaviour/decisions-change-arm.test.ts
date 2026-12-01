@@ -115,12 +115,60 @@ describe("TC-STATE-023 the decisions family", () => {
 
   test("closing an unknown decision refuses by identity", async () => {
     const { runtime, recorded } = harness(emptyOpenItemsDocument(REF, "t"));
-    expect((await run(runtime, ["close", REF, "9"])).error?.code).toBe("decisions.unknown-id");
+    expect((await run(runtime, ["close", REF, "9"])).error?.code).toBe("change.decision.unknown");
     expect(recorded.writes).toHaveLength(0);
   });
 
   test("an unknown verb is an invocation refusal", async () => {
     const { runtime } = harness(emptyOpenItemsDocument(REF, "t"));
     expect((await run(runtime, ["list", REF])).error?.code).toBe("fallback.invocation");
+  });
+});
+
+describe("GH-434 F-3 the decisions key replays a real retry", () => {
+  test("a second identical decisions add returns the recorded item and appends none", async () => {
+    const { runChangeWrite } = await import(
+      "../../packages/core/src/domain/change-write-transaction"
+    );
+    const { makeTxnHarness, seededDocument, TXN_REF } = await import(
+      "../fixtures/change-txn/harness"
+    );
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    let revision = 0;
+    const realArm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => {
+        const doc = harness.current();
+        return doc === undefined
+          ? { ok: false, code: "capsule.folder-absent", detail: "absent" }
+          : { ok: true, document: doc };
+      },
+      apply: async (write) => {
+        const outcome = await runChangeWrite(harness.runtime, {
+          changeRef: TXN_REF,
+          role: write.role,
+          idempotencyKey: write.idempotencyKey,
+          generatedBy: write.generatedBy,
+          mutate: write.mutate,
+          message: write.message,
+        });
+        if (outcome.ok) revision = outcome.report.revisionAfter;
+        return outcome;
+      },
+    };
+    const runtimeValue: DecisionsCommandRuntime = { change: realArm };
+    const definition = createDecisionsCommandDefinition(runtimeValue);
+    const invocation = {
+      positionals: ["add", TXN_REF, "Choose the lock"],
+      flags: { "--owner": "pm", "--due": "PH-05" },
+    } as never;
+    await definition.handler?.(invocation);
+    const second = (await definition.handler?.(invocation)) as {
+      revision?: number;
+      decision?: number;
+    };
+    expect(second.revision).toBe(revision);
+    expect(harness.current()?.decisions).toHaveLength(1);
   });
 });

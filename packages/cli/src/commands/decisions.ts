@@ -65,7 +65,7 @@ const addHandler = async (
   const read = runtime.change.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
   const itemRef = highestRef(read.document) + 1;
-  const key = deriveChangeIdempotencyKey(["decisions", "add", ref, itemRef, text]);
+  const key = deriveChangeIdempotencyKey(["decisions", "add", ref, text]);
   const outcome = await runtime.change.apply({
     changeRef: ref,
     role: "pm",

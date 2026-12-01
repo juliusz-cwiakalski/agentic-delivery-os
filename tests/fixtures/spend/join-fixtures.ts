@@ -4,9 +4,12 @@
  */
 import type {
   HarnessTokenClass,
-  SpendReport,
   SpendTokenTotals,
 } from "../../../packages/core/src/contracts/index";
+import type { SpendReport } from "../../../packages/core/src/contracts/index";
+
+/** The delivered spend harness surface every suite imports (unchanged). */
+export * from "./harness.js";
 
 /** The five classes in their declared order. */
 export const TOKEN_CLASSES: readonly HarnessTokenClass[] = [
@@ -18,7 +21,7 @@ export const TOKEN_CLASSES: readonly HarnessTokenClass[] = [
 ];
 
 /** One five-class total with deterministic defaults. */
-export const tokens = (
+export const joinTokens = (
   values: Partial<Record<HarnessTokenClass, number>> = {},
 ): SpendTokenTotals => ({
   input: values.input ?? 0,
@@ -34,7 +37,7 @@ export const record = (
   values: Partial<Record<HarnessTokenClass, number>> = {},
   sessions = 1,
   minutes = 2,
-) => ({ runId, tokensByClass: tokens(values), sessions, minutes });
+) => ({ runId, tokensByClass: joinTokens(values), sessions, minutes });
 
 /** One phase event. */
 export const phaseEvent = (runId: string, phase: string) => ({
@@ -62,7 +65,7 @@ export const gateEvent = (
 
 /** The delivered `delivery.spend.v1` shape with empty collections. */
 export const emptySpendReport = (): SpendReport => ({
-  tokensByClass: tokens(),
+  tokensByClass: joinTokens(),
   perPhase: [],
   perAgent: [],
   restarts: 0,

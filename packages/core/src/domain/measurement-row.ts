@@ -100,3 +100,93 @@ export const appendMeasurementRow = (
 export const measurementFigureIds = (): readonly (typeof COST_METRIC_IDS)[number][] => [
   ...COST_METRIC_IDS,
 ];
+
+/**
+ * Derive the DM-8 aggregates from the join (GH-434 F-9; AC-F9-1).
+ *
+ * Per-phase sessions/tokens/minutes and per-gate rounds/findings/materiality come
+ * from the authoritative `runId` attribution; nothing is invented for a phase or
+ * gate the join did not observe.
+ */
+export const measurementAggregates = (join: {
+  readonly phases: readonly {
+    readonly phase: string;
+    readonly tokensByClass: Readonly<Record<string, number>>;
+    readonly sessions: number;
+    readonly minutes: number;
+  }[];
+  readonly gates: readonly {
+    readonly gateSet: string;
+    readonly rounds: number;
+    readonly findingsByCategory: Readonly<Record<string, number>>;
+    readonly materiality: Readonly<Record<string, number>>;
+  }[];
+}): {
+  readonly perPhase: readonly MeasurementCostPerPhase[];
+  readonly perGate: readonly MeasurementCostPerGate[];
+} => ({
+  perPhase: join.phases.map((entry) => ({
+    phase: entry.phase,
+    sessions: entry.sessions,
+    inputTokens: entry.tokensByClass.input ?? 0,
+    outputTokens: entry.tokensByClass.output ?? 0,
+    cacheTokens: (entry.tokensByClass.cacheRead ?? 0) + (entry.tokensByClass.cacheWrite ?? 0),
+    minutes: entry.minutes,
+  })),
+  perGate: join.gates.map((entry) => ({
+    gateSet: entry.gateSet,
+    rounds: entry.rounds,
+    findingsByCategory: entry.findingsByCategory,
+    materiality: entry.materiality,
+  })),
+});
+
+/** The distinct per-seat harness/model identities the captured records name. */
+export const measurementSeats = (
+  records: readonly { readonly harnessKind: string; readonly model: string }[],
+): readonly MeasurementCostPerSeat[] => {
+  const seen = new Set<string>();
+  const seats: MeasurementCostPerSeat[] = [];
+  for (const record of records) {
+    const key = `${record.harnessKind}\u0000${record.model}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    seats.push({ harness: record.harnessKind, model: record.model });
+  }
+  return seats.sort((left, right) =>
+    `${left.harness}/${left.model}`.localeCompare(`${right.harness}/${right.model}`, "en"),
+  );
+};
+
+/** The status the join's own facts support (AC-F9-4, DEC-14). */
+export const measurementStatus = (join: {
+  readonly basis: {
+    readonly telemetryRecords: number;
+    readonly capsuleEvents: number;
+    readonly unattributed: number;
+    readonly missing: number;
+    readonly ambiguous: number;
+  };
+}): MetricStatus => {
+  if (join.basis.telemetryRecords === 0 && join.basis.capsuleEvents === 0) return "UNAVAILABLE";
+  const incomplete = join.basis.unattributed + join.basis.missing + join.basis.ambiguous;
+  return incomplete > 0 ? "PARTIAL" : "MEASURED";
+};
+
+/** The named missing-source reason a non-measured row carries. */
+export const measurementMissingSource = (
+  join: {
+    readonly basis: {
+      readonly telemetryRecords: number;
+      readonly capsuleEvents: number;
+      readonly unattributed: number;
+      readonly missing: number;
+      readonly ambiguous: number;
+    };
+  },
+  status: MetricStatus,
+): string | undefined => {
+  if (status === "MEASURED") return undefined;
+  if (status === "UNAVAILABLE") return "no captured telemetry and no capsule event for this change";
+  return `incomplete attribution: unattributed=${String(join.basis.unattributed)} missing=${String(join.basis.missing)} ambiguous=${String(join.basis.ambiguous)}`;
+};

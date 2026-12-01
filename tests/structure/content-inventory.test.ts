@@ -2349,6 +2349,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/measurement-migration.ts": ["migrateMeasurementDocument"],
   "core/src/domain/measurement-row.ts": [
     "appendMeasurementRow",
+    "measurementAggregates",
+    "measurementMissingSource",
+    "measurementSeats",
+    "measurementStatus",
     "buildMeasurementCostBlock",
     "buildMeasurementRow",
     "deriveChangeFolder",

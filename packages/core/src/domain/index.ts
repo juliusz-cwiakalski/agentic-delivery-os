@@ -867,8 +867,12 @@ export {
   deriveChangeFolder,
   type MeasurementAppendResult,
   type MeasurementCostFacts,
+  measurementAggregates,
   measurementFigureIds,
+  measurementMissingSource,
   measurementRowKey,
+  measurementSeats,
+  measurementStatus,
 } from "./measurement-row.js";
 export {
   migrateMeasurementDocument,

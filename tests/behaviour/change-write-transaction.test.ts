@@ -63,6 +63,26 @@ describe("TC-STATE-012 the declared transaction order", () => {
     expect(harness.commits[0]?.subject).toBe("feat(GH-434): add an open item");
   });
 
+  test("a state-carrying write stages the target and the capsule, and the tail is the committed event", async () => {
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    const outcome = await runChangeWrite(harness.runtime, {
+      ...request(),
+      stateEvent: {
+        kind: "change.classified",
+        eventKey: "classify-staged-1",
+        payload: { flag: "owner-only", reason: "signed" },
+      },
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const eventsFile = `${TXN_FILE.slice(0, TXN_FILE.lastIndexOf("/"))}/events.jsonl`;
+    expect(harness.commits[0]?.files).toEqual([TXN_FILE, eventsFile]);
+    expect(harness.events.at(-1)?.eventKey).toBe("classify-staged-1");
+    expect(harness.facts().tailEventKey).toBe("classify-staged-1");
+    expect(outcome.report.generationAfter).toBe(harness.generation());
+  });
+
   test("the report names the revision, the generation, the commit and the verdict", async () => {
     const harness = makeTxnHarness();
     harness.seed(seededDocument());

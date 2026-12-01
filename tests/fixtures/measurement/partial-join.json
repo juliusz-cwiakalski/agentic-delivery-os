@@ -1,0 +1,12 @@
+{
+  "note": "GH-434 F-4: one telemetry record whose runId matches no capsule event, so the join reports it unattributed and the cost row must be PARTIAL, never MEASURED with four zeros.",
+  "records": [
+    {
+      "runId": "stray-run",
+      "tokensByClass": { "input": 3, "output": 7, "reasoning": 0, "cacheRead": 0, "cacheWrite": 0 },
+      "sessions": 1,
+      "minutes": 2
+    }
+  ],
+  "events": []
+}

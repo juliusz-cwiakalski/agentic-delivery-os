@@ -305,3 +305,59 @@ describe("TC-STATE-008..011 the decisions family", () => {
     expect(parseOpenItemsValue(document).ok).toBe(true);
   });
 });
+
+describe("GH-434 F-3 the derived key replays a real retry", () => {
+  test("a second identical blockers add returns replayed and appends no second item", async () => {
+    const { runChangeWrite } = await import(
+      "../../packages/core/src/domain/change-write-transaction"
+    );
+    const { makeTxnHarness, seededDocument, TXN_REF } = await import(
+      "../fixtures/change-txn/harness"
+    );
+    const harness = makeTxnHarness();
+    harness.seed(seededDocument());
+    let revision = 0;
+    const arm: ChangeArmRuntime = {
+      clockIso: () => "2026-12-01T10:00:00Z",
+      read: () => {
+        const doc = harness.current();
+        return doc === undefined
+          ? { ok: false, code: "capsule.folder-absent", detail: "absent" }
+          : { ok: true, document: doc };
+      },
+      apply: async (write) => {
+        const outcome = await runChangeWrite(harness.runtime, {
+          changeRef: TXN_REF,
+          role: write.role,
+          idempotencyKey: write.idempotencyKey,
+          generatedBy: write.generatedBy,
+          mutate: write.mutate,
+          message: write.message,
+          ...(write.stateEvent === undefined
+            ? {}
+            : {
+                stateEvent: {
+                  kind: write.stateEvent.kind,
+                  eventKey: write.stateEvent.eventKey,
+                  payload: write.stateEvent.payload,
+                },
+              }),
+        });
+        if (outcome.ok) revision = outcome.report.revisionAfter;
+        return outcome;
+      },
+    };
+    const definition = createBlockersCommandDefinition(blockers(arm));
+    const invocation = {
+      positionals: ["add", TXN_REF, "Write the item"],
+      flags: { "--owner": "pm", "--due": "PH-05" },
+    } as never;
+    await definition.handler?.(invocation);
+    const second = (await definition.handler?.(invocation)) as {
+      data?: { replayed?: boolean };
+    };
+    expect(second.data?.replayed).toBe(true);
+    expect(harness.current()?.blockers).toHaveLength(2);
+    expect(revision).toBe(2);
+  });
+});

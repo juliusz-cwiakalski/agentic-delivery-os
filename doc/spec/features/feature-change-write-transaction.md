@@ -132,7 +132,7 @@ A successful write reports the change ref, the file, the commit SHA, the revisio
 | `change.repair.unsafe` | user | false | `not_landed` | A repair would change a parsed value, or the document does not parse. |
 | `change.repair.not-needed` | user | false | `not_landed` | The open-items file is already canonical. |
 
-All eight live under one `change` domain kind, map to the user-validation projection at exit `1`, and have no reused meaning. The transaction itself raises the divergence, schema, revision, generation and lock codes plus whatever the capsule or the commit primitive returns; `change.canonical.diverges` is raised by the `--open-items` lint target and the two repair codes by `state repair` ([Typed Open-Items Store](feature-open-items-store.md)). A caller distinguishes retryable refusals (busy, stale revision, stale generation) from the ones that need a different action (divergence, schema, repair).
+All nine live under one `change` domain kind, map to the user-validation projection at exit `1`, and have no reused meaning; eight are this transaction's and the lint/repair refusals, and `change.decision.unknown` is raised by `decisions close`. The transaction itself raises the divergence, schema, revision, generation and lock codes plus whatever the capsule or the commit primitive returns; `change.canonical.diverges` is raised by the `--open-items` lint target and the two repair codes by `state repair` ([Typed Open-Items Store](feature-open-items-store.md)). A caller distinguishes retryable refusals (busy, stale revision, stale generation) from the ones that need a different action (divergence, schema, repair).
 
 ## 4. Technical Architecture & Codebase Map
 

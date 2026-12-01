@@ -1020,3 +1020,34 @@ notes:
       the naming and error-table gates are green."
     type: info
     date: "2026-12-01"
+  - text: "Review iteration 1 verdict: FAIL (code-review/review-iter-1.yaml; 0
+      critical, 4 high blocking, 7 medium, 4 low, 3 info; spec_compliance FAIL,
+      plan_compliance FAIL). Blocking: F-1 the delivered spend fixture was
+      repointed to join-fixtures.ts, which drops the harness exports, so 23
+      delivered spend suites fail to import and the branch fails its own test run;
+      F-2 a state-carrying write appends change.classified to events.jsonl but the
+      commit request stages only the target file, so the event is never
+      committed; F-3 the derived idempotency key includes highestRef()+1, so a
+      retry computes a new key and duplicates; F-4 closeout's cost row writes
+      empty DM-8 aggregates and can never be PARTIAL, recording a
+      fully-unattributed change as MEASURED with four zeros. Medium: the change
+      kind now has nine rows while three docs still say eight; a vacuous
+      baseline-replay case; adapter zero-fills; a hardcoded gate phase; capsule
+      tests only against the fake harness; non-atomic lockless state repair; and
+      banned casts. Info: the three DoR doc nits."
+    type: decision
+    date: "2026-12-01"
+  - text: "Review remediation plan: append plan phase 12 (kind delivery, no AC/TC
+      owner) scoped to every review finding, delegate @coder, then re-run the
+      reviewer as iteration 2. The lifecycle review_fix phase stays open until a
+      PASS. Doc-syncer is re-run if the doc statements change (F-5)."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the phase-11 verify lines were reported green, yet review found
+      the branch red because a fixture repoint broke 23 delivered suites that were
+      not in phase 11's verify set; the delivery's per-phase verify is a floor,
+      not the whole suite, so a cross-cutting fixture change escaped it. Lesson:
+      any change to a shared fixture must run the suites that consume it, and the
+      lifecycle quality_gates aggregate is the only complete proof."
+    type: retro
+    date: "2026-12-01"

@@ -276,6 +276,10 @@ import {
   type WorkspaceLocatedMember,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  measurementAggregates,
+  measurementMissingSource,
+  measurementSeats,
+  measurementStatus,
   computeSpendReport,
   emptyOpenItemsDocument,
   joinFigures,
@@ -7951,9 +7955,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const join = joinSpendByRunId({ ref: workItemRef, records, events: events as never });
         const figures = joinFigures(join);
-        const status = records.length > 0 ? ("MEASURED" as const) : ("UNAVAILABLE" as const);
-        const missingSource =
-          status === "UNAVAILABLE" ? "no captured telemetry for this change" : undefined;
+        const status = measurementStatus(join);
+        const missingSource = measurementMissingSource(join, status);
+        const aggregates = measurementAggregates(join);
+        const seats = measurementSeats(
+          read.ok
+            ? read.value.records.map((record) => ({
+                harnessKind: record.harnessKind,
+                model: record.model,
+              }))
+            : [],
+        );
         const row = buildMeasurementRow({
           ref: workItemRef,
           changeFolder,
@@ -7965,9 +7977,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               "MET-CATCHES-GATE": figures.catchesGate,
               "MET-ROUNDS-GATE": figures.roundsGate,
             },
-            perPhase: [],
-            perSeat: [],
-            perGate: [],
+            perPhase: aggregates.perPhase,
+            perSeat: seats,
+            perGate: aggregates.perGate,
             capsuleEventKeys: events.map((event) => `${event.kind}:${event.runId}`),
             runIds: records.map((record) => record.runId),
             ...(missingSource === undefined ? {} : { missingSource }),

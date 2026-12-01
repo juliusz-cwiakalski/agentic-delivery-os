@@ -2,12 +2,43 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.13 (2026-12-01) — a MICRO-AMENDMENT completing phase 11's
-# defect-2 scope: the closeout composition imports the v3 measurement writer
-# through the adapters PACKAGE SUBPATH, and that barrel's re-export is part of the
-# wiring. No requirement, acceptance criterion, test case, phase order or
-# assertion change: the 48-AC / 59-TC ledger and the eleven-phase set are
-# v1.12's, and no phase other than 11 moved.
+# Plan revision: v1.14 (2026-12-01) — PHASE 12 APPENDED for the code-review
+# iteration-1 findings (`code-review/review-iter-1.yaml`, status FAIL, head
+# 9521601b1: 4 blocking, 7 medium, 4 low, 3 info). No requirement or acceptance
+# criterion changes: the 48-AC / 59-TC ledger and phases 1–11 are unchanged, and
+# phase 12 owns no AC and no TC — every criterion it repairs stays with the phase
+# that declared it.
+#   - the tree is RED and that is the first job: the delivered spend suites were
+#     repointed at `tests/fixtures/spend/join-fixtures.ts`, which exports six join
+#     helpers and not the harness symbols they import, so 23+ suites fail at import
+#     (F-1). The fix is a RE-EXPORT in that one file — the delivered suites are not
+#     edited, and the alternative (repointing thirty delivered imports) is not
+#     declared.
+#   - the four unmet guarantees get their own fixes: the state event is appended
+#     but never committed, so a state-carrying write must stage `events.jsonl` with
+#     the target (F-2); the idempotency key folds `highestRef()+1` and is therefore
+#     unstable across a retry, so it is derived from command/verb/ref/payload (F-3);
+#     the closeout cost row writes empty aggregates and is never PARTIAL, so the
+#     DM-8 aggregates come from the join and the status from its missing/
+#     ambiguous/unattributed facts (F-4); and the rest of the review's findings are
+#     mapped to exact files below.
+#   - MEDIUM/LOW: F-5 nine rows in the prose (spec §8.5, §16, two current-truth
+#     pages), F-6 a real AC-F6-3 replay instead of a hardcoded "absent", F-7
+#     carried absence in the join (no zero-fill), F-8 no `as never`/double casts,
+#     F-9 the delivered capsule runtime driven over a real temp folder, F-10 an
+#     atomic locked `state repair`, F-11 no empty-folder row key, F-12 a read
+#     failure reported as itself, F-13 the join's dead/contradictory code, F-14 the
+#     recorded result on replay, F-15 the unreachable receipt outcome.
+#   - INFO: F-16 (test plan cites ODR-0002 v1.3) and F-17 (OQ-6 Closed) are
+#     corrections to this change's test plan; F-18 is a PLAN-TEXT fix this revision
+#     writes itself — phase 10 now has a "SINGLE COMMIT, NAMED" paragraph stating
+#     the standalone `commit <ref>` whose union scope carries the three page bodies
+#     plus the registry, index and suite edits.
+#   - the shared-file declaration is re-measured for the third remediation:
+#     SIXTY-THREE files, of which 34 involve phase 11 and 25 involve phase 12
+#     (seven in both); the eighteen phase-12-only overlaps are named once.
+#
+# v1.13 — a micro-amendment completing phase 11's defect-2 barrel re-export:
 #   - `packages/adapters/src/file/index.ts` joins phase 11's scope. At the
 #     committed base it re-exports only `MetricsBaselineReadInput`,
 #     `readMetricsBaselineLog` and `validateMetricsBaselineDocument` from
@@ -454,6 +485,7 @@
 #   phase 9  review + finalize      AC 0                                      TC 0
 #   phase 10 doc registration       AC 0                                      TC 0
 #   phase 11 remediation            AC 0                                      TC 0
+#   phase 12 review-1 remediation   AC 0                                      TC 0
 #   ----------------------------------------------------------------------------------
 #   total                           AC 48                                     TC 59
 #
@@ -470,6 +502,12 @@
 # aggregate, phase 4's `decisions close` and its `blockers` help), so every
 # criterion it makes true stays with the phase that declared it. It too sits
 # outside the totals, which remain 48 ACs and 59 TCs.
+#
+# Phase 12 is the code-review-iteration-1 remediation and owns neither, for the
+# same reason and on the review's own mapping: it repairs AC-F8-1/NFR-14 (phase 5),
+# AC-F4-1/-F2-3/-F4-5/-F10-3 (phases 3 and 4), AC-F9-1/-F9-4 (phase 6),
+# AC-F6-3/AC-G1-5 and AC-F5-3 (phase 4) and AC-F7-2/-F7-3 (phase 5). The 48-AC /
+# 59-TC ledger is unchanged and phase 12 sits outside its totals.
 #
 # ---------------------------------------------------------------------------
 # PHASE ORDER (spec §18, with the declared deviations below)
@@ -515,6 +553,12 @@
 #     describes one arm, the naming-fence failure on a new identifier, and the
 #     error-table scanner's false positive — appended last, because only a read of
 #     the reconciled docs against the shipped tree exposes them.
+#   12 remediation of the code-review-iteration-1 findings: the red tree (the
+#     delivered spend suites repointed at a fixture that lacks their symbols), the
+#     uncommitted state event, the unstable idempotency key, the empty and
+#     never-PARTIAL cost row, and the fifteen smaller findings the review records
+#     — appended after the `review_fix` FAIL, because review is what proved the
+#     tree red.
 #
 # PHASE-10 PLACEMENT, DECLARED. Phases run in id order except for this one: phase
 # 10 is the registration-and-assertion step of the doc-sync's own commit, so it
@@ -549,14 +593,17 @@
 # phase 10 does the post-doc-sync registration.
 #
 # ---------------------------------------------------------------------------
-# SHARED FILES, DECLARED ONCE HERE. Forty-six files are edited by more than one
+# SHARED FILES, DECLARED ONCE HERE. Sixty-three files are edited by more than one
 # phase, because the work genuinely spans them and hiding the second edit would
 # misstate the change. The set is stated in two parts: SIXTEEN files that phases
-# 1–10 share (below, with the reason each is touched twice; ten of them are
-# shared only among phases 1–10, because phase 11 re-touches six), and
-# THIRTY-FOUR that the appended phase 11 re-touches BY CONSTRUCTION — a
+# 1–10 share (below, with the reason each is touched twice; nine of them are
+# shared only among phases 1–10, because phase 11 re-touches six and phase 12
+# two), THIRTY-FOUR that the appended phase 11 re-touches BY CONSTRUCTION — a
 # remediation edits the file that carries the defect, so its overlaps are
-# systematic, not ad hoc, and are listed once after the first part. v1.0's
+# systematic, not ad hoc, and are listed once after the first part — and
+# TWENTY-FIVE that the appended phase 12 re-touches for the same reason (SEVEN of
+# them are also phase 11's and are named there, so only the eighteen below are new
+# here). v1.0's
 # summary claimed four;
 # readiness-iter-1 counted fourteen against v1.0's scope; v1.1's own additions
 # made eighteen; v1.2 put `doc-conformance.test.ts` in a fourth phase; v1.9 adds
@@ -576,8 +623,9 @@
 #     per new document in the commit that creates it: phase 4 registers the two
 #     M6 command pages it authors, and phase 10 registers the three feature
 #     pages `@doc-syncer` authors.
-#   - `packages/core/src/contracts/spend.ts` [1, 5] carries the two new schema
-#     identities in phase 1 and the read-side runtime port in phase 5.
+#   - `packages/core/src/contracts/spend.ts` [1, 5, 12] carries the two new schema
+#     identities in phase 1, the read-side runtime port in phase 5, and the join
+#     value types that gain carried absence in phase 12.
 #   - `packages/cli/src/edge.ts` [4, 5] composes the change store, lock, run id,
 #     capsule append and grammar value in phase 4, and the landed-change read
 #     (committed folder plus state ledger, no worktree) in phase 5.
@@ -654,6 +702,33 @@
 #     `packages/cli/src/commands/decisions.ts` [4, 11],
 #     `tests/behaviour/entrypoint-help.test.ts` [4, 11],
 #     `tests/structure/blockers-cli-seam.test.ts` [4, 11].
+# PHASE 12's overlaps, eighteen files (the other seven of its twenty-five are the
+# phase-11 entries above: `feature-result-contract.md`, `blockers.ts`,
+# `decisions.ts`, `spend.ts`, `production.ts`, `closeout-cost-row.test.ts`,
+# `closeout-cost-partial.test.ts`). Each is the same defective surface reviewed
+# again, never a new purpose:
+#     `packages/core/src/contracts/change.ts` [1, 12] (the receipt outcome set),
+#     `packages/core/src/domain/change-open-items.ts` [2, 12] (the idempotency
+#     derivation),
+#     `packages/core/src/domain/change-write-transaction.ts` [3, 12] (the staged
+#     set and the replayed result),
+#     `packages/core/src/domain/measurement-row.ts` [6, 12] (the DM-8 aggregates),
+#     `packages/core/src/domain/spend-join.ts` [5, 12] (carried absence and the
+#     dead code),
+#     `packages/cli/src/commands/lint.ts` [4, 12] (the cast),
+#     `packages/cli/src/commands/state.ts` [4, 12] (atomic repair under the lock),
+#     `tests/behaviour/change-write-transaction.test.ts` [3, 12],
+#     `tests/behaviour/change-write-idempotency.test.ts` [3, 12],
+#     `tests/behaviour/blockers-change-arm.test.ts` [4, 12],
+#     `tests/behaviour/decisions-change-arm.test.ts` [4, 12],
+#     `tests/behaviour/spend-join-dimensions.test.ts` [5, 12],
+#     `tests/behaviour/spend-join-missing.test.ts` [5, 12],
+#     `tests/behaviour/capsule-classification-generation.test.ts` [3, 12],
+#     `tests/behaviour/state-repair.test.ts` [4, 12],
+#     `tests/checks/change-artifact-baseline-replay.test.ts` [4, 12],
+#     `doc/spec/features/feature-change-write-transaction.md` [10, 12].
+#   (The eighteenth, `packages/core/src/contracts/spend.ts`, is named in the base
+#   list above with its updated phase set.)
 #   The remaining shared files outside phase 11 are `doc/00-index.md` [4, 10]
 #   (the family-count sentence in phase 4, the index rows in phase 10),
 #   `doc/spec/features/feature-cli-entrypoint.md` [4, 10] (the count and tail in
@@ -1108,7 +1183,7 @@ schemaVersion: delivery.plan.v1
 workItemRef: GH-434
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
   escalationTriggers:
     - "A second parser or a second fold appears: a second YAML parser, a second open-items parser, a second read of the identifier register (the delivered `scripts/checks/id-prefix/register-loader.ts` is consumed, never copied — DEC-6, spec §22), or a second cost fold beside the delivered spend fold (DEC-6, DEC-7): stop and report, because one read path per fact is the whole guarantee."
     - "The delivered `spend` output (the `delivery.spend.v1` machine or human digest) or the lane `blockers` arm (record kinds, ranking, audience routing, digest/brief/board/daemon projection) changes in a single byte (AC-F8-1, AC-F2-2, NFR-14): stop and report; both are additive-only surfaces."
@@ -2645,8 +2720,7 @@ phases:
     # alone. This phase then adds their `forbidden-literals.registry.json`
     # entries, their `doc/00-index.md` rows and the `doc-conformance` block, and
     # the commit that carries the pages carries those edits with them, landing
-    # BEFORE `phase complete system_spec_update` is recorded. Consequences:
-    #   - no committed tree ever exists in which a new page is unregistered or a
+    # BEFORE `phase complete system_spec_update` is recorded. Consequences:    #   - no committed tree ever exists in which a new page is unregistered or a
     #     registry entry names an absent page — `forbidden-literals.ts` fails in
     #     both directions ("registered doc is missing from the tree" and
     #     "unregistered user-facing doc absent at corpusBaseline"), so the entry
@@ -2658,6 +2732,19 @@ phases:
     #   - `doc/00-index.md` is itself a corpus-baseline doc: it gains the three
     #     index rows and must NOT gain a registry entry, because registering a doc
     #     present at the corpus baseline is a failure.
+    #
+    # SINGLE COMMIT, NAMED (review F-18). The step that makes ONE commit contain the
+    # doc-syncer's three uncommitted page bodies AND this phase's registry, index
+    # and suite edits is a single `commit <ref>` invocation with NO `--phase`:
+    # in that standalone mode the primitive's scope is the UNION of every plan
+    # phase's declared scope paths plus the change folder, and phase 10 declares
+    # the three `doc/spec/features/feature-*.md` paths for exactly that reason.
+    # The stage set is therefore the three page bodies, the registry entry set,
+    # `doc/00-index.md` and `tests/checks/doc-conformance.test.ts` at once; the
+    # doc-syncer runs no commit of its own for those paths, and
+    # `phase complete system_spec_update` is recorded only after that one commit
+    # exists. A `--phase`-scoped commit would stage only the resolved phase's
+    # scope, which is why the phase is not used here.
     #
     # THE INDEX ASSERTION IS AUTHORED HERE (readiness-iter-2 finding 1; the test
     # plan v1.4 TC-SURF-004 states the same mechanism, and this scope entry closes
@@ -3021,4 +3108,302 @@ phases:
         role: producer
       - kind: contract-file
         target: packages/cli/src/help.ts
+        role: producer
+
+  - id: 12
+    title: "Remediation after code review iteration 1: the red tree and the four unmet guarantees"
+    kind: delivery
+    summary: "restore the delivered spend fixture surface, commit the state event, stabilise the idempotency key, populate the DM-8 aggregates, and clear the fifteen smaller findings"
+    # AC: none. Every criterion this phase repairs belongs to the phase that
+    # declared it (AC-F8-1/NFR-14 to phase 5, AC-F4-1/-F2-3/-F4-5/-F10-3 to phases
+    # 3 and 4, AC-F9-1/-F9-4 to phase 6, AC-F6-3/AC-G1-5 to phase 4, AC-F5-3 to
+    # phase 4, AC-F7-2/-F7-3 to phase 5); phase 12 is a remediation of
+    # ALREADY-DECLARED behaviour and owns no criterion and no case. The 48-AC /
+    # 59-TC ledger is unchanged and this phase sits outside its totals.
+    # TC ownership: none.
+    #
+    # SOURCE: `code-review/review-iter-1.yaml` (iteration 1, status FAIL, head
+    # 9521601b1). FOUR blocking findings, seven medium, four low, three info. This
+    # phase covers all eighteen; the mapping finding -> path is stated per finding
+    # so nothing is inferred.
+    #
+    # ORDERING. Appended after the lifecycle `review_fix` FAIL, so it runs after
+    # phases 10 and 11. It is a remediation phase in the plan's declared sense: no
+    # earlier phase is edited, and a further FAIL appends the next amendment.
+    #
+    # BLOCKING FINDINGS (the tree is red; these come first):
+    #
+    # F-1 — THE DELIVERED SPEND SUITES ARE REPOINTED AT A FIXTURE THAT LACKS THEIR
+    # SYMBOLS. `tests/fixtures/spend/join-fixtures.ts` exports six join helpers
+    # (TOKEN_CLASSES, tokens, record, phaseEvent, gateEvent, emptySpendReport),
+    # while THIRTY-FIVE test files now import it — TWENTY-THREE of them DELIVERED
+    # suites (verified against base 571c9353c) and twelve new ones — for harness
+    # symbols it does not carry (`appendOutcomes`,
+    # `makeIdentity`, `makeTempRoot`, `foldSeed`, `runSpendCli`, `SYNTHETIC_BRAND`,
+    # `SPEND_REF`, …). `bun test` therefore fails at import. FIX: the new module
+    # RE-EXPORTS the delivered harness (`export * from "./harness"`, no cycle: the
+    # harness imports nothing from join-fixtures), so the delivered surface exists
+    # again and NO delivered suite is edited — the constraint the review names. The
+    # alternative (repointing thirty delivered imports back to
+    # `../fixtures/spend/harness`) is a far larger edit of delivered surface and is
+    # NOT declared. Files: `tests/fixtures/spend/join-fixtures.ts`.
+    #
+    # F-2 — THE STATE EVENT IS APPENDED BUT NEVER COMMITTED. In
+    # `change-write-transaction.ts` the commit request is always
+    # `files: [resolved.file]`, so a state-carrying write lands the target file and
+    # leaves `events.jsonl` in the working tree: AC-F4-1's "stage only the written
+    # files" is violated by omission and AC-F2-3's "recorded in the commit" is
+    # false, and `generationAfter` is computed over an uncommitted tail. FIX: when a
+    # state event is supplied, the staged/committed set is the target file PLUS the
+    # change folder's `events.jsonl`, with the refusal/rollback semantics unchanged
+    # and the generation computed over the committed tail. A test asserts the
+    # staged set and the committed tail for a state-carrying write (the delivered
+    # case asserts only `[TXN_FILE]` with no state event). Files:
+    # `packages/core/src/domain/change-write-transaction.ts`,
+    # `tests/behaviour/change-write-transaction.test.ts`.
+    #
+    # F-3 — THE DERIVED IDEMPOTENCY KEY IS UNSTABLE. `blockers add`/`publish` and
+    # `decisions add` fold `highestRef(document)+1` into the key, so a retry
+    # re-reads the landed file, computes a larger ref and a different key, and
+    # appends a duplicate — breaking AC-F4-5/NFR-3/DEC-5. FIX: derive the key from
+    # state-independent facts only (command family, verb, ref, canonical payload
+    # text), so a replay of the same invocation reproduces it. The derivation lives
+    # in `deriveChangeIdempotencyKey`; the command-level replay cases re-run the
+    # same invocation after a landed write and assert ONE item and `replayed: true`.
+    # Files: `packages/core/src/domain/change-open-items.ts`,
+    # `packages/cli/src/commands/blockers.ts`,
+    # `packages/cli/src/commands/decisions.ts`,
+    # `tests/behaviour/blockers-change-arm.test.ts`,
+    # `tests/behaviour/decisions-change-arm.test.ts`,
+    # `tests/behaviour/change-write-idempotency.test.ts`.
+    #
+    # F-4 — THE COST ROW IS EMPTY AND NEVER PARTIAL. The closeout composition writes
+    # `perPhase: []`, `perSeat: []`, `perGate: []` unconditionally and derives the
+    # status as `records.length > 0 ? MEASURED : UNAVAILABLE`, so DM-8's aggregates
+    # never appear, PARTIAL is unreachable, and an all-unattributed change is
+    # MEASURED with four zeros — contrary to AC-F9-4/DEC-14. FIX: build the DM-8
+    # aggregates from the join (per phase, per seat, per gate rounds/findings) in
+    # the row builder beside the four figures, and derive the status from the
+    # join's facts — MEASURED only when nothing is `missing`/`ambiguous`/
+    # `unattributed`, PARTIAL when a dimension is incomplete, UNAVAILABLE when no
+    # source exists — with the missing-source reason carried through. An
+    # end-to-end case asserts a PARTIAL row over a partially-attributed fixture.
+    # Files: `packages/cli/src/production.ts`,
+    # `packages/core/src/domain/measurement-row.ts`,
+    # `tests/behaviour/closeout-cost-row.test.ts`,
+    # `tests/behaviour/closeout-cost-partial.test.ts`, and the folder
+    # `tests/fixtures/measurement` (the PARTIAL fixture). No new module: the
+    # builder lives beside the row builder, so no inventory moves.
+    #
+    # MEDIUM AND LOW FINDINGS:
+    #
+    # F-5 — the `change` kind has NINE rows since phase 11, but the prose says
+    # eight: the spec §8.5 ("exactly these eight rows") and §16's component table,
+    # `feature-result-contract.md`'s narrative ("the `change` kind carries the eight
+    # typed working-state identities", while its own table lists the ninth) and
+    # `feature-change-write-transaction.md` ("All eight live under one `change`
+    # domain kind"). FIX: nine in all four sites, or the explicit "the eight
+    # write-transaction refusals plus `change.decision.unknown`". No test pins the
+    # word "eight", so this is a prose correction; the machine table is correct
+    # (186/186). Files: the change spec, `feature-result-contract.md`,
+    # `feature-change-write-transaction.md`.
+    #
+    # F-6 — the AC-F6-3 replay is VACUOUS: it hardcodes `openItems: "absent"` for
+    # every pinned folder and then asserts that the set of entries whose value is
+    # not "absent" is empty — an assertion that cannot fail. FIX: read each pinned
+    # folder's open-items file (when present), record the ACTUAL parse/canonical
+    # verdict, and assert the observed verdict set equals the delivered lint's
+    # verdict set with zero new failures. Files:
+    # `tests/checks/change-artifact-baseline-replay.test.ts`.
+    #
+    # F-7 — the two join adapters ZERO-FILL absence (`record.tokens.input ?? 0`,
+    # unsourced minutes -> 0), so a sourced zero and an absent value are
+    # indistinguishable (NFR-7). FIX: carry absence through the join record
+    # (optional token classes and an explicit sourced/absent basis) so the fold
+    # reports it, and let the report render absence rather than zero. Files:
+    # `packages/cli/src/production.ts`,
+    # `packages/core/src/domain/spend-join.ts`,
+    # `packages/core/src/contracts/spend.ts` (the join value types),
+    # `tests/behaviour/spend-join-dimensions.test.ts`,
+    # `tests/behaviour/spend-join-missing.test.ts`.
+    #
+    # F-8 — new production code silences the type system: `events: events as never`
+    # and `breakdown: by as never` in the composition, and a double
+    # `as unknown as Record<string, unknown>` on a read error. FIX: type the
+    # adapter inputs at the delivered seams (`SpendJoinEvent[]`,
+    # `SpendChangeBreakdown`) and narrow the read error with a type guard. Files:
+    # `packages/cli/src/production.ts`,
+    # `packages/cli/src/commands/spend.ts`,
+    # `packages/cli/src/commands/lint.ts`.
+    #
+    # F-9 — the capsule-contract assertions run against the in-memory change-txn
+    # harness, whose fake capsule implements the `capsule.opened` completion and the
+    # torn-tail refusal itself; the delivered runtime the production composition
+    # wires is never exercised. FIX: add a case that drives
+    # `createCapsuleProducerPort` over a real temp change folder — an empty
+    # `events.jsonl` gains `capsule.opened` then `change.classified`, and a torn
+    # tail refuses with the delivered classified code and zero bytes. It reuses the
+    # committed `tests/fixtures/capsule/shapes/` corpus; a runtime defect found there
+    # is an escalation, not an undeclared edit. Files:
+    # `tests/behaviour/capsule-classification-generation.test.ts`.
+    #
+    # F-10 — `state repair` writes the canonical bytes into the working tree BEFORE
+    # the commit and does not restore them when the commit refuses, so a refused
+    # repair leaves the tree modified (NFR-1); it also takes no per-change lock and
+    # checks no expected revision/generation (F-4's "every typed write runs the same
+    # ordered transaction"). FIX: capture the previous bytes and restore them on a
+    # refusal, and run the repair through the delivered lock/revision path (or record
+    # a declared exemption in the spec — the lock path is preferred because the spec
+    # already claims it). Files: `packages/cli/src/commands/state.ts`,
+    # `tests/behaviour/state-repair.test.ts`.
+    #
+    # F-11 — the measurement row is keyed on `changeFolder = located.ok ? folder :
+    # ""`, so an unresolvable change writes an EMPTY folder key. FIX: refuse the
+    # measurement step, or write `change_folder: null` with the missing-source
+    # reason. Files: `packages/cli/src/production.ts`.
+    #
+    # F-12 — a failed `readSpendLedger` at closeout is mapped to `records: []`, so a
+    # store failure is reported as telemetry absence. FIX: distinguish a read
+    # failure from an empty read and carry the real reason in `missingSource`.
+    # Files: `packages/cli/src/production.ts`.
+    #
+    # F-13 — dead and contradictory code in the join: `emptyTotals` zero-initialises
+    # absent classes against its own comment, `attributedRunIds` is written and never
+    # read, and the docstring promises candidate dedup the code does not do. FIX:
+    # align the model and the comment (absence vs zero), drop the unused set, and
+    # either dedupe candidates or correct the docstring. Files:
+    # `packages/core/src/domain/spend-join.ts`.
+    #
+    # F-14 — on an idempotency replay the report carries `commitSha: ""` and
+    # `lintVerdict: "clean"` rather than the recorded result, because the receipt
+    # stores only `{key, outcome}`. FIX: store the bounded result (revision,
+    # generation, commit sha) in the receipt and return it on replay, or state the
+    # recorded result explicitly and omit `commitSha`. Files:
+    # `packages/core/src/domain/change-write-transaction.ts`,
+    # `tests/behaviour/change-write-idempotency.test.ts`.
+    #
+    # F-15 — `CHANGE_RECEIPT_OUTCOMES` declares `applied` AND `refused`, but a
+    # refused write persists nothing, so `refused` is unreachable contract surface.
+    # FIX: drop it from the closed set (or document the path that stores it). No
+    # pin moves: the export NAME is what the content/contract inventories list, and
+    # its value set is not pinned. Files: `packages/core/src/contracts/change.ts`.
+    #
+    # INFO FINDINGS:
+    #
+    # F-16 — the test plan §2 cites ODR-0002 "at v1.2"; the governing record is
+    # v1.3. F-17 — the test plan's OQ-6 still reads "Open — delivery_planning
+    # handoff" although phase 10 names `tests/checks/doc-conformance.test.ts`. Both
+    # are corrections to the change's own test plan. Files:
+    # `doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md`.
+    #
+    # F-18 — phase 10 does not name the STEP that makes one commit carry the
+    # doc-syncer's uncommitted page bodies plus the coder's registry/index edits.
+    # This is a PLAN-TEXT fix and it is written by this revision in phase 10's own
+    # narrative (see the "SINGLE COMMIT, NAMED" paragraph there); it needs no file
+    # in this phase's scope, because the plan is not a delivery artifact.
+    #
+    # Verify: bun test tests/behaviour/spend-*.test.ts tests/checks/spend-*.test.ts
+    # Verify: bun test tests/behaviour/change-write-transaction.test.ts tests/behaviour/change-write-idempotency.test.ts tests/behaviour/change-write-lock.test.ts tests/behaviour/change-write-revision.test.ts tests/behaviour/change-write-generation.test.ts tests/behaviour/change-write-prevalidation.test.ts tests/behaviour/capsule-classification-generation.test.ts
+    # Verify: bun test tests/behaviour/blockers-change-arm.test.ts tests/behaviour/decisions-change-arm.test.ts tests/behaviour/blockers-owner-gate.test.ts tests/behaviour/blockers-nonregression.test.ts
+    # Verify: bun test tests/behaviour/closeout-cost-row.test.ts tests/behaviour/closeout-cost-partial.test.ts tests/behaviour/measurement-spine.test.ts tests/behaviour/measurement-status.test.ts tests/behaviour/measurement-migration.test.ts tests/behaviour/metrics-v3-consumer.test.ts
+    # Verify: bun test tests/behaviour/state-repair.test.ts tests/behaviour/state-repair-trailers.test.ts
+    # Verify: bun test tests/checks/change-artifact-baseline-replay.test.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts tests/structure/port-contract-inventory.test.ts tests/structure/spend-contract.test.ts
+    # Verify: bun test tests/checks/doc-conformance.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0, and `bun test tests/behaviour/spend-*.test.ts
+    #     tests/checks/spend-*.test.ts` is the proof for F-1: the WHOLE delivered
+    #     spend suite set runs green again, from the delivered harness surface, with
+    #     no delivered suite edited to accommodate the change;
+    #   - F-2: a state-carrying write stages and COMMITS both the target file and
+    #     the change folder's `events.jsonl`, the test asserts that staged set and
+    #     the committed tail, and the reported generation is computed over the
+    #     committed tail; a write with no state event still stages exactly the
+    #     target file;
+    #   - F-3: re-running the identical `blockers add`, `blockers publish` and
+    #     `decisions add` invocation after a landed write returns `replayed: true`
+    #     with ONE item in the file and no second revision, using the REAL
+    #     derivation rather than a fixed literal key;
+    #   - F-4: a closeout row carries non-empty `perPhase`, `perSeat` and `perGate`
+    #     built from the join, the status is MEASURED only when nothing is
+    #     missing/ambiguous/unattributed, a partially-attributed fixture writes
+    #     PARTIAL with its reason, an all-unattributed change is never MEASURED, and
+    #     no figure is fabricated;
+    #   - F-5: every statement of the `change` kind's row count reads nine (or the
+    #     explicit eight-plus-one phrasing) in the spec §8.5, §16,
+    #     `feature-result-contract.md` and `feature-change-write-transaction.md`,
+    #     and no page says eight as a current total;
+    #   - F-6: the replay records each pinned folder's ACTUAL open-items verdict and
+    #     asserts the observed verdict set against the delivered lint's set, so a
+    #     planted malformed open-items file in the baseline would fail it (the
+    #     non-vacuity control is real);
+    #   - F-7: an absent token class or unsourced minutes render as ABSENT, not
+    #     zero, in the join and the report; a sourced zero still reads zero; the
+    #     gate dimension never carries a hardcoded phase;
+    #   - F-8: no `as never`, no double `as unknown as`, and no other cast that
+    #     silences a type error in the changed production files;
+    #   - F-9: the delivered capsule runtime is exercised over a real temp change
+    #     folder — empty capsule completed by `capsule.opened` first, then
+    #     `change.classified`; a torn tail refuses with the delivered code and zero
+    #     bytes;
+    #   - F-10: a refused `state repair` restores the previous bytes (tree
+    #     unchanged), and a repair runs under the per-change lock with the expected
+    #     revision/generation;
+    #   - F-11: an unresolvable change writes no row keyed on an empty folder;
+    #   - F-12: a failed spend-ledger read at closeout records its own reason, not
+    #     "no captured telemetry";
+    #   - F-13: the join's absence model, its unused state and its docstring agree;
+    #   - F-14: a replay returns the recorded result (revision, generation and the
+    #     recorded commit identity or an explicit declaration that it is omitted);
+    #   - F-15: `CHANGE_RECEIPT_OUTCOMES` contains only reachable outcomes;
+    #   - F-16/F-17: the test plan cites ODR-0002 v1.3 and records OQ-6 as Closed
+    #     with the phase-10 pointer;
+    #   - F-18: phase 10 names the single `commit` invocation that carries the
+    #     three page bodies plus the registry entries and index rows;
+    #   - no criterion, no test case, no phase order and no earlier phase's scope
+    #     moves: this phase is a remediation and its own suites are the proof.
+    scope:
+      files:
+        - packages/core/src/contracts/change.ts
+        - packages/core/src/contracts/spend.ts
+        - packages/core/src/domain/change-open-items.ts
+        - packages/core/src/domain/change-write-transaction.ts
+        - packages/core/src/domain/measurement-row.ts
+        - packages/core/src/domain/spend-join.ts
+        - packages/cli/src/commands/blockers.ts
+        - packages/cli/src/commands/decisions.ts
+        - packages/cli/src/commands/lint.ts
+        - packages/cli/src/commands/spend.ts
+        - packages/cli/src/commands/state.ts
+        - packages/cli/src/production.ts
+        - tests/fixtures/spend/join-fixtures.ts
+        - tests/behaviour/change-write-transaction.test.ts
+        - tests/behaviour/change-write-idempotency.test.ts
+        - tests/behaviour/blockers-change-arm.test.ts
+        - tests/behaviour/decisions-change-arm.test.ts
+        - tests/behaviour/closeout-cost-row.test.ts
+        - tests/behaviour/closeout-cost-partial.test.ts
+        - tests/behaviour/spend-join-dimensions.test.ts
+        - tests/behaviour/spend-join-missing.test.ts
+        - tests/behaviour/capsule-classification-generation.test.ts
+        - tests/behaviour/state-repair.test.ts
+        - tests/checks/change-artifact-baseline-replay.test.ts
+        - doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-spec.md
+        - doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md
+        - doc/spec/features/feature-result-contract.md
+        - doc/spec/features/feature-change-write-transaction.md
+      folders:
+        - tests/fixtures/measurement
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/change.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/spend.ts
         role: producer

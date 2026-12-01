@@ -1,0 +1,379 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-434
+branch: feat/GH-434/typed-working-state-and-cost
+base: origin/main-tools@571c9353c
+head: 9521601b1
+status: FAIL
+summary: >-
+  The change is broad, well-structured and mostly faithful to the v1.4 spec: the
+  open-items store, the write transaction, blockers change arm, decisions, state
+  repair, lint --open-items, the runId join, spend change, capsule v2, the fold set,
+  the measurement migration and the prompt/plugin surfaces are real and their new
+  suites are non-vacuous. But the delivered tree is red: 23 delivered spend suites
+  were repointed to a new join-fixtures module that does not export the harness
+  symbols they import, so `bun test` / `pnpm test` / CI fail at import. Beyond the
+  red tree, four spec guarantees are not met: the typed write appends the capsule
+  state event but never stages or commits events.jsonl; the derived idempotency key
+  for add/publish changes after the first write so a replay duplicates the item;
+  the closeout cost row never populates the per-phase/per-seat/per-gate aggregates
+  DM-8 requires and never emits PARTIAL (MEASURED on any record, even all-unattributed);
+  and the ten-folder replay test hardcodes "absent" so AC-F6-3's core assertion
+  cannot fail. Several smaller honesty/code-quality gaps are recorded below.
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 7
+  low: 4
+  info: 3
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    classification: blocking
+    confidence: high
+    category: correctness
+    location: "tests/fixtures/spend/join-fixtures.ts:1 (consumer: tests/behaviour/spend-read-contract.test.ts:10-26)"
+    message: >-
+      23 delivered spend suites import harness-only symbols (makeIdentity,
+      makeTempRoot, foldSeed, runSpendCli, SYNTHETIC_BRAND, SPEND_REF, ...) from
+      the new tests/fixtures/spend/join-fixtures.ts, which exports only
+      TOKEN_CLASSES/tokens/record/phaseEvent/gateEvent/emptySpendReport. At HEAD
+      `bun test tests/behaviour/spend-read-contract.test.ts` fails with
+      "SyntaxError: Export named 'appendOutcomes' not found"; spend-absent,
+      spend-privacy, spend-amplification-*, spend-v2-*, spend-store-damage etc.
+      fail the same way. `bun test` (the `pnpm test` in `pnpm check` and CI's
+      `pnpm test` job) is therefore red, and the delivery evidence recorded in
+      pm-notes ("the delivered spend suites run unmodified ... every verify line
+      exits 0") does not match the tree.
+    suggestion: >-
+      Repoint the delivered spend suites back to `../fixtures/spend/harness`
+      (keep `join-fixtures` for the five join helpers only), or have
+      `join-fixtures.ts` re-export the harness symbols it displaced; then run the
+      full `bun test` and record it. Do not rely on the phase-5 verify lines, which
+      omit these suites.
+    suppressed: false
+    mapped_to: [AC-F8-1, NFR-14, TC-SPEND-008, "plan phase 5"]
+  - id: F-2
+    severity: high
+    classification: blocking
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/change-write-transaction.ts:296-306
+    message: >-
+      The transaction appends the capsule state event (step 11) but the commit
+      request is always `files: [resolved.file]` (line 298). In production the
+      capsule append writes `events.jsonl` (createCapsuleProducerPort), which is
+      therefore never staged or committed by the typed write. The
+      `change.classified` event lands in the working tree, not the commit, and the
+      report's generationAfter is computed over an uncommitted event tail — so a
+      fresh checkout sees a different generation. AC-F4-1 says "stage only the
+      written files" (the written set includes events.jsonl) and AC-F2-3 says the
+      signature is "recorded in the commit". The test that would catch it,
+      change-write-transaction.test.ts:55, asserts `files` equals `[TXN_FILE]` but
+      with no stateEvent; the state-event case asserts only trace order.
+    suggestion: >-
+      When a stateEvent is supplied, the commit request must stage both the target
+      file and the change folder's `events.jsonl` (and keep the refusal/rollback
+      semantics); add a failing first test that asserts both paths are staged and
+      committed for a state-carrying write.
+    suppressed: false
+    mapped_to: [AC-F4-1, AC-F2-3, AC-F10-3, F-4, F-10]
+  - id: F-3
+    severity: high
+    classification: blocking
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/blockers.ts:454 (and :539, :553); packages/cli/src/commands/decisions.ts:67,68
+    message: >-
+      The derived idempotency key for `blockers add`, `blockers publish` and
+      `decisions add` includes `itemRef = highestRef(document)+1`. After the first
+      write lands, a retry re-reads the file, computes a larger itemRef, and thus a
+      different key, so the transaction does not recognise the replay and appends a
+      second identical item. This breaks NFR-3/AC-F4-5 ("a replay appends no second
+      revision ... 0 duplicates") and DEC-5's stable derived key. The transaction
+      test uses a fixed literal key, so it cannot see the unstable derivation.
+    suggestion: >-
+      Derive add/publish keys from state-independent facts (command family, verb,
+      ref, canonical payload/text), not from a computed next ref; cover it with a
+      command-level replay test that re-runs the same invocation after a landed
+      write and asserts a single item and `replayed: true`.
+    suppressed: false
+    mapped_to: [AC-F4-5, NFR-3, DEC-5]
+  - id: F-4
+    severity: high
+    classification: blocking
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:7954 (aggregates at :7968-7970)
+    message: >-
+      The closeout measurement composition writes `perPhase: []`, `perSeat: []`,
+      `perGate: []` unconditionally, so the DM-8 cost block never carries the
+      per-role/per-phase aggregates, the per-seat identity or the per-gate rounds
+      and findings that AC-F9-1 requires. Its status is
+      `records.length > 0 ? MEASURED : UNAVAILABLE`, so PARTIAL is never produced
+      and a change whose records are all unattributed/ambiguous/`missing` is written
+      as MEASURED with all four figures 0 — contrary to AC-F9-4 and DEC-14 ("a row
+      with incomplete provenance is PARTIAL/UNAVAILABLE, never a fabricated
+      number"). The partial-evidence test only exercises buildMeasurementCostBlock
+      directly, never the closeout composition.
+    suggestion: >-
+      Derive status from the join (MEASURED only when no `missing`/`ambiguous`/
+      `unattributed`, PARTIAL when some dimension is incomplete, UNAVAILABLE when
+      no source) and populate perPhase/perSeat/perGate from the fold; add an
+      end-to-end closeout test that asserts a PARTIAL row on a partially-attributed
+      fixture.
+    suppressed: false
+    mapped_to: [AC-F9-1, AC-F9-4, DM-8, DEC-14, F-9]
+  - id: F-5
+    severity: medium
+    classification: medium
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-spec.md:237; doc/spec/features/feature-result-contract.md:61; doc/spec/features/feature-change-write-transaction.md:135
+    message: >-
+      The delivered `change` domain kind now carries nine rows (the phase-11
+      `change.decision.unknown` joined the original eight), but spec §8.5 still says
+      "exactly these eight rows" and was not amended to v1.5. The current-truth
+      narrative in feature-result-contract.md:61 still says "the `change` kind
+      carries the eight typed working-state identities" although its own table (line
+      333) lists the ninth, and feature-change-write-transaction.md:135 says "All
+      eight live under one `change` domain kind". The error-table-sync check confirms
+      186/186 entries; the drift is prose/spec, not the machine table.
+    suggestion: >-
+      Amend the spec (§8.5) to nine rows and update the two narrative sentences to
+      nine (or scope them explicitly to "the eight write-transaction refusals plus
+      change.decision.unknown").
+    suppressed: false
+    mapped_to: [spec §8.5, AC-F11-4, F-9]
+  - id: F-6
+    severity: medium
+    classification: medium
+    confidence: high
+    category: testing
+    location: tests/checks/change-artifact-baseline-replay.test.ts:76,78
+    message: >-
+      The AC-F6-3 replay hardcodes `openItems: "absent"` for every pinned folder and
+      asserts `newFailures` (entries whose openItems != "absent") is empty — an
+      assertion that cannot fail. It never reads a folder's open-items file nor runs
+      the new validation over one, so a future baseline folder carrying a malformed
+      open-items file would pass. This is the "assertion that cannot fail" vacuity
+      the plan's escalation trigger forbids; the real non-vacuity check is the
+      separate temporary negative control.
+    suggestion: >-
+      For each pinned folder, read the open-items file (if any) and record the
+      actual parse/canonical verdict instead of the literal "absent"; assert the
+      observed verdict set equals the delivered lint verdict set with zero new
+      failures.
+    suppressed: false
+    mapped_to: [AC-F6-3, AC-G1-5, NFR-5]
+  - id: F-7
+    severity: medium
+    classification: medium
+    confidence: medium
+    category: correctness
+    location: packages/cli/src/production.ts:7555-7563, 7905-7913
+    message: >-
+      Both the `spend change` and closeout join adapters zero-fill absent token
+      classes (`record.tokens.input ?? 0`) and unsourced minutes (status != "sourced"
+      -> 0), and hardcode gate events to `phase: "verify"`. The join therefore
+      cannot tell a sourced zero from an absent value, and every gate is attributed
+      to a fabricated "verify" phase. This weakens F-7/NFR-7 ("no missing value is
+      zero-filled") and mislabels the gate phase dimension used by `--phase`
+      filtering.
+    suggestion: >-
+      Carry absence through the join record (optional token classes / optional
+      sourced flag) so the fold reports it, and read the gate phase from the capsule
+      payload (or leave it absent) instead of a constant.
+    suppressed: false
+    mapped_to: [F-7, AC-F7-2, AC-F7-3, NFR-7]
+  - id: F-8
+    severity: medium
+    classification: medium
+    confidence: high
+    category: code-quality
+    location: packages/cli/src/production.ts:7568,7952; packages/cli/src/commands/spend.ts:130,140; packages/cli/src/commands/lint.ts:295
+    message: >-
+      New production code silences the type system with `as never`
+      (`events: events as never`, `breakdown: by as never`) and a double
+      `as unknown as Record<string, unknown>` on a read error. `.ai/rules/typescript.md`
+      §0/§11 forbid an `as` used to silence a type error, and `as never` bypasses the
+      SpendJoinEvent union at the delivered seam, hiding a real shape mismatch.
+    suggestion: >-
+      Type the adapter events as `SpendJoinEvent[]` and the breakdown as
+      `SpendChangeBreakdown`; narrow the read error with a type guard rather than a
+      double cast.
+    suppressed: false
+    mapped_to: [".ai/rules/typescript.md §0, §11", DEC-6, DEC-7]
+  - id: F-9
+    severity: medium
+    classification: medium
+    confidence: medium
+    category: testing
+    location: tests/behaviour/capsule-classification-generation.test.ts:40-86
+    message: >-
+      The AC-F2-3/AC-F10-3 capsule-contract assertions (an empty capsule is completed
+      by `capsule.opened` first, a torn tail refuses the whole write) run against the
+      in-memory change-txn harness, whose fake capsule implements the
+      capsule.opened completion and the `capsule.torn-tail` refusal itself. They do
+      not exercise the delivered `createCapsuleFileRuntime` / append runtime the
+      production composition actually wires, so the runtime half of the contract is
+      unproven.
+    suggestion: >-
+      Add a case that drives `createCapsuleProducerPort` over a real temp change
+      folder: an empty events.jsonl gains capsule.opened then change.classified, and a
+      torn tail refuses with the delivered classified code and zero bytes.
+    suppressed: false
+    mapped_to: [AC-F2-3, AC-F10-3, F-10]
+  - id: F-10
+    severity: medium
+    classification: medium
+    confidence: medium
+    category: correctness
+    location: packages/cli/src/commands/state.ts:79-91
+    message: >-
+      `state repair` writes the canonical bytes to the working tree before calling
+      the commit primitive and does not restore the original bytes when the commit
+      refuses, so a refused repair leaves the tree modified — NFR-1 ("a refused write
+      leaves every byte unchanged"). It also takes no per-change lock and checks no
+      expected revision/generation, so it can race a concurrent typed write on the
+      same file (spec F-4 "Every typed write runs the same ordered transaction").
+    suggestion: >-
+      Capture the previous bytes, restore them on a commit refusal, and either run
+      repair through the same lock/revision path or record in the spec that repair is
+      exempt and why.
+    suppressed: false
+    mapped_to: [NFR-1, F-4, AC-F5-3]
+  - id: F-11
+    severity: medium
+    classification: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:7899
+    message: >-
+      `changeFolder = located.ok ? located.folder : ""` keys the measurement row on
+      an empty string when the change cannot be resolved, instead of refusing or
+      recording `null` with a limitation. DM-8/AC-F9-1 key the row by its change
+      folder; an empty key can collide and is not a real change folder.
+    suggestion: >-
+      Refuse the measurement step (or write `change_folder: null` with the
+      missing-source reason) when the change folder cannot be resolved.
+    suppressed: false
+    mapped_to: [AC-F9-1, DM-8]
+  - id: F-12
+    severity: low
+    classification: low
+    confidence: high
+    category: correctness
+    location: packages/cli/src/production.ts:7901-7903
+    message: >-
+      A failed `readSpendLedger` at closeout is mapped to `records: []`, so the row
+      reports UNAVAILABLE with "no captured telemetry for this change" — masking a
+      store/read failure as telemetry absence, which AC-F9-4's "named missing-source
+      reason" is meant to prevent.
+    suggestion: >-
+      Distinguish a read failure from an empty read and record the actual reason
+      (e.g. "spend ledger unreadable") in `missingSource`.
+    suppressed: false
+    mapped_to: [AC-F9-4, DEC-14]
+  - id: F-13
+    severity: low
+    classification: low
+    confidence: medium
+    category: code-quality
+    location: packages/core/src/domain/spend-join.ts:71,136-160
+    message: >-
+      Minor dead/contradictory code in the join: `emptyTotals` initialises all five
+      classes to 0 while its comment says an absent class "is absent, not zero-made";
+      `attributedRunIds` is populated but never read; and the docstring claims "the
+      same event seen twice by one record is one candidate, never an ambiguity" but
+      the code does not dedupe candidates, so duplicate identical events become
+      ambiguous.
+    suggestion: >-
+      Align the comment with the zero-initialisation (or model absence), drop the
+      unused set, and either dedupe candidates or fix the docstring.
+    suppressed: false
+    mapped_to: [DM-6, AC-F7-4]
+  - id: F-14
+    severity: low
+    classification: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/change-write-transaction.ts:196-208
+    message: >-
+      On an idempotency replay the returned report carries `commitSha: ""` (and
+      `lintVerdict: "clean"`) rather than the recorded result; the receipt stores
+      only `{key, outcome}`. DM-3/AC-F4-5 say a replay "returns the recorded result";
+      the revision matches only by coincidence (the file is unchanged) and the commit
+      identity is lost.
+    suggestion: >-
+      Either store the bounded result (revision/commit sha) in the receipt and return
+      it, or state explicitly that the recorded result is `{revision, generation,
+      outcome}` and omit `commitSha` on replay.
+    suppressed: false
+    mapped_to: [AC-F4-5, DM-3]
+  - id: F-15
+    severity: low
+    classification: low
+    confidence: high
+    category: code-quality
+    location: packages/core/src/contracts/change.ts:75
+    message: >-
+      `CHANGE_RECEIPT_OUTCOMES` declares "applied" and "refused", but a refused write
+      never lands (no byte changes), so a "refused" receipt outcome can never be
+      persisted; the value is unreachable contract surface.
+    suggestion: >-
+      Either drop "refused" from the closed outcome set or document the path that
+      stores it.
+    suppressed: false
+    mapped_to: [DM-3]
+  - id: F-16
+    severity: info
+    classification: info
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md:53
+    message: >-
+      DoR advisory still open: the test plan §2 cites ODR-0002 "at v1.2", but the
+      governing record is v1.3 (the spec §13/§16 and the plan cite v1.3, and DC-6's
+      corrected R5 basis is v1.3).
+    suggestion: >-
+      Update the test-plan citation to v1.3.
+    suppressed: false
+    mapped_to: ["test plan §2", "ODR-0002 v1.3 DC-6"]
+  - id: F-17
+    severity: info
+    classification: info
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-test-plan.md:2179
+    message: >-
+      DoR advisory still open: OQ-6 still reads "Open — delivery_planning handoff",
+      although plan phase 10 now names `tests/checks/doc-conformance.test.ts` (and
+      the plan's comment says this closes OQ-6), so the question is satisfied but not
+      marked closed.
+    suggestion: >-
+      Move OQ-6 to Closed with a pointer to the phase-10 scope entry.
+    suppressed: false
+    mapped_to: ["test plan OQ-6", "plan phase 10"]
+  - id: F-18
+    severity: info
+    classification: info
+    confidence: medium
+    category: documentation
+    location: doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-plan.yaml:2628-2700
+    message: >-
+      DoR advisory still open: phase 10 states that the registration commit carries
+      the pages and that there is no intermediate commit, but it does not name the
+      step/actor that makes one commit include the doc-syncer's uncommitted page
+      bodies together with the coder's registry/index edits (the pm-notes confirm it
+      landed as commit 24c293a3, but the plan does not state the mechanism).
+    suggestion: >-
+      Add one explicit sentence naming the `commit` invocation whose staging pulls
+      the three page bodies plus the registry entries and index rows.
+    suppressed: false
+    mapped_to: ["plan phase 10", AC-F11-4]
+reviewed_at: 2026-12-01T00:00:00Z
+next_step: CALL_CODER
