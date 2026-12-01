@@ -615,3 +615,25 @@ notes:
       dozen authoring passes on a change whose implementation had not started.
     type: retro
     date: "2026-12-01"
+  - text: >-
+      Plan phase 1 complete at commit 857eedab4004756c2d250b007f9c6e4d1b95e075
+      (the substitution probe, the two pre-change captures and the privacy
+      suite's evidence-file arm). Verdict PASS: under opencode 2.3.2 (inside
+      the pinned 2.3/2.2 window) the project configuration's
+      `agent.committer.model` reference `{env:OC_JAISHIP_PROBE_MODEL}` resolved
+      to the variable's value `zai-coding-plan/glm-5.4` in two arms whose
+      conflicting user-global values were `deepseek/deepseek-flash` and
+      `deepseek/deepseek-v4-pro`; the recorded model was the project value in
+      both, so substitution AND project-over-user-global precedence hold. No
+      condition failed, so no second probe section was run or declined. Carrier
+      that ships: the committed harness configuration `.opencode/opencode.jsonc`;
+      AGENTS.md untouched. The two captures are committed
+      (tests/fixtures/seat-binding/opencode-prechange.jsonc is a byte copy of
+      the delivered document; probe-env-prechange.json is the delivered minimal
+      version-probe environment produced by the delivered builder over its
+      stated parent). The scratch project was removed and the working tree
+      showed no change under `.opencode/`. Verify:
+      `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-privacy.test.ts`
+      — 4 pass, 0 fail.
+    type: info
+    date: "2026-12-01"
