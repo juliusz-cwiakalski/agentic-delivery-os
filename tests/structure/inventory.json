@@ -267,6 +267,7 @@
     "src/provider/profile-pacing.ts",
     "src/provider/profile.ts",
     "src/provider/quota.ts",
+    "src/provider/seat-binding.ts",
     "src/provider/simulate.ts",
     "src/provider/validate.ts",
     "src/state/action-registry.ts",

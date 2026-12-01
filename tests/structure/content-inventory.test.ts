@@ -1149,6 +1149,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_SPAWN_TITLE_PREFIX",
     "DISPATCH_WINDOW_START_REASONS",
     "DISPATCH_WORKTREE_ROOT_KEY",
+    "SEAT_BINDING_MAX_ENTRIES",
+    "SEAT_BINDING_STRING_MAX_BYTES",
     "dispatchAttemptRecordKey",
     "dispatchDivergenceRecordKey",
     "dispatchHandoverRecordKey",
@@ -2913,10 +2915,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/provider/profile-env-record.ts": [
     "buildProfileEnvRecord",
+    "envRecordNameForAgent",
     "envRecordNameForSeat",
     "resolveEnvRecordPolicy",
     "serializeEnvRecord",
     "validateEnvRecord",
+  ],
+  "core/src/provider/seat-binding.ts": [
+    "bindingSeatName",
+    "resolveSeatBindingSet",
+    "seatBindingRoster",
   ],
   "core/src/provider/profile-pacing.ts": ["activeRung", "evaluatePacing", "rungState"],
   "core/src/provider/profile-lifecycle.ts": [

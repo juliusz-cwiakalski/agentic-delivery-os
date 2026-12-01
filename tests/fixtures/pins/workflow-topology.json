@@ -58,7 +58,8 @@
       "DEC-7 scoped ci-topology allowance",
       "GH-172 CI binding",
       "GH-181 secret-read invariant binding",
-      "GH-441 identifier lint binding"
+      "GH-441 identifier lint binding",
+      "GH-422 seat-binding invariant binding"
     ],
     "tests/checks/conformance-workflow.test.ts": [
       "TC-CONF-026 scheduled workflow contract",

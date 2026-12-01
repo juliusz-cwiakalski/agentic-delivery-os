@@ -1055,3 +1055,44 @@ const SAFE_REF_FORBIDDEN = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
  */
 export const isSafeRef = (value: string): boolean =>
   SAFE_REF_PATTERN.test(value) && !SAFE_REF_FORBIDDEN.test(value) && !value.startsWith("-");
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 — the seat binding set (F-1, DM-2, DM-3, DM-10; DEC-1, DEC-14).    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The binding string bound (EVT-1, DM-7): 200 bytes per agent, seat, model and
+ * variable string. One declared bound serves the binding set, its consumers and
+ * the record's per-group entries, so no site transcribes a number of its own.
+ */
+export const SEAT_BINDING_STRING_MAX_BYTES = 200;
+
+/**
+ * The binding set's entry bound (EVT-1's record bound, DM-7): at most 64
+ * entries, with a counted truncation where a consumer must bound them.
+ */
+export const SEAT_BINDING_MAX_ENTRIES = 64;
+
+/**
+ * One roster agent's binding (DM-3): the agent identity, the seat the binding
+ * seat resolution named (or `null` when the agent is unbound), that seat's
+ * resolved model (or `null`), and the agent-keyed variable name (DM-2).
+ */
+export type SeatBindingEntry = {
+  readonly agent: string;
+  readonly seat: string | null;
+  readonly model: string | null;
+  readonly variable: string;
+};
+
+/**
+ * The binding set (F-1): one pure resolution over the nominated profile and the
+ * three-source roster, ordered by the ascending byte order of the agent
+ * identity (DM-10), and the single input of the lane record, the environment
+ * record, the declared entries and the verification.
+ */
+export type SeatBindingSet = {
+  readonly profile: string;
+  readonly entries: readonly SeatBindingEntry[];
+};
+

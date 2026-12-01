@@ -61,3 +61,21 @@ describe("ci checks wiring", () => {
     expect(manifest.scripts.check).toContain("pnpm test");
   });
 });
+
+describe("GH-422 seat-binding invariant wiring", () => {
+  const COMMAND = "bun run scripts/checks/harness-seat-binding.ts";
+
+  test("the check rides the aggregate gate and the ts-invariants job as its own step", () => {
+    expect(manifest.scripts.check).toContain(COMMAND);
+    expect(ci).toContain(COMMAND);
+    expect(ci).toContain("name: Verify the committed seat-binding block");
+    expect(existsSync(join(ROOT, "scripts/checks/harness-seat-binding.ts"))).toBe(true);
+    for (const file of [
+      "tests/checks/harness-seat-binding-invariant.test.ts",
+      "tests/structure/harness-seat-binding-config.test.ts",
+      "tests/structure/harness-seat-binding-roster.test.ts",
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+  });
+});

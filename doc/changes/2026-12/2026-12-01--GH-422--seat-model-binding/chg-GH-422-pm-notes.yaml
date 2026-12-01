@@ -30,8 +30,8 @@ blockers: []
 
 notes:
   - text: >-
-      Intake state observed, not assumed: worktree lane
-      /home/juliusz/git/jaiship/jaiship-GH-422 provisioned detached at
+      Intake state observed, not assumed: the worktree lane for this ref
+      provisioned detached at
       main-tools tip 571c9353c; delivery registry held zero phase transitions
       for GH-422; no feat/GH-422 branch, no change folder, no pull request, and
       no commit mentioning GH-422 anywhere. Ticket open, milestone M4 attached,

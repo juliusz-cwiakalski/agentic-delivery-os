@@ -254,6 +254,16 @@ export type ProfileEnvRecordInput = {
   readonly policy?: ProviderEnvRecordPolicy;
 };
 
+/** The token a name grammar uses for an identity: upper-case, one `_` per run. */
+const nameToken = (identity: string): string =>
+  identity
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+/** The brand prefix a name grammar prefixes: trimmed and upper-cased. */
+const namePrefixOf = (namePrefix: string): string => namePrefix.replace(/_+$/, "").toUpperCase();
+
 /** Derive the env-record name for a seat (explicit or `OC_<PREFIX>_AGENT_<SEAT>_MODEL`). */
 export const envRecordNameForSeat = (
   seatName: string,
@@ -261,13 +271,21 @@ export const envRecordNameForSeat = (
   namePrefix: string,
 ): string => {
   if (seat.envName !== undefined && seat.envName.length > 0) return seat.envName;
-  const prefix = namePrefix.replace(/_+$/, "").toUpperCase();
-  const seatToken = seatName
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  return `OC_${prefix}_AGENT_${seatToken}_MODEL`;
+  return `OC_${namePrefixOf(namePrefix)}_AGENT_${nameToken(seatName)}_MODEL`;
 };
+
+/**
+ * Derive the agent-keyed binding variable name (DM-2): the delivered token rule
+ * applied to the AGENT identity under the supplied prefix, never to a seat's
+ * per-seat `envName` override and never with a hardcoded brand.
+ *
+ * The prefix is a declared input, so the committed block, the invariant and the
+ * resolver all supply the pinned working name and no site resolves the brand at
+ * spawn or check time.
+ */
+export const envRecordNameForAgent = (agentName: string, namePrefix: string): string =>
+  `OC_${namePrefixOf(namePrefix)}_AGENT_${nameToken(agentName)}_MODEL`;
+
 
 /** Build, serialize, and validate the resolved model environment as data records. */
 export const buildProfileEnvRecord = (

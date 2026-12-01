@@ -1670,6 +1670,10 @@ export {
   type WatchLine,
   type WatchProjection,
 } from "./domain/watch-stream.js";
+// GH-422 DEC-3/DM-2: the agent-keyed binding variable derivation (the same
+// token rule the seat-keyed name uses), exported at the package root for the
+// invariant and the composition.
+export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {
   type MetricsLedgerComposition,

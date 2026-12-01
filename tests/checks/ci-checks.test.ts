@@ -27,6 +27,7 @@ import {
   validate as validateTopology,
 } from "../../scripts/checks/ci-topology";
 import { runSyncCheck } from "../../scripts/checks/error-table-sync";
+import { validate as validateSeatBinding } from "../../scripts/checks/harness-seat-binding";
 import { validate as validatePins } from "../../scripts/checks/pin-equality";
 import { validate as validateScriptSurface } from "../../scripts/checks/script-surface";
 import {
@@ -702,7 +703,7 @@ describe("GH-172 CI binding", () => {
     // check:forbidden-literals and check:namespace-tree; the GH-172
     // exclusions and the exports-parity tail are unchanged.
     expect(manifest.scripts.check).toBe(
-      "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/id-prefix-register.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/exports-parity.ts",
+      "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/id-prefix-register.ts && bun run scripts/checks/harness-seat-binding.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/exports-parity.ts",
     );
     expect(manifest.scripts.check).not.toContain("error-table-sync");
     expect(manifest.scripts.check).not.toContain("exit-code-literals");
@@ -834,5 +835,89 @@ describe("GH-441 identifier lint binding", () => {
     const job = jobBlock(readFileSync(join(ROOT, CI_PATH), "utf8"), "ts-invariants");
     expect(job).toContain(MEMBER);
     expect(job).not.toContain("continue-on-error");
+  });
+});
+
+describe("GH-422 seat-binding invariant binding", () => {
+  const MEMBER = "bun run scripts/checks/harness-seat-binding.ts";
+
+  const chain = (): string[] => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    return (manifest.scripts.check ?? "").split("&&").map((part) => part.trim());
+  };
+
+  test("the aggregate chain names the check once, between the identifier lint and the trailing scans", () => {
+    const parts = chain();
+    expect(parts.filter((part) => part === MEMBER)).toHaveLength(1);
+    expect(parts.indexOf(MEMBER)).toBe(
+      parts.indexOf("bun run scripts/checks/id-prefix-register.ts") + 1,
+    );
+    expect(parts.indexOf(MEMBER) + 1).toBe(
+      parts.indexOf("bun run scripts/checks/prompt-conformance.ts"),
+    );
+    const without = parts.filter((part) => part !== MEMBER);
+    expect(without).toEqual([
+      "pnpm lint",
+      "pnpm format:check",
+      "pnpm typecheck",
+      "pnpm test",
+      "pnpm check:boundaries",
+      "bun run scripts/checks/allowlist-tripwire.ts",
+      "pnpm check:memory",
+      "pnpm check:forbidden-literals",
+      "bun run scripts/checks/new-code-naming.ts",
+      "pnpm check:vocabulary-prose",
+      "pnpm check:namespace-tree",
+      "bun run scripts/checks/id-prefix-register.ts",
+      "bun run scripts/checks/prompt-conformance.ts",
+      "bun run scripts/checks/help-guide-coverage.ts",
+      "bun run scripts/checks/exports-parity.ts",
+    ]);
+  });
+
+  test("the ts-invariants job runs it as its own step and carries no bypass", () => {
+    const text = readFileSync(join(ROOT, CI_PATH), "utf8");
+    const job = jobBlock(text, "ts-invariants");
+    expect(job).toContain(MEMBER);
+    expect(job).toContain("name: Verify the committed seat-binding block");
+    for (const bypass of ["continue-on-error", "|| true", "set +e", "exit 0"]) {
+      expect(job).not.toContain(bypass);
+    }
+    expect(scanBindingness(text)).toEqual([]);
+  });
+
+  test("the delivered tree is green with the roster and configuration counts", () => {
+    const report = validateSeatBinding(ROOT);
+    expect(report.findings).toEqual([]);
+    expect(report.roster.length).toBe(25);
+    expect(report.configurations.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("a mutated temp tree produces the check's diagnostic", () => {
+    const directory = mkdtempSync(join(tmpdir(), "seat-binding-mutation-"));
+    try {
+      cpSync(join(ROOT, ".opencode"), join(directory, ".opencode"), { recursive: true });
+      mkdirSync(join(directory, ".jaiship"), { recursive: true });
+      cpSync(
+        join(ROOT, ".jaiship/config.yaml"),
+        join(directory, ".jaiship/config.yaml"),
+      );
+      const path = join(directory, ".opencode/opencode.jsonc");
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8").replace(
+          '"{env:OC_JAISHIP_AGENT_PM_MODEL}"',
+          '"zai-coding-plan/glm-5.3-flash"',
+        ),
+      );
+      const report = validateSeatBinding(directory);
+      expect(report.findings).toContainEqual(
+        expect.objectContaining({ agent: "pm", mismatch: "model-literal" }),
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });
