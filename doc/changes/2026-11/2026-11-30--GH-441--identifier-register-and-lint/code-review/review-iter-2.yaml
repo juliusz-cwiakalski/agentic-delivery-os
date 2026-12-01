@@ -1,0 +1,243 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-441
+branch: feat/GH-441/identifier-register-and-lint
+status: PASS
+summary: >-
+  Phase 9 (f82fad7) closes the blocking finding. The check now derives the whole
+  grammar decision from rules.grammar: an independent temporary-register probe flips
+  the verdict for grammar.segmentPattern (lowercase allowed) and grammar.casePolicy
+  (mixed), makes grammar.prefixMinLength 4 fail PH-01 with "shorter than the
+  4-character minimum", and leaves r5.minLength 3 producing six R5 findings and zero
+  grammar findings, with the check source byte-identical across every probe.
+  TC-IDREG-013 and TC-IDREG-032 assert exactly that rather than claiming it (one flip
+  per run, the r5.minLength control, and a source scan that rejects A-Z/a-z/0-9
+  character ranges and pins the grammar minimum to grammar.prefixMinLength). The rest
+  of the remediation lands too: per-form widths (TC-SCAN-01 fails width 3 while TC-01
+  and TC-SCAN-006 pass), the vacuous ci-checks test deleted, the tautological census
+  removed, scanned-defects.md driving TC-010, the dead type export gone, a retired row
+  refused as an allocation source, the exact id-prefix-register.v1 identity, scan-path
+  containment, and the one-letter-label rationale. The tree is green (0 findings over 26
+  rows; tests/checks 1806 pass / 0 fail, the three identifier suites 42/42, the wiring
+  suites 48/48, typecheck, forbidden-literals, ci-bindingness, script-surface, ci-topology
+  17 TS jobs, plan validate valid), every changed path sits inside a declared plan scope,
+  and there is no packages/** file and no changeset. All 22 ACs and 35 TCs stand and spec
+  v1.9 reconciles F-3 in words. One new medium advisory: the current-truth
+  feature-identifier-register.md still states the pre-remediation grammar minimum
+  ("shorter than the R5 minimum") and omits the retired-row, exact-schema and per-form
+  behaviour phase 9 introduced, so that page's doc-sync has to be re-read;
+  documentation-only, it blocks nothing.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 1
+  info: 4
+spec_compliance: PASS
+plan_compliance: PASS
+prior_findings:
+  - id: F-1
+    status: resolved
+    evidence: >-
+      Check lines 82-145 read grammar.numericPattern/segmentPattern/casePolicy/prefixMinLength.
+      Probe: segmentPattern lowercase-allowed and casePolicy mixed both drop the PH-01-s02
+      finding, prefixMinLength 4 fails PH-01, r5.minLength 3 gives 6 R5 and 0 grammar findings,
+      source hash unchanged.
+  - id: F-2
+    status: resolved
+    evidence: >-
+      matchingForm (check lines 152-166 and 207-227) applies the matched form's width;
+      TC-IDREG-002 asserts forms [2, 3], TC-01 and TC-SCAN-006 valid, TC-SCAN-01 failing "width 3".
+  - id: F-3
+    status: resolved
+    evidence: >-
+      Spec v1.9 states the delivered uppercase-led predicate, records that AC-F2-3's lowercase
+      arm means a lowercase segment inside an uppercase-led identifier, and that phase 9 does not
+      widen the predicate (spec F-3, Appendix A/D, glossary).
+  - id: F-4
+    status: resolved
+    evidence: >-
+      The vacuous second test is deleted (f82fad7 removes 6 lines); the remaining ci-checks test
+      asserts the chain member and the ts-invariants block over the real files.
+  - id: F-5
+    status: resolved
+    evidence: >-
+      Census tautology removed; TC-IDREG-025 asserts census-minus-accounted is empty and that a
+      mutated census yields exactly ["NEW"].
+  - id: F-6
+    status: resolved
+    evidence: >-
+      TC-IDREG-010 is table-driven from scanned-defects.md and requires exactly one finding per
+      line carrying its clue.
+  - id: F-7
+    status: resolved
+    evidence: The IdentifierSuitesProbe export is gone and TC-IDREG-032 asserts its absence.
+  - id: F-8
+    status: resolved
+    evidence: >-
+      requireAllocatablePrefix refuses a non-allocatable row with register.not-allocatable
+      (loader lines 703-714); TC-IDREG-023 marks PH retired, asserts the refusal and that AC still resolves.
+  - id: F-9
+    status: resolved
+    evidence: >-
+      schemaVersionOf accepts only id-prefix-register.v1 and refuses a foreign *.v1 family;
+      TC-IDREG-005 asserts foo.v1 and metrics-register.v1 refusal plus both malformed forms, and
+      spawns the real CLI against a v2 tree.
+  - id: F-10
+    status: resolved
+    evidence: >-
+      escapesRoot refuses a ".." segment or an out-of-root resolved path before any read (check
+      lines 346-368); TC-IDREG-016 covers ../outside.md and doc/../../etc/passwd.
+  - id: F-11
+    status: resolved
+    evidence: >-
+      Register lines 701-712 record why the one-letter labels are grandfather entries rather than
+      non-identifier tokens.
+  - id: F-12
+    status: persistent
+    evidence: Carried below as F-12.
+  - id: F-13
+    status: persistent
+    evidence: Carried below as F-13.
+  - id: F-14
+    status: persistent
+    evidence: Carried below as F-14.
+findings:
+  - id: F-12
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-monorepo-scaffold-toolchain.md:208
+    message: >-
+      Persistent from iteration 1. The page still says "Sixteen additive ts-* jobs" and lists
+      sixteen while ci-topology reports 17 TS jobs (ts-namespace-tree). Plan phase 6 explicitly
+      declines to fix it because GH-441 adds no job, which is right for this change, but the
+      stale sentence is current truth at delivery.
+    suggestion: >-
+      Open a doc-sync follow-up work item for the count and the job list (the plan already names
+      the obligation), so the staleness is owned outside this change.
+    suppressed: false
+  - id: F-13
+    severity: info
+    confidence: medium
+    category: maintainability
+    location: scripts/checks/id-prefix-register.ts:280
+    message: >-
+      Persistent from iteration 1. Findings are still ordered with localeCompare (check lines 280,
+      297 and 395). For the ASCII-uppercase token set this is stable and every run agrees, but
+      locale-sensitive collation is the one input that could differ across hosts.
+    suggestion: Optional; a byte-order comparator would make the ordering environment-independent by construction.
+    suppressed: false
+  - id: F-14
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-11/2026-11-30--GH-441--identifier-register-and-lint/chg-GH-441-pm-notes.yaml:534
+    message: >-
+      Persistent from iteration 1. Plan phase 6 declares six current-truth files that landed
+      inside phase 8's commit a23cea2d7, and there is still no phase-6 completion line naming that
+      commit and a verify result; phase 8's entry explains the shared commit, so the evidence is
+      reconstructable and this does not gate. The new phase-9 completion line (line 658) does name
+      f82fad7 and its verify results, but it is uncommitted in the working tree at review time, so
+      the phase-9 evidence reaches a commit only with the next commit on this branch.
+    suggestion: >-
+      Keep the phase-9 line in that commit and, optionally, add the phase-6 line naming a23cea2d7
+      (doc-conformance, identifier check, link check) so each declared phase has its own evidence.
+    suppressed: false
+  - id: F-15
+    severity: medium
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-identifier-register.md:93
+    message: >-
+      The current-truth page still states the pre-remediation behaviour that phase 9 changed.
+      Line 93 makes a prefix "shorter than the R5 minimum" a grammar finding, but the delivered
+      check uses rules.grammar.prefixMinLength for the grammar rule and rules.r5.minLength only for
+      R5 (probe: r5.minLength 3 gives six R5 findings and no grammar finding; grammar.prefixMinLength
+      4 gives a grammar finding). Line 175 lists only a grandfathered or an unregistered prefix as
+      throwing register.not-allocatable, while a retired (non-allocatable) row now also throws.
+      Lines 60 and 87 say the loader "validates the schema major" and refuse only a major other
+      than v1, while the delivered loader requires the exact id-prefix-register.v1 and refuses a
+      foreign *.v1 family with register.schema-major. Line 94 describes the width finding only
+      through the row's accepted set, while a matching forms entry now narrows it (TC-SCAN-01
+      fails the width-3 form). The page was authored in phase 6 and was not re-read when phase 9
+      changed these four behaviours in f82fad7. The verdicts coincide today (r5.minLength and
+      grammar.prefixMinLength are both 2), so no gate fails, but the current truth on the change's
+      headline property is wrong as written.
+    suggestion: >-
+      Documentation-only edit to feature-identifier-register.md: the grammar prefix minimum is
+      rules.grammar.prefixMinLength (R5's minimum governs R5 only), requireAllocatablePrefix also
+      refuses a retired/non-allocatable row, the loader refuses any schema_version other than
+      id-prefix-register.v1, and a matching forms width governs the numeric body before the row's
+      accepted set. Fold it into the same change; no code change and no new phase.
+    suppressed: false
+  - id: F-16
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-11/2026-11-30--GH-441--identifier-register-and-lint/chg-GH-441-test-plan.md:48
+    message: >-
+      The test plan's derivation references still name spec v1.7 ("(v1.7)" at line 48 and
+      "derives from the spec (v1.7)" at line 1290) while the spec delivered beside it is v1.9.
+      v1.8 and v1.9 are documentation-only extraction-predicate revisions that the test-plan body
+      (TC-IDREG-016/025/032 and the section 6 test data) already reflects, so only the two
+      references are stale, not the plan's content.
+    suggestion: Point both references at spec v1.9, or drop the version pin, on the next documentation edit.
+    suppressed: false
+  - id: F-17
+    severity: low
+    confidence: medium
+    category: spec-compliance
+    location: scripts/checks/id-prefix-register.ts:27
+    message: >-
+      Several rule fields are declared and validated but never consulted by the T0 lint:
+      rules.r5.conditions (the check always applies both the strict-prefix and the
+      Hamming-distance-1 condition), rules.r5.admission and rules.r5.baselineReason (prose),
+      rules.extract.read and rules.extract.prefixSplit, rules.r12.scoped,
+      rules.scopeCitation.{bodyless, definition}, and row.scoped (scope-citation-ness is inferred
+      from segment shape). DM-3 describes the rules block as data the lint reads. This is not
+      F-1-class: no value is duplicated in code, and every parameterised field — the grammar
+      patterns and thresholds, r5.minLength, r5.baseline, the R11 admitted sets, the exemptions,
+      the scan corpus and the extraction pattern/skip — is consumed, so no verdict can drift today
+      and AC-F2-1 fixes the two R5 conditions. The residual risk is a future register edit that
+      narrowed r5.conditions or set r12.scoped: it would have no effect on the lint.
+    suggestion: >-
+      Either consume rules.r5.conditions (apply only the declared conditions) and read row.scoped
+      where it decides whether scope segments are admitted, or state in the feature spec which rule
+      fields the T0 lint consumes and which are declarations carried for T1/T2, so "the lint reads"
+      is not read more strictly than the delivered behaviour.
+    suppressed: false
+reviewed_at: 2026-12-01T00:40:00Z
+next_step: >-
+  PROCEED. No code remediation. Reconcile the four current-truth clauses (F-15) and the two stale
+  spec-version references (F-16) as a documentation edit inside this change; F-12, F-13, F-14 and
+  F-17 are non-blocking follow-ups.
+remediation_recommendation: >-
+  One documentation edit in the same change, scope doc/spec/features/feature-identifier-register.md
+  and chg-GH-441-test-plan.md only: state the grammar prefix minimum as
+  rules.grammar.prefixMinLength, add the retired-row refusal to requireAllocatablePrefix, state the
+  exact id-prefix-register.v1 identity with the foreign-family refusal, state the per-form width
+  precedence over the row's accepted set, and repoint the test plan's derivation references at spec
+  v1.9. Then re-run the three identifier suites, ci-checks and ci-wiring, the check,
+  forbidden-literals and plan validate; no new phase is required.
+verified_evidence:
+  probe: >-
+    tmp/tmpdir/probe-iter2.ts, temporary registers under TMPDIR, run 2026-12-01T00:22Z: control
+    PH-01-s02 -> 1 grammar finding ("lowercase"); segmentPattern "^[A-Za-z][A-Za-z0-9_]*$" -> 0;
+    casePolicy mixed -> 0; prefixMinLength 4 on PH-01 -> 1 ("shorter than the 4-character
+    minimum"); r5.minLength 3 on PH-01 -> 0 grammar and 6 R5; live tree 0 findings / 26 rows;
+    check source sha256 prefix d8445be2264b35be identical before and after every probe.
+  suites: >-
+    bun test tests/checks/id-prefix-register{,-mutants,-binding}.test.ts 42 pass / 0 fail;
+    bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts 48 pass / 0 fail;
+    bun test tests/checks 1806 pass / 0 fail; pnpm typecheck exit 0; biome check on the six touched
+    files reports 2 infos and no errors; forbidden-literals exit 0; ci-bindingness OK; script-surface
+    OK; ci-topology 7 bash / 17 TS; id-prefix-register 26 rows / 33 grandfathered / 25 exemptions /
+    0 findings; jaiship plan validate GH-441 verdict=valid readyForDevelopment=true.
+  scope: >-
+    git diff --stat main-tools...HEAD: 37 files, every path inside a declared plan scope (the change
+    folder is always in commit scope); no packages/** file and no .changeset entry. Phase-9 commit
+    f82fad7 touched only scripts/checks/id-prefix-register.ts, scripts/checks/id-prefix/register-loader.ts,
+    the register YAML (comments only, no row, width, exemption or corpus value moved), three test
+    files, two fixtures and the change folder.
