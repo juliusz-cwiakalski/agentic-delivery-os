@@ -1,0 +1,18 @@
+{
+  "note": "The delivered minimal harness version-probe environment, captured through the delivered buildHarnessSpawnEnvironment over the four delivered declared names before GH-422 widened the session-bearing path. The parent and record are the capture inputs so the pin is host-independent; the environment and its canonical serialisation are what the delivered builder yielded.",
+  "parent": {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/home/probe",
+    "TMPDIR": "/tmp/probe"
+  },
+  "record": {
+    "DELIVERY_WORK_PATH": "/work/lane"
+  },
+  "environment": {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/home/probe",
+    "TMPDIR": "/tmp/probe",
+    "DELIVERY_WORK_PATH": "/work/lane"
+  },
+  "canonical": "{\"DELIVERY_WORK_PATH\":\"/work/lane\",\"HOME\":\"/home/probe\",\"PATH\":\"/usr/local/bin:/usr/bin:/bin\",\"TMPDIR\":\"/tmp/probe\"}"
+}
