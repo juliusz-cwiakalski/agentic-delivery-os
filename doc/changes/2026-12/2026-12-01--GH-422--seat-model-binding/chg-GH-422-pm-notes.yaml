@@ -14,7 +14,7 @@ phases:
   specification: { started: null, completed: 2026-12-01T15:33:50.418Z }
   test_planning: { started: null, completed: 2026-12-01T15:36:24.001Z }
   delivery_planning: { started: null, completed: 2026-12-01T15:38:10.912Z }
-  dor_check: { started: null, completed: null }
+  dor_check: { started: null, completed: 2026-12-01T19:33:45.740Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
@@ -398,4 +398,220 @@ notes:
       discovered configurations, and a copied-in template would be recorded as a
       divergence by the pivot. No conversion work is added.
     type: decision
+    date: "2026-12-01"
+  - text: >-
+      Correction to an earlier suspicion. A specification-completion commit
+      (32d5f457a) appeared that this session did not knowingly issue, and I
+      flagged a possible concurrent actor on GH-422. A read-only investigation
+      shows the commit came from this lane's OWN delegated runner: its first
+      attempt landed the completion and a later retry reconciled it as a clean
+      no-op (outcome no-op, commitSkipped no-op, reconciliation
+      existing-completion), which is the phase command's documented convergence
+      path. Exactly one process chain operates on GH-422 (the lane dispatched at
+      11:47:36Z), the branch exists in one worktree as a local ref only, and no
+      second ledger-writing session exists. The repeated state.lock.busy is the
+      concurrent GH-434 lane sharing this host root plus a transient fence, not
+      a second lane on this ref.
+    type: resolved
+    date: "2026-12-01"
+  - text: >-
+      Ruling R14 (iteration-2 blocking finding 2B-1). The pivot's (session,
+      agent, model) groups come from the store's switch rows, not from one row
+      per session: the delivered extractor projects messages and walks
+      agent-switched and model-switched events, falling back to the session row
+      only for a message-less session. A four-column session-table projection
+      therefore cannot reproduce the groups and would collapse a session that
+      changed model to one pair. The declared identity-only projection widens to
+      the switch rows' `type` and the identity fields of their `data`, with no
+      message body or content column, no cost column and no tokens column, and
+      it reproduces the delivered grouping exactly. The guarantee is restated
+      precisely: the pivot reads no account figure and no content, rather than
+      "no message row".
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R15 (iteration-2 major 2M-1). The verification's unit is the
+      recorded group, not the seat. The pull-request evidence lists each group
+      (session, agent, model, verdict) plus a per-seat rollup that NAMES every
+      seat carrying more than one group, because that is exactly the runner-seat
+      split the ticket measured (25 sessions on one provider, 15 on the other).
+      The ticket's seat-for-seat clause (b) compares the per-seat mapping and
+      reports multi-group seats explicitly instead of pretending a seat has one
+      model.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R16 (iteration-2 major 2M-2). A declined second probe STOPS
+      delivery. The three artifacts said three different things about that
+      sub-branch (carrier stays on the disproven surface, alternate carrier
+      ships unprobed, or no evidence file exists), and two of them made the
+      Definition of Done unmeetable anyway. There is one rule: if the first
+      probe's substitution fails and the second probe of the agent-definition
+      surface is declined, delivery stops and reports for a decision; no carrier
+      ships on an unproven substitution claim.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R17 (iteration-2 major 2M-3). The product variable's brand prefix
+      is the invoking binary's working name, and a shell-read override wins over
+      it, so A-6's claim that the prefix is resolvable from configuration is
+      wrong for this repository, which carries no such configuration key. The
+      spec states the prefix's real source and the override's precedence, the
+      committed block pins this repository's prefix, and a mismatch is detected
+      by the pivot rather than prevented.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R18 (iteration-2 major 2M-4). Phase 3's ports-inventory delta
+      belongs to the contracts module it edits, so
+      `packages/core/src/contracts/dispatch.ts` is declared in phase 3's scope
+      rather than left to phase 6. The narrowed
+      `packages/core/src/*/seat-binding-coverage*.ts` glob is a name filter, not
+      a boundary: the package boundary is enforced by the dependency-cruiser
+      rule, and both are stated.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iteration 2). The gate found that the remedy for B-2 reproduced the
+      original mistake one layer down: iteration 1's repair was itself derived
+      from a reading of the adapter rather than from the grouping the adapter
+      performs, so a projection that looked sufficient could not produce the
+      groups the feature promises. The lesson is not "check the file"; it is
+      "check the transformation the file performs, against the fixture the
+      acceptance case will use". Two further majors came from the same root:
+      evidence shaped per seat while the oracle is per group, and a three-way
+      disagreement about a sub-branch nobody owned.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iteration 3 (evidence:
+      readiness-review/readiness-iter-3.md): NOT_READY. Ten iteration-2 findings
+      closed, four partially closed. One blocking finding, and it is the same
+      class one layer deeper: groupsOf collapses pairs over USAGE rows, switch
+      rows only move the running pair, and a usage row's own
+      data.agent/data.model beats the running pair, so a "switch rows only" read
+      emits phantom running states and misses a group reached only through a
+      usage row's own identity. Majors and minors: two gate architectures live
+      in different artifacts; the pm seat is argv-bound so "every seat diverged"
+      is false for 24 not 25; RSK-12 is absent from the test plan whose
+      integrity table claims 11 of 11; "two statements per pass" matches neither
+      the delivered read pattern nor the legacy message table; and phase 2's
+      narrative still says the record lags v1.4 after its fourth revision.
+      Reopened: specification, test_planning, delivery_planning.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Ruling R19 (iteration-3 blocking finding, the row scope of the pivot's
+      read). The pivot reproduces the delivered grouping by reading the identity
+      fields of message rows whether the row is a switch row or a usage row -
+      `type`, and `data.agent` / `data.model` - selecting no cost column, no
+      tokens column and no body, text, parts or tool-output column, and
+      reproducing groupsOf's behaviour exactly including its null-usage drop,
+      its group cap and its bounded row window. The prohibition is restated as
+      "reads no account figure and no content", which forbids COLUMNS, not usage
+      rows: the previous wording banned reading the very rows the grouping is
+      built from, which is why two successive derivations were wrong. Every
+      artifact states the transformation groupsOf performs rather than a
+      description of the adapter's clauses.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R20 (iteration-3 major, the gate architecture). There is one
+      architecture. The binding-coverage check is MANDATORY in the composed
+      dispatch path, which always supplies it; the injected port member stays
+      optional only so the delivered unedited runDispatch doubles remain valid,
+      and a composition that omits it is a declared fail-open residual, stated
+      once and identically in the spec, the test plan and the plan. The test
+      plan asserts the composed path's behaviour and does not describe the check
+      as conditional on an injected member.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iteration 3). The same blocking defect recurred for the third time
+      because the projection was each time derived from a DESCRIPTION of the
+      adapter rather than from running the delivered grouping against a
+      delivered fixture; the record's author had already written down the
+      missing premise and the handoff to the spec-writer had no owning phase, so
+      it was recorded and dropped. Two process faults: a gate finding that names
+      a handoff must become an owned phase action, and a read prohibition
+      phrased as "never read the rows" instead of "never read these columns"
+      will always collide with a transformation that needs the rows.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R21 (iteration-4 major and minors; supersedes R19's and R20's
+      wording where they differ). (a) R19 amended: the pivot STATES, but cannot
+      evaluate, the two spend-derived usage tests, so it may only ADD a group
+      the delivered capture would omit; the 16-group cap is mirrored at 16 in
+      first-appearance order with truncation disclosed, and the capture's
+      call-count-descending order means the two sets need not coincide; the
+      512-row window is the one boundary reproduced exactly. R19's phrase
+      "reproducing exactly its null-usage drop, its group cap" is withdrawn. (b)
+      R20 clarified, and this is the single wording every artifact carries: the
+      binding-coverage check is MANDATORY wherever admission runs; the composed
+      dispatch path ALWAYS supplies the gate and that injection is asserted; the
+      port member's optionality is a type-level affordance for the delivered
+      unedited doubles only; nothing conditions whether the check RUNS; a
+      composition that omits the gate is a declared fail-open residual and not a
+      supported dispatch configuration. The two sentences are consistent because
+      the residual describes an out-of-contract composition, never a second
+      switch inside the supported path. (c) DM-7's fold rule for the coarse
+      divergence identity is stated rather than left implicit: a session that
+      keeps one agent and switches model lists both groups while the fold counts
+      the identity once, and the per-seat rollup names the seat's distinct
+      recorded models; the case that pins it is added to the test plan. (d) The
+      per-session group cap's disclosure has a home in EVT-1's payload or is
+      stated as not applied per session; whichever the spec chooses, the payload
+      is closed and the case stops asserting a count the fixture does not yield.
+      (e) The named-export barrels the phases will edit are declared in those
+      phases' scope: packages/core/src/contracts/index.ts,
+      packages/core/src/index.ts and packages/core/src/app/index.ts, following
+      the GH-412 precedent.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iterations 4, 5 and 6 (evidence: readiness-iter-4.md,
+      readiness-iter-5.md, readiness-iter-6.md). Iteration 4: NOT_READY, no
+      blocking finding, design sound, one restatement contradiction and four
+      one-line items. Iteration 5: NOT_READY, no blocking finding, one new major
+      (the plan had been aligned to the test plan's v1.8 fold rule after the
+      test plan moved to v1.9) plus three minors. Iteration 6: NOT_READY, NO
+      blocking and NO major, two one-clause minors, with the gate itself
+      recommending that the change proceed to delivery rather than be
+      re-authored and that the remedy be a bounded pass "verifiable by diff ...
+      not a seventh full review".
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Ruling R22 (the DoR checkpoint, recorded as an explicit override).
+      Iteration 6 closed every iteration-5 finding and confirmed that the four
+      canonical sentences (the ordered total fold rule, the non-additive corner,
+      the sessionCap member, the one gate-architecture sentence) are identical
+      across the spec, the test plan, the plan and TDR-0081; that
+      seatBounds.diverged counts diverged or unbound identities; that no
+      artifact asserts a non-roster declared seat; and that the whole-change
+      facets are green. Its two remaining minors were one-clause restatements,
+      both fixed and verified by diff: test plan v1.12's BIND-002 step 3 now
+      asserts coder-premium's OWN agent-keyed entry present instead of asserting
+      its absence, and spec v1.8's Flow 3 now states the read-time comparison
+      with the disclosed basis instead of a stored snapshot. The PM therefore
+      records an explicit override of the gate's WORDING, not of its substance:
+      no finding is open, and a seventh full review is the remedy the gate
+      itself judged wrong. Recorded residual for phase 7: the spec's §10
+      "absence is disclosed" line says a lane with no recorded verification
+      reads as absent, while the plan's narrower condition (no recorded
+      verification AND no readable store) is the more accurate claim for a live
+      projection.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iterations 4 to 6). The recurring defect was never the design; it
+      was version drift between four artifacts under a gate that reads them all.
+      Each pass aligned one artifact to a sibling that then moved, so the same
+      class reappeared three times. What converged it was freezing one canonical
+      sentence per rule and requiring every artifact to quote it verbatim, plus
+      a gate asked to treat disclosed boundaries as residuals rather than
+      findings. Cost of not doing that earlier: six gate iterations and about a
+      dozen authoring passes on a change whose implementation had not started.
+    type: retro
     date: "2026-12-01"
