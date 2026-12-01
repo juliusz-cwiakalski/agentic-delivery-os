@@ -10,7 +10,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
   dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
   delivery: { started: null, completed: 2026-12-01T17:40:45.646Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-01T17:41:45.081Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -996,5 +996,27 @@ notes:
       new-code-naming 0 violations, error-table-sync 186/186 OK, typecheck,
       boundaries, lint 0 errors, format:check, git diff --check, plan validate
       valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "System-spec update report (@doc-syncer): three new current-truth pages
+      authored (feature-open-items-store, feature-change-write-transaction,
+      feature-cost-join) closing three spec-coverage gaps, and twelve pages
+      reconciled (blockers, state layer, capsule, spend, measurement baseline,
+      closeout, event taxonomy, ledger/phase, identifier register, commit
+      primitive, delivery lifecycle, agents and commands). The measurement
+      baseline page moved to schema_version 3 with the per-change-folder spine,
+      the four MET- rows and INS- slices; the identifier register page carries
+      INS as a row and the eight remaining not-adopted entries; the capsule page
+      carries envelope v2, thirteen kinds, five writers and the ten-input fold
+      set; feature-cli-entrypoint moved to thirty-four families and no longer
+      claims the state family ships no command surface. Phase 10 (24c293a3)
+      registered the three pages, added their index rows and the per-change
+      index-completeness block, and moved the entrypoint phrase row with its
+      stale list; phase 11 (a9206e03) fixed the six delivery defects the
+      doc-sync surfaced. doc/decisions/00-register.md was verified (the MET- +
+      INS- allocator with DC-6 v1.3) and not re-edited. No residual
+      documentation gap remains: the only documented composition absences (the
+      telemetry-bearing fixture figures and the closeout row) are now wired, and
+      the naming and error-table gates are green."
     type: info
     date: "2026-12-01"
