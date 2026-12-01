@@ -1,0 +1,1215 @@
+# ---------------------------------------------------------------------------
+# GH-434: Typed working state and cost (structured change artifacts, T1 of
+# epic #440).
+#
+# Plan revision: v1.0 (2026-12-01) — authored against the completed spec
+# (chg-GH-434-spec.md, v1.2) and the completed test plan
+# (chg-GH-434-test-plan.md, v1.1) after their DoR-eligible completion. No
+# delivery has run yet: there is no remediation phase, and none is declared up
+# front (a failing review appends one with its own exact scope at that time,
+# the GH-441/GH-413 pattern).
+#
+# Sources read in full before this revision was authored:
+#   chg-GH-434-spec.md (v1.2, the binding input): F-1..F-11, §5.1 capability
+#   details, §6 flows, §7 scope, §8.2 events (EVT-CHANGE-CLASSIFIED,
+#   EVT-CONTRACT-WRITTEN, EVT-CAPSULE-V2), DM-1..DM-8, §8.5 backward
+#   compatibility and error identity, NFR-1..NFR-14, §10 telemetry, RSK-1..RSK-10,
+#   DEC-1..DEC-16, §16 affected components, §17 AC-F1-1..AC-G1-6 (48 criteria),
+#   §18 rollout order, §19 migrations, appendices A-E;
+#   chg-GH-434-test-plan.md (v1.1): 59 cases TC-STATE-001..026,
+#   TC-SPEND-001..014, TC-MEAS-001..008, TC-CAPS-001..005, TC-SURF-001..005,
+#   TC-BASE-001; the coverage maps (3.1/3.2/3.3), the scenario details (5.2),
+#   the environment/isolation/fixture rules (6) and the case-to-file map (7.1);
+#   .ai/rules/typescript.md (layering, ports, purity, the error contract) and
+#   .ai/rules/testing-strategy.md (invariant authoring, the aggregate gate);
+#   delivered current truth: packages/core/src/contracts/{capsule,spend,metrics,
+#   error-table,plan}.ts, packages/core/src/domain/{capsule,spend,closeout}.ts,
+#   packages/cli/src/commands/{blockers,lint,spend,closeout}.ts,
+#   packages/cli/src/{entrypoint,edge}.ts,
+#   packages/cli/src/help/prompt-required-commands.ts,
+#   scripts/checks/{help-guide-coverage,prompt-conformance,error-table-sync,
+#   forbidden-literals,id-prefix-register,ci-topology}.ts,
+#   doc/planning/concepts/id-prefix-register.yaml,
+#   doc/planning/oss-tooling/measurement-baseline.yaml,
+#   doc/spec/features/{feature-result-contract,feature-metrics,
+#   feature-identifier-register,feature-capsule}.md.
+#   House format read for structure only: chg-GH-441-plan.yaml.
+#
+# ---------------------------------------------------------------------------
+# OWNERSHIP LEDGER — every one of the 48 ACs is named by exactly one phase;
+# every one of the 59 TCs is owned by exactly one phase that authors it.
+#
+#   phase 1  contracts + register   AC 1  (AC-F10-1)                          TC 2  (TC-SURF-005, TC-CAPS-001)
+#   phase 2  open-items domain      AC 2  (AC-F1-2, AC-F6-1)                  TC 2  (TC-STATE-002, TC-STATE-024)
+#   phase 3  write transaction      AC 11 (AC-F1-3, AC-F4-1..6, AC-F6-2,
+#                                            AC-F10-3, AC-G1-1, AC-G1-3)      TC 12 (TC-STATE-003, -012..-019,
+#                                                                                    -025, -026, TC-CAPS-003)
+#   phase 4  command surface        AC 14 (AC-F1-1, AC-F1-4, AC-F2-1..3,
+#                                            AC-F3-1..2, AC-F5-1..3, AC-F6-3,
+#                                            AC-F11-2, AC-G1-2, AC-G1-5)      TC 15 (TC-STATE-001, -004..-011,
+#                                                                                    -020..-023, TC-BASE-001,
+#                                                                                    TC-SURF-002)
+#   phase 5  join + spend change    AC 10 (AC-F7-1..4, AC-F8-1..4, AC-G1-4,
+#                                            AC-G1-6)                          TC 14 (TC-SPEND-001..014)
+#   phase 6  closeout + log v3      AC 6  (AC-F9-1..6)                        TC 8  (TC-MEAS-001..008)
+#   phase 7  capsule v2 + fold set  AC 1  (AC-F10-2)                          TC 3  (TC-CAPS-002, -004, -005)
+#   phase 8  surfaces               AC 3  (AC-F11-1, AC-F11-3, AC-F11-4)      TC 3  (TC-SURF-001, -003, -004)
+#   phase 9  review + finalize      AC 0                                      TC 0
+#   ----------------------------------------------------------------------------------
+#   total                           AC 48                                     TC 59
+#
+# ---------------------------------------------------------------------------
+# PHASE ORDER (spec §18, with one declared deviation)
+#   1 contracts and the register: nothing can be parsed, joined or written
+#     before the identities exist, and the error-table / capsule / register
+#     identity moves are atomic because each one has pin suites that fail the
+#     moment it is half-moved (§18's "no half-added identity" rule);
+#   2 the pure open-items domain: parse, validate, canonical emission, repair
+#     decision, reference resolution, grammar, secret scan, byte cap;
+#   3 the write transaction and the state generation: lock, idempotency,
+#     committed-blob comparison, expected revision and generation, ordered
+#     transaction, stage-only-written files, and the concurrency rehearsal;
+#   4 the command surface: the `blockers` change arm beside the unchanged lane
+#     arm, the new `decisions` family, `lint --open-items`, `state repair`, the
+#     `change.classified` emission on the owner-signature path, the help
+#     inventory and the two new command pages;
+#   5 the telemetry join and `spend change`, live and landed;
+#   6 the closeout aggregate and the measurement log v3 (one row per change
+#     folder, the v2->v3 migration, the four MET-/INS- rows);
+#   7 the capsule envelope v2 read-side fold input set (the envelope identity
+#     itself moves in phase 1 — see the deviation below), the two new kinds'
+#     fold behaviour, and v1 immutability;
+#   8 the prompt surfaces (authored through @toolsmith), the lifecycle guide,
+#     the generated plugin, the changeset and the documentation registration;
+#   9 code review and the finalize/release declaration (authors nothing).
+#
+# DEVIATION FROM §18, DECLARED. The spec's rollout lists the capsule v2 at step
+# (6). The write transaction (step 2) must be able to append
+# `change.classified` on the owner-signature path (AC-F2-3, EVT-CHANGE-CLASSIFIED,
+# DEC-12), and the error-table, capsule and register identities each have
+# structural suites that fail if the constant moves without its pins. The
+# envelope identity, its two new kinds, its declared writer identity and the
+# v1-compatibility read therefore move in phase 1 with every pin suite, and
+# phase 7 delivers the read-side fold input set, the two producers' behaviour
+# and the v1-immutability proof. The dependency order is unchanged; only the
+# envelope-vs-transaction boundary is tightened so no phase boundary is red.
+#
+# ---------------------------------------------------------------------------
+# SHARED FILES, DECLARED ONCE HERE. Four files are edited by more than one
+# phase, because the work genuinely spans them and hiding the second edit would
+# misstate the change:
+#   - `tests/behaviour/open-items-store.test.ts` holds TC-STATE-002 (a pure
+#     domain case, phase 2) and TC-STATE-001 (the first-write case through the
+#     CLI, phase 4). Phase 2 creates the file; phase 4 appends its case.
+#   - `tests/behaviour/open-items-write-validation.test.ts` holds TC-STATE-024
+#     (the validation families, phase 2) and TC-STATE-003 (the malformed write
+#     through the transaction, phase 3). Phase 2 creates the file; phase 3
+#     appends its case.
+#   - `scripts/checks/forbidden-literals.registry.json` gains one entry per new
+#     document: phase 4 registers the two new M6 command pages it authors, and
+#     phase 8 declares and registers the current-truth feature pages the
+#     doc-syncer authors in lifecycle phase 7 (spec §18 documentation
+#     obligations; AC-F11-4).
+#   - `packages/core/src/contracts/spend.ts` carries the two new schema
+#     identities and value shapes in phase 1 and the read-side runtime port for
+#     the projection in phase 5.
+# The three barrels (`packages/core/src/contracts/index.ts`,
+# `packages/core/src/domain/index.ts`, `packages/core/src/index.ts`), the two
+# committed inventories (`tests/structure/inventory.json` — the exact committed
+# file set — and `tests/fixtures/ports/v1-contract-inventory.json` — the exact
+# contract export surface) and the per-file executable allowlist in
+# `tests/structure/content-inventory.test.ts` are edited by every phase that
+# adds a module: the first because a new module is re-exported, the inventories
+# because they assert the file and export sets, and the allowlist because every
+# file with an executable export must be named. Each phase declares the ones it
+# actually edits; none of them is a plan-level scope shortcut.
+#
+# ---------------------------------------------------------------------------
+# PINNED SURFACES — every file that must move WITH the move, found by grep.
+#
+# (a) The change error identity (8 rows, kind `change`, DOMAIN_KINDS gains one
+#     entry, no meaning reused from another code). Delivered arithmetic moves
+#     177 -> 185 machine identities, 177 -> 185 documented rows, 176 -> 184
+#     delivered rows, the closed two-segment allowlist stays 76 (every new code
+#     is three-segment: `change.file.diverges` etc.), and the sync-suite
+#     arithmetic `BASELINE_ROWS.length + 143` -> `+ 151`. The sites:
+#       packages/core/src/contracts/error-table.ts
+#       doc/spec/features/feature-result-contract.md (the 8 documented rows and
+#         the arithmetic paragraph: row count, delivered-rows metric, allowlist
+#         size, the BASELINE_ROWS tail)
+#       doc/spec/features/feature-metrics.md (its own restatement of the same
+#         four numbers)
+#       tests/checks/error-table-sync.test.ts (`BASELINE_ROWS.length + 143` at
+#         its four arithmetic sites, `counts.sourceEntries`, the 177/177
+#         title)
+#       tests/structure/error-table.test.ts (the arithmetic constants
+#         LEGACY_* set, `LEGACY_ENTRY_176_FORMS`, the four-surface
+#         177/176/76 test, the leftover-pin scan)
+#       tests/checks/doc-conformance.test.ts (the required/stale phrase rows
+#         for 177 / 176 / 76 / +143)
+#       tests/checks/supervision-error-socialization.test.ts (177/177)
+#       tests/structure/ceremony-contract.test.ts (the 177 identity count)
+#       tests/structure/dispatch-attempts-taxonomy.test.ts (177 identities)
+#       tests/structure/verify-gates-suite-map-contract.test.ts (177/177)
+#       tests/structure/supervision-error-family.test.ts (the positional
+#         comparison against the captured baseline excludes additive kinds; the
+#         `change` kind joins that exclusion list — the captured baseline is
+#         never edited for an additive row)
+#       tests/structure/cross-repository-contract.test.ts (DOMAIN_KINDS length
+#         delta)
+#       scripts/checks/error-table-sync.ts (only if the new codes require a
+#         reserved allowlist entry; they are three-segment, so the allowlist is
+#         expected to stay 76 — the sync check states the truth)
+#     Discovery, run by phase 1 and required to print nothing:
+#       grep -rn "177 entries\|176 delivered\|76 allowlisted\|BASELINE_ROWS.length + 143" \
+#         tests doc/spec scripts --include=*.ts --include=*.md
+#
+# (b) The capsule envelope identity (`delivery.capsule.event.v1` -> `.v2`,
+#     eleven -> thirteen kinds, the declared contract writer identity). Sites:
+#       packages/core/src/contracts/capsule.ts
+#       packages/core/src/domain/capsule.ts (dual-schema read: a v2 reader reads
+#         every v1 capsule and drops no content)
+#       packages/adapters/src/file/capsule.ts (new appends carry v2)
+#       tests/structure/capsule-contract.test.ts, capsule-imports.test.ts
+#       tests/conformance/capsule-events.test.ts
+#       tests/types/capsule.type-test.ts
+#       tests/checks/capsule-{bounds,ci-parity,cli-parity,determinism,latency,
+#         mutants,privacy}.test.ts
+#       tests/behaviour/capsule-{append,bounds,commit-producer,lock,
+#         phase-producer,producer-nongating,producer-port,reader,
+#         verify-producer}.test.ts
+#       tests/fixtures/capsule/harness.ts
+#       tests/fixtures/events/state-additivity-baseline.json (pins
+#         capsule.ts:CAPSULE_SCHEMA_ID and the kind list)
+#       tests/structure/event-additivity-inventory.test.ts
+#
+# (c) The identifier register. Sites:
+#       doc/planning/concepts/id-prefix-register.yaml (the `INS` not-adopted
+#         exemption is removed and `INS` becomes a slug row with its home and
+#         evidence; the `MET` row's evidence gains the four new metric ids; no
+#         live identifier is renumbered)
+#       tests/checks/id-prefix-register.test.ts (the asserted not-adopted set
+#         loses INS)
+#       doc/spec/features/feature-identifier-register.md (the not-adopted list
+#         — reconciled by @doc-syncer in lifecycle phase 7, declared in phase 9)
+#
+# (d) The prompt-required command surface. Adding `state` and `decisions` to
+#     `PROMPT_REQUIRED_COMMANDS` is what makes them reachable (the entrypoint
+#     drops an extra registration), and the help gate then requires an
+#     inventory entry and a page for each. Sites, all in phase 4:
+#       packages/cli/src/help/prompt-required-commands.ts
+#       scripts/checks/help-guide-coverage.ts (the pageFor M6 root)
+#       tests/fixtures/help-guide/coverage.json (commands + referencePages)
+#       tests/checks/help-guide-coverage.test.ts
+#       tests/checks/reference-page-parity.test.ts
+#       tests/behaviour/entrypoint-composition.test.ts,
+#         entrypoint-help.test.ts, entrypoint-two-bins.test.ts
+#       tests/structure/entrypoint-bin.test.ts, cli-edge-seam.test.ts
+#       tests/fixtures/entrypoint/programs.ts
+#       the new pages doc/planning/oss-tooling/milestones/m6/commands/{state,decisions}.md
+#       the updated pages doc/planning/oss-tooling/milestones/m1/commands/{blockers,spend,lint}.md
+#       scripts/checks/forbidden-literals.registry.json (the two new pages)
+#
+# (e) No new `scripts/checks/*.ts` is declared by this change. Every new
+#     executable proof is a Bun suite under `tests/**`, which the `ci-topology.ts`
+#     readdir rule does not cover. If delivery concludes that a new
+#     `scripts/checks/*.ts` is required, that is an escalation: it must become a
+#     named member of the aggregate `pnpm check` chain and of a CI job, or live
+#     in a subdirectory, and the exact-chain pin suites
+#     (`tests/checks/ci-checks.test.ts`, `tests/checks/privacy-ci-wiring.test.ts`,
+#     `tests/checks/license-ci-binding.test.ts`,
+#     `tests/checks/milestone-gate.test.ts`, plus
+#     `tests/fixtures/pins/workflow-topology.json`) move with it.
+#
+# ---------------------------------------------------------------------------
+# DECLARATION DISCIPLINE. Every phase lists every file or folder it edits. This
+# plan holds no task list, no step-by-step narration and no progress: progress is
+# a pm-notes `notes:` entry. Gate names are cited only where the phase must pass
+# them; the whole-change `pnpm check` battery is the lifecycle `quality_gates`
+# obligation and is never claimed as a phase-local verify.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-434
+tier:
+  name: full
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  escalationTriggers:
+    - "A second parser or a second fold appears: a second YAML parser, a second open-items parser, a second read of the identifier register (the delivered `scripts/checks/id-prefix/register-loader.ts` is consumed, never copied — DEC-6, spec §22), or a second cost fold beside the delivered spend fold (DEC-6, DEC-7): stop and report, because one read path per fact is the whole guarantee."
+    - "The delivered `spend` output (the `delivery.spend.v1` machine or human digest) or the lane `blockers` arm (record kinds, ranking, audience routing, digest/brief/board/daemon projection) changes in a single byte (AC-F8-1, AC-F2-2, NFR-14): stop and report; both are additive-only surfaces."
+    - "A telemetry field, a record kind, a harness re-query, a provider call or a network read is added before the `runId` join is proven unable to answer (NG-6, OQ-1 default, DEC-6, RSK-3): stop and report with the observed `unattributed`/`missing` counts."
+    - "A register rule is relaxed, the `INS-` adoption is made to pass by keeping or widening an exemption rather than by registering a row with its home and evidence, or an identifier-lint finding is cleared by weakening the lint (AC-F9-6, NFR-11, RSK-5, spec §22): stop and report."
+    - "A committed measurement value, counter, exclusion reason, window or existing `MET-` row is edited in place instead of appended, or the v2->v3 migration changes any value (AC-F9-3, NFR-8, DEC-9, DEC-14, spec §19): stop and report."
+    - "A planted violation, mutant, negative control or temporary fixture is left in the delivered tree, a case passes vacuously (no paired clean control, or an assertion that cannot fail), or the ten-folder replay is satisfied by deleting a finding instead of by fixing the artifact validation (AC-F6-3, AC-G1-5, NFR-5): stop and report."
+    - "A bypass construct appears (`|| true`, `set +e`, `continue-on-error`, an `exit 0` wrap, a skipped case), or a CI job is added, removed or renamed (NFR-11, RSK-9, AC-F6-1): stop and report."
+    - "A `scripts/checks/*.ts` lands unnamed by the aggregate `pnpm check` chain and a CI job (or outside a subdirectory the non-recursive `ci-topology.ts` readdir skips), or an aggregate/CI exact-chain pin suite is left unmoved (spec §18 repository-invariant obligations): stop and report."
+    - "A new document under `doc/` outside `doc/changes` and `doc/decisions` lands without its `forbidden-literals.registry.json` entry, or a new feature page lands without its `doc/00-index.md` row (AC-F11-4, NFR-12): stop and report."
+    - "A pinned identity is left half-moved at a phase boundary: the error-table arithmetic, the capsule schema id or kind set, the identifier register rows, or a committed content/contract inventory disagrees with the delivered tree (spec §18, NFR-8, NFR-13): stop and report."
+    - "A prompt under `.opencode/**` is hand-edited by `@coder` instead of being authored through `@toolsmith`, or the generated `.ados-claude/` tree is hand-edited (DEC-16, NFR-12, AGENTS.md): stop and report."
+    - "The three pinned identifiers of the measurement log's cost vocabulary diverge: a `MET-` row is added without its `INS-` slices resolving to registered rows, or a status value outside the closed `MEASURED`/`PARTIAL`/`UNAVAILABLE` set is written (AC-F9-2, AC-F9-6, AC-F9-5, NFR-11): stop and report."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Foundation: contracts, the change error identity, capsule v2, and the identifier register"
+    kind: delivery
+    summary: "move every contract identity and the register in one atomic edit-set"
+    # AC: AC-F10-1 (the v2 envelope declares the delivered eleven kinds and
+    # payloads byte-identically plus `change.classified` and `contract.written`
+    # with the contract writer identity, and a v2 reader reads every v1 capsule
+    # and drops no content). Its v1-read evidence is TC-CAPS-001, authored here;
+    # the read-side fold input set is phase 7's.
+    # TC ownership: TC-SURF-005 (the eight `change` rows synchronised in both
+    # tables and in both directions), TC-CAPS-001 (envelope v2 additive, one
+    # shared writer identity for two producers, every v1 capsule readable).
+    #
+    # What moves here, and why it must move together:
+    #   - `packages/core/src/contracts/change.ts` (new): the open-items schema
+    #     identity `change.open-items.v1`; the header key set (`schemaVersion`,
+    #     `changeRef`, `revision`, `generatedBy`, the write receipt — DM-1,
+    #     DM-3); the three list names and the closed per-item field sets for a
+    #     blocker, a question and an owner gate (DM-2: a question carries
+    #     `default`, an owner gate does not); the within-file `ref` shape; the
+    #     `gen-<n>` generation shape (DM-4, appendix B); the eight `change`
+    #     refusal code constants and the lock retry budget (8 attempts at 25 ms,
+    #     DEC-3); the byte cap; the closed repair outcomes; the idempotency-key
+    #     shape (DEC-5). Data and types only, no executable body.
+    #   - `packages/core/src/contracts/capsule.ts`: `delivery.capsule.event.v2`;
+    #     the delivered eleven kinds and per-kind payload key sets stay
+    #     byte-identical; `change.classified` and `contract.written` join with
+    #     their declared payload key sets; the declared contract writer identity
+    #     joins `CAPSULE_WRITERS`; the delivered four writers keep their meaning.
+    #   - `packages/core/src/contracts/spend.ts`: `delivery.spend.join.v1` and
+    #     `delivery.spend.change.v1` identities and their declared value shapes
+    #     (DM-6, DM-7, appendix C), additive beside the unchanged
+    #     `delivery.spend.v1`; `SPEND_DATA_SCHEMA_ID` and every delivered spend
+    #     constant stay byte-identical.
+    #   - `packages/core/src/contracts/metrics.ts`: `schema_version: 3` as the
+    #     write schema with the v2 reader retained, the additive measurement-row
+    #     shape (DM-8, appendix D), the four `MET-` ids and the four `INS-`
+    #     slices, and the closed `MEASURED`/`PARTIAL`/`UNAVAILABLE` status.
+    #     `BASELINE_CONSUMED_METRIC_IDS` and its three values are unchanged.
+    #   - `packages/core/src/contracts/error-table.ts`: `DOMAIN_KINDS` gains
+    #     `change`; exactly eight rows join with distinct meanings, executable
+    #     remediation, and no reuse of another code's meaning —
+    #     `change.file.diverges`, `change.canonical.diverges`,
+    #     `change.schema.invalid`, `change.revision.stale`,
+    #     `change.generation.stale`, `change.lock.busy` (retryable),
+    #     `change.repair.unsafe`, `change.repair.not-needed`.
+    #   - `packages/core/src/domain/capsule.ts` + `packages/adapters/src/file/
+    #     capsule.ts`: the v2 reader accepts v1 and v2 and drops no content; a
+    #     new append carries v2; no existing capsule is rewritten.
+    #   - `doc/planning/concepts/id-prefix-register.yaml`: the `INS`
+    #     `not-adopted` exemption is removed and `INS` becomes a registered slug
+    #     row (home: the measurement log; evidence: the four slices); the `MET`
+    #     row's evidence gains the four new metric ids; no live identifier is
+    #     renumbered and no other row, rule, baseline or exemption moves.
+    #   - `doc/spec/features/feature-result-contract.md`: the eight documented
+    #     rows and the arithmetic paragraph (row count, delivered-rows metric,
+    #     allowlist size, the `BASELINE_ROWS.length + n` tail). The delivered
+    #     `change`-kind row count is eight and the kind list gains one entry.
+    #   - `doc/spec/features/feature-metrics.md`: its own restatement of the
+    #     same four numbers moves in the same commit.
+    #   - every pin suite enumerated in the header's pinned-surface inventory
+    #     (a), (b) and (c), plus `tests/structure/inventory.json` (the new
+    #     contract module joins the committed file set) and
+    #     `tests/fixtures/ports/v1-contract-inventory.json` (the exact contract
+    #     export surface grows by the `change` module and the additions to the
+    #     capsule, spend and metrics modules). No new module here declares an
+    #     executable export, so the per-file executable allowlist in
+    #     `tests/structure/content-inventory.test.ts` does not move.
+    #   - The arithmetic itself is measured, never assumed: 177 -> 185
+    #     identities and documented rows, 176 -> 184 delivered rows, allowlist
+    #     76 unchanged, `+ 143` -> `+ 151`. If the delivered numbers disagree,
+    #     the escalation trigger fires; the plan does not get to win.
+    #
+    # Verify: bun test tests/checks/error-table-sync.test.ts tests/structure/error-table.test.ts tests/checks/doc-conformance.test.ts tests/checks/supervision-error-socialization.test.ts tests/checks/id-prefix-register.test.ts
+    # Verify: bun test tests/structure/ceremony-contract.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/structure/supervision-error-family.test.ts tests/structure/cross-repository-contract.test.ts tests/structure/merge-refusal-rows.test.ts
+    # Verify: bun test tests/structure/capsule-contract.test.ts tests/structure/capsule-imports.test.ts tests/conformance/capsule-events.test.ts tests/structure/event-additivity-inventory.test.ts tests/behaviour/capsule-append.test.ts tests/behaviour/capsule-reader.test.ts tests/behaviour/capsule-phase-producer.test.ts tests/checks/capsule-mutants.test.ts
+    # Verify: bun run scripts/checks/error-table-sync.ts
+    # Verify: bun run scripts/checks/id-prefix-register.ts
+    # Verify: bun run scripts/checks/forbidden-literals.ts
+    # Verify: bun test tests/structure/port-contract-inventory.test.ts tests/structure/content-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0; the sync check prints one OK line with the
+    #     delivered totals and zero leftover pins; the identifier lint reports 0
+    #     findings with the `INS` exemption absent;
+    #   - the eight `change` rows exist in the machine table and in the
+    #     documented table, in both directions, with the same category,
+    #     retryability, consequence, projection and remediation, and an
+    #     executable next action on every row;
+    #   - the delivered eleven capsule kinds and their payload key sets compare
+    #     byte-identical against the v1 goldens; a v1 fixture capsule reads
+    #     under the v2 reader with zero content dropped; a new append carries v2;
+    #   - `delivery.spend.join.v1` and `delivery.spend.change.v1` are declared
+    #     and `delivery.spend.v1` is byte-unchanged; `schema_version: 3` is
+    #     declared with a retained v2 reader and the delivered three consumed
+    #     metric ids unchanged;
+    #   - the `INS` row is registered with a home and evidence, the four `MET-`
+    #     ids are named by the `MET` row, and no live identifier is renumbered;
+    #   - no `scripts/checks/*.ts` is added; no new `packages/core/src/domain/**`
+    #     module and no CLI command is authored in this phase (the domain
+    #     capsule module changes only to accept both envelope versions).
+    scope:
+      files:
+        - packages/core/src/contracts/change.ts
+        - packages/core/src/contracts/capsule.ts
+        - packages/core/src/contracts/spend.ts
+        - packages/core/src/contracts/metrics.ts
+        - packages/core/src/contracts/error-table.ts
+        - packages/core/src/contracts/index.ts
+        - packages/core/src/domain/capsule.ts
+        - packages/adapters/src/file/capsule.ts
+        - doc/spec/features/feature-result-contract.md
+        - doc/spec/features/feature-metrics.md
+        - doc/planning/concepts/id-prefix-register.yaml
+        - tests/checks/error-table-sync.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - tests/checks/supervision-error-socialization.test.ts
+        - tests/checks/id-prefix-register.test.ts
+        - tests/structure/error-table.test.ts
+        - tests/structure/ceremony-contract.test.ts
+        - tests/structure/dispatch-attempts-taxonomy.test.ts
+        - tests/structure/verify-gates-suite-map-contract.test.ts
+        - tests/structure/supervision-error-family.test.ts
+        - tests/structure/cross-repository-contract.test.ts
+        - tests/structure/merge-refusal-rows.test.ts
+        - tests/structure/capsule-contract.test.ts
+        - tests/structure/capsule-imports.test.ts
+        - tests/structure/event-additivity-inventory.test.ts
+        - tests/structure/inventory.json
+        - tests/conformance/capsule-events.test.ts
+        - tests/types/capsule.type-test.ts
+        - tests/checks/capsule-bounds.test.ts
+        - tests/checks/capsule-ci-parity.test.ts
+        - tests/checks/capsule-cli-parity.test.ts
+        - tests/checks/capsule-determinism.test.ts
+        - tests/checks/capsule-latency.test.ts
+        - tests/checks/capsule-mutants.test.ts
+        - tests/checks/capsule-privacy.test.ts
+        - tests/behaviour/capsule-append.test.ts
+        - tests/behaviour/capsule-bounds.test.ts
+        - tests/behaviour/capsule-commit-producer.test.ts
+        - tests/behaviour/capsule-lock.test.ts
+        - tests/behaviour/capsule-phase-producer.test.ts
+        - tests/behaviour/capsule-producer-nongating.test.ts
+        - tests/behaviour/capsule-producer-port.test.ts
+        - tests/behaviour/capsule-reader.test.ts
+        - tests/behaviour/capsule-verify-producer.test.ts
+        - tests/fixtures/capsule/harness.ts
+        - tests/fixtures/events/state-additivity-baseline.json
+        - tests/fixtures/ports/v1-contract-inventory.json
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/change.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/capsule.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/error-table.ts
+        role: producer
+      - kind: contract-file
+        target: doc/planning/concepts/id-prefix-register.yaml
+        role: producer
+
+  - id: 2
+    title: "The open-items domain: parse, validate, canonical emission and the repair decision"
+    kind: delivery
+    summary: "make a malformed or non-canonical open-items document unrepresentable in the core domain"
+    # AC: AC-F1-2 (the document holds only blockers, questions and decisions; a
+    # closed item is absent; no next-actions list exists; a question carries a
+    # `default` and an owner gate does not; `ref` is a within-file number) and
+    # AC-F6-1 (every typed write validates schema, duplicate keys, the byte cap,
+    # the canonical emission, the identifier grammar, reference resolution, the
+    # command policy and the secret scan; a failure writes nothing — the rule
+    # set is delivered here, the write that refuses lands in phase 3).
+    # TC ownership: TC-STATE-002 (the document shape and the closed-item,
+    # next-actions and `ref` refusals), TC-STATE-024 (one planted defect per
+    # validation family).
+    #
+    # `packages/core/src/domain/change-open-items.ts` (new), pure and total
+    # over injected values (no clock, no filesystem, no network):
+    #   - parse + validate: header and per-item required keys, the closed key
+    #     sets in both directions (an undeclared key is a refusal), duplicate-key
+    #     rejection, the byte cap, the three list shapes, `ref` as a positive
+    #     integer and never a catalog identifier, and the question/owner-gate
+    #     `default` inversion (DM-1, DM-2, AC-F1-2);
+    #   - reference resolution against the delivered `PH-` and `DEC-`
+    #     vocabularies and the change's own declared phases and decisions;
+    #   - the identifier grammar from the delivered register loader
+    #     (`scripts/checks/id-prefix/register-loader.ts`) — consumed, never
+    #     copied, and no second register parse (DEC-6);
+    #   - the secret scan over every written string, naming the field without
+    #     echoing the value;
+    #   - canonical emission: the one pinned serializer with LF endings, so an
+    #     unchanged document re-emits byte for byte and a hand edit is
+    #     detectable (AC-F1-4's precondition, AC-F5-1's repair target);
+    #   - the revision arithmetic (a content write increments; a failed write
+    #     changes nothing) and the receipt shape (DM-3).
+    # `packages/core/src/domain/change-repair.ts` (new): the repair decision
+    # over a parsed document and its committed bytes — canonical, formatting-only
+    # divergence, value-changing divergence, and unparseable; it preserves every
+    # parsed value and every opaque key and refuses `change.repair.unsafe` when a
+    # value would change (AC-F5-2's rule; the command path is phase 4).
+    # No CLI, no transaction, no capsule append and no measurement write is
+    # authored here.
+    #
+    # Verify: bun test tests/behaviour/open-items-store.test.ts tests/behaviour/open-items-write-validation.test.ts
+    # Verify: bun test tests/checks/fixture-privacy.test.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts tests/structure/port-contract-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0; the new modules are pure (no clock, no fs,
+    #     no network, no ambient configuration) and the boundary cruise is green;
+    #   - every validation family has its own planted defect and its own paired
+    #     clean control; a canonical document re-emits byte-identically across
+    #     two emissions;
+    #   - the `default` presence rule is exactly inverted between a question and
+    #     an owner gate; a closed record is not representable; a `next_actions`
+    #     or `tasks` key is an undeclared key;
+    #   - `ref` is a number, so a catalog identifier never becomes a
+    #     within-file reference;
+    #   - the identifier grammar comes through the delivered register loader,
+    #     and no second register parse exists in the tree;
+    #   - the two fixtures under `tests/fixtures/open-items/` are data, are not
+    #     named `*.test.ts`, and pass the fixture-privacy scan.
+    scope:
+      files:
+        - packages/core/src/domain/change-open-items.ts
+        - packages/core/src/domain/change-repair.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - tests/structure/inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/behaviour/open-items-store.test.ts
+        - tests/behaviour/open-items-write-validation.test.ts
+      folders:
+        - tests/fixtures/open-items
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/change-open-items.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/change-repair.ts
+        role: consumer
+
+  - id: 3
+    title: "The write transaction and the state generation"
+    kind: delivery
+    summary: "one ordered transaction with a per-change lock, an expected revision and generation, and an idempotency receipt"
+    # AC: AC-F1-3 (a malformed write refuses with the typed code, writes zero
+    # bytes, appends no event, and leaves the stored file byte-identical),
+    # AC-F4-1 (the declared order runs), AC-F4-2 (`change.lock.busy`, 8 attempts
+    # at 25 ms, zero bytes, the first writer intact), AC-F4-3
+    # (`change.revision.stale` with the observed revision), AC-F4-4
+    # (`change.generation.stale` with the observed generation), AC-F4-5 (an
+    # idempotent replay returns the recorded result with no second revision and
+    # no second event), AC-F4-6 (every refusal stages nothing and leaves the
+    # committed tree and the state store unchanged), AC-F6-2 (a file that already
+    # passed the phase-11 lint is validated again before its next typed write),
+    # AC-F10-3 (a classification that raises no content revision still changes
+    # the generation and refuses a writer that read the old one), AC-G1-1 ("a
+    # malformed ledger cannot be written") and AC-G1-3 (the concurrency
+    # rehearsal: no lost and no misattributed write).
+    # TC ownership: TC-STATE-003 (the malformed write through the transaction),
+    # TC-STATE-012 (the declared order and stage-only-written files),
+    # TC-STATE-013 (lock busy and the first result), TC-STATE-014 (stale
+    # revision), TC-STATE-015 (stale generation, including after a
+    # classification), TC-STATE-016 (idempotent replay), TC-STATE-017 (every
+    # refusal path stages nothing), TC-STATE-018 (the lock is host-local, never
+    # in the change folder, never stolen, and an over-age lock is reported with
+    # its age), TC-STATE-019 (the retry and latency budget), TC-STATE-025
+    # (validation runs before landing on an already-linted file), TC-STATE-026
+    # (twenty identical writes are byte-identical), TC-CAPS-003 (a
+    # classification changes the generation without a content revision).
+    #
+    # `packages/core/src/domain/change-lock.ts` (new): the per-change lock
+    # identity under the host-local state area (never the change folder), the
+    # bounded retry (8 attempts, 25 ms, sleeper injected), the staleness window
+    # and its age report; no live lock is stolen (DEC-3, RSK-9).
+    # `packages/core/src/domain/change-generation.ts` (new): `gen-<n>` over the
+    # change's event count, its event tail identity and the canonical digests of
+    # its stored artifacts (DM-4, appendix B), computed under the lock over a
+    # bounded file set; a classification that raises no content revision still
+    # moves the token.
+    # `packages/core/src/domain/change-write-transaction.ts` (new): the ordered
+    # transaction over injected ports — resolve, lock, idempotency receipt,
+    # committed-blob comparison (`change.file.diverges`), expected revision,
+    # expected generation, role, full validation, canonical bytes to a
+    # same-directory temporary and rename, the optional state event, stage only
+    # the written files, commit, release, report revision + generation + lint
+    # verdict (spec §6 flow, AC-F4-1). Every refusal returns before any byte is
+    # visible.
+    # `packages/core/src/contracts/ports.ts`: the change-store, lock, repository
+    # and clock ports the transaction takes; no adapter detail leaks into the
+    # domain tier.
+    # `packages/adapters/src/file/change-open-items.ts` (new): canonical
+    # read/write with a same-directory temporary and rename, the committed-blob
+    # read, and the host-local lock file placement.
+    # No CLI verb, no command-arm selection and no capsule payload authoring
+    # lands here.
+    #
+    # Verify: bun test tests/behaviour/change-write-transaction.test.ts tests/behaviour/change-write-lock.test.ts tests/behaviour/change-write-revision.test.ts tests/behaviour/change-write-generation.test.ts tests/behaviour/change-write-idempotency.test.ts tests/behaviour/change-write-prevalidation.test.ts tests/behaviour/capsule-classification-generation.test.ts tests/behaviour/open-items-write-validation.test.ts
+    # Verify: bun test tests/checks/change-write-latency.test.ts tests/checks/change-write-determinism.test.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts tests/structure/port-contract-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0; the ordered recorder observes the declared
+    #     sequence exactly once per attempt;
+    #   - a refusal leaves the target's bytes and the staging set unchanged, and
+    #     appends no event; a refusal case that could not fail on a plausible
+    #     regression is a defect, not a test;
+    #   - the lock is created outside the change folder, uncommitted, attempted
+    #     at most eight times at 25 ms through the injected sleeper, and reported
+    #     with its age when over the staleness window;
+    #   - a stale revision and a stale generation each refuse with their typed
+    #     code and the observed value; a classification with no content revision
+    #     moves the generation and refuses the stale writer;
+    #   - an idempotent replay returns the recorded result with no second file
+    #     revision and no second event, byte-identically;
+    #   - twenty identical writes differ in no byte; the latency case records
+    #     p50/p95 and reports the observed value on failure;
+    #   - the transaction composes no command and writes no capsule payload and
+    #     no measurement row.
+    scope:
+      files:
+        - packages/core/src/domain/change-lock.ts
+        - packages/core/src/domain/change-generation.ts
+        - packages/core/src/domain/change-write-transaction.ts
+        - packages/core/src/contracts/ports.ts
+        - packages/core/src/contracts/index.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - packages/adapters/src/file/change-open-items.ts
+        - packages/adapters/src/file/index.ts
+        - tests/structure/inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/behaviour/open-items-write-validation.test.ts
+        - tests/behaviour/change-write-transaction.test.ts
+        - tests/behaviour/change-write-lock.test.ts
+        - tests/behaviour/change-write-revision.test.ts
+        - tests/behaviour/change-write-generation.test.ts
+        - tests/behaviour/change-write-idempotency.test.ts
+        - tests/behaviour/change-write-prevalidation.test.ts
+        - tests/behaviour/capsule-classification-generation.test.ts
+        - tests/checks/change-write-latency.test.ts
+        - tests/checks/change-write-determinism.test.ts
+      folders:
+        - tests/fixtures/change-txn
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/change-write-transaction.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/change-lock.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/file/change-open-items.ts
+        role: consumer
+
+  - id: 4
+    title: "The command surface: blockers change arm, decisions, lint --open-items and state repair"
+    kind: delivery
+    summary: "compose the change arm, the decisions family, the open-items lint target and the repair path, with their help surfaces"
+    # AC: AC-F1-1 (the first typed write creates the file with the schema id, the
+    # ref, revision 1, `generatedBy` and the one item, and reports the new
+    # revision), AC-F1-4 (a hand edit is refused `change.file.diverges`, the
+    # `--open-items` target reports the divergence, and the hand-edited bytes
+    # are never staged), AC-F2-1 (all five change-arm verbs read or write the
+    # change-folder store and the output identifies the arm), AC-F2-2 (the lane
+    # form keeps its record kinds, ranking, routing and consumers), AC-F2-3 (an
+    # owner gate carries no default and cannot expire; a question applies its
+    # default; the owner signature closes the gate and appends
+    # `change.classified` inside the transaction when it removes an owner-only
+    # flag), AC-F3-1 (`decisions add` appends with owner, due `PH-` and optional
+    # `cites`, revision increments), AC-F3-2 (`decisions close` removes the item
+    # and the commit is the record), AC-F5-1 (a formatting-only edit is
+    # `change.canonical.diverges`; repair restores canonical bytes and preserves
+    # every parsed value), AC-F5-2 (a value-changing or unparseable file is
+    # `change.repair.unsafe`), AC-F5-3 (a clean file is
+    # `change.repair.not-needed`; a landed repair carries `Repaired-By` and
+    # `Repaired-File`), AC-F6-3 (the ten-folder replay at the branch base plus
+    # this folder yields the delivered lint's verdict set with zero new
+    # artifact-caused failures), AC-F11-2 (`--help`, the prompt-required
+    # inventory and the per-command pages exist and the help gate is green),
+    # AC-G1-2 ("a hand edit is detected and repaired through state repair") and
+    # AC-G1-5 (the DoR/DoD replay is this phase's replay).
+    # TC ownership: TC-STATE-001, TC-STATE-004, TC-STATE-005, TC-STATE-006,
+    # TC-STATE-007, TC-STATE-008, TC-STATE-009, TC-STATE-010, TC-STATE-011,
+    # TC-STATE-020, TC-STATE-021, TC-STATE-022, TC-STATE-023, TC-BASE-001,
+    # TC-SURF-002.
+    #
+    # Why the help surfaces land here and not in phase 8: the entrypoint drops
+    # any registration outside `PROMPT_REQUIRED_COMMANDS`, so adding `state` and
+    # `decisions` to that list is what makes them reachable, and the help gate
+    # then refuses a command without an inventory entry and a page. A phase-4
+    # boundary that left the new families half-advertised would be red by
+    # construction. Phase 8 keeps the prompt, guide, plugin and registration
+    # obligations.
+    #
+    # `packages/cli/src/commands/blockers.ts`: the change arm is selected by a
+    # resolved change ref with no `--lane`; `add`, `clear`, `list`, `publish`
+    # (a question with a default and an expiry, or an owner gate with
+    # `--no-default`) and `answer`; ranking blockers before questions before
+    # decisions, oldest first, then `ref` ascending; the output identifies the
+    # arm. The lane arm's records, ranking, audience routing and digest/brief/
+    # board/daemon consumers stay byte-identical (AC-F2-2, NFR-14).
+    # `packages/cli/src/commands/decisions.ts` (new): `add` and `close`; no
+    # next-actions list is ever produced (NG-3, DEC-15).
+    # `packages/cli/src/commands/lint.ts`: the `--open-items` target reports
+    # `change.schema.invalid` and `change.canonical.diverges`; the delivered
+    # `--pm-notes`, `--registry` and both-target behaviour is unchanged.
+    # `packages/cli/src/commands/state.ts` (new): `repair <ref> --file <path>`,
+    # accepted only on a file the new lint target rejects; `change.repair.unsafe`
+    # and `change.repair.not-needed` honour the phase-2 decision; a landed repair
+    # commits with `Repaired-By` and `Repaired-File`.
+    # `packages/cli/src/edge.ts` / `entrypoint.ts` / `commands/index.ts`: the
+    # change store, lock, clock, run id, capsule append and secret-scan
+    # composition; every typed write goes through the phase-3 transaction; the
+    # owner-signature path appends `change.classified` inside the same
+    # transaction (the flag removed, the reason with its `VFACT-`/`RFIND-` where
+    # one is given, the change ref) and raises no content revision.
+    # `packages/cli/src/help/prompt-required-commands.ts` + the help gate and
+    # its inventory fixture + the M6 reference pages + the updated M1 pages;
+    # `scripts/checks/forbidden-literals.registry.json` registers the two new
+    # pages in the same commit.
+    #
+    # Verify: bun test tests/behaviour/open-items-store.test.ts tests/behaviour/open-items-hand-edit.test.ts tests/behaviour/blockers-change-arm.test.ts tests/behaviour/blockers-nonregression.test.ts tests/behaviour/blockers-owner-gate.test.ts tests/behaviour/decisions-change-arm.test.ts tests/behaviour/state-repair.test.ts tests/behaviour/state-repair-trailers.test.ts
+    # Verify: bun test tests/golden/blockers.test.ts tests/structure/blockers-contract.test.ts tests/structure/blockers-cli-seam.test.ts tests/structure/cli-edge-seam.test.ts
+    # Verify: bun test tests/checks/help-guide-coverage.test.ts tests/checks/reference-page-parity.test.ts tests/behaviour/entrypoint-composition.test.ts tests/behaviour/entrypoint-help.test.ts
+    # Verify: bun test tests/checks/change-artifact-baseline-replay.test.ts
+    # Verify: pnpm check:help
+    # Verify: bun run scripts/checks/forbidden-literals.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0, including `pnpm check:help` with the two new
+    #     families in the inventory and a page each;
+    #   - the lane `blockers` goldens are byte-identical to the base and the
+    #     change arm is never selected for a lane invocation, nor the lane arm
+    #     for a resolved change;
+    #   - an owner gate refuses a default, a question applies its default on
+    #     expiry, and the signature path appends exactly one `change.classified`
+    #     event with the declared payload when a flag is removed and none when it
+    #     is not, inside the same transaction, refusably all-or-nothing;
+    #   - every refusal is asserted on the typed code, the exit status, the
+    #     written-byte count and the staging set — never on message prose;
+    #   - `state repair` refuses an unsafe or clean file, restores canonical
+    #     bytes and every parsed value for a formatting-only edit, and commits
+    #     with both trailers;
+    #   - the ten-folder replay runs over the pinned fixture list plus this
+    #     change's own folder, yields the delivered lint's verdict set with zero
+    #     new failures, and its negative control is a temporary folder deleted in
+    #     a `finally`;
+    #   - the delivered `lint` targets, the delivered command families and the
+    #     delivered pm-notes schema are byte-unchanged.
+    scope:
+      files:
+        - packages/cli/src/commands/blockers.ts
+        - packages/cli/src/commands/decisions.ts
+        - packages/cli/src/commands/state.ts
+        - packages/cli/src/commands/lint.ts
+        - packages/cli/src/commands/index.ts
+        - packages/cli/src/edge.ts
+        - packages/cli/src/entrypoint.ts
+        - packages/cli/src/help/prompt-required-commands.ts
+        - scripts/checks/help-guide-coverage.ts
+        - scripts/checks/forbidden-literals.registry.json
+        - tests/checks/help-guide-coverage.test.ts
+        - tests/checks/reference-page-parity.test.ts
+        - tests/checks/change-artifact-baseline-replay.test.ts
+        - tests/behaviour/entrypoint-composition.test.ts
+        - tests/behaviour/entrypoint-help.test.ts
+        - tests/behaviour/entrypoint-two-bins.test.ts
+        - tests/structure/entrypoint-bin.test.ts
+        - tests/structure/cli-edge-seam.test.ts
+        - tests/structure/blockers-contract.test.ts
+        - tests/structure/blockers-cli-seam.test.ts
+        - tests/fixtures/entrypoint/programs.ts
+        - tests/fixtures/help-guide/coverage.json
+        - tests/behaviour/open-items-store.test.ts
+        - tests/behaviour/open-items-hand-edit.test.ts
+        - tests/behaviour/blockers-change-arm.test.ts
+        - tests/behaviour/blockers-nonregression.test.ts
+        - tests/behaviour/blockers-owner-gate.test.ts
+        - tests/behaviour/decisions-change-arm.test.ts
+        - tests/behaviour/state-repair.test.ts
+        - tests/behaviour/state-repair-trailers.test.ts
+        - tests/golden/blockers.test.ts
+        - doc/planning/oss-tooling/milestones/m6/commands/state.md
+        - doc/planning/oss-tooling/milestones/m6/commands/decisions.md
+        - doc/planning/oss-tooling/milestones/m1/commands/blockers.md
+        - doc/planning/oss-tooling/milestones/m1/commands/spend.md
+        - doc/planning/oss-tooling/milestones/m1/commands/lint.md
+        - tests/fixtures/baseline-ten/folders.json
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/commands/blockers.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/cli/src/commands/decisions.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/commands/state.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/commands/lint.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/cli/src/help/prompt-required-commands.ts
+        role: producer
+
+  - id: 5
+    title: "The telemetry join and spend change, live and landed"
+    kind: delivery
+    summary: "attribute captured telemetry by runId to a phase and a gate, and report one change's cost before and after its worktree"
+    # AC: AC-F7-1 (each telemetry record is attributed to exactly one phase or
+    # gate or is listed `unattributed`/`ambiguous`, with the source counts),
+    # AC-F7-2 (a phase carries the five token classes, sessions and minutes; a
+    # gate carries rounds and findings by category and materiality), AC-F7-3 (a
+    # phase or gate event with no telemetry is `missing` with its dimension,
+    # `runId` and reason, never zero, never omitted), AC-F7-4 (a record matching
+    # more than one candidate is `ambiguous` with its candidates and is never
+    # split), AC-F8-1 (`spend change` returns `delivery.spend.change.v1`
+    # embedding the delivered `delivery.spend.v1` plus the phase cost, the gate
+    # cost, the four figures and the join, and the delivered `spend` output is
+    # byte-identical), AC-F8-2 (`--phase` and `--by` change emphasis only, and an
+    # out-of-vocabulary value refuses `input.value.rejected` before any read),
+    # AC-F8-3 (a landed change with its worktree removed renders from the
+    # committed folder and the state ledger, and a gone record is `missing`),
+    # AC-F8-4 (the landed read equals the live read for the same selection),
+    # AC-G1-4 ("a missing telemetry record is reported, never guessed") and
+    # AC-G1-6 ("the cost reads correctly after merge and worktree removal").
+    # TC ownership: TC-SPEND-001, TC-SPEND-002, TC-SPEND-003, TC-SPEND-004,
+    # TC-SPEND-005, TC-SPEND-006, TC-SPEND-007, TC-SPEND-008, TC-SPEND-009,
+    # TC-SPEND-010, TC-SPEND-011, TC-SPEND-012, TC-SPEND-013, TC-SPEND-014.
+    #
+    # `packages/core/src/domain/spend-join.ts` (new): the pure join beside the
+    # delivered spend fold — each telemetry record attributed by `runId` to one
+    # `phase.transition` event, one gate event, no event or more than one
+    # candidate; a phase/gate event with no record is `missing`; the result is
+    # `delivery.spend.join.v1` (DM-6, appendix C). No missing value is
+    # zero-filled and no ambiguous record is split (DEC-6).
+    # `packages/core/src/domain/spend-change.ts` (new): the projection that
+    # embeds the delivered report and adds the phase cost, the gate cost, the
+    # four figures and the join (DM-7), under the delivered bounds.
+    # `packages/core/src/domain/spend-change-text.ts` (new): the human digest
+    # (<= 200 lines, <= 16 384 bytes). The delivered `spend-text.ts` is not
+    # touched, so the delivered human digest is byte-identical.
+    # `packages/core/src/contracts/spend.ts`: only the read-side runtime port for
+    # the new projection (the identities landed in phase 1).
+    # `packages/cli/src/commands/spend.ts`: the `change` subcommand and nothing
+    # else — the delivered `spend [--ref] [--phase] [--breakdown]
+    # [--amplification]` grammar, payload and digest are unchanged; with `--ref`
+    # omitted it resolves the active change in a lane, a landed change outside a
+    # lane requires `--ref`, and an unresolvable selection refuses before any
+    # read. `edge.ts` composes the landed read from the committed change folder
+    # and the state ledger with no worktree.
+    # No second read, no harness re-query, no provider call, no network call and
+    # no new telemetry field (NG-6, OQ-1 default, DEC-6).
+    #
+    # Verify: bun test tests/behaviour/spend-join-attribution.test.ts tests/behaviour/spend-join-dimensions.test.ts tests/behaviour/spend-join-missing.test.ts tests/behaviour/spend-join-ambiguous.test.ts tests/behaviour/spend-join-runid-basis.test.ts
+    # Verify: bun test tests/behaviour/spend-change-live.test.ts tests/behaviour/spend-change-selection.test.ts tests/behaviour/spend-change-landed.test.ts tests/behaviour/spend-change-refusals.test.ts
+    # Verify: bun test tests/checks/spend-join-determinism.test.ts tests/checks/spend-join-performance.test.ts tests/checks/spend-change-bounds.test.ts tests/checks/spend-join-privacy.test.ts
+    # Verify: bun test tests/structure/spend-contract.test.ts tests/structure/spend-imports.test.ts tests/checks/spend-mutants.test.ts
+    # Verify: bun test tests/behaviour/spend-bounds.test.ts tests/behaviour/spend-envelope.test.ts tests/behaviour/spend-determinism.test.ts tests/behaviour/spend-phase-attribution.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0 and every delivered `spend` case is
+    #     byte-identical to the base;
+    #   - every telemetry record is attributed or listed, every unattributed
+    #     event is `missing` with its reason, and the source counts reconcile
+    #     (read = attributed + unattributed + ambiguous);
+    #   - every `missing` case has a paired present control so a vanished defect
+    #     cannot make the case pass; no figure is zero-filled;
+    #   - twenty identical join runs differ in no byte; 10 000 records fold
+    #     within the declared latency target and a failure names the observed
+    #     p95;
+    #   - the machine payload and the human digest respect both bounds;
+    #   - the landed read equals the live read for the same selection, the
+    #     missing record appears in `missing`, and no absolute host path and no
+    #     per-session figure appears in any cost output;
+    #   - no new telemetry field, record kind, read or network path exists.
+    scope:
+      files:
+        - packages/core/src/domain/spend-join.ts
+        - packages/core/src/domain/spend-change.ts
+        - packages/core/src/domain/spend-change-text.ts
+        - packages/core/src/contracts/spend.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - packages/cli/src/commands/spend.ts
+        - packages/cli/src/edge.ts
+        - tests/structure/inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/structure/spend-contract.test.ts
+        - tests/structure/spend-imports.test.ts
+        - tests/checks/spend-mutants.test.ts
+        - tests/behaviour/spend-join-attribution.test.ts
+        - tests/behaviour/spend-join-dimensions.test.ts
+        - tests/behaviour/spend-join-missing.test.ts
+        - tests/behaviour/spend-join-ambiguous.test.ts
+        - tests/behaviour/spend-join-runid-basis.test.ts
+        - tests/behaviour/spend-change-live.test.ts
+        - tests/behaviour/spend-change-selection.test.ts
+        - tests/behaviour/spend-change-landed.test.ts
+        - tests/behaviour/spend-change-refusals.test.ts
+        - tests/checks/spend-join-determinism.test.ts
+        - tests/checks/spend-join-performance.test.ts
+        - tests/checks/spend-change-bounds.test.ts
+        - tests/checks/spend-join-privacy.test.ts
+      folders:
+        - tests/fixtures/spend
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/spend-join.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/spend-change.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/commands/spend.ts
+        role: consumer
+
+  - id: 6
+    title: "The closeout aggregate and the measurement log v3"
+    kind: delivery
+    summary: "write one cost row per change folder at closeout, migrate v2 to v3 without changing a value, and register the four MET-/INS- figures"
+    # AC: AC-F9-1 (exactly one `changes[]` row keyed by the change folder; a
+    # re-run appends no row and reports `already-present`), AC-F9-2 (the spine is
+    # one row per change folder, `pm_notes` retained, `schema_version: 3`
+    # additive over v2, the four `MET-` rows and their `INS-` slices present),
+    # AC-F9-3 (the migration changes no value, counter, exclusion reason or
+    # `MET-` row; only the folder key and the cost block are added; a
+    # recomputation reproduces the recorded values), AC-F9-4 (a missing or
+    # incomplete source writes `PARTIAL`/`UNAVAILABLE` with its reason and the
+    # join manifest, blocks nothing, and fabricates nothing), AC-F9-5 (every row
+    # carries a status from the closed vocabulary and a named basis; the
+    # first-ten-changes count is the spec-declared post-merge pilot observation,
+    # not an in-change assertion), AC-F9-6 (the identifier lint reports 0
+    # findings over its declared corpus, the `INS` not-adopted exemption is
+    # absent, and each `MET-` row's `INS-` slices resolve).
+    # TC ownership: TC-MEAS-001, TC-MEAS-002, TC-MEAS-003, TC-MEAS-004,
+    # TC-MEAS-005, TC-MEAS-006, TC-MEAS-007, TC-MEAS-008.
+    #
+    # `packages/core/src/domain/measurement-row.ts` (new): the additive row
+    # builder — ref, change folder, retained `pm_notes`, the cost block (the four
+    # figures, per-role/per-phase aggregates, per-seat harness/model identity,
+    # per-gate rounds and findings by category and materiality), the provenance
+    # block (the join manifest's capsule event keys and run ids), and the
+    # `missingSource` reason when the status is not `MEASURED` (DM-8, appendix D,
+    # DEC-14). It never carries a per-session figure (NFR-10).
+    # `packages/core/src/domain/measurement-migration.ts` (new): v2 -> v3 —
+    # derive the change folder from the retained `pm_notes` parent, retain
+    # `pm_notes`, add the empty cost block, append the four `MET-` rows; a row
+    # whose folder cannot be derived keeps `pm_notes` and records
+    # `change_folder: null` with a limitation; idempotent, refuses to drop
+    # content, changes no value (spec §19, DEC-9).
+    # `packages/core/src/domain/closeout.ts`: one additive, idempotent operation
+    # that runs the join once more and writes exactly one row; the delivered
+    # closeout plan, members, diff sweep, thread policy and worktree steps are
+    # unchanged in substance.
+    # `packages/adapters/src/file/metrics-baseline.ts`: the v3 write and the
+    # migration, with a retained v2 read.
+    # `packages/cli/src/commands/closeout.ts`: the operation and its report
+    # (`appended` or `already-present`, the folder, the status and the
+    # missing-source reason).
+    # `doc/planning/oss-tooling/measurement-baseline.yaml`: schema v3, the folder
+    # key on every existing row, the four `MET-` rows with their `INS-` slices.
+    # The delivered metrics consumer keeps reading its three metric ids and must
+    # tolerate the new keys.
+    #
+    # Verify: bun test tests/behaviour/closeout-cost-row.test.ts tests/behaviour/measurement-spine.test.ts tests/behaviour/measurement-migration.test.ts tests/behaviour/closeout-cost-partial.test.ts tests/behaviour/measurement-status.test.ts tests/behaviour/metrics-v3-consumer.test.ts
+    # Verify: bun test tests/checks/measurement-provenance-privacy.test.ts tests/checks/id-prefix-register.test.ts
+    # Verify: bun run scripts/checks/id-prefix-register.ts
+    # Verify: bun test tests/golden/closeout-envelope.test.ts tests/golden/closeout-human.test.ts tests/golden/closeout-residue.test.ts tests/behaviour/closeout-capsule-plan.test.ts tests/checks/closeout-mutants.test.ts
+    # Verify: bun test tests/structure/content-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0; a closeout run appends exactly one row and a
+    #     re-run reports `already-present` with no second row;
+    #   - the migration leaves every measured value, counter, exclusion reason,
+    #     window and existing `MET-` row byte-identical, and a recomputation from
+    #     the cited sources reproduces the recorded values;
+    #   - every written row's status is inside `MEASURED`/`PARTIAL`/`UNAVAILABLE`
+    #     and every row names a basis; a `PARTIAL`/`UNAVAILABLE` row names its
+    #     missing source and carries the join manifest; closeout is not blocked;
+    #   - the row carries provenance and aggregates only: no per-session figure,
+    #     no token body, no absolute host path;
+    #   - the delivered closeout plan and its goldens move only for the additive
+    #     step; the delivered metrics consumer's three metric ids and values are
+    #     unchanged and an unknown key does not make the log unreadable;
+    #   - the identifier lint is at zero with the `INS` row registered and the
+    #     exemption absent.
+    scope:
+      files:
+        - packages/core/src/domain/measurement-row.ts
+        - packages/core/src/domain/measurement-migration.ts
+        - packages/core/src/domain/closeout.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - packages/adapters/src/file/metrics-baseline.ts
+        - packages/cli/src/commands/closeout.ts
+        - doc/planning/oss-tooling/measurement-baseline.yaml
+        - tests/structure/inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/behaviour/closeout-cost-row.test.ts
+        - tests/behaviour/measurement-spine.test.ts
+        - tests/behaviour/measurement-migration.test.ts
+        - tests/behaviour/closeout-cost-partial.test.ts
+        - tests/behaviour/measurement-status.test.ts
+        - tests/behaviour/metrics-v3-consumer.test.ts
+        - tests/checks/measurement-provenance-privacy.test.ts
+        - tests/checks/id-prefix-register.test.ts
+        - tests/golden/closeout-envelope.test.ts
+        - tests/golden/closeout-human.test.ts
+        - tests/golden/closeout-residue.test.ts
+        - tests/behaviour/closeout-capsule-plan.test.ts
+        - tests/checks/closeout-mutants.test.ts
+      folders:
+        - tests/fixtures/measurement
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/domain/measurement-row.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/measurement-migration.ts
+        role: producer
+      - kind: contract-file
+        target: doc/planning/oss-tooling/measurement-baseline.yaml
+        role: producer
+
+  - id: 7
+    title: "The capsule read side: the ten-kind fold input set, the two new kinds and v1 immutability"
+    kind: delivery
+    summary: "declare the fold input set once, prove the new kinds fold and verify their absence is empty, never damage"
+    # AC: AC-F10-2 (the fold input set names the ten kinds once, maps the
+    # delivered `gate.outcome` and `review.verdict` names to their fold inputs,
+    # records `change.classified`'s two declared producers, and marks
+    # `step.done`/`review.finding` as T3 producers and the cost record as the
+    # measurement-log store).
+    # TC ownership: TC-CAPS-002 (the ten-kind declaration and its mappings),
+    # TC-CAPS-004 (the new kinds parse and fold, and a not-yet-produced kind is
+    # verified-empty), TC-CAPS-005 (a v1 capsule is never rewritten by a v2
+    # append).
+    #
+    # `packages/core/src/contracts/capsule-fold.ts` (new): the ten-input
+    # declaration — nine capsule inputs and the measurement-log cost record —
+    # with the read-side name mappings, the two declared `change.classified`
+    # producers, the T3-only inputs, and the rule that an absent input is
+    # verified-empty and never damage (spec appendix E, DEC-12). It adds no
+    # wire alias and renames no delivered kind.
+    # `packages/core/src/domain/capsule-fold.ts` (new): the fold input reader —
+    # the new kinds' payloads, the mapping of a delivered name to its fold
+    # input, and the verified-empty outcome for what has no producer yet.
+    # The two new kinds' producers (the T1 owner-signature path in phase 4, the
+    # T2/T3 commands later) fill the one declared payload key set; this phase
+    # proves the read path and the declaration, not a second producer.
+    # No envelope identity moves here: it moved in phase 1 with its pin suites.
+    #
+    # Verify: bun test tests/behaviour/capsule-fold-inputs.test.ts tests/behaviour/capsule-v2-reader.test.ts tests/behaviour/capsule-v1-immutable.test.ts
+    # Verify: bun test tests/structure/capsule-contract.test.ts tests/structure/capsule-imports.test.ts tests/structure/event-additivity-inventory.test.ts
+    # Verify: bun test tests/structure/port-contract-inventory.test.ts tests/structure/content-inventory.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm check:boundaries
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the ten inputs are declared exactly once, with the two readings of a
+    #     delivered name recorded as read-side mappings and no new wire alias;
+    #   - `change.classified` has exactly two declared producers, one writer
+    #     identity and one payload key set; `step.done` and `review.finding` are
+    #     T3-only and their absence is verified-empty;
+    #   - a v2 fixture whose new kinds are absent folds to an empty-not-damaged
+    #     input, and a synthetic v2 fixture with both kinds folds;
+    #   - a v1 capsule's bytes are a prefix of the file after a v2 append: no v1
+    #     capsule is rewritten and no content is dropped.
+    scope:
+      files:
+        - packages/core/src/contracts/capsule-fold.ts
+        - packages/core/src/domain/capsule-fold.ts
+        - packages/core/src/contracts/index.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/index.ts
+        - tests/structure/inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/capsule-imports.test.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/behaviour/capsule-fold-inputs.test.ts
+        - tests/behaviour/capsule-v2-reader.test.ts
+        - tests/behaviour/capsule-v1-immutable.test.ts
+      folders:
+        - tests/fixtures/capsule/v1-corpus
+        - tests/fixtures/capsule/v2
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/capsule-fold.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/capsule-fold.ts
+        role: consumer
+
+  - id: 8
+    title: "Surfaces: the prompts through toolsmith, the guide, the generated plugin, the changeset and the doc registration"
+    kind: delivery
+    summary: "stop the prompts teaching the hand edit, regenerate the plugin, and register every new page"
+    # AC: AC-F11-1 (the PM and lifecycle prompts instruct `blockers`/`decisions`
+    # and `state repair` and no longer instruct a hand edit of the typed
+    # collections), AC-F11-3 (the generated Claude plugin is regenerated in this
+    # change and CI reports it current), AC-F11-4 (every new or updated
+    # current-truth page is registered in `forbidden-literals.registry.json`,
+    # every new feature page has a `doc/00-index.md` row, and the check exits 0).
+    # TC ownership: TC-SURF-001 (the prompts use the typed commands, with a
+    # reintroduction mutant that must fail), TC-SURF-003 (the plugin is current,
+    # with a one-line source-change non-vacuity control), TC-SURF-004 (the
+    # registration and index-row mutants).
+    #
+    # Prompt edits are AUTHORED THROUGH `@toolsmith`; `@coder` never hand-edits
+    # `.opencode/**` and never hand-edits `.ados-claude/**` (it regenerates it).
+    #   `.opencode/agent/pm.md` — the pm-notes template's `decisions`,
+    #     `open_questions` and `blockers` collections and the note-writing
+    #     discipline now route to the typed commands; free-form `notes` stay
+    #     prose (DEC-15). The phase-state and PR-URL rules are unchanged.
+    #   `.opencode/agent/coder.md` — a typed blocker is published through the
+    #     change arm (`blockers publish` with a resolved ref, no `--lane`).
+    #   `.opencode/command/run-plan.md` — the three-attempt escalation and the
+    #     phase-evidence rule name the change arm.
+    #   `doc/guides/change-lifecycle.md` — the artifact table and the phase
+    #     narrative name `chg-<ref>-open-items.yaml` as the tool-written store
+    #     and the typed commands as its only writers.
+    #   `tests/fixtures/prompt-inventory/lifecycle.json` — the required strings
+    #     for the two edited prompts gain the typed commands; the forbidden set
+    #     gains the hand-edit instruction; `scripts/checks/prompt-conformance.ts`
+    #     and its suite move only if a rule is added.
+    #   `.changeset/gh-434-typed-working-state-and-cost-minor.md` — lockstep
+    #     `minor` on all five fixed packages (`version_impact: minor`).
+    #   `.ados-claude` (generated) — regenerated with
+    #     `scripts/build-claude-plugin.sh` in the same commit as the source
+    #     prompt change; never hand-edited.
+    #   `scripts/checks/forbidden-literals.registry.json` — one entry per new
+    #     document. Phase 4 registered the two M6 command pages. This phase
+    #     declares and registers the current-truth feature pages authored by
+    #     `@doc-syncer` in lifecycle phase 7: the open-items store, the write
+    #     transaction and the cost join (new), plus the updated pages it
+    #     reconciles. `doc/00-index.md` gains one row per new feature page.
+    #     The registry fails closed in both directions, so an entry is added in
+    #     the same commit that creates its page; if the doc-sync authors a page
+    #     outside the declared set, the escalation trigger fires and the PM
+    #     appends a registration phase (the GH-441 v1.5/v1.6 pattern).
+    #
+    # Verify: bun test tests/checks/prompt-conformance.test.ts tests/checks/claude-plugin-current.test.ts
+    # Verify: pnpm check:prompt
+    # Verify: ./scripts/build-claude-plugin.sh
+    # Verify: bun test tests/checks/doc-conformance.test.ts
+    # Verify: bun run scripts/checks/forbidden-literals.ts
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - every verify line exits 0 and `pnpm check:prompt` reports no finding;
+    #   - a reintroduced hand-edit instruction in either prompt fails the
+    #     conformance suite by file and line, and the forbidden entry is a real
+    #     sentence, not a word that also appears in a negation;
+    #   - `.ados-claude/` is the output of the generator for the edited sources:
+    #     a one-line source change moves it and the current-source case is clean;
+    #   - the changeset names all five fixed packages at `minor`;
+    #   - every new document under `doc/` has its registry entry in the same
+    #     commit and every new feature page has its `doc/00-index.md` row;
+    #   - no `.opencode/**` file was edited by `@coder` (the audit trail names
+    #     `@toolsmith`), and no `.ados-claude/**` file was hand-edited.
+    scope:
+      files:
+        - .opencode/agent/pm.md
+        - .opencode/agent/coder.md
+        - .opencode/command/run-plan.md
+        - doc/guides/change-lifecycle.md
+        - doc/00-index.md
+        - scripts/checks/forbidden-literals.registry.json
+        - scripts/checks/prompt-conformance.ts
+        - tests/fixtures/prompt-inventory/lifecycle.json
+        - tests/checks/prompt-conformance.test.ts
+        - tests/checks/claude-plugin-current.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - .changeset/gh-434-typed-working-state-and-cost-minor.md
+      folders:
+        - .ados-claude
+    interactions:
+      - kind: generated-code
+        target: .ados-claude
+        role: producer
+
+  - id: 9
+    title: "Code review and the finalize/release declaration"
+    kind: delivery
+    summary: "review against spec and plan, then declare the doc-sync handoff and the release obligations without authoring a production file"
+    # AC: none. This phase authors no production file and owns no criterion: the
+    # review verdict and the release obligations are lifecycle acts
+    # (`review_fix`, `system_spec_update`, `quality_gates`, `pr_creation`), and
+    # every acceptance criterion has exactly one earlier owner.
+    # TC ownership: none.
+    #
+    # What this phase declares:
+    #   - the review of the delivered tree against `chg-GH-434-spec.md` and this
+    #     plan, in the lifecycle's `review_fix` phase; a FAIL appends a
+    #     remediation phase with its own exact scope rather than editing this
+    #     one;
+    #   - the lifecycle phase-7 documentation handoff: `@doc-syncer` reconciles
+    #     the current-truth pages named by spec §16 — blockers, state layer,
+    #     capsule, spend, measurement baseline, closeout, event taxonomy,
+    #     ledger/phase, identifier register, commit primitive, delivery
+    #     lifecycle — and authors the new pages for the open-items store, the
+    #     write transaction and the cost join under `doc/spec/features/`. Those
+    #     pages are declared here so the `system_spec_update` commit can admit
+    #     them; their registry entries and `doc/00-index.md` rows land with them
+    #     (phase 8's declared registration obligation, AC-F11-4);
+    #   - the release obligations: one pull request to `main-tools`, one squash
+    #     merge, the change branch committed through the typed lifecycle, and
+    #     the whole-change `pnpm check` battery as the lifecycle `quality_gates`
+    #     (phase 9 of the lifecycle) — not as a local gate of this phase;
+    #   - the post-merge observations the spec declares rather than asserts:
+    #     AC-F9-5's first-ten-changes count and the AC-F6-3/AC-G1-5 replay
+    #     repeated at DoD over the same pinned fixture.
+    #
+    # Verify: git diff --check
+    # Verify: ./node_modules/.bin/jaiship plan validate GH-434
+    # Exit criteria:
+    #   - this phase's own verify lines exit 0 and no production file is
+    #     authored by it;
+    #   - the review verdict is recorded with its findings and, on FAIL, the
+    #     remediation phase that follows;
+    #   - the doc-sync handoff names every page spec §16 requires and every new
+    #     page's registration and index row;
+    #   - the declared post-merge observations are recorded as observations, not
+    #     as passing results.
+    scope:
+      folders:
+        - doc/spec/features

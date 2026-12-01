@@ -7,7 +7,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
   specification: { started: null, completed: 2026-12-01T10:57:37.024Z }
   test_planning: { started: null, completed: 2026-12-01T11:05:27.536Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-01T11:27:48.284Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -246,4 +246,37 @@ notes:
       state every producer in the AC, the decision log and the appendix at the
       same time, and the PM acceptance pass should diff those three lists."
     type: retro
+    date: "2026-12-01"
+  - text: "Implementation plan accepted at PM validation: chg-GH-434-plan.yaml v1.0,
+      schemaVersion delivery.plan.v1, tier full with 12 escalation triggers, 9
+      phases (8 delivery plus a declaration-only review/finalize phase), 187
+      declared file paths and 3 folder/package scopes. Ownership is exact: all
+      48 ACs and all 59 TCs are each named by exactly one phase (phase totals AC
+      1/2/11/14/10/6/1/3 = 48 and TC 2/2/12/15/14/8/3/3 = 59). The plan
+      enumerates the pinned surfaces by file: the error identity across
+      error-table.ts, the documented table in feature-result-contract.md, the
+      sync check and thirteen pin suites (movement 177/176/76/+143 to
+      185/184/76/+151, measured by the sync check); the capsule identity across
+      its contract, reader, adapter and 18 capsule suites plus the additivity
+      baseline; the register INS row; the help inventory and reference pages;
+      the barrels, inventories and contract-export surface; and the changeset.
+      jaiship plan validate GH-434 reports valid/readyForDevelopment."
+    type: info
+    date: "2026-12-01"
+  - text: "Declared plan deviations and reported gaps (accepted): (1) two test files
+      are appended by two phases each because the test plan places a domain case
+      and a CLI/transaction case in one file (open-items-store.test.ts,
+      open-items-write-validation.test.ts); the appending phase is named. (2)
+      The capsule envelope identity moves to phase 1, not spec section 18's step
+      6, because the pin suites fail while the identity is half-moved; the fold
+      and producers stay in phase 7. (3) The new command pages must land with
+      the command surface in phase 4 because pnpm check:help requires an
+      inventory entry and a page per prompt-required command; phase 8 keeps
+      prompts, guide, plugin, changeset and registration. (4) AC-F9-5 remains a
+      post-merge observation. (5) The error-table arithmetic is the plan's
+      expectation, so the sync check's own figures are authoritative and a
+      disagreement escalates. (6) A forbidden-literals entry must land in the
+      same commit as its page, so phase 4 registers its two pages and phase 8
+      declares and registers the doc-syncer pages with their index rows."
+    type: decision
     date: "2026-12-01"
