@@ -12,7 +12,7 @@ phases:
   delivery: { started: null, completed: 2026-11-30T23:40:29.303Z }
   system_spec_update: { started: null, completed: 2026-11-30T23:55:23.443Z }
   review_fix: { started: null, completed: 2026-12-01T00:27:18.731Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-01T04:31:07.419Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 decisions:
@@ -710,4 +710,34 @@ notes:
       evidence for a declaration-only phase and is covered by the phase-6
       declaration note."
     type: decision
+    date: "2026-12-01"
+  - text: "Quality gates (lifecycle phase 9) evidence at head 73ff4d597, clean tree:
+      full aggregate `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 — 13,723 pass /
+      4 skip / 0 fail, 124,978 expect() calls, 13,727 tests across 1,617 files,
+      1,328s. Stage results: lint 3,506 files, 0 errors (142 warnings/54 infos
+      pre-existing); format:check 3,358 files; typecheck all six packages +
+      tests/types; boundaries 541 modules/1,770 deps, ambient-globals 269,
+      workspace-entrypoints, secret-read 506; allowlist-tripwire 111 surfaces;
+      memory-lint 3 records/8 areas/0 errors; forbidden-literals 7/7 classes, 0
+      violations; new-code-naming 2,626 governed/0 violations; vocabulary-prose
+      82 governed/0 unlisted; namespace-tree; id-prefix-register 26 rows/33
+      grandfathered/25 exemptions/0 findings; prompt-conformance 5; help-guide
+      coverage; exports-parity 5 publishables. The first aggregate run failed at
+      format:check on tests/fixtures/id-prefix-register/scanned-defects.md (two
+      missing blank lines); the whitespace-only fix landed in 73ff4d597 and the
+      full re-run is green. Commit-range gate: VERDICT PASS, base
+      origin/main-tools (explicit), merge-base
+      c243ab90f3d38eab0c19dacbcbc44dbdfa8ca1b3, head
+      73ff4d597a26590ac303fc157718d7af296f2129, 28 commits, 0 offending, 0
+      distinct rules, mode none, commitlint node_modules/.bin/commitlint
+      (repository-local). Both gate conditions are met."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: the new fixture's formatting drift was caught only at the
+      aggregate format:check, after delivery and review, and cost a 22-minute
+      aggregate re-run. Every new fixture is in the formatter's scope. Lesson: a
+      phase that creates a Markdown fixture must run `biome format` on it (or
+      the format:check stage) in its own Verify line, not only the targeted
+      test."
+    type: retro
     date: "2026-12-01"
