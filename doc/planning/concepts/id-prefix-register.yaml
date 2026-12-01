@@ -1,0 +1,981 @@
+# ---------------------------------------------------------------------------
+# GH-441 — the machine-readable identifier register (id-prefix-register.v1).
+#
+# This file is the machine truth the identifier lint reads (DEC-1, DEC-3). The
+# narrative catalog at doc/planning/concepts/id-prefix-catalog.md is the human
+# explanation and points here. Rows are additive and the prefix is an immutable
+# key (DEC-9); a schema change is a new version, never an in-place mutation.
+#
+# Every rule, row fact, exemption and scan root is data: the check and the
+# loader hold no catalog constant (DEC-3, NFR-7). No live identifier is renamed
+# or renumbered (DEC-8); a one-digit live identifier is valid because its width
+# is in the row's accepted set (DEC-11).
+# ---------------------------------------------------------------------------
+schema_version: id-prefix-register.v1
+artifact: id-prefix-register
+
+rules:
+  grammar:
+    prefixMinLength: 2
+    prefixMaxLength: 5
+    segmentWordMinLength: 2
+    segmentWordMaxLength: 14
+    segmentPattern: "^[A-Z][A-Z0-9_]*$"
+    numericPattern: "^[0-9]+$"
+    separator: "-"
+    # The case policy names the accepted case: `uppercase` pins case and
+    # matches the segment pattern case-sensitively, while any other declared
+    # policy (for example `mixed`) admits lowercase segments. The lint applies
+    # the declared value; it holds no case rule of its own (DEC-3, NFR-7).
+    casePolicy: uppercase
+  r5:
+    minLength: 2
+    conditions:
+      - strict-prefix
+      - hamming-distance-1-equal-length
+    # Every prefix registered at the baseline (the complete initial register).
+    # A pair is admitted only when BOTH of its prefixes are listed here, so
+    # C/CEO, AC/DC, TC/DC and DM/DC are admitted. A new non-baseline row is
+    # still compared against every row, so a truly new confusable prefix fails
+    # (DEC-12). RTC/TC is not a pair under the Hamming-plus-strict-prefix
+    # definition: the prefixes differ in length and TC is not a strict prefix
+    # of RTC.
+    baseline:
+      - ADR
+      - PDR
+      - TDR
+      - BDR
+      - ODR
+      - TC
+      - OQ
+      - DEC
+      - ALT
+      - F
+      - NG
+      - API
+      - EVT
+      - DM
+      - AC
+      - PROOF
+      - VFACT
+      - PH
+      - RSK
+      - RFIND
+      - C
+      - NFR
+      - RTC
+      - MET
+      - CEO
+      - DC
+    baselineReason: every prefix registered at the baseline
+    admission: both-prefixes-in-baseline
+  r11:
+    # Each entry carries an explicit admitted set; free-text meanings are never
+    # compared (DEC-13). The catalog's API and RTC entries admit the registered
+    # API- and RTC- rows.
+    abbreviations:
+      - value: API
+        meaning: application programming interface
+        admitted: [API]
+        reason: the registered base-registry interface-coverage row owns this prefix
+      - value: RTC
+        meaning: real-time clock
+        admitted: [RTC]
+        reason: the registered regression-test-scenario row owns this prefix
+      - value: PR
+        meaning: pull request
+        admitted: []
+        reason: a future PR- prefix must not collide
+      - value: MS
+        meaning: milliseconds and Microsoft
+        admitted: []
+        reason: a future MS- prefix must not collide; the catalog prefers MILE-
+      - value: CI
+        meaning: continuous integration
+        admitted: []
+        reason: a future CI- prefix must not collide
+      - value: SLA
+        meaning: service level agreement
+        admitted: []
+        reason: a future SLA- prefix must not collide
+      - value: SLO
+        meaning: service level objective
+        admitted: []
+        reason: a future SLO- prefix must not collide
+      - value: KPI
+        meaning: key performance indicator
+        admitted: []
+        reason: a future KPI- prefix must not collide
+      - value: CAP
+        meaning: consistency availability partition (CAP theorem)
+        admitted: []
+        reason: a future CAP- prefix must not collide
+      - value: ASM
+        meaning: assembly
+        admitted: []
+        reason: a future ASM- prefix must not collide
+  r12:
+    scoped: true
+    citation: full
+  scopeCitation:
+    bodyless: not-an-item
+    definition: a registered prefix plus zero or more scope segments but no item body is a citation, not an item; it is not flagged and allocation never mints it
+  exemptions:
+    # Tracker keys and product keys: their identity is the tracker's (R11).
+    - kind: tracker-key
+      prefix: GH
+      reason: a tracker-assigned key; its identity belongs to the tracker
+    - kind: tracker-key
+      prefix: PDEV
+      reason: a product tracker-assigned key; its identity belongs to the tracker
+    # Backlog milestone/story codes carry a digit in the prefix, outside the grammar.
+    - kind: story-code
+      prefixPattern: "M[0-9]+"
+      reason: a backlog story, goal or risk code; its prefix carries a digit and sits outside the grammar, so it is kept as registered
+    # Externally minted identifiers: neither a row nor a grandfather entry (DEC-10).
+    - kind: external
+      prefix: CG
+      reason: CritiqueGrid review identifiers are minted outside this repository (E4), so this repository owns no allocator for them
+    # Design-named product spaces this repository has not adopted (DEC-14, NG-5).
+    - kind: not-adopted
+      prefix: INVAR
+      reason: a design-named invariant space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: PRC
+      reason: a design-named business-process space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: JR
+      reason: a design-named user-journey space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: SPEC
+      reason: a design-named spec-anchor space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: INS
+      reason: a design-named instrumentation-slice space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: QUE
+      reason: a design-named owner-question archive space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: HYP
+      reason: a design-named discovery-hypothesis space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: MILE
+      reason: a design-named roadmap-milestone space the repository has not adopted; NG-5 stands
+    - kind: not-adopted
+      prefix: UNK
+      reason: a design-named unknowns space the repository has not adopted; NG-5 stands
+    # Well-known hyphenated terms that are not identifiers.
+    - kind: non-identifier
+      prefix: UTF
+      reason: a character-encoding name, not an identifier
+    - kind: non-identifier
+      prefix: ISO
+      reason: an international-standard number, not an identifier
+    - kind: non-identifier
+      prefix: SHA
+      reason: a digest-algorithm name, not an identifier
+    - kind: non-identifier
+      value: PM-notes
+      reason: a prose shorthand for the project-manager notes file, not an identifier
+    - kind: non-identifier
+      value: CEO-agent
+      reason: a prose reference to the coordinating agent, not an identifier
+    - kind: non-identifier
+      value: GET-only
+      reason: a prose reference to a read-only collector, not an identifier
+    - kind: non-identifier
+      value: AI-agent
+      reason: a prose reference to an AI agent, not an identifier
+    # Generic examples and metavariables: an exact value or a * wildcard, never
+    # a regex (DEC-19). DEC-0054 is the catalog's hypothetical shared-decision
+    # example and does not widen the DEC row's accepted widths.
+    - kind: metavariable
+      value: ACME-123
+      reason: a generic example token in the design pack, not a live identifier
+    - kind: metavariable
+      value: REPO-SLUG
+      reason: a metavariable in the catalog grammar, not a live identifier
+    - kind: metavariable
+      value: UPPER-DASH
+      reason: a metavariable in the catalog case policy, not a live identifier
+    - kind: metavariable
+      pattern: "YYYY-*"
+      reason: a date metavariable in the catalog, matched by a wildcard rather than a regex
+    - kind: example
+      value: DEC-0054
+      reason: a hypothetical shared-decision-sequence example in the catalog; this repository uses per-type decision ranges, so it neither produces a finding nor widens the DEC row's accepted widths
+  scan:
+    registers:
+      - doc/planning/concepts/id-prefix-register.yaml
+    documents:
+      - doc/planning/concepts/id-prefix-catalog.md
+      - doc/planning/concepts/structured-change-artifacts/README.md
+      - doc/planning/concepts/structured-change-artifacts/02-artifact-model.md
+      - doc/planning/concepts/structured-change-artifacts/03-schemas.md
+      - doc/planning/concepts/structured-change-artifacts/04-cli.md
+      - doc/planning/concepts/structured-change-artifacts/05-context-bundles.md
+      - doc/planning/concepts/structured-change-artifacts/06-workflows.md
+      - doc/planning/concepts/structured-change-artifacts/07-parallelism.md
+      - doc/planning/concepts/structured-change-artifacts/08-migration.md
+      - doc/planning/concepts/structured-change-artifacts/10-evidence.md
+      - doc/planning/concepts/structured-change-artifacts/11-glossary.md
+      - doc/planning/concepts/structured-change-artifacts/12-deterministic-core.md
+      - doc/planning/concepts/structured-change-artifacts/13-context-delivery.md
+      - doc/planning/concepts/structured-change-artifacts/14-review-decisions.md
+      - doc/planning/concepts/structured-change-artifacts/15-classification-and-rounds.md
+      - doc/planning/concepts/structured-change-artifacts/16-testing-in-a-change.md
+      - doc/planning/concepts/structured-change-artifacts/17-roadmap.md
+      - doc/planning/concepts/structured-change-artifacts/19-vocabulary.md
+      - doc/planning/concepts/structured-change-artifacts/20-lifecycle-guide.md
+      - doc/planning/concepts/structured-change-artifacts/21-relations.md
+      - doc/planning/concepts/structured-change-artifacts/schemas/contract.schema.json
+      - doc/planning/concepts/structured-change-artifacts/schemas/contract.yaml
+      - doc/planning/concepts/structured-change-artifacts/schemas/handover.yaml
+      - doc/planning/concepts/structured-change-artifacts/schemas/open-items.yaml
+      - doc/planning/concepts/structured-change-artifacts/schemas/deferred/milestone.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/README.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/chg-GH-416-contract.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/chg-GH-416-handovers.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/chg-GH-416-open-items.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/findings.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/events.jsonl
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/preflight.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/dod.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/cost.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/brief/01-after-intake.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/brief/02-mid-delivery.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/brief/03-before-dod.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/bundles/coder.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/bundles/pre-code-reader.md
+      - doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/bundles/reviewer.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/README.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/chg-GH-389-contract.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/chg-GH-389-open-items.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/findings.yaml
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/events.jsonl
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/preflight.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/dod.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/brief/01-after-intake.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/brief/02-before-dod.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/bundles/coder.md
+      - doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/bundles/reviewer.md
+    contracts: []
+    exclude:
+      - path: "doc/changes/**"
+        reason: historical change folders are evidence, not current truth; a later prose token there must not break CI (DEC-5)
+      - path: "**/01-analysis.md"
+        reason: a point-in-time analysis record, excluded as evidence (DEC-5)
+      - path: "**/09-open-points.md"
+        reason: point-in-time answered questions, excluded as evidence (DEC-5)
+      - path: "**/18-delivery-study.md"
+        reason: a one-time delivery study, excluded as evidence (DEC-5)
+      - path: "**/HANDOVER-*"
+        reason: a handover working record, excluded as evidence (DEC-5)
+      - path: "**/REVIEW-*"
+        reason: a review working record, excluded as evidence (DEC-5)
+  extract:
+    # The catalog grammar, widened only enough to surface off-grammar near-misses
+    # (a shorter prefix, a lowercase segment); conformance is judged against
+    # `grammar` above. The first hyphen separates the prefix. Prose, inline code
+    # and fenced code are read; URLs, file paths and line references are skipped.
+    pattern: '\b[A-Z][A-Z0-9]{0,4}-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\b'
+    prefixSplit: first-hyphen
+    read:
+      - prose
+      - inline-code
+      - fenced-code
+    skip:
+      - url
+      - file-path
+      - line-reference
+
+rows:
+  - prefix: ADR
+    identifies: decision record of type architecture
+    homes:
+      - { scope: repo-local, allocator: "doc/decisions/ (the architecture decision index)" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [1, 2, 4] }
+    scoped: false
+    status: active
+    evidence:
+      - doc/decisions/ADR-0001..ADR-0012
+  - prefix: PDR
+    identifies: decision record of type product
+    homes:
+      - { scope: repo-local, allocator: "doc/decisions/ (the product decision index)" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [1, 2, 4] }
+    scoped: false
+    status: active
+    evidence:
+      - doc/decisions/PDR-0001..PDR-0006
+  - prefix: TDR
+    identifies: decision record of type technical
+    homes:
+      - { scope: repo-local, allocator: "doc/decisions/ (the technical decision index)" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [1, 2, 4] }
+    scoped: false
+    status: active
+    evidence:
+      - doc/decisions/TDR-0002..TDR-0079
+  - prefix: BDR
+    identifies: decision record of type business
+    homes:
+      - { scope: repo-local, allocator: "doc/decisions/ (the business decision index)" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [1, 2, 4] }
+    scoped: false
+    status: active
+    evidence:
+      - doc/decisions/BDR-0001
+  - prefix: ODR
+    identifies: decision record of type operating
+    homes:
+      - { scope: repo-local, allocator: "doc/decisions/ (the operating decision index)" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [1, 2, 4] }
+    scoped: false
+    status: active
+    evidence:
+      - doc/decisions/ODR-0001..ODR-0004
+  - prefix: TC
+    identifies: change test case
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [2, 3] }
+    scoped: true
+    forms:
+      - { pattern: "TC-<nn>", width: 2, scoped: false, allocator: "the change folder" }
+      - { pattern: "TC-<FEATURE>-<nnn>", width: 3, scoped: true, allocator: "the suite's own identifier" }
+    status: active
+    evidence:
+      - the change folder's test plan, and suite identifiers such as TC-SCAN-006
+  - prefix: OQ
+    identifies: open question of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders OQ-01..OQ-02
+  - prefix: DEC
+    identifies: local decision of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders DEC-01..DEC-07
+    notes: the catalog's DEC-0054 is a metavariable/example entry and does not widen these accepted widths
+  - prefix: ALT
+    identifies: alternative considered in a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders ALT-0..ALT-3
+  - prefix: F
+    identifies: functional capability of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: live-only
+    evidence:
+      - change folders F-1..F-18
+    notes: a one-letter prefix kept for live identifiers only; no new space takes one
+  - prefix: NG
+    identifies: non-goal of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders NG-01..NG-11
+  - prefix: API
+    identifies: interface coverage list of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: slug
+    width: not-applicable
+    scoped: false
+    status: active
+    codeNative: true
+    evidence:
+      - change folders' interface-coverage lists, whose names are code-native
+  - prefix: EVT
+    identifies: event coverage list of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: slug
+    width: not-applicable
+    scoped: false
+    status: active
+    codeNative: true
+    evidence:
+      - change folders' event-coverage lists, whose names are code-native
+  - prefix: DM
+    identifies: data-model item of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - the design pack's data-model items DM-1..DM-6
+  - prefix: AC
+    identifies: acceptance criterion of a change
+    homes:
+      - { scope: change-local, allocator: "the change folder; the contract's criteria section" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders and the design pack AC-01..AC-07
+  - prefix: PROOF
+    identifies: proof obligation that links a criterion to its proof
+    homes:
+      - { scope: change-local, allocator: "the change folder; the contract's proofs section" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - the design pack PROOF-01..PROOF-09
+  - prefix: VFACT
+    identifies: verified fact of a change's diagnosis
+    homes:
+      - { scope: change-local, allocator: "the change folder; the contract's facts section" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - the design pack VFACT-01..VFACT-05
+  - prefix: PH
+    identifies: phase of a change's work
+    homes:
+      - { scope: change-local, allocator: "the change folder; the contract's work section" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: true
+    status: active
+    evidence:
+      - the design pack PH-01..PH-03 and PH-01-S02
+  - prefix: RSK
+    identifies: risk statement with its mitigation
+    homes:
+      - { scope: change-local, allocator: "the change folder; the contract's flags section" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - change folders and the design pack RSK-01..RSK-10
+  - prefix: RFIND
+    identifies: a reader's finding, with its category and materiality
+    homes:
+      - { scope: change-local, allocator: "the change's event log; only the tool allocates" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: active
+    evidence:
+      - the design pack RFIND-01..RFIND-54
+  - prefix: C
+    identifies: constraint of a change or of a decision record
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+      - { scope: change-local, allocator: "the decision record" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2] }
+    scoped: false
+    status: live-only
+    evidence:
+      - chg-GH-47-plan.md C-1..C-3 and a decision record C-6
+    notes: a one-letter prefix kept for live identifiers only; no new space takes one
+  - prefix: NFR
+    identifies: non-functional requirement
+    homes:
+      - { scope: change-local, allocator: "the change folder" }
+      - { scope: change-local, allocator: "the decision record" }
+    bodyStyle: numeric
+    widths: { allocation: 2, accepted: [1, 2, 3] }
+    scoped: true
+    status: active
+    evidence:
+      - chg-GH-26-spec.md NFR-1..NFR-10 and doc/spec/nonfunctional.md NFR-TOOL-001
+  - prefix: RTC
+    identifies: regression test scenario graduated from a change-local test case
+    homes:
+      - { scope: repo-local, allocator: "the repository's quality index" }
+    bodyStyle: numeric
+    widths: { allocation: 3, accepted: [1, 2, 3] }
+    scoped: false
+    status: active
+    evidence:
+      - the repository quality index RTC-017
+  - prefix: MET
+    identifies: metric definition
+    homes:
+      - { scope: repo-local, allocator: "doc/planning/oss-tooling/measurement-baseline.yaml" }
+    bodyStyle: slug
+    width: not-applicable
+    scoped: false
+    status: active
+    evidence:
+      - doc/planning/oss-tooling/measurement-baseline.yaml MET-CHURN, MET-CYCLE-TIME, MET-CEREMONY-SHARE, MET-CI-FAILURE-RATE and MET-FALSE-SIGNAL-INCIDENTS
+  - prefix: CEO
+    identifies: standing coordinator or owner decision
+    homes:
+      - { scope: repo-local, allocator: "the coordinator's decision register" }
+    bodyStyle: numeric
+    widths: { allocation: 4, accepted: [2, 3, 4] }
+    scoped: true
+    allowance:
+      scopeSegmentMinLength: 1
+    status: live-only
+    evidence:
+      - the coordinator decision register CEO-D-01, CEO-D-073 and CEO-D-116
+    notes: the one-character scope-segment allowance is data for this live space only and never admits a bodyless token as an item
+  - prefix: DC
+    identifies: decision clause of a decision record
+    homes:
+      - { scope: repo-local, allocator: "the decision record" }
+    bodyStyle: numeric
+    widths: { allocation: 1, accepted: [1] }
+    scoped: false
+    status: live-only
+    evidence:
+      - ODR-0002 DC-1..DC-5 and ODR-0003 DC-4
+    notes: a legacy live repo-local row, not a new project space; DEC-11's two-digit floor does not apply
+
+grandfathered:
+  # Legacy families that appear in the documentation corpus with no registered
+  # allocator. They record the observed shape, assign no meaning and are never a
+  # source for new identifiers (DEC-4, AC-F4-3). A prefix with an entry is
+  # accounted for, not a finding (AC-F3-1).
+  - prefix: GAP
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a gap label; no committed artifact registers an allocator or a durable space
+    liveExamples: [GAP-1, GAP-2, GAP-3]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: SC
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a scenario label; no committed artifact registers an allocator
+    liveExamples: [SC-M1-14, SC-M1-25]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: TR
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a traceability label; no committed artifact registers an allocator
+    liveExamples: [TR-1, TR-2]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: PIN
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a pin label; no committed artifact registers an allocator
+    liveExamples: [PIN-1, PIN-7]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: TP
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a test-point label; no committed artifact registers an allocator
+    liveExamples: [TP-1, TP-2]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: INV
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as an invariant label; no committed artifact registers an allocator
+    liveExamples: [INV-DM-1, INV-DM-3]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: FX
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a fixture label; no committed artifact registers an allocator
+    liveExamples: [FX-8, FX-13]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: DOD
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a done-criteria label; no committed artifact registers an allocator
+    liveExamples: [DOD-1, DOD-8]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: RF
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a review-finding label; no committed artifact registers an allocator
+    liveExamples: [RF-2, RF-8]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: PD
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a pending-decision label; no committed artifact registers an allocator
+    liveExamples: [PD-1, PD-3]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: BRD
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a readiness-labelled item; no committed artifact registers an allocator
+    liveExamples: [BRD-4, BRD-32]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: UQ
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as an unresolved-question label; no committed artifact registers an allocator
+    liveExamples: [UQ-1, UQ-7]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: RD
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a review-detail label; no committed artifact registers an allocator
+    liveExamples: [RD-1, RD-16]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+  - prefix: RV
+    observedHomes:
+      - { scope: change-local, allocator: "the historical change folder that uses it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [2] }
+    semantics: none-recorded
+    evidence: observed in historical change folders as a review-verdict label; no committed artifact registers an allocator
+    liveExamples: [RV-01, RV-21]
+    reason: live prefix with no registered meaning; kept for references, never new allocation
+
+  # One-letter labels used inside review, plan and table contexts. They are
+  # live tokens with no registered durable space; each is accounted for and
+  # stays non-allocatable. They are not rows: no new space takes a one-letter
+  # prefix (F and C are the only one-letter rows, both live-only).
+  #
+  # Why these are grandfather entries rather than non-identifier tokens: a
+  # table or list label is not a prose term that merely looks like an
+  # identifier (UTF-8, ISO-8601), it is an observed live label used with an
+  # item shape (A-1, D-2, R-1). A non-identifier exemption declares a token
+  # that is not an identifier at all, so classifying these there would empty
+  # the grandfather list of its meaning: "a live prefix with an observed item
+  # usage and no recorded semantics". They therefore stay grandfathered, which
+  # records the observed usage, declares `semantics: none-recorded`, and keeps
+  # every one of them non-allocatable. Moving them later is a register change
+  # with its own evidence, never a silent reclassification.
+  - prefix: R
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a review-finding label; no committed artifact registers an allocator
+    liveExamples: [R-1, R-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: G
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a goal or gate label; no committed artifact registers an allocator
+    liveExamples: [G-01, G-02]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: D
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a decision or detail label; no committed artifact registers an allocator
+    liveExamples: [D-1, D-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: A
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as an alternative or artefact label; no committed artifact registers an allocator
+    liveExamples: [A-1, A-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: N
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a note label; no committed artifact registers an allocator
+    liveExamples: [N-01, N-02]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: M
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a metric or matrix label; no committed artifact registers an allocator
+    liveExamples: [M-01, M-02]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: I
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as an issue or item label; no committed artifact registers an allocator
+    liveExamples: [I-8, I-9]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: B
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a blocker or challenge label; no committed artifact registers an allocator
+    liveExamples: [B-1, B-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: P
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a principle or paragraph label; no committed artifact registers an allocator
+    liveExamples: [P-1, P-3]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: S
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a step or scenario label; no committed artifact registers an allocator
+    liveExamples: [S-1, S-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: T
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a time or task label; no committed artifact registers an allocator
+    liveExamples: [T-1, T-001]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: L
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a lesson or line label; no committed artifact registers an allocator
+    liveExamples: [L-001, L-01]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: E
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as an alternative or expectation label; no committed artifact registers an allocator
+    liveExamples: [E-0, E-01]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: X
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as an example or cross-cutting label; no committed artifact registers an allocator
+    liveExamples: [X-01, X-02]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: V
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a verification label; no committed artifact registers an allocator
+    liveExamples: [V-01, V-02]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: Q
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a question label; no committed artifact registers an allocator
+    liveExamples: [Q-03, Q-07]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: U
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a unit or update label; no committed artifact registers an allocator
+    liveExamples: [U-1, U-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: O
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as an observation label; no committed artifact registers an allocator
+    liveExamples: [O-1, O-2]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+  - prefix: W
+    observedHomes:
+      - { scope: doc-local, allocator: "the documents that use it" }
+    observedBodyStyle: numeric
+    observedWidths: { accepted: [1, 2, 3, 4] }
+    semantics: none-recorded
+    evidence: observed as a waiver label; no committed artifact registers an allocator
+    liveExamples: [W-1, W-12]
+    reason: one-letter label with no registered meaning; accounted for, never allocated
+
+inventory:
+  method: the catalog's audit expression over the documentation corpus, grouped by prefix and taken to the declared census, plus a one-letter-prefix pass; prose tokens, file paths, line references and scoped segments of a registered prefix are excluded
+  corpus: "doc/**"
+  proseTokensExcluded:
+    - PM-notes
+    - CEO-agent
+    - GET-only
+    - AI-agent
+    - A-Z
+    - A-Z0-9
+    - A-Z0-9_
+    - A-Za-z0-9
+  census:
+    - A
+    - AC
+    - ACME
+    - ADR
+    - ALT
+    - API
+    - B
+    - BDR
+    - BRD
+    - C
+    - CEO
+    - CG
+    - D
+    - DC
+    - DEC
+    - DM
+    - DOD
+    - E
+    - EVT
+    - F
+    - FX
+    - G
+    - GAP
+    - GH
+    - HYP
+    - I
+    - INS
+    - INV
+    - INVAR
+    - ISO
+    - JR
+    - L
+    - M
+    - M0
+    - M4
+    - M6
+    - MET
+    - MILE
+    - N
+    - NFR
+    - NG
+    - O
+    - ODR
+    - OQ
+    - P
+    - PDEV
+    - PD
+    - PDR
+    - PH
+    - PIN
+    - PRC
+    - PROOF
+    - Q
+    - QUE
+    - R
+    - RD
+    - REPO
+    - RF
+    - RFIND
+    - RSK
+    - RTC
+    - RV
+    - S
+    - SC
+    - SHA
+    - SPEC
+    - T
+    - TC
+    - TDR
+    - TP
+    - TR
+    - U
+    - UNK
+    - UPPER
+    - UQ
+    - UTF
+    - V
+    - VFACT
+    - W
+    - X
+    - YYYY
+  unaccounted: 0

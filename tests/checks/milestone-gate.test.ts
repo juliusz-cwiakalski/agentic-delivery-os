@@ -48,14 +48,18 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     expect(parts[memoryIndex + 2]).toContain("scripts/checks/new-code-naming.ts");
     expect(parts[memoryIndex + 3]).toContain("pnpm check:vocabulary-prose");
     expect(parts[memoryIndex + 4]).toContain("pnpm check:namespace-tree");
+    // Re-pinned (GH-441 plan phase 4): the identifier lint is the member between
+    // check:namespace-tree and the prompt-conformance scan.
+    expect(parts[memoryIndex + 5]).toContain("bun run scripts/checks/id-prefix-register.ts");
     for (const scan of [
+      "bun run scripts/checks/id-prefix-register.ts",
       "scripts/checks/prompt-conformance.ts",
       "scripts/checks/help-guide-coverage.ts",
       "scripts/checks/exports-parity.ts",
     ]) {
       expect(parts.some((part) => part.includes(scan))).toBe(true);
     }
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 4 + 3);
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 5 + 3);
   });
 
   test("the chain contains no milestone token and no network command", () => {
