@@ -795,3 +795,44 @@ notes:
       14 pass, 28 pass, 82 pass, boundaries green, 0 fail everywhere.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 6 gap closed at commit
+      723f40623ea9301d4eb74b43ee39e70b6e102c22, inside phase 6's declared
+      surface (`packages/core/src/app/dispatch.ts` and
+      `tests/behaviour/seat-binding-pivot.test.ts`; no new path, no scope
+      deviation). The recorded pass was wired at the TERMINAL classification
+      only, while F-5/NFR-4 and TC-SEATB-PIVOT-005 require one at EVERY
+      qualifying moment. The pass is now one helper (`runSeatBindingPass`)
+      called at the one place a session is acquired and only when the
+      invocation has already acquired one — so a restart re-entered inside the
+      run and every resume after a standing park each run exactly one pass with
+      exactly one bounded read, at most one appended record, append-on-change —
+      plus its one call on the terminal classification. The first acquisition
+      runs none. TC-SEATB-PIVOT-005 is now real: six lane scenarios over the
+      injected dispatch ports with a counting projection and a counting restart
+      seam — (i) first acquisition only, (ii) one restart out of an injected
+      budget of 3 with a constant entry set (append-on-change), (iii) budget 3
+      exhausted, (iv) injected budget 5, (v) a standing-park resume that
+      consumes no ordinal, (vi) ONE invocation holding a restart AND a resume.
+      Every total is computed from the injected tuple (`restarts + resumes + 1`
+      against `budget + resumes + 1`); no constant and no per-invocation figure
+      is asserted, and a per-invocation or per-lane cap fails (iv) and (v).
+      THE GAP EXPOSED A PHASE-6 DEFECT the phase's own verify lines could not
+      see: with the pass unguarded, an unopenable harness store threw out of the
+      terminal `record()` and the composed CLI answered `fallback.internal` at
+      exit 2 — the delivered `dispatch-push-parity` suite (which drives the
+      production composition over a checkout with no opencode store) went from
+      22/22 to 8/22 at phase 6's commit and is 22/22 again here. The read is now
+      guarded: a throwing projection appends nothing, translates no identity and
+      never fails the run (AC-F5-2's "a throwing read appends nothing").
+      Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/behaviour/seat-binding-pivot.test.ts` — 17 pass, 0 fail (was 11);
+      the three other phase-6 verify lines — 14 pass, 28 pass plus
+      `pnpm check:boundaries` green, 82 pass, 0 fail; the whole delivered
+      dispatch behaviour group (`tests/behaviour/dispatch*`) 837 pass, 0 fail
+      (was 813 pass / 24 fail at the previous HEAD); `tests/conformance/dispatch`
+      190 pass, 0 fail; `tests/golden` 352 pass, 0 fail. The local `dist/` was
+      rebuilt (git-ignored) because the production-composition suites import the
+      package exports, not `src/`.
+    type: info
+    date: "2026-12-01"
