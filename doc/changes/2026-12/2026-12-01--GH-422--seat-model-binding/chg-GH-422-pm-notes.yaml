@@ -1,0 +1,97 @@
+# pm-notes for GH-422 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-422
+title: "M4-S51: A lane runs each seat on the model its nominated profile binds,
+  and the launching shell never decides"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-422/seat-model-binding
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-01T10:54:08.203Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+
+decisions: []
+
+open_questions: []
+
+blockers: []
+
+notes:
+  - text: >-
+      Intake state observed, not assumed: worktree lane
+      /home/juliusz/git/jaiship/jaiship-GH-422 provisioned detached at
+      main-tools tip 571c9353c; delivery registry held zero phase transitions
+      for GH-422; no feat/GH-422 branch, no change folder, no pull request, and
+      no commit mentioning GH-422 anywhere. Ticket open, milestone M4 attached,
+      label `change`. Delivery branch feat/GH-422/seat-model-binding created
+      from that tip (0 ahead / 0 behind origin/main-tools).
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Resume sync: the pre-intake `sync GH-422 --check` answered outcome=failed,
+      branch=HEAD, cause=unclassified because no delivery branch existed yet;
+      the independent behind test read 0/0 against origin/main-tools, so the
+      lane started at the base tip. Sync runs again at the pull-request tail now
+      that the branch exists.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Current-truth cross-check for phase 1. The committed policy already
+      declares 25 delivery seats over two profiles (.jaiship/config.yaml
+      provider.profiles); the delivered spec says the opencode harness exposes
+      no per-seat model variable family, so its propagation surface is the
+      per-invocation agent/model pair, and the dispatch composition mounts the
+      per-spawn profile wrapper that resolves only the caller-supplied `pm`
+      identity. A lane's downstream seats (coder, runner, spec-writer,
+      plan-writer, readiness-reviewer, reviewer, doc-syncer, pr-manager) are
+      therefore chosen by whatever the harness resolves for itself, which is the
+      defect this ticket records. Live corroboration on this host: the committed
+      policy binds the `pm` seat to zai-coding-plan/glm-5.3-flash, and this
+      session runs deepseek/deepseek-flash.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Doc-risk register for phase 7 (all to be resolved in-change, none deferred
+      to a ticket): doc/spec/features/feature-provider-profiles.md (spawn
+      integration and env records; seat table and binding);
+      feature-harness-adapters.md (deny-by-default spawn environment, per-spawn
+      seat binding, telemetry model axis); feature-dispatch-engine.md
+      (admission, nomination, lane record and the `dispatch status` / `lanes`
+      surfaces); feature-state-layer.md and feature-event-taxonomy.md (any
+      additive record kind or event kind); feature-cli-entrypoint.md plus the
+      M4/M1 command reference pages for any surface change;
+      doc/overview/glossary.md; doc/00-index.md; and, if the mechanism choice
+      sets precedent, a decision record under doc/decisions/.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Scope boundary confirmed from the delivery master plan (B6) and the
+      ticket: this change adds no role to the seat table (T2 and T4 add theirs),
+      it does not edit the lifecycle core, and the pair with line A #434 was
+      recorded clear on the ticket on 2026-12-01.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Requirements are complete and consistent with the system spec: five
+      required behaviours and five acceptance criteria are stated, the milestone
+      is attached, and the master plan fixes the ordering and the surface
+      boundary. The one open engineering choice the ticket deliberately leaves
+      open — whether the spawn expresses the seat or the repository harness
+      configuration binds each agent to the product seat variable — is left to
+      the specification, which must select one mechanism, justify it against the
+      delivered harness surfaces, and record it if it sets precedent. No human
+      question is raised for it.
+    type: info
+    date: "2026-12-01"
