@@ -674,3 +674,51 @@ notes:
       git diff --check clean, plan validate valid/ready."
     type: info
     date: "2026-12-01"
+  - text: "Plan phase 4 blocker: the phase adds two prompt-required families and
+      the M6 page root, but packages/cli/src/help.ts — the static COMMAND_HELP
+      list and its page-root helpers read by the runtime renderer — is in no
+      phase. pnpm check:help is green only because the gate reads the inventory
+      fixture; the runtime fails entrypoint-help TC-ENTRY-003 (error: state),
+      entrypoint-composition TC-ENTRY-009 and TC-BIN-003, entrypoint-bin
+      TC-BIN-067, and metrics-mounting (root help renders 32 against the declared
+      34). Published as blocker q-ccfe57f0-f671-4e44-95e6-df76b0e0db8d. Phase-4
+      in-scope work is in the tree, uncommitted."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase-3 addendum: phase 4's production wiring required the typed-write
+      transaction to await the delivered commit primitive, so the write
+      transaction, contracts/ports.ts and the phase-3 test files became async, and
+      commit-act.ts gained the additive draft admission (caller-rendered subject
+      and body so the repair trailers ride the one commit path). All four are
+      phase-3 scope; they land as a phase-3 follow-up commit with phase 3's suites
+      re-run green (74 pass / 0 fail on the current tree). No new path is
+      needed."
+    type: decision
+    date: "2026-12-01"
+  - text: "Blocked-phase resolution: plan v1.8 adds packages/cli/src/help.ts to
+      phase 4 and declares the phase-3 addendum. The DoR gate runs a focused delta
+      and records it as readiness-iter-8; the ledger's delivery_planning and
+      dor_check remain complete (they were re-completed on a clean tree at
+      a7f953cb4 and 14:09), because each later plan revision is a
+      delivery-discovered scope completion recorded by its own delta verdict, and
+      reopening the lifecycle phases again would force the uncommitted delivery
+      work into a planning commit (the CLI cannot run with a stashed module
+      graph)."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 3 addendum complete (plan v1.8): the typed write transaction
+      awaits the delivered commit primitive. Commit
+      1617a7880467da426fdfd0e0caf4ae9da17ff896 changes
+      change-write-transaction.ts and contracts/ports.ts to async (the repository
+      port returns a promise), admits a caller-rendered `draft` in commit-act.ts
+      (sanitized and validated like a generated draft, no transport spend) so the
+      repair trailers ride the one commit path, and updates the phase-3 suites and
+      the change-txn harness. No new path and no second commit route. Evidence:
+      open-items/change-write suites 45 pass / 0 fail, latency+determinism 4 pass,
+      typecheck green. Disclosure: the same commit also carried three untracked
+      phase-4 artifacts the primitive staged because they sit inside the plan's
+      declared scope (the two M6 command pages and commands/decisions.ts,
+      commands/state.ts); they are phase-4 content committed early, and phase 4
+      keeps their tests, registration and evidence."
+    type: info
+    date: "2026-12-01"

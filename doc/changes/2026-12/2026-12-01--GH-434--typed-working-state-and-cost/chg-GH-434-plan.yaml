@@ -2,11 +2,38 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.7 (2026-12-01) — the LAST family-count scope completion. No
-# requirement, acceptance criterion, test case, phase, phase order or assertion
-# changes: the 48-AC / 59-TC ledger and the ten-phase set are exactly v1.6's, and
-# every phase's file set is unchanged except phase 4's three additions. What was
-# wrong, and what moved:
+# Plan revision: v1.8 (2026-12-01) — the RUNTIME-HELP scope completion plus a
+# declared phase-3 addendum. No requirement, acceptance criterion, test case,
+# phase, phase order or assertion changes: the 48-AC / 59-TC ledger and the
+# ten-phase set are exactly v1.7's, and every phase's file set is unchanged except
+# phase 4's ONE addition (the phase-3 addendum adds no path — all four of its
+# files were already declared). What was wrong, and what moved:
+#   - `packages/cli/src/help.ts` was in NO phase. It is the STATIC runtime half of
+#     the command surface: `COMMAND_HELP`, the list `allHelpEntries`,
+#     `renderRootHelp` and `helpEntryFor` read, plus the milestone page-root
+#     helpers (`m2PageEntry`, `m4PageEntry`). `pnpm check:help` stayed green
+#     without it because that gate reads the coverage inventory FIXTURE, not
+#     `ALL_HELP`, so only the runtime cases see the gap — `entrypoint-help`
+#     TC-ENTRY-003 (`error: state`), `entrypoint-composition`
+#     TC-ENTRY-009/TC-BIN-003, `entrypoint-bin` TC-BIN-067 and `metrics-mounting`
+#     (root help renders 32 against the declared 34). The file is now phase 4's,
+#     with its movements: two new `COMMAND_HELP` entries (`state`, `decisions`),
+#     an `m6PageEntry` helper and `M6_REFERENCE_ROOT` beside the delivered roots,
+#     the 32 -> 34 family rendering, and the `sync`-last ordering.
+#   - phase 4 gains the matching exit criterion: the rendered surface carries 34
+#     families with the two new ones immediately before `sync`, every known family
+#     answers `--version` without composing, and those four suites exit 0 — the
+#     gate is necessary and not sufficient.
+#   - the PHASE-3 ADDENDUM (no new paths): phase 4's wiring must await the
+#     delivered commit primitive, so `change-write-transaction.ts`,
+#     `contracts/ports.ts` and the phase-3 test files became async and
+#     `commit-act.ts` gained the additive `draft` admission (a caller-rendered
+#     subject + body, so the repair trailers ride the one commit path). All four
+#     were already phase 3's; the addendum fixes their ORDERING — a phase-3
+#     follow-up commit BEFORE phase 4, with phase 3's suites re-run green (74
+#     pass / 0 fail on the current tree) and no second commit path.
+#
+# v1.7 — the last family-count scope completion:
 #   - v1.6's read step surfaced two unowned live pins, and following the first of
 #     them surfaced a third carrier the literal grep cannot see. All three are now
 #     phase 4's, with their exact movements:
@@ -285,7 +312,7 @@
 #   error-table,plan,commit}.ts, packages/core/src/domain/{capsule,spend,
 #   closeout,commit-message,commit-act,commit-staging}.ts,
 #   packages/cli/src/commands/{blockers,lint,spend,closeout,commit}.ts,
-#   packages/cli/src/{entrypoint,edge,production}.ts,
+#   packages/cli/src/{entrypoint,edge,production}.ts, packages/cli/src/help.ts,
 #   packages/cli/src/help/prompt-required-commands.ts,
 #   packages/testkit/src/conformance/capsule.ts,
 #   packages/adapters/src/git/commit.ts,
@@ -699,6 +726,23 @@
 #         and the `decisions`/`state` runtimes inside `ConfigProgramOptions`, and
 #         the `spend` landed-read seam is phase 5's)
 #       packages/cli/src/help/prompt-required-commands.ts
+#       packages/cli/src/help.ts (the STATIC runtime help surface — the
+#         `COMMAND_HELP` list and the milestone page-root helpers that
+#         `allHelpEntries`, `renderRootHelp` and `helpEntryFor` read; `pnpm
+#         check:help` is green without it because that gate reads the coverage
+#         inventory fixture, not `ALL_HELP`, so this file is the half of the
+#         surface only the RUNTIME cases catch). Its movements: two new entries —
+#         a `state` family entry and a `decisions` family entry, each with its
+#         verbs, examples and see-also — rooted at the new M6 pages through an
+#         `m6PageEntry` helper beside the delivered `m2PageEntry`/`m4PageEntry`
+#         (with its `M6_REFERENCE_ROOT`, mirroring the M1 default and the M2/M4
+#         roots); `renderRootHelp`'s family list therefore renders 32 -> 34
+#         families, with `state` and `decisions` immediately before `sync` so
+#         `sync` stays last and the rendered tail matches the declared positions
+#         (`push` at(-4), `state` at(-3), `decisions` at(-2), `sync` at(-1)). No
+#         delivered entry is removed or reordered, and `--version`/`--help`
+#         handling is untouched: a family's `--version` is the generic
+#         identity-only answer, so it keeps working without composing.
 #       scripts/checks/help-guide-coverage.ts (the pageFor M6 root)
 #       tests/fixtures/help-guide/coverage.json (commands + referencePages)
 #       tests/checks/help-guide-coverage.test.ts
@@ -1395,6 +1439,28 @@ phases:
     # No CLI verb, no command-arm selection and no capsule payload authoring
     # lands here.
     #
+    # ADDENDUM, DECLARED AT v1.8 — the async seam and the caller-rendered draft.
+    # Phase 4's production wiring has to AWAIT the delivered commit primitive (the
+    # typed write cannot compose a synchronous commit behind an async command
+    # handler), so four files in this phase's already-declared scope changed
+    # SHAPE after this phase first landed, and no new path is introduced by the
+    # addendum:
+    #   - `packages/core/src/domain/change-write-transaction.ts`,
+    #     `packages/core/src/contracts/ports.ts` and this phase's test files become
+    #     async where the transaction and the commit port are awaited;
+    #   - `packages/core/src/domain/commit-act.ts` gains the additive `draft`
+    #     admission: the caller may hand over an already-rendered `subject` +
+    #     `body`, so the `Repaired-By`/`Repaired-File` trailer lines ride the one
+    #     commit path instead of being re-rendered inside the act.
+    # ORDERING: this addendum lands as a PHASE-3 FOLLOW-UP COMMIT BEFORE phase 4's
+    # first commit — phase 4 is unbuildable on the synchronous shape, and a
+    # half-async transaction at a phase boundary is the class of red boundary this
+    # plan exists to prevent. Acceptance for the follow-up: this phase's suites are
+    # re-run green on the resulting tree (the coder reports 74 pass / 0 fail at the
+    # time of writing), the async signature change is confined to the four
+    # declared files, and no second commit path appears — the `draft` admission
+    # widens the ONE primitive's input, it does not add a route.
+    #
     # Verify: bun test tests/behaviour/change-write-transaction.test.ts tests/behaviour/change-write-lock.test.ts tests/behaviour/change-write-revision.test.ts tests/behaviour/change-write-generation.test.ts tests/behaviour/change-write-idempotency.test.ts tests/behaviour/change-write-prevalidation.test.ts tests/behaviour/capsule-classification-generation.test.ts tests/behaviour/open-items-write-validation.test.ts
     # Verify: bun test tests/checks/change-write-latency.test.ts tests/checks/change-write-determinism.test.ts
     # Verify: bun test tests/structure/commit-contract.test.ts tests/structure/commit-imports.test.ts
@@ -1612,6 +1678,16 @@ phases:
     # metrics fixture chains + the doc pages the family phrases pin;
     # `scripts/checks/forbidden-literals.registry.json` registers the two new M6
     # pages in the same commit that creates them.
+    # `packages/cli/src/help.ts` is the STATIC RUNTIME half of the same surface:
+    # `COMMAND_HELP` (the list `allHelpEntries`, `renderRootHelp` and
+    # `helpEntryFor` read) gains the two family entries, and the milestone
+    # page-root helpers gain an `m6PageEntry` beside `m2PageEntry`/`m4PageEntry`
+    # with its `M6_REFERENCE_ROOT`, so root help renders 34 families with the two
+    # new ones immediately before `sync`. The gate is green without it — its
+    # coverage inventory is a fixture — so only the runtime cases (`entrypoint-help`
+    # TC-ENTRY-003, `entrypoint-composition` TC-ENTRY-009/TC-BIN-003,
+    # `entrypoint-bin` TC-BIN-067 and `metrics-mounting`'s rendered-help tail) see
+    # the difference; that is why the file is declared rather than assumed.
     #
     # THE PAGE ROOT, STATED (header inventory (h) states the rule once; this is
     # its application). `state` and `decisions` are NEW families, so they map to
@@ -1710,6 +1786,19 @@ phases:
     #     control): the alias baseline fixture carries 34 rows, `afterOther`
     #     carries 33, and the seven tail assertions read the re-based
     #     `at(-9)`..`at(-1)` positions;
+    #   - THE RUNTIME HELP SURFACE MATCHES THE DECLARED SET: `renderRootHelp`
+    #     renders 34 families from `COMMAND_HELP`, with `state` and `decisions`
+    #     present and immediately before `sync`, so `sync` is last and the rendered
+    #     positions agree with the declared ones (`push` at(-4), `state` at(-3),
+    #     `decisions` at(-2), `sync` at(-1)); every known family answers
+    #     `--version` with the identity-only answer and no composed program; and
+    #     `tests/behaviour/entrypoint-help.test.ts` (TC-ENTRY-003),
+    #     `tests/behaviour/entrypoint-composition.test.ts` (TC-ENTRY-009,
+    #     TC-BIN-003), `tests/structure/entrypoint-bin.test.ts` (TC-BIN-067) and
+    #     `tests/structure/metrics-mounting.test.ts` (the rendered-help tail) exit
+    #     0. The gate `pnpm check:help` is necessary and not sufficient here: it
+    #     reads the coverage inventory fixture, not `ALL_HELP`, which is why this
+    #     phase runs the runtime cases;
     #   - the third lint target is declared with its flag, its two refusal rows
     #     and its `positionals`, the selection rule is
     #     `pmNotesSelected = flags["--pm-notes"] === true || !(registrySelected ||
@@ -1760,6 +1849,7 @@ phases:
         - packages/cli/src/entrypoint.ts
         - packages/cli/src/production.ts
         - packages/cli/src/help/prompt-required-commands.ts
+        - packages/cli/src/help.ts
         - scripts/checks/help-guide-coverage.ts
         - scripts/checks/forbidden-literals.registry.json
         - tests/checks/help-guide-coverage.test.ts
