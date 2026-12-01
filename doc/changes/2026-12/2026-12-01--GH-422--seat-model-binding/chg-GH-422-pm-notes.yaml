@@ -15,7 +15,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-01T15:36:24.001Z }
   delivery_planning: { started: null, completed: 2026-12-01T15:38:10.912Z }
   dor_check: { started: null, completed: 2026-12-01T19:33:45.740Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-01T22:05:20.456Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -31,12 +31,12 @@ blockers: []
 notes:
   - text: >-
       Intake state observed, not assumed: the worktree lane for this ref
-      provisioned detached at
-      main-tools tip 571c9353c; delivery registry held zero phase transitions
-      for GH-422; no feat/GH-422 branch, no change folder, no pull request, and
-      no commit mentioning GH-422 anywhere. Ticket open, milestone M4 attached,
-      label `change`. Delivery branch feat/GH-422/seat-model-binding created
-      from that tip (0 ahead / 0 behind origin/main-tools).
+      provisioned detached at main-tools tip 571c9353c; delivery registry held
+      zero phase transitions for GH-422; no feat/GH-422 branch, no change
+      folder, no pull request, and no commit mentioning GH-422 anywhere. Ticket
+      open, milestone M4 attached, label `change`. Delivery branch
+      feat/GH-422/seat-model-binding created from that tip (0 ahead / 0 behind
+      origin/main-tools).
     type: info
     date: "2026-12-01"
   - text: >-
@@ -618,40 +618,39 @@ notes:
   - text: >-
       Plan phase 1 complete at commit 857eedab4004756c2d250b007f9c6e4d1b95e075
       (the substitution probe, the two pre-change captures and the privacy
-      suite's evidence-file arm). Verdict PASS: under opencode 2.3.2 (inside
-      the pinned 2.3/2.2 window) the project configuration's
-      `agent.committer.model` reference `{env:OC_JAISHIP_PROBE_MODEL}` resolved
-      to the variable's value `zai-coding-plan/glm-5.4` in two arms whose
-      conflicting user-global values were `deepseek/deepseek-flash` and
-      `deepseek/deepseek-v4-pro`; the recorded model was the project value in
-      both, so substitution AND project-over-user-global precedence hold. No
-      condition failed, so no second probe section was run or declined. Carrier
-      that ships: the committed harness configuration `.opencode/opencode.jsonc`;
-      AGENTS.md untouched. The two captures are committed
+      suite's evidence-file arm). Verdict PASS: under opencode 2.3.2 (inside the
+      pinned 2.3/2.2 window) the project configuration's `agent.committer.model`
+      reference `{env:OC_JAISHIP_PROBE_MODEL}` resolved to the variable's value
+      `zai-coding-plan/glm-5.4` in two arms whose conflicting user-global values
+      were `deepseek/deepseek-flash` and `deepseek/deepseek-v4-pro`; the
+      recorded model was the project value in both, so substitution AND
+      project-over-user-global precedence hold. No condition failed, so no
+      second probe section was run or declined. Carrier that ships: the
+      committed harness configuration `.opencode/opencode.jsonc`; AGENTS.md
+      untouched. The two captures are committed
       (tests/fixtures/seat-binding/opencode-prechange.jsonc is a byte copy of
       the delivered document; probe-env-prechange.json is the delivered minimal
       version-probe environment produced by the delivered builder over its
       stated parent). The scratch project was removed and the working tree
-      showed no change under `.opencode/`. Verify:
-      `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-privacy.test.ts`
-      — 4 pass, 0 fail.
+      showed no change under `.opencode/`. Verify: `TMPDIR=$PWD/tmp/tmpdir bun
+      test tests/checks/seat-binding-privacy.test.ts` — 4 pass, 0 fail.
     type: info
     date: "2026-12-01"
   - text: >-
       Plan phase 2 complete at commit 122da8a63a37511ed6e3b2aedd05738d6d04f84a
       (TDR-0081 landed with its index row and register prose). The record is
-      tracked at `Proposed` with `decision_date: null`,
-      `links.supersedes: ["TDR-0040"]` and `links.superseded_by: []`; its
-      content was verified against spec v1.8 and test plan v1.12 and its eighth
-      dated revision records that verification and the citation sync (the plan
-      stays cited at the revision current at the commit). Both open questions it
-      owns are `[x]`: the reference-host one per R1/R6/R15, the copilot-template
-      one deferred by NG-11 (R13); revisit trigger 1 names R10, R2 and R16. The
+      tracked at `Proposed` with `decision_date: null`, `links.supersedes:
+      ["TDR-0040"]` and `links.superseded_by: []`; its content was verified
+      against spec v1.8 and test plan v1.12 and its eighth dated revision
+      records that verification and the citation sync (the plan stays cited at
+      the revision current at the commit). Both open questions it owns are
+      `[x]`: the reference-host one per R1/R6/R15, the copilot-template one
+      deferred by NG-11 (R13); revisit trigger 1 names R10, R2 and R16. The
       index row landed verbatim immediately after the TDR-0080 row and the prose
       verbatim at the end of the file after the lease sentence; the commit
       staged the record and the index together with no stray, and TDR-0040 and
-      TDR-0054 are byte-unchanged. Verify:
-      `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
+      TDR-0054 are byte-unchanged. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
       — 80 pass, 0 fail.
     type: info
     date: "2026-12-01"
@@ -661,13 +660,14 @@ notes:
       in `.opencode/opencode.jsonc` as 25 agent-keyed
       `{env:OC_JAISHIP_AGENT_<TOKEN>_MODEL}` references, seeded by the
       production derivation `envRecordNameForAgent`; the pure resolver
-      `resolveSeatBindingSet` lives in `packages/core/src/provider/seat-binding.ts`
-      over the three-source roster with the checkout identities injected; the
-      binding entry type and the string/entry bounds are contracts names in
+      `resolveSeatBindingSet` lives in
+      `packages/core/src/provider/seat-binding.ts` over the three-source roster
+      with the checkout identities injected; the binding entry type and the
+      string/entry bounds are contracts names in
       `packages/core/src/contracts/dispatch.ts` and the contracts barrel. The
       invariant `scripts/checks/harness-seat-binding.ts` is static and offline
-      under the declared working name `jaiship`, reads a DECLARED discovered
-      set (never the copilot template), reports 25 roster agents and the
+      under the declared working name `jaiship`, reads a DECLARED discovered set
+      (never the copilot template), reports 25 roster agents and the
       configuration count, and fails by agent/class/file on the four drifts, on
       a second discovered configuration and on a checkout agent no profile
       binds. Gate position: the new member sits in the aggregate `check` chain
@@ -680,10 +680,10 @@ notes:
       are declared pins. Verify: the three phase lines (config/roster/set and
       the delivered provider controls; the invariant and the five pins plus the
       two inventories and the changeset; the invariant script, `ci-topology`,
-      `ci-bindingness` and `pnpm check:boundaries`) all exit 0 — 63 pass,
-      128 pass, 154 pass and four green scripts, 0 fail everywhere. The
-      FAIL-branch AGENTS.md line did not run, because the probe selected the
-      configuration carrier. AGENTS.md is byte-unchanged.
+      `ci-bindingness` and `pnpm check:boundaries`) all exit 0 — 63 pass, 128
+      pass, 154 pass and four green scripts, 0 fail everywhere. The FAIL-branch
+      AGENTS.md line did not run, because the probe selected the configuration
+      carrier. AGENTS.md is byte-unchanged.
     type: info
     date: "2026-12-01"
   - text: >-
@@ -721,24 +721,24 @@ notes:
     date: "2026-12-01"
   - text: >-
       Plan phase 4 complete at commit 1d2438bd23bdf8dc365eef6e206bb6cc2e19986e
-      (the record-only seam, the derived declaration, the agent-keyed record
-      and the confinement). `HarnessEnvironmentVariable` gains the additive
-      optional `valueFrom: "record"`; `resolveHarnessSettings` refuses
-      record-only plus optional and the marker on a credential entry as
-      `config.value.invalid`; `buildHarnessSpawnEnvironment` takes a record-only
-      entry's value only from the validated record and fails
-      `harness.spawn.variable-missing` with zero parent reads and no partial
-      environment. `declaredBindingEntries` and `seatBindingRecordValues` derive
-      the declared entries from the binding set (one function, no second list),
-      `buildProfileEnvRecord` gains the agent-keyed path over a complete binding
-      set while the standalone `provider profile resolve --for-spawn` keeps its
-      delivered seat-keyed output, and the cli composition declares the derived
-      entries on the session-bearing descriptor only (opencode kind), leaving
-      the bounded version probe byte-identical. The scope deviation above is the
-      only undeclared path. Verify: the four phase lines (set/hostile/spawn-env
-      plus the delivered provider control; the marker, the two inventories; the
-      sixteen delivered controls; `pnpm check:boundaries`) exit 0 — 57 pass,
-      37 pass, 202 pass, boundaries green, 0 fail everywhere.
+      (the record-only seam, the derived declaration, the agent-keyed record and
+      the confinement). `HarnessEnvironmentVariable` gains the additive optional
+      `valueFrom: "record"`; `resolveHarnessSettings` refuses record-only plus
+      optional and the marker on a credential entry as `config.value.invalid`;
+      `buildHarnessSpawnEnvironment` takes a record-only entry's value only from
+      the validated record and fails `harness.spawn.variable-missing` with zero
+      parent reads and no partial environment. `declaredBindingEntries` and
+      `seatBindingRecordValues` derive the declared entries from the binding set
+      (one function, no second list), `buildProfileEnvRecord` gains the
+      agent-keyed path over a complete binding set while the standalone
+      `provider profile resolve --for-spawn` keeps its delivered seat-keyed
+      output, and the cli composition declares the derived entries on the
+      session-bearing descriptor only (opencode kind), leaving the bounded
+      version probe byte-identical. The scope deviation above is the only
+      undeclared path. Verify: the four phase lines (set/hostile/spawn-env plus
+      the delivered provider control; the marker, the two inventories; the
+      sixteen delivered controls; `pnpm check:boundaries`) exit 0 — 57 pass, 37
+      pass, 202 pass, boundaries green, 0 fail everywhere.
     type: info
     date: "2026-12-01"
   - text: >-
@@ -766,13 +766,13 @@ notes:
       projection lives in the declared
       `packages/adapters/src/harness/telemetry-opencode.ts`; the one line that
       re-exports it from the adapter subpath is
-      `packages/adapters/src/harness/index.ts`, a barrel phase 6's scope does not
-      name. It is an additive re-export of the two new names and nothing else.
-      The engine wiring is placed at the terminal classification, a qualifying
-      write moment, with append-on-change over the newest record for the ref;
-      the comparison, the ordered total fold and the payload builder are the pure
-      functions the phase's tests exercise, and no per-invocation figure is
-      asserted.
+      `packages/adapters/src/harness/index.ts`, a barrel phase 6's scope does
+      not name. It is an additive re-export of the two new names and nothing
+      else. The engine wiring is placed at the terminal classification, a
+      qualifying write moment, with append-on-change over the newest record for
+      the ref; the comparison, the ordered total fold and the payload builder
+      are the pure functions the phase's tests exercise, and no per-invocation
+      figure is asserted.
     type: info
     date: "2026-12-01"
   - text: >-
@@ -803,35 +803,35 @@ notes:
       deviation). The recorded pass was wired at the TERMINAL classification
       only, while F-5/NFR-4 and TC-SEATB-PIVOT-005 require one at EVERY
       qualifying moment. The pass is now one helper (`runSeatBindingPass`)
-      called at the one place a session is acquired and only when the
-      invocation has already acquired one — so a restart re-entered inside the
-      run and every resume after a standing park each run exactly one pass with
-      exactly one bounded read, at most one appended record, append-on-change —
-      plus its one call on the terminal classification. The first acquisition
-      runs none. TC-SEATB-PIVOT-005 is now real: six lane scenarios over the
-      injected dispatch ports with a counting projection and a counting restart
-      seam — (i) first acquisition only, (ii) one restart out of an injected
-      budget of 3 with a constant entry set (append-on-change), (iii) budget 3
-      exhausted, (iv) injected budget 5, (v) a standing-park resume that
-      consumes no ordinal, (vi) ONE invocation holding a restart AND a resume.
-      Every total is computed from the injected tuple (`restarts + resumes + 1`
-      against `budget + resumes + 1`); no constant and no per-invocation figure
-      is asserted, and a per-invocation or per-lane cap fails (iv) and (v).
-      THE GAP EXPOSED A PHASE-6 DEFECT the phase's own verify lines could not
-      see: with the pass unguarded, an unopenable harness store threw out of the
-      terminal `record()` and the composed CLI answered `fallback.internal` at
-      exit 2 — the delivered `dispatch-push-parity` suite (which drives the
-      production composition over a checkout with no opencode store) went from
-      22/22 to 8/22 at phase 6's commit and is 22/22 again here. The read is now
-      guarded: a throwing projection appends nothing, translates no identity and
-      never fails the run (AC-F5-2's "a throwing read appends nothing").
-      Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      called at the one place a session is acquired and only when the invocation
+      has already acquired one — so a restart re-entered inside the run and
+      every resume after a standing park each run exactly one pass with exactly
+      one bounded read, at most one appended record, append-on-change — plus its
+      one call on the terminal classification. The first acquisition runs none.
+      TC-SEATB-PIVOT-005 is now real: six lane scenarios over the injected
+      dispatch ports with a counting projection and a counting restart seam —
+      (i) first acquisition only, (ii) one restart out of an injected budget of
+      3 with a constant entry set (append-on-change), (iii) budget 3 exhausted,
+      (iv) injected budget 5, (v) a standing-park resume that consumes no
+      ordinal, (vi) ONE invocation holding a restart AND a resume. Every total
+      is computed from the injected tuple (`restarts + resumes + 1` against
+      `budget + resumes + 1`); no constant and no per-invocation figure is
+      asserted, and a per-invocation or per-lane cap fails (iv) and (v). THE GAP
+      EXPOSED A PHASE-6 DEFECT the phase's own verify lines could not see: with
+      the pass unguarded, an unopenable harness store threw out of the terminal
+      `record()` and the composed CLI answered `fallback.internal` at exit 2 —
+      the delivered `dispatch-push-parity` suite (which drives the production
+      composition over a checkout with no opencode store) went from 22/22 to
+      8/22 at phase 6's commit and is 22/22 again here. The read is now guarded:
+      a throwing projection appends nothing, translates no identity and never
+      fails the run (AC-F5-2's "a throwing read appends nothing"). Verify:
+      `TMPDIR=$PWD/tmp/tmpdir bun test
       tests/behaviour/seat-binding-pivot.test.ts` — 17 pass, 0 fail (was 11);
-      the three other phase-6 verify lines — 14 pass, 28 pass plus
-      `pnpm check:boundaries` green, 82 pass, 0 fail; the whole delivered
-      dispatch behaviour group (`tests/behaviour/dispatch*`) 837 pass, 0 fail
-      (was 813 pass / 24 fail at the previous HEAD); `tests/conformance/dispatch`
-      190 pass, 0 fail; `tests/golden` 352 pass, 0 fail. The local `dist/` was
+      the three other phase-6 verify lines — 14 pass, 28 pass plus `pnpm
+      check:boundaries` green, 82 pass, 0 fail; the whole delivered dispatch
+      behaviour group (`tests/behaviour/dispatch*`) 837 pass, 0 fail (was 813
+      pass / 24 fail at the previous HEAD); `tests/conformance/dispatch` 190
+      pass, 0 fail; `tests/golden` 352 pass, 0 fail. The local `dist/` was
       rebuilt (git-ignored) because the production-composition suites import the
       package exports, not `src/`.
     type: info
@@ -862,29 +862,28 @@ notes:
       already-delivered behaviour, neither widens a delivered rule, and both are
       recorded here rather than left for the quality-gates phase to discover.
       The declared shape decision this phase made inside the plan's own design:
-      the lane record's one additive key is `seats`, carrying
-      `{entries, truncation?}` — one key, so the three field-set pins move by
-      exactly `seats` as the plan states, and the counted truncation rides
-      inside it rather than as a second member.
+      the lane record's one additive key is `seats`, carrying `{entries,
+      truncation?}` — one key, so the three field-set pins move by exactly
+      `seats` as the plan states, and the counted truncation rides inside it
+      rather than as a second member.
     type: info
     date: "2026-12-01"
   - text: >-
-      Plan phase 7 complete at commit
-      aa402b76ae0c76141ed7cbca9fca8e6af9966990 (the read surfaces: the lane
-      record's `seats`, `dispatch status` `seats` and `seatVerification` with
-      the live projection and its disclosed basis, `lanes` `seatBounds` and the
-      `lanes show` per-seat list). The lane record gains ONE additive key,
-      `seats` `{entries, truncation?}`, bounded at `SEATS_MAX_ENTRIES = 32`,
-      written at every `active` acquisition and on the terminal record from the
-      one binding set admission resolved, and validated closed in
-      `dispatch-ledger.ts`. `dispatch status` computes the comparison AT READ
-      TIME over the composition's one declared identity-only projection, appends
-      nothing, discloses its `basis` (`recorded` when the record carries the set,
-      `resolved-at-read` for a pre-change lane, resolved from the current
-      configuration and never written back) and answers NO seat member at all —
-      never an empty list — for a lane with neither; an unopenable store answers
-      the seats alone. `lanes list` carries `seatBounds {bound, diverged,
-      verifiedAt?}` (no array member, no truncation) from ONE bounded
+      Plan phase 7 complete at commit aa402b76ae0c76141ed7cbca9fca8e6af9966990
+      (the read surfaces: the lane record's `seats`, `dispatch status` `seats`
+      and `seatVerification` with the live projection and its disclosed basis,
+      `lanes` `seatBounds` and the `lanes show` per-seat list). The lane record
+      gains ONE additive key, `seats` `{entries, truncation?}`, bounded at
+      `SEATS_MAX_ENTRIES = 32`, written at every `active` acquisition and on the
+      terminal record from the one binding set admission resolved, and validated
+      closed in `dispatch-ledger.ts`. `dispatch status` computes the comparison
+      AT READ TIME over the composition's one declared identity-only projection,
+      appends nothing, discloses its `basis` (`recorded` when the record carries
+      the set, `resolved-at-read` for a pre-change lane, resolved from the
+      current configuration and never written back) and answers NO seat member
+      at all — never an empty list — for a lane with neither; an unopenable
+      store answers the seats alone. `lanes list` carries `seatBounds {bound,
+      diverged, verifiedAt?}` (no array member, no truncation) from ONE bounded
       `dispatch.seat-binding` family read covering every lane that carries a
       nomination or a set, with `diverged` counting the fold's DIFFERING
       identities — `diverged` plus `unbound`; `lanes show <ref>` alone carries
@@ -894,40 +893,39 @@ notes:
       `tests/golden/dispatch-status-seats.test.ts` with the three lane goldens
       20 pass; the four behaviour/checks suites 44 pass; the three field-set
       pins with the two read-cost suites and both inventories 69 pass; the nine
-      delivered byte/golden controls 51 pass — and `pnpm check:boundaries` green,
-      0 fail everywhere. The new goldens live under
+      delivered byte/golden controls 51 pass — and `pnpm check:boundaries`
+      green, 0 fail everywhere. The new goldens live under
       `tests/fixtures/seat-binding/golden/`; every delivered golden is
       byte-identical with the members absent.
     type: info
     date: "2026-12-01"
   - text: >-
-      Plan phase 8 complete at commit
-      fa28ce9d2421b3494e2458d1e6763ec20720e3df (the reference-host pivot: ruling
-      R6 clause (a) as an artifact). The lane read is `GH-412`, a delivery lane
-      of this repository that ran on this host BEFORE this change: its lane
-      record carries no `seats[]` (the pre-change shape) and no
-      `dispatch.seat-binding` record exists for it, so the path read is the LIVE
-      PROJECTION and the disclosed basis is `resolved-at-read` — never claimed as
-      `recorded`. Two recorded session identities yielded two groups, both `pm`
-      on `deepseek/deepseek-flash`, each classified `diverged` against the
-      profile's `zai-coding-plan/glm-5.3-flash` binding (counts: matched 0,
-      diverged 2, unobserved 0, unbound 0, over two `(attempt, session, agent)`
-      identities). The evidence is one line per recorded group with the binding
-      model beside it, a per-seat rollup that NAMES `pm` as the seat carrying
-      more than one group (2 groups, one distinct recorded model, verdict set
-      `diverged`) and closes arithmetically (2 = 2), the profile's 25 bindings
-      beside it, the read instant, the second enumeration with its stated limit
-      (it validates the classification, never the projection's completeness),
-      and zero account figures of any kind. Clause (b) — the ticket's "matches
-      seat for seat" — is RECORDED AS OUTSTANDING and claimed satisfied nowhere;
-      the evidence file and this note say it is discharged by the first lane
-      dispatched after merge, read back on the ticket with the same per-group
-      lines and per-seat rollup compared row by row. The one honest limit the
-      file states: this lane's store records one grouped identity per session,
-      so the read classifies what the store holds and makes no claim about the
-      wider 25-seat roster, which is clause (b)'s subject. No lane was
-      dispatched, parked, stopped, resumed or synthesised; the read wrote
-      nothing. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      Plan phase 8 complete at commit fa28ce9d2421b3494e2458d1e6763ec20720e3df
+      (the reference-host pivot: ruling R6 clause (a) as an artifact). The lane
+      read is `GH-412`, a delivery lane of this repository that ran on this host
+      BEFORE this change: its lane record carries no `seats[]` (the pre-change
+      shape) and no `dispatch.seat-binding` record exists for it, so the path
+      read is the LIVE PROJECTION and the disclosed basis is `resolved-at-read`
+      — never claimed as `recorded`. Two recorded session identities yielded two
+      groups, both `pm` on `deepseek/deepseek-flash`, each classified `diverged`
+      against the profile's `zai-coding-plan/glm-5.3-flash` binding (counts:
+      matched 0, diverged 2, unobserved 0, unbound 0, over two `(attempt,
+      session, agent)` identities). The evidence is one line per recorded group
+      with the binding model beside it, a per-seat rollup that NAMES `pm` as the
+      seat carrying more than one group (2 groups, one distinct recorded model,
+      verdict set `diverged`) and closes arithmetically (2 = 2), the profile's
+      25 bindings beside it, the read instant, the second enumeration with its
+      stated limit (it validates the classification, never the projection's
+      completeness), and zero account figures of any kind. Clause (b) — the
+      ticket's "matches seat for seat" — is RECORDED AS OUTSTANDING and claimed
+      satisfied nowhere; the evidence file and this note say it is discharged by
+      the first lane dispatched after merge, read back on the ticket with the
+      same per-group lines and per-seat rollup compared row by row. The one
+      honest limit the file states: this lane's store records one grouped
+      identity per session, so the read classifies what the store holds and
+      makes no claim about the wider 25-seat roster, which is clause (b)'s
+      subject. No lane was dispatched, parked, stopped, resumed or synthesised;
+      the read wrote nothing. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
       tests/checks/seat-binding-privacy.test.ts` — 8 pass, 0 fail, with the
       evidence-file scan now covering both committed evidence files.
     type: info
@@ -955,16 +953,17 @@ notes:
       with RSK-11, the lane's `seats`, the record kind EVT-1 with `sessionCap`,
       the two read surfaces with the disclosed basis, and the per-moment write
       bound); feature-state-layer.md (the record kind, its bounds, its
-      `sessionCap` and its "not an event-taxonomy kind" statement); 
-      feature-config-layer.md (the record-only entry and its validation);
-      feature-scheduling-engine.md (`seatBounds` on both forms, the detail on
-      `lanes show` only, one family read per listed lane); the three M1 command
-      reference pages; and, only if reached, feature-cli-entrypoint.md (no
-      command, flag or help entry changed), feature-event-taxonomy.md,
-      feature-result-contract.md, feature-agents-and-commands.md (unreached: the
-      configuration carrier shipped), feature-board.md, doc/spec/nonfunctional.md
-      (the read posture and NFR-4/NFR-5), doc/guides/engine-first-operations.md
-      (reading a verdict and the honest limits), the two test-spec pages,
+      `sessionCap` and its "not an event-taxonomy kind"
+      statement);  feature-config-layer.md (the record-only entry and its
+      validation); feature-scheduling-engine.md (`seatBounds` on both forms, the
+      detail on `lanes show` only, one family read per listed lane); the three
+      M1 command reference pages; and, only if reached,
+      feature-cli-entrypoint.md (no command, flag or help entry changed),
+      feature-event-taxonomy.md, feature-result-contract.md,
+      feature-agents-and-commands.md (unreached: the configuration carrier
+      shipped), feature-board.md, doc/spec/nonfunctional.md (the read posture
+      and NFR-4/NFR-5), doc/guides/engine-first-operations.md (reading a verdict
+      and the honest limits), the two test-spec pages,
       doc/decisions/00-register.md's "Seat binding" row (doc-syncer's own
       decision with the PM; TDR-0081's row and prose stay where phase 2 landed
       them), and doc/overview/glossary.md with doc/00-index.md. A page named
@@ -1005,21 +1004,21 @@ notes:
     type: info
     date: "2026-12-01"
   - text: >-
-      Plan phase 9 complete at commit
-      6edd85ee2c793f84e180b98f993994686eae3c56 (the finalize and handover
-      declaration, recorded above in this change folder: the documentation
-      reconciliation input for the lifecycle's phase 7, the release note, the
-      Definition-of-Done statement with AC-F5-4 clause (b) outstanding, and the
-      ticket posting ruling R6 requires at pull-request time). Declaration only:
-      no current-truth page is edited, no aggregate gate is run and no pull
-      request is created by any delivery phase. No phase-specific verify line
-      exists for this phase (the plan declares none); the state it hands over
-      was produced by the phases before it, whose verify commands all exited 0.
-      With this entry all nine plan phases are complete, each with its own
-      `notes:` evidence naming its plan phase id, its commit and its test
-      result; the lifecycle `phase complete GH-422 delivery` remains for the
-      lifecycle boundary, and the aggregate gate battery, the documentation
-      reconciliation and the pull request are lifecycle phases 9, 7 and 11.
+      Plan phase 9 complete at commit 6edd85ee2c793f84e180b98f993994686eae3c56
+      (the finalize and handover declaration, recorded above in this change
+      folder: the documentation reconciliation input for the lifecycle's phase
+      7, the release note, the Definition-of-Done statement with AC-F5-4 clause
+      (b) outstanding, and the ticket posting ruling R6 requires at pull-request
+      time). Declaration only: no current-truth page is edited, no aggregate
+      gate is run and no pull request is created by any delivery phase. No
+      phase-specific verify line exists for this phase (the plan declares none);
+      the state it hands over was produced by the phases before it, whose verify
+      commands all exited 0. With this entry all nine plan phases are complete,
+      each with its own `notes:` evidence naming its plan phase id, its commit
+      and its test result; the lifecycle `phase complete GH-422 delivery`
+      remains for the lifecycle boundary, and the aggregate gate battery, the
+      documentation reconciliation and the pull request are lifecycle phases 9,
+      7 and 11.
     type: info
     date: "2026-12-01"
   - text: >-
@@ -1032,14 +1031,14 @@ notes:
       production `lanes show` would have answered `seatBounds` only — the
       single-lane detail the phase's own exit criterion requires was reachable
       only from a test that set the flag. The fold now carries the detail on the
-      row and the form decision lives where the grammar is decided: the
-      `lanes list` branch strips `seats` and `seatVerification`, `lanes show`
-      keeps them, and the human renderer emits one `seat <ref> …` line per kept
-      entry plus the record's own counted truncation and stored entry lines.
-      Verify: the four lane/status goldens and the privacy suite 21 pass, 0
-      fail; the whole delivered lanes/board/queue behaviour group 746 pass, 1
-      skip, 0 fail; `tsc -p tests/types/tsconfig.json` clean. The full delivered
-      suite was green immediately before this correction (13 856 pass, 4 skip,
-      0 fail across 1 632 files), so this commit is the only delta.
+      row and the form decision lives where the grammar is decided: the `lanes
+      list` branch strips `seats` and `seatVerification`, `lanes show` keeps
+      them, and the human renderer emits one `seat <ref> …` line per kept entry
+      plus the record's own counted truncation and stored entry lines. Verify:
+      the four lane/status goldens and the privacy suite 21 pass, 0 fail; the
+      whole delivered lanes/board/queue behaviour group 746 pass, 1 skip, 0
+      fail; `tsc -p tests/types/tsconfig.json` clean. The full delivered suite
+      was green immediately before this correction (13 856 pass, 4 skip, 0 fail
+      across 1 632 files), so this commit is the only delta.
     type: info
     date: "2026-12-01"
