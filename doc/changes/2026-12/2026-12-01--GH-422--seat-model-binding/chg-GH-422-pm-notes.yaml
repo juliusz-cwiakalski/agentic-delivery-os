@@ -868,3 +868,35 @@ notes:
       inside it rather than as a second member.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 7 complete at commit
+      aa402b76ae0c76141ed7cbca9fca8e6af9966990 (the read surfaces: the lane
+      record's `seats`, `dispatch status` `seats` and `seatVerification` with
+      the live projection and its disclosed basis, `lanes` `seatBounds` and the
+      `lanes show` per-seat list). The lane record gains ONE additive key,
+      `seats` `{entries, truncation?}`, bounded at `SEATS_MAX_ENTRIES = 32`,
+      written at every `active` acquisition and on the terminal record from the
+      one binding set admission resolved, and validated closed in
+      `dispatch-ledger.ts`. `dispatch status` computes the comparison AT READ
+      TIME over the composition's one declared identity-only projection, appends
+      nothing, discloses its `basis` (`recorded` when the record carries the set,
+      `resolved-at-read` for a pre-change lane, resolved from the current
+      configuration and never written back) and answers NO seat member at all —
+      never an empty list — for a lane with neither; an unopenable store answers
+      the seats alone. `lanes list` carries `seatBounds {bound, diverged,
+      verifiedAt?}` (no array member, no truncation) from ONE bounded
+      `dispatch.seat-binding` family read covering every lane that carries a
+      nomination or a set, with `diverged` counting the fold's DIFFERING
+      identities — `diverged` plus `unbound`; `lanes show <ref>` alone carries
+      the record's own 32-entry list, its own counted truncation and the stored
+      entries, and the list form strips both. The two latent gate breaks are
+      declared above and repaired. Verify: the four phase lines —
+      `tests/golden/dispatch-status-seats.test.ts` with the three lane goldens
+      20 pass; the four behaviour/checks suites 44 pass; the three field-set
+      pins with the two read-cost suites and both inventories 69 pass; the nine
+      delivered byte/golden controls 51 pass — and `pnpm check:boundaries` green,
+      0 fail everywhere. The new goldens live under
+      `tests/fixtures/seat-binding/golden/`; every delivered golden is
+      byte-identical with the members absent.
+    type: info
+    date: "2026-12-01"
