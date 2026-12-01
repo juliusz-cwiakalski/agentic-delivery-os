@@ -775,3 +775,23 @@ notes:
       asserted.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Plan phase 6 complete at commit 36dab07524319371c3fc38dd341e47840c4b2ed1
+      (the store pivot and its record kind; the phase stops after this commit,
+      see the final report). EVT-1's three constants, the four closed verdicts
+      and the `no-model-identity` reason, the entry and payload types and their
+      bounds (64 entries, 200-byte strings, 16 KiB, the additive optional
+      `sessionCap` of three integers) are contracts names; the validator, family
+      read and fenced append live in `dispatch-ledger.ts`; the pure comparison,
+      ordered total fold and payload builder live in
+      `packages/core/src/app/dispatch-seat-binding.ts`; the declared
+      identity-only projection lives in the telemetry adapter beside the
+      untouched delivered capture; the composed path supplies the projection and
+      the binding set, and the engine appends on change at the terminal
+      classification. `tests/fixtures/events/state-additivity-baseline.json`
+      gains exactly the three constants. Verify: the four phase lines (pivot;
+      evidence bounds, boundary and state additivity; the two inventories and
+      `pnpm check:boundaries`; the seven delivered controls) exit 0 — 11 pass,
+      14 pass, 28 pass, 82 pass, boundaries green, 0 fail everywhere.
+    type: info
+    date: "2026-12-01"
