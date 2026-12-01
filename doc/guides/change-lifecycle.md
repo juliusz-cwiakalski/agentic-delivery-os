@@ -110,6 +110,7 @@ Inside the change folder `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/
 | `chg-<workItemRef>-plan.yaml` | Machine-readable phased implementation plan with declared per-phase scope | Yes |
 | `chg-<workItemRef>-plan.md` | Legacy markdown plan; readable during the transition and classified `plan.format.legacy-markdown` | Only for in-flight legacy changes |
 | `chg-<workItemRef>-pm-notes.yaml` | PM progress tracking, decisions, open questions (git-committed for traceability). Carries the top-level `branch` declaration — written when the change is opened, capped at 256 characters, read by `merge` at the delivery request's asserted head; a record whose declaration cannot be established refuses `merge.branch-unresolved` with one closed reason (`declaration-missing`, `declaration-unusable`, `declaration-disagrees`, `record-missing`, `record-invalid`, `record-unreadable`), and an already-merged convergence re-run needs no declaration | **Yes** |
+| `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command) |
 | `chg-<workItemRef>-notes.md` | Free-form notes, experiments, links | No |
 
 **Optional artifacts (produced when warranted):**
@@ -500,6 +501,38 @@ After all three artifacts (spec, test-plan, plan) exist and before `dor_check`, 
 This is a safety net, not a replacement for the adversarial `dor_check` gate. If drift is found, reopen the relevant artifact-creation phase.
 
 ---
+
+## Typed Working State (`chg-<workItemRef>-open-items.yaml`)
+
+The PM's open blockers, questions, owner gates and decisions live in the change
+folder as `chg-<workItemRef>-open-items.yaml`, beside the pm-notes and the
+capsule. The tool is its only writer: every typed command runs the one write
+transaction (lock, committed-blob comparison, expected revision and generation,
+full validation, canonical emission, stage-only-written files, the `commit`
+primitive), and a failed validation writes nothing.
+
+- `blockers add <ref> "<text>" --owner <owner> --due <PH-id>` records a blocker.
+- `blockers clear <ref> <item-ref>` closes one.
+- `blockers list <ref>` reads the open items in ranked order (blockers, then
+  questions, then decisions; oldest first, then the within-file `ref`).
+- `blockers publish <question|owner-gate> <ref> "<text>" --owner <owner>` records
+  a question with `--default` and `--expires`, or an owner gate with
+  `--no-default` (a gate carries no default and cannot expire).
+- `blockers answer <ref> <item-ref> [--text <answer>] [--flag <owner-only-flag>]`
+  records the answer or the owner signature; a removed owner-only flag is
+  appended as a `change.classified` event inside the same transaction.
+- `decisions add <ref> "<text>" --owner <owner> --due <PH-id> [--cites a,b]` and
+  `decisions close <ref> <item-ref>` record a decision to take; the commit is the
+  record and no next-actions list exists.
+
+The file holds **open items only**: a closed item leaves it. A hand edit is
+detected (`change.file.diverges`) and `jaiship lint <ref> --open-items` reports
+`change.canonical.diverges` for a formatting-only edit or
+`change.schema.invalid` for a semantic one; `state repair <ref> --file <path>`
+restores the canonical emission and preserves every parsed value, while a
+value-changing edit refuses `change.repair.unsafe` and is rewritten through a
+typed command. The pm-notes `notes:` collection stays free-form prose and is not
+state.
 
 ## PM Notes Structure (`chg-<workItemRef>-pm-notes.yaml`)
 

@@ -9,16 +9,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   type BlockersCommandRuntime,
+  type ChangeArmRuntime,
+  type ChangeArmWrite,
   createBlockersCommandDefinition,
 } from "../../packages/cli/src/commands/blockers";
 import {
   createDecisionsCommandDefinition,
   type DecisionsCommandRuntime,
 } from "../../packages/cli/src/commands/decisions";
-import {
-  type ChangeArmRuntime,
-  type ChangeArmWrite,
-} from "../../packages/cli/src/commands/blockers";
 import type { ChangeOpenItemsDocument } from "../../packages/core/src/contracts/index";
 import {
   emptyOpenItemsDocument,
@@ -138,10 +136,8 @@ describe("TC-STATE-001 the blockers change arm", () => {
       flags: {},
     } as never)) as { data?: Record<string, unknown> };
     expect(result.data?.arm).toBe("change");
-    expect((result.data?.ranked as readonly { list: string }[]).map((r) => r.list)).toEqual([
-      "blockers",
-      "decisions",
-    ]);
+    const ranked = (result.data?.ranked ?? []) as readonly { list: string }[];
+    expect(ranked.map((entry) => entry.list)).toEqual(["blockers", "decisions"]);
   });
 
   test("clear removes the blocker by its within-file ref", async () => {

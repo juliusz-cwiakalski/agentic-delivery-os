@@ -451,7 +451,7 @@ changes:
         runIds: []
       missingSource: "pre-v3 row: no captured cost record exists for it"
   - ref: GH-85
-    pm_notes: doc/changes/2026-06/2026-06-28--GH-85--ados-process-map-diagrams/chg-GH-85-pm-notes.yaml
+    pm_notes: doc/changes/2026-06/2026-06-28--GH-85--ados-process-map-diagrams/chg-GH-85-pm-notes.yaml  # source: committed pm-notes path at source_commit (historical folder slug)
     included: true
     excluded_reason: null
     phase_pairs_included: 11
@@ -465,7 +465,7 @@ changes:
     ci_outcome: null
     ci_observations: []
     false_signal_incidents: []
-    change_folder: doc/changes/2026-06/2026-06-28--GH-85--ados-process-map-diagrams
+    change_folder: doc/changes/2026-06/2026-06-28--GH-85--ados-process-map-diagrams  # source: derived from the retained pm_notes parent (historical folder slug)
     cost:
       status: UNAVAILABLE
       fourFigures: {}

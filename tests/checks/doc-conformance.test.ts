@@ -153,6 +153,9 @@ const DOC_REQUIREMENTS: readonly {
       "phase complete",
       "phase reopen",
       "typed blocker",
+      "state repair",
+      "decisions add",
+      "open-items.yaml",
       "deliver-ticket.sh",
       "ceo-loop.sh",
     ],
@@ -1610,19 +1613,6 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
     stale: [
-      "exactly 26",
-      "at exactly 26 families",
-      "exactly 27",
-      "at exactly 27 families",
-      "exactly 28",
-      "at exactly 28 families",
-      "exactly 29",
-      "at exactly 29 families",
-      "exactly 30",
-      "at exactly 30 families",
-      "the twenty-sixth prompt-required family",
-    ],
-    stale: [
       "65-member allowlist",
       "exactly 29",
       "at exactly 29 families",
@@ -1647,8 +1637,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "30-family mount",
       "family count (30)",
       "family-count pins read 30",
+      "32-family mount",
     ],
-    stale: ["32-family mount"],
     required: ["34-family mount", "twenty-fourth prompt-required command family"],
   },
   {
@@ -1683,12 +1673,6 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
   },
   {
     page: "doc/planning/oss-tooling/cli-command-registry.md",
-    stale: [
-      "Delivered subcommands: `resolve` (one chain decision",
-      "with eight skip reasons",
-      "Mounted as the 28th prompt-required family",
-      "the prompt-required inventory is exactly 30 with `loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last, `install` 26th, and `supervise` 25th",
-    ],
     stale: [
       "Delivered subcommands: `resolve` (one chain decision",
       "with eight skip reasons",
@@ -2423,7 +2407,6 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
   },
   {
     page: "doc/spec/features/feature-board.md",
-    stale: ["27-family counts", "28-family counts", "29-family counts", "30-family counts"],
     stale: [
       "27-family counts",
       "28-family counts",

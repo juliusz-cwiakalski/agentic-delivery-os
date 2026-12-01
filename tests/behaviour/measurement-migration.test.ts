@@ -21,9 +21,10 @@ describe("TC-MEAS-003 the migration", () => {
   test("a row whose folder cannot be derived keeps pm_notes and records null with a limitation", () => {
     const result = migrateMeasurementDocument(v2Document());
     const rows = result.document.changes as Record<string, unknown>[];
-    expect(rows[1]?.change_folder).toBeNull();
-    expect(rows[1]?.pm_notes).toBe("bare-pm-notes.yaml");
-    expect((rows[1]?.cost as { status: string }).status).toBe("UNAVAILABLE");
+    const second = rows[1] ?? {};
+    expect(second.change_folder).toBeNull();
+    expect(second.pm_notes).toBe("bare-pm-notes.yaml");
+    expect((second.cost as { status: string }).status).toBe("UNAVAILABLE");
   });
 
   test("a second migration changes nothing", () => {

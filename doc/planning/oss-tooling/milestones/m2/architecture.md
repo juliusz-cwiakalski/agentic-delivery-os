@@ -13,23 +13,23 @@ Pack conventions are in [README.md](README.md); contract detail is in
 ```mermaid
 flowchart TB
     subgraph people
-        OWNER[Owner<br/>accepts records, reads brief, steers]
-        COORD[Coordinator agent<br/>plans, merges, closes out]
-        LANE[Lane agents<br/>one change per lane]
+        OWNER["Owner<br/>accepts records, reads brief, steers"]
+        COORD["Coordinator agent<br/>plans, merges, closes out"]
+        LANE["Lane agents<br/>one change per lane"]
     end
     subgraph external
-        TRACKER[(Tracker<br/>issues and state)]
-        VCS[(VCS and CI<br/>branches, merges, pipelines)]
-        HARNESS[(Harness step stream<br/>per-step frames)]
-        PROFILES[(Provider profiles<br/>windows, holds, multipliers)]
+        TRACKER[("Tracker<br/>issues and state")]
+        VCS[("VCS and CI<br/>branches, merges, pipelines")]
+        HARNESS[("Harness step stream<br/>per-step frames")]
+        PROFILES[("Provider profiles<br/>windows, holds, multipliers")]
     end
-    subgraph model [three levels of the domain model]
-        PROJECT[project<br/>configured group of repositories]
-        MEMBER[member repositories<br/>one checkout each and the delivery unit]
-        WS[workspace (optional)<br/>persisted discovery root]
+    subgraph model["three levels of the domain model"]
+        PROJECT["project<br/>configured group of repositories"]
+        MEMBER["member repositories<br/>one checkout each and the delivery unit"]
+        WS["workspace (optional)<br/>persisted discovery root"]
     end
-    ENGINE[delivery engine<br/>repository plane, queue,<br/>dispatch, events, telemetry,<br/>handover gate]
-    HOST[(Host-level repository index<br/>one entry per managed checkout)]
+    ENGINE["delivery engine<br/>repository plane, queue,<br/>dispatch, events, telemetry,<br/>handover gate"]
+    HOST[("Host-level repository index<br/>one entry per managed checkout")]
     PROJECT -->|membership declared in configuration| MEMBER
     WS -.->|discovery root only, never required| PROJECT
     MEMBER --> HOST
@@ -43,6 +43,7 @@ flowchart TB
     LANE --> HARNESS
     HARNESS -->|step frames| ENGINE
     ENGINE -->|peak windows, holds| PROFILES
+
 ```
 
 M2 in one sentence: the host knows every repository it manages, each
