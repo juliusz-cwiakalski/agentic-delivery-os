@@ -1887,6 +1887,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "runCloseout",
     "selectMatchingBranch",
     "summarizeCloseout",
+    "planCloseoutMeasurement",
   ],
   "core/src/domain/retro.ts": [
     "RETRO_ENGINE_CHAIN_ANCHOR",
@@ -2332,6 +2333,15 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "spendDigestSection",
     "spendTruncationWarning",
     "windowSpendEvidence",
+  ],
+  "core/src/domain/measurement-migration.ts": ["migrateMeasurementDocument"],
+  "core/src/domain/measurement-row.ts": [
+    "appendMeasurementRow",
+    "buildMeasurementCostBlock",
+    "buildMeasurementRow",
+    "deriveChangeFolder",
+    "measurementFigureIds",
+    "measurementRowKey",
   ],
   "core/src/domain/spend-change-text.ts": ["renderSpendChangeHuman"],
   "core/src/domain/spend-change.ts": [
@@ -3481,6 +3491,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/file/metrics-baseline.ts": [
     "readMetricsBaselineLog",
     "validateMetricsBaselineDocument",
+    "writeMetricsBaselineLog",
   ],
   "adapters/src/file/metrics-config.ts": ["extractMetricsBurnRateNode", "readMetricsBurnRateNode"],
   "adapters/src/file/metrics-corpus.ts": [

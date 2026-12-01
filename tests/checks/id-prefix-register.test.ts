@@ -767,3 +767,31 @@ describe("TC-IDREG-035 metavariable/example tokens and bodyless scope citations"
     expect(analyzeToken(register, "FOO-BAR").status).toBe("finding");
   });
 });
+
+describe("GH-434 the four cost MET rows and their INS- slices", () => {
+  test("the log allocates the four MET ids and the four INS slices resolve to rows", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { parse } = await import("yaml");
+    const { COST_METRIC_IDS, COST_METRIC_SLICES } = await import(
+      "../../packages/core/src/contracts/index"
+    );
+    const doc = parse(
+      readFileSync(
+        join(process.cwd(), "doc/planning/oss-tooling/measurement-baseline.yaml"),
+        "utf8",
+      ),
+    ) as { metrics: { id: string }[] };
+    const ids = new Set(doc.metrics.map((metric) => metric.id));
+    const register = live();
+    for (const id of COST_METRIC_IDS) {
+      expect(ids.has(id), id).toBe(true);
+      const slices = COST_METRIC_SLICES[id];
+      expect(slices.length, id).toBeGreaterThan(0);
+      for (const slice of slices) {
+        expect(register.rowByPrefix.has("INS"), slice).toBe(true);
+        expect(analyzeToken(register, `${slice}-01`).status, slice).not.toBe("finding");
+      }
+    }
+  });
+});

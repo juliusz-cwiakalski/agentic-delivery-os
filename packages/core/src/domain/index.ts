@@ -852,6 +852,20 @@ export {
 } from "./session-admin.js";
 export { sha256Hex } from "./sha256.js";
 export {
+  appendMeasurementRow,
+  buildMeasurementCostBlock,
+  buildMeasurementRow,
+  deriveChangeFolder,
+  type MeasurementAppendResult,
+  type MeasurementCostFacts,
+  measurementFigureIds,
+  measurementRowKey,
+} from "./measurement-row.js";
+export {
+  migrateMeasurementDocument,
+  type MeasurementMigrationResult,
+} from "./measurement-migration.js";
+export {
   joinFigures,
   joinSpendByRunId,
   type SpendJoinEvent,

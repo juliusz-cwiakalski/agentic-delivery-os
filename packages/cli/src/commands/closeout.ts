@@ -23,9 +23,24 @@ export type CloseoutCommandOutcome =
     };
 
 /** Everything the closeout handler reads, injected at the edge. */
+/** The additive measurement operation's report (GH-434 F-9, AC-F9-1). */
+export type CloseoutMeasurementReport = {
+  readonly outcome: "appended" | "already-present";
+  readonly changeFolder: string;
+  readonly status: "MEASURED" | "PARTIAL" | "UNAVAILABLE";
+  readonly missingSource?: string;
+};
+
 export type CloseoutCommandRuntime = {
   plan(input: { readonly workItemRef: string }): Promise<CloseoutCommandOutcome>;
   apply(input: { readonly workItemRef: string }): Promise<CloseoutCommandOutcome>;
+  /**
+   * The aggregate cost row written at closeout (GH-434 F-9). Absent means the
+   * operation is not composed; closeout itself is never blocked by it.
+   */
+  measurement?: (input: {
+    readonly workItemRef: string;
+  }) => CloseoutMeasurementReport | Promise<CloseoutMeasurementReport>;
 };
 
 const REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
@@ -73,10 +88,23 @@ export const createCloseoutCommandDefinition = (
     if (workItemRef === undefined || !REF_PATTERN.test(workItemRef)) {
       return reject("the work item ref must match <PREFIX>-<digits> exactly");
     }
-    const outcome =
-      invocation.flags["--apply"] === true
-        ? await runtime.apply({ workItemRef })
-        : await runtime.plan({ workItemRef });
-    return outcome.ok ? { data: outcome.data } : { error: outcome.error };
+    const apply = invocation.flags["--apply"] === true;
+    const outcome = apply
+      ? await runtime.apply({ workItemRef })
+      : await runtime.plan({ workItemRef });
+    if (!outcome.ok) return { error: outcome.error };
+    if (!apply || runtime.measurement === undefined) return { data: outcome.data };
+    const measurement = await runtime.measurement({ workItemRef });
+    return {
+      data: {
+        ...(outcome.data as Record<string, unknown>),
+        measurement: {
+          ...measurement,
+          ...(measurement.missingSource === undefined
+            ? {}
+            : { missingSource: measurement.missingSource }),
+        },
+      },
+    };
   },
 });

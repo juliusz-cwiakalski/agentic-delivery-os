@@ -16,6 +16,8 @@ import type {
   MetricsExclusionReason,
 } from "@delivery-os/core/contracts";
 import { METRICS_BASELINE_LOG_PATH, METRICS_EXCLUSION_REASONS } from "@delivery-os/core/contracts";
+import { writeFileSync } from "node:fs";
+import { stringify } from "yaml";
 import type { FileSystemFacts } from "./config-source.js";
 import { parseConfigYaml } from "./yaml-parser.js";
 
@@ -119,7 +121,10 @@ const rowOf = (value: unknown): MetricsBaselineRow | undefined => {
  */
 export const validateMetricsBaselineDocument = (document: unknown): MetricsBaselineLogRead => {
   if (!isRecord(document)) return invalid("document.not-a-mapping");
-  if (document.schema_version !== 2) return invalid("document.schema-version");
+  // GH-434: v3 is additive over v2; the v2 reader is retained for existing data.
+  if (document.schema_version !== 2 && document.schema_version !== 3) {
+    return invalid("document.schema-version");
+  }
   const sourceCommit = document.source_commit;
   if (!isNonEmptyString(sourceCommit)) return invalid("document.source-commit");
   const window = document.window;
@@ -167,4 +172,20 @@ export const readMetricsBaselineLog = (input: MetricsBaselineReadInput): Metrics
   const parsed = parseConfigYaml(text, "repository-committed", path);
   if (!parsed.ok) return { ok: false, state: "unparseable" };
   return validateMetricsBaselineDocument(parsed.facts.values);
+};
+
+/** Write the measurement baseline log back as YAML (the one writer). */
+export const writeMetricsBaselineLog = (input: {
+  readonly projectRoot: string;
+  readonly relativePath?: string;
+  readonly document: unknown;
+}): { readonly ok: true } | { readonly ok: false; readonly detail: string } => {
+  const relative = input.relativePath ?? METRICS_BASELINE_LOG_PATH;
+  const path = `${input.projectRoot.replace(/\/+$/u, "")}/${relative}`;
+  try {
+    writeFileSync(path, stringify(input.document), "utf8");
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, detail: error instanceof Error ? error.message : String(error) };
+  }
 };

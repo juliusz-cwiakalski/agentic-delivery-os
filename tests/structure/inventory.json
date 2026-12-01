@@ -209,6 +209,8 @@
     "src/domain/loop-status.ts",
     "src/domain/loop-verdict.ts",
     "src/domain/memory-lint.ts",
+    "src/domain/measurement-migration.ts",
+    "src/domain/measurement-row.ts",
     "src/domain/merge-freshness.ts",
     "src/domain/merge-gate-set.ts",
     "src/domain/merge-landing-subject.ts",
