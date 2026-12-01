@@ -12,7 +12,7 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-01T10:54:08.203Z }
   specification: { started: null, completed: 2026-12-01T12:15:20.673Z }
-  test_planning: { started: null, completed: 2026-12-01T12:18:52.577Z }
+  test_planning: { started: null, completed: 2026-12-01T13:40:19.864Z }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -209,4 +209,63 @@ notes:
       state, so registry record counts drift from visible phase state after an
       aborted attempt.
     type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R1 (AC-F5-4 evidence form, plan finding I-7). The reference-host
+      pivot is evidenced as the delivered live projection read over the store
+      groups of a lane that ALREADY ran on this host, recorded on the pull
+      request as a seat-to-model mapping only. Delivery does not self-dispatch:
+      a dispatch would claim the same work item's lease and be refused
+      queue.single-flight, and a synthetic lane would be fabricated evidence.
+      The first lane dispatched after this lands re-runs the same read, and the
+      pull request says so. This satisfies "on the reference host one lane's
+      store pivot matches the nominated profile seat for seat" without inventing
+      a lane.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R2 (alternate carrier vs repository rules, plan finding I-6).
+      AGENTS.md states that models are assigned in opencode*.jsonc configuration
+      files and not in agent definitions. If the DEC-10 probe fails and the
+      carrier must move to the agent definitions' model field, the same change
+      edits that AGENTS.md paragraph to state the new truth; a fallback that
+      silently contradicts the repository's own bootstrap file is not
+      acceptable. The primary carrier remains the committed configuration, and
+      the probe decides.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R3 (index prose anchor, plan finding I-2). The advisor's stated
+      anchor ("after the ODR-0007 paragraph") does not exist in
+      doc/decisions/00-index.md; the register prose ends with the TDR-0077/0078
+      material. The row is inserted in the register table in id order, and the
+      prose is placed at the end of the register-prose block as the last
+      binding-design paragraph. The advisor confirms the exact placement when it
+      reconciles the record; the pm-notes verbatim text stands otherwise.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R4 (placement of the bootstrap-file statement, plan amendment A5).
+      The AGENTS.md sentence that says models are assigned in opencode*.jsonc
+      configuration files is edited in the phase that MOVES the carrier (phase
+      3), never in the probe phase, so no intermediate commit asserts a carrier
+      the change has not yet implemented. On the PASS branch AGENTS.md is
+      byte-unchanged and stays out of the changed set; the path is declared in
+      exactly one phase so plan diff classifies it unambiguously on both probe
+      outcomes.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R5 (version citations in the decision record, raised by plan
+      amendment A5). The plan's phase-2 citation instruction must name the
+      artifact versions current at the commit rather than a hardcoded plan
+      version, because the plan was revised twice after the record was
+      reconciled (v1.1 for the rulings, v1.2 for the placement). The record's
+      four current-state citation sites and its implementation-plan line
+      therefore cite the plan version landed at that commit, and a later plan
+      revision moves them with it, the same "current means current at the
+      commit" rule the GH-412 precedent used for TDR-0080. Plan v1.2 is a
+      placement-only micro-amendment and states no decision the record depends
+      on.
+    type: decision
     date: "2026-12-01"
