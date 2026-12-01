@@ -14,7 +14,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-01T20:48:55.010Z }
   quality_gates: { started: null, completed: 2026-12-01T21:14:07.542Z }
   dod_check: { started: null, completed: 2026-12-01T21:15:06.477Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-01T21:20:15.082Z }
 decisions:
   - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
       lane for GH-434 (dispatch status: delivering true, marker active, probe
@@ -1252,4 +1252,25 @@ notes:
       null-folder closeout row appends on re-run, narrow reach) is recorded for
       the PR and a future change. DoD PASSED."
     type: decision
+    date: "2026-12-01"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/453 (number
+      453, base main-tools, head feat/GH-434/typed-working-state-and-cost at
+      c9c2b25855d894b54eec5f6660b09dbb0b5924f3, title 'feat(GH-434): add typed
+      change working state and cost' — a compliant Conventional Commit subject
+      at 53 characters; OPEN, not draft, no auto-merge). The pre-PR sync
+      answered up-to-date with behind false and consumed false (baseHead
+      571c9353c, head c9c2b258), so the consumed-keyed evidence sequence ran
+      none of its three acts; the branch head was nevertheless pushed through
+      the delivered push seam so the PR could exist (verdict pushed, recorded
+      true), and the commit-range gate was re-run at the pushed head: PASS, 52
+      commits, 0 offending. The PR body records the review trail (iterations 1
+      and 2 failed and were remediated by plan phases 12 and 13; iteration 3
+      PASS), the battery evidence, the doc reconciliation (three new pages plus
+      the reconciled and phrase-row pages), the ODR-0002 DC-6 record, and the
+      carried advisories (LOW-1 open, LOW-2/3/4 and INFO-1/2, the four
+      out-of-scope skips and the two post-merge observations). Owner review and
+      merge authority; the lane does not merge, enable auto-merge, or reopen a
+      phase. Target main-tools."
+    type: info
     date: "2026-12-01"
