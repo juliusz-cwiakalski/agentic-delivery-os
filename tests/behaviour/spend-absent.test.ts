@@ -20,7 +20,7 @@ import {
   seedSpend,
   spendRuntimeOver,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 import {
   AGENT_ROLE,
   LANE,

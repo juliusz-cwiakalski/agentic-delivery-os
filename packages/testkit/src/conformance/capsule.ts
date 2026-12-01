@@ -36,6 +36,12 @@ export const CAPSULE_CONFORMANCE_REGISTRY: readonly CapsuleConformanceEntry[] = 
   },
   { kind: "capsule.backfill-gap", writer: "closeout", producer: "closeout pre-contract backfill" },
   { kind: "capsule.closed", writer: "closeout", producer: "closeout capsule step" },
+  // GH-434 appends the two v2 kinds under the contract writer identity. The
+  // `change.classified` producers (the T1 write transaction's owner-signature
+  // path and the T2 contract classification command) are declared once in the
+  // fold input contract; this registry names the writer, not a second kind.
+  { kind: "change.classified", writer: "contract", producer: "change write transaction" },
+  { kind: "contract.written", writer: "contract", producer: "contract write commands" },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

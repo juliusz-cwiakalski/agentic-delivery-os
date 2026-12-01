@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "change.baseline-ten.v1",
+  "note": "The eleven most recent landed change folders: the ten at the branch base plus this change. A committed pin, never a runtime 'most recent' scan.",
+  "folders": [
+    "doc/changes/2026-11/2026-11-24--GH-406--delivery-vocabulary-declared-project-key",
+    "doc/changes/2026-11/2026-11-25--GH-404--worktree-lane-foundation",
+    "doc/changes/2026-11/2026-11-26--GH-413--peak-pausing-dispatch-lane",
+    "doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync",
+    "doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit",
+    "doc/changes/2026-11/2026-11-29--GH-419--provider-watch-live-response-shapes",
+    "doc/changes/2026-11/2026-11-29--GH-445--merge-subject-normalization",
+    "doc/changes/2026-11/2026-11-30--GH-408--mechanical-rename-product-vocabulary",
+    "doc/changes/2026-11/2026-11-30--GH-441--identifier-register-and-lint",
+    "doc/changes/2026-11/2026-11-23--GH-394--credential-owner-strategies",
+    "doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost"
+  ]
+}

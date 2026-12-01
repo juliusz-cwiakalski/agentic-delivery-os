@@ -6,30 +6,30 @@
  * `./file` adapter reads bytes and delegates validation here.
  */
 import {
+  CAPSULE_ACCEPTED_SCHEMA_IDS,
   CAPSULE_CANDIDATE_CLASSES,
   CAPSULE_CANDIDATE_STATUSES,
   CAPSULE_ENVELOPE_KEYS,
+  CAPSULE_EVENT_KINDS,
+  CAPSULE_MAX_BYTES,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  CAPSULE_MAX_EVENTS,
+  CAPSULE_PAYLOAD_FIELDS,
+  CAPSULE_WRITERS,
   type CapsuleAppendResult,
   type CapsuleDisclosure,
   type CapsuleEvent,
   type CapsuleEventKind,
-  CAPSULE_EVENT_KINDS,
-  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
-  CAPSULE_MAX_BYTES,
-  CAPSULE_MAX_EVENTS,
-  CAPSULE_PAYLOAD_FIELDS,
-  CAPSULE_SCHEMA_ID,
-  CAPSULE_WRITERS,
   type CapsulePayload,
   type CapsuleReadResult,
   type CapsuleRefusalCode,
   type CapsuleReviewArtifact,
-  type CloseoutExpectedCapsuleEvent,
   type CapsuleWriter,
+  type CloseoutExpectedCapsuleEvent,
 } from "#contracts";
 import { sha256Hex } from "./sha256.js";
 
-/** Whether a value is one of the eleven closed event kinds. */
+/** Whether a value is one of the thirteen closed event kinds. */
 export const isCapsuleEventKind = (value: string): value is CapsuleEventKind =>
   (CAPSULE_EVENT_KINDS as readonly string[]).includes(value);
 
@@ -138,11 +138,14 @@ export const parseCapsuleEvents = (text: string): CapsuleReadResult => {
         line: lineNumber,
       };
     }
-    if (parsed.schemaId !== CAPSULE_SCHEMA_ID) {
+    if (
+      typeof parsed.schemaId !== "string" ||
+      !(CAPSULE_ACCEPTED_SCHEMA_IDS as readonly string[]).includes(parsed.schemaId)
+    ) {
       return {
         ok: false,
         code: "capsule.malformed-line",
-        detail: "the schema id is not the capsule event schema",
+        detail: "the schema id is not an accepted capsule event schema",
         line: lineNumber,
       };
     }

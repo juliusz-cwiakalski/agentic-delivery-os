@@ -11,7 +11,7 @@ import {
   removeRoot,
   SYNTHETIC_BRAND,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const seed = {
   transitions: [],

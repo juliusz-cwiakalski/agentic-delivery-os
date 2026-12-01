@@ -1,0 +1,1276 @@
+change_id: GH-434
+title: "Typed working state and cost (structured change artifacts, T1)"
+branch: feat/GH-434/typed-working-state-and-cost
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-01T10:17:06.107Z }
+  specification: { started: null, completed: 2026-12-01T13:31:36.785Z }
+  test_planning: { started: null, completed: 2026-12-01T13:32:04.440Z }
+  delivery_planning: { started: null, completed: 2026-12-01T15:36:55.621Z }
+  dor_check: { started: null, completed: 2026-12-01T14:09:11.508Z }
+  delivery: { started: null, completed: 2026-12-01T17:40:45.646Z }
+  system_spec_update: { started: null, completed: 2026-12-01T17:41:45.081Z }
+  review_fix: { started: null, completed: 2026-12-01T20:48:55.010Z }
+  quality_gates: { started: null, completed: 2026-12-01T21:14:07.542Z }
+  dod_check: { started: null, completed: 2026-12-01T21:15:06.477Z }
+  pr_creation: { started: null, completed: 2026-12-01T21:20:15.082Z }
+decisions:
+  - text: "Delivery mode is autonomous: this worktree is the recorded live dispatch
+      lane for GH-434 (dispatch status: delivering true, marker active, probe
+      live, attempt
+      attempt-GH-434-1796120027064-4a165dc8-41d9-455b-a866-c21d5aefecf8, harness
+      opencode, baseRef main-tools, worktreePath equal to this session's working
+      directory), so the session continues the recorded lane rather than
+      starting a second dispatch. dispatch attempts --ref GH-434 reported
+      matched 0 at session start, so the attempt record lands with this lane
+      rather than predating it."
+    date: "2026-12-01"
+  - text: "Milestone is attached: GitHub issue GH-434 carries the existing milestone
+      'M6: Efficient change delivery' (milestone 7), the epic #440 milestone. No
+      milestone is created, changed, or invented."
+    date: "2026-12-01"
+  - text: "Scope is the ticket body of GH-434 plus its design pack: typed commands
+      for open items under the names decision 59 and decision 74 give them (the
+      existing blockers family gains add/list/clear/answer; a new decisions
+      family gains add/close; owner gates are the no-default arm of blockers
+      publish), every typed write under one write transaction (per-change lock,
+      expected revision, idempotency key) that changes nothing when it does not
+      validate, validation on every write rather than a phase-11 gate only,
+      state repair as the repair path from a failing lint, a state generation
+      beside the content revision so a classification cannot be missed, live
+      cost derived by joining the captured harness telemetry by runId to the
+      change with phase and gate dimensions (no new telemetry field unless the
+      join cannot answer, decision 62), spend change reading the live cost and
+      the cost of a landed change, one aggregate cost record per change written
+      by closeout to measurement-baseline.yaml whose spine becomes one row per
+      change folder in place of one row per PM-notes file, the four figures
+      registered as MET- rows with INS- slices, and the ten event kinds of
+      decision 71 (the five of the schema plus capsule.opened, commit.landed,
+      change.classified, contract.written and phase.transition). Out of scope:
+      the contract and its lint (T2 #435), the bundles (T3 #436), a next-actions
+      list (workflow next owns it), a token budget or limit, and token figures
+      in the committed capsule."
+    date: "2026-12-01"
+  - text: "Prerequisite is satisfied: T0 (#441) landed on main-tools as 571c9353c,
+      which is this branch's base and head at session start; the register and
+      its lint are in the tree, so T1 allocates and validates against a
+      delivered register."
+    date: "2026-12-01"
+  - text: "Reversible choices are left to the specification and plan, bounded by the
+      design pack: the store layout and file names of the open items, the lock
+      mechanism and its scope, the shape of the expected revision and of the
+      state generation token, and where the telemetry join lives. They are low
+      blast-radius and reversible, so the PM does not stop the lane for a human
+      choice; the spec must state each one and the plan must name the files."
+    date: "2026-12-01"
+open_questions: []
+blockers: []
+notes:
+  - text: "State detection at session start: this worktree is the recorded live lane
+      for GH-434 (dispatch status active, probe live, attempt
+      attempt-GH-434-1796120027064-4a165dc8-41d9-455b-a866-c21d5aefecf8, harness
+      opencode, baseRef main-tools). HEAD was detached at 571c9353c = main-tools
+      tip (0 ahead, 0 behind) and the worktree was clean. There was no GH-434
+      branch (local or remote), no change folder, no lane-local state directory,
+      no phase records (phase list GH-434 returned an empty phases object with a
+      verified registry read) and no pull request. This is a fresh lifecycle
+      start, not a resume of prior work."
+    type: info
+    date: "2026-12-01"
+  - text: "Resume sync and branch: feat/GH-434/typed-working-state-and-cost was
+      created from origin/main-tools at 571c9353c (the verified remote base, not
+      a stale local ref). jaiship sync GH-434 answered outcome up-to-date,
+      behind false, consumed false, baseRef main-tools, baseHead 571c9353c,
+      headBefore 571c9353c, recorded true; a following sync --check reported the
+      same figures with recorded false. No merge was spent, so the phase-11
+      consumed-keyed evidence sequence does not apply to this start."
+    type: info
+    date: "2026-12-01"
+  - text: "System-spec cross-check for clarify_scope. Current-truth pages read:
+      feature-pm-notes-lint-and-phase-transitions (the pm-notes schema, the
+      phase write path, the non-gating phase.transition append),
+      feature-state-layer (the registry and the event log), feature-blockers
+      (publish/list/answer), feature- owner-gate-sla (the owner-gate population
+      the no-default arm belongs to), feature-spend (the existing read side over
+      telemetry), feature-measurement- baseline (the spine to be amended),
+      feature-closeout, feature-capsule (events.jsonl ownership) and
+      feature-event-taxonomy (the kinds that exist today). No page contradicts
+      the ticket: the change is additive surface plus two required
+      reconciliations, the measurement-baseline spine and the four capsule
+      kinds. The ticket's 'owner gates' phrase is covered by blockers publish's
+      no-default arm, so it is not an open question."
+    type: info
+    date: "2026-12-01"
+  - text: "Doc-risk inventory for phase 7: (1) feature-measurement-baseline must
+      state the one-row-per-change-folder spine and the four MET- rows with INS-
+      slices (decision 62); (2) feature-event-taxonomy and feature-capsule must
+      carry the ten kinds of decision 71 with the state generation beside the
+      content revision; (3) feature-blockers must gain add/list/clear/answer and
+      the write transaction; (4) a new or extended spec page is required for the
+      open-items store and the write transaction (always-resolve: a modified
+      feature area with no spec gets one); (5) feature-spend must carry spend
+      change, the runId join with the phase and gate dimensions, and the
+      landed-change reading; (6) feature-state-layer must describe validation on
+      every write and state repair; (7) feature-closeout must name the aggregate
+      cost write; (8) doc/00-index.md gains any new feature page. Each new doc
+      under doc/ outside doc/changes and doc/decisions needs a
+      forbidden-literals registry entry in the same phase, not a phase later."
+    type: risk
+    date: "2026-12-01"
+  - text: "Implementation-surface notes for the plan (not PM decisions): this change
+      touches packages/**, so a changeset is expected; new TypeScript under
+      scripts/checks/ must be a named member of the aggregate and CI jobs or
+      live in a subdirectory, because ci-topology rejects an unnamed
+      scripts/checks/*.ts; any new Markdown fixture is in the formatter's scope
+      and must be biome-formatted in its own Verify line; committed files must
+      contain no absolute host paths, because the privacy gate flags them; every
+      new doc needs its forbidden-literals registry entry; and the delivered
+      identity and navigation surfaces plus the prompt-conformance scans must
+      stay green when a command family is added."
+    type: info
+    date: "2026-12-01"
+  - text: "clarify_scope outcome: requirements are complete and consistent with the
+      system specification. Problem, goals, scope, non-goals, order, design
+      locators and Done-when are all stated in the ticket; the milestone is
+      attached; the T0 prerequisite is delivered; the remaining gaps are
+      specification-level choices bounded by the design pack, not human
+      decisions. No ticket comment or owner question is raised and the lane
+      proceeds to specification."
+    type: info
+    date: "2026-12-01"
+  - text: "Specification accepted at PM validation: chg-GH-434-spec.md v1.1, 48 ACs
+      under 11 capabilities plus a cross-cutting section that maps each ticket
+      Done-when statement by name (AC-G1-1..AC-G1-6), 8 goals, 11 success
+      metrics, 7 non-goals, 14 NFRs, 10 risks, 16 decisions (DEC-1..DEC-16) and
+      one open question with a recorded default (OQ-1: report the runId gap as
+      unattributed/missing and add no telemetry field until the first ten
+      changes prove the join cannot answer, decision 62). It decides: the typed
+      open items live in chg-<ref>-open-items.yaml under change.open-items.v1
+      with a within-file ref, a tool-only writer and a verified-empty absent
+      state (DEC-1); the blockers family keeps its lane arm and gains a change
+      arm with add, clear, list, publish and answer (DEC-2); a per-change
+      host-local lock at 8x25 ms with change.lock.busy and no live-lock theft
+      (DEC-3); an integer expected revision plus a gen-<n> state generation over
+      the event tail and artifact digests (DEC-4); an idempotency key with a
+      file-header receipt (DEC-5); the join is a pure core-domain function
+      beside the delivered spend fold returning delivery.spend.join.v1 (DEC-6);
+      spend change is a subcommand projection returning delivery.spend.change.v1
+      and not an alias (DEC-7); a landed change reads from the committed change
+      folder and the ledger with no worktree (DEC-8); the measurement log grows
+      to schema_version 3 with a per-change-folder spine and a value-preserving
+      migration (DEC-9); the four figures are MET-TOKENS-PHASE, MET-TOKENS-GATE,
+      MET-CATCHES-GATE and MET-ROUNDS-GATE with INS- slices, and INS- is adopted
+      from not-adopted to a register row (DEC-10); the capsule grows additively
+      to delivery.capsule.event.v2 (DEC-11); the ten-kind fold input set is
+      declared once with the delivered names mapped and the T3 producers
+      absent-but-verified-empty (DEC-12); state repair restores canonical
+      emission only and refuses change.repair.unsafe (DEC-13); the cost row is a
+      host-local-captured aggregate with the join manifest as provenance
+      (DEC-14); pm-notes free-form notes stay prose (DEC-15); the PM and
+      lifecycle prompts change and the generated plugin is regenerated
+      (DEC-16)."
+    type: info
+    date: "2026-12-01"
+  - text: "Spec corrections made at PM validation before acceptance (v1.0 to v1.1):
+      (1) the repair path named T2's lint change, which this change lists as out
+      of scope, so AC-F5-1 was untestable; v1.1 adds an --open-items target and
+      a canonical-divergence verdict to the delivered jaiship lint command and
+      makes state repair reachable in T1; (2) the eight new change.* codes had
+      no stated contract home; v1.1 adds the change domain kind to the delivered
+      error table with executable next actions; (3) Appendix E said seven
+      capsule inputs where the table lists nine. All three are closed in v1.1."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: spec v1.0 named a command family the same spec lists as out of
+      scope (T2's lint change) as its repair detection surface, and introduced
+      eight typed error codes without naming the error table as a changed
+      contract. PM validation caught both before acceptance at the cost of one
+      re-delegation. Lesson: a spec that introduces a command surface or a typed
+      code must name the slice that ships it and the contract file that declares
+      it; a detection path that points at a later ticket is an untestable AC."
+    type: retro
+    date: "2026-12-01"
+  - text: "retro: phase complete specification failed twice with exit 2
+      state.lock.busy and landed on the third attempt at a 15 s backoff. The
+      cause is cross-lane contention on one shared project ledger: the GH-424
+      lane (dispatch pid 2931983, opencode child running the pm agent) resolves
+      to the same project key as this lane, so the two lanes' state writes
+      serialize. No on-disk lock existed and nothing needed cleaning. Lesson: in
+      a multi-lane host, every state write should retry at >=15 s backoff rather
+      than once at 5 s, and a persistent state.lock.busy should be reported with
+      the competing dispatch pid, never remediated by removing a lock."
+    type: retro
+    date: "2026-12-01"
+  - text: "Specification reopened (phase reopen specification, reason recorded)
+      after the test plan surfaced a self-contradiction: AC-F2-3 requires T1's
+      owner signature to emit change.classified when it removes an owner-only
+      flag, while DEC-12 and Appendix E named the T2 contract command as that
+      kind's only producer. PM resolution, implemented as spec v1.2: T1 is a
+      producer of change.classified on an owner-signature flag removal (the
+      write transaction appends it with the flag, its reason and its
+      VFACT-/RFIND- reference), and T2's contract classification command is the
+      second producer; the kind stays one, the producers are two, with no alias
+      and no second kind. AC-F9-5's first-ten-changes target is a post-merge
+      pilot observation, with the in-change proof being the mechanics (closed
+      status vocabulary, named basis, a row for every change folder seen)."
+    type: decision
+    date: "2026-12-01"
+  - text: "Test plan accepted at PM validation: chg-GH-434-test-plan.md v1.1, 2,114
+      lines, 59 TCs (TC-STATE-001..026, TC-SPEND-001..014, TC-MEAS-001..008,
+      TC-CAPS-001..005, TC-SURF-001..005, TC-BASE-001), 48/48 ACs, 14/14 NFRs,
+      DM-1..DM-8, all three EVT contracts and a guard for each of RSK-1..RSK-10,
+      with no TODO. The plan owns every AC once, names the exact command and
+      file per case, binds to ts-test, ts-invariants, ts-forbidden-literals,
+      verify-claude-build and ts-aggregate, and is offline and deterministic
+      with an injected clock and run id. It proves the ordered write transaction
+      including the stage-only-written rule, the concurrency rehearsal, stale
+      revision and stale generation refusals, idempotent replay, the
+      --open-items lint target and state repair, the unchanged lane blockers
+      arm, the runId join honesty sections, spend change live and landed with
+      the delivered spend byte-identical, the closeout row and v2-to-v3
+      migration, capsule v2 reading every v1 capsule, the INS- register change,
+      the prompt/help/plugin surfaces and the doc registration gate, plus the
+      ten-folder baseline replay with temporary fixtures. OQ-2 was closed by
+      spec v1.2 before acceptance; OQ-1 is a spec-declared post-merge
+      observation; OQ-3 (p95 wall-clock) records measured numbers plus the exact
+      structural halves."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: the test-plan phase found a contradiction inside the accepted spec
+      that PM validation had missed (an AC requiring an event from a producer
+      the spec elsewhere assigned to T2), so the specification had to be
+      reopened and re-completed before planning could finish. The reopen cost
+      one spec iteration and one test-plan alignment, but caught it before the
+      DoR gate. Lesson: a spec that names producers for a new event kind must
+      state every producer in the AC, the decision log and the appendix at the
+      same time, and the PM acceptance pass should diff those three lists."
+    type: retro
+    date: "2026-12-01"
+  - text: "Implementation plan accepted at PM validation: chg-GH-434-plan.yaml v1.0,
+      schemaVersion delivery.plan.v1, tier full with 12 escalation triggers, 9
+      phases (8 delivery plus a declaration-only review/finalize phase), 187
+      declared file paths and 3 folder/package scopes. Ownership is exact: all
+      48 ACs and all 59 TCs are each named by exactly one phase (phase totals AC
+      1/2/11/14/10/6/1/3 = 48 and TC 2/2/12/15/14/8/3/3 = 59). The plan
+      enumerates the pinned surfaces by file: the error identity across
+      error-table.ts, the documented table in feature-result-contract.md, the
+      sync check and thirteen pin suites (movement 177/176/76/+143 to
+      185/184/76/+151, measured by the sync check); the capsule identity across
+      its contract, reader, adapter and 18 capsule suites plus the additivity
+      baseline; the register INS row; the help inventory and reference pages;
+      the barrels, inventories and contract-export surface; and the changeset.
+      jaiship plan validate GH-434 reports valid/readyForDevelopment."
+    type: info
+    date: "2026-12-01"
+  - text: "Declared plan deviations and reported gaps (accepted): (1) two test files
+      are appended by two phases each because the test plan places a domain case
+      and a CLI/transaction case in one file (open-items-store.test.ts,
+      open-items-write-validation.test.ts); the appending phase is named. (2)
+      The capsule envelope identity moves to phase 1, not spec section 18's step
+      6, because the pin suites fail while the identity is half-moved; the fold
+      and producers stay in phase 7. (3) The new command pages must land with
+      the command surface in phase 4 because pnpm check:help requires an
+      inventory entry and a page per prompt-required command; phase 8 keeps
+      prompts, guide, plugin, changeset and registration. (4) AC-F9-5 remains a
+      post-merge observation. (5) The error-table arithmetic is the plan's
+      expectation, so the sync check's own figures are authoritative and a
+      disagreement escalates. (6) A forbidden-literals entry must land in the
+      same commit as its page, so phase 4 registers its two pages and phase 8
+      declares and registers the doc-syncer pages with their index rows."
+    type: decision
+    date: "2026-12-01"
+  - text: "DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      3 critical, 7 major, 3 minor, 2 nit, 10 blocking; Pause Required: no).
+      Facets PASS: ac_quality, dod_defined. FAIL: spec_completeness,
+      plan_coverage, test_traceability, cross_artifact_consistency,
+      decision_capture (minor only), system_spec_consistency,
+      plan_doc_update_coverage, plan_code_area_coverage. Critical findings: (1)
+      packages/cli/src/production.ts, the real composer where blockers: and
+      spend: are registered, is in no phase, and selectPromptRequiredProgram
+      throws on an uncomposed prompt-required name; (2) the prompt-required
+      count moves 32 to 34 and the tail shifts, pinned in
+      tests/fixtures/metrics/mounting.ts plus 17 PINNING_FILES, the
+      metrics-mounting self-scan, install-migration-retirement's
+      toHaveLength(32) and provider-mounting's source-text meta-pin; phase 4
+      names 2 of 17; (3) phase 8 registers three feature pages that do not exist
+      yet, and forbidden-literals fails closed on a registered-but-missing doc,
+      while no phase owns their registration when doc-sync creates them. Major
+      findings: (4) packages/testkit/src/conformance/capsule.ts is a bijection
+      with CAPSULE_EVENT_KINDS and needs two entries; (5)
+      feature-ceremony-runner (3 sites) and feature-install-lifecycle still pin
+      177 and doc-conformance enforces the phrases in phase 1; (6) phase 2 tells
+      a pure domain module to consume an I/O register loader; (7) spend change
+      carries a timestamp-attributed report beside a runId-attributed phase cost
+      with no stated precedence; (8) the in-transaction change.classified append
+      is unreconciled with capsule.opened as the first event, the per-capsule
+      append lock ordering and the torn-tail refusal; (9) stage-and-commit and
+      the Repaired-By trailer never route through the delivered commit
+      primitive, and the commit-* files are in no phase; (10)
+      tests/structure/lint-surface.test.ts pins the flags to exactly --pm-notes
+      and --registry. Minor/nit: the header says four shared files where
+      fourteen are; AC-F8-1's golden tests are uncited and no case owns the
+      family-count move; the INS adoption reverses the register's NG-5 reason
+      without reconciling ODR-0002 (routed to @decision-advisor); the M6 page
+      root; AC-F6-3's 'most recent' against the eleven-folder fixture. Five of
+      the six declared plan deviations are accepted on merit; deviation 6
+      (forbidden-literals ordering) is rejected. The reviewer cleared the
+      error-table arithmetic as matching the tree, INS as not tripping R5, the
+      catalog as needing no edit, the telemetry runId as present, and AC/TC
+      ownership as exact (48/48, 59/59)."
+    type: decision
+    date: "2026-12-01"
+  - text: "Reopened delivery_planning and specification for the iteration-1
+      remediation (specification first: findings 6, 7, 8, 9 and any INS/ODR
+      reconciliation; then delivery_planning: findings 1, 2, 3, 4, 5, 10, 11,
+      12, 14, 15). Re-run dor_check as iteration 2 after both are re-completed.
+      Iteration cap 3."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: the plan enumerated pin files by targeted search but stopped at
+      the ones its search terms reached, so it missed the production composer
+      and the 17-file prompt-count pin family; the spec left three
+      cross-contract seams unstated (a pure domain module told to consume an I/O
+      loader, two per-phase attributions with no precedence, and the capsule
+      append ordering against capsule.opened and the append lock). The DoR
+      caught ten blocking findings that PM validation had accepted. Lesson: for
+      any change that adds a command, the plan must start from the composer and
+      the prompt-required count, not from the command file; and a spec that adds
+      events to a locked append-only store must state the first-event, lock and
+      torn-tail interaction explicitly."
+    type: retro
+    date: "2026-12-01"
+  - text: "Reopened test_planning as well (findings 12 and 15 target the test plan).
+      Reopen order in the ledger: delivery_planning, specification,
+      test_planning; re-completion order is specification, test_planning,
+      delivery_planning. Iteration cap 3."
+    type: info
+    date: "2026-12-01"
+  - text: "ODR reconciliation (finding 13) delegated to @decision-advisor: ODR-0002
+      was amended in place to v1.2 (status Proposed) with DC-6. The catalog
+      promotion test passes on the INS- use (7 of 8 conditions; the
+      block/authorize limb is not required by the disjunction), the measurement
+      baseline log is the single allocator, and the register's INS not-adopted
+      exemption is superseded because its reason cited GH-441's change-local
+      NG-5, which no longer holds once this change allocates the slices. The
+      eight other not-adopted entries are unchanged; R5 baseline and R11 need no
+      edit; the analyzer resolves an exemption before a row, so the register
+      change is exactly add row plus remove exemption. Follow-ups owned by the
+      change: TC-IDREG-034's not-adopted set assertion moves in phase 1, the
+      decision index line gains INS-, and feature-identifier-register.md is a
+      phase-7 doc-sync obligation."
+    type: decision
+    date: "2026-12-01"
+  - text: "Specification re-completed at c6e01cb87 (spec v1.3, pm-notes,
+      readiness-iter-1, ODR-0002 v1.2). The phase commit also carried the
+      deletion of the tracked test plan, because the hold-and-restore technique
+      moved a tracked file out of the folder and the deletion was staged; the
+      file was restored byte-intact and is re-added by the test_planning phase
+      commit with no content lost."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: holding a tracked file outside the change folder to keep a phase
+      commit scoped is not safe, because the move itself is a tracked deletion
+      and phase complete stages it; the technique worked only while the file was
+      still untracked. Lesson: scope a phase commit by completing the phase
+      before the next artifact exists, or by accepting the artifact in the
+      commit; never by moving a tracked file out of the folder."
+    type: retro
+    date: "2026-12-01"
+  - text: "DoR remediation artefacts accepted at PM validation: spec v1.3, test plan
+      v1.3 and plan v1.1. Spec v1.3 closes findings 6, 7, 8, 9, 13 and 15 (the
+      injected change-register-grammar value with the loader as the only parser,
+      runId attribution authoritative with the attributionDivergence disclosure,
+      the capsule append rules for an empty capsule, lock order and torn tail,
+      commit-primitive routing with body trailers, ODR-0002 DC-6 for INS- with
+      the four MET-to-INS pairings, and the pinned eleven-folder baseline). Test
+      plan v1.3 keeps 59 cases and aligns TC-SURF-002's file map (the mutants
+      suite, the nine current-truth pages and the no-registration caveat for
+      corpus-baseline docs), maps the spend change page to AC-F11-2, and
+      corrects the tail math to provider 30th, push 31st, state 32nd, decisions
+      33rd, sync 34th. Plan v1.1 has 10 phases with the ownership ledger
+      unchanged (48/59), adds the composer, the whole 34-family pin family, the
+      testkit capsule bijection, the two 177-pinning pages, the commit
+      primitive, the lint-surface pin and the baseline fixture, and appends
+      phase 10 for the post-doc-sync registration of the three feature pages and
+      their index rows."
+    type: info
+    date: "2026-12-01"
+  - text: "DoR iteration 2 follows the re-completion of test_planning and
+      delivery_planning; the reviewer is asked to mark each iteration-1 finding
+      closed or persistent."
+    type: info
+    date: "2026-12-01"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 1 major, 6 minor, 1 nit; Pause Required: no). All fifteen
+      iteration-1 findings are closed and none is persistent; the reviewer
+      verified the mechanisms against the delivered code. The one blocking
+      finding: AC-F11-4's index-row clause has no phase that may author its
+      assertion. TC-SURF-004 is declared automated against doc-conformance but
+      the three pages are authored in system_spec_update after phase 8, phase 10
+      owns the rows but writes no test, and no existing suite enforces index
+      completeness; fix is to give phase 10 doc-conformance.test.ts (the suite's
+      injected-pageText mutant pattern supports the control). Non-blocking:
+      phase 4 edits 17 pin suites but executes one, and the text self-scan
+      cannot catch a stale at(-N) tail; spec section 18's 'same phase' and phase
+      10's 'same commit' are unsatisfiable across the doc-sync boundary and the
+      intermediate commit is red on forbidden-literals with no artifact saying
+      so; tests/fixtures/capsule/shapes/ is undeclared; spec section 19 and
+      ODR-0002 DC-6 claim INS has no strict-prefix partner and no equal-length
+      Hamming-1 neighbour when I and INV are exactly those (grandfathered); the
+      register's 26-to-27 row-count pin is unnamed; the mutants tail is
+      described four-deep where the code pins five; and the M1-snapshot rule
+      reads inconsistently between phases 4 and 5. The reviewer also corrected
+      the record: doc/decisions/00-register.md has NOT been changed yet (line 32
+      still reads 'MET- allocator'), which is correct because plan phase 1
+      declares that edit."
+    type: decision
+    date: "2026-12-01"
+  - text: "Iteration-3 remediation: reopen specification (the INS neighbour claim
+      and the doc-sync commit ordering), delivery_planning (phase 10 gets
+      doc-conformance.test.ts; phase 4 runs all 17 pin suites; capsule shapes
+      fixture; register row-count pin; five-deep tail; M1 rule consistency) and
+      test_planning (TC-SURF-004's execution location under phase 10). Correct
+      ODR-0002 DC-6's factual INS-neighbour sentence through @decision-advisor,
+      with no change to the decision. Iteration 3 is the last planned iteration
+      before escalation; a further blocking finding stops the lane for the
+      owner."
+    type: info
+    date: "2026-12-01"
+  - text: "Iteration-3 remediation artefacts: spec v1.4 (the INS R5 basis corrected
+      to the grandfathered I and INV mechanism with the no-edit conclusion kept,
+      and the real doc-sync registration ordering stated: pages authored in the
+      working tree, registration plus index rows plus the doc-conformance index
+      block landing in the same commit that carries the pages before phase
+      complete system_spec_update), test plan v1.4 (TC-SURF-004 executes in plan
+      phase 10 with the injected-pageText index block and four mutant controls),
+      plan v1.2 (phase 10 owns doc-conformance.test.ts and the index assertion;
+      phase 4 executes all 17 pin suites plus the two meta-pins and the two
+      exact length suites; the capsule shapes fixture is declared; the register
+      rows pin moves 26 to 27 while the baseline pin stays 26; the mutants tail
+      is corrected to five deep; the M1-snapshot rule is stated once in
+      inventory (h)), and ODR-0002 v1.3 (the corrected DC-6 pair-test sentence,
+      verified end to end at 27 rows and 0 findings with the row added, then
+      restored to 26)."
+    type: info
+    date: "2026-12-01"
+  - text: "DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md; 0
+      critical, 0 major, 0 minor, 0 blocking; Pause Required: no). All ten
+      facets PASS: spec_completeness, ac_quality, plan_coverage,
+      test_traceability, cross_artifact_consistency, decision_capture,
+      system_spec_consistency, plan_doc_update_coverage,
+      plan_code_area_coverage, dod_defined. Iteration-2 findings 1-8 are all
+      closed and none is persistent. The reviewer independently re-derived the
+      17/17 pin execution, the 18 shared files, the five-deep tail arithmetic,
+      the row/baseline pin split, the ODR 27/33/24/0 arithmetic and the AC/TC
+      ledger (48 and 59 each exactly once). Three non-gating advisories are left
+      for review_fix: the test plan still cites ODR-0002 v1.2 in section 2
+      (governing v1.3, substance unchanged), OQ-6 still reads Open though its
+      close condition is met by plan v1.2, and phase 10 does not name the step
+      that makes one commit carry both agents' writes. The DoR gate is cleared;
+      delivery may start."
+    type: decision
+    date: "2026-12-01"
+  - text: "Delivery blocker at plan phase 1: the coder stopped before any commit
+      because the phase's edit-set moves CAPSULE_EVENT_KINDS from eleven to
+      thirteen kinds and its own verify line
+      (tests/structure/event-additivity-inventory.test.ts) fails on the kind
+      list pinned in tests/fixtures/events/additivity-baseline.json, which no
+      phase declares. Plan inventory (b) misnames
+      tests/fixtures/events/state-additivity-baseline.json as the kind-list
+      carrier; that file pins only the capsule.ts:CAPSULE_SCHEMA_ID constant,
+      and grep for additivity-baseline finds no plan mention. The lane was left
+      clean at 64e363517 with the four prototype edits reverted and no phase-1
+      commit."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Blocker resolution: reopen delivery_planning, amend plan phase 1's scope
+      with tests/fixtures/events/additivity-baseline.json and correct inventory
+      (b) so each pin names the file that actually carries it, re-complete the
+      phase, re-run the DoR gate as a focused iteration 4 over the delta, then
+      re-invoke @coder. The plan defect is a scope omission, not a requirement
+      change: no AC, TC, phase or assertion moves."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the plan's pin inventory named a file whose name was close but
+      whose content differs (state-additivity-baseline.json pins the schema
+      constant; additivity-baseline.json pins the kind array), and the coder
+      caught it on the phase's first verify line before committing. Lesson: a
+      pin inventory entry must be derived by grepping for the pinned values in
+      the fixture, not by matching the fixture's name; the plan-writer's own
+      discovery step should assert that each named pin file contains the literal
+      it claims to pin."
+    type: retro
+    date: "2026-12-01"
+  - text: "Second delivery blocker at plan phase 1 (same run, further along): the
+      coder implemented the whole phase and passed all eleven declared verify
+      lines, but three suites failed on four undeclared pin files: the
+      seven-site error-table total 177 in
+      tests/behaviour/ceremony-nonregression.test.ts, DOMAIN_KINDS.at(-1)
+      install in tests/checks/install-error-domain.test.ts, TC-IDREG-031's
+      sorted row set in tests/checks/id-prefix-register-binding.test.ts, and the
+      operator contract baseline's errorRowCount 177 plus domainKinds tail in
+      tests/fixtures/dispatch/operator/contract-baseline.ts (read by
+      operator-contract-invariance). The coder published it as blocker
+      q-38178512-1f1c-4ced-88e8-469890eabb13 and left the phase-1 edit-set
+      uncommitted (35 files) with no commit."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Second blocker resolution: plan v1.4 declares the four paths in phase 1
+      and names the two directions of the same identity (row total 177 to 185
+      and the closed kind order ending at change), plus a phase-1 verify line
+      for the three failing suites and the baseline's reader. Scoped stash
+      attempts to keep the phase-1 work out of the planning commit failed twice
+      because the jaiship CLI loads the dirty contract barrel; the work was
+      restored byte-intact both times. The adopted path is: focused DoR delta
+      for plan v1.4, then the coder commits the now-fully-declared phase 1, then
+      complete delivery_planning and dor_check on a clean tree, then resume
+      phases 2-9."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: two scoped-stash attempts to keep uncommitted delivery work out of
+      a planning commit both broke the CLI, because the dirty files are the
+      module graph the binary itself loads (the barrel re-exports symbols that
+      only the dirty modules define). Lesson: never stash a partially built
+      module graph; instead order the work so the phase that owns the dirty
+      files commits them first, or accept the plan artifact riding that phase
+      commit."
+    type: retro
+    date: "2026-12-01"
+  - text: "DoR delta iteration 5 verdict: NOT_READY
+      (readiness-review/readiness-iter-5.md; 1 major, 1 minor, Pause Required:
+      no). All six v1.4 delta claims verified true, but the reviewer found a
+      fifth carrier of the error-table identity:
+      doc/quality/test-specs/test-spec-merge-verify-deploy.md line 31 still says
+      177 identities (76 allowlist unchanged). It is in no phase and is
+      invisible to inventory (a)'s discovery grep, which searched tests doc/spec
+      scripts but not doc/quality, while inventory (d)'s family grep already
+      includes that root. The minor: inventory (a)'s supervision-error-family
+      entry names one of its four movements. Fix: plan v1.5 adds the page to
+      phase 1, widens the discovery grep root to tests doc/spec doc/quality
+      scripts, and names all four movements."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: three consecutive delivery attempts and two plan revisions each
+      discovered one more carrier of the same identity total, because the
+      discovery grep's roots were narrower than the places the repository states
+      that total. Lesson: a pin inventory must be built by grepping the literal
+      across every documentation root the repository has (including
+      doc/quality), and the inventory's own discovery command must cover exactly
+      those roots, or the next attempt rediscovers the gap."
+    type: retro
+    date: "2026-12-01"
+  - text: "DoR delta iteration 6 verdict: NOT_READY
+      (readiness-review/readiness-iter-6.md; 1 major, 1 minor, Pause Required:
+      no). All four v1.5 delta claims verified true and no sixth carrier exists,
+      but inventory (d)'s family-count grep is unsatisfiable in the same way
+      (a)'s was: it declares that grepping tests for '32 families' must print
+      nothing, while two doc-conformance stale/forbidden phrase arrays
+      legitimately keep the retired family literals. Fix (plan v1.6): split (d)
+      exactly like (a) into a documentation-root vanish set and a five-root
+      read-and-classify step whose tests hits must be stale/forbidden, update
+      phase 4's exit criterion, and state the general rule once."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the plan's two discovery inventories were written as absolute
+      'print nothing' assertions over tests, but the house pattern deliberately
+      keeps retired literals in stale/forbidden phrase arrays there, so an
+      absolute assertion forces either a pin deletion or a failed boundary. The
+      DoR caught it twice (once per inventory). Lesson: a discovery command that
+      scans tests must be a read-and-classify step, never a vanish set; only the
+      documentation roots can be required to contain no retired literal."
+    type: retro
+    date: "2026-12-01"
+  - text: "Plan v1.7 (after the v1.6 (d) split): the read step surfaced two live
+      family-count pins in unscoped files, now declared in phase 4
+      (provider-entrypoint-reachability with its full-set 32 to 34 and its
+      mutant-minus-one 31 to 33 control, provider-alias-baseline with seven
+      re-based tail assertions, afterOther 31 to 33 and after.rows 32 to 34)
+      plus a third carrier the literal grep cannot see, the byte-compared
+      tests/fixtures/entrypoint/alias-baseline.json (32 to 34). The full sweep
+      reported 43 hits in 26 files over five roots, all classified, 0 unowned
+      remaining; the two historical git-show captures (beforeOther 25, loopOther
+      26) correctly do not move. The read step is declared a floor, not a
+      ceiling."
+    type: info
+    date: "2026-12-01"
+  - text: "retro: the plan's family-count pin list was assembled from grep-visible
+      literals, so it missed a fixture whose help text is compared byte-for-byte
+      against live output, and a mutant-minus-one control whose count is a
+      second literal in the same file. The widened read step plus the sweep
+      found both. Lesson: a count pin inventory must include the fixtures whose
+      content is compared to live output, and a file with a count control
+      usually carries two counts, not one."
+    type: retro
+    date: "2026-12-01"
+  - text: "DoR delta iteration 7 verdict: READY
+      (readiness-review/readiness-iter-7.md; 0 blocking, Pause Required: no).
+      The (d) split is verified, the three added carriers are real (the alias
+      fixture's byte-compared help cell, the mutant-minus-one 31, the seven tail
+      assertions), the historical git-show captures correctly do not move, and
+      an independent re-run of the read step found ZERO unowned live pins (it
+      counted 44 hits in 27 files, the extra hit being phase 1's
+      distinct-domain-kind 32, and the conclusion unchanged). Three non-gating
+      advisories: run the two newly scoped suites in a phase-4 verify line,
+      correct the sweep arithmetic (43/26 vs the actual 44/27), and change
+      provider-alias-baseline's withoutNew rollup from +4 to +6. The first and
+      third are passed to the coder as phase-4 directives; the second is a
+      report-only arithmetic correction. Plan v1.7 is the accepted plan for
+      delivery."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 1 complete: foundation contracts, the change error identity,
+      capsule v2, and the identifier register. Commit
+      eb1c2a2816a6b1fde0603f3c3dcb34d864b675a8 (chg-GH-434-plan.yaml v1.7 phase
+      1, scope plus the change folder). Evidence: all 13 declared verify lines
+      exit 0 — five bun-test lines (351 + 83 + 21 + 89 + 28 tests, 0 fail),
+      error-table-sync entries=185 documented=185, the identifier lint 27 rows /
+      24 exemptions / 0 findings, forbidden-literals 0 violations, typecheck,
+      check:boundaries, git diff --check, and plan validate
+      valid/readyForDevelopment. Delivery moved to 185/184 machine and
+      documented rows with the allowlist at 76 and the sync arithmetic at +151;
+      the `change` kind's eight rows, capsule `delivery.capsule.event.v2` with
+      thirteen kinds and the `contract` writer, `delivery.spend.join.v1` and
+      `delivery.spend.change.v1`, measurement schema v3 with the four `MET-` ids
+      and four `INS-` slices, and the `INS` register row are in the tree."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 2 complete: the open-items domain. Commit
+      8dab79351282fb4f4a519bc7cd3d8c4734aa277e (plan v1.7 phase 2 scope). New
+      pure modules change-open-items.ts (closed header/list/item key sets in
+      both directions, the question-default/owner-gate expiry inversion, ref as
+      a positive integer, the injected-grammar identifier validation with the
+      scoped form, PH-/DEC- reference resolution and the command policy, the
+      secret scan that names the field only, the one canonical YAML emitter and
+      the byte cap, revision/receipt arithmetic, ranking) and change-repair.ts
+      (canonical / formatting-only / value-change / unparseable, never guessing
+      a value). Evidence: all 8 verify lines exit 0 — open-items suites 29 tests
+      0 fail, fixture-privacy 3 pass, content+port inventories 28 pass,
+      typecheck, check:boundaries, format:check and git diff --check clean, plan
+      validate valid/ready. The commit also carries a formatting-only
+      normalization of tests/fixtures/ports/v1-contract-inventory.json (biome's
+      JSON short-array rule; one line, no value change) that phase 1's commit
+      left unformatted and that this phase's own format:check gate requires."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 3 complete: the write transaction and the state generation.
+      Commit 39e97db885e3034b558445320023ed41cc84b0d6 (plan v1.7 phase 3 scope).
+      New domain modules change-lock.ts (8 x 25 ms bounded retry through the
+      injected sleeper, typed change.lock.busy with the age and the over-stale
+      report, host-local path), change-generation.ts (gen-<n> over the event
+      count, the tail identity and the sorted artifact digests) and
+      change-write-transaction.ts (the declared order exactly once: resolve,
+      lock, idempotency receipt, committed-blob comparison, expected revision,
+      generation, role, whole-file validation, same-directory temp plus rename,
+      optional state event, stage-only-written files through the commit port,
+      release, report; every refusal restores the previous bytes), the change
+      ports in contracts/ports.ts, the two repair-trailer keys in
+      contracts/commit.ts with the intact-trailer helpers in commit-message.ts,
+      and the filesystem store/lock adapter change-open-items.ts. Evidence: all
+      10 verify lines exit 0 — write-transaction/lock/revision/generation/
+      idempotency/prevalidation/classification/open-items-validation 45 tests 0
+      fail, latency+determinism 4 pass, commit pin suites 86 pass, contract and
+      content inventories 28 pass, typecheck, check:boundaries, format:check and
+      git diff --check clean, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 4 blocker: the phase adds two prompt-required families and the
+      M6 page root, but packages/cli/src/help.ts — the static COMMAND_HELP list
+      and its page-root helpers read by the runtime renderer — is in no phase.
+      pnpm check:help is green only because the gate reads the inventory
+      fixture; the runtime fails entrypoint-help TC-ENTRY-003 (error: state),
+      entrypoint-composition TC-ENTRY-009 and TC-BIN-003, entrypoint-bin
+      TC-BIN-067, and metrics-mounting (root help renders 32 against the
+      declared 34). Published as blocker q-ccfe57f0-f671-4e44-95e6-df76b0e0db8d.
+      Phase-4 in-scope work is in the tree, uncommitted."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase-3 addendum: phase 4's production wiring required the typed-write
+      transaction to await the delivered commit primitive, so the write
+      transaction, contracts/ports.ts and the phase-3 test files became async,
+      and commit-act.ts gained the additive draft admission (caller-rendered
+      subject and body so the repair trailers ride the one commit path). All
+      four are phase-3 scope; they land as a phase-3 follow-up commit with phase
+      3's suites re-run green (74 pass / 0 fail on the current tree). No new
+      path is needed."
+    type: decision
+    date: "2026-12-01"
+  - text: "Blocked-phase resolution: plan v1.8 adds packages/cli/src/help.ts to
+      phase 4 and declares the phase-3 addendum. The DoR gate runs a focused
+      delta and records it as readiness-iter-8; the ledger's delivery_planning
+      and dor_check remain complete (they were re-completed on a clean tree at
+      a7f953cb4 and 14:09), because each later plan revision is a
+      delivery-discovered scope completion recorded by its own delta verdict,
+      and reopening the lifecycle phases again would force the uncommitted
+      delivery work into a planning commit (the CLI cannot run with a stashed
+      module graph)."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 3 addendum complete (plan v1.8): the typed write transaction
+      awaits the delivered commit primitive. Commit
+      1617a7880467da426fdfd0e0caf4ae9da17ff896 changes
+      change-write-transaction.ts and contracts/ports.ts to async (the
+      repository port returns a promise), admits a caller-rendered `draft` in
+      commit-act.ts (sanitized and validated like a generated draft, no
+      transport spend) so the repair trailers ride the one commit path, and
+      updates the phase-3 suites and the change-txn harness. No new path and no
+      second commit route. Evidence: open-items/change-write suites 45 pass / 0
+      fail, latency+determinism 4 pass, typecheck green. Disclosure: the same
+      commit also carried three untracked phase-4 artifacts the primitive staged
+      because they sit inside the plan's declared scope (the two M6 command
+      pages and commands/decisions.ts, commands/state.ts); they are phase-4
+      content committed early, and phase 4 keeps their tests, registration and
+      evidence."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 4 complete: the command surface. Commit
+      a7f7a2153d3dfeb5684539f8c022122e7c0d69f7 (plan v1.8 phase 4, 78 declared
+      paths). Delivered: the blockers change arm (add/clear/list/publish/answer
+      selected by a resolved ref with no --lane, lane arm untouched and
+      byte-identical), the decisions family (add/close, no next-actions), state
+      repair (canonical restore, unsafe/not-needed refusals, trailer-bearing
+      repair commit through the primitive), the lint --open-items target with
+      change.schema.invalid / change.canonical.diverges / verified-empty, the
+      production change arm (store, host-local lock, generation facts, capsule
+      append, commit primitive, register-grammar projection), state+decisions at
+      34 prompt-required families with sync last, the two M6 pages with the M1
+      supersession line, their registry entries, the M6 page roots in the help
+      gate and parity suite, the 17 family-count pins and the two meta-pins at
+      34, the alias baseline at 34 with the +6 withoutNew rollup, and the
+      documented truth at 34 across the eight pages. Evidence: every declared
+      verify line exits 0 (65+57+92+26+63+3+195 tests and the 22-file pin
+      family, check:help, forbidden-literals, content inventory, typecheck,
+      boundaries, format:check, git diff --check, plan validate valid/ready);
+      the advisory entrypoint-help-coverage suite and the two provider suites
+      are green. The commit also carries a formatting-only normalization of two
+      phase-3 test files that phase 4's own format:check requires."
+    type: info
+    date: "2026-12-01"
+  - text: "Phase 5 interruption: the coder completed phases 2, 3, the phase-3
+      addendum and phase 4, then ran out of working capacity inside phase 5 with
+      spend-join.ts, spend-change.ts and spend-change-text.ts uncommitted and
+      typecheck-clean. Phases 5-9 are approximately forty declared test files,
+      so the remaining work is split across separate runs: phase 5, then 6-7,
+      then 8-9."
+    type: info
+    date: "2026-12-01"
+  - text: "Phase-5 design seam decided (PM): `spend change` is a subcommand with its
+      own flag grammar, parsed by its own handler before the family's shared
+      flag validation; the delivered `SPEND_FLAGS` array and the delivered
+      `spend` surface stay byte-unchanged, and
+      tests/behaviour/spend-grammar.test.ts runs unmodified. This satisfies
+      AC-F8-1 (delivered spend byte-identical) and AC-F8-2 (`--by` on the
+      subcommand) at once; it widens no delivered grammar and adds no second
+      read path. The plan's phase-5 comment is read as consistent with this
+      seam, so no plan revision is required."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 5 complete: the telemetry join and `spend change`. Commit
+      8023cf58a2250fb8fee4ba6a3fba8a1b054095fe (plan v1.8 phase 5). Delivered:
+      the pure `runId` join (one phase/gate candidate per record, else
+      unattributed/ambiguous; an event with no record is `missing` with its
+      dimension and reason; the basis reconciles; `attributionDivergence`
+      discloses a disagreement with the embedded report), the
+      `delivery.spend.change.v1` projection with the four MET- figures, the
+      bounded human digest, the `spend change` subcommand with its own flag
+      grammar parsed in its handler before the shared flag check (the delivered
+      SPEND_FLAGS array and the six delivered spend suites are byte-unchanged
+      and run unmodified), the landed read over the committed capsule and the
+      ledger with no worktree, the edge/production seam, and the M1 `spend
+      change` section. Evidence: every declared verify line exits 0 — 21 new
+      behaviour tests, 4 checks, 17 contract/structure/mutants, the delivered
+      spend behaviour suites 19, the delivered golden/grammar/attribution suites
+      20 unmodified, content+port inventories, typecheck, boundaries,
+      format:check, git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 5 addendum: the two delivered suites were restored. The phase
+      commit 8023cf58a had replaced tests/structure/spend-contract.test.ts and
+      spend-imports.test.ts with compact copies instead of appending to them;
+      the originals (TC-SPEND-001/002 and their mutant controls, 19 cases) are
+      restored from the parent and the GH-434 additive describes are appended
+      (the three new identities, the unchanged delivered SPEND_FLAGS array, the
+      join tier's purity and the CLI subcommand grammar). Evidence on the
+      restored files: 26 pass / 0 fail, format:check and git diff --check clean,
+      inventories green."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 6 complete: the closeout aggregate and the measurement log v3.
+      Commit f3a88cfac351a370e1561f0d754ec60cc5dc5b8a (plan v1.8 phase 6).
+      Delivered: the pure row builder (four figures, per-phase/per-seat/per-gate
+      aggregates, sorted join-manifest provenance, closed status with its
+      missing-source reason) and the idempotent append (a re-run returns
+      `already-present` and the same document), `planCloseoutMeasurement` on the
+      closeout domain, the pure v2->v3 migration (schema 3, `change_folder`
+      derived from the retained pm_notes parent, null plus a limitation where it
+      cannot be derived, the empty UNAVAILABLE cost block, the four MET rows
+      with their INS- slices; idempotent, no value changed — verified against
+      the pre-migration document with zero mismatches over 41 rows, 4 metric
+      rows and the window), the closeout command's additive measurement report,
+      the adapter's v3 write and retained v2/v3 read, and the log itself
+      migrated to schema 3. Boundary note: the migration stays in the core
+      domain because adapters may import only `@delivery-os/core/contracts`; the
+      adapter exposes the write seam and calls no second implementation.
+      Evidence: every declared verify line exits 0 — 16 behaviour, 27 checks
+      (including the four MET/INS pairings), the identifier lint 0 findings, the
+      five delivered closeout golden/conformance suites 10 pass, content
+      inventory, typecheck, boundaries, format:check, git diff --check, plan
+      validate valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 7 complete: the capsule read side. Commit
+      6aef3c00b1f61c35b45f3fff9b9ee352b8b9c328 (plan v1.8 phase 7). Delivered:
+      `contracts/capsule-fold.ts` declaring the ten inputs once (nine capsule
+      inputs and the measurement-log cost record, the two T3-only inputs marked
+      absent-but-verified-empty, the `gate.outcome` -> gate-run and
+      `review.verdict` -> round-decision read-side mappings, and the two
+      declared `change.classified` producers), `domain/capsule-fold.ts` reading
+      a parsed capsule against that set (present with its count or
+      verified-empty, the cost record from the log) with no parsing and no
+      write, the v2/v1 fixtures, and the three suites. The envelope identity
+      itself moved in phase 1 with its pins; this phase changes no fixture and
+      reads the already-moved additivity baseline. Evidence: every declared
+      verify line exits 0 — 8 fold behaviour tests, capsule
+      contract/imports/additivity 21 pass, contract and content inventories 28
+      pass, typecheck, boundaries, format:check, git diff --check, plan validate
+      valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 8 complete: the surfaces. Commit
+      f25222becb0d9bcde6e84f68cfc725aee4333d2d (plan v1.8 phase 8). The prompt
+      edits were authored through @toolsmith: `.opencode/agent/pm.md` now
+      carries the typed working-state policy (the store, the seven typed
+      commands, the change-arm `blockers publish`, `state repair` as the repair
+      path, `notes:` stay prose) and its pm-notes template/discipline no longer
+      teaches a hand edit; `coder.md` and `command/run-plan.md` name the change
+      arm; the prompt inventory requires the typed commands and forbids the
+      removed sentences (no check rule change). The guide names
+      `chg-<ref>-open-items.yaml` and the typed commands; `.ados-claude/` is
+      regenerated from the edited sources by `scripts/build-claude-plugin.sh` in
+      this commit; the changeset declares lockstep `minor` on the five fixed
+      packages; no document was registered (the guide is corpus-baseline) and no
+      index row was added. Evidence: every declared verify line exits 0 — prompt
+      conformance and plugin-current 6 pass, `check:prompt` 5 prompts clean, the
+      generator run, doc-conformance 63 pass, forbidden-literals 0 violations,
+      `pnpm lint` 0 errors, format:check, git diff --check, plan validate
+      valid/ready. The commit also carries lint-only normalizations of two
+      earlier phase test files (an unsafe optional chain and a duplicate-key
+      merge in doc-conformance's own rows) that this phase's `pnpm lint` gate
+      requires."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 9 declaration (no production file authored). Review: the
+      delivered tree is reviewed against chg-GH-434-spec.md v1.4 and this plan
+      in the lifecycle `review_fix` phase; a FAIL appends a remediation plan
+      phase with its own exact scope rather than editing this one. Doc-sync
+      handoff: @doc-syncer reconciles the current-truth pages spec §16 names
+      (blockers, state layer, capsule, spend, measurement baseline, closeout,
+      event taxonomy, ledger/phase, identifier register, commit primitive,
+      delivery lifecycle, result contract) and authors the three pages
+      `doc/spec/features/feature-open-items-store.md`,
+      `feature-change-write-transaction.md` and `feature-cost-join.md`; plan
+      phase 10 registers those pages, adds their `doc/00-index.md` rows and the
+      index assertion in the same commit that carries them, before `phase
+      complete system_spec_update`. Release obligations: one pull request to
+      `main-tools`, one squash merge, and the whole-change `pnpm check` battery
+      as the lifecycle `quality_gates` phase, not as a local gate. Post-merge
+      observations declared rather than asserted: AC-F9-5's first-ten-changes
+      cost-row count and the AC-F6-3/AC-G1-5 eleven-folder replay repeated at
+      DoD over the same committed pin. The delivered-tree bases are green as
+      delivered: 13 720+ tests before this change's phases, and each phase's own
+      verify lines exit 0."
+    type: info
+    date: "2026-12-01"
+  - text: "Doc-sync surfaced delivery defects (blockers): (1) spend change's
+      production composition passes records: [] to joinSpendByRunId, so every
+      capsule phase/gate event renders missing and the four figures are zero;
+      (2) closeout's production composition supplies no measurement runtime, so
+      closeout --apply writes no cost row; (3) decisions close refuses with an
+      undeclared decisions.unknown-id that has no error-table row; (4) the root
+      blockers help advertises only the three lane verbs and none of the change
+      arm; (5) scripts/checks/new-code-naming.ts fails on
+      tests/checks/spend-change-bounds.test.ts and spend-join-privacy.test.ts
+      (projectSpendChange has no baseline entry); (6)
+      tests/structure/error-table.test.ts fails three cases because
+      packages/cli/src/production.ts:7939 (fallback.separator) is read as an
+      undeclared code. Also a doc gap: feature-cli-entrypoint.md still says
+      thirty-two families and that the state family ships no command surface;
+      its phrase is pinned by the doc-conformance GH-320 row."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Remediation plan: reopen lifecycle delivery, plan v1.9 appends phase 11
+      (kind delivery, no AC/TC owner) scoped exactly to the six defects, and
+      adds doc/spec/features/feature-cli-entrypoint.md to phase 10 (its phrase
+      row and index row move with it). Execution order: doc-syncer updates the
+      cli-entrypoint page text only; the coder then runs plan phase 10 first
+      (the three new pages' registry entries, their index rows, the
+      cli-entrypoint page row to thirty-four and the doc-conformance index
+      assertion in one commit that carries the pages), then phase 11 (the six
+      code defects), then the PM re-completes system_spec_update. Phase 10 first
+      avoids committing the pages without their entries while the plan's scope
+      staging pulls declared files into any commit."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 10 complete: the post-doc-sync registration, in the doc-sync's
+      own commit. Commit 24c293a3182a576d5ddcc3d914eaf4811876d431 carries the
+      doc-syncer's pages (the three new feature pages plus the reconciled
+      current-truth pages), their three forbidden-literals registry entries and
+      their three doc/00-index.md rows, the CLI-entrypoint index row moved to
+      thirty-four families, the three GH-320/GH-350 IDENTITY and mount rows
+      moved to thirty-four with the retired 'thirty-two families' phrase in
+      their stale lists, and the new per-change index-completeness block with
+      its four mutant controls (missing row, duplicate row, unresolved link, row
+      not naming the feature). No corpus-baseline doc was registered;
+      doc/00-index.md takes rows only. Evidence: every declared verify line
+      exits 0 — forbidden-literals 0 violations with 270 registered docs,
+      doc-conformance 66 pass, forbidden-literals suite 30 pass, format:check,
+      git diff --check, plan validate valid/ready. This commit lands before
+      phase complete system_spec_update, which the PM owns."
+    type: info
+    date: "2026-12-01"
+  - text: "Phase 11 blocker (defect 5): the `new-code-naming` fence needs
+      `projectSpendChange` renamed in its five declared files and in two barrel
+      re-exports no phase declares (packages/core/src/domain/index.ts and
+      packages/core/src/index.ts); without them typecheck fails. Five of the six
+      defects are implemented, verified and uncommitted; the other five are
+      green: spend change wired to the verified telemetry read, closeout
+      measurement runtime composed, `change.decision.unknown` declared (machine
+      186/documented 186, allowlist 76, kinds 33, arithmetic +152, five
+      documentation carriers and all nine pin suites moved), blockers help
+      two-armed, and the `fallback.separator` scanner false positive cleared by
+      renaming the local."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase 11 blocker resolution: plan v1.11 adds the two barrel paths to
+      phase 11 (the reasoned baseline entries remain the declared alternative);
+      the coder renames, re-runs every phase-11 verify line, commits, and
+      completes the delivery boundary. The PM then completes
+      system_spec_update."
+    type: decision
+    date: "2026-12-01"
+  - text: "Phase 11 blocker 2 (defect 5): the rename is nine source files, not
+      seven. Beyond the declarations and the two barrels, it also needs
+      packages/cli/src/commands/spend.ts (the import at line 15 and the call at
+      135; without it typecheck fails) and
+      tests/structure/content-inventory.test.ts (its per-file export allowlist
+      pins the name at line 2361; without it the suite that gates pnpm check
+      fails). An in-scope alias cannot avoid the content-inventory file.
+      Published as q-6f2a419e-e880-47d6-b8af-55ce3f4df72d; the other five
+      defects remain implemented and green, uncommitted."
+    type: blocker
+    date: "2026-12-01"
+  - text: "Phase 11 blocker-2 resolution: plan v1.12 adds those two paths to phase
+      11 and includes the content-inventory suite in the phase-11 verify/exit
+      criteria; the coder renames across all nine files, re-runs every verify
+      line, commits phase 11, and completes the delivery boundary."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 11 complete: the six remediation defects. Commit
+      a9206e0312ee6c7703c26ff488637b7912a70281 (plan v1.13 phase 11, 34 declared
+      paths plus the change folder). (1) `spend change` now maps the verified
+      readSpendLedger records into the runId join in production.ts, so a capsule
+      phase/gate event attributes to its runId and the four figures are non-zero
+      for telemetry-bearing fixtures while an absent record still reports
+      `missing`; the three delivered spend suites run unmodified and the
+      delivered `spend` output is byte-identical. (2) The closeout cost row is
+      composed in production.ts: the closeout command runtime is rebuilt with
+      the `measurement` seam filled (one row per change folder through
+      planCloseoutMeasurement and the v3 writer, `already-present` on re-run)
+      and registered in the composed command map; the adapter barrel re-exports
+      the writer (packages/adapters/src/file/index.ts). (3) `decisions close`
+      refuses with the new declared `change.decision.unknown` on the existing
+      `change` kind: machine 186, documented 186, delivered 185, allowlist 76,
+      distinct kinds 33, arithmetic +152, the change tail slice -22; the five
+      documentation pages, nine pin suites, the operator baseline and the
+      doc-conformance rows all moved. (4) Root `blockers` help describes both
+      arms with the change arm's five verbs and its flags and promises no
+      refused flag. (5) The `projectSpendChange` identifier is renamed
+      `buildSpendChangeReport` across all nine files (five declarations/call
+      sites, the two barrels, commands/spend.ts and content-inventory) with no
+      alias and no dangling export; new-code-naming is 0 findings. (6)
+      production.ts no longer exposes a dotted lowercase chain to the
+      error-table scanner (the local is `grammarDefaults`), with no assertion
+      weakened and no row added. Evidence: every declared verify line exits 0 —
+      380 error/identity pin tests, 30 spend tests, 9 closeout/measurement, 16
+      help/seam/parity, 7 spend checks and the operator contract,
+      new-code-naming 0 violations, error-table-sync 186/186 OK, typecheck,
+      boundaries, lint 0 errors, format:check, git diff --check, plan validate
+      valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "System-spec update report (@doc-syncer): three new current-truth pages
+      authored (feature-open-items-store, feature-change-write-transaction,
+      feature-cost-join) closing three spec-coverage gaps, and twelve pages
+      reconciled (blockers, state layer, capsule, spend, measurement baseline,
+      closeout, event taxonomy, ledger/phase, identifier register, commit
+      primitive, delivery lifecycle, agents and commands). The measurement
+      baseline page moved to schema_version 3 with the per-change-folder spine,
+      the four MET- rows and INS- slices; the identifier register page carries
+      INS as a row and the eight remaining not-adopted entries; the capsule page
+      carries envelope v2, thirteen kinds, five writers and the ten-input fold
+      set; feature-cli-entrypoint moved to thirty-four families and no longer
+      claims the state family ships no command surface. Phase 10 (24c293a3)
+      registered the three pages, added their index rows and the per-change
+      index-completeness block, and moved the entrypoint phrase row with its
+      stale list; phase 11 (a9206e03) fixed the six delivery defects the
+      doc-sync surfaced. doc/decisions/00-register.md was verified (the MET- +
+      INS- allocator with DC-6 v1.3) and not re-edited. No residual
+      documentation gap remains: the only documented composition absences (the
+      telemetry-bearing fixture figures and the closeout row) are now wired, and
+      the naming and error-table gates are green."
+    type: info
+    date: "2026-12-01"
+  - text: "Review iteration 1 verdict: FAIL (code-review/review-iter-1.yaml; 0
+      critical, 4 high blocking, 7 medium, 4 low, 3 info; spec_compliance FAIL,
+      plan_compliance FAIL). Blocking: F-1 the delivered spend fixture was
+      repointed to join-fixtures.ts, which drops the harness exports, so 23
+      delivered spend suites fail to import and the branch fails its own test
+      run; F-2 a state-carrying write appends change.classified to events.jsonl
+      but the commit request stages only the target file, so the event is never
+      committed; F-3 the derived idempotency key includes highestRef()+1, so a
+      retry computes a new key and duplicates; F-4 closeout's cost row writes
+      empty DM-8 aggregates and can never be PARTIAL, recording a
+      fully-unattributed change as MEASURED with four zeros. Medium: the change
+      kind now has nine rows while three docs still say eight; a vacuous
+      baseline-replay case; adapter zero-fills; a hardcoded gate phase; capsule
+      tests only against the fake harness; non-atomic lockless state repair; and
+      banned casts. Info: the three DoR doc nits."
+    type: decision
+    date: "2026-12-01"
+  - text: "Review remediation plan: append plan phase 12 (kind delivery, no AC/TC
+      owner) scoped to every review finding, delegate @coder, then re-run the
+      reviewer as iteration 2. The lifecycle review_fix phase stays open until a
+      PASS. Doc-syncer is re-run if the doc statements change (F-5)."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: the phase-11 verify lines were reported green, yet review found
+      the branch red because a fixture repoint broke 23 delivered suites that
+      were not in phase 11's verify set; the delivery's per-phase verify is a
+      floor, not the whole suite, so a cross-cutting fixture change escaped it.
+      Lesson: any change to a shared fixture must run the suites that consume
+      it, and the lifecycle quality_gates aggregate is the only complete proof."
+    type: retro
+    date: "2026-12-01"
+  - text: "Plan phase 12 (blocking findings) complete: F-1..F-5. Commit
+      2a3de8f7743965690f71bbf9f47d3af96cc209fd (plan v1.14 phase 12). F-1:
+      tests/fixtures/spend/join-fixtures.ts re-exports the delivered spend
+      harness surface, so all 23 delivered spend suites import from it and run
+      green again; no delivered suite was edited to accommodate the change (232
+      pass across 44 spend files). F-2: a state-carrying write stages the target
+      and the change folder's events.jsonl through the commit primitive, and the
+      new assertion proves the committed event tail is the tail the report's
+      generation folded (change-write-transaction 9 tests). F-3: the derived
+      idempotency key for blockers add/publish and decisions add comes from the
+      command, verb, ref and payload text, never highestRef()+1, and
+      command-level replay tests re-run the real invocation and observe
+      replayed:true with one item. F-4: the closeout cost block derives
+      perPhase/perGate from the join and perSeat from the captured records, and
+      its status is derived (MEASURED only with no
+      unattributed/missing/ambiguous, PARTIAL otherwise, UNAVAILABLE with no
+      source), with a committed partial-join fixture and an end-to-end PARTIAL
+      test; a fully-unattributed change is never MEASURED with four zeros. F-5:
+      spec section 8.5 and section 16 state nine change rows,
+      feature-result-contract and feature-change-write-transaction say nine.
+      Evidence: every declared verify line exits 0 — 232 spend tests, 32
+      transaction tests, 25 blockers/decisions tests, 19 closeout/measurement, 7
+      state-repair, 3 replay, 42 inventories, 66 doc-conformance, typecheck,
+      boundaries, lint, format:check, git diff --check, plan validate
+      valid/ready. The mediums/lows/info (F-6..F-18) follow as a phase-12
+      addendum."
+    type: info
+    date: "2026-12-01"
+  - text: "Plan phase 12 addendum (F-6..F-17) complete: commit
+      2f12d8bbff7b585cde6a9d4c0ce93ce4f4986269. F-6: the AC-F6-3 replay reads
+      each pinned folder's ACTUAL open-items file and records absent/valid/
+      schema-invalid/non-canonical, asserting zero new failures and the
+      absent-or-valid set. F-7: the join carries absence — a token class a
+      record does not carry is reported in the phase's absentClasses and never
+      folded as zero, and minutes is null when no record carried a sourced
+      duration; the gate dimension no longer carries a fabricated verify phase.
+      F-8: the `as never` and double `as unknown as` casts are gone — the
+      adapter events are SpendJoinEvent[], the breakdown is
+      SpendChangeBreakdown, and the lint read error is mapped field by field.
+      F-9: the delivered createCapsuleProducerPort is driven over a real temp
+      change folder: an empty capsule takes capsule.opened first, then
+      change.classified, and a torn tail refuses capsule.torn-tail with the
+      bytes unchanged; production also completes an empty capsule with
+      capsule.opened before a typed write's event. F-10: state repair takes the
+      per-change lock for the whole read/rewrite/ commit window (busy refuses
+      change.lock.busy with no rewrite) and restores the previous bytes on a
+      refused commit; the spec records the declared exemption from the expected
+      revision/generation (repair is only accepted on a lint-rejected file and
+      preserves every parsed value). F-11: an unresolvable change writes
+      change_folder null, never an empty key. F-12: a failed spend-ledger read
+      at closeout records its own reason, not telemetry absence. F-13: the
+      join's comment, unused state and docstring agree, and duplicate identical
+      events dedupe to one candidate. F-14: a replay omits the commit identity
+      explicitly (commitSha is optional) because the receipt records {key,
+      outcome} only. F-15: CHANGE_RECEIPT_OUTCOMES contains only the reachable
+      `applied`. F-16/F-17: the test plan cites ODR-0002 v1.3 and records OQ-6
+      Closed with the phase-10 pointer. F-18 needed no file. Evidence: every
+      declared verify line exits 0 — 233 spend tests, 33 transaction/capsule
+      tests, 25 blockers/decisions, 19 closeout/measurement, 9 state-repair, 3
+      replay, 42 inventories, 66 doc-conformance, typecheck, boundaries, lint,
+      format:check, git diff --check, plan validate valid/ready."
+    type: info
+    date: "2026-12-01"
+  - text: "Review iteration 2 verdict: FAIL (code-review/review-iter-2.yaml; 0
+      critical, 8 high blocking, 2 medium, 5 low, 1 info). All iteration-1
+      findings are closed except F-9's empty-capsule completion half (the
+      torn-tail half is real; production still manually prepends capsule.opened,
+      duplicating the runtime). The eight blockers are pre-existing tree-red
+      invariants the per-phase verifies never ran: B1 production.ts shell-outs
+      to git show (no-shell-dispatch, harness-imports, loop-parity-battery); B2
+      the state-scope pin refuses the new state family; B3
+      vocabulary-conformance commandPages 46 to 48; B4 event-mount guards'
+      missing set lacks state and decisions; B5 provider-budgets-contract's
+      computeSpendReport pin; B6 the metrics-baseline adapter is no longer pure
+      (node:fs/yaml through the v3 writer); B7 capsule-fold's review.finding
+      literal trips the cross-repository review.<x> forbid pattern; B8 the stale
+      blockers cell in the alias baseline. Ten suites fail in isolation; the
+      branch is not mergeable."
+    type: decision
+    date: "2026-12-01"
+  - text: "retro: review iteration 2 confirmed phase 12 fixed the blocking defects
+      but found eight pre-existing invariant suites red, because no phase ran
+      the aggregate. The delivery's per-phase verifies were a floor and the
+      reviewer is the first full-suite run. Lesson: the lifecycle quality_gates
+      aggregate must be run before review, not after; a change that adds a
+      command family and moves an identity will touch invariants no phase
+      names."
+    type: retro
+    date: "2026-12-01"
+  - text: "Review-2 remediation: plan v1.15 appends phase 13 (kind delivery, no
+      AC/TC owner) scoped to B1-B8 and the persistent F-9, with the exit
+      criterion the whole repository battery (pnpm test / pnpm check) green, not
+      the phase's targeted suites. Then the reviewer runs iteration 3."
+    type: decision
+    date: "2026-12-01"
+  - text: "Plan phase 13 complete: review-iteration-2 remediation with the whole
+      repository battery green. Commit f1079e94be2269d4cb9500fd64a85d6fa347bff7
+      (plan v1.16 phase 13, 30 declared paths plus the two sanctioned carriers
+      and the change folder). B1: the committed-blob read moved to the delivered
+      git adapter (readCommittedFile, fixed argv, bounded timeout) with the
+      barrel export, the inventory row and a temp-repo behaviour test (committed
+      bytes, absent path undefined, worktree-only edit not returned);
+      production.ts imports nothing from node:child_process and no allowlist
+      entry was added. B2: state-scope admits the declared STATE_COMMAND_SURFACE
+      (file, registry key, AC-F5-1 reason) and a planted second state command
+      still fails by name. B3: 48 command pages, with the two M6 pages asserted
+      by name. B4: the event-mount guard set names state and decisions. B5: the
+      fold-owner set names the composition root. B6: the v3 writer moved to
+      metrics-baseline-write.ts (node:fs/yaml there), metrics-baseline.ts is
+      pure again, the barrel still exports writeMetricsBaselineLog,
+      TC-METRICS-100 unedited, inventories moved. B7: the additive set names the
+      ninth change row (186/33); the forbid recognizer excuses only literals
+      declared in CAPSULE_FOLD_INPUTS and a planted review.invented still fails.
+      B8: the alias baseline blockers cell is the two-armed help, with the
+      suite's expected row taken from the live render. F-9/M-1: the manual
+      capsule.opened prepend is deleted (the delivered runtime completes the
+      empty capsule with the request writer), the capsule case asserts the two
+      delivered events, and an end-to-end case over a real temp repository
+      commits through the commit harness's commitRepositoryPort and proves the
+      committed events.jsonl tail reproduces report.generationAfter with a clean
+      tree. L-1: keys carry the canonical payload (owner/due/default/expires/
+      cites) with paired same-text-different-owner cases. L-2: the cost
+      aggregates are absence-capable. L-3: the repair reads inside the lock
+      (ordering asserted). L-4: a null-folder row matches by ref. L-5: the test
+      plan states assertions-unchanged instead of unmodified. I-1: the receipt
+      comment matches {key, outcome}. The two sanctioned carriers moved: the
+      ceremony golden's schema pin 2 -> 3 and the metrics-baseline row-id list
+      gains the four cost rows in committed order, with no assertion relaxed.
+      WHOLE-BATTERY EVIDENCE (runner, logs at
+      tmp/tmpdir/gh434-p13b-pnpm-test.log and ...-pnpm-check.log, archived under
+      tmp/run-logs-runner/2026-12-01/): pnpm test exit 0 — 13 892 pass, 4 skip,
+      0 fail across 13 896 tests / 1 659 files (1399.57s); pnpm check exit 0 —
+      the same test stage, then lint (0 errors), format:check, build/typecheck,
+      boundaries, allowlist-tripwire, memory, forbidden-literals,
+      new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register,
+      prompt-conformance, help-guide-coverage and exports-parity, every stage
+      ran, none skipped. privacy-ci-wiring did not fail in either run (so no
+      standalone re-run was needed; no flake observed or recorded)."
+    type: info
+    date: "2026-12-01"
+  - text: "Review iteration 3 verdict: PASS (code-review/review-iter-3.yaml; 0
+      critical, 0 high, 0 medium, 4 low, 2 info; spec_compliance PASS,
+      plan_compliance PASS). The reviewer verified the battery evidence from the
+      archived logs rather than the note (13 892 pass / 4 skip / 0 fail across
+      13 896 tests / 1 659 files; pnpm check exit 0 with every stage run),
+      independently re-ran the ten suites that were red at iteration 2 (all
+      green), and closed B1-B8, F-9/M-1, M-2, L-1, L-2, L-3, L-5 and I-1.
+      Persistent: LOW-1 (L-4) — appendMeasurementRow still appends on a null
+      change_folder re-run (measurement-row.ts:92-96); the phase-13 note's claim
+      that a null-folder row matches by ref is not what the tree does. Reach is
+      narrow (a null folder arises only when resolve fails at closeout). This
+      correction supersedes the L-4 sentence in the phase-13 note. Other
+      advisories: the B7 recognizer now matches whole quoted tokens (a forbidden
+      prefix embedded in prose would escape; the token canary covers the actual
+      class); the provider-alias structural assertion copies the live blockers
+      row (the byte-for-byte cell pin still covers it); the human spend change
+      render prints minutes=null for an unsourced duration (machine payload is
+      correct, no test); readCommittedFile's 8 MiB cap mapped to
+      no-committed-blob is an info risk; the 4 skips are outside this change."
+    type: decision
+    date: "2026-12-01"
+  - text: "Review-3 outcome: no blocking finding; the change is spec- and
+      plan-compliant and the branch is green end-to-end. The four low advisories
+      are recorded for the PR description and a future change; none gates."
+    type: info
+    date: "2026-12-01"
+  - text: "Quality gates (lifecycle phase 9) evidence at head fc639c4d7, tree clean:
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 — 13 892 pass, 4 skip, 0 fail
+      across 13 896 tests / 1 659 files (1 306.11 s), with every stage clean:
+      lint (0 errors, advisories only), format:check, typecheck, boundaries,
+      allowlist-tripwire, secret-read-boundary (523 files), memory-lint (3
+      records / 8 areas / 0 errors), forbidden-literals (7/7 classes, 0
+      violations, 270 registered docs), new-code-naming (2 688 governed, 0
+      violations, 59 baseline entries), vocabulary-prose (82 governed, 0
+      unlisted), namespace-tree, id-prefix-register (27 rows, 33 grandfathered,
+      24 exemptions, 0 findings), prompt-conformance (5 clean),
+      help-guide-coverage, exports-parity (5 publishables). Commit-range gate:
+      VERDICT PASS — base origin/main-tools, merge-base 571c9353c, head
+      fc639c4d7, 50 commits, 0 offending, 0 distinct rules, commitlint
+      node_modules/.bin/commitlint (repository-local). Both gate conditions are
+      met."
+    type: info
+    date: "2026-12-01"
+  - text: "Definition of Done (lifecycle phase 10): all nine prior lifecycle phases
+      are complete (clarify_scope, specification, test_planning,
+      delivery_planning, dor_check, delivery, system_spec_update, review_fix,
+      quality_gates) with verified registry evidence. All thirteen plan phases
+      have a pm-notes evidence note naming the phase id, its commit and its test
+      result: 1 eb1c2a28, 2 8dab7935, 3 39e97db8 (+ addendum 1617a788), 4
+      a7f7a215, 5 8023cf58 (+ addendum fb55ac68), 6 f3a88cfa, 7 6aef3c00, 8
+      f25222be, 9 ba8b8fc4 (declaration), 10 24c293a3, 11 a9206e03, 12 2a3de8f7
+      (+ addendum 2f12d8bb), 13 f1079e94. All 48 ACs are proven by the 59 cases
+      and by the review iteration 3 PASS (spec_compliance PASS, plan_compliance
+      PASS); the whole battery is 13 892 pass / 4 skip / 0 fail and pnpm check
+      exits 0 with every gate; the commit-range gate is PASS (50 commits, 0
+      offending). The current-truth documentation is reconciled (three new
+      feature pages plus twelve reconciled pages), registered and indexed with
+      no unresolved gap; the one persistent review advisory (LOW-1, a
+      null-folder closeout row appends on re-run, narrow reach) is recorded for
+      the PR and a future change. DoD PASSED."
+    type: decision
+    date: "2026-12-01"
+  - text: "Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/453 (number
+      453, base main-tools, head feat/GH-434/typed-working-state-and-cost at
+      c9c2b25855d894b54eec5f6660b09dbb0b5924f3, title 'feat(GH-434): add typed
+      change working state and cost' — a compliant Conventional Commit subject
+      at 53 characters; OPEN, not draft, no auto-merge). The pre-PR sync
+      answered up-to-date with behind false and consumed false (baseHead
+      571c9353c, head c9c2b258), so the consumed-keyed evidence sequence ran
+      none of its three acts; the branch head was nevertheless pushed through
+      the delivered push seam so the PR could exist (verdict pushed, recorded
+      true), and the commit-range gate was re-run at the pushed head: PASS, 52
+      commits, 0 offending. The PR body records the review trail (iterations 1
+      and 2 failed and were remediated by plan phases 12 and 13; iteration 3
+      PASS), the battery evidence, the doc reconciliation (three new pages plus
+      the reconciled and phrase-row pages), the ODR-0002 DC-6 record, and the
+      carried advisories (LOW-1 open, LOW-2/3/4 and INFO-1/2, the four
+      out-of-scope skips and the two post-merge observations). Owner review and
+      merge authority; the lane does not merge, enable auto-merge, or reopen a
+      phase. Target main-tools."
+    type: info
+    date: "2026-12-01"

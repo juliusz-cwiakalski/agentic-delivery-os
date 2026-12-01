@@ -1,0 +1,236 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-434
+branch: feat/GH-434/typed-working-state-and-cost
+base: origin/main-tools@571c9353c
+head: 42211b6fa (phase 13 f1079e94b + pm-notes 42211b6fa)
+status: PASS
+summary: >-
+  Verdict PASS. The tree is green and every iteration-2 blocker is closed. I read
+  the archived battery logs read-only: `pnpm test` 13 892 pass / 4 skip / 0 fail
+  across 13 896 tests / 1 659 files (exit 0) and `pnpm check` exit 0 with every gate
+  stage present (lint, format, typecheck, the same test stage, boundaries,
+  allowlist-tripwire, memory, forbidden-literals, new-code-naming,
+  vocabulary-prose, namespace-tree, id-prefix-register, prompt-conformance,
+  help-guide-coverage, exports-parity). I then independently re-ran, in isolation,
+  the ten suites that were red at iteration 2 (all green, 109 tests across the nine
+  fast ones plus the 5-test hermetic and 11-test loop-parity batteries) and the 82
+  phase-13 new/affected tests, ran core/adapters/cli `tsc --noEmit` (all exit 0) and
+  the fast invariant checks (all green). B1-B8 and F-9/M-1 are genuinely closed with
+  real evidence: the committed-blob read moved into the git adapter with no shell-out
+  in the composition and no allowlist change; the state-scope, event-mount,
+  vocabulary, fold-owner and alias pins were moved with canaries/named pages rather
+  than deleted; the metrics writer moved to its own I/O module and the reader is
+  pure again; the cross-repository recognizer excuses only CAPSULE_FOLD_INPUTS literals
+  and a planted `review.invented` still fails; the manual empty-capsule prepend is
+  gone and an end-to-end real-git test proves the committed events.jsonl tail
+  reproduces report.generationAfter with a clean tree. L-1, L-2, L-3, L-5 and I-1 are
+  closed. Remaining findings are four low advisories and two info notes, none
+  blocking: L-4 (null-folder measurement row is still non-idempotent on a re-run, and
+  the phase-13 note overstates it as "matches by ref"), a mild narrowing of the
+  cross-repository recognizer to whole quoted tokens, a self-confirming expected value
+  in the provider-alias structural assertion (the byte-for-byte cell pin still covers
+  it), and the human `spend change` render printing `minutes=null` for an absent
+  duration.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 4
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+iteration_2_disposition:
+  - id: B1
+    verdict: closed
+    evidence: >-
+      production.ts no longer imports node:child_process; readCommittedBlob calls
+      readCommittedFile from @delivery-os/adapters/git (fixed argv `git show HEAD:<path>`,
+      timeout, SIGKILL, maxBuffer, catch -> undefined). tests/structure/harness-imports.ts
+      and no-shell-dispatch and loop-parity-battery are unchanged and now pass (re-run:
+      5+11 pass). A new temp-repo behaviour test proves committed bytes / absent -> undefined
+      / worktree edit not returned.
+  - id: B2
+    verdict: closed
+    evidence: >-
+      state-scope.test.ts admits exactly the declared STATE_COMMAND_SURFACE (file,
+      registry key, AC-F5-1 reason); any other /state/-named file or registration fails,
+      with a planted `state-secret.ts` canary. Re-run passes (109-batch).
+  - id: B3
+    verdict: closed
+    evidence: >-
+      vocabulary-conformance asserts 48 command pages and additionally asserts the
+      state.md and decisions.md pages by name (strengthened, not relaxed).
+  - id: B4
+    verdict: closed
+    evidence: event-mount-guards' expected missing set now names state and decisions; equality assertion kept.
+  - id: B5
+    verdict: closed
+    evidence: provider-budgets-contract owner set now includes packages/cli/src/production.ts; exact-equality kept.
+  - id: B6
+    verdict: closed
+    evidence: >-
+      writeMetricsBaselineLog moved to packages/adapters/src/file/metrics-baseline-write.ts
+      (node:fs/yaml there); metrics-baseline.ts imports only type imports + ./yaml-parser.js.
+      metrics-imports.test.ts is unchanged and passes; the barrel still exports the writer.
+  - id: B7
+    verdict: closed
+    evidence: >-
+      The pre-change snapshot names change.decision.unknown (nine rows); the
+      cross-repository test replaces the blanket `not.toMatch` with inventedIdentities,
+      which excuses only literals declared in CAPSULE_FOLD_INPUTS and has a planted
+      `review.invented` canary that still fails. Re-run passes.
+  - id: B8
+    verdict: closed
+    evidence: >-
+      alias-baseline.json carries the two-armed blockers cell; entrypoint-two-bins
+      (TC-BIN-002), provider-alias-baseline (TC-MOUNT-008) and prior-identity-hermetic
+      (TC-BIN-084, downstream) all pass on re-run.
+  - id: F-9/M-1
+    verdict: closed
+    evidence: >-
+      The manual capsule.opened prepend is deleted from production.ts. The real runtime
+      test now appends only change.classified to an empty capsule and asserts
+      [capsule.opened, change.classified] with both writers "contract". A new
+      end-to-end test over a temp git repo (real change store + real capsule producer +
+      real commitRepositoryPort) reads the COMMITTED events.jsonl via readCommittedFile,
+      recomputes the generation and asserts it equals report.generationAfter, with a clean
+      `git status`.
+  - id: M-2
+    verdict: closed
+    evidence: >-
+      Plan phase 13's verify lines include `TMPDIR=$PWD/tmp/tmpdir pnpm test` and `pnpm check`,
+      and its exit criterion is "THE WHOLE REPOSITORY BATTERY IS GREEN ... ONE ... never
+      accepted as evidence of a green tree". The archived battery logs confirm both exit 0.
+  - id: L-1
+    verdict: closed
+    evidence: >-
+      Derived keys now include the canonical payload (blockers add: text+owner+due;
+      publish: type+text+owner+default+expiry; decisions add: ref+text+owner+due+cites),
+      still excluding the computed ref so replays stay stable.
+  - id: L-2
+    verdict: closed
+    evidence: >-
+      MeasurementCostPerPhase.inputTokens/outputTokens/cacheTokens/minutes are number|null
+      and measurementAggregates yields null for an absent class/duration instead of 0.
+  - id: L-3
+    verdict: closed
+    evidence: state.ts now reads workingBytes inside the locked region (read moved under the try).
+  - id: L-4
+    verdict: persistent
+    evidence: >-
+      appendMeasurementRow still computes `present = folder !== null && ...` (measurement-row.ts:92-96)
+      and measurementRowKey returns row.change_folder (:71), so a row with change_folder null is still
+      appended on every re-run. The phase-13 note claims "L-4: a null-folder row matches by ref"; the
+      tree does not implement that. See LOW-1.
+  - id: L-5
+    verdict: closed
+    evidence: >-
+      The test plan now states "assertions unchanged" (six load-bearing suites byte-unchanged;
+      twenty-three others carry a one-line import repoint). I confirmed the six load-bearing
+      suites are byte-identical to base.
+  - id: I-1
+    verdict: closed
+    evidence: change.ts comment now says the receipt records {key, outcome} and the replay derives revision/generation.
+findings:
+  - id: LOW-1
+    severity: low
+    classification: low
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/measurement-row.ts:92-96 (measurementRowKey :71)"
+    message: >-
+      L-4 is not closed in code. appendMeasurementRow still treats a null change_folder as
+      never-present, so a re-run for an unresolvable change appends a second row (NFR-8
+      "a re-run appends 0 rows"). The impact is narrow: changeFolder is null only when
+      changeStore.resolve fails at closeout, which the real closeout command rarely reaches.
+      Separately, the phase-13 pm-notes claim "L-4: a null-folder row matches by ref" is not
+      what the tree does — the evidence overstates this closure.
+    suggestion: >-
+      Key the null-folder row idempotently (e.g. match on ref when change_folder is null) or
+      refuse to write a null-folder row, and correct the pm-notes claim.
+    suppressed: false
+    mapped_to: [AC-F9-1, NFR-8, DM-8]
+  - id: LOW-2
+    severity: low
+    classification: low
+    confidence: high
+    category: testing
+    location: tests/structure/cross-repository-contract.test.ts:93-112 (inventedIdentities)
+    message: >-
+      The B7 recognizer extracts only whole quoted tokens matching
+      /"([A-Za-z][A-Za-z0-9._-]*)"/u before testing the forbidden patterns. The old
+      `expect(text).not.toMatch(/"review\.(?!verdict\b)[a-z]/)` caught a forbidden prefix
+      anywhere in the file text; the new recognizer misses a forbidden prefix inside a
+      quoted string that contains whitespace or punctuation (e.g. "review.invented thing").
+      The canary only covers the token-shaped case, so this narrows the assertion's breadth.
+    suggestion: >-
+      Keep a whole-text occurrence check for the forbidden prefixes in addition to the
+      declared-literal exemption, or add a canary with a non-token quoted string.
+    suppressed: false
+    mapped_to: [AC-F10-2, "plan phase 13 B7"]
+  - id: LOW-3
+    severity: low
+    classification: low
+    confidence: high
+    category: testing
+    location: tests/checks/provider-alias-baseline.test.ts:232-240
+    message: >-
+      The provider-alias structural assertion builds its expected list by copying the live
+      blockers row into the historical `loopOther` baseline
+      (`loopOtherWithBlockers` substitutes the live row), i.e. the expected is partly derived
+      from the value under test. The byte-for-byte cell comparison in entrypoint-two-bins /
+      alias-baseline.json still pins the blockers row, so this is not a coverage hole, but the
+      structural delta assertion no longer independently verifies the blockers row.
+    suggestion: >-
+      Move the historical blockers row to the two-armed text in the archived materialisation
+      (or name it as an explicit expected constant) instead of copying the live render.
+    suppressed: false
+    mapped_to: [AC-F2-1, "plan phase 13 B8"]
+  - id: LOW-4
+    severity: low
+    classification: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/spend-change-text.ts:28
+    message: >-
+      Making minutes nullable (L-2) introduced a human-output wart: renderSpendChangeHuman
+      prints `minutes=${String(phase.minutes)}`, so a phase with no sourced duration renders
+      `minutes=null`. The machine payload correctly carries null; only the human digest shows
+      the literal null, and no test covers a null-minutes phase.
+    suggestion: >-
+      Render an absence token (e.g. `minutes=absent` or omit the field) when minutes is null,
+      and add a human-render case for a phase with an unsourced duration.
+    suppressed: false
+    mapped_to: [AC-F8-1, DM-7, L-2]
+  - id: INFO-1
+    severity: info
+    classification: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/git/commit.ts:325-351 (readCommittedFile)
+    message: >-
+      readCommittedFile caps at 8 MiB and returns undefined on any failure, which the
+      committed-blob comparison treats as "no committed blob". An open-items file is capped at
+      128 KiB by its own contract, so this cap is not a practical risk; noted only for
+      completeness.
+    suggestion: No action required for T1; keep the cap in mind if a larger committed artifact reads through this seam.
+    suppressed: false
+    mapped_to: [AC-F1-4, AC-F4-1]
+  - id: INFO-2
+    severity: info
+    classification: info
+    confidence: medium
+    category: process
+    location: tmp/tmpdir/gh434-p13b-pnpm-test.log (summary)
+    message: >-
+      The battery summary reports 4 skips but the archived log does not enumerate them. The
+      change's own suites are skip-scanned (metrics-hermetic / ceremony-hermetic forbid
+      test.skip/test.todo), so the 4 are outside GH-434; still, the runner could name them so a
+      reviewer does not have to infer it.
+    suggestion: Have the runner record the skipped-test identities in the battery log.
+    suppressed: false
+    mapped_to: [NFR-12]
+reviewed_at: 2026-12-01T00:00:00Z
+next_step: PROCEED

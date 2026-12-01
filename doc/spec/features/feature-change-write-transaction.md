@@ -1,0 +1,207 @@
+---
+ados_distribution: internal
+id: SPEC-CHANGE-WRITE-TRANSACTION
+status: Current
+created: 2026-12-01
+last_updated: 2026-12-01
+owners: ["engineering"]
+service: delivery-os
+summary: "The one ordered write transaction every typed change-folder write runs: resolve, per-change host-local lock with bounded retry, idempotency receipt, committed-blob comparison, expected revision, expected state generation, declared writer role, whole-file validation against the injected register grammar, canonical bytes through a same-directory temporary and rename, the optional state event through the delivered capsule append runtime, stage-only-the-written-file and commit through the delivered commit primitive, and a report carrying the revision and generation; includes the generation token shape, the eight `change` refusal codes, and the abort/restore behaviour."
+links:
+  related_changes: ["GH-434"]
+  related_decisions: ["ODR-0002"]
+  contracts:
+    - "packages/core/src/contracts/change.ts"
+    - "packages/core/src/domain/change-write-transaction.ts"
+    - "packages/core/src/domain/change-lock.ts"
+    - "packages/core/src/domain/change-generation.ts"
+    - "packages/adapters/src/file/change-open-items.ts"
+    - "packages/core/src/domain/capsule-fold.ts"
+---
+
+# Feature Specification: Change Write Transaction
+
+> **Role of this Document:** Source of truth for the write protocol of the typed change-folder state. The store's schema lives in [Typed Open-Items Store](feature-open-items-store.md); this page states how a write runs, what it refuses, and what evidence it leaves.
+
+## 1. Overview
+
+Every typed write to a change's open-items file runs the same ordered transaction. The order is fixed and runs exactly once per attempt: resolve the change, take the per-change lock, check the idempotency receipt, compare the stored bytes with the committed blob, check the expected content revision and the expected state generation, check the writer role, transform the document and validate the whole file, emit canonical bytes to a same-directory temporary and rename over the target, append the optional state event through the delivered capsule runtime, stage only the written file and commit through the delivered commit primitive, release the lock, and report.
+
+The transaction is total: every path returns a classified outcome, the lock is always released, and a refusal returns before any byte is visible. A late refusal — the capsule append refusing, or the commit primitive refusing — restores the file's previous bytes, so the stored state is never ahead of what landed.
+
+Three facts motivate the protocol. A hand edit must be detectable rather than silently accepted, so the stored bytes are compared with the committed blob. A stale or concurrent writer must be refused rather than lose an update, so the write names the revision and the generation it read. A retry must not duplicate a record, so the write carries an idempotency key whose applied result is recorded in the file itself.
+
+## 2. Business Context
+
+### 2.1 Problem Statement
+
+- **Problem:** A tool write that compares only a file with its committed version has no declared expected state. A retry, a concurrent write or a stale reader can misattribute or lose an update, and a classification that raises no content revision is invisible to a content-only check. Because the working state is an artifact, a single bad edit can refuse the whole landing chain.
+- **Affected Users:** The `@pm` agent and every typed writer; reviewers and auditors reading the commits; operators recovering from a busy or stale lock.
+- **Business Impact:** The transaction makes a corrupt, concurrent, stale or replayed write an expressible, classified refusal instead of a silent overwrite, and it leaves durable evidence of exactly which revision, generation and key landed.
+
+### 2.2 Goals & Success Metrics
+
+- **Primary Goal:** One ordered write path in which a write that does not validate changes nothing and a stale or concurrent write is refused, never lost.
+- **KPIs:** 0 writes that land without passing every validation step; 0 lost or misattributed updates under a concurrent or stale attempt; 0 idempotent replays that append a second revision or a second event.
+
+## 3. User Experience & Functionality
+
+### 3.1 The declared order
+
+| # | Step | Refusal |
+|---|---|---|
+| 1 | Resolve the change and the single change folder | The delivered folder-resolution codes (`capsule.folder-absent`, `capsule.folder-ambiguous`) |
+| 2 | Acquire the per-change lock | `change.lock.busy` (retryable) |
+| 3 | Parse the stored document and check it is valid | `change.schema.invalid` |
+| 4 | Check the idempotency receipt | A replay returns the recorded report and writes nothing |
+| 5 | Compare the stored bytes with the committed blob | `change.file.diverges` |
+| 6 | Check the expected content revision | `change.revision.stale` (reports the observed revision) |
+| 7 | Check the expected state generation | `change.generation.stale` (reports the observed generation) |
+| 8 | Check the declared writer role | `change.schema.invalid` (an undeclared role) |
+| 9 | Transform the document and validate the whole file | `change.schema.invalid` (first issue's field and detail) |
+| 10 | Emit canonical bytes to a same-directory temporary and rename over the target | Write failure, classified by the edge |
+| 11 | Append the optional state event through the delivered capsule runtime | The classified capsule code; the file is restored |
+| 12 | Stage only the written file and commit through the delivered commit primitive | The primitive's classified code; the file is restored |
+| 13 | Recompute the generation, release the lock, report | — |
+
+A write that names no expected revision or generation is admitted; the check is a declared expectation, not a mandatory one. A first write with no stored file starts from the verified-empty document and lands revision `1`.
+
+### 3.2 The per-change lock
+
+The lock is one exclusive file under the host-local state area, at `<state root>/change-locks/<changeRef>.lock`; it is never in the change folder and never committed, so no repository artifact depends on a host path. Acquisition is exclusive file creation with a bounded retry: at most 8 attempts at 25 ms through an injected sleeper.
+
+A lock that cannot be acquired is `change.lock.busy` — transient, retryable, consequence `not_landed` — and carries the attempt count and, when the port can report it, the lock's age. A lock older than the declared ten-minute staleness window is reported with its age (`overStale`) for an explicit operator recovery; a live lock is never stolen. The lock is released in a `finally` block on every path, including every refusal.
+
+### 3.3 Expected revision and state generation
+
+The **content revision** is the file header's integer `revision`. A content write increments it; a refusal never does; an absent file is revision `0` until the first write lands revision `1`.
+
+The **state generation** is a deterministic token over the change's state, not over the file alone:
+
+```
+stateGeneration = "gen-" + sha256(canonicalJson({
+  ref,
+  eventCount,          // verified capsule event count
+  tailEventKey,        // the last verified event's key, when any
+  artifacts: [{ name, contentHash }, ...]   // the tool-written stored files, sorted by name
+}))[0..16]
+```
+
+The token is recomputed under the lock before and after the write. Because the event tail is part of the identity, a classification that raises no content revision still moves the generation, so a writer that read the old generation is refused `change.generation.stale` where a content-only check would have let it through. The report carries `generationBefore` and `generationAfter`; a state change is visible as a moved token.
+
+### 3.4 Idempotency
+
+The idempotency key is caller-supplied or derived as `idem-` plus the first 32 hex characters of a SHA-256 over the command family, the verb, the ref, the target item and the canonical payload, matching `^idem-[a-f0-9]{16,64}$`. The applied key and its closed outcome (`applied`) are recorded in the file header's `receipt`.
+
+When the same key arrives again, the transaction returns the recorded outcome as a successful report with `replayed: true` and an empty commit SHA, appends no second revision and no second state event, and leaves the file byte-identical. A replay is therefore safe for a caller that cannot tell whether its previous attempt landed.
+
+### 3.5 Validation on every write
+
+The whole file is validated before any byte is written:
+
+- the schema and its closed key sets, required fields and value types;
+- duplicate-key rejection at parse and the canonical byte cap (128 KiB);
+- the identifier grammar of the **injected** register value — not a second register parse; the composition edge maps the delivered loader's row facts into the contract value ([Identifier Register and Lint](feature-identifier-register.md));
+- reference resolution for `due`, `oq` and `cites`, with the change's own phase and decision identifiers and the cited-command policy injected where the composition supplies them; an absent phase or decision identifier list performs no membership check, while an absent command policy admits no command cite;
+- the secret scan over every string field.
+
+A failure returns the first issue's field and detail as `change.schema.invalid`, writes zero bytes and appends no event. The delivered phase-11 whole-change lint remains a gate; it is no longer the first validation a document receives.
+
+### 3.6 State events and the capsule
+
+A write that carries state — the owner signature that removes an owner-only flag — appends exactly one `change.classified` event through the delivered capsule append runtime, with the declared writer identity `contract` and payload `{ flag, reason, reference?, changeRef? }`. The delivered capsule contract applies unchanged: an empty capsule is completed by the runtime appending `capsule.opened` first, the change write-transaction lock precedes the per-capsule append lock in the delivered order, and the append is deduplicated by its event key. A torn tail, a damaged capsule, a non-contiguous sequence, a duplicate key or any delivered refusal refuses the whole typed write with the classified capsule code, and the file is restored, so the signature does not land. The append is non-gating for the delivered producer disclosures, which are unchanged; inside the typed write its refusal is the write's refusal.
+
+The capsule is append-only, so an event that has already been appended is not withdrawn by a later refusal: a commit refusal after a successful event append restores the file and leaves the one classification event it names. The event records the classification; the file states that no item changed.
+
+### 3.7 Staging and commit
+
+The transaction stages only the file it wrote and commits through the delivered `commit` primitive — no `git` shell-out and no second commit path. The primitive's staging and safety rules apply: only the written paths are staged, the safety scan runs before anything is staged, and a primitive refusal leaves the tree unchanged. The transaction supplies a rendered subject and, where it carries trailer lines, a body; the primitive admits a caller-rendered draft, sanitizes and validates it exactly like a generated one, and spends no transport tokens (see [Commit Primitive](feature-commit-primitive.md)).
+
+### 3.8 The report and the refusals
+
+A successful write reports the change ref, the file, the commit SHA, the revision before and after, the generation before and after, the idempotency key, the lint verdict `clean`, and `replayed`.
+
+| Code | Category | Retryable | Consequence | Fires when |
+|---|---|---|---|---|
+| `change.file.diverges` | user | false | `not_landed` | The stored file no longer matches the blob the tool committed. |
+| `change.canonical.diverges` | user | false | `not_landed` | The file does not re-emit byte for byte from its parsed values. |
+| `change.schema.invalid` | user | false | `not_landed` | The document does not conform to its schema (including an undeclared writer role). |
+| `change.revision.stale` | transient | true | `not_landed` | The expected revision is older than the stored revision. |
+| `change.generation.stale` | transient | true | `not_landed` | The expected generation differs from the observed one. |
+| `change.lock.busy` | transient | true | `not_landed` | The lock was not acquired within the retry budget. |
+| `change.repair.unsafe` | user | false | `not_landed` | A repair would change a parsed value, or the document does not parse. |
+| `change.repair.not-needed` | user | false | `not_landed` | The open-items file is already canonical. |
+
+All nine live under one `change` domain kind, map to the user-validation projection at exit `1`, and have no reused meaning; eight are this transaction's and the lint/repair refusals, and `change.decision.unknown` is raised by `decisions close`. The transaction itself raises the divergence, schema, revision, generation and lock codes plus whatever the capsule or the commit primitive returns; `change.canonical.diverges` is raised by the `--open-items` lint target and the two repair codes by `state repair` ([Typed Open-Items Store](feature-open-items-store.md)). A caller distinguishes retryable refusals (busy, stale revision, stale generation) from the ones that need a different action (divergence, schema, repair).
+
+## 4. Technical Architecture & Codebase Map
+
+| Path | Responsibility |
+|---|---|
+| `packages/core/src/domain/change-write-transaction.ts` | `runChangeWrite`: the ordered transaction, the injected runtime (clock, store, repository, decoder, lock, generation facts, validator, optional capsule), the refusal shape and the outcome. |
+| `packages/core/src/domain/change-lock.ts` | `acquireChangeLock`, `releaseChangeLock`, `changeLockPath`: the bounded retry, the typed busy refusal and the host-local path. |
+| `packages/core/src/domain/change-generation.ts` | `computeChangeGeneration` and `generationMoved`: the canonical JSON identity and the `gen-<n>` token. |
+| `packages/core/src/domain/change-open-items.ts` | Parsing, the canonical emission and the whole-file validation the transaction calls. |
+| `packages/core/src/domain/change-repair.ts` | The repair decision the repair path runs. |
+| `packages/core/src/contracts/change.ts` | The codes, the generation pattern, the idempotency-key shape, the lock budget and staleness window, the writer roles and the report type. |
+| `packages/adapters/src/file/change-open-items.ts` | The store port (`resolve`, `read`, `committedBlob`, `writeAtomic`, `restore`), the host-local lock port and the lock path. |
+| `packages/cli/src/production.ts` | The composition: one change store, the lock port and path, generation facts read from the verified capsule, the injected register-grammar value, the capsule append over the delivered producer port, and the commit primitive as the repository port. |
+
+The transaction lives in the pure domain tier and receives every dependency as a value. The adapter owns the filesystem and the lock file; the CLI edge owns the composition. Nothing in the pure tier reads a clock, a path or an environment value, and the register grammar stays one injected value.
+
+## 5. Non-Functional Requirements
+
+### 5.1 Security & Privacy
+
+- **Integrity.** The lock, the committed-blob comparison, the expected revision and generation, the canonical emission and the stage-only-written-files rule together make a hand edit, a concurrent write and a stale write visible and refused.
+- **Provenance.** A write records its role, its idempotency key and its commit; the commit trailer proves attribution by convention, not by identity.
+- **No ambient access.** No network call, provider call, credential resolution or harness read exists on the path.
+- **Bounded input.** The ref grammar, the revision, the generation shape and the idempotency-key shape are checked before the write; the file has a byte cap, a closed schema and a secret scan.
+
+### 5.2 Performance and determinism
+
+Lock acquisition is at most 8 attempts at 25 ms. The transaction performs one store read, one committed-blob read, two generation computations, one validation, one atomic write, at most one capsule append and one commit. Identical inputs and injected facts produce identical reports; the generation token is independent of read order because artifact names are sorted.
+
+## 6. Quality Assurance Strategy
+
+| Level | Suites | Scope |
+|---|---|---|
+| Behaviour — order and refusal | `tests/behaviour/change-write-transaction.test.ts`, `change-write-prevalidation.test.ts` | The declared order runs once, a refusal returns before any visible byte, the lock is always released, and a late refusal restores the previous bytes. |
+| Behaviour — lock | `tests/behaviour/change-write-lock.test.ts` | Contention, the attempt budget and delay, the retryable identity, the reported age and the staleness marker without theft. |
+| Behaviour — revision and generation | `tests/behaviour/change-write-revision.test.ts`, `change-write-generation.test.ts`, `capsule-classification-generation.test.ts` | A stale revision and a stale generation are refused with the observed value; a classification that raises no revision still moves the generation. |
+| Behaviour — idempotency | `tests/behaviour/change-write-idempotency.test.ts` | A replay returns the recorded result, appends no second revision and no second event, and leaves the file byte-identical. |
+| Checks | `tests/checks/change-write-determinism.test.ts`, `change-write-latency.test.ts`, `change-artifact-baseline-replay.test.ts` | Byte-identical repeats, the latency budget, and the pinned baseline replay of the validation verdicts. |
+
+The suites drive the real transaction through `tests/fixtures/change-txn/harness.ts`, which supplies an in-memory store, a fake lock port with a recorded sleeper, injected generation facts and a committing repository port, plus named mutants for each refusal. No suite touches the live tree or an ambient clock.
+
+## 7. Operational & Support
+
+The lock directory under the host-local state area is an artifact, not a record kind: it carries no schema identity or key prefix, never enters a record, an evidence list, an envelope or a derived document, and stays outside the state store's record set, salvage path and repair path ([State Layer](feature-state-layer.md)). An operator recovery from a stale lock is an explicit act on that file; nothing steals it automatically.
+
+Changing the order, the retry budget, the staleness window, the generation identity or the code set is a contract-data and domain change with its suites and this page; the write path stays one function, never a second implementation beside it.
+
+## 8. Dependencies & Risks
+
+- **Depends on** the store's schema and canonical emission ([Typed Open-Items Store](feature-open-items-store.md)).
+- **Depends on** the delivered commit primitive ([Commit Primitive](feature-commit-primitive.md)) for the only commit path; the draft admission and the repair trailers are that primitive's contract.
+- **Depends on** the delivered capsule runtime ([Change Capsule](feature-capsule.md)) for the state-event append, its lock order and its whole-write refusal rule.
+- **Depends on** the state layer ([State Layer](feature-state-layer.md)) for the host-local area the lock lives in.
+- **Risk — a live lock is stolen after a crash:** mitigated by reporting the age and the staleness marker instead of stealing; recovery is explicit.
+- **Risk — a replay duplicates an event:** mitigated by the header receipt and the capsule's own event-key dedup.
+- **Risk — a classification is invisible to a content check:** mitigated by the event tail participating in the generation token.
+- **Risk — a second commit path appears:** mitigated by the repository port being the delivered primitive and by the staging rule admitting only the written file.
+
+## 9. Glossary & References
+
+| Term | Definition |
+|---|---|
+| Write transaction | The ordered lock/revision/generation/idempotency/validate/rename/event/stage/commit sequence of one typed write. |
+| Per-change lock | The host-local exclusive file serializing writes of one change; bounded retry, never stolen while live. |
+| Expected revision | The content revision the writer read; a mismatch is `change.revision.stale`. |
+| State generation | `gen-<n>` over the event tail and the artifact digests; it moves on any state write, including a classification. |
+| Idempotency key | The `idem-` key whose applied result is recorded in the file header; a replay writes nothing. |
+| Receipt | The header's `{ key, outcome }` record of the last applied write. |
+| Committed-blob comparison | The stored-bytes-versus-committed-blob check that refuses a hand edit before anything else. |
+| Late refusal | A capsule or commit refusal after the file was written; the file's previous bytes are restored. |
+
+See also: the [open-items store](feature-open-items-store.md), the [commit primitive](feature-commit-primitive.md), the [change capsule](feature-capsule.md), the [state layer](feature-state-layer.md), the [blocker channel](feature-blockers.md), and the [change lifecycle guide](../../guides/change-lifecycle.md).

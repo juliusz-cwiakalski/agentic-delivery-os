@@ -16,7 +16,7 @@ import {
   TELEMETRY_VERDICT_UNAVAILABLE,
   TELEMETRY_VERDICT_WITHIN,
 } from "../../packages/core/src/contracts/index";
-import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/harness";
+import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/join-fixtures";
 import {
   foldTelemetryStore,
   makeBaselineRecord,

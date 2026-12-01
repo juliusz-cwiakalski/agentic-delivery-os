@@ -53,6 +53,13 @@ export type CommitActRequest = {
   readonly requiresBody: boolean;
   readonly dryRun: boolean;
   readonly baselineHead: string;
+  /**
+   * A caller-rendered message (GH-434 F-4/F-5): the typed write and the repair
+   * path hand the primitive a rendered subject and body carrying their declared
+   * trailer lines. It is sanitized and validated exactly like a generated draft
+   * and spends no transport tokens; absent means the delivered generation path.
+   */
+  readonly draft?: CommitMessageDraft;
   /** Present when an existing transition is the durable identity (convergence). */
   readonly existingTransitionId?: string;
   /**
@@ -169,6 +176,31 @@ const resolveMessage = async (
     }
 > => {
   const requiresBody = request.requiresBody || distinctAreas(staging) > 1;
+  if (request.draft !== undefined) {
+    const sanitized = sanitizeCommitMessage(request.draft, request.skeleton);
+    const lint = await ports.commitlint.check(sanitized);
+    const validation = validateCommitMessage({
+      draft: sanitized,
+      skeleton: request.skeleton,
+      requiresBody: false,
+      commitlint: lint,
+    });
+    if (!validation.valid) {
+      return {
+        ok: false,
+        code: "commit.commitlint-failed",
+        detail: validation.errors.join("; "),
+      };
+    }
+    return {
+      ok: true,
+      message: sanitized,
+      source: "template",
+      transport: "none",
+      tokenSpend: zeroSpend(),
+      failover: [],
+    };
+  }
   let spend = zeroSpend();
   let failover: { transport: CommitTransport; reason: string }[] = [];
   let feedback: readonly string[] = [];

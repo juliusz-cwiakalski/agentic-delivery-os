@@ -119,7 +119,10 @@ const rowOf = (value: unknown): MetricsBaselineRow | undefined => {
  */
 export const validateMetricsBaselineDocument = (document: unknown): MetricsBaselineLogRead => {
   if (!isRecord(document)) return invalid("document.not-a-mapping");
-  if (document.schema_version !== 2) return invalid("document.schema-version");
+  // GH-434: v3 is additive over v2; the v2 reader is retained for existing data.
+  if (document.schema_version !== 2 && document.schema_version !== 3) {
+    return invalid("document.schema-version");
+  }
   const sourceCommit = document.source_commit;
   if (!isNonEmptyString(sourceCommit)) return invalid("document.source-commit");
   const window = document.window;

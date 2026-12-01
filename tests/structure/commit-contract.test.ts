@@ -156,3 +156,17 @@ describe("TC-TIER-001 commit contracts are data-only and inventoried", () => {
     );
   });
 });
+
+describe("GH-434 the repair trailer identity is contract data", () => {
+  test("the two trailer keys are declared once, ordered, and the facts shape is typed", async () => {
+    const contracts = await import("../../packages/core/src/contracts/index");
+    expect([...contracts.COMMIT_REPAIR_TRAILER_KEYS]).toEqual(["Repaired-By", "Repaired-File"]);
+    expect(new Set(contracts.COMMIT_REPAIR_TRAILER_KEYS).size).toBe(2);
+    const source = readFileSync(join(ROOT, COMMIT_CONTRACT), "utf8");
+    expect(source).toContain("COMMIT_REPAIR_TRAILER_KEYS");
+    expect(source).toContain("CommitRepairTrailerFacts");
+    // The trailer lives in the message body, so the contract keeps one message
+    // contract: subject plus an optional body.
+    expect(source).not.toContain("Repaired-By: ");
+  });
+});

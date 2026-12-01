@@ -7,14 +7,17 @@
  * safety, commitlint, and session facts are injected fakes.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join, relative } from "node:path";
 import {
   nodePmNotesFileSystemFacts,
   parseConfigYaml,
   stagePmNotesPhaseEntry,
 } from "../../../packages/adapters/src/file";
 import { createGitCommitSeam } from "../../../packages/adapters/src/git";
-import { createCommitCommandDefinition } from "../../../packages/cli/src/commands/commit";
+import {
+  type CommitCommandRuntime,
+  createCommitCommandDefinition,
+} from "../../../packages/cli/src/commands/commit";
 import { createPhaseCommandDefinition } from "../../../packages/cli/src/commands/phase";
 import {
   createCommitCommandRuntime,
@@ -213,6 +216,7 @@ export type CommitHarness = {
   readonly events: string[];
   readonly phaseDefinition: CommandDefinition;
   readonly commitDefinition: CommandDefinition;
+  readonly commitRuntime: CommitCommandRuntime;
   runCommit(args: readonly string[], options?: { readonly json?: boolean }): Promise<CommitRun>;
   runPhase(args: readonly string[], options?: { readonly json?: boolean }): Promise<CommitRun>;
   runDefinition(
@@ -415,32 +419,31 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
   });
   const phaseRuntimeWithCommit = { ...facts, commit: extension };
   const phaseAtomicDefinition = createPhaseCommandDefinition(phaseRuntimeWithCommit);
-  const commitDefinition = createCommitCommandDefinition(
-    createCommitCommandRuntime(
-      {
-        store: commitStore,
-        changesDirectory: join(repo.root, "doc", "changes"),
-        fs: nodePmNotesFileSystemFacts(),
-        git: gitWithFaults,
-        safety: { scan: safety.scan },
-        commitlint,
-        transports: { coreInference: coreTransport, harnessOneShot: harnessTransport },
-        availability,
-        sessionFacts: () => sessionFacts,
-        phaseCommit: options.phaseCommit ?? true,
-        nowIso: () => clock.nextIso(),
-        newFenceToken,
-        readChangeFolder: () => COMMIT_CHANGE_DIRECTORY,
-        ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
-        ...(options.resolvedRef === undefined
-          ? { resolveRef: async () => ({ ref: COMMIT_REF, refSource: "branch" as const }) }
-          : options.resolvedRef === null
-            ? { resolveRef: async () => undefined }
-            : { resolveRef: async () => options.resolvedRef ?? undefined }),
-      },
-      { runtime: phaseRuntimeWithCommit, extension },
-    ),
+  const commitRuntime = createCommitCommandRuntime(
+    {
+      store: commitStore,
+      changesDirectory: join(repo.root, "doc", "changes"),
+      fs: nodePmNotesFileSystemFacts(),
+      git: gitWithFaults,
+      safety: { scan: safety.scan },
+      commitlint,
+      transports: { coreInference: coreTransport, harnessOneShot: harnessTransport },
+      availability,
+      sessionFacts: () => sessionFacts,
+      phaseCommit: options.phaseCommit ?? true,
+      nowIso: () => clock.nextIso(),
+      newFenceToken,
+      readChangeFolder: () => COMMIT_CHANGE_DIRECTORY,
+      ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+      ...(options.resolvedRef === undefined
+        ? { resolveRef: async () => ({ ref: COMMIT_REF, refSource: "branch" as const }) }
+        : options.resolvedRef === null
+          ? { resolveRef: async () => undefined }
+          : { resolveRef: async () => options.resolvedRef ?? undefined }),
+    },
+    { runtime: phaseRuntimeWithCommit, extension },
   );
+  const commitDefinition = createCommitCommandDefinition(commitRuntime);
 
   const runDefinition = async (
     definition: CommandDefinition,
@@ -513,6 +516,7 @@ export const createCommitHarness = (options: CommitHarnessOptions = {}): CommitH
     events,
     phaseDefinition: phaseAtomicDefinition,
     commitDefinition,
+    commitRuntime,
     runPhase: (args, runOptions) => runDefinition(phaseAtomicDefinition, "phase", args, runOptions),
     runCommit: (args, runOptions) => runDefinition(commitDefinition, "commit", args, runOptions),
     runDefinition,
@@ -552,3 +556,57 @@ export const withCommitHarness = async (
     harness.cleanup();
   }
 };
+
+/**
+ * Shape the harness's already-composed commit runtime as the typed write
+ * transaction's repository port (GH-434 M-1). The helper calls the same
+ * `runAct` the production composition calls, with a caller-rendered draft; it is
+ * a test seam over the one commit path, never a second one.
+ */
+export const commitRepositoryPort = (
+  harness: CommitHarness,
+): {
+  readonly commit: (request: {
+    readonly files: readonly string[];
+    readonly subject: string;
+    readonly body?: string;
+  }) => Promise<
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
+} => ({
+  commit: async (request) => {
+    const baselineHead = (await harness.commitRuntime.currentHead()) ?? "";
+    const outcome = await harness.commitRuntime.runAct({
+      mode: "standalone",
+      skeleton: {
+        ref: COMMIT_REF,
+        refSource: "argument",
+        type: "feat",
+        scope: COMMIT_REF,
+        breaking: false,
+      },
+      scope: {
+        paths: request.files.map((file) =>
+          isAbsolute(file) ? relative(harness.repo.root, file) : file,
+        ),
+        source: "plan-union",
+      },
+      requiresBody: false,
+      dryRun: false,
+      baselineHead,
+      draft: {
+        subject: request.subject,
+        ...(request.body === undefined ? {} : { body: request.body }),
+        breaking: false,
+      },
+    });
+    if (outcome.kind === "failure") {
+      return { ok: false, code: outcome.code, detail: outcome.detail ?? "refused" };
+    }
+    if (outcome.kind === "no-pending-work") {
+      return { ok: false, code: "commit.staging-blocked-untracked", detail: "nothing to commit" };
+    }
+    return { ok: true, sha: outcome.commitSha ?? "" };
+  },
+});

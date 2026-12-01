@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderSpendHuman } from "../../packages/core/src/domain/index";
 import { A02, A10_RECORDS } from "../fixtures/spend/cases";
-import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/harness";
+import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/join-fixtures";
 import { T0 } from "../fixtures/spend/transitions";
 
 describe("TC-SPEND-015 amplification events", () => {

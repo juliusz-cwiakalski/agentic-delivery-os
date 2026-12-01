@@ -63,7 +63,7 @@ describe("TC-EVT-074 additivity inventory", () => {
     expect(digest).toBe(baseline.lockfileSha256);
   });
 
-  test("no capsule event kind was added", () => {
+  test("the capsule event vocabulary is the declared thirteen-kind set", () => {
     expect([...CAPSULE_EVENT_KINDS]).toEqual([...baseline.capsuleEventKinds]);
   });
 
@@ -96,8 +96,9 @@ describe("TC-EVT-074 additivity inventory", () => {
     expect(ERROR_TABLE.filter((entry) => entry.domainKind === "events")).toHaveLength(3);
     // GH-309 adds the `repos` kind, GH-297 the `board` kind, GH-296 the
     // `ceremony` kind, GH-298 the `steer` kind, GH-299 the `metrics` kind,
-    // GH-295 the `supervise` kind, and GH-346 the `install` kind.
-    expect(kinds).toHaveLength(32);
+    // GH-295 the `supervise` kind, GH-346 the `install` kind, and GH-434 the
+    // `change` kind (its eight rows introduce one new domain kind).
+    expect(kinds).toHaveLength(33);
     expect(kinds.filter((kind) => kind === "install")).toHaveLength(1);
   });
 

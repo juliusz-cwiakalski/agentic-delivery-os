@@ -18,7 +18,9 @@ import type {
   DeliveryRequest,
   ProviderQualifiedIdentity,
   WorkItem,
+  MeasurementChangeRow,
 } from "#contracts";
+import { appendMeasurementRow } from "./measurement-row.js";
 import {
   BLOCKED_LABEL,
   CAPSULE_CONTRACT_VERSION,
@@ -3283,4 +3285,25 @@ export const renderCloseoutHuman = (data: CloseoutData): string => {
     text = `${bounded.join("\n")}\n`;
   }
   return text;
+};
+
+/**
+ * The additive closeout measurement operation (GH-434 F-9; AC-F9-1).
+ *
+ * One idempotent append of one row keyed by the change folder: a re-run reports
+ * `already-present` and the document is returned unchanged. It composes the pure
+ * row builder and the pure append; the writer and the reader stay at the edge.
+ */
+export type CloseoutMeasurementPlan = {
+  readonly outcome: "appended" | "already-present";
+  readonly row: MeasurementChangeRow;
+  readonly document: unknown;
+};
+
+export const planCloseoutMeasurement = (
+  document: unknown,
+  row: MeasurementChangeRow,
+): CloseoutMeasurementPlan => {
+  const result = appendMeasurementRow(document, row);
+  return { outcome: result.outcome, row, document: result.document };
 };

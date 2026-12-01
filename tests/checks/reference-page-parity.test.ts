@@ -13,6 +13,7 @@ const ROOT = process.cwd();
 const PAGE_ROOT = "doc/planning/oss-tooling/milestones/m1/commands";
 const M2_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m2/commands";
 const M4_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m4/commands";
+const M6_PAGE_ROOT = "doc/planning/oss-tooling/milestones/m6/commands";
 
 /** The per-command reference-page root (GH-288 DEC-13). */
 const pageFor = (command: string): string =>
@@ -48,7 +49,11 @@ const pageFor = (command: string): string =>
                                 ? `${M4_PAGE_ROOT}/products.md`
                                 : command === "clones"
                                   ? `${M4_PAGE_ROOT}/clones.md`
-                                  : `${PAGE_ROOT}/${command}.md`;
+                                  : command === "state"
+                                    ? `${M6_PAGE_ROOT}/state.md`
+                                    : command === "decisions"
+                                      ? `${M6_PAGE_ROOT}/decisions.md`
+                                      : `${PAGE_ROOT}/${command}.md`;
 const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };

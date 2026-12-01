@@ -276,3 +276,30 @@ const stringArrayFrom = (text: string, name: string): string[] => {
   }
   throw new Error(`${name} is missing`);
 };
+
+describe("GH-434 the additive spend identities", () => {
+  test("the delivered identity is byte-unchanged and the additive ones are declared", async () => {
+    const contracts = await import("../../packages/core/src/contracts/index");
+    expect(contracts.SPEND_DATA_SCHEMA_ID).toBe("delivery.spend.v1");
+    expect(contracts.SPEND_JOIN_SCHEMA_ID).toBe("delivery.spend.join.v1");
+    expect(contracts.SPEND_CHANGE_SCHEMA_ID).toBe("delivery.spend.change.v1");
+    expect([...contracts.SPEND_CHANGE_FIGURES]).toEqual([
+      "MET-TOKENS-PHASE",
+      "MET-TOKENS-GATE",
+      "MET-CATCHES-GATE",
+      "MET-ROUNDS-GATE",
+    ]);
+    expect([...contracts.SPEND_CHANGE_BREAKDOWNS]).toEqual(["role", "phase", "gate"]);
+    expect([...contracts.SPEND_JOIN_DIMENSIONS]).toEqual(["phase", "gate"]);
+    expect([...contracts.SPEND_CHANGE_FLAGS]).toEqual(["--ref", "--phase", "--by"]);
+    expect([...contracts.SPEND_FLAGS]).toEqual([
+      "--ref",
+      "--phase",
+      "--amplification",
+      "--breakdown",
+      "--window-evidence",
+      "--from",
+      "--through",
+    ]);
+  });
+});

@@ -610,6 +610,7 @@ export {
   type CommitChildRunnerResult,
   createGitCommitSeam,
   type GitCommitSeamOptions,
+  readCommittedFile,
 } from "./commit.js";
 export {
   createGitFetchSeam,

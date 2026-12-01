@@ -112,6 +112,8 @@ describe("TC-EVT-064 mount negative controls", () => {
       "loop",
       "provider",
       "push",
+      "state",
+      "decisions",
       "sync",
     ]);
     expect([...coverageCommands].sort()).toEqual([...PROMPT_REQUIRED_COMMANDS].sort());

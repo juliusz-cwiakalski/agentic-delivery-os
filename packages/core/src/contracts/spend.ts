@@ -205,6 +205,141 @@ export type SpendReport = {
   readonly reconciliation: TelemetryReconciliation;
 };
 
+/** The additive cost-join result schema identifier (DM-6, appendix C). */
+export const SPEND_JOIN_SCHEMA_ID = "delivery.spend.join.v1" as const;
+
+/** The additive spend-change report schema identifier (DM-7). */
+export const SPEND_CHANGE_SCHEMA_ID = "delivery.spend.change.v1" as const;
+
+/** The closed breakdown vocabulary of the `change` subcommand (AC-F8-2). */
+export const SPEND_CHANGE_BREAKDOWNS = ["role", "phase", "gate"] as const;
+export type SpendChangeBreakdown = (typeof SPEND_CHANGE_BREAKDOWNS)[number];
+
+/** The four cost figures the cost join produces (DM-6, DM-8). */
+export const SPEND_CHANGE_FIGURES = [
+  "MET-TOKENS-PHASE",
+  "MET-TOKENS-GATE",
+  "MET-CATCHES-GATE",
+  "MET-ROUNDS-GATE",
+] as const;
+export type SpendChangeFigureId = (typeof SPEND_CHANGE_FIGURES)[number];
+
+/** One join attribution dimension (DM-6). */
+export const SPEND_JOIN_DIMENSIONS = ["phase", "gate"] as const;
+export type SpendJoinDimension = (typeof SPEND_JOIN_DIMENSIONS)[number];
+
+/** The source counts a join report reconciles (DM-6). */
+export type SpendJoinBasis = {
+  readonly telemetryRecords: number;
+  readonly capsuleEvents: number;
+  readonly attributed: number;
+  readonly unattributed: number;
+  readonly missing: number;
+  readonly ambiguous: number;
+};
+
+/** One phase the join attributed telemetry to (DM-6). */
+export type SpendJoinPhase = {
+  readonly phase: string;
+  readonly tokensByClass: SpendTokenTotals;
+  /** The token classes no attributed record carried: absent, never zero-made. */
+  readonly absentClasses: readonly string[];
+  readonly sessions: number;
+  /** Null when no attributed record carried a sourced duration. */
+  readonly minutes: number | null;
+  readonly runIds: readonly string[];
+};
+
+/** One gate the join attributed telemetry to (DM-6). */
+export type SpendJoinGate = {
+  readonly gateSet: string;
+  readonly phase?: string;
+  readonly tokensByClass: SpendTokenTotals;
+  readonly rounds: number;
+  readonly findingsByCategory: Readonly<Record<string, number>>;
+  readonly materiality: Readonly<Record<string, number>>;
+  readonly runIds: readonly string[];
+};
+
+/** One telemetry record with no phase or gate candidate (DM-6). */
+export type SpendJoinUnattributed = {
+  readonly runId: string;
+  readonly tokensByClass: Readonly<Partial<SpendTokenTotals>>;
+  readonly reason: string;
+};
+
+/** One phase or gate event with no telemetry record (DM-6). */
+export type SpendJoinMissing = {
+  readonly dimension: SpendJoinDimension;
+  readonly key: string;
+  readonly runId?: string;
+  readonly reason: string;
+};
+
+/** One telemetry record matching more than one candidate (DM-6). */
+export type SpendJoinAmbiguous = {
+  readonly runId: string;
+  readonly candidates: readonly string[];
+};
+
+/** One disclosed per-phase disagreement between the two attributions (AC-F8-1). */
+export type SpendAttributionDivergence = {
+  readonly phase: string;
+  readonly runIdTokens: number;
+  readonly reportTokens: number;
+  readonly delta: number;
+  readonly counts: {
+    readonly runIdRecords: number;
+    readonly reportRecords: number;
+  };
+};
+
+/** The `delivery.spend.join.v1` result (DM-6, appendix C). */
+export type SpendJoinResult = {
+  readonly schemaId: typeof SPEND_JOIN_SCHEMA_ID;
+  readonly ref: string;
+  readonly basis: SpendJoinBasis;
+  readonly phases: readonly SpendJoinPhase[];
+  readonly gates: readonly SpendJoinGate[];
+  readonly unattributed: readonly SpendJoinUnattributed[];
+  readonly missing: readonly SpendJoinMissing[];
+  readonly ambiguous: readonly SpendJoinAmbiguous[];
+  readonly attributionDivergence: readonly SpendAttributionDivergence[];
+};
+
+/** One per-phase cost entry of the change report (DM-7). */
+export type SpendChangePhaseCost = {
+  readonly phase: string;
+  readonly tokensByClass: SpendTokenTotals;
+  readonly absentClasses?: readonly string[];
+  readonly sessions: number;
+  readonly minutes: number | null;
+};
+
+/** One per-gate cost entry of the change report (DM-7). */
+export type SpendChangeGateCost = {
+  readonly gateSet: string;
+  readonly phase?: string;
+  readonly rounds: number;
+  readonly findings: number;
+  readonly tokensByClass: SpendTokenTotals;
+};
+
+/** The four figures, each read from the join and never zero-filled (DM-7). */
+export type SpendChangeFigures = Readonly<Record<SpendChangeFigureId, number>>;
+
+/** The `delivery.spend.change.v1` projection (DM-7). */
+export type SpendChangeReport = {
+  readonly schemaId: typeof SPEND_CHANGE_SCHEMA_ID;
+  readonly ref: string;
+  readonly report: SpendReport;
+  readonly phases: readonly SpendChangePhaseCost[];
+  readonly gates: readonly SpendChangeGateCost[];
+  readonly figures: SpendChangeFigures;
+  readonly join: SpendJoinResult;
+  readonly attributionDivergence: readonly SpendAttributionDivergence[];
+};
+
 /** The counts dropped from each truncation tail (PIN-3, DM-6). */
 export type SpendTruncation = {
   readonly agents: number;
@@ -336,6 +471,8 @@ export type SpendCommandRuntime = {
   readonly report: (selection: SpendSelection) => SpendCommandOutcome;
   /** The window-scoped zero-spend read (GH-294 F-6); required for the `--window-evidence` form. */
   readonly windowEvidence?: (request: SpendWindowEvidenceRequest) => SpendWindowEvidenceOutcome;
+  /** The `spend change` read (GH-434 F-8): the delivered report plus the runId join. */
+  readonly change?: (selection: SpendChangeSelection) => SpendChangeRead;
 };
 
 /** The declared `--amplification` human-emphasis flag name. */
@@ -431,4 +568,23 @@ export type SpendWindowEvidenceRequest = {
 /** The outcome the injected spend runtime returns for a window-evidence read. */
 export type SpendWindowEvidenceOutcome =
   | { readonly ok: true; readonly data: SpendWindowEvidence }
+  | { readonly ok: false; readonly error: SpendCommandFailure };
+
+/** The `spend change` subcommand's own flag grammar (GH-434 F-8, AC-F8-2). */
+export const SPEND_CHANGE_FLAGS = ["--ref", "--phase", "--by"] as const;
+
+/** The `spend change` selection: the resolved ref, its phase and the breakdown. */
+export type SpendChangeSelection = {
+  readonly workItemRef: string;
+  readonly phase?: SpendPhaseId;
+  readonly breakdown?: SpendChangeBreakdown;
+};
+
+/** The landed/live read the `spend change` handler consumes (DM-7). */
+export type SpendChangeRead =
+  | {
+      readonly ok: true;
+      readonly report: SpendReport;
+      readonly join: SpendJoinResult;
+    }
   | { readonly ok: false; readonly error: SpendCommandFailure };
