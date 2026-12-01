@@ -143,6 +143,24 @@ merge decision.
 
 ## ADMISSION PREFLIGHT
 
+A lane's seat binding is resolved once, immediately after the provider profile
+nomination and before the credential preflight and the lease claim. The binding set
+carries one entry per **roster agent** — every seat name the configuration
+declares, every `agentOverrides` key, and the agent definitions present in the
+checkout the dispatch runs from — with the agent identity, the seat the binding
+seat resolution yields, that seat's resolved model, and the agent's own variable
+name. Any roster agent the nominated profile binds no seat for, including an agent
+definition in the checkout that no profile binds, refuses pre-session through the
+delivered `provider.profile.invalid` at exit `1`: no lease, worktree, attempt,
+divergence, handover, lane, or queue record, no event, no spawn and no resume. The
+bounded `error.summary` reads `profile <profile> does not bind seat <seat>
+(<bound>/<required> seats bound; unbound: <seat>[, <seat>…][ +<n> more])`, with the
+seats in roster order, at most three named, and each value single-lined and bounded
+to 64 characters. The remediation is the delivered row's: correct the profile. An
+agent that exists only in a machine-global installation and in no checkout
+definition is not in the roster, cannot be refused, and appears only as the
+`unbound` verdict on the read surfaces.
+
 Before `claimLease` and before any spawn or resume, and after harness resolution
 and input validation, dispatch resolves the declared truth-read credential
 reference `github-read` (the exact environment key `GITHUB_TOKEN`) and performs
@@ -262,6 +280,18 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
   computable, computed with at most one bounded lane-sync family read per answer
   and at most two bounded read-only local git invocations per lane, with no network
   call and no append, and carrying no merge authority ([sync reference page](../../m4/commands/sync.md)).
+  It carries the additive seat members: `seats` — the lane's binding set, one entry
+  per roster agent in roster order (`agent`, `seat` or `null`, `model` or `null`,
+  `variable`), bounded at 32 entries with a counted truncation, rendered as one
+  `seat agent=… name=… model=… variable=…` line per seat — and `seatVerification` —
+  the live comparison, `seatVerificationBasis` (`recorded` or `resolved-at-read`),
+  `seatVerificationAt`, `seatVerificationCounts`, the per-entry
+  `seatVerification agent=… session=… recorded=… binding=… verdict=…` lines, and a
+  counted truncation. `resolved-at-read` marks a pre-change lane whose set was
+  resolved from the current configuration and is disclosed rather than recorded. A
+  lane with neither a recorded set nor a nomination answers no seat member at all.
+  The read costs at most one bounded identity-only store projection and no
+  account figure is carried ([dispatch engine](../../../../../spec/features/feature-dispatch-engine.md#lane-view)).
 - `is-delivering` answers a boolean: `ref` set for the per-ref form (no `refs`
   list), `ref=null` with up to 20 `refs` and one truncation fact for the
   repository-wide form. Exit `0` when in progress and `1` when not; the JSON

@@ -33,7 +33,8 @@ Text: one line per lane with state and reason. Envelope `data` (schema
 `delivery.lanes.v1`): `lanes[]` (`id`, `ref`, `state`, `reason`, `lease`,
 `leaseScope`, `restarts`, `amplification`, `amplificationWarning`,
 `weightClass`, and the additive optional `leaseHolder`, `worktreePath`, `until`,
-and `behind`), `findings[]`, `degraded[]`, `truncated`, `counts`.
+`behind`, `seatBounds`, `seats`, and `seatVerification`), `findings[]`,
+`degraded[]`, `truncated`, `counts`.
 
 `behind` is the additive advisory boolean (GH-412): `true` when the lane's branch
 does not contain the base head its newest `dispatch.lane-sync` record fetched (and
@@ -42,6 +43,21 @@ when computable, costs at most one bounded lane-sync family read per answer
 (taken only when a listed lane has a worktree path) and at most two bounded
 read-only local git invocations per lane, and carries no merge authority. A lane
 whose fact is absent renders byte-identically to a lane without it.
+
+`seatBounds` is the additive bounded summary (GH-422) of a lane's record-only seat
+binding: `bound` (the seats the lane binds), `diverged` (its differing
+`(attempt, session, agent)` identities in the stored fold, so a seat that ran two
+models counts once), and `verifiedAt` when a verification record exists. It is two
+integers and one optional instant and carries no array member, so it has no
+truncation and renders as a `seatBounds=bound:…,diverged:…,verifiedAt:…` suffix on
+the lane's own line. It is present for every lane that carries a recorded seat set
+or a stored verification and absent, byte-identically, for a lane with neither. The per-seat list (`seats`, bounded at 32 with the record's
+own counted truncation) and the stored verification's entries (`seatVerification`,
+at most 64) ride the `lanes show <ref>` lane only; `lanes list` strips them, so the
+list form stays a bounded table. The join costs at most one bounded
+`dispatch.seat-binding` family read per answer, taken only when at least one listed
+lane carries a recorded set or a nomination; a lane population with neither pays
+none and renders byte-identically to the delivered output.
 
 ## EXIT STATUS
 
@@ -116,7 +132,8 @@ set is `delivering`, `idle-with-reason`, `parked`, `merge-ready`, `in-review`,
 `parked:<cause>` over the closed cause set. Each lane carries its lease holder
 and scope when held, `restarts` and `amplification` from the delivered economics
 fold (`null` plus a warning when underivable), its weight class, and the additive
-optional `leaseHolder`, `worktreePath`, `until`, and `behind` facts (GH-412).
+optional `leaseHolder`, `worktreePath`, `until`, `behind`, `seatBounds`, `seats`,
+and `seatVerification` facts (GH-412, GH-422).
 
 Machine envelope: `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts`.
 An empty queue is an explicit observed-empty with counts. `show` returns one

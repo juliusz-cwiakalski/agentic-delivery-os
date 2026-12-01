@@ -3,12 +3,12 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0081"]
 ---
 
 # Engine-first delivery operations
@@ -236,7 +236,8 @@ re-persisted. All four read only typed state: no ledger append, no fence, no
 process start, no deletion, no network call, and no read of
 `tmp/deliver-ticket/**` or `.ai/local/delivery/**`. One `status` answer costs at
 most one bounded lane read, one bounded park-record read, one bounded
-lane-push-record read, and one bounded artifact or transcript read.
+lane-push-record read, one bounded lane-sync family read, one bounded identity-only
+store projection read for the seats, and one bounded artifact or transcript read.
 
 **Inspect a live delivery.** `dispatch status <ref>` reports `delivering`,
 `marker` (`active`, `terminal`, or `absent`), `probe` (`live`, `dead`, `unknown`,
@@ -260,6 +261,35 @@ the lane recorded a push. Read it as:
   mechanism for the lane itself.
 - `probe=unknown` (an unreadable process table) never asserts staleness: the
   durable state stands, and the answer says so rather than guessing.
+
+**Read the seats.** The same answer carries the lane's seat binding and its
+comparison against what the harness actually recorded. `seats` is one line per
+roster agent — `seat agent=<agent> name=<seat> model=<model> variable=<variable>` —
+in roster order, bounded at 32 entries with a counted `seatsTruncation`. The
+comparison reads `seatVerificationBasis`, `seatVerificationAt`,
+`seatVerificationCounts`, and one `seatVerification` line per recorded group
+(`session`, `recorded`, `binding`, `verdict`), bounded at 64 entries. Read it as:
+
+- `seatVerificationBasis=recorded` means the lane record itself carries the
+  binding that was resolved at admission. `resolved-at-read` means a lane that ran
+  before the binding existed: the set was resolved from the current configuration
+  at read time, is disclosed as non-authoritative, and is never written back. A
+  lane the record has no set and no nomination for answers no seat member at all —
+  never an empty list and never an implied match. A store the read cannot open
+  answers the seats alone, with no `seatVerification` member.
+- `verdict=diverged` is a real finding: the recorded model differs from the
+  binding. `unbound` names an agent that ran with no binding entry — an agent no
+  profile binds, a harness built-in, or a definition installed only in the machine-
+  global configuration. Neither is fixed by re-running the query or silencing the
+  record; the remediation is the configuration (declare the seat, put the agent's
+  definition in the checkout, or remove the definition), and a `diverged` verdict
+  can also mean a machine-wide harness configuration outranks the repository's.
+- A seat that ran two models appears as two `seatVerification` lines and **one**
+  differing identity, because the fold counts a `(attempt, session, agent)`
+  identity once. `lanes list` answers the fleet question with
+  `seatBounds=bound:<n>,diverged:<n>,verifiedAt:<instant>`; `lanes show <ref>`
+  carries the per-seat list and the stored verification entries. No surface carries
+  a cost or token figure.
 
 **Gate on `is-delivering`.** Use the per-ref form when one delivery is in
 question and the ref-less form to ask whether the repository is busy; the
@@ -451,7 +481,7 @@ contains the base, and is refused only when a merge would be needed.
 
 ## 6. Declared residuals
 
-Four limits are stated so an operator does not plan around capability that does not
+Eight limits are stated so an operator does not plan around capability that does not
 exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's
@@ -472,6 +502,26 @@ exist:
   default) at most, and no billable call after the park instant. There is no
   pre-session park; an unexpected peak charge is read against that bound before
   anything else is suspected.
+- **A machine-wide harness configuration can still outrank the repository's own.**
+  The committed binding block binds every roster agent, and the store pivot is what
+  catches a machine-wide or managed configuration that wins anyway: the divergence
+  is recorded and shown, never prevented. Prevention covers what the repository
+  owns; the pivot covers the rest.
+- **An agent outside the roster is detected, not prevented.** A harness built-in, or
+  a definition installed only in the machine's global configuration and declared in
+  no checkout definition, cannot be bound by any committed configuration and cannot
+  be refused at admission. It appears as the `unbound` verdict on the first
+  verification pass. Putting its definition in the checkout and giving it a seat is
+  the remediation.
+- **A lane dispatched under another brand identity binds none of the block's 25
+  names.** The committed block pins this repository's primary working name
+  (`OC_JAISHIP_…`). The `delivery-os` compatibility alias, or a
+  `<PREFIX>WORKING_NAME`-family variable in the launching shell, makes the lane
+  compute its record's names under that identity: the block's names never reach the
+  child, none of them supplies a model, and the pivot reports the 24 seats outside
+  `pm`'s per-spawn `--model` belt as differing. It is detected, never prevented;
+  admission compares the profile to the roster and never the block to a resolved
+  prefix.
 
 The broader suites behind these contracts are specified in
 [Test Specification: Dispatch Engine](../quality/test-specs/test-spec-dispatch-engine.md)
