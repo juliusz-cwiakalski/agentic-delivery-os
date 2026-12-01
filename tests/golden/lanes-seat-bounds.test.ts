@@ -76,7 +76,7 @@ const facts = (): QueueLaneSeatFacts => {
   return computed;
 };
 
-const lanesWithSeats = (options: { readonly seatDetail?: boolean } = {}): QueueLanesData => {
+const lanesWithSeats = (): QueueLanesData => {
   const input = laneFacts();
   const schedule = computeQueueSchedule(input.facts, { next: 20 });
   return foldLanes({
@@ -84,7 +84,6 @@ const lanesWithSeats = (options: { readonly seatDetail?: boolean } = {}): QueueL
     economics: input.economics,
     degraded: input.degraded,
     seatFactsByLane: { [REF]: facts() },
-    ...(options.seatDetail === undefined ? {} : { seatDetail: options.seatDetail }),
   });
 };
 
@@ -116,10 +115,7 @@ describe("TC-SEATB-VIEW-003 the bounded seat summary and the single-lane detail"
       expect(lane.seatVerification).toBeUndefined();
       expect(lane.seats).toBeUndefined();
     }
-    const show = await runProgram(
-      ["lanes", "show", REF, "--json"],
-      programFor(lanesWithSeats({ seatDetail: true })),
-    );
+    const show = await runProgram(["lanes", "show", REF, "--json"], programFor(lanesWithSeats()));
     expect(show.exitCode).toBe(0);
     const shown = JSON.parse(show.stdout).data;
     const lane = shown.lanes[0];
@@ -157,7 +153,6 @@ describe("TC-SEATB-VIEW-003 the bounded seat summary and the single-lane detail"
       economics: input.economics,
       degraded: input.degraded,
       seatFactsByLane: { [REF]: computed },
-      seatDetail: true,
     });
     const lane = data.lanes.find((entry) => entry.ref === REF);
     if (lane === undefined) throw new Error("the lane is absent");

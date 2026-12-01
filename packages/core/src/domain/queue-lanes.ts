@@ -64,13 +64,12 @@ export type QueueLaneFoldInput = {
   readonly peakEnforcement?: QueuePeakEnforcement;
   /**
    * The ref-keyed seat facts join (GH-422 DM-9): the bounded summary on both
-   * forms, plus the per-seat list and the stored verification entries on the
-   * single-lane form only. The join contributes to existing rows only and
+   * forms, and the per-seat list with the stored verification entries, which
+   * the `lanes show` form keeps and the list form strips (the form is decided
+   * where the grammar is). The join contributes to existing rows only and
    * never mints one; a member-less lane renders exactly as today.
    */
   readonly seatFactsByLane?: Readonly<Record<string, QueueLaneSeatFacts>>;
-  /** Render the per-seat detail; the single-lane form sets it (DM-9). */
-  readonly seatDetail?: boolean;
 };
 
 const UNDERIVABLE_WARNING = "economics-underivable" as const;
@@ -195,15 +194,17 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
             : {
                 worktreePath: input.dispatchWorktreePaths[`${entry.repository}|${entry.ref}`],
               }),
-      // The seat join (GH-422 DM-9): the bounded summary on every form, the
-      // per-seat list and the stored entries on the single-lane form only.
+      // The seat join (GH-422 DM-9): the bounded summary on every form; the
+      // per-seat list and the stored entries ride the row and the command's
+      // list form strips them, because only the grammar knows which form is
+      // being answered.
       ...(() => {
         const facts = input.seatFactsByLane?.[entry.ref];
         if (facts === undefined) return {};
         return {
           seatBounds: facts.seatBounds,
-          ...(input.seatDetail !== true || facts.seats === undefined ? {} : { seats: facts.seats }),
-          ...(input.seatDetail !== true || facts.seatVerification === undefined
+          ...(facts.seats === undefined ? {} : { seats: facts.seats }),
+          ...(facts.seatVerification === undefined
             ? {}
             : { seatVerification: facts.seatVerification }),
         };

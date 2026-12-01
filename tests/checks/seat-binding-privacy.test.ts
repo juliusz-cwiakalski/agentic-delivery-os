@@ -267,7 +267,6 @@ describe("TC-SEATB-VIEW-004 privacy scan: the record and the three surfaces", ()
       economics: laneFacts().economics,
       degraded: laneFacts().degraded,
       seatFactsByLane: { [data.lanes[0]?.ref ?? "GH-320"]: computed },
-      seatDetail: true,
     });
     for (const text of [JSON.stringify(folded), renderLanesHuman(folded)]) {
       expect(classesIn(text)).toEqual([]);
