@@ -152,8 +152,10 @@ export {
 export {
   bindingSeatName,
   resolveSeatBindingSet,
+  type SeatBindingRecordValues,
   type SeatBindingResolutionInput,
   seatBindingRoster,
+  validatedSeatBindingRecordValues,
 } from "./seat-binding.js";
 export {
   createProfileTargetRecord,

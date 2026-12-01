@@ -20,9 +20,7 @@ export const declaredBindingEntries = (
   }));
 
 /** The values the session record carries for those entries (unbound omitted). */
-export const seatBindingRecordValues = (
-  set: SeatBindingSet,
-): Readonly<Record<string, string>> => {
+export const seatBindingRecordValues = (set: SeatBindingSet): Readonly<Record<string, string>> => {
   const values: Record<string, string> = {};
   for (const entry of set.entries) {
     if (entry.model !== null) values[entry.variable] = entry.model;

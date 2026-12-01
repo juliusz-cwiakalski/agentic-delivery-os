@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createLanesCommandDefinition } from "../../packages/cli/src/commands/lanes";
 import { laneSeatFacts } from "../../packages/core/src/app/dispatch-seat-binding";
 import { boundedLaneSeats } from "../../packages/core/src/contracts/dispatch";
+import { QUEUE_MAX_HUMAN_LINES } from "../../packages/core/src/contracts/index";
 import type {
   DispatchSeatBindingPayload,
   QueueLaneSeatFacts,
@@ -163,6 +164,53 @@ describe("TC-SEATB-VIEW-003 the bounded seat summary and the single-lane detail"
     const human = renderLanesHuman(data);
     expect(human).toContain(`seatsTruncation ${REF} kept:32,omitted:8`);
     expect(human.split("\n").filter((line) => line.startsWith(`seat ${REF} `))).toHaveLength(32);
+  });
+
+  test("the full-roster show emits the differing verdict before the matched ones", () => {
+    const entries = setOf().entries;
+    const verification: DispatchSeatBindingPayload = {
+      ref: REF,
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-full",
+      providerProfile: "delivery",
+      verifiedAt: VERIFIED_AT,
+      basis: "recorded",
+      entryCount: entries.length,
+      // Roster order, the LAST seat differing: without the differing-first
+      // emission the budget replaces that line with `+more`.
+      entries: entries.map((entry) => ({
+        sessionId: `session-${entry.agent}`,
+        agent: entry.agent,
+        seat: entry.seat,
+        bindingModel: entry.model,
+        recordedModel: entry.agent === "toolsmith" ? "other/model" : entry.model,
+        verdict: entry.agent === "toolsmith" ? ("diverged" as const) : ("matched" as const),
+      })),
+      counts: { matched: entries.length - 1, diverged: 1, unobserved: 0, unbound: 0 },
+    };
+    const computed = laneSeatFacts({
+      seats: boundedLaneSeats(entries),
+      newest: verification,
+    });
+    if (computed === undefined) throw new Error("seat facts are absent");
+    const input = laneFacts();
+    const schedule = computeQueueSchedule(input.facts, { next: 20 });
+    const data = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      seatFactsByLane: { [REF]: computed },
+    });
+    const human = renderLanesHuman(data);
+    const lines = human.split("\n").filter((line) => line !== "");
+    expect(lines.length).toBeLessThanOrEqual(QUEUE_MAX_HUMAN_LINES);
+    expect(lines).toContain("+more");
+    const verdictLines = lines.filter((line) => line.startsWith(`seatVerdict ${REF} `));
+    expect(verdictLines.length).toBeGreaterThan(0);
+    // The differing seat is emitted first, so the cut never hides it.
+    expect(verdictLines[0]).toContain("agent=toolsmith");
+    expect(verdictLines[0]).toContain("verdict=diverged");
+    expect(human).toContain("agent=toolsmith");
   });
 
   test("a member-less population keeps the delivered list table and shows no per-seat line", async () => {

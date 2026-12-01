@@ -26,7 +26,9 @@ import {
 import {
   bindingSeatName,
   resolveSeatBindingSet,
+  validatedSeatBindingRecordValues,
 } from "../../packages/core/src/provider/seat-binding";
+import { resolveBinding } from "../../packages/core/src/domain/harness-profile-propagation";
 import {
   parseProviderConfiguration,
   validateProfileConfiguration,
@@ -206,6 +208,76 @@ describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
     for (const entry of lanesSeatRows(seats)) expect(entry).toBe(true);
     // One resolution for the four consumers.
     expect(resolutions).toBe(1);
+  });
+
+  test("the lane's values come from the validated record, and a token collision is refused", () => {
+    const set = resolve(readProfiles(ROOT));
+    const viaRecord = validatedSeatBindingRecordValues({ set, namePrefix: NAME_PREFIX });
+    expect(viaRecord.ok).toBe(true);
+    if (!viaRecord.ok) return;
+    expect(viaRecord.value.names).toEqual(set.entries.map((entry) => entry.variable));
+    for (const entry of set.entries) {
+      expect(viaRecord.value.variables[entry.variable]).toBe(entry.model ?? undefined);
+    }
+    // Two identities whose tokens collide are refused, never one overwriting
+    // the other (DM-5's duplicate-name refusal on the lane's path).
+    const collision = validatedSeatBindingRecordValues({
+      set: {
+        profile: "delivery",
+        entries: [
+          {
+            agent: "spec-writer",
+            seat: "pm",
+            model: "zai-coding-plan/glm-5.4",
+            variable: "OC_JAISHIP_AGENT_SPEC_WRITER_MODEL",
+          },
+          {
+            agent: "spec_writer",
+            seat: "pm",
+            model: "zai-coding-plan/glm-5.4",
+            variable: "OC_JAISHIP_AGENT_SPEC_WRITER_MODEL",
+          },
+        ],
+      },
+      namePrefix: NAME_PREFIX,
+    });
+    expect(collision.ok).toBe(false);
+    if (collision.ok) return;
+    expect(collision.summary).toContain("provider.env-record.duplicate");
+  });
+
+  test("the binding set's pm model equals the belt's under the same selection map", () => {
+    const profiles = readProfiles(ROOT);
+    const delivery = profiles.profiles.delivery;
+    if (delivery === undefined) throw new Error("the delivery profile is absent");
+    // A substitution-applied map (the GH-377 shape): the seat's provider is
+    // unavailable and the selection lends it another model.
+    const selection = {
+      agentOverrides: delivery.agentOverrides,
+      seatModels: { pm: "zai-coding-plan/glm-5.4" },
+    };
+    const belt = resolveBinding(
+      { seats: delivery.seats, agentOverrides: delivery.agentOverrides },
+      selection,
+      "pm",
+    );
+    expect(belt.outcome).toBe("binding");
+    if (belt.outcome !== "binding") return;
+    const set = resolveSeatBindingSet({
+      profiles,
+      profileName: "delivery",
+      checkoutAgents: checkoutAgents(),
+      namePrefix: NAME_PREFIX,
+      seatModels: selection.seatModels,
+    });
+    // DM-3: the binding carries the pacing-applied value the belt uses, not the
+    // declared seat model.
+    expect(set.entries.find((entry) => entry.agent === "pm")?.model).toBe(
+      belt.binding.resolvedModel,
+    );
+    expect(set.entries.find((entry) => entry.agent === "pm")?.model).toBe(
+      "zai-coding-plan/glm-5.4",
+    );
   });
 });
 

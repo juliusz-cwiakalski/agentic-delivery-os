@@ -1197,6 +1197,9 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     // ordinals this invocation consumes); the envelope reports it.
     const persistedRestarts = restarts;
     let laneAppendFailed = false;
+    // A seat-binding verification append that the store refused is disclosed as
+    // bounded evidence; the pass never silently drops its one fact (review F-10).
+    let seatBindingAppendFailed = false;
     // The 1-based iteration ordinal within this dispatch; phase 5 increments it
     // per consumed restart.
     let iterationOrdinal = 1;
@@ -1210,9 +1213,10 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const budget = ports.restartBudget ?? 0;
     let resumeMode = ports.resumeMode;
     let prefillCostAcknowledged = ports.prefillCostAcknowledged;
-    // The one session identity this attempt held, set by a successful
-    // spawn/resume (GH-335 DM-8). A pre-session refusal leaves it unset.
-    let heldSessionId: string | undefined;
+    // The session identities this attempt held, in acquisition order; a later
+    // resume of the same session adds nothing. A pre-session refusal leaves the
+    // list empty (GH-335 DM-8, GH-422 F-5).
+    const heldSessionIds: string[] = [];
 
     /**
      * The lane record's additive `seats` block (GH-422 DM-4): the binding set
@@ -1230,45 +1234,60 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
      * The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4). ONE pass at ONE
      * qualifying write moment: exactly one bounded identity-only read, one
      * comparison, at most one appended record, append-on-change over the newest
-     * record for this attempt. A pass with no group to compare appends nothing,
-     * and a read that fails appends nothing (AC-F5-2: a torn store never
-     * overwrites a prior divergence and never becomes a zeroed verification).
+     * record for this attempt. The read covers EVERY session identity this
+     * attempt has held so far, and the projection walks each root's session
+     * tree, so a restart's earlier session is compared beside the new one. A
+     * pass with no group to compare appends nothing, a read that fails states
+     * nothing, and a comparison that cannot complete states nothing (AC-F5-2: a
+     * torn store never overwrites a prior divergence and never becomes a zeroed
+     * verification).
      *
      * The bound is per moment, so no per-invocation or per-lane count is
      * computed here: the moments are every later acquisition (a restart, or a
      * resume after a standing park) and the terminal classification, and the
      * lane total is the function of those facts its caller observes.
      */
-    const runSeatBindingPass = (observedSessionId: string): void => {
+    const runSeatBindingPass = (): void => {
       if (ports.seatBindingProjection === undefined || ports.seatBindingSet === undefined) return;
       if (nomination === undefined) return;
+      if (heldSessionIds.length === 0) return;
       const set = ports.seatBindingSet();
       if (set === undefined) return;
       let sessions: readonly SeatBindingProjectionSession[];
       try {
-        sessions = ports.seatBindingProjection({ sessionIds: [observedSessionId] });
+        sessions = ports.seatBindingProjection({ sessionIds: [...heldSessionIds] });
       } catch {
         // The store's own classified identity is never translated here; the
         // failed read simply states nothing (AC-F5-2).
         return;
       }
-      const payload = compareSeatBinding({
-        ref: ports.ref,
-        repository: ports.repository,
-        attemptId,
-        providerProfile: nomination.profile,
-        verifiedAt: ports.nowIso(),
-        set,
-        sessions,
-      });
-      if (payload.entryCount === 0) return;
+      // A comparison failure is disclosed as nothing appended; it must never
+      // reach the engine's fallback identity (review F-4).
+      const wrapped = (() => {
+        try {
+          return compareSeatBinding({
+            ref: ports.ref,
+            repository: ports.repository,
+            attemptId,
+            providerProfile: nomination.profile,
+            verifiedAt: ports.nowIso(),
+            set,
+            sessions,
+          });
+        } catch {
+          return undefined;
+        }
+      })();
+      if (wrapped === undefined) return;
+      if (wrapped.entryCount === 0) return;
       const read = readDispatchSeatBindings(ports.store);
       if (!read.ok) return;
       const newest = latestDispatchSeatBindingFor(read.records, ports.ref);
-      if (newest !== undefined && seatBindingEntryKey(newest) === seatBindingEntryKey(payload)) {
+      if (newest !== undefined && seatBindingEntryKey(newest) === seatBindingEntryKey(wrapped)) {
         return;
       }
-      appendDispatchSeatBinding(ports.store, ports.fenceToken, payload);
+      const appended = appendDispatchSeatBinding(ports.store, ports.fenceToken, wrapped);
+      if (!appended.ok) seatBindingAppendFailed = true;
     };
 
     const record = (input: {
@@ -1315,14 +1334,16 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         if (!terminal.ok) laneAppendFailed = true;
       }
       // The recorded pass (GH-422 F-5, DEC-8): the terminal classification is a
-      // qualifying write moment, and it runs the one pass any moment runs.
-      if (heldSession !== undefined) runSeatBindingPass(heldSession.sessionId);
+      // qualifying write moment, and it runs the one pass any moment runs over
+      // every session identity this attempt held.
+      if (heldSession !== undefined) runSeatBindingPass();
       // Disclosure refs are RESERVED ahead of the 16-slice (GH-347 AC-F1-3,
       // NFR-7): a resumability disclosure is never silently truncated away.
       // GH-386 joins the push parity verdict to the same reservation, beside
       // the lane-append disclosure, so parity evidence is never truncated.
       const attemptEvidenceRefs = [
         ...(laneAppendFailed ? ["lane:append-failed"] : []),
+        ...(seatBindingAppendFailed ? ["seat-binding:append-failed"] : []),
         ...(leaseLost ? ["lease:not-owned"] : []),
         ...(leaseRenewalFailure === undefined ? [] : ["lease:renewal-failed"]),
         ...(peakRecoveryAppendFailed ? ["park:recovery-append-failed"] : []),
@@ -1355,7 +1376,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
         ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
-        ...(heldSessionId === undefined ? {} : { sessionIds: [heldSessionId] }),
+        ...(heldSessionIds.length === 0 ? {} : { sessionIds: [...heldSessionIds] }),
         ...(ports.harnessBinding === undefined ? {} : { binding: ports.harnessBinding }),
         // GH-335 F-1/F-2: the recorded outcome facts this run actually holds.
         ...(ports.harnessFacts === undefined
@@ -1566,14 +1587,19 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         });
       }
 
-      heldSessionId = session.value.sessionId;
+      // A resume continues the same session, so the identity list keeps one
+      // entry per distinct session (the attempt's recorded list is a set).
+      if (!heldSessionIds.includes(session.value.sessionId)) {
+        heldSessionIds.push(session.value.sessionId);
+      }
       heldSession = session.value;
       // The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4): a session
       // acquisition that FOLLOWS an earlier acquisition — a restart re-entered
       // inside the run, or a resume after a standing park, which consumes no
       // restart budget — is a qualifying write moment. The first acquisition is
-      // not one. One pass per acquisition, one bounded read per pass.
-      if (acquiredEarlier) runSeatBindingPass(session.value.sessionId);
+      // not one. One pass per acquisition, one bounded read per pass, over every
+      // session identity the attempt has held so far.
+      if (acquiredEarlier) runSeatBindingPass();
       acquiredEarlier = true;
       // The active lane record at acquisition (GH-347 AC-F1-1, DM-1): written
       // as the handle is acquired, before any outcome is known. A pre-session

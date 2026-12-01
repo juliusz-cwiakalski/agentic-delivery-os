@@ -102,8 +102,22 @@ describe("GH-422 record-only marker: additive-optional, variable-only, mutually 
   });
 
   test("each marker alone validates", () => {
-    expect(resolve([{ name: "PATH" }, { name: "HOME" }, { name: "DELIVERY_WORK_PATH" }, { name: "OC_RECORD_ONLY", valueFrom: "record" }]).ok).toBe(true);
-    expect(resolve([{ name: "PATH" }, { name: "HOME" }, { name: "DELIVERY_WORK_PATH" }, { name: "OPTIONAL_ONLY", optional: true }]).ok).toBe(true);
+    expect(
+      resolve([
+        { name: "PATH" },
+        { name: "HOME" },
+        { name: "DELIVERY_WORK_PATH" },
+        { name: "OC_RECORD_ONLY", valueFrom: "record" },
+      ]).ok,
+    ).toBe(true);
+    expect(
+      resolve([
+        { name: "PATH" },
+        { name: "HOME" },
+        { name: "DELIVERY_WORK_PATH" },
+        { name: "OPTIONAL_ONLY", optional: true },
+      ]).ok,
+    ).toBe(true);
   });
 
   test("the marker is refused on a credential entry", () => {
@@ -128,7 +142,7 @@ describe("GH-422 record-only marker: additive-optional, variable-only, mutually 
       text.indexOf("export type HarnessEnvironmentCredential"),
       text.indexOf("export type HarnessEnvironmentEntry"),
     );
-    expect(variableBlock).toContain("valueFrom?: \"record\"");
+    expect(variableBlock).toContain('valueFrom?: "record"');
     expect(credentialBlock).not.toContain("valueFrom");
   });
 
@@ -153,7 +167,12 @@ describe("GH-422 record-only marker: additive-optional, variable-only, mutually 
           { kind: "variable", name: "OC_MISSING_RECORD_ONLY", valueFrom: "record" },
         ],
       },
-      parentEnvironment: { PATH: "/bin", HOME: "/home/probe", DELIVERY_WORK_PATH: "/lane", OC_MISSING_RECORD_ONLY: "hostile/model" },
+      parentEnvironment: {
+        PATH: "/bin",
+        HOME: "/home/probe",
+        DELIVERY_WORK_PATH: "/lane",
+        OC_MISSING_RECORD_ONLY: "hostile/model",
+      },
       credentials: { resolve: () => ({ ok: false as const, source: "fixture" }) } as never,
       record: { DELIVERY_WORK_PATH: "/lane" },
     });

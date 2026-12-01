@@ -295,7 +295,6 @@ export const envRecordNameForSeat = (
 export const envRecordNameForAgent = (agentName: string, namePrefix: string): string =>
   `OC_${namePrefixOf(namePrefix)}_AGENT_${nameToken(agentName)}_MODEL`;
 
-
 /** Build, serialize, and validate the resolved model environment as data records. */
 export const buildProfileEnvRecord = (
   input: ProfileEnvRecordInput,

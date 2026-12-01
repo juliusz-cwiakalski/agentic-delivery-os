@@ -900,10 +900,7 @@ describe("GH-422 seat-binding invariant binding", () => {
     try {
       cpSync(join(ROOT, ".opencode"), join(directory, ".opencode"), { recursive: true });
       mkdirSync(join(directory, ".jaiship"), { recursive: true });
-      cpSync(
-        join(ROOT, ".jaiship/config.yaml"),
-        join(directory, ".jaiship/config.yaml"),
-      );
+      cpSync(join(ROOT, ".jaiship/config.yaml"), join(directory, ".jaiship/config.yaml"));
       const path = join(directory, ".opencode/opencode.jsonc");
       writeFileSync(
         path,

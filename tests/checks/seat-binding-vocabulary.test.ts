@@ -56,7 +56,10 @@ describe("TC-SEATB-ADMIT-003 the vocabulary is unchanged", () => {
       newDivergenceId: () => "DIV-1",
       readTruth: async () => readsFrom(),
       nominate: () => ({ ok: true, profile: "delivery" }),
-      seatBindingCoverage: () => ({ ok: false, summary: "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)" }),
+      seatBindingCoverage: () => ({
+        ok: false,
+        summary: "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+      }),
       claimLease: () => ({ ok: true, leaseId: "lease-1" }),
       releaseLease: () => true,
       phaseLedger: { completed: 0, total: 9, variant: "full" },

@@ -1042,3 +1042,71 @@ notes:
       across 1 632 files), so this commit is the only delta.
     type: info
     date: "2026-12-01"
+  - text: >-
+      Remediation pass, plan phase 10 ("Code Review Remediation (Iteration 1)",
+      plan v1.11), scope declaration recorded before the remediation commit.
+      Phase 10's declared scope covers every path this pass edits, the nine the
+      review's F-6 lists included (`.opencode/README.md`, the six delivery paths
+      it names, and the two reconciliation pages
+      `doc/guides/opencode-model-configuration.md` and
+      `doc/overview/architecture-overview.md`), so the nine are DECLARED by the
+      plan revision and require no further deviation. Two paths the pass also
+      touches are inside phase 10's folder and glob declarations rather than its
+      explicit file list: `tests/fixtures/seat-binding/store.ts` (the new store
+      A fixture, under the declared `tests/fixtures/seat-binding` folder) and
+      `packages/core/src/provider/seat-binding.ts` (the declared
+      `packages/core/src/*/seat-binding*.ts` glob, which gains the
+      `validatedSeatBindingRecordValues` helper). The review artifact
+      `doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/code-review/review-iter-1.yaml`
+      lands with this commit as the review of record. The pass is remediation of
+      the review inside phase 10, and no plan edit of its own is made.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 10 remediation, review finding by finding, with the plan's
+      ordered items in brackets. [1/F-1] `pnpm exec biome format --write` over
+      the sixteen files the review named plus the three the first run added
+      (`production.ts`, `dispatch-seat-binding.ts`, `harness-seat-binding.ts`
+      were already formatted by the pass), 19 files formatted, `biome format .`
+      then reports no error over 3 384 files. [2/F-2] the identity-only
+      projection now walks the session tree from each requested root (children
+      by `parent_id`, breadth-first, bounded by the capture's
+      `HARNESS_MAX_SESSIONS`, identity-only, one projection session per node)
+      and the child-session arm is on the delivered `ses_root`/`ses_child_a`
+      fixture and on the new store A. [3/F-3] every recorded pass and `dispatch
+      status` read every root session id the attempt/lane records carry
+      (`heldSessionIds` accumulated and de-duplicated in `runDispatch`;
+      `laneSeatSessionIds` for the live read), with an arm asserting the
+      requested list after a restart. [4/F-2] reference-host-pivot.md rewritten
+      from a fresh read: 64 nodes, 64 groups, 63 `matched` + 1 `diverged`
+      (`pm`), 11 seats, 7 multi-group seats, `resolved-at-read`, no account
+      figure, and a corrected §7 that states the store holds a 116-node tree and
+      the read is bounded at 64. [5/F-4] the gate and the read-time resolver now
+      use the current selection's substitution-applied `seatModels` when that
+      selection is the recorded profile, proven by an arm comparing `pm`'s
+      binding model to `resolveBinding`'s. [6/F-5] the lane's values come from
+      `validatedSeatBindingRecordValues` over `buildProfileEnvRecord`'s data-v1
+      record (duplicate-name refusal, the prefix-derived name allowlist, the
+      record limits), proven by an equality arm and a colliding token-pair
+      refusal. [7/F-7] `verdictOf` returns `unbound` for a null-seat entry, with
+      the partial-entry arm. [8/F-8] the comparison is total: the shrink-to-fit
+      loop cuts entries with a counted `truncation` instead of throwing, and
+      both callers are guarded/measured. [9/F-12] a refused verification append
+      sets `seat-binding:append-failed` on the attempt, with an arm that throws
+      from a store wrapper. [10/F-9] `counts` is the whole pass's tally and sums
+      to `entryCount`; the ledger accepts counts at or above the kept tally and
+      rejects any other sum; the spec (v1.9) and test plan (v1.13) rows are
+      reconciled. [11/F-10] the projection selects `json_extract(data,
+      '$.agent')`/`$.model` (legacy: the two extracts) and the boundary suite
+      asserts the received rows' exact field sets and the canary's absence.
+      [12/F-6] declared by plan v1.11's phase 10. [13/F-11] the README sentence
+      is narrowed and names the copilot template. [14/F-13] the human `lanes
+      show` emits differing verdicts before matched ones, with a full-roster
+      arm. [15/F-14] `omitted-agent` is evaluated over every profile, with a
+      one-profile-omits arm. [16/F-16] the composed session environment is
+      driven behaviourally through `sessionBindingEnvironmentEntries` (the
+      optional spawn-through-the- composition arm is not built). [17/F-17] the
+      in-flight edits are committed under this phase. F-15 is closed by items 2
+      and 3; F-18 is a tooling note, not a change item.
+    type: info
+    date: "2026-12-02"

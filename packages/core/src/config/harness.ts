@@ -167,9 +167,7 @@ export const resolveHarnessSettings = (
       return failure("config.value.invalid", origins, path);
     }
     if (
-      Object.keys(entry).some(
-        (key) => key !== "name" && key !== "optional" && key !== "valueFrom",
-      )
+      Object.keys(entry).some((key) => key !== "name" && key !== "optional" && key !== "valueFrom")
     ) {
       return failure("config.value.invalid", origins, path);
     }

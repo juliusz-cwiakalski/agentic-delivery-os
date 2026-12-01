@@ -8,7 +8,7 @@
  * the hostile names are removed. The defect-present control must fail.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { HarnessEnvironmentEntry } from "../../packages/core/src/contracts/index";
 import { canonicalHarnessJson } from "../../packages/core/src/domain/harness-canonical";
@@ -18,10 +18,8 @@ import {
   seatBindingRecordValues,
 } from "../../packages/core/src/domain/seat-binding-env";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
-import {
-  DELIVERED_ENVIRONMENT,
-  hostileEnvironment,
-} from "../fixtures/seat-binding/hostile-env";
+import { sessionBindingEnvironmentEntries } from "../../packages/cli/src/production";
+import { DELIVERED_ENVIRONMENT, hostileEnvironment } from "../fixtures/seat-binding/hostile-env";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
 
 const ROOT = process.cwd();
@@ -44,7 +42,15 @@ const credentials = { resolve: () => ({ ok: false as const, source: "fixture" })
 const bindingSet = () => {
   const profiles = readProfiles(ROOT);
   const agents = checkoutAgents();
-  return { set: resolveSeatBindingSet({ profiles, profileName: "delivery", checkoutAgents: agents, namePrefix: NAME_PREFIX }), agents };
+  return {
+    set: resolveSeatBindingSet({
+      profiles,
+      profileName: "delivery",
+      checkoutAgents: agents,
+      namePrefix: NAME_PREFIX,
+    }),
+    agents,
+  };
 };
 
 describe("TC-SEATB-CONF-002 the hostile environment", () => {
@@ -71,7 +77,11 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
       },
     });
     const built = buildHarnessSpawnEnvironment({
-      descriptor: { kind: "opencode", workDirectory: "/tmp/probe-lane", environment: [...fourEntries, ...entries] },
+      descriptor: {
+        kind: "opencode",
+        workDirectory: "/tmp/probe-lane",
+        environment: [...fourEntries, ...entries],
+      },
       parentEnvironment: parent,
       credentials,
       record,
@@ -96,7 +106,11 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
       Object.entries(hostile.parent).filter(([name]) => !hostile.hostileNames.includes(name)),
     );
     const again = buildHarnessSpawnEnvironment({
-      descriptor: { kind: "opencode", workDirectory: "/tmp/probe-lane", environment: [...fourEntries, ...entries] },
+      descriptor: {
+        kind: "opencode",
+        workDirectory: "/tmp/probe-lane",
+        environment: [...fourEntries, ...entries],
+      },
       parentEnvironment: cleaned,
       credentials,
       record,
@@ -122,7 +136,11 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
       ...set.entries.map((entry) => ({ kind: "variable" as const, name: entry.variable })),
     ];
     const built = buildHarnessSpawnEnvironment({
-      descriptor: { kind: "opencode", workDirectory: "/tmp/probe-lane", environment: deliveredResolution },
+      descriptor: {
+        kind: "opencode",
+        workDirectory: "/tmp/probe-lane",
+        environment: deliveredResolution,
+      },
       parentEnvironment: hostile.parent,
       credentials,
       record: { DELIVERY_WORK_PATH: DELIVERED_ENVIRONMENT.DELIVERY_WORK_PATH },
@@ -135,12 +153,19 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
     expect(built.value[coder.variable]).not.toBe(coder.model);
   });
 
-  test("the composed session path declares the derived entries; the probe path does not", () => {
-    const source = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
-    expect(source).toContain("declaredBindingEntries(dispatchSeatBindingSet)");
-    expect(source).toContain("seatBindingRecordValues(dispatchSeatBindingSet)");
-    const probe = source.slice(source.indexOf("const probe ="), source.indexOf("const admitted"));
-    expect(probe).toContain("harnessEnvironmentEntries(settings)");
-    expect(probe).not.toContain("declaredBindingEntries");
+  test("the session-bearing path declares the derived entries; the probe path does not", () => {
+    const { set } = bindingSet();
+    // The session-bearing composition declares one entry per roster agent, each
+    // the agent's own derived variable (behaviourally: the entry set is exactly
+    // `declaredBindingEntries`'s output over the one resolved set).
+    const session = sessionBindingEnvironmentEntries({ kind: "opencode", bindingSet: set });
+    expect(session).toEqual(declaredBindingEntries(set));
+    expect(session).toHaveLength(set.entries.length);
+    // A harness that consumes no variables and a lane with no resolved set
+    // declare none: the probe path's minimal descriptor never sees these.
+    expect(sessionBindingEnvironmentEntries({ kind: "claude-code", bindingSet: set })).toEqual([]);
+    expect(sessionBindingEnvironmentEntries({ kind: "opencode", bindingSet: undefined })).toEqual(
+      [],
+    );
   });
 });

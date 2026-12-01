@@ -18,7 +18,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import { type ProviderProfileConfiguration, type SeatBindingSet } from "../../packages/core/src/contracts/index";
+import {
+  type ProviderProfileConfiguration,
+  type SeatBindingSet,
+} from "../../packages/core/src/contracts/index";
 import { envRecordNameForAgent } from "../../packages/core/src/provider/profile-env-record";
 import {
   bindingSeatName,
@@ -105,7 +108,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** A model value that is a `provider/model[#variant]` literal rather than a reference. */
-const isModelLiteral = (value: string): boolean => /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?:#[A-Za-z0-9._-]+)?$/.test(value);
+const isModelLiteral = (value: string): boolean =>
+  /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?:#[A-Za-z0-9._-]+)?$/.test(value);
 
 /** The legacy seat family, both delivered forms (DEC-18). */
 const LEGACY_IN_GRAMMAR = /^\{env:OC_ADOS_AGENT_[A-Z0-9_]+_MODEL\}$/;
@@ -144,7 +148,10 @@ export const checkoutAgentIdentities = (root: string): readonly string[] => {
 };
 
 /** Validate one tree and return every finding with the roster and configuration count. */
-export const validate = (root: string, workingName: string = PINNED_WORKING_NAME): SeatBindingReport => {
+export const validate = (
+  root: string,
+  workingName: string = PINNED_WORKING_NAME,
+): SeatBindingReport => {
   const resolved = resolveBrandIdentity({ workingName });
   if (!resolved.ok) {
     return {
@@ -167,7 +174,9 @@ export const validate = (root: string, workingName: string = PINNED_WORKING_NAME
   const roster = seatBindingRoster({ profiles, checkoutAgents });
   const profileName = Object.keys(profiles.profiles)[0] ?? "";
   const set = resolveSeatBindingSet({ profiles, profileName, checkoutAgents, namePrefix });
-  const configurations = DISCOVERED_CONFIGURATIONS.filter((relative) => existsSync(join(root, relative)));
+  const configurations = DISCOVERED_CONFIGURATIONS.filter((relative) =>
+    existsSync(join(root, relative)),
+  );
   const findings: SeatBindingFinding[] = [];
 
   if (configurations.length === 0) {
@@ -195,20 +204,39 @@ export const validate = (root: string, workingName: string = PINNED_WORKING_NAME
   }
 
   const primary = documents.get(PRIMARY_CONFIGURATION);
-  const nominated = profiles.profiles[profileName];
+  const profileNames = Object.keys(profiles.profiles).sort();
+
+  // EVERY profile must bind every roster agent (review F-12): one profile that
+  // omits a seat leaves that agent to the harness default, which is exactly the
+  // defect class this invariant exists for, so the omission is reported whether
+  // it is the first profile or the last.
+  const omitting = new Map<string, string[]>();
+  for (const profileName of profileNames) {
+    const profile = profiles.profiles[profileName];
+    if (profile === undefined) continue;
+    for (const agent of roster) {
+      if (bindingSeatName(profile, agent) !== undefined) continue;
+      omitting.set(agent, [...(omitting.get(agent) ?? []), profileName]);
+    }
+  }
 
   for (const agent of roster) {
-    const declaredSeat =
-      nominated === undefined ? undefined : bindingSeatName(nominated, agent);
-    if (declaredSeat === undefined) {
-      findings.push({
-        agent,
-        mismatch: "omitted-agent",
-        file: PRIMARY_CONFIGURATION,
-        detail: `the checkout declares ${agent} and no profile binds a seat for it`,
-      });
-      continue;
-    }
+    const omittingProfiles = omitting.get(agent);
+    if (omittingProfiles === undefined) continue;
+    findings.push({
+      agent,
+      mismatch: "omitted-agent",
+      file: PRIMARY_CONFIGURATION,
+      detail:
+        profileNames.length === 0
+          ? `the checkout declares ${agent} and no profile declares a seat for it`
+          : `the checkout declares ${agent} and no seat is bound for it in ${omittingProfiles.join(", ")}`,
+    });
+  }
+  if (profileNames.length === 0) return { findings, roster, configurations, set };
+
+  for (const agent of roster) {
+    if (omitting.has(agent)) continue;
     const value = primary === undefined ? undefined : modelOf(primary[agent]);
     if (value === undefined) {
       findings.push({

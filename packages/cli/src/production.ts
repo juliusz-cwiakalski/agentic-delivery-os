@@ -220,6 +220,7 @@ import {
   readDaemonHeartbeat,
   readDaemonInstance,
   readDaemonLanes,
+  readDispatchAttempts,
   readDispatchGate,
   readDispatchHandover,
   readDispatchLaneSyncs,
@@ -252,7 +253,6 @@ import {
   type SeatBindingCoverage,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
-  seatBindingRecordValues,
   seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
@@ -297,6 +297,7 @@ import {
   DISPATCH_PROBE_TOLERANCE_MS,
   DISPATCH_PUSH_VERDICTS,
   type DispatchDelay,
+  type DispatchLaneRecord,
   type DispatchLedgerVariant,
   type DispatchLogFileSystem,
   type DispatchOwnerProbe,
@@ -357,6 +358,7 @@ import {
   type ProviderClock,
   type ProviderProfilePeakRules,
   type ProviderSleep,
+  type ProviderProfileConfiguration,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
   QUEUE_DEFAULT_NEXT_ACTIONS,
@@ -391,8 +393,10 @@ import {
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
   resolveSeatBindingSet,
+  type SeatBindingRecordValues,
   selectProfile,
   UTC_ZONE_FACTS,
+  validatedSeatBindingRecordValues,
 } from "@delivery-os/core/provider";
 import {
   appendBlockerQuestion,
@@ -1706,6 +1710,117 @@ export const renderSeatBindingCoverageSummary = (
   const unbound = `${named.join(", ")}${remainder > 0 ? ` +${String(remainder)} more` : ""}`;
   return `profile ${profile} does not bind seat ${boundedSummaryValue(first)} (${String(coverage.bound)}/${String(coverage.required)} seats bound; unbound: ${unbound})`;
 };
+
+/**
+ * The checkout's agent identities under one `.opencode/agent/` directory (GH-422
+ * F-1, DM-10, DEC-17): the roster's third source, read once at the composition
+ * edge. A missing directory states an empty source; an unreadable directory is
+ * a refusal, never a silent empty roster (review F-7). The directory reader is
+ * injectable so the failure arm is exercised behaviourally.
+ */
+export type SeatBindingCheckoutSource =
+  | { readonly ok: true; readonly agents: readonly string[] }
+  | { readonly ok: false; readonly summary: string };
+
+export const readCheckoutSeatAgents = (
+  directory: string,
+  readDirectory: (path: string) => readonly string[] = (path) => readdirSync(path),
+): SeatBindingCheckoutSource => {
+  try {
+    if (!existsSync(directory)) return { ok: true, agents: [] };
+    return {
+      ok: true,
+      agents: readDirectory(directory)
+        .filter((entry) => entry.endsWith(".md"))
+        .map((entry) => entry.slice(0, -3))
+        .sort(),
+    };
+  } catch {
+    return {
+      ok: false,
+      summary: "the checkout's agent definitions could not be read",
+    };
+  }
+};
+
+/** The profile set the seat-binding reads resolve against, or the refusal it implies. */
+export type SeatBindingProfilesSource =
+  | { readonly ok: true; readonly profiles: ProviderProfileConfiguration }
+  | { readonly ok: false; readonly summary: string };
+
+export type SeatBindingCoverageGateOptions = {
+  readonly namePrefix: string;
+  readonly loadProfiles: () => SeatBindingProfilesSource;
+  readonly readCheckoutAgents: () => SeatBindingCheckoutSource;
+  /**
+   * The selected profile's substitution-applied seat models, the same map the
+   * per-spawn belt resolves through (`selection.decision.seatModels`, GH-377).
+   * Absent keeps the declared seat models (DM-3's fallback).
+   */
+  readonly readSeatModels?: (profile: string) => Readonly<Record<string, string>> | undefined;
+  readonly onResolved?: (set: SeatBindingSet, values: SeatBindingRecordValues) => void;
+};
+
+/**
+ * The binding-coverage gate's decision (GH-422 F-4, DEC-5, DEC-14, DEC-17,
+ * DM-10), over injected sources so the refusal is driven behaviourally: a
+ * rejected configuration, a missing checkout source and an unreadable checkout
+ * directory each produce their own answer, and no path admits without a
+ * complete set (review F-7).
+ *
+ * The set is resolved with the SELECTED profile's substitution-applied seat
+ * models, so the committed block's variable and the belt's argv cannot disagree
+ * when a provider is unavailable (DM-3, AC-F1-1; review F-4).
+ */
+export const composeSeatBindingCoverageGate = (
+  options: SeatBindingCoverageGateOptions,
+): DispatchSeatBindingCoveragePort => {
+  return (input) => {
+    if (input.profile === undefined) return { ok: true as const };
+    const loaded = options.loadProfiles();
+    if (!loaded.ok) return { ok: false as const, summary: loaded.summary };
+    const checkout = options.readCheckoutAgents();
+    if (!checkout.ok) return { ok: false as const, summary: checkout.summary };
+    const seatModels = options.readSeatModels?.(input.profile);
+    const set = resolveSeatBindingSet({
+      profiles: loaded.profiles,
+      profileName: input.profile,
+      checkoutAgents: checkout.agents,
+      namePrefix: options.namePrefix,
+      ...(seatModels === undefined ? {} : { seatModels }),
+    });
+    const coverage = evaluateSeatBindingCoverage(set);
+    if (coverage.unbound.length > 0) {
+      return {
+        ok: false as const,
+        summary: renderSeatBindingCoverageSummary(input.profile, coverage),
+      };
+    }
+    // The lane's values come from the VALIDATED data-v1 record (DM-5; review
+    // F-5); a record the contract refuses refuses the lane.
+    const values = validatedSeatBindingRecordValues({
+      set,
+      namePrefix: options.namePrefix,
+    });
+    if (!values.ok) return { ok: false as const, summary: values.summary };
+    options.onResolved?.(set, values.value);
+    return { ok: true as const };
+  };
+};
+
+/**
+ * The derived binding entries the SESSION-BEARING spawn environment declares
+ * (GH-422 F-3, DM-6, DEC-4): only the opencode kind consumes variables, and only
+ * from the one binding set admission resolved. The pre-session version probe
+ * never calls this, so its descriptor stays the delivered minimal pin.
+ */
+export const sessionBindingEnvironmentEntries = (input: {
+  readonly kind: HarnessKind;
+  readonly bindingSet: SeatBindingSet | undefined;
+}): readonly HarnessEnvironmentEntry[] =>
+  input.kind === "opencode" && input.bindingSet !== undefined
+    ? declaredBindingEntries(input.bindingSet)
+    : [];
 
 /**
  * Resolve one spawn's single-seat binding, or the pre-session refusal it implies
@@ -3804,9 +3919,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         record: {
           DELIVERY_WORK_PATH: descriptor.workDirectory,
           ...worktreeEnvironment,
-          ...(dispatchSeatBindingSet === undefined
-            ? {}
-            : seatBindingRecordValues(dispatchSeatBindingSet)),
+          ...(dispatchSeatBindingValues === undefined ? {} : dispatchSeatBindingValues.variables),
         },
       });
     };
@@ -3833,6 +3946,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * the delivered minimal environment byte-for-byte.
      */
     let dispatchSeatBindingSet: SeatBindingSet | undefined;
+    /**
+     * The lane's binding values, read from the VALIDATED `data-v1` record the
+     * gate built (DM-5; review F-5), never from a second hand-built map.
+     */
+    let dispatchSeatBindingValues: SeatBindingRecordValues | undefined;
 
     /** The gate the dispatch port reads; absent for the non-dispatch lanes. */
     const dispatchVersionGate = () =>
@@ -4621,108 +4739,111 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
-     * The binding-coverage refusal's bounded summary (GH-422 DEC-5, NFR-2,
-     * NFR-5): rendered at module scope beside `boundedSummaryValue`, so the
-     * grammar and the 64-character bound are reused in place and never copied.
+     * The current configuration's profile set for the seat-binding reads (GH-422
+     * F-4, DM-8): the admission gate and the read-time resolution share this one
+     * loader, so no invocation reads two different configurations (review F-14).
      */
-
-    /**
-     * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DEC-17, DM-10).
-     *
-     * The composed dispatch path always supplies it. It resolves the nominated
-     * profile's binding set ONCE over the three-source roster — the roster's
-     * third source is `.opencode/agent/` of the checkout the lane runs in, read
-     * here at the launch checkout because the lane's worktree does not exist at
-     * admission — and refuses an unbound roster agent before any lease, session
-     * or record. The facts are computed in core; only this summary is rendered
-     * here, because the 64-character bound lives in this composition.
-     */
-    const seatBindingCoverageGate: DispatchSeatBindingCoveragePort = (input) => {
-      const profileName = input.profile;
-      if (profileName === undefined) {
-        return { ok: true as const };
-      }
+    const loadSeatBindingProfiles = (): SeatBindingProfilesSource => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) {
-        return {
-          ok: false as const,
-          summary: `provider configuration rejected (${acquired.error.code})`,
-        };
+        return { ok: false, summary: `provider configuration rejected (${acquired.error.code})` };
       }
       const resolved = resolveConfig({ sources: acquired.sources });
       if (!resolved.ok) {
-        return {
-          ok: false as const,
-          summary: `provider configuration rejected (${resolved.error.code})`,
-        };
+        return { ok: false, summary: `provider configuration rejected (${resolved.error.code})` };
       }
       const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
-      if (!providerParsed.ok) {
-        return { ok: false as const, summary: providerParsed.error.detail };
-      }
+      if (!providerParsed.ok) return { ok: false, summary: providerParsed.error.detail };
       const profileParsed = parseAndValidateProfileConfiguration(
         resolved.value.values,
         providerParsed.config,
       );
-      if (!profileParsed.ok) {
-        return { ok: false as const, summary: profileParsed.error.detail };
-      }
-      const agentDirectory = join(cwd, ".opencode/agent");
-      const checkoutAgents = existsSync(agentDirectory)
-        ? readdirSync(agentDirectory)
-            .filter((entry) => entry.endsWith(".md"))
-            .map((entry) => entry.slice(0, -3))
-            .sort()
-        : [];
-      const set = resolveSeatBindingSet({
-        profiles: profileParsed.config,
-        profileName,
-        checkoutAgents,
-        namePrefix: brand.environmentPrefix,
-      });
-      const coverage = evaluateSeatBindingCoverage(set);
-      if (coverage.unbound.length === 0) {
-        dispatchSeatBindingSet = set;
-        return { ok: true as const };
-      }
-      return {
-        ok: false as const,
-        summary: renderSeatBindingCoverageSummary(profileName, coverage),
-      };
+      if (!profileParsed.ok) return { ok: false, summary: profileParsed.error.detail };
+      return { ok: true, profiles: profileParsed.config };
     };
+
+    /**
+     * The selected profile's substitution-applied seat models (GH-422 DM-3,
+     * review F-4): the SAME map the per-spawn belt resolves through
+     * (`resolveBinding` over `selection.decision.seatModels`), so the committed
+     * block's variable and the belt's argv carry one value when a provider is
+     * unavailable (GH-377). Absent when the current selection is a different
+     * profile than the one asked about.
+     */
+    const selectedSeatModels = (
+      profileName: string,
+    ): Readonly<Record<string, string>> | undefined => {
+      const context = resolveProfileContext();
+      return context !== undefined && context.profileName === profileName
+        ? context.selection.seatModels
+        : undefined;
+    };
+
+    /**
+     * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DEC-17, DM-10).
+     *
+     * The composed dispatch path always supplies it. The roster's third source is
+     * `.opencode/agent/` of the checkout the lane runs in, read here at the
+     * launch checkout because the lane's worktree does not exist at admission.
+     * The decision itself is composed module-scope so its refusals are driven
+     * behaviourally; this site supplies the real sources and records the one set.
+     */
+    const seatBindingCoverageGate: DispatchSeatBindingCoveragePort = composeSeatBindingCoverageGate(
+      {
+        namePrefix: brand.environmentPrefix,
+        loadProfiles: loadSeatBindingProfiles,
+        readCheckoutAgents: () => readCheckoutSeatAgents(join(cwd, ".opencode/agent")),
+        readSeatModels: selectedSeatModels,
+        onResolved: (set, values) => {
+          dispatchSeatBindingSet = set;
+          dispatchSeatBindingValues = values;
+        },
+      },
+    );
 
     /**
      * The current configuration's binding set for one nominated profile (GH-422
      * DM-8, DEC-8): resolved at read time over the same three-source roster the
      * admission gate reads, for a pre-change lane whose record carries no set.
      * Pure over the resolved configuration and the checkout's agent identities;
-     * nothing is written back.
+     * nothing is written back. The substitution-applied models are used when the
+     * current selection is that profile, the declared ones otherwise.
      */
     const resolveCurrentSeatBindingSet = (profileName: string): SeatBindingSet | undefined => {
-      const acquired = acquireProjectConfiguration(gitRootForConfig());
-      if (!acquired.ok) return undefined;
-      const resolved = resolveConfig({ sources: acquired.sources });
-      if (!resolved.ok) return undefined;
-      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
-      if (!providerParsed.ok) return undefined;
-      const profileParsed = parseAndValidateProfileConfiguration(
-        resolved.value.values,
-        providerParsed.config,
-      );
-      if (!profileParsed.ok) return undefined;
-      const agentDirectory = join(cwd, ".opencode/agent");
-      const checkoutAgents = existsSync(agentDirectory)
-        ? readdirSync(agentDirectory)
-            .filter((entry) => entry.endsWith(".md"))
-            .map((entry) => entry.slice(0, -3))
-            .sort()
-        : [];
+      const loaded = loadSeatBindingProfiles();
+      if (!loaded.ok) return undefined;
+      const checkout = readCheckoutSeatAgents(join(cwd, ".opencode/agent"));
+      if (!checkout.ok) return undefined;
+      const seatModels = selectedSeatModels(profileName);
       return resolveSeatBindingSet({
-        profiles: profileParsed.config,
+        profiles: loaded.profiles,
         profileName,
-        checkoutAgents,
+        checkoutAgents: checkout.agents,
         namePrefix: brand.environmentPrefix,
+        ...(seatModels === undefined ? {} : { seatModels }),
       });
+    };
+
+    /**
+     * Every session identity the ref's recorded attempts carry, plus the lane
+     * record's own: a restarted lane's earlier root is read beside the newest
+     * one (GH-422 F-5, review F-3). Order is first-seen; the projection walks
+     * each root's tree anyway.
+     */
+    const laneSeatSessionIds = (record: DispatchLaneRecord): readonly string[] => {
+      const ids: string[] = [];
+      const add = (id: string): void => {
+        if (!ids.includes(id)) ids.push(id);
+      };
+      const attempts = readDispatchAttempts(store);
+      if (attempts.ok) {
+        for (const attempt of attempts.records) {
+          if (attempt.ref !== record.ref) continue;
+          for (const id of attempt.sessionIds ?? []) add(id);
+        }
+      }
+      add(record.sessionId);
+      return ids;
     };
 
     /**
@@ -4730,7 +4851,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * set the record itself carries (basis `recorded`), or the set resolved
      * from the current configuration for a pre-change lane (basis
      * `resolved-at-read`, disclosed and never written back), compared at read
-     * time over ONE bounded identity-only projection of the lane's session.
+     * time over ONE bounded identity-only projection of the lane's sessions.
      * Zero appends; an unreadable store answers the seats alone, and a lane
      * with neither a set nor a nomination answers nothing at all.
      */
@@ -4759,7 +4880,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           opener: createBunSqliteStoreOpener(),
           storePath: resolution.settings.opencodeDatabasePath,
           now: nowIso,
-        })({ sessionIds: [record.sessionId] });
+        })({ sessionIds: laneSeatSessionIds(record) });
       } catch {
         // AC-F5-2: a store the read cannot open states nothing; the seats stay.
         return { seats };
@@ -5188,10 +5309,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // consumes variables), from the one binding set admission resolved.
           // The bounded version probe builds its own minimal descriptor and
           // stays byte-identical to the pre-change pin.
-          const binding =
-            settings.kind === "opencode" && dispatchSeatBindingSet !== undefined
-              ? declaredBindingEntries(dispatchSeatBindingSet)
-              : [];
+          const binding = sessionBindingEnvironmentEntries({
+            kind: settings.kind,
+            bindingSet: dispatchSeatBindingSet,
+          });
           // The record channel (buildHarnessSpawnEnvironment: declared values
           // take precedence) composes PATH with the worktree bin leading it;
           // declaring TMPDIR anchors the scratch inside the worktree. Both are

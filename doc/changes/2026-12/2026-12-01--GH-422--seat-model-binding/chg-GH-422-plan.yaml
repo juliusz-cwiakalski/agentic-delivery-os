@@ -2,6 +2,48 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
+# Plan revision v1.11 (2026-12-01): the current revision, appended by the
+# reviewer from code-review/review-iter-1.yaml (FAIL at HEAD c3fb8fe9: 1
+# critical, 3 high, 6 medium, 4 low and 4 info findings; 13 of the 18
+# acceptance criteria satisfied and 5 unproven). Phase 10 (delivery) is
+# appended as the code review remediation of iteration 1. Phases 1-9 keep
+# their ids, order, kinds, titles, summaries, scopes, verify lines and exit
+# criteria unchanged; no progress is recorded here; and this row supersedes
+# v1.10's "the current revision" label rather than rewriting it. The scope
+# moves by NO phase-1-to-9 entry: every path phase 10 declares is either a
+# path a phase already declares or one of the nine paths the review's scope
+# audit found outside every phase (84 of 93 declared). Changelog, each row
+# naming the change and the review finding it is traceable to:
+#   A40 phase 10 is appended from the review's ordered remediation list,
+#       its comment block carrying the reviewer's items in order, its
+#       verify lines the targeted suites, the format and lint checks, the
+#       boundaries, the typecheck, the two plan gates and the whitespace
+#       check, and its exit criteria the closure of every finding the phase
+#       owns. The aggregate gate stays at the lifecycle quality_gates phase
+#       on a quiet tree, as this plan's own trigger requires. Sources:
+#       review-iter-1.yaml findings F-1 to F-17 and its `remediation` list.
+#   A41 the nine undeclared paths (F-6: packages/adapters/src/harness/
+#       index.ts, packages/core/src/config/harness.ts, packages/core/src/
+#       domain/dispatch-operator-view.ts, scripts/checks/no-shell-dispatch.ts,
+#       tests/structure/build-artifact-entry.test.ts, tests/structure/
+#       entrypoint-bin.test.ts, .opencode/README.md, doc/guides/
+#       opencode-model-configuration.md and doc/overview/
+#       architecture-overview.md) are declared under phase 10's own scope,
+#       so a remediation edit to any of them is declared. Recording them
+#       under the phases that edited them (4, 6 and 7) and in the phase-9
+#       page list is remediation order 12, a plan revision the PM and the
+#       plan-writer make; this row does not edit a phase-1-to-9 scope.
+#   A42 the review's environment note is part of this revision's record:
+#       the working tree was modified by an external process during the
+#       review (the pivot, the pass, the ledger, the composition, the
+#       invariant, six seat-binding suites, a new store fixture and both
+#       evidence files), those edits are not part of iteration 1, and the
+#       verdict applies to c3fb8fe9. Committing them under phase 10 and
+#       re-reviewing them as iteration 2 on a quiet tree is remediation
+#       order 17 (F-17). `jaiship plan diff` answered input.value.rejected
+#       for this ref during the review (F-18); the scope audit was made
+#       mechanically over the `plan validate` output and is the PM's note.
+#
 # Plan revision v1.10 (2026-12-01): the current revision, a final bounded
 # convergence pass made by the PM's instruction after the artifacts moved:
 # spec v1.7 and test plan v1.10 (33 cases; both on disk) closed the
@@ -4957,3 +4999,302 @@ phases:
     doneArtifacts:
       mergeRequestUrl: "the GH-422 pull request against main-tools, open for review and carrying the release note with the one behaviour change, the durable residual, the adopter surface, the two evidence links (the reference-host pivot as one line per recorded group plus the per-seat rollup) and TDR-0081 for the owner's acceptance, with ruling R6 posted on the ticket in both clauses and clause (b) assigned as the post-merge obligation"
       pipelineId: "the CI pipeline of the GH-422 pull request (the aggregate pnpm check green with every suite executed, the new invariant step green in ts-invariants, and the generated plugin current)"
+  - id: 10
+    title: "Code Review Remediation (Iteration 1)"
+    kind: delivery
+    summary: "close the review's findings: the format gate, the pivot's session coverage, the substitution-applied binding, the record bounds, and the declared scope"
+    # AC: none new. This is a compliance and quality remediation of
+    # already-delivered behaviour. It restores the acceptance criteria the
+    # review found unproven at HEAD c3fb8fe9 (AC-F1-1's resolved model,
+    # AC-F5-1, AC-F5-2 and AC-F5-3 over the lane's sessions, and AC-F5-4
+    # clause (a)'s in-change classification) and keeps every satisfied
+    # criterion satisfied. No acceptance criterion in spec section 17 is
+    # added, removed or reworded by this phase; where an item needs a spec
+    # decision (F-4, F-7, F-9, F-10) the spec and the test plan are in scope
+    # for the PM's recorded revision, never for a silent rewording. Clause
+    # (b) of AC-F5-4 stays a post-merge obligation and is claimed satisfied
+    # nowhere.
+    # TC ownership: none moves. The seat-binding cases keep their owners
+    # (phases 3 to 8); arms are added inside their existing suites.
+    #
+    # Appended at plan v1.11 from code-review/review-iter-1.yaml (FAIL at
+    # c3fb8fe9: 1 critical, 3 high, 6 medium, 4 low and 4 info). The review
+    # found the committed binding block, the record-only entry, the
+    # admission refusal, the check wiring, TDR-0081 and the documentation
+    # reconciliation delivered, and three blocking defects: the aggregate
+    # gate is red at the format step; the store pivot verifies the root pm
+    # seat alone because the identity-only projection never walks the child
+    # sessions and every pass is given one session id; and the binding set
+    # carries the declared seat model and not the selection's
+    # substitution-applied one that pm's argv belt uses. The reviewer's
+    # ordered items, exactly:
+    #
+    # 1 (F-1, high) Format the sixteen files biome reports, all inside this
+    #   branch's diff: packages/core/src/config/harness.ts,
+    #   packages/core/src/domain/seat-binding-env.ts,
+    #   packages/core/src/provider/profile-env-record.ts,
+    #   packages/core/src/provider/seat-binding.ts,
+    #   scripts/checks/harness-seat-binding.ts,
+    #   tests/behaviour/seat-binding-admission.test.ts,
+    #   tests/behaviour/seat-binding-hostile-env.test.ts,
+    #   tests/behaviour/seat-binding-spawn-env.test.ts,
+    #   tests/checks/ci-checks.test.ts,
+    #   tests/checks/harness-seat-binding-invariant.test.ts,
+    #   tests/checks/seat-binding-boundary.test.ts,
+    #   tests/checks/seat-binding-evidence-bounds.test.ts,
+    #   tests/checks/seat-binding-vocabulary.test.ts,
+    #   tests/fixtures/seat-binding/opencode-prechange.jsonc,
+    #   tests/structure/harness-environment-marker.test.ts and
+    #   tests/structure/harness-seat-binding-roster.test.ts. Formatting
+    #   only; no assertion, golden or fixture value changes. `pnpm check`
+    #   itself stays at the lifecycle quality_gates phase on a quiet tree.
+    # 2 (F-2, critical) The identity-only projection
+    #   (packages/adapters/src/harness/telemetry-opencode.ts,
+    #   createOpencodeSeatProjection) reads one session row per requested id
+    #   and never walks children, so the pivot compares the root pm seat
+    #   alone and RSK-11's `unbound` detection cannot occur. Walk the session
+    #   tree from each requested root as the delivered capture does
+    #   (children by `parent_id`, breadth-first, under the delivered session
+    #   cap), read-only and identity-only; add a child-session arm on the
+    #   delivered root-plus-child fixture (tests/fixtures/harness/
+    #   opencode-store/build.ts: `ses_root`, `ses_child_a`) asserting that
+    #   the root id yields the child's group.
+    # 3 (F-3, high) Every recorded pass is given exactly one session id
+    #   (packages/core/src/app/dispatch.ts: the newly acquired session at a
+    #   later acquisition, the last held one at the terminal classification)
+    #   and `dispatch status` the lane record's single `sessionId`
+    #   (packages/cli/src/production.ts statusSeatFacts). Hand every root
+    #   session id the attempt holds to each pass and to the status read;
+    #   at a restart compare the earlier session's groups; add one arm that
+    #   asserts the requested id list after a restart.
+    # 4 (F-2, critical; AC-F5-4 clause (a)) Redo the reference-host read
+    #   with the corrected projection and rewrite
+    #   reference-host-pivot.md: one line per recorded group over EVERY
+    #   session of the lane, the per-seat rollup naming every seat carrying
+    #   more than one group, the per-verdict counts, and a corrected
+    #   section 7 (the two root sessions it names carry 125 child sessions
+    #   the committed read never reached; the committed text attributes
+    #   their absence to the store). Still identity-only, still no account
+    #   figure, still no lane dispatched or synthesised. The PM re-records
+    #   the phase-8 evidence; clause (b) stays outstanding.
+    # 5 (F-4, high; AC-F1-1, DM-3) `resolveSeatBindingSet` accepts
+    #   `seatModels` but no caller supplies it, while pm's argv belt resolves
+    #   through `selection.decision.seatModels` (the substitution-applied
+    #   map). Resolve the binding set once from the same selection the belt
+    #   uses and pass that map at the gate (production.ts
+    #   seatBindingCoverageGate); at read time resolve the selection the
+    #   same way or disclose a declared-model-only basis. If the intended
+    #   contract is the declared model, record that as a spec decision and
+    #   reconcile DEC-2, since the belt must follow it too.
+    # 6 (F-5, medium; DM-5) The agent-keyed branch of
+    #   `buildProfileEnvRecord` has no production caller; the lane's
+    #   environment is a plain object (seatBindingRecordValues). Build the
+    #   lane's binding values through `buildProfileEnvRecord` with the
+    #   binding set and read them from its validated `data-v1` record, so
+    #   the duplicate-name refusal and the name allowlist apply on the
+    #   lane's path; the standalone `provider profile resolve --for-spawn`
+    #   output stays byte-identical.
+    # 7 (F-7, medium; DM-7) `verdictOf` labels a recorded group that carries
+    #   a model `unobserved`/`no-model-identity` when its agent's entry has
+    #   a null seat; the spec's verdict for an agent no profile bound is
+    #   `unbound`. Return `unbound` for a null-seat entry, keep
+    #   `unobserved` for a group without a recorded model, and add the
+    #   partial-entry arm to TC-SEATB-PIVOT-003's suite.
+    # 8 (F-8, medium; NFR-5) `compareSeatBinding` throws past 16 KiB, the
+    #   throw escapes `runSeatBindingPass` inside `record()` before the
+    #   attempt record is appended, and it is outside the try in
+    #   statusSeatFacts. Make the comparison total: bound each entry string
+    #   to 200 bytes with a counted disclosure, cut the entry list with its
+    #   truncation counted instead of throwing, and guard both callers.
+    # 9 (F-12, low) Keep the result of `appendDispatchSeatBinding` and add a
+    #   reserved evidence reference (for example `seat-binding:append-failed`)
+    #   to the attempt when the append does not succeed, mirroring
+    #   `lane:append-failed`.
+    # 10 (F-9, medium; NFR-5) Tally the per-verdict counts over the whole
+    #   entry set, so they always describe the pass and reconcile with
+    #   `entryCount` even when out-of-roster `unbound` entries are cut; the
+    #   ledger validator's tally moves with it; reconcile the spec sentence
+    #   on counts versus kept entries.
+    # 11 (F-10, medium; DEC-16, NFR-5) Select the two identity paths with
+    #   `json_extract(data, '$.agent')` and `json_extract(data, '$.model')`
+    #   instead of the whole `data` column, and pin the field set in the
+    #   privacy suite; if the SQLite build cannot extract JSON, state the
+    #   boundary in NFR-5 and DEC-16 as delivered.
+    # 12 (F-6, medium; PM and plan-writer) A plan revision that records the
+    #   six delivery paths under the phases that edited them
+    #   (packages/adapters/src/harness/index.ts and
+    #   packages/core/src/config/harness.ts under phase 4,
+    #   packages/core/src/domain/dispatch-operator-view.ts,
+    #   scripts/checks/no-shell-dispatch.ts,
+    #   tests/structure/build-artifact-entry.test.ts and
+    #   tests/structure/entrypoint-bin.test.ts under phase 7) and the three
+    #   pages under phase 9's list, and that reconciles spec section 7.1's
+    #   "every other delivered suite is an unedited control" with the two
+    #   edited inventories. No content change.
+    # 13 (F-11, low) Narrow the `.opencode/README.md` sentence to a
+    #   discovered configuration (`.opencode/opencode.jsonc` or
+    #   `opencode.json`) and name the copilot template as the declared
+    #   exception (DEC-13, NG-11).
+    # 14 (F-13, low) Within the roster rule, emit the differing verdict
+    #   lines before the matched ones in the human `lanes show` text, or add
+    #   one compact per-seat verdict line, and add a golden for a
+    #   full-roster show (38 kept lines against 25 seats and up to 64
+    #   verdict entries today).
+    # 15 (F-14, low) Evaluate the invariant's `omitted-agent` class over
+    #   every profile (an agent that NO profile binds) and add one arm per
+    #   side.
+    # 16 (F-16, info; optional) Drive one spawn through the composed session
+    #   path under the hostile parent and assert the same 29-key child.
+    # 17 (F-17, info) Commit the in-flight working-tree edits (the pivot,
+    #   the pass, the ledger, the composition, the invariant, six suites,
+    #   tests/fixtures/seat-binding/store.ts and both evidence files) under
+    #   THIS phase through the commit primitive, and re-review them as
+    #   iteration 2 on a quiet tree.
+    #
+    # Deliberately not in this phase: F-15 is closed by the arms of items 2
+    # and 3 and names no separate edit; F-18 is a tooling note for the PM
+    # (`jaiship plan diff` answered input.value.rejected for this ref).
+    #
+    # Fences: no acceptance criterion is reworded to go green; no delivered
+    # golden for a member-less lane is regenerated; no cost, token, balance,
+    # quota or price value and no content reaches the record, a surface, an
+    # evidence file, the pull request or a pm-notes note (the evidence
+    # rewrite of item 4 is read identity-only, as before); the delivered
+    # `targetSeatName` and the per-spawn single-seat binding are unchanged;
+    # the pivot never writes the harness store; no new command, verb, flag,
+    # record kind, event kind or bypass construct appears; and the full
+    # battery is not started inside this phase.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/seat-binding-pivot.test.ts tests/behaviour/seat-binding-hostile-env.test.ts tests/behaviour/seat-binding-set.test.ts tests/behaviour/seat-binding-spawn-env.test.ts tests/behaviour/seat-binding-admission.test.ts tests/behaviour/seat-binding-status-basis.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/seat-binding-boundary.test.ts tests/checks/seat-binding-evidence-bounds.test.ts tests/checks/seat-binding-privacy.test.ts tests/checks/seat-binding-vocabulary.test.ts tests/checks/harness-seat-binding-invariant.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/golden/dispatch-status-seats.test.ts tests/golden/lanes-seat-bounds.test.ts tests/structure/harness-seat-binding-config.test.ts tests/structure/harness-seat-binding-roster.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/ci-checks.test.ts tests/structure/build-artifact-entry.test.ts tests/structure/entrypoint-bin.test.ts tests/structure/harness-environment-marker.test.ts tests/structure/content-inventory.test.ts tests/structure/dispatch-contract.test.ts tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/harness-seat-binding.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir node_modules/.bin/jaiship plan validate GH-422
+    # Verify: TMPDIR=$PWD/tmp/tmpdir node_modules/.bin/jaiship lint plan GH-422
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0 on a quiet tree, and the lifecycle
+    #     quality_gates phase then runs the aggregate `pnpm check` green with
+    #     every suite executed;
+    #   - F-1: `pnpm format:check` reports no error on the sixteen files and
+    #     no assertion, golden or fixture value differs from the one it had;
+    #   - F-2: the projection given a root session id yields the groups of
+    #     its child sessions (the delivered fixture's `ses_child_a` group is
+    #     present), read-only and identity-only, and the privacy suite still
+    #     finds no account figure or content on any surface;
+    #   - F-3: after a restart every pass requests every root session id the
+    #     attempt holds, the earlier session's groups are compared, and
+    #     `dispatch status` reads every session id the lane's records carry;
+    #   - AC-F5-4 clause (a): reference-host-pivot.md lists one line per
+    #     recorded group over every session of the lane read (no group
+    #     omitted, none invented, each classified exactly once), the
+    #     per-seat rollup names every seat with more than one group and
+    #     closes arithmetically, its section 7 states the true shape, no
+    #     account figure appears, and clause (b) is still recorded as
+    #     outstanding;
+    #   - F-4: the lane record's seat models equal the selection's
+    #     substitution-applied models, the belt and the variable for `pm`
+    #     carry one value, or a recorded spec decision states the
+    #     declared-model contract and DEC-2 is reconciled to it;
+    #   - F-5: the lane's binding values come from a validated `data-v1`
+    #     record and a colliding token pair is refused;
+    #   - F-7: a recorded model under a null-seat entry reads `unbound`, and
+    #     a group without a recorded model still reads `unobserved`;
+    #   - F-8: no input to the comparison throws, a 64-entry payload at the
+    #     200-byte bound is recorded with its truncation counted, and the
+    #     terminal classification and `dispatch status` complete;
+    #   - F-9: the per-verdict counts equal the tally over the whole entry
+    #     set and reconcile with `entryCount` under truncation;
+    #   - F-10: the message query selects the two identity paths and no
+    #     `data` column, or NFR-5 and DEC-16 state the boundary as delivered;
+    #   - F-11, F-13, F-14: the README names the discovered configurations
+    #     and the exception, the human `lanes show` text shows its differing
+    #     verdicts within the line budget, and the invariant's
+    #     `omitted-agent` class holds for every profile;
+    #   - F-12: a failed verification append is disclosed on the attempt;
+    #   - F-6: the nine paths are declared (here, and by the plan revision
+    #     when the PM records it), and a mechanical scope audit over the
+    #     branch finds no undeclared path;
+    #   - F-17: the working tree is clean, every in-flight edit is committed
+    #     through the primitive, and iteration 2 re-reviews the new head;
+    #   - only the declared paths and the change folder changed.
+    scope:
+      files:
+        - .opencode/README.md
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-plan.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-pm-notes.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-spec.md
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-test-plan.md
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/code-review/review-iter-1.yaml
+        - doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/reference-host-pivot.md
+        - doc/guides/opencode-model-configuration.md
+        - doc/overview/architecture-overview.md
+        - doc/planning/oss-tooling/milestones/m1/commands/dispatch.md
+        - doc/planning/oss-tooling/milestones/m1/commands/lanes.md
+        - doc/planning/oss-tooling/milestones/m1/commands/status.md
+        - doc/spec/features/feature-dispatch-engine.md
+        - doc/spec/features/feature-harness-adapters.md
+        - doc/spec/features/feature-provider-profiles.md
+        - doc/spec/nonfunctional.md
+        - packages/adapters/src/harness/index.ts
+        - packages/adapters/src/harness/telemetry-opencode.ts
+        - packages/cli/src/commands/lanes.ts
+        - packages/cli/src/edge.ts
+        - packages/cli/src/output/dispatch-text.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/app/dispatch-lane-view.ts
+        - packages/core/src/app/dispatch-ledger.ts
+        - packages/core/src/app/dispatch.ts
+        - packages/core/src/config/harness.ts
+        - packages/core/src/contracts/dispatch.ts
+        - packages/core/src/contracts/harness.ts
+        - packages/core/src/domain/dispatch-operator-view.ts
+        - packages/core/src/domain/harness-profile-propagation.ts
+        - packages/core/src/domain/harness-spawn-env.ts
+        - packages/core/src/domain/queue-lanes.ts
+        - packages/core/src/provider/profile-env-record.ts
+        - packages/core/src/provider/profile.ts
+        - scripts/checks/harness-seat-binding.ts
+        - scripts/checks/no-shell-dispatch.ts
+        - tests/behaviour/seat-binding-admission.test.ts
+        - tests/behaviour/seat-binding-hostile-env.test.ts
+        - tests/behaviour/seat-binding-pivot.test.ts
+        - tests/behaviour/seat-binding-set.test.ts
+        - tests/behaviour/seat-binding-spawn-env.test.ts
+        - tests/behaviour/seat-binding-status-basis.test.ts
+        - tests/checks/ci-checks.test.ts
+        - tests/checks/harness-seat-binding-invariant.test.ts
+        - tests/checks/seat-binding-boundary.test.ts
+        - tests/checks/seat-binding-evidence-bounds.test.ts
+        - tests/checks/seat-binding-privacy.test.ts
+        - tests/checks/seat-binding-vocabulary.test.ts
+        - tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts
+        - tests/golden/dispatch-status-seats.test.ts
+        - tests/golden/lanes-seat-bounds.test.ts
+        - tests/structure/build-artifact-entry.test.ts
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/dispatch-contract.test.ts
+        - tests/structure/entrypoint-bin.test.ts
+        - tests/structure/harness-environment-marker.test.ts
+        - tests/structure/harness-seat-binding-config.test.ts
+        - tests/structure/harness-seat-binding-roster.test.ts
+      packages:
+        - packages/core/src/*/seat-binding*.ts
+        - packages/core/src/app/dispatch-seat-binding*.ts
+      folders:
+        - tests/fixtures/seat-binding
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/dispatch.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/harness.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/production.ts
+        role: consumer

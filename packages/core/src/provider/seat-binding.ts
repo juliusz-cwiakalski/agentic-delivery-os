@@ -20,7 +20,7 @@ import {
   type SeatBindingEntry,
   type SeatBindingSet,
 } from "#contracts";
-import { envRecordNameForAgent } from "./profile-env-record.js";
+import { envRecordNameForAgent, buildProfileEnvRecord } from "./profile-env-record.js";
 
 export type SeatBindingResolutionInput = {
   readonly profiles: ProviderProfileConfiguration;
@@ -57,10 +57,7 @@ export const seatBindingRoster = (input: {
 };
 
 /** The seat the binding seat resolution names, or `undefined` when unbound. */
-export const bindingSeatName = (
-  profile: ProviderProfile,
-  agent: string,
-): string | undefined => {
+export const bindingSeatName = (profile: ProviderProfile, agent: string): string | undefined => {
   const override = profile.agentOverrides[agent];
   if (override !== undefined) return override;
   if (profile.seats[agent] !== undefined) return agent;
@@ -86,4 +83,51 @@ export const resolveSeatBindingSet = (input: SeatBindingResolutionInput): SeatBi
     return { agent, seat: seatName, model, variable };
   });
   return { profile: input.profileName, entries };
+};
+
+/**
+ * The lane's binding values from the VALIDATED `data-v1` record (GH-422 DM-5,
+ * DEC-3; review F-5): the same `buildProfileEnvRecord` the standalone
+ * `provider profile resolve --for-spawn` uses, so the duplicate-name refusal,
+ * the name allowlist and the record limits apply on the lane's path too. A
+ * record the contract refuses is returned as the refusal, never applied
+ * partially.
+ */
+export type SeatBindingRecordValues = {
+  readonly variables: Readonly<Record<string, string>>;
+  readonly names: readonly string[];
+};
+
+export const validatedSeatBindingRecordValues = (input: {
+  readonly set: SeatBindingSet;
+  readonly namePrefix: string;
+}):
+  | { readonly ok: true; readonly value: SeatBindingRecordValues }
+  | { readonly ok: false; readonly summary: string } => {
+  // The allowlist is the product's OWN grammar for the supplied prefix, derived
+  // rather than copied, so the compatibility alias (`delivery-os` -> a
+  // two-token prefix) validates exactly like the primary name and an
+  // undeclared name is still refused.
+  const prefix = input.namePrefix.replace(/_+$/, "").toUpperCase();
+  const built = buildProfileEnvRecord({
+    seatModels: {},
+    seats: {},
+    namePrefix: input.namePrefix,
+    policy: { namePattern: `^OC_${prefix}_AGENT_[A-Z0-9_]+_MODEL$` },
+    bindingSet: input.set,
+  });
+  if (!built.ok) {
+    return {
+      ok: false,
+      summary: `the lane's binding record was refused (${built.error.code}): ${built.error.detail}`,
+    };
+  }
+  const variables: Record<string, string> = {};
+  const names: string[] = [];
+  for (const entry of built.record.entries) {
+    if (entry.operation !== "set") continue;
+    variables[entry.name] = entry.value;
+    names.push(entry.name);
+  }
+  return { ok: true, value: { variables, names } };
 };

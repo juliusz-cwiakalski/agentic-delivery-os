@@ -2699,6 +2699,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "harnessFactsRefusal",
     "PROFILE_SUMMARY_MAX_CHARS",
     "renderSeatBindingCoverageSummary",
+    "readCheckoutSeatAgents",
+    "composeSeatBindingCoverageGate",
+    "sessionBindingEnvironmentEntries",
     "productionHarnessRegistrations",
     "PRODUCTION_OPENCODE_ARGS",
     "reconcileOpencodeStorePath",
@@ -2956,6 +2959,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "bindingSeatName",
     "resolveSeatBindingSet",
     "seatBindingRoster",
+    "validatedSeatBindingRecordValues",
   ],
   "core/src/provider/profile-pacing.ts": ["activeRung", "evaluatePacing", "rungState"],
   "core/src/provider/profile-lifecycle.ts": [

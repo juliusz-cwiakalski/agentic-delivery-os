@@ -33,7 +33,7 @@ Note: OpenCode upstream docs use `.opencode/agents/` and `.opencode/commands/`. 
 - PM delegation: `@pm` delegates debugging to `@fixer`, commits to `@committer`, and command execution to `@runner`.
 - CEO delegation: `@ceo` delegates bounded evidence, research, housekeeping and tracker work to `@ceo-assistant`; it never delegates a decision, a merge or a delivery. The `ceo-assistant` definition sets no model: its model comes from its profile seat through the committed per-agent variable binding in `.opencode/opencode.jsonc`, so do not write a model literal there.
 - Pre-PR gate (autopilot): `@pm` runs `@reviewer` + `@doc-syncer` before `@pr-manager`.
-- Model configuration: models are assigned outside agent/command definitions, which declare none. Every roster agent's model comes from its profile seat and reaches the harness through the committed per-agent variable binding in `.opencode/opencode.jsonc`; a model literal written in `opencode*.jsonc` fails `scripts/checks/harness-seat-binding.ts`.
+- Model configuration: models are assigned outside agent/command definitions, which declare none. Every roster agent's model comes from its profile seat and reaches the harness through the committed per-agent variable binding in `.opencode/opencode.jsonc`; a model literal written in a discovered configuration (`.opencode/opencode.jsonc` or `.opencode/opencode.json`) fails `scripts/checks/harness-seat-binding.ts`. The bundled `.opencode/opencode-github-copilot.jsonc` template keeps its per-agent literal map and is outside the discovered set by design.
 
 ## Agents
 

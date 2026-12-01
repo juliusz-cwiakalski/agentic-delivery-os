@@ -823,14 +823,40 @@ export const appendDispatchLaneSync = (
 const seatBindingString = (value: unknown): boolean =>
   typeof value === "string" &&
   value.length > 0 &&
-  value.length <= SEAT_BINDING_STRING_MAX_BYTES &&
+  utf8ByteCount(value) <= SEAT_BINDING_STRING_MAX_BYTES &&
   !/[\r\n]/u.test(value);
+
+/**
+ * The closed key set of one stored object (review F-6): a key outside the
+ * declaration is refused, so no `cost`, `tokens_*`, `content` or other payload
+ * field can ride a stored record.
+ */
+const hasExactlyKeys = (
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): boolean => {
+  const allowed = new Set([...required, ...optional]);
+  return (
+    Object.keys(value).every((key) => allowed.has(key)) && required.every((key) => key in value)
+  );
+};
+
+const SEAT_BINDING_ENTRY_KEYS = [
+  "sessionId",
+  "agent",
+  "seat",
+  "bindingModel",
+  "recordedModel",
+  "verdict",
+] as const;
 
 const isSeatBindingVerdict = (value: unknown): boolean =>
   (SEAT_BINDING_VERDICTS as readonly unknown[]).includes(value);
 
 const isSeatBindingEntry = (value: unknown): value is DispatchSeatBindingEntry => {
   if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, SEAT_BINDING_ENTRY_KEYS, ["reason"])) return false;
   if (!seatBindingString(value.sessionId) || !seatBindingString(value.agent)) return false;
   if (value.seat !== null && !seatBindingString(value.seat)) return false;
   if (value.bindingModel !== null && !seatBindingString(value.bindingModel)) return false;
@@ -853,11 +879,37 @@ const isSessionCap = (value: unknown): value is DispatchSeatBindingSessionCap =>
   );
 };
 
+const isSeatBindingTruncation = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, ["omitted", "cap"])) return false;
+  return (
+    value.cap === SEAT_BINDING_MAX_RECORD_ENTRIES &&
+    typeof value.omitted === "number" &&
+    Number.isInteger(value.omitted) &&
+    value.omitted >= 0
+  );
+};
+
+const SEAT_BINDING_PAYLOAD_KEYS = [
+  "ref",
+  "repository",
+  "attemptId",
+  "providerProfile",
+  "verifiedAt",
+  "basis",
+  "entryCount",
+  "entries",
+  "counts",
+] as const;
+
 /** The closed `dispatch.seat-binding` payload guard (EVT-1, DM-7). */
 export const isDispatchSeatBindingPayload = (
   value: unknown,
 ): value is DispatchSeatBindingPayload => {
   if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, SEAT_BINDING_PAYLOAD_KEYS, ["truncation", "sessionCap"])) {
+    return false;
+  }
   if (!seatBindingString(value.ref) || !seatBindingString(value.repository)) return false;
   if (!seatBindingString(value.attemptId) || !seatBindingString(value.providerProfile))
     return false;
@@ -875,22 +927,21 @@ export const isDispatchSeatBindingPayload = (
   const counts = value.counts;
   if (!isRecord(counts)) return false;
   if (Object.keys(counts).sort().join(",") !== "diverged,matched,unbound,unobserved") return false;
+  // The counts describe the WHOLE pass (they sum to `entryCount`), so they are
+  // reconciled with the total and bounded below by the kept entries' tally
+  // (DM-7; review F-9).
   const tally = { matched: 0, diverged: 0, unobserved: 0, unbound: 0 };
   for (const entry of value.entries) tally[entry.verdict] += 1;
+  let counted = 0;
   for (const verdict of SEAT_BINDING_VERDICTS) {
-    if (counts[verdict] !== tally[verdict]) return false;
+    const figure = counts[verdict];
+    if (typeof figure !== "number" || !Number.isInteger(figure) || figure < 0) return false;
+    if (figure < tally[verdict]) return false;
+    counted += figure;
   }
+  if (counted !== value.entryCount) return false;
   if (value.truncation !== undefined) {
-    const truncation = value.truncation;
-    if (
-      !isRecord(truncation) ||
-      truncation.cap !== SEAT_BINDING_MAX_RECORD_ENTRIES ||
-      typeof truncation.omitted !== "number" ||
-      !Number.isInteger(truncation.omitted) ||
-      truncation.omitted < 0
-    ) {
-      return false;
-    }
+    if (!isSeatBindingTruncation(value.truncation)) return false;
   }
   if (value.sessionCap !== undefined) {
     if (!isSessionCap(value.sessionCap)) return false;

@@ -9,12 +9,11 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveSeatBindingSet, seatBindingRoster } from "../../packages/core/src/provider/seat-binding";
 import {
-  NAME_PREFIX,
-  readProfiles,
-  rosterOf,
-} from "../fixtures/seat-binding/binding-set";
+  resolveSeatBindingSet,
+  seatBindingRoster,
+} from "../../packages/core/src/provider/seat-binding";
+import { NAME_PREFIX, readProfiles, rosterOf } from "../fixtures/seat-binding/binding-set";
 
 const ROOT = process.cwd();
 
@@ -129,7 +128,13 @@ describe("TC-SEATB-BIND-003 the three-source roster", () => {
 
   test("the resolution is pure: it imports no filesystem, environment or process access", () => {
     const source = readFileSync(join(ROOT, "packages/core/src/provider/seat-binding.ts"), "utf8");
-    for (const forbidden of ["node:fs", "readFile", "readdir", "process.env", "node:child_process"]) {
+    for (const forbidden of [
+      "node:fs",
+      "readFile",
+      "readdir",
+      "process.env",
+      "node:child_process",
+    ]) {
       expect(source).not.toContain(forbidden);
     }
   });

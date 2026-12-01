@@ -60,10 +60,52 @@ const verdictOf = (
   binding: SeatBindingSet["entries"][number] | undefined,
   recordedModel: string | null,
 ): SeatBindingVerdict => {
-  if (binding === undefined) return "unbound";
+  // A binding entry the resolution could not bind states no seat and no model:
+  // it is `unbound` (F-1's unbound state), never `unobserved` (review F-5).
+  if (binding === undefined || binding.seat === null || binding.model === null) return "unbound";
   if (recordedModel === null) return "unobserved";
-  if (binding.model === null) return "unobserved";
   return comparableModel(recordedModel, binding.model) === binding.model ? "matched" : "diverged";
+};
+
+/** The entries' per-verdict tally; the payload's `counts` describes the whole pass. */
+const tallyOf = (entries: readonly DispatchSeatBindingEntry[]): DispatchSeatBindingCounts => {
+  const counts: Record<SeatBindingVerdict, number> = {
+    matched: 0,
+    diverged: 0,
+    unobserved: 0,
+    unbound: 0,
+  };
+  for (const entry of entries) counts[entry.verdict] += 1;
+  return counts;
+};
+
+/**
+ * Shrink the payload to the declared byte bound (review F-4): the entry bound
+ * alone does not imply the byte bound (64 entries of bounded strings can exceed
+ * 16 KiB), so entries are dropped from the tail until the serialised payload
+ * fits and the counted `truncation` states the omission. The comparison never
+ * throws; a payload that cannot be represented at all is the caller's empty
+ * state, not an engine failure.
+ */
+const fitPayload = (payload: DispatchSeatBindingPayload): DispatchSeatBindingPayload => {
+  const render = (entries: readonly DispatchSeatBindingEntry[]): DispatchSeatBindingPayload => {
+    const omitted = payload.entryCount - entries.length;
+    return {
+      ...payload,
+      entries,
+      // The counts describe the WHOLE pass (they sum to `entryCount`), so an
+      // entry the cut removes from `entries` stays visible in the record.
+      counts: payload.counts,
+      ...(omitted > 0 ? { truncation: { omitted, cap: SEAT_BINDING_MAX_RECORD_ENTRIES } } : {}),
+    };
+  };
+  let fitted = render(payload.entries);
+  let length = fitted.entries.length;
+  while (utf8Bytes(JSON.stringify(fitted)) > SEAT_BINDING_MAX_PAYLOAD_BYTES && length > 0) {
+    length -= 1;
+    fitted = render(fitted.entries.slice(0, length));
+  }
+  return fitted;
 };
 
 /** Build the closed payload for one pass. */
@@ -117,13 +159,6 @@ export const compareSeatBinding = (
   });
 
   const kept = entries.slice(0, SEAT_BINDING_MAX_RECORD_ENTRIES);
-  const counts: Record<SeatBindingVerdict, number> = {
-    matched: 0,
-    diverged: 0,
-    unobserved: 0,
-    unbound: 0,
-  };
-  for (const entry of kept) counts[entry.verdict] += 1;
   const payload: DispatchSeatBindingPayload = {
     ref: input.ref,
     repository: input.repository,
@@ -133,7 +168,10 @@ export const compareSeatBinding = (
     basis: "recorded",
     entryCount: entries.length,
     entries: kept,
-    counts,
+    // The pass's own tally, over EVERY entry: the counts reconcile with
+    // `entryCount` and never silently drop the entries the bound cut (DM-7;
+    // review F-9).
+    counts: tallyOf(entries),
     ...(entries.length > SEAT_BINDING_MAX_RECORD_ENTRIES
       ? {
           truncation: {
@@ -144,10 +182,7 @@ export const compareSeatBinding = (
       : {}),
     ...(sessionCap === undefined ? {} : { sessionCap }),
   };
-  if (utf8Bytes(JSON.stringify(payload)) > SEAT_BINDING_MAX_PAYLOAD_BYTES) {
-    throw new Error("dispatch.seat-binding payload exceeds the declared payload bound");
-  }
-  return payload;
+  return fitPayload(payload);
 };
 
 export type SeatBindingFold = ReadonlyMap<string, SeatBindingVerdict>;

@@ -1,0 +1,749 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-422
+branch: feat/GH-422/seat-model-binding
+status: FAIL
+reviewed_head: c3fb8fe96b52fd2faefc5555ff7383704a949165
+base: 571c9353c48ca59a8cbe58b62e262e4827f36bc3
+summary: >-
+  Review iteration 1 of GH-422 at HEAD c3fb8fe9 (31 commits over the
+  main-tools merge-base 571c9353c), against spec v1.8 (18 acceptance
+  criteria, DoD section 17.8), plan v1.10 (9 phases), test plan v1.10 and
+  TDR-0081. The committed binding block is complete and correct (25 of 25
+  roster agents, each on its own OC_JAISHIP_ variable, no literal, no
+  legacy name, the copilot template untouched), the record-only entry fails
+  closed without one parent read, the admission refusal and its pinned
+  summary grammar are delivered, the check chain and the ts-invariants job
+  gained exactly one additive step, TDR-0081 stands at Proposed with
+  TDR-0040 and TDR-0054 unedited, no current-truth page still carries the
+  retired statements, typecheck is green and the commit-range gate passes
+  over all 31 commits. Three things block the change. First, the tree is
+  not green: pnpm check fails at pnpm format:check on 16 files, every one
+  of them inside this branch's diff, and the chain stops before typecheck,
+  the suite battery, the boundaries and the invariant ever run. Second,
+  the store pivot verifies one seat of 25: the new identity-only projection
+  reads one session row per requested id and never walks the child sessions
+  the harness spawns for every subagent seat, and both callers pass only a
+  root session id, so the coder, runner, spec-writer, reviewer and every
+  other seat the ticket measures are never compared. This was proven on the
+  delivered fixture and on the reference host, where the two root sessions
+  the AC-F5-4 evidence names carry 125 child sessions the evidence never
+  read, so the gated in-change classification omits recorded groups and
+  fails its own stated condition. Third, the binding set carries each
+  seat's declared model and never the selection's substitution-applied
+  seatModels that pm's argv belt uses, so the two carriers can disagree and
+  the other 24 seats lose the delivered seat substitution. Nine paths
+  landed outside every declared phase scope (six delivery-phase source and
+  test edits, three reconciled pages), so plan compliance fails too. The
+  remaining findings are bounded: a mislabelled verdict on a partial
+  resolved-at-read entry, an unguarded payload-bound throw on the terminal
+  path, a truncation that hides the out-of-roster unbound entries first, a
+  store read that selects the whole data column, and four smaller items.
+  Verdict FAIL; append a remediation phase and re-review.
+severity_breakdown:
+  critical: 1
+  high: 3
+  medium: 6
+  low: 4
+  info: 4
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_compliance_note: >-
+  FAIL on scope declaration only. All nine plan phases carry a pm-notes
+  completion entry naming the phase, a commit hash and a test result, and
+  no declared path is missing from the tree. A mechanical audit of the 93
+  changed paths outside the change folder against every phase's declared
+  files, packages and folders classifies 84 as declared and 9 as undeclared
+  (F-6). The tool's own audit was unavailable: jaiship plan diff GH-422
+  answers input.value.rejected for both main-tools and origin/main-tools
+  (F-18).
+acceptance_criteria:
+  - id: AC-F1-1
+    verdict: unproven
+    evidence: >-
+      One set feeds the lane record, the declared entries, the environment
+      and the verification, and the purity and roster-order arms are
+      delivered (TC-SEATB-BIND-001). The criterion's "that seat's resolved
+      model" is the pacing-applied seatModels value when pacing applied
+      (DM-3); the delivered set carries the declared seat model because no
+      caller supplies seatModels (F-4).
+  - id: AC-F1-2
+    verdict: satisfied
+    evidence: >-
+      bindingSeatName resolves an agent's agentOverrides entry first and
+      names the agent's own variable (packages/core/src/provider/seat-binding.ts
+      lines 60-69); TC-SEATB-BIND-002 in tests/behaviour/seat-binding-set.test.ts.
+  - id: AC-F2-1
+    verdict: satisfied
+    evidence: >-
+      This review's own parse of the committed block at HEAD: 25 model
+      values, each roster agent's own variable exactly once, no extra
+      value, no literal, no legacy form; .opencode/opencode-github-copilot.jsonc
+      untouched; the invariant (scripts/checks/harness-seat-binding.ts)
+      inspects exactly the two discovered configurations.
+  - id: AC-F2-2
+    verdict: satisfied
+    evidence: >-
+      tests/behaviour/seat-binding-hostile-env.test.ts: 29 child keys, a
+      per-seat equality against the profile, zero hostile names, zero
+      parent reads counted through a Proxy, byte-identical output without
+      the hostile names, and a defect-present control that inherits the
+      hostile value. The composed-path arm is a source-text pin (F-16).
+  - id: AC-F3-1
+    verdict: satisfied
+    evidence: >-
+      packages/core/src/domain/harness-spawn-env.ts record-only branch:
+      the record is the only source and absence fails
+      harness.spawn.variable-missing naming the variable;
+      TC-SEATB-ENV-001.
+  - id: AC-F3-2
+    verdict: satisfied
+    evidence: >-
+      packages/core/src/config/harness.ts refuses valueFrom together with
+      optional (and with credentialRef) as config.value.invalid naming the
+      path. The file is in no declared phase scope (F-6).
+  - id: AC-F3-3
+    verdict: satisfied
+    evidence: >-
+      The descriptor getter in packages/cli/src/production.ts declares the
+      binding entries only for the opencode kind and only when a set exists;
+      the bounded probe builds its own minimal descriptor;
+      TC-SEATB-ENV-003 compares against the phase-1 pre-change pin.
+  - id: AC-F4-1
+    verdict: satisfied
+    evidence: >-
+      The gate runs immediately after the nomination and before the
+      multi-repository refusal, the preflight and the claim
+      (packages/core/src/app/dispatch.ts lines 1000-1021);
+      TC-SEATB-ADMIT-001, -002 and -004 cover the refusal with zero
+      effects, the pinned grammar, the single-seat arm, the
+      checkout-agent arm at 25 of 26, and a non-roster agent not refused.
+  - id: AC-F4-2
+    verdict: satisfied
+    evidence: >-
+      The refusal reuses provider.profile.invalid with facts in the bounded
+      summary only; tests/checks/seat-binding-vocabulary.test.ts pins that
+      no error-table row, detail member or envelope shape is added.
+  - id: AC-F5-1
+    verdict: unproven
+    evidence: >-
+      The fold, the (attempt, session, agent) identity and append-on-change
+      are delivered and tested, but only for groups of the root session:
+      child sessions are never read (F-2), so no fact can state a
+      difference on the seats the ticket measures.
+  - id: AC-F5-2
+    verdict: unproven
+    evidence: >-
+      matched, unobserved and the unreadable-store arms hold at the unit
+      level. The unbound arm cannot occur for the agents it exists for
+      (out-of-roster and globally installed agents run as child sessions,
+      F-2), and a recorded model under a partial resolved-at-read entry is
+      labelled unobserved/no-model-identity instead (F-7).
+  - id: AC-F5-3
+    verdict: unproven
+    evidence: >-
+      The criterion requires one pass over the lane's recorded groups; each
+      pass is given exactly one session id, the newly acquired one at a
+      later acquisition and the last held one at the terminal
+      classification (packages/core/src/app/dispatch.ts lines 1249, 1319
+      and 1595), so a restarted lane's earlier sessions are never compared
+      (F-3).
+  - id: AC-F5-4
+    verdict: unproven
+    evidence: >-
+      Clause (a), the in-change gated evidence, fails its own condition:
+      reference-host-pivot.md lists two pm groups for lane GH-412 and
+      attributes that to the store, while the two root sessions it names
+      carry 112 and 10 direct child sessions (125 descendants) across ten
+      seat agents that the read never reached, so the read omits recorded
+      groups (F-2). Clause (b) is a post-merge obligation and is correctly
+      recorded as outstanding.
+  - id: AC-F6-1
+    verdict: satisfied
+    evidence: >-
+      dispatch status lists each seat with model, agent and variable and
+      carries the verification with basis, counts and entries; a lane with
+      neither a set nor a nomination answers no seat member;
+      tests/behaviour/seat-binding-status-basis.test.ts,
+      tests/golden/dispatch-status-seats.test.ts. The verification's
+      content inherits F-2 and F-3.
+  - id: AC-F6-2
+    verdict: satisfied
+    evidence: >-
+      seatBounds on both forms, the per-seat list on lanes show only, and
+      byte-identical member-less output
+      (tests/golden/lanes-seat-bounds.test.ts). The human show form cannot
+      display the bounded verification beside the seat list within its
+      line budget (F-13).
+  - id: AC-F6-3
+    verdict: satisfied
+    evidence: >-
+      The record, both surfaces and the two evidence files carry no cost,
+      token, balance or quota value and no content
+      (tests/checks/seat-binding-privacy.test.ts). The store read selects
+      the whole data column and discards everything but two identity paths
+      (F-10).
+  - id: AC-F7-1
+    verdict: satisfied
+    evidence: >-
+      This review's own check finds the block conformant at HEAD; the
+      invariant classifies every non-conforming value under exactly one
+      class, and the legacy class matches both forms. The omitted-agent
+      class consults only the first-declared profile (F-14).
+  - id: AC-F7-2
+    verdict: satisfied
+    evidence: >-
+      package.json's check chain gains exactly one member with the
+      delivered order preserved and nothing removed; the CI step sits
+      inside ts-invariants; the inventory, topology and bindingness
+      meta-tests are updated (tests/checks/ci-checks.test.ts,
+      ci-wiring.test.ts, license-ci-binding.test.ts,
+      milestone-gate.test.ts, privacy-ci-wiring.test.ts).
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/provider/profile-env-record.ts:297
+    message: >-
+      The aggregate gate is red at HEAD. pnpm check exits 1 at its second
+      step, pnpm format:check, with 16 errors, and the chain stops there, so
+      typecheck, the suite battery, the boundaries, the invariant and the
+      remaining checks never run under it. All 16 files are inside this
+      branch's diff: 12 are new
+      (packages/core/src/domain/seat-binding-env.ts,
+      packages/core/src/provider/seat-binding.ts,
+      scripts/checks/harness-seat-binding.ts,
+      tests/behaviour/seat-binding-admission.test.ts,
+      tests/behaviour/seat-binding-hostile-env.test.ts,
+      tests/behaviour/seat-binding-spawn-env.test.ts,
+      tests/checks/harness-seat-binding-invariant.test.ts,
+      tests/checks/seat-binding-boundary.test.ts,
+      tests/checks/seat-binding-evidence-bounds.test.ts,
+      tests/checks/seat-binding-vocabulary.test.ts,
+      tests/fixtures/seat-binding/opencode-prechange.jsonc,
+      tests/structure/harness-seat-binding-roster.test.ts) and 4 are
+      pre-existing files that biome reports as formatted at the merge-base
+      (packages/core/src/config/harness.ts,
+      packages/core/src/provider/profile-env-record.ts,
+      tests/checks/ci-checks.test.ts,
+      tests/structure/harness-environment-marker.test.ts); biome.json is
+      untouched. The Definition of Done's "gate battery green with every
+      suite executed" is therefore unmet, and the delivery's recorded
+      "13 856 pass" was a bun test run that never includes this step.
+    suggestion: >-
+      Run biome's formatter over the 16 files (pnpm exec biome format
+      --write on exactly those paths), confirm pnpm lint and
+      pnpm format:check exit 0, and let the lifecycle quality_gates phase
+      run the aggregate pnpm check on a quiet tree. No assertion or fixture
+      content changes; this is formatting only.
+    suppressed: false
+  - id: F-2
+    severity: critical
+    confidence: high
+    category: spec-compliance
+    location: packages/adapters/src/harness/telemetry-opencode.ts:596
+    message: >-
+      The identity-only projection reads one session row per requested id
+      (WHERE id = ? LIMIT 1) and that row's own message rows; it selects
+      parent_id but never uses it, so it never walks the child sessions the
+      harness spawns for every subagent seat, which is what the delivered
+      capture's readChildren walk exists for. Both callers pass only a root
+      session id (packages/cli/src/production.ts line 4762,
+      packages/core/src/app/dispatch.ts line 1249), so the pivot compares
+      the root pm seat alone: the 24 seats the ticket measures, and the
+      out-of-roster agents RSK-11 promises to detect as unbound, are never
+      read. Proven twice. On the delivered root-plus-child fixture the HEAD
+      projection given the root id returns one group (agent-a) while the
+      delivered capture on the same store and id returns agent-b's group
+      from ses_child_a. On the reference host, an identity-only read of the
+      two root session ids named in reference-host-pivot.md finds 112 and
+      10 direct child sessions (125 descendants) across coder, runner,
+      spec-writer, reviewer, readiness-reviewer, plan-writer,
+      test-plan-writer, doc-syncer, fixer and pr-manager. That evidence
+      reported two pm groups and its section 7 attributes the absence to
+      the store, which is false: AC-F5-4 clause (a) says a read that omits
+      a recorded group fails, and F-5's contract is the lane's sessions.
+    suggestion: >-
+      Walk the session tree from each requested root the way the delivered
+      capture does (children by parent_id, breadth-first, under the same
+      session cap), still read-only and still identity-only, and add a
+      child-session arm to tests/behaviour/seat-binding-pivot.test.ts on
+      the delivered fixture asserting that the root id yields the child's
+      group. Then redo the reference-host read and rewrite
+      reference-host-pivot.md with one line per recorded group across every
+      session of the lane, the per-seat rollup, and a corrected section 7.
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch.ts:1249
+    message: >-
+      Every recorded pass is given exactly one session id: the session just
+      acquired at a later acquisition (line 1595) and the last held session
+      at the terminal classification (line 1319); the live projection on
+      dispatch status is given the lane record's single sessionId
+      (packages/cli/src/production.ts line 4762). A lane that restarts
+      holds two root sessions, and the first one's groups are never
+      compared by any pass, while the restart-time pass reads a session
+      that has no usage yet and emits its session-row baseline pair as a
+      one-entry record. F-5 states the comparison over the lane's sessions
+      and AC-F5-3 one pass over the lane's recorded groups; the per-moment
+      tests inject a fake projection keyed on sessionIds[0] and never
+      assert which sessions a pass requests (F-15).
+    suggestion: >-
+      Keep every root session id the attempt holds, as the attempt record's
+      sessionIds already does, and hand the whole list to each pass; at the
+      terminal classification read all of them. Have dispatch status read
+      every session id the lane's records carry. Add one arm asserting the
+      requested id list after a restart.
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:4677
+    message: >-
+      The binding set carries each seat's declared model, never the
+      selection's substitution-applied seatModels. resolveSeatBindingSet
+      accepts seatModels (packages/core/src/provider/seat-binding.ts lines
+      33 and 85) but neither caller supplies it (production.ts lines 4677
+      and 4720), while pm's argv belt resolves through
+      selection.decision.seatModels (production.ts line 1833,
+      resolveBinding in packages/core/src/domain/harness-profile-propagation.ts),
+      the map in which a seat whose provider is recorded unavailable takes
+      a later profile's model (GH-377). So when substitution applies the
+      variable OC_JAISHIP_AGENT_PM_MODEL and the argv --model disagree,
+      which DEC-2 says cannot happen, and the other 24 seats are bound to
+      the declared model on an unavailable provider instead of the
+      substitute the nominated profile's selection provides. DM-3 and
+      AC-F1-1 name the pacing-applied value as the entry's model.
+    suggestion: >-
+      Resolve the binding set once from the same selection the belt uses,
+      passing selection.decision.seatModels, and record that set on the
+      lane; at read time, for the resolved-at-read basis, resolve the
+      selection the same way or disclose that the basis is declared-model
+      only. If the intended contract is the declared model, record that as
+      a spec decision and reconcile DEC-2, since the belt must then follow
+      it too.
+    suppressed: false
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: packages/cli/src/production.ts:3807
+    message: >-
+      The agent-keyed branch of buildProfileEnvRecord
+      (packages/core/src/provider/profile-env-record.ts line 306) has no
+      production caller: the only call site, resolveProfileForSpawn, builds
+      the seat-keyed record without a binding set. The lane's environment
+      is instead assembled from seatBindingRecordValues, a plain object
+      (packages/core/src/domain/seat-binding-env.ts line 23), so the
+      validated data-v1 record with its duplicate-name refusal, name
+      allowlist and limits that DM-5 says stands never runs on the lane's
+      path. Two roster agents whose identities collide as tokens
+      (spec-writer and spec_writer) would silently overwrite one another.
+      The DM-5 arms in tests/behaviour/seat-binding-set.test.ts exercise
+      the branch directly, which nothing in production reaches.
+    suggestion: >-
+      Build the lane's binding values through buildProfileEnvRecord with
+      the binding set and read the variables from its validated record, so
+      the duplicate-name refusal and the name allowlist apply on the lane's
+      path; keep the standalone seat-keyed command byte-identical.
+    suppressed: false
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: packages/core/src/domain/dispatch-operator-view.ts:131
+    message: >-
+      Nine changed paths sit outside every declared phase scope. Six are
+      delivery-phase source and test edits:
+      packages/adapters/src/harness/index.ts (the barrel export of
+      createOpencodeSeatProjection), packages/core/src/config/harness.ts
+      (the record-only marker's validation, AC-F3-2),
+      packages/core/src/domain/dispatch-operator-view.ts (the status
+      members DM-8; the plan declares packages/core/src/domain/status.ts,
+      which is unchanged), scripts/checks/no-shell-dispatch.ts,
+      tests/structure/build-artifact-entry.test.ts and
+      tests/structure/entrypoint-bin.test.ts (two delivered suites the
+      spec's section 7.1 calls unedited controls). Three are phase-7
+      reconciliation pages the phase-9 list does not name:
+      .opencode/README.md, doc/guides/opencode-model-configuration.md and
+      doc/overview/architecture-overview.md. The plan's own rule is to stop
+      and declare a path before committing it, and phase 9 says a page the
+      reconciliation edits is added to its list in the same change. The
+      edits themselves are correct and were disclosed in pm-notes.
+    suggestion: >-
+      Record a plan revision that declares the six delivery paths in the
+      phases that edited them (4, 6 and 7) and the three pages in phase 9's
+      list, and reconcile the spec's "every other delivered suite is an
+      unedited control" sentence with the two edited inventories. No
+      content change.
+    suppressed: false
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-seat-binding.ts:65
+    message: >-
+      A recorded group that carries a model is labelled
+      unobserved with reason no-model-identity when its agent's binding
+      entry has a null seat (line 65). The spec defines unobserved as a
+      group that carries no model identity and unbound as an agent no
+      profile bound. This is reachable on the resolved-at-read basis, the
+      AC-F5-4 clause (a) path, whenever today's configuration binds no
+      seat for a recorded agent, and because unobserved is not counted as
+      differing, an agent that ran with no binding reads as a benign
+      observation. Proven: a partial entry plus a recorded model yields
+      unobserved, while the same group with no entry at all yields
+      unbound.
+    suggestion: >-
+      Return unbound when the entry has no seat, keep unobserved for a
+      group without a recorded model, and add the partial-entry arm to
+      TC-SEATB-PIVOT-003. If a partial set should instead not be compared
+      at all on that basis, state it in the spec.
+    suppressed: false
+  - id: F-8
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-seat-binding.ts:148
+    message: >-
+      The 16 KiB payload bound is enforced by throwing, and no caller
+      guards it: the throw escapes runSeatBindingPass inside record(),
+      before the attempt record is appended (dispatch.ts lines 1255 and
+      1319 precede line 1376), so an oversized verification aborts the
+      lane's terminal classification; in statusSeatFacts it is outside the
+      try and would fail dispatch status. Nothing bounds the entry strings
+      to 200 bytes before the payload is built, so the spec's own maxima
+      (64 entries of five 200-byte strings, about 70 KiB) exceed the
+      bound, and a realistic 64-entry payload already measures 12.7 KiB.
+      A verification feature must not be able to break the run it
+      verifies.
+    suggestion: >-
+      Make the comparison total: bound each string to 200 bytes with a
+      counted disclosure, and when the payload still exceeds 16 KiB cut
+      the entry list further with its truncation counted instead of
+      throwing. Guard both callers regardless, and disclose a skipped
+      pass as an evidence reference.
+    suppressed: false
+  - id: F-9
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch-seat-binding.ts:126
+    message: >-
+      Entries are sorted by roster rank with every out-of-roster agent
+      last, then cut to 64, and the per-verdict counts are tallied over the
+      kept slice only while entryCount keeps the pre-truncation total. So
+      on a large lane the out-of-roster unbound entries, the RSK-11
+      detection class, are the first to be dropped, and the counts
+      under-report them: with 60 matched and 20 unbound groups the record
+      carries counts.unbound 4 of 20 and counts that sum to 64 against
+      entryCount 80. A reader of counts alone would not learn that
+      unbound agents ran.
+    suggestion: >-
+      Tally the per-verdict counts over the whole entry set so they always
+      describe the pass and reconcile with entryCount, and state in the
+      spec whether the fold and the lane summary read the counts or the
+      kept entries.
+    suppressed: false
+  - id: F-10
+    severity: medium
+    confidence: high
+    category: security
+    location: packages/adapters/src/harness/telemetry-opencode.ts:599
+    message: >-
+      The projection's message query selects the whole data column and
+      parses only $.agent and $.model from it. In the observed schema the
+      fixture models, that column carries the per-row cost and token
+      figures and the message content. NFR-5, DEC-16 and the privacy
+      section state the selected field set as the identity fields of
+      data and the guarantee as "reads no account figure and no content";
+      that holds for what is parsed and carried, not for what the read
+      selects. The ban is stated on columns, and data is the one column
+      that contains both banned kinds.
+    suggestion: >-
+      Select the two identity paths with json_extract(data, '$.agent') and
+      json_extract(data, '$.model') instead of the column, and pin the
+      field set in the privacy suite. If the SQLite build cannot extract
+      JSON, state the boundary in NFR-5 and DEC-16 as it is.
+    suppressed: false
+  - id: F-11
+    severity: low
+    confidence: high
+    category: documentation
+    location: .opencode/README.md:36
+    message: >-
+      The reconciled README now says a model literal written in
+      opencode*.jsonc fails scripts/checks/harness-seat-binding.ts. The
+      invariant inspects exactly .opencode/opencode.jsonc and
+      .opencode/opencode.json (harness-seat-binding.ts lines 34-37), and
+      the copilot template keeps its per-agent literal map by DEC-13 and
+      NG-11, so the sentence is false for the one file that carries
+      literals today. The page is also outside phase 9's declared list
+      (F-6).
+    suggestion: >-
+      Narrow the sentence to a discovered configuration
+      (.opencode/opencode.jsonc or opencode.json) and name the copilot
+      template as the declared exception.
+    suppressed: false
+  - id: F-12
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/app/dispatch.ts:1271
+    message: >-
+      The result of appendDispatchSeatBinding is discarded. Every other
+      lane append in record() discloses a failed write as an evidence
+      reference (lane:append-failed, park:recovery-append-failed), but a
+      verification append refused by the validator or failed by the store
+      is indistinguishable from a pass that had nothing to state, and
+      section 10 of the spec requires absence to be disclosed rather than
+      inferred.
+    suggestion: >-
+      Keep the outcome and add a reserved evidence reference such as
+      seat-binding:append-failed to the attempt when the append does not
+      succeed, mirroring the lane-append disclosure.
+    suppressed: false
+  - id: F-13
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/queue-lanes.ts:321
+    message: >-
+      The human lanes show output keeps at most 38 lines
+      (QUEUE_MAX_HUMAN_LINES is 40). One row line, 25 seat lines and the
+      verification summary leave room for about 11 of up to 64 verdict
+      lines, emitted in roster order, so a diverged or unbound verdict for
+      a late-roster agent is replaced by +more while earlier matched
+      entries are shown. The machine output is complete, and the golden
+      covers +more only for a member-less lane.
+    suggestion: >-
+      Within the roster rule, emit the differing verdict lines before the
+      matched ones, or add one compact per-seat verdict line, so the
+      operator sees which seats diverged without the JSON; add a golden
+      for a full-roster show.
+    suppressed: false
+  - id: F-14
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/harness-seat-binding.ts:168
+    message: >-
+      The omitted-agent class consults only the first-declared profile. A
+      configuration whose first profile omits an agent that another
+      profile binds fails the check, and one whose non-first profile omits
+      an agent passes it; the spec's class is an agent that no profile
+      binds. Both committed profiles are complete, so the delivered tree
+      is unaffected.
+    suggestion: >-
+      Evaluate the class over every profile: omit the finding when at
+      least one profile binds the agent, and add one arm for each side.
+    suppressed: false
+  - id: F-15
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/behaviour/seat-binding-pivot.test.ts:468
+    message: >-
+      The per-moment tests inject a fake projection that answers from
+      sessionIds[0] and never assert which sessions a pass requests, and
+      the two real-projection arms use the multi-group and switched
+      fixtures, whose extra groups sit in the root session. No suite
+      exercises a child session, which is how F-2 and F-3 stayed green.
+    suggestion: >-
+      Cover both with the arms F-2 and F-3 name; no existing case needs to
+      move.
+    suppressed: false
+  - id: F-16
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/behaviour/seat-binding-hostile-env.test.ts:139
+    message: >-
+      The composed-path arm of the hostile-environment suite is a
+      source-text pin on production.ts, not a spawn through the
+      composition. The builder-level arms are sound and carry AC-F2-2.
+    suggestion: >-
+      Optional: drive one spawn through the composed session path under
+      the hostile parent and assert the same 29-key child.
+    suppressed: false
+  - id: F-17
+    severity: info
+    confidence: high
+    category: process
+    location: packages/core/src/app/dispatch-seat-binding.ts:1
+    message: >-
+      The tree was clean when this review began. From 23:37 local time an
+      external process modified the working tree without committing:
+      packages/core/src/app/dispatch.ts,
+      packages/core/src/app/dispatch-seat-binding.ts,
+      packages/core/src/app/dispatch-ledger.ts,
+      packages/adapters/src/harness/telemetry-opencode.ts,
+      packages/cli/src/production.ts, scripts/checks/harness-seat-binding.ts,
+      twelve seat-binding suites and inventories, a new
+      tests/fixtures/seat-binding/store.ts, and both evidence files
+      (reference-host-pivot.md and substitution-probe.md), touching the same
+      areas as F-2 and F-3. Those edits are not part of this iteration and
+      were not reviewed; a bun test run started during them was
+      contaminated by a test importing a symbol the edited production.ts
+      did not yet export, so no post-format gate result is attributed to
+      HEAD. This verdict applies to c3fb8fe9 only. The commit primitive's
+      dry run for this ref stages 26 of those files beside this artifact
+      and the plan, so they were left uncommitted rather than committed
+      unreviewed under a review_fix label.
+    suggestion: >-
+      Commit the in-flight edits through the primitive under the
+      remediation phase and re-review them as iteration 2 on a quiet tree;
+      do not read the dirty tree's green as HEAD's.
+    suppressed: false
+  - id: F-18
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/chg-GH-422-plan.yaml:2219
+    message: >-
+      jaiship plan diff GH-422 answers input.value.rejected ("repository
+      diff for GH-422 could not be read") for --against main-tools and
+      --against origin/main-tools alike, with no further detail at
+      --verbose, so the tool's scope audit was unavailable and F-6 was
+      established by a mechanical audit over the plan validate output. The
+      commit primitive's dry run for the same ref reports
+      degradedScope plan-absent with 24 scope-drift paths, the same
+      failure to resolve the plan against the repository diff.
+    suggestion: >-
+      The PM notes it for the tooling's own tracker; not a GH-422
+      remediation item.
+    suppressed: false
+remediation:
+  - order: 1
+    finding: F-1
+    action: >-
+      Format the 16 files with biome; pnpm lint and pnpm format:check exit
+      0; the aggregate pnpm check runs at the lifecycle quality_gates
+      phase on a quiet tree.
+  - order: 2
+    finding: F-2
+    action: >-
+      Make the identity-only projection walk the session tree from each
+      requested root under the delivered session cap, read-only; add the
+      child-session arm on the delivered fixture.
+  - order: 3
+    finding: F-3
+    action: >-
+      Pass every root session id the attempt holds to each pass and to the
+      dispatch status read; assert the requested id list after a restart.
+  - order: 4
+    finding: F-2
+    action: >-
+      Redo the reference-host read with the corrected projection; rewrite
+      reference-host-pivot.md with one line per recorded group over every
+      session, the per-seat rollup naming every multi-group seat, and a
+      corrected section 7; the PM re-records the phase-8 evidence.
+  - order: 5
+    finding: F-4
+    action: >-
+      Supply the selection's substitution-applied seatModels to the
+      binding set at the gate and at read time, or record the
+      declared-model contract as a spec decision and reconcile DEC-2.
+  - order: 6
+    finding: F-5
+    action: >-
+      Build the lane's binding values through the validated data-v1 record
+      (buildProfileEnvRecord with the binding set).
+  - order: 7
+    finding: F-7
+    action: >-
+      Return unbound for a recorded model under a null-seat entry; add the
+      partial-entry arm.
+  - order: 8
+    finding: F-8
+    action: >-
+      Make the comparison total: bound strings to 200 bytes, cut with a
+      counted truncation instead of throwing, guard both callers.
+  - order: 9
+    finding: F-12
+    action: >-
+      Disclose a failed or refused verification append as an evidence
+      reference on the attempt.
+  - order: 10
+    finding: F-9
+    action: >-
+      Tally the per-verdict counts over the whole entry set; reconcile the
+      spec sentence on counts versus kept entries.
+  - order: 11
+    finding: F-10
+    action: >-
+      Select the two identity paths with json_extract, or state the
+      boundary in NFR-5 and DEC-16 as delivered.
+  - order: 12
+    finding: F-6
+    action: >-
+      Plan revision declaring the six delivery paths under phases 4, 6 and
+      7 and the three pages under phase 9; reconcile the spec's unedited
+      controls sentence. PM and plan-writer.
+  - order: 13
+    finding: F-11
+    action: >-
+      Narrow the README sentence to discovered configurations and name the
+      copilot template as the exception.
+  - order: 14
+    finding: F-13
+    action: >-
+      Emit differing verdict lines before matched ones within the line
+      budget, or one compact per-seat verdict line; add the full-roster
+      golden.
+  - order: 15
+    finding: F-14
+    action: >-
+      Evaluate omitted-agent over every profile; add one arm per side.
+  - order: 16
+    finding: F-16
+    action: >-
+      Optional: one spawn through the composed session path under the
+      hostile parent.
+  - order: 17
+    finding: F-17
+    action: >-
+      Commit the in-flight edits under this phase and re-review iteration
+      2 on a quiet tree.
+reviewed_at: 2026-12-01T22:50:00Z
+next_step: EXECUTE_REMEDIATION_PHASE
+next_step_note: >-
+  Append plan phase 10 (delivery) with the scope and verify lines the
+  remediation list implies, execute orders 1 to 15 and 17 there, and
+  re-review iteration 2 on a quiet tree. F-18 is a tooling note for the PM.
+commands_run:
+  - "git status --porcelain at review start (clean); HEAD c3fb8fe96b52fd2faefc5555ff7383704a949165; merge-base with main-tools 571c9353c48ca59a8cbe58b62e262e4827f36bc3; 31 commits; 93 changed paths outside the change folder"
+  - "jaiship plan validate GH-422 -> verdict=valid readyForDevelopment=true exit 0"
+  - "jaiship lint plan GH-422 -> verdict=valid exit 0"
+  - "jaiship plan diff GH-422 --against main-tools and --against origin/main-tools -> input.value.rejected, repository diff could not be read (exit 1)"
+  - "mechanical scope audit over the plan validate scopes -> 93 changed, 84 declared, 9 undeclared"
+  - "pnpm check (clean tree, 23:34 local) -> exit 1 at pnpm format:check: 16 errors, all 16 files inside the branch diff; biome lint before it reported no error"
+  - "pnpm exec biome format --stdin-file-path on the merge-base content of the 4 pre-existing files -> formatted at base"
+  - "pnpm typecheck (clean tree, 23:35 local) -> exit 0, six packages and tests/types"
+  - "bash ./scripts/lint-commit-range.sh --base main-tools -> PASS, 31 commits, 0 offending"
+  - "reviewer probe suite over the HEAD snapshots (tmp/tmpdir/gh422-review/probe/head-probe.test.ts) -> 8 pass, 0 fail: P1 root id yields one group and no child; P2 naming the child reads agent-b/deepseek; P3 the delivered capture on the same store and root id attributes the child; P4 partial entry with a recorded model -> unobserved/no-model-identity; P5 control -> unbound; P6 64 entries at 200 bytes -> throws; P6b realistic 64 entries -> 12 703 of 16 384 bytes; P7 60 matched plus 20 unbound -> entryCount 80, counts.unbound 4, truncation omitted 16"
+  - "read-only identity-only query (id, parent_id, agent, model of session_v2) for the two root session ids in reference-host-pivot.md on the reference host -> 112 and 10 direct child sessions, 125 descendants, ten seat agents"
+  - "own parse of the committed block at HEAD -> 25 model values, every roster agent's own variable exactly once, no literal, no extra value"
+  - "package.json check chain compared with main-tools -> one member added, none removed, delivered order preserved; the CI step is inside ts-invariants"
+  - "git grep over doc, .opencode and AGENTS.md for the retired statements -> none on a current-truth page; TDR-0081 status Proposed, decision_date null; TDR-0040 and TDR-0054 unedited"
+  - "pnpm test and the stepwise check scripts started on the tree while an external process was editing it -> contaminated, stopped, and not attributed to HEAD"
+review_environment_note: >-
+  This verdict applies to the committed HEAD above; the diff reviewed was
+  git diff main-tools...HEAD. From 23:37 local time an external process
+  modified the working tree with uncommitted edits to the pivot, the pass,
+  the ledger, the composition, the invariant, twelve seat-binding suites
+  and inventories, a new store fixture and both evidence files, and those
+  edits are not part of this iteration. Only the pnpm check
+  format verdict, the typecheck verdict and the commit-range verdict were
+  taken on the clean tree before those edits began. Every other code
+  statement in this review was read from HEAD snapshots under
+  tmp/tmpdir and exercised there, never from the working tree. The
+  reference-host read was a single read-only SQLite open selecting four
+  identity columns of the session table only, with no message row, no
+  account figure and no content read, and no path recorded here.

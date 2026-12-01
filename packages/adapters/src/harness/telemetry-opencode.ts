@@ -257,17 +257,41 @@ const projectMessages = (
 const SESSION_COLUMNS =
   "id, parent_id, version, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated";
 
+/** One generation's selected message columns: the capture reads the whole row payload. */
+const MESSAGE_COLUMNS: Readonly<Record<StoreGeneration, string>> = {
+  current: "type, data",
+  legacy: "data",
+};
+
+/**
+ * One generation's identity-only selected message columns (DEC-16): `type` and
+ * the two identity fields of `data`, extracted in SQL so the payload never
+ * leaves the store.
+ */
+const SEAT_MESSAGE_COLUMNS: Readonly<Record<StoreGeneration, string>> = {
+  current: "type, json_extract(data, '$.agent') AS agent, json_extract(data, '$.model') AS model",
+  legacy: "json_extract(data, '$.agent') AS agent, json_extract(data, '$.model') AS model",
+};
+
 /**
  * Per-message usage rows: the current generation reads the assistant usage rows
  * AND the observed `agent-switched` / `model-switched` transition rows in `seq`
  * order (spec §8.3, plan 5.1); the legacy generation has no type column and is
  * read in timestamp order. The `LIMIT` bounds ROWS, not usage rows: a
  * switch-heavy session consumes part of the same bound (review F-13).
+ *
+ * ONE statement builder serves the delivered capture and the identity-only
+ * projection; only the selected columns differ.
  */
-const messageSql = (generation: StoreGeneration): string =>
-  generation === "current"
-    ? `SELECT type, data FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
-    : `SELECT data FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+const messageSql = (
+  generation: StoreGeneration,
+  columns: Readonly<Record<StoreGeneration, string>> = MESSAGE_COLUMNS,
+): string => {
+  const selected = columns[generation];
+  return generation === "current"
+    ? `SELECT ${selected} FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
+    : `SELECT ${selected} FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+};
 
 const detectGeneration = (handle: HarnessSqliteHandle): StoreGeneration | undefined => {
   const tables = new Set(
@@ -596,10 +620,15 @@ const SEAT_PROJECTION_GROUP_CAP = 16;
 const seatSessionSql = (table: string): string =>
   `SELECT ${SEAT_PROJECTION_SESSION_COLUMNS} FROM ${table} WHERE id = ? LIMIT 1`;
 
-const seatMessageSql = (generation: StoreGeneration): string =>
-  generation === "current"
-    ? `SELECT type, data FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
-    : `SELECT data FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+const seatChildrenSql = (table: string, bound: number): string =>
+  `SELECT id FROM ${table} WHERE parent_id = ? ORDER BY id LIMIT ${String(bound + 1)}`;
+
+/** One session's baseline identity as the projection reads it. */
+type SeatSessionFacts = {
+  readonly id: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+};
 
 /**
  * Project one session's rows into identity groups, reproducing the delivered
@@ -616,25 +645,25 @@ const seatGroupsOf = (
   rows: readonly HarnessSqliteRow[],
 ): {
   readonly groups: readonly { readonly agent: string | null; readonly model: string | null }[];
-  readonly kept: number;
+  /** The distinct pairs the window states, before the cap. */
+  readonly total: number;
 } => {
   let runningAgent = baseline.agent;
   let runningModel = baseline.model;
   const pairs: Array<{ readonly agent: string | null; readonly model: string | null }> = [];
   for (const row of rows) {
     const type = str(row.type);
-    const data = asRecord(row.data) ?? {};
     if (type === "agent-switched") {
-      runningAgent = str(data.agent) ?? runningAgent;
+      runningAgent = str(row.agent) ?? runningAgent;
       continue;
     }
     if (type === "model-switched") {
-      runningModel = canonicalModel(data.model) ?? runningModel;
+      runningModel = canonicalModel(row.model) ?? runningModel;
       continue;
     }
     pairs.push({
-      agent: str(data.agent) ?? runningAgent,
-      model: canonicalModel(data.model) ?? runningModel,
+      agent: str(row.agent) ?? runningAgent,
+      model: canonicalModel(row.model) ?? runningModel,
     });
   }
   const distinct = new Map<string, { agent: string | null; model: string | null }>();
@@ -651,15 +680,18 @@ const seatGroupsOf = (
     }
   }
   const all = [...distinct.values()];
-  return { groups: all.slice(0, SEAT_PROJECTION_GROUP_CAP), kept: all.length };
+  return { groups: all.slice(0, SEAT_PROJECTION_GROUP_CAP), total: all.length };
 };
 
 /**
  * Build the identity-only projection over the injected read-only store seam.
  *
- * One bounded read-only read per pass; no harness-store write, no network, no
- * second reader beside the delivered capture, and no account figure or content
- * selected.
+ * The read walks the SESSION TREE the delivered capture walks: every input
+ * identity is a root, its children are found by `parent_id` in breadth-first
+ * order, and the whole walk is bounded by the capture's own `maxSessions`. One
+ * projection session is emitted per visited node. One bounded read-only read
+ * per pass; no harness-store write, no network, no second reader beside the
+ * delivered capture, and no account figure or content selected.
  */
 export const createOpencodeSeatProjection = (
   options: OpencodeTelemetryOptions,
@@ -673,30 +705,67 @@ export const createOpencodeSeatProjection = (
       throw new Error("the opencode session store carries no recognised session generation");
     }
     const table = generation === "current" ? "session_v2" : "session";
+    const maxSessions = options.maxSessions ?? HARNESS_MAX_SESSIONS;
+    const readSession = (id: string): SeatSessionFacts | undefined => {
+      const row = handle.query(seatSessionSql(table), [id])[0];
+      if (row === undefined) return undefined;
+      const identity = str(row.id);
+      if (identity === undefined) return undefined;
+      return {
+        id: identity,
+        agent: str(row.agent) ?? null,
+        model: canonicalModel(row.model),
+      };
+    };
+    const readChildren = (parentId: string): readonly string[] =>
+      handle
+        .query(seatChildrenSql(table, maxSessions), [parentId])
+        .map((row) => str(row.id))
+        .filter((id): id is string => id !== undefined);
     const sessions: SeatBindingProjectionSession[] = [];
-    for (const sessionId of input.sessionIds) {
-      const row = handle.query(seatSessionSql(table), [sessionId])[0];
-      if (row === undefined) continue;
-      const id = str(row.id);
-      if (id === undefined) continue;
-      const baseline = { agent: str(row.agent) ?? null, model: canonicalModel(row.model) };
-      const projected = seatGroupsOf(
-        baseline,
-        handle.query(seatMessageSql(generation), [sessionId]),
-      );
-      sessions.push({
-        sessionId: id,
-        groups: projected.groups.map((group) => ({ ...group, sessionId: id })),
-        ...(projected.kept > SEAT_PROJECTION_GROUP_CAP
-          ? {
-              sessionCap: {
-                cap: SEAT_PROJECTION_GROUP_CAP,
-                kept: SEAT_PROJECTION_GROUP_CAP,
-                omitted: projected.kept - SEAT_PROJECTION_GROUP_CAP,
-              },
-            }
-          : {}),
-      });
+    const visited = new Set<string>();
+    let considered = 0;
+    for (const inputId of [...new Set(input.sessionIds)].sort()) {
+      if (considered >= maxSessions) break;
+      const root = readSession(inputId);
+      if (root === undefined || visited.has(root.id)) continue;
+      visited.add(root.id);
+      const tree: SeatSessionFacts[] = [root];
+      const queue: SeatSessionFacts[] = [root];
+      while (queue.length > 0 && considered + tree.length < maxSessions) {
+        const next = queue.shift();
+        if (next === undefined) break;
+        for (const childId of readChildren(next.id)) {
+          if (considered + tree.length >= maxSessions) break;
+          if (visited.has(childId)) continue;
+          const child = readSession(childId);
+          if (child === undefined) continue;
+          visited.add(child.id);
+          tree.push(child);
+          queue.push(child);
+        }
+      }
+      for (const session of tree) {
+        considered += 1;
+        const baseline = { agent: session.agent, model: session.model };
+        const projected = seatGroupsOf(
+          baseline,
+          handle.query(messageSql(generation, SEAT_MESSAGE_COLUMNS), [session.id]),
+        );
+        sessions.push({
+          sessionId: session.id,
+          groups: projected.groups.map((group) => ({ ...group, sessionId: session.id })),
+          ...(projected.total > SEAT_PROJECTION_GROUP_CAP
+            ? {
+                sessionCap: {
+                  cap: SEAT_PROJECTION_GROUP_CAP,
+                  kept: SEAT_PROJECTION_GROUP_CAP,
+                  omitted: projected.total - SEAT_PROJECTION_GROUP_CAP,
+                },
+              }
+            : {}),
+        });
+      }
     }
     return sessions;
   };

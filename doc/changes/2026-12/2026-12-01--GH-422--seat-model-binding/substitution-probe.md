@@ -74,3 +74,52 @@ variable and is carrier-independent.
   document under test is a byte copy of the one that ships, and phase 3 seeds it.
 - The scratch project is not part of any suite, and no suite reads the
   operator's real harness configuration or store.
+
+## §3 — the subagent arm (remediation, code review F-8)
+
+Recorded 2026-12-01. §1 proves the **root** session's substitution. The change
+exists because a lane's delegated seats are what the ticket measured, and a
+root-only observation does not show that a harness-spawned **child** session
+uses the project configuration's model. This arm adds that one bounded
+observation; it is not the deferred §2 frontmatter probe.
+
+**Harness.** opencode 2.3.2 (inside the pinned `2.3`/`2.2` window), run as
+`opencode run --standalone --agent pm --format json --auto --archived`.
+
+**Scratch project.** A copy of the committed `.opencode/opencode.jsonc` and
+`.opencode/agent/`, with exactly two `model` values replaced by the variable
+reference `{env:OC_PROBE_SUBAGENT_MODEL}`: `agent.pm` (the primary) and
+`agent.coder` (the delegated child). `OC_PROBE_SUBAGENT_MODEL` =
+`zai-coding-plan/glm-5.4`. The conflicting ambient values were
+`OC_ADOS_AGENT_PM_MODEL` and `OC_ADOS_AGENT_CODER_MODEL` =
+`deepseek/deepseek-flash` (exported into the launching environment) and the
+user-global configuration's own `model` = `deepseek/deepseek-flash`.
+
+**Invocation.** The prompt instructed exactly one `task` call with
+`subagent_type: coder`. The harness spawned the child and the primary relayed
+`SUBAGENT-OK`.
+
+**Recorded models** (read from the observed store's session row and assistant
+rows, normalised to `provider/model[#variant]`):
+
+| Session | Role | Recorded model |
+| --- | --- | --- |
+| `ses_dcc343f26ffeEgHgEty9RANElj` | primary `pm` | `zai-coding-plan/glm-5.4` |
+| `ses_dcc342764ffeV6J3G52LRzn7pN` | subagent `coder` (parent: the session above) | `zai-coding-plan/glm-5.4` |
+
+**Verdict.** PASS. The child session's recorded model is the project
+configuration's variable value, not the conflicting `OC_ADOS_AGENT_CODER_MODEL`
+value, so the configuration document's `model` field binds a harness-spawned
+subagent exactly as it binds the root. This is the arm the root-only pivot read
+could not see.
+
+**Method note.** Two earlier attempts without `--standalone` reused the running
+background service, whose environment did not carry the exported variable; both
+sessions fell back to the user-global `model` and are not evidence either way.
+The recorded PASS is the `--standalone` run, where the variable is in the
+server's own environment.
+
+**Fences.** The scratch projects were created under the checkout's
+repository-local temporary root (`tmp/tmpdir/`) and removed after the runs; the
+working tree shows no change under `.opencode/`, the committed configuration was
+never edited, and no suite reads the operator's harness configuration or store.

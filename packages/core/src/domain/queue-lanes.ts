@@ -261,6 +261,14 @@ const truncateToBytes = (value: string, maxBytes: number): string => {
 };
 
 /**
+ * The human verdict line's emission rank (GH-422 DM-9, review F-13): the
+ * differing verdicts first (`diverged`, `unbound`), then `unobserved`, then
+ * `matched`. Ties keep their recorded order.
+ */
+const verdictLineRank = (verdict: string): number =>
+  verdict === "diverged" || verdict === "unbound" ? 0 : verdict === "unobserved" ? 1 : 2;
+
+/**
  * Deterministic human text: one line per lane, bounded by the declared human
  * line and UTF-8 byte caps; every cut is marked `+more`.
  */
@@ -301,7 +309,17 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
           lane.seatVerification.counts.unobserved
         },unbound:${lane.seatVerification.counts.unbound}`,
       );
-      for (const entry of lane.seatVerification.entries) {
+      // GH-422 DM-9 (review F-13): inside the human line budget the differing
+      // verdicts are emitted BEFORE the matched ones, in their recorded order,
+      // so a late-roster divergence is never the line `+more` replaces.
+      const ordered = lane.seatVerification.entries
+        .map((entry, index) => ({ entry, index }))
+        .sort(
+          (left, right) =>
+            verdictLineRank(left.entry.verdict) - verdictLineRank(right.entry.verdict) ||
+            left.index - right.index,
+        );
+      for (const { entry } of ordered) {
         detail.push(
           `seatVerdict ${lane.ref} agent=${entry.agent} session=${entry.sessionId} recorded=${
             entry.recordedModel ?? "none"

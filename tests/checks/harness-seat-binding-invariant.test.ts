@@ -51,7 +51,9 @@ const addSeat = (root: string, agent: string): void => {
   const path = join(root, ".jaiship/config.yaml");
   const text = readFileSync(path, "utf8");
   const replacement = `        seats:\n          ${agent}: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }\n`;
-  writeFileSync(path, text.replace("        seats:\n", replacement));
+  // EVERY profile binds the agent: the invariant reports an omission per
+  // profile, so the arm must leave none (review F-12).
+  writeFileSync(path, text.replaceAll("        seats:\n", replacement));
 };
 
 const addAgentFile = (root: string, agent: string): void => {
@@ -81,10 +83,7 @@ describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => 
   test("a model literal fails by agent, class and file", () => {
     const report = run((root) =>
       editConfig(root, (text) =>
-        text.replace(
-          '"{env:OC_JAISHIP_AGENT_PM_MODEL}"',
-          '"zai-coding-plan/glm-5.3-flash"',
-        ),
+        text.replace('"{env:OC_JAISHIP_AGENT_PM_MODEL}"', '"zai-coding-plan/glm-5.3-flash"'),
       ),
     );
     expect(report.findings).toHaveLength(1);
@@ -98,10 +97,7 @@ describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => 
   test("the legacy family fails in BOTH delivered forms", () => {
     const inGrammar = run((root) =>
       editConfig(root, (text) =>
-        text.replace(
-          '"{env:OC_JAISHIP_AGENT_CODER_MODEL}"',
-          '"{env:OC_ADOS_AGENT_CODER_MODEL}"',
-        ),
+        text.replace('"{env:OC_JAISHIP_AGENT_CODER_MODEL}"', '"{env:OC_ADOS_AGENT_CODER_MODEL}"'),
       ),
     );
     expect(inGrammar.findings[0]).toMatchObject({
@@ -209,6 +205,26 @@ describe("TC-SEATB-INV-002 the discovered set, the second configuration and the 
     expect(report.findings).toHaveLength(1);
     expect(report.findings[0]).toMatchObject({ agent: "architect", mismatch: "omitted-agent" });
     expect(validate(ROOT).findings).toEqual([]);
+  });
+
+  test("an agent omitted by ONE profile is reported, naming that profile", () => {
+    const report = run((root) => {
+      const path = join(root, ".jaiship/config.yaml");
+      const text = readFileSync(path, "utf8");
+      // Only the delivery profile's editor seat goes: the checkout still
+      // declares `editor` and `paid` still binds it, so the agent stays in the
+      // roster and the omission is the delivery profile's alone (review F-12).
+      const removed = text.replace(
+        "          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }\n",
+        "",
+      );
+      expect(removed).not.toBe(text);
+      writeFileSync(path, removed);
+    });
+    const omission = report.findings.find((finding) => finding.mismatch === "omitted-agent");
+    expect(omission).toMatchObject({ agent: "editor" });
+    expect(omission?.detail).toContain("delivery");
+    expect(omission?.detail).not.toContain("paid");
   });
 
   test("the check's roster equals the binding set's three-source roster", () => {

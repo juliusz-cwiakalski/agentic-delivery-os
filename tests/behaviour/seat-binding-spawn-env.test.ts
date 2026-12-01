@@ -51,7 +51,13 @@ describe("TC-SEATB-ENV-001 record-only fails closed", () => {
   test("an absent record-only entry fails by name and never reads the parent", () => {
     const reads: string[] = [];
     const parent = new Proxy(
-      { PATH: "/bin", HOME: "/home/probe", TMPDIR: "/tmp", DELIVERY_WORK_PATH: "/lane", OC_TEST_RECORD_ONLY: "hostile/model" },
+      {
+        PATH: "/bin",
+        HOME: "/home/probe",
+        TMPDIR: "/tmp",
+        DELIVERY_WORK_PATH: "/lane",
+        OC_TEST_RECORD_ONLY: "hostile/model",
+      },
       {
         get(target, property) {
           if (typeof property === "string") reads.push(property);
@@ -124,7 +130,11 @@ describe("TC-SEATB-ENV-003 the pre-session probe keeps the delivered minimal env
   };
 
   test("one invocation carries --version and the pinned environment byte-for-byte", async () => {
-    const calls: Array<{ command: string; args: readonly string[]; env: Readonly<Record<string, string>> }> = [];
+    const calls: Array<{
+      command: string;
+      args: readonly string[];
+      env: Readonly<Record<string, string>>;
+    }> = [];
     const probe = createHarnessVersionProbe({
       runner: async (command, args, options) => {
         calls.push({ command, args, env: options.env ?? {} });
@@ -160,7 +170,12 @@ describe("TC-SEATB-ENV-003 the pre-session probe keeps the delivered minimal env
         workDirectory: "/lane",
         environment: [...fourEntries, ...declaredBindingEntries(binding)],
       },
-      parentEnvironment: { PATH: "/bin", HOME: "/home/probe", TMPDIR: "/tmp", DELIVERY_WORK_PATH: "/lane" },
+      parentEnvironment: {
+        PATH: "/bin",
+        HOME: "/home/probe",
+        TMPDIR: "/tmp",
+        DELIVERY_WORK_PATH: "/lane",
+      },
       credentials,
       record: { DELIVERY_WORK_PATH: "/lane", ...seatBindingRecordValues(binding) },
     });

@@ -11,7 +11,10 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createBunSqliteStoreOpener } from "../../packages/adapters/src/harness/index";
-import { createOpencodeSeatProjection } from "../../packages/adapters/src/harness/telemetry-opencode";
+import {
+  createOpencodeSeatProjection,
+  createOpencodeTelemetryExtractor,
+} from "../../packages/adapters/src/harness/telemetry-opencode";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import {
   appendDispatchSeatBinding,
@@ -27,10 +30,13 @@ import {
   seatBindingEntryKey,
   seatBindingVerificationView,
 } from "../../packages/core/src/app/dispatch-seat-binding";
-import type {
-  DispatchSeatBindingPayload,
-  QueueParkRecord,
-  SeatBindingProjectionSession,
+import {
+  DISPATCH_SEAT_BINDING_RECORD_KIND,
+  HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
+  type DispatchSeatBindingPayload,
+  type QueueParkRecord,
+  type SeatBindingProjectionSession,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
 import { createPeakFixture, readsFrom } from "../fixtures/dispatch/golden/harness";
@@ -42,8 +48,9 @@ import {
   sourcedReadings,
 } from "../fixtures/dispatch/parity/terminate";
 import { artifacts, readOk } from "../fixtures/dispatch/truth";
-import { buildOpencodeStore } from "../fixtures/harness/opencode-store/build";
+import { buildOpencodeStore, ROOT_SESSION } from "../fixtures/harness/opencode-store/build";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
+import { buildStoreA, STORE_A_CHILD_C } from "../fixtures/seat-binding/store";
 
 const ROOT = process.cwd();
 
@@ -116,6 +123,28 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
     expect(payload.entryCount).toBe(0);
     expect(payload.counts).toEqual({ matched: 0, diverged: 0, unobserved: 0, unbound: 0 });
   });
+
+  test("a binding entry with no seat and no model is unbound, never unobserved", () => {
+    const payload = compareSeatBinding({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-1",
+      providerProfile: "delivery",
+      verifiedAt: "2026-12-01T00:00:00.000Z",
+      set: {
+        profile: "delivery",
+        entries: [
+          { agent: "editor", seat: null, model: null, variable: "OC_JAISHIP_AGENT_EDITOR_MODEL" },
+        ],
+      },
+      sessions: [
+        { sessionId: "ses-a", groups: [group("ses-a", "editor", "zai-coding-plan/glm-5.4")] },
+      ],
+    });
+    expect(payload.entries[0]?.verdict).toBe("unbound");
+    expect(payload.entries[0]?.reason).toBeUndefined();
+    expect(payload.counts).toEqual({ matched: 0, diverged: 0, unobserved: 0, unbound: 1 });
+  });
 });
 
 describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
@@ -167,6 +196,62 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
   });
 });
 
+/** One observed identity the projection and the delivered capture both state. */
+type ObservedIdentity = {
+  readonly sessionId: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+};
+
+type StoreUnderTest = {
+  readonly path: string;
+  readonly heldSessionIds: readonly string[];
+};
+
+const projectionOf = (storePath: string) =>
+  createOpencodeSeatProjection({
+    opener: createBunSqliteStoreOpener(),
+    storePath,
+    now: () => "2026-12-01T00:00:00.000Z",
+  });
+
+const identityOrder = (identity: ObservedIdentity): string =>
+  `${identity.sessionId}\u0000${identity.agent ?? ""}\u0000${identity.model ?? ""}`;
+
+/** The projection's groups as a sorted identity list (order is not the fact under test). */
+const projectedIdentities = (
+  sessions: readonly SeatBindingProjectionSession[],
+): ObservedIdentity[] =>
+  sessions
+    .flatMap((session) => session.groups)
+    .map((entry) => ({ sessionId: entry.sessionId, agent: entry.agent, model: entry.model }))
+    .sort((left, right) => (identityOrder(left) < identityOrder(right) ? -1 : 1));
+
+/**
+ * The DELIVERED extractor's grouping as the oracle (test plan TC-SEATB-PIVOT-001):
+ * the projection must reproduce exactly the `(session, agent, model)` groups the
+ * delivered capture attributes, never a count that the root alone satisfies.
+ */
+const deliveredIdentities = (store: StoreUnderTest): ObservedIdentity[] => {
+  const captured = createOpencodeTelemetryExtractor({
+    opener: createBunSqliteStoreOpener(),
+    storePath: store.path,
+    now: () => "2026-12-01T00:00:00.000Z",
+  }).extract({
+    workItemRef: "GH-422",
+    runId: "run-1",
+    heldSessionIds: store.heldSessionIds,
+  });
+  if (!captured.ok) throw new Error(`the delivered capture failed: ${captured.error.summary}`);
+  return captured.value.records
+    .map((record) => ({
+      sessionId: record.sessionId,
+      agent: record.agent === HARNESS_OBSERVED_ABSENCE_PLACEHOLDER ? null : record.agent,
+      model: record.model === HARNESS_OBSERVED_ABSENCE_PLACEHOLDER ? null : record.model,
+    }))
+    .sort((left, right) => (identityOrder(left) < identityOrder(right) ? -1 : 1));
+};
+
 describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
   test("the entry bound truncates with a counted remainder; sessionCap accumulates", () => {
     const groups = Array.from({ length: 70 }, (_, index) =>
@@ -195,24 +280,90 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
       now: () => "2026-12-01T00:00:00.000Z",
     });
     const sessions = projection({ sessionIds: store.heldSessionIds });
-    const groups = sessions.flatMap((session) => session.groups);
-    expect(groups.length).toBeGreaterThan(1);
-    expect(groups.every((entry) => typeof entry.sessionId === "string")).toBe(true);
+    expect(sessions).toHaveLength(2);
+    expect(sessions.flatMap((session) => session.groups)).toHaveLength(3);
+    // Equality, not a lower bound: the delivered extractor is the oracle.
+    expect(projectedIdentities(sessions)).toEqual(deliveredIdentities(store));
   });
 
   test("the projection reads the delivered switched store without a phantom pair", () => {
     const store = buildOpencodeStore({ variant: "switched" });
-    const projection = createOpencodeSeatProjection({
-      opener: createBunSqliteStoreOpener(),
-      storePath: store.path,
-      now: () => "2026-12-01T00:00:00.000Z",
-    });
-    const groups = projection({ sessionIds: store.heldSessionIds }).flatMap(
-      (session) => session.groups,
-    );
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    expect(sessions).toHaveLength(2);
+    const groups = sessions.flatMap((session) => session.groups);
+    expect(groups).toHaveLength(3);
     // Every projected pair is backed by at least one usage row: a switch row
-    // alone forms no group.
-    expect(groups.length).toBeGreaterThan(0);
+    // alone forms no group. The delivered grouping is the oracle.
+    expect(projectedIdentities(sessions)).toEqual(deliveredIdentities(store));
+    expect(
+      groups.some((entry) => entry.agent === "agent-c" && entry.model === "zai/glm-5#judgment"),
+    ).toBe(false);
+  });
+
+  test("the projection reproduces store A's five groups over three sessions", () => {
+    const store = buildStoreA();
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    expect(sessions).toHaveLength(3);
+    expect(sessions.flatMap((session) => session.groups)).toHaveLength(5);
+    expect(projectedIdentities(sessions)).toEqual(deliveredIdentities(store));
+    // The message-less session's group comes from the session row alone.
+    const messageLess = sessions.find((session) => session.sessionId === STORE_A_CHILD_C);
+    expect(messageLess?.groups[0]).toEqual({
+      sessionId: STORE_A_CHILD_C,
+      agent: "spec-writer",
+      model: null,
+    });
+  });
+
+  test("the tree walk reaches a child session the held root alone does not name", () => {
+    const store = buildOpencodeStore({ variant: "multi-group" });
+    const onlyRoot = projectionOf(store.path)({ sessionIds: [ROOT_SESSION] });
+    expect(onlyRoot.map((session) => session.sessionId).sort()).toEqual([
+      "ses_child_a",
+      "ses_root",
+    ]);
+  });
+
+  test("the rootGroups: 17 fixture caps at 16 groups and discloses the omission", () => {
+    const store = buildOpencodeStore({ rootGroups: 17 });
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    expect(sessions).toHaveLength(2);
+    const root = sessions.find((session) => session.sessionId === ROOT_SESSION);
+    expect(root?.groups).toHaveLength(16);
+    expect(root?.sessionCap).toEqual({ cap: 16, kept: 16, omitted: 2 });
+    const payload = compare(sessions);
+    expect(payload.entryCount).toBe(17);
+    expect(payload.entries).toHaveLength(17);
+    expect(payload.truncation).toBeUndefined();
+    expect(payload.sessionCap).toEqual({ cap: 16, kept: 16, omitted: 2 });
+  });
+
+  test("the payload shrinks to the 16 KiB byte bound with a counted entry truncation", () => {
+    const long = "m".repeat(180);
+    const bindingModel = `${long}-binding`;
+    const groups = Array.from({ length: 64 }, (_, index) => ({
+      sessionId: `${long}-${String(index)}`,
+      agent: "editor",
+      model: `${long}-${String(index)}`,
+    }));
+    const payload = compareSeatBinding({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-1",
+      providerProfile: "delivery",
+      verifiedAt: "2026-12-01T00:00:00.000Z",
+      set: {
+        profile: "delivery",
+        entries: [{ agent: "editor", seat: "editor", model: bindingModel, variable: "V" }],
+      },
+      sessions: [{ sessionId: `ses-${long}`, groups }],
+    });
+    // It shrank rather than throwing, and the omission is counted.
+    expect(payload.entryCount).toBe(64);
+    expect(payload.entries.length).toBeLessThan(64);
+    expect(payload.truncation).toEqual({ omitted: 64 - payload.entries.length, cap: 64 });
+    expect(Buffer.byteLength(JSON.stringify(payload), "utf8")).toBeLessThanOrEqual(16 * 1024);
+    expect(isDispatchSeatBindingPayload(payload)).toBe(true);
   });
 
   test("the ledger appends on change and never rewrites", () => {
@@ -290,6 +441,8 @@ type LaneObservation = {
   readonly records: readonly DispatchSeatBindingPayload[];
   readonly attempts: number;
   readonly laneRecords: number;
+  /** Each recorded attempt's evidence references. */
+  readonly evidenceRefs: readonly (readonly string[])[];
 };
 
 type LaneOptions = {
@@ -305,6 +458,8 @@ type LaneOptions = {
   readonly seededPark?: boolean;
   /** A park that appears when a restart is recorded (the two-moment arm). */
   readonly parkOnRestart?: boolean;
+  /** Decorate the state store (e.g. refuse one record kind). */
+  readonly wrapStore?: (store: StateStorePort) => StateStorePort;
 };
 
 /**
@@ -340,9 +495,10 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
   const collectsAtPass: number[] = [];
   let restarts = 0;
   let passes = 0;
+  const store = options.wrapStore?.(state.store) ?? state.store;
   try {
     const result = await runDispatch({
-      store: state.store,
+      store,
       fenceToken: state.fenceToken,
       harness: stall.port,
       harnessKind: "opencode",
@@ -409,6 +565,7 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
       records: records.ok ? records.records : [],
       attempts: attempts.ok ? attempts.records.length : -1,
       laneRecords: lanes.ok ? lanes.records.length : -1,
+      evidenceRefs: attempts.ok ? attempts.records.map((entry) => entry.evidenceRefs) : [],
     };
   } finally {
     state.dispose();
@@ -571,6 +728,28 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.passes - 1).toBeGreaterThan(1);
     expect(lane.collectsAtPass.every((count) => count >= 1)).toBe(true);
     expect(lane.passes).toBeLessThanOrEqual(derivedBound(3, 1));
+  });
+  test("a refused verification append is disclosed, never silent", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-append-failed",
+      restartBudget: 3,
+      iterations: [STALL, CLEAN],
+      projection: ({ sessionIds }) => matchedSessions(sessionIds[0] ?? "", 1),
+      wrapStore: (store) => ({
+        ...store,
+        append: (handle, request) => {
+          if (request.kind === DISPATCH_SEAT_BINDING_RECORD_KIND) {
+            throw new Error("the store refused the verification record");
+          }
+          return store.append(handle, request);
+        },
+      }),
+    });
+    expect(lane.result.ok).toBe(true);
+    expect(lane.records).toHaveLength(0);
+    expect(lane.evidenceRefs.some((refs) => refs.includes("seat-binding:append-failed"))).toBe(
+      true,
+    );
   });
 });
 

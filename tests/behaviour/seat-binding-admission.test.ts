@@ -9,27 +9,40 @@
  * agent no profile binds refusable, and a single-seat profile binds every agent.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
-import { readDispatchAttempts, readDispatchDivergences } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  readDispatchAttempts,
+  readDispatchDivergences,
+} from "../../packages/core/src/app/dispatch-ledger";
 import type { ProviderProfileConfiguration } from "../../packages/core/src/contracts/index";
 import { evaluateSeatBindingCoverage } from "../../packages/core/src/domain/seat-binding-coverage";
 import { targetSeatName } from "../../packages/core/src/provider/profile";
-import { bindingSeatName, resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
-import { renderSeatBindingCoverageSummary } from "../../packages/cli/src/production";
+import {
+  bindingSeatName,
+  resolveSeatBindingSet,
+} from "../../packages/core/src/provider/seat-binding";
+import {
+  composeSeatBindingCoverageGate,
+  readCheckoutSeatAgents,
+  renderSeatBindingCoverageSummary,
+} from "../../packages/cli/src/production";
 import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
-import {
-  NAME_PREFIX,
-  readProfiles,
-  reverseKeyOrder,
-} from "../fixtures/seat-binding/binding-set";
+import { NAME_PREFIX, readProfiles, reverseKeyOrder } from "../fixtures/seat-binding/binding-set";
 
 const ROOT = process.cwd();
+const TMP = join(ROOT, "tmp/tmpdir");
 
-const checkoutAgents = (): readonly string[] => ["bootstrapper", "ceo", "coder", "editor", "runner"];
+const checkoutAgents = (): readonly string[] => [
+  "bootstrapper",
+  "ceo",
+  "coder",
+  "editor",
+  "runner",
+];
 
 const gateFor = (profiles: ProviderProfileConfiguration, agents: readonly string[]) => {
   const set = resolveSeatBindingSet({
@@ -82,6 +95,22 @@ const singleSeat = (): ProviderProfileConfiguration => {
   };
 };
 
+/** Two seats, no overrides, and NO second profile: the roster is these two only. */
+const twoSeats = (): ProviderProfileConfiguration => {
+  const profiles = readProfiles(ROOT);
+  const delivery = profiles.profiles.delivery;
+  if (delivery === undefined) throw new Error("the delivery profile is absent");
+  const seats = Object.fromEntries(
+    Object.entries(delivery.seats).filter(([seat]) => seat === "pm" || seat === "coder"),
+  );
+  return {
+    tiers: profiles.tiers,
+    profiles: {
+      delivery: { ...delivery, seats, agentOverrides: {} },
+    },
+  };
+};
+
 type Observation = {
   claims: number;
   spawns: number;
@@ -116,7 +145,10 @@ const dispatch = async (gate: () => { ok: true } | { ok: false; summary: string 
     },
     releaseLease: () => true,
     phaseLedger: { completed: 0, total: 9, variant: "full" },
-    harnessAdmission: async () => ({ ok: false, error: { kind: "config", code: "stop-after-gate", summary: "sentinel" } }),
+    harnessAdmission: async () => ({
+      ok: false,
+      error: { kind: "config", code: "stop-after-gate", summary: "sentinel" },
+    }),
   });
   return {
     result,
@@ -171,10 +203,136 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     expect(reversed.port()).toEqual(first.port());
   });
 
-  test("the composed dispatch path always supplies the gate", () => {
-    const source = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
-    expect(source).toContain("seatBindingCoverage: seatBindingCoverageGate");
-    expect(source).toContain("declaredBindingEntries(dispatchSeatBindingSet)");
+  test("the composed gate admits a complete profile and refuses a partial one", () => {
+    const complete = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: readProfiles(ROOT) }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+    });
+    expect(complete({ profile: "delivery" })).toEqual({ ok: true });
+
+    const partialGate = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: partial() }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+    });
+    const refused = partialGate({ profile: "delivery" });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.summary).toBe(
+      "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+    );
+  });
+
+  test("the composed gate resolves the one set through the recorded callback", () => {
+    const resolved: string[] = [];
+    const gate = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: readProfiles(ROOT) }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+      onResolved: (set) => resolved.push(set.profile),
+    });
+    expect(gate({ profile: "delivery" })).toEqual({ ok: true });
+    expect(resolved).toEqual(["delivery"]);
+    // A refusal never records a set.
+    const refusing = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: partial() }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+      onResolved: (set) => resolved.push(set.profile),
+    });
+    refusing({ profile: "delivery" });
+    expect(resolved).toEqual(["delivery"]);
+  });
+
+  test("the gate resolves the set with the selection's substitution-applied models", () => {
+    const seatModels = { pm: "zai-coding-plan/glm-5.4" };
+    let resolved: ReturnType<typeof resolveSeatBindingSet> | undefined;
+    const gate = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: readProfiles(ROOT) }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+      readSeatModels: () => seatModels,
+      onResolved: (set) => {
+        resolved = set;
+      },
+    });
+    expect(gate({ profile: "delivery" })).toEqual({ ok: true });
+    const pm = resolved?.entries.find((entry) => entry.agent === "pm");
+    // The declared pm seat model differs, so the map is what supplies the value.
+    expect(pm?.model).toBe("zai-coding-plan/glm-5.4");
+  });
+
+  test("a rejected configuration refuses before any roster or set is computed", () => {
+    let read = false;
+    const gate = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({
+        ok: false,
+        summary: "provider configuration rejected (config.value.invalid)",
+      }),
+      readCheckoutAgents: () => {
+        read = true;
+        return { ok: true, agents: [] };
+      },
+    });
+    expect(gate({ profile: "delivery" })).toEqual({
+      ok: false,
+      summary: "provider configuration rejected (config.value.invalid)",
+    });
+    expect(read).toBe(false);
+  });
+
+  test("the checkout's third source is what makes an omitted seat visible", () => {
+    // A two-seat profile over an EMPTY checkout source is a complete roster of
+    // its own two seats, so the gate admits: the omission is invisible.
+    const withoutCheckout = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: twoSeats() }),
+      readCheckoutAgents: () => ({ ok: true, agents: [] }),
+    });
+    expect(withoutCheckout({ profile: "delivery" })).toEqual({ ok: true });
+
+    // With the checkout's definitions the same profile refuses by name (DEC-17).
+    const withCheckout = composeSeatBindingCoverageGate({
+      namePrefix: NAME_PREFIX,
+      loadProfiles: () => ({ ok: true, profiles: twoSeats() }),
+      readCheckoutAgents: () => ({ ok: true, agents: checkoutAgents() }),
+    });
+    const outcome = withCheckout({ profile: "delivery" });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.summary).toContain("unbound:");
+    expect(outcome.summary).toContain("bootstrapper");
+  });
+
+  test("a missing agent directory is an empty source; an unreadable one refuses", () => {
+    const root = mkdtempSync(join(TMP, "gh422-gate-roster-"));
+    try {
+      expect(readCheckoutSeatAgents(join(root, ".opencode/agent"))).toEqual({
+        ok: true,
+        agents: [],
+      });
+      mkdirSync(join(root, ".opencode/agent"), { recursive: true });
+      const unreadable = readCheckoutSeatAgents(join(root, ".opencode/agent"), () => {
+        throw new Error("EACCES");
+      });
+      expect(unreadable).toEqual({
+        ok: false,
+        summary: "the checkout's agent definitions could not be read",
+      });
+      const gate = composeSeatBindingCoverageGate({
+        namePrefix: NAME_PREFIX,
+        loadProfiles: () => ({ ok: true, profiles: readProfiles(ROOT) }),
+        readCheckoutAgents: () => unreadable,
+      });
+      expect(gate({ profile: "delivery" })).toEqual({
+        ok: false,
+        summary: "the checkout's agent definitions could not be read",
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
