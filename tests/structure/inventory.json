@@ -50,6 +50,7 @@
     "src/contracts/capsule.ts",
     "src/contracts/ceremony-builtins.ts",
     "src/contracts/ceremony.ts",
+    "src/contracts/change.ts",
     "src/contracts/closeout.ts",
     "src/contracts/commit.ts",
     "src/contracts/config.ts",

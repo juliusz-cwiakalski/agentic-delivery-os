@@ -9,9 +9,9 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import {
+  CAPSULE_EVENT_KINDS,
   type CapsuleEvent,
   type CapsuleEventKind,
-  CAPSULE_EVENT_KINDS,
   type CapsuleWriter,
 } from "../../packages/core/src/contracts/index";
 import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
@@ -192,7 +192,7 @@ describe("TC-CAP-003 append-only reader guards", () => {
       for (const name of names) {
         expect(/truncate|repair|rewrite|compact|reorder/i.test(name)).toBe(false);
       }
-      expect(CAPSULE_EVENT_KINDS.length).toBe(11);
+      expect(CAPSULE_EVENT_KINDS.length).toBe(13);
     } finally {
       tree.cleanup();
     }

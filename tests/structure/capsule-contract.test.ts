@@ -7,21 +7,21 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { resolveChangeFolder } from "../../packages/adapters/src/file/change-folder";
 import {
   CAPSULE_ENVELOPE_KEYS,
   CAPSULE_EVENT_KINDS,
-  CAPSULE_MAX_CANDIDATES,
-  CAPSULE_MAX_CANDIDATE_BYTES,
-  CAPSULE_MAX_EVENTS,
-  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
-  CAPSULE_MAX_INDEX_LINES,
   CAPSULE_MAX_BYTES,
+  CAPSULE_MAX_CANDIDATE_BYTES,
+  CAPSULE_MAX_CANDIDATES,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  CAPSULE_MAX_EVENTS,
+  CAPSULE_MAX_INDEX_LINES,
   CAPSULE_SCHEMA_ID,
   CAPSULE_WRITERS,
 } from "../../packages/core/src/contracts/index";
-import { resolveChangeFolder } from "../../packages/adapters/src/file/change-folder";
 import {
   CAPSULE_FOLDER,
   CAPSULE_NOW,
@@ -156,10 +156,16 @@ describe("TC-CAP-001 capsule location resolution", () => {
 
 describe("TC-CAP-002 capsule contract", () => {
   test("the schema id and the closed vocabularies are exactly declared", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v1");
-    expect(CAPSULE_EVENT_KINDS.length).toBe(11);
-    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(11);
-    expect([...CAPSULE_WRITERS].sort()).toEqual(["closeout", "commit", "phase", "verify"]);
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v2");
+    expect(CAPSULE_EVENT_KINDS.length).toBe(13);
+    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(13);
+    expect([...CAPSULE_WRITERS].sort()).toEqual([
+      "closeout",
+      "commit",
+      "contract",
+      "phase",
+      "verify",
+    ]);
   });
 
   test("the declared caps are the pinned values", () => {

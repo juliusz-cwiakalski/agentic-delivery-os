@@ -8,7 +8,16 @@
  */
 
 /** The machine schema identifier of one capsule event line (EVT-1, DM-1). */
-export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v1" as const;
+export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v2" as const;
+
+/**
+ * The delivered v1 envelope identifier, still readable by the v2 reader
+ * (EVT-CAPSULE-V2: a v1 capsule is never rewritten and no content is dropped).
+ */
+export const CAPSULE_LEGACY_SCHEMA_ID = "delivery.capsule.event.v1" as const;
+
+/** The envelope identifiers the v2 reader accepts (EVT-CAPSULE-V2). */
+export const CAPSULE_ACCEPTED_SCHEMA_IDS = [CAPSULE_LEGACY_SCHEMA_ID, CAPSULE_SCHEMA_ID] as const;
 
 /** The capsule contract version carried by the opening event (F-1). */
 export const CAPSULE_CONTRACT_VERSION = "delivery.capsule.v1" as const;
@@ -32,7 +41,7 @@ export const CAPSULE_ENVELOPE_KEYS = [
   "payload",
 ] as const;
 
-/** The closed eleven-kind event vocabulary (Appendix C). */
+/** The closed thirteen-kind event vocabulary (Appendix C, DEC-11). */
 export const CAPSULE_EVENT_KINDS = [
   "capsule.opened",
   "phase.transition",
@@ -45,10 +54,13 @@ export const CAPSULE_EVENT_KINDS = [
   "capsule.compaction-checkpoint",
   "capsule.backfill-gap",
   "capsule.closed",
+  // GH-434 appends the two v2 kinds in their declared order (DEC-11, DM-5).
+  "change.classified",
+  "contract.written",
 ] as const;
 
-/** The closed four-writer vocabulary (Appendix C). */
-export const CAPSULE_WRITERS = ["phase", "commit", "verify", "closeout"] as const;
+/** The closed five-writer vocabulary (Appendix C; GH-434 adds `contract`). */
+export const CAPSULE_WRITERS = ["phase", "commit", "verify", "closeout", "contract"] as const;
 
 /** The declared per-kind payload field sets; unknown keys are invalid (TC-CAP-002). */
 export const CAPSULE_PAYLOAD_FIELDS = {
@@ -101,6 +113,14 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "capsule.closed": {
     required: ["decisionCounts", "eventCount", "digest"],
+    optional: [],
+  },
+  "change.classified": {
+    required: ["flag", "reason"],
+    optional: ["reference", "changeRef"],
+  },
+  "contract.written": {
+    required: ["revision", "sections", "reason", "throughCommand"],
     optional: [],
   },
 } as const;
@@ -307,9 +327,12 @@ export type CapsuleDiffAction = (typeof CAPSULE_DIFF_ACTIONS)[number];
 /** One bounded capsule payload; key sets are declared in CAPSULE_PAYLOAD_FIELDS. */
 export type CapsulePayload = Readonly<Record<string, unknown>>;
 
+/** One accepted envelope identifier. */
+export type CapsuleEventSchemaId = (typeof CAPSULE_ACCEPTED_SCHEMA_IDS)[number];
+
 /** One parsed capsule event line (DM-1, EVT-1). */
 export type CapsuleEvent = {
-  readonly schemaId: typeof CAPSULE_SCHEMA_ID;
+  readonly schemaId: CapsuleEventSchemaId;
   readonly sequence: number;
   readonly eventKey: string;
   readonly workItemRef: string;
@@ -403,6 +426,22 @@ export type CapsuleClosedPayload = {
   };
   readonly eventCount: number;
   readonly digest: string;
+};
+
+/** The change-classification payload (EVT-CHANGE-CLASSIFIED, DM-5). */
+export type CapsuleChangeClassifiedPayload = {
+  readonly flag: string;
+  readonly reason: string;
+  readonly reference?: string;
+  readonly changeRef?: string;
+};
+
+/** The contract-write payload (EVT-CONTRACT-WRITTEN, DM-5). */
+export type CapsuleContractWrittenPayload = {
+  readonly revision: number;
+  readonly sections: readonly string[];
+  readonly reason: string;
+  readonly throughCommand: string;
 };
 
 /** The parsed candidate model (F-4, DM-2). */

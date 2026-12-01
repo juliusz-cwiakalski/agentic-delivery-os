@@ -44,6 +44,8 @@ export const DOMAIN_KINDS = [
   "metrics",
   // GH-346 appends the install lifecycle kind and its eleven declared rows.
   "install",
+  // GH-434 appends the typed working-state kind and its eight declared rows.
+  "change",
 ] as const;
 
 /**
@@ -2089,5 +2091,92 @@ export const ERROR_TABLE = [
       "Repeat the purge with `--yes` after reading the residual set that `install uninstall` prints; nothing is removed without it.",
     projectionClass: "user-validation",
     summary: "`install purge` ran without its confirmation input.",
+  },
+  {
+    code: "change.file.diverges",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Rewrite the item through the typed command, or run `state repair` when the divergence is formatting-only; the hand-edited bytes are never staged.",
+    projectionClass: "user-validation",
+    summary: "The stored open-items file no longer matches the blob the tool committed.",
+  },
+  {
+    code: "change.canonical.diverges",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Run `state repair <ref> --file <path>` to restore the canonical emission, then re-run the write.",
+    projectionClass: "user-validation",
+    summary: "The open-items file does not re-emit byte for byte from its parsed values.",
+  },
+  {
+    code: "change.schema.invalid",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Fix the named field through the typed command; a malformed open-items write lands zero bytes.",
+    projectionClass: "user-validation",
+    summary: "The open-items document does not conform to its schema.",
+  },
+  {
+    code: "change.revision.stale",
+    domainKind: "change",
+    category: "transient",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Re-read the file and retry with its observed revision; a stale revision writes nothing.",
+    projectionClass: "user-validation",
+    summary: "The expected content revision is older than the stored file's revision.",
+  },
+  {
+    code: "change.generation.stale",
+    domainKind: "change",
+    category: "transient",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Re-read the change state and retry with its observed generation; a stale generation writes nothing.",
+    projectionClass: "user-validation",
+    summary: "The expected state generation differs from the observed one.",
+  },
+  {
+    code: "change.lock.busy",
+    domainKind: "change",
+    category: "transient",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Wait for the current writer to release the per-change lock, then retry; no live lock is stolen.",
+    projectionClass: "platform-provider",
+    summary: "The per-change lock was not acquired within the retry budget.",
+  },
+  {
+    code: "change.repair.unsafe",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Rewrite the item through the typed command; repair never changes a parsed value and never guesses one.",
+    projectionClass: "user-validation",
+    summary: "A repair would change a parsed value or the document does not parse.",
+  },
+  {
+    code: "change.repair.not-needed",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint: "Run the typed command that owns the change; a clean file needs no repair.",
+    projectionClass: "user-validation",
+    summary: "The open-items file is already canonical.",
   },
 ] as const satisfies readonly ErrorTableEntry[];

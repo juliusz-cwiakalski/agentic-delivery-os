@@ -530,6 +530,15 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-445 adds the landing-subject refusal row; the pre-change snapshot
       // is never edited for an additive row.
       "merge.landing-subject-unusable",
+      // GH-434 appends the eight typed working-state rows under one new kind.
+      "change.file.diverges",
+      "change.canonical.diverges",
+      "change.schema.invalid",
+      "change.revision.stale",
+      "change.generation.stale",
+      "change.lock.busy",
+      "change.repair.unsafe",
+      "change.repair.not-needed",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);
@@ -550,8 +559,10 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
         .map((row) => (JSON.parse(row) as { readonly domainKind: string }).domainKind)
         .filter((kind) => kind !== "fallback"),
     );
-    expect([...DOMAIN_KINDS].sort()).toEqual([...preChangeKinds, "events", "install"].sort());
-    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 2);
+    expect([...DOMAIN_KINDS].sort()).toEqual(
+      [...preChangeKinds, "events", "install", "change"].sort(),
+    );
+    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 3);
   });
 
   test("no member-specific identity string is invented in the contracts", () => {

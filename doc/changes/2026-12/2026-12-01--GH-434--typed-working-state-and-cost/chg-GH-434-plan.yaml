@@ -2,7 +2,133 @@
 # GH-434: Typed working state and cost (structured change artifacts, T1 of
 # epic #440).
 #
-# Plan revision: v1.3 (2026-12-01) — a DELIVERY-DISCOVERED SCOPE OMISSION, fixed
+# Plan revision: v1.7 (2026-12-01) — the LAST family-count scope completion. No
+# requirement, acceptance criterion, test case, phase, phase order or assertion
+# changes: the 48-AC / 59-TC ledger and the ten-phase set are exactly v1.6's, and
+# every phase's file set is unchanged except phase 4's three additions. What was
+# wrong, and what moved:
+#   - v1.6's read step surfaced two unowned live pins, and following the first of
+#     them surfaced a third carrier the literal grep cannot see. All three are now
+#     phase 4's, with their exact movements:
+#     * `tests/checks/provider-entrypoint-reachability.test.ts` — the full-set
+#       `PROMPT_REQUIRED_COMMANDS` control 32 -> 34 and the mutant control that
+#       drops `provider` 31 -> 33;
+#     * `tests/checks/provider-alias-baseline.test.ts` — seven tail assertions
+#       re-based `at(-7)`..`at(-1)` -> `at(-9)`..`at(-1)`, the `withoutNew`
+#       equality extended, `afterOther` 31 -> 33, `after.rows` 32 -> 34, and the
+#       GH-434 provenance clause;
+#     * `tests/fixtures/entrypoint/alias-baseline.json` — the captured help cell
+#       the case compares byte-for-byte against the LIVE `--help`, so it gains the
+#       two rows and 32 -> 34. It carries no `toHaveLength(32)` string, which is
+#       why the literal read step could not find it: the comparison is the pin.
+#   - the SWEEP was run rather than assumed: the (d) read step over all five roots
+#     returns 43 hits in 26 files — 7 hits in 5 documentation files (all phase 4's,
+#     all moving) and 36 hits in 21 `tests` files. Before this revision two of
+#     those 21 were unowned (`provider-entrypoint-reachability`,
+#     `provider-alias-baseline`); after it, ZERO are unowned. The alias-baseline
+#     FIXTURE is the 27th carrier and carries no hit at all, which is why the
+#     literal read step cannot see it: the byte-for-byte comparison is the pin.
+#     `beforeOther` (25) and `loopOther` (26) are `git show` materialisations of
+#     historical commits and do NOT move — a capture of a past commit is not a
+#     live count, so the rollup chain shifts by two only on its live side
+#     (`afterOther`, `after.rows`).
+#   - the inventory now also states that the read step is a FLOOR, not a ceiling:
+#     its literal set is `toHaveLength(32)`-shaped, so a `.toBe(32)` spelling is
+#     invisible to it, and `tests/behaviour/entrypoint-two-bins.test.ts` pins the
+#     count that way twice (already phase 4's).
+#   - phase 4's exit criterion gains the closure sentence: after the phase the
+#     read step's live-pin set is exactly the declared one, and no
+#     `PROMPT_REQUIRED_COMMANDS` length pin, mutant minus-one control or
+#     alias-rollup pin anywhere still reads 32 (31 for the minus-one control).
+#
+# v1.6 — an internal-consistency correction to the discovery commands:
+#   - inventory (d)'s discovery command was declared "required to print nothing"
+#     over `tests` as well, and phase 4's exit criterion bound it. That is
+#     unsatisfiable by the same house pattern that governs (a): after phase 4 the
+#     required family phrases move to 34 while
+#     `tests/checks/doc-conformance.test.ts`'s `stale` arrays accumulate the
+#     retired 32 variants (as they already hold 26-30), and the loop-supervision
+#     row does the same. A coder would have to delete a forbidden phrase — a pin
+#     deletion this plan forbids — or fail the criterion. (d) now states the
+#     SAME TWO-STEP SHAPE as (a): a vanish assertion over the documentation roots
+#     (`doc/spec doc/quality doc/planning`) and a five-root read-and-classify
+#     step whose `tests` hits must be `stale`/forbidden or descriptive, never a
+#     `required` one.
+#   - the general rule is now stated once above the inventories and referenced by
+#     both, because this is the third defect of the same shape (a `tests`-rooted
+#     grep treated as a vanish set). It is not a per-inventory exception: it is
+#     how a retired literal and its forbidden phrase relate.
+#   - the minor: v1.5's header claimed both greps scan the five-root union while
+#     (d)'s command omitted `scripts`. (d)'s read step now names all five roots,
+#     and the command states that `scripts` carries no family literal today and
+#     is scanned so the union is true of the command rather than only of the
+#     prose.
+#
+# v1.5 — the focused DoR delta on v1.4 (the fifth statement carrier and the
+# discovery-grep root), closed the same day:
+#   - the FIFTH statement carrier of the error-table identity was undeclared, and
+#     it is the only one that is not a pin:
+#     `doc/quality/test-specs/test-spec-merge-verify-deploy.md` restates the total
+#     in its "Error-identity stability" row ("documented and machine-declared
+#     together at 177 identities ... the reserved two-segment allowlist at 76
+#     declared identities"). Nothing asserts that sentence, so no suite ever went
+#     red on it — two delivery attempts missed it precisely because it is a
+#     statement, not a pin. It joins phase 1's scope (177 -> 185, allowlist 76
+#     unchanged) and inventory (a).
+#   - THE DISCOVERY-GREP ROOT WAS INCONSISTENT: inventory (a) scanned
+#     `tests doc/spec scripts` while inventory (d) already scanned
+#     `tests doc/spec doc/planning doc/quality`, so the root that carries the page
+#     could not find it. Both were to scan the union of their roots
+#     (`tests doc/spec doc/quality scripts doc/planning`), and `doc/quality` is
+#     declared a carrier for BOTH identities (the error-table total and the
+#     prompt-required family count). v1.5 stated that intent but (d)'s command
+#     still omitted `scripts`; v1.6 completes it.
+#   - the same grep is corrected where it was unsatisfiable rather than merely
+#     narrow: (i) `76` is removed from the must-vanish literal set, because the
+#     allowlist STAYS 76 and a "76 allowlisted two-segment codes" sentence is
+#     delivered truth; (ii) the must-vanish assertion now runs over the
+#     documentation roots `doc/spec doc/quality doc/planning` only, because
+#     `tests` keeps a retired number on purpose in a forbidden-phrase list —
+#     asserting its absence there would demand deleting the pin that proves it
+#     retired. The full five-root grep stays as a read-and-classify step, and
+#     phase 1's exit criterion states both halves. Both defects predate this
+#     revision and would have failed the phase boundary after the move it was
+#     meant to verify.
+#   - the minor: inventory (a)'s `tests/structure/supervision-error-family.test.ts`
+#     entry described one movement and there are FOUR — the positional assertions
+#     shift (`at(-3)`..`at(-1)` -> `at(-4)`..`at(-1)`), the exclusion list gains
+#     `change`, the tail slice grows `-13` -> `-21`, and the expected tail array
+#     gains the eight `change` kinds. All four are now named.
+#
+# v1.4 — the second delivery-discovered scope omission (the error-table pin set).
+# No requirement, acceptance criterion, test case, phase, phase order or
+# assertion changes: the 48-AC / 59-TC ownership ledger and the ten-phase set are
+# exactly v1.3's. What was wrong, and what moved:
+#   - the pinned-surface inventory (a) UNDER-ENUMERATED the error-table
+#     arithmetic's own pin set. Phase 1 implemented the whole phase and passed
+#     eleven of its verify lines, and three failed on pins it never declared,
+#     because the identity moves in two directions the inventory did not name:
+#     the table TOTAL grows 177 -> 185, and the closed kind ORDER's last member
+#     changes from `install` to `change`. Four sites carry those pins:
+#     `tests/behaviour/ceremony-nonregression.test.ts` (the table total),
+#     `tests/checks/install-error-domain.test.ts` (the last domain kind),
+#     `tests/checks/id-prefix-register-binding.test.ts` (TC-IDREG-031's literal
+#     sorted register row set, which gains `INS`) and
+#     `tests/fixtures/dispatch/operator/contract-baseline.ts` (the operator
+#     contract baseline's `errorRowCount` and `domainKinds` tail, read by
+#     `tests/checks/operator-contract-invariance.test.ts`). All four join phase
+#     1's scope and inventory (a), each with the reason it moves.
+#   - `scripts/checks/error-table-sync.ts` is deliberately NOT added:
+#     `CHANGE_OPEN_ITEMS_SCHEMA_ID` is composed from name + version, so no new
+#     literal trips the sync recognizer (confirmed by the same delivery attempt).
+#     If that composition design changes, inventory (a) already anticipates the
+#     file and the escalation trigger applies.
+#   - phase 1 gains one verify line running the three suites that failed plus the
+#     baseline's reader, and one exit criterion that the pin set moves as ONE set
+#     — a table reading 185 beside a baseline reading 177 is a half-moved pin,
+#     not a green phase.
+#
+# v1.3 — a delivery-discovered scope omission (the additivity fixture), fixed
 # in place while plan phase 1 was in flight. No requirement, acceptance
 # criterion, test case, phase, phase order or assertion changes: the 48-AC /
 # 59-TC ownership ledger and the ten-phase set are exactly v1.2's. What was
@@ -356,6 +482,25 @@
 # ---------------------------------------------------------------------------
 # PINNED SURFACES — every file that must move WITH the move, found by grep.
 #
+# THE DISCOVERY-GREP RULE, STATED ONCE (it governs (a) and (d) identically). A
+# grep that looks for a retired literal has two kinds of hit, and they mean
+# opposite things:
+#   - a hit in a DELIVERED DOCUMENTATION root (`doc/spec`, `doc/quality`,
+#     `doc/planning`) is a page still stating the old number: it must MOVE, so
+#     that grep is a vanish assertion and is required to print nothing;
+#   - a hit under `tests` is a suite holding the retired literal ON PURPOSE —
+#     the `stale`/forbidden phrase arrays exist to name what may not come back,
+#     and asserting their absence would demand the pin deletion this plan forbids
+#     elsewhere. So a `tests`-rooted grep is a READ-AND-CLASSIFY step, never a
+#     vanish set: each hit is classified as a `stale`/forbidden phrase, a pinning
+#     suite's descriptive text, or a live pin the phase moves — and a live pin the
+#     phase does not move is an escalation, never a tolerance.
+# Both inventories therefore state their discovery as two commands over the same
+# five-root union (`tests doc/spec doc/quality scripts doc/planning`): the
+# documentation roots as the vanish assertion, the union as the read step. A
+# single "print nothing" command over the union was unsatisfiable from v1.0 to
+# v1.5 and is what v1.6 corrects.
+#
 # (a) The change error identity (8 rows, kind `change`, DOMAIN_KINDS gains one
 #     entry, no meaning reused from another code). Delivered arithmetic moves
 #     177 -> 185 machine identities, 177 -> 185 documented rows, 176 -> 184
@@ -373,6 +518,15 @@
 #         summary row and the binding row's "177 identities")
 #       doc/spec/features/feature-install-lifecycle.md (its "the declared table
 #         total at 177 machine identities" sentence)
+#       doc/quality/test-specs/test-spec-merge-verify-deploy.md (the "Error-
+#         identity stability" row: "documented and machine-declared together at
+#         177 identities ... the reserved two-segment allowlist at 76 declared
+#         identities" -> 185 identities with the 76 allowlist unchanged. This is
+#         a STATEMENT carrier, not a pin: nothing asserts it, which is why two
+#         delivery attempts missed it — the page is outside `doc/spec` and outside
+#         the plan's original grep root. The quality test-spec root is a carrier
+#         for the error-table identity, not only for the prompt-required family
+#         count)
 #       tests/checks/error-table-sync.test.ts (`BASELINE_ROWS.length + 143` at
 #         its four arithmetic sites, `counts.sourceEntries`, the 177/177
 #         title)
@@ -387,18 +541,73 @@
 #       tests/structure/ceremony-contract.test.ts (the 177 identity count)
 #       tests/structure/dispatch-attempts-taxonomy.test.ts (177 identities)
 #       tests/structure/verify-gates-suite-map-contract.test.ts (177/177)
-#       tests/structure/supervision-error-family.test.ts (the positional
-#         comparison against the captured baseline excludes additive kinds; the
-#         `change` kind joins that exclusion list — the captured baseline is
-#         never edited for an additive row)
+#       tests/structure/supervision-error-family.test.ts (FOUR movements in one
+#         file, all caused by the eight additive rows: (i) the positional
+#         `DOMAIN_KINDS` assertions shift by one — `at(-3)`..`at(-1)` become
+#         `at(-4)`..`at(-1)`, so `supervise` is at(-4), `metrics` at(-3),
+#         `install` at(-2) and `change` at(-1); (ii) the exclusion list the
+#         captured-baseline comparison uses gains `change`, because an additive
+#         kind is excluded rather than written into the baseline; (iii) the
+#         positional tail slice grows `-13` -> `-21` (13 delivered tail rows plus
+#         the 8 new `change` rows); and (iv) the expected tail array gains
+#         `...new Array(8).fill("change")` after the ten `install` entries. The
+#         captured baseline itself is never edited for an additive row)
 #       tests/structure/cross-repository-contract.test.ts (DOMAIN_KINDS length
 #         delta)
+#       tests/behaviour/ceremony-nonregression.test.ts (the "seven-site
+#         error-table total" pin: `expect(ERROR_TABLE).toHaveLength(177)` moves
+#         to 185, because eight rows join the one table; the ceremony-kind row
+#         count beside it is unchanged)
+#       tests/checks/install-error-domain.test.ts (`expect(DOMAIN_KINDS.at(-1))
+#         .toBe("install")` — the closed kind ORDER ends at the newest kind, and
+#         `change` is now the last one, so the pin reads `"change"`; the install
+#         domain's own rows are unchanged)
+#       tests/checks/id-prefix-register-binding.test.ts (TC-IDREG-031's
+#         bindingness meta-test pins the sorted `register.rows` prefix set
+#         literally; it gains `INS`, because the exemption became an active row —
+#         the same movement phase 1 already declares for the register's row count
+#         26 -> 27)
+#       tests/fixtures/dispatch/operator/contract-baseline.ts (the operator
+#         contract baseline, read by
+#         `tests/checks/operator-contract-invariance.test.ts`: `errorRowCount`
+#         177 -> 185 and the `domainKinds` list's last member `install` ->
+#         `change`; the rest of the baseline — harness kinds, gap reasons,
+#         tokens, lane/attempt keys, evidence and human-output bounds — is
+#         untouched)
 #       scripts/checks/error-table-sync.ts (only if the new codes require a
 #         reserved allowlist entry; they are three-segment, so the allowlist is
-#         expected to stay 76 — the sync check states the truth)
-#     Discovery, run by phase 1 and required to print nothing:
-#       grep -rn "177 entries\|176 delivered\|76 allowlisted\|BASELINE_ROWS.length + 143" \
-#         tests doc/spec scripts --include=*.ts --include=*.md
+#         expected to stay 76 — the sync check states the truth). The second
+#         delivery attempt confirmed it needs no edit: `CHANGE_OPEN_ITEMS_SCHEMA_ID`
+#         is composed from name + version, so no new literal trips the sync
+#         recognizer. If that composition design changes, this file enters phase
+#         1's scope and the escalation trigger applies; it is not declared now.
+#     Discovery, run by phase 1 in TWO steps, because one grep cannot answer both
+#     questions honestly. Both steps scan the UNION of this inventory's roots and
+#     inventory (d)'s — `tests doc/spec doc/quality scripts doc/planning` — so
+#     neither identity is looked for in a place the other is not; that
+#     inconsistency is exactly what let `test-spec-merge-verify-deploy.md`
+#     survive two delivery attempts (`doc/quality` was in (d)'s root set and not
+#     in (a)'s):
+#       (i) THE DOCUMENTATION ROOTS, required to print nothing — no current-truth
+#           page may still state a RETIRED number. `doc/quality` is here for BOTH
+#           identities: the test-spec pages restate the error-table total (this
+#           finding) and the prompt-required family count (inventory (d)).
+#           `doc/planning` is scanned too (it carries the family count, and no
+#           retired error-table number today). `76` is deliberately NOT in the
+#           literal set: the allowlist STAYS 76, so a "76 allowlisted two-segment
+#           codes" sentence is delivered truth and must survive — grepping for it
+#           would demand deleting a correct sentence:
+#         grep -rn "177 entries\|177 identities\|177 machine identities\|176 delivered rows\|BASELINE_ROWS.length + 143" \
+#           doc/spec doc/quality doc/planning --include=*.md
+#       (ii) THE FULL ROOT SET, an inventory step to READ rather than to satisfy.
+#           `tests` is in the SCAN root but out of the must-vanish assertion,
+#           because a suite keeps a retired number on purpose: it is the
+#           forbidden-phrase list, which is exactly where a retired number
+#           belongs, and asserting its absence there would demand deleting the pin
+#           that proves it retired. A hit under `tests` is read and must be a
+#           stale/forbidden phrase, never a `required` one:
+#         grep -rn "177 entries\|177 identities\|177 machine identities\|176 delivered rows\|BASELINE_ROWS.length + 143" \
+#           tests doc/spec doc/quality scripts doc/planning --include=*.ts --include=*.md
 #
 # (b) The capsule envelope identity (`delivery.capsule.event.v1` -> `.v2`,
 #     eleven -> thirteen kinds, the declared contract writer identity). Sites:
@@ -537,6 +746,32 @@
 #         before push" — still one named failure per member)
 #       tests/fixtures/supervise/mounting.ts (its own `MOUNTED_FAMILIES` chain
 #         and the "thirty-second and last" prose)
+#       tests/checks/provider-entrypoint-reachability.test.ts (two
+#         `PROMPT_REQUIRED_COMMANDS` length pins in one file: the control at the
+#         full set reads 32 -> 34, and the mutant control that drops `provider`
+#         reads 31 -> 33, because "the set minus one family" is a count too)
+#       tests/checks/provider-alias-baseline.test.ts (the alias-help delta case:
+#         its SEVEN tail assertions `at(-7)`..`at(-1)` re-base to
+#         `at(-9)`..`at(-1)` with the two new rows asserted by their own
+#         `helpEntryFor` summaries between `push` and `sync`; its `withoutNew`
+#         equality gains those two rows; `afterOther` reads 31 -> 33 and
+#         `after.rows` 32 -> 34; and its provenance note gains the GH-434 clause.
+#         `beforeOther` (25) and `loopOther` (26) do NOT move — both are
+#         `git show <commit>:<baseline>` materialisations of historical commits,
+#         so they are immutable captures, not live counts)
+#       tests/fixtures/entrypoint/alias-baseline.json (the captured working
+#         baseline the alias-help case compares byte-for-byte against the LIVE
+#         `--help` cell: the Commands list gains the two new rows and its count
+#         goes 32 -> 34, and the provenance note gains the GH-434 clause. The
+#         live comparison is what makes this fixture a pin, and it is the one
+#         carrier the literal read step cannot see — no `toHaveLength(32)` string
+#         lives in it)
+#       NOTE: the discovery read step below is a FLOOR, not a ceiling. Its literal
+#         set matches `toHaveLength(32)`, so a `.toBe(32)` spelling is invisible to
+#         it; `tests/behaviour/entrypoint-two-bins.test.ts` pins the count that way
+#         twice (its family length and its rendered help-family length) and is
+#         already in this phase's scope. Sweep the literal set, then read the pin
+#         suites — do not treat a silent read step as an exhaustive one.
 #       tests/checks/doc-conformance.test.ts's family phrases. The phrase-pinned
 #         pages are feature-install-lifecycle.md ("exactly 32" / "at exactly 32
 #         families"), feature-metrics.md ("32-family mount"), feature-board.md
@@ -549,9 +784,29 @@
 #         feature-install-lifecycle.md's tail sentence and doc/00-index.md
 #       doc/planning/oss-tooling/cli-command-registry.md (the "exactly 32 ...
 #         `sync` 32nd and last" surface line)
-#     Discovery, run by phase 4 and required to print nothing:
-#       grep -rn "toHaveLength(32)\|32 families\|at 23 of 32\|the thirty-second"
-#         tests doc/spec doc/planning doc/quality --include=*.ts --include=*.md
+#     Discovery, run by phase 4 in the SAME TWO-STEP SHAPE as (a), for the same
+#     reason: the retired family literals survive on purpose in `tests`, inside
+#     `tests/checks/doc-conformance.test.ts`'s `stale` arrays (which already hold
+#     the 26, 27, 28, 29 and 30 variants and will hold the 32 ones after this
+#     phase moves the `required` arrays to 34). A `tests`-rooted vanish grep is
+#     therefore unsatisfiable — it would demand deleting the forbidden phrases
+#     that prove the retirement — so the assertion and the read are separated:
+#       (i) THE DOCUMENTATION ROOTS, required to print nothing — no current-truth
+#           page still states a retired family count, tail position or pin text:
+#         grep -rn "toHaveLength(32)\|32 families\|at 23 of 32\|the thirty-second" \
+#           doc/spec doc/quality doc/planning --include=*.md
+#       (ii) THE FIVE-ROOT READ-AND-CLASSIFY STEP — `tests doc/spec doc/quality
+#           scripts doc/planning`, the union of this inventory's roots and (a)'s
+#           (v1.6 adds `scripts`, which carries no family literal today and is
+#           scanned so the union statement is true of the command and not only of
+#           the prose). Every hit is CLASSIFIED into one of three kinds: a
+#           `stale`/forbidden phrase (a retired literal kept on purpose), a pinning
+#           suite's descriptive text naming the moved count, or a live pin this
+#           phase moves. A live `32` pin in a file this phase does not move is an
+#           escalation, not a tolerance — the read step exists to find exactly
+#           that, which is the failure mode of the last three amendments:
+#         grep -rn "toHaveLength(32)\|32 families\|at 23 of 32\|the thirty-second" \
+#           tests doc/spec doc/quality scripts doc/planning --include=*.ts --include=*.md
 #
 # (e) No new `scripts/checks/*.ts` is declared by this change. Every new
 #     executable proof is a Bun suite under `tests/**`, which the `ci-topology.ts`
@@ -779,6 +1034,15 @@ phases:
     #     restate the 177-identity total, so the `doc-conformance` required
     #     phrases can move to 185 without a pin left dangling on a page that
     #     still says 177.
+    #   - `doc/quality/test-specs/test-spec-merge-verify-deploy.md`: the
+    #     test-spec page's "Error-identity stability" row restates the same total
+    #     ("documented and machine-declared together at 177 identities ... the
+    #     reserved two-segment allowlist at 76 declared identities"), so it moves
+    #     to 185 with the allowlist unchanged at 76. This is a STATEMENT carrier,
+    #     not a pin — nothing asserts it, which is why it survived two delivery
+    #     attempts — and it lives under `doc/quality`, a root the error-table
+    #     discovery grep did not scan until v1.5 (inventory (a) now scans it, the
+    #     same four roots inventory (d) uses for the family count).
     #   - every pin suite enumerated in the header's pinned-surface inventory
     #     (a), (b) and (c), plus `tests/structure/inventory.json` (the new
     #     contract module joins the committed file set),
@@ -793,9 +1057,23 @@ phases:
     #     identities and documented rows, 176 -> 184 delivered rows, allowlist
     #     76 unchanged, `+ 143` -> `+ 151`. If the delivered numbers disagree,
     #     the escalation trigger fires; the plan does not get to win.
+    #   - The error-table arithmetic has four pins beyond the tables themselves,
+    #     all in this phase's scope and all named in inventory (a) because the
+    #     second delivery attempt reproduced each failure:
+    #     `tests/behaviour/ceremony-nonregression.test.ts` (the seven-site table
+    #     total, 177 -> 185), `tests/checks/install-error-domain.test.ts` (the
+    #     closed kind order's last member, `install` -> `change`),
+    #     `tests/checks/id-prefix-register-binding.test.ts` (TC-IDREG-031's
+    #     literal sorted row set gains `INS`) and
+    #     `tests/fixtures/dispatch/operator/contract-baseline.ts` (the operator
+    #     contract baseline's `errorRowCount` and `domainKinds` tail, read by
+    #     `tests/checks/operator-contract-invariance.test.ts`). They move with the
+    #     tables in one edit-set: a table that reads 185 beside a baseline that
+    #     reads 177 is a half-moved pin, not a green phase.
     #
     # Verify: bun test tests/checks/error-table-sync.test.ts tests/structure/error-table.test.ts tests/checks/doc-conformance.test.ts tests/checks/supervision-error-socialization.test.ts tests/checks/id-prefix-register.test.ts
     # Verify: bun test tests/structure/ceremony-contract.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/structure/supervision-error-family.test.ts tests/structure/cross-repository-contract.test.ts tests/structure/merge-refusal-rows.test.ts
+    # Verify: bun test tests/behaviour/ceremony-nonregression.test.ts tests/checks/install-error-domain.test.ts tests/checks/id-prefix-register-binding.test.ts tests/checks/operator-contract-invariance.test.ts
     # Verify: bun test tests/structure/capsule-contract.test.ts tests/structure/capsule-imports.test.ts tests/structure/conformance-coverage.test.ts tests/conformance/capsule-events.test.ts tests/structure/event-additivity-inventory.test.ts tests/behaviour/capsule-append.test.ts tests/behaviour/capsule-reader.test.ts tests/behaviour/capsule-phase-producer.test.ts tests/checks/capsule-mutants.test.ts
     # Verify: bun run scripts/checks/error-table-sync.ts
     # Verify: bun run scripts/checks/id-prefix-register.ts
@@ -813,6 +1091,17 @@ phases:
     #     documented table, in both directions, with the same category,
     #     retryability, consequence, projection and remediation, and an
     #     executable next action on every row;
+    #   - THE ERROR-TABLE PIN SET MOVES AS ONE SET, proven by execution: the table
+    #     total reads 185 in every site that states it, the closed `DOMAIN_KINDS`
+    #     order ends at `change`, the operator contract baseline carries
+    #     `errorRowCount: 185` and a `domainKinds` list ending at `change`, and the
+    #     register's active-row prefix set contains `INS`; the four suites that own
+    #     those pins — `tests/behaviour/ceremony-nonregression.test.ts`,
+    #     `tests/checks/install-error-domain.test.ts`,
+    #     `tests/checks/id-prefix-register-binding.test.ts` and
+    #     `tests/checks/operator-contract-invariance.test.ts` (the last reads the
+    #     baseline and is run, not edited) — exit 0, together with
+    #     `scripts/checks/error-table-sync.ts` reporting the delivered totals;
     #   - the delivered eleven capsule kinds and their payload key sets compare
     #     byte-identical against the v1 goldens; a v1 fixture capsule reads
     #     under the v2 reader with zero content dropped; a new append carries v2;
@@ -846,9 +1135,14 @@ phases:
     #     `doc/decisions/00-register.md` carries `+ INS-`, and no live identifier
     #     is renumbered;
     #   - `feature-ceremony-runner.md`, `feature-install-lifecycle.md`,
-    #     `feature-result-contract.md` and `feature-metrics.md` all read 185/184
-    #     machine identities with the 76-entry allowlist unchanged, and no page
-    #     states 177 as a current total;
+    #     `feature-result-contract.md`, `feature-metrics.md` and
+    #     `doc/quality/test-specs/test-spec-merge-verify-deploy.md` all read
+    #     185/184 machine identities with the 76-entry allowlist unchanged, and no
+    #     page states 177 as a current total; the documentation-root discovery
+    #     grep in inventory (a) prints nothing over
+    #     `doc/spec doc/quality doc/planning`, while its full five-root read over
+    #     `tests doc/spec doc/quality scripts doc/planning` finds only
+    #     forbidden/stale phrases under `tests` and never a `required` one;
     #   - no `scripts/checks/*.ts` is added; no new `packages/core/src/domain/**`
     #     module and no CLI command is authored in this phase (the domain
     #     capsule module changes only to accept both envelope versions).
@@ -866,6 +1160,7 @@ phases:
         - doc/spec/features/feature-metrics.md
         - doc/spec/features/feature-ceremony-runner.md
         - doc/spec/features/feature-install-lifecycle.md
+        - doc/quality/test-specs/test-spec-merge-verify-deploy.md
         - doc/decisions/ODR-0002-id-prefix-scheme-and-project-catalog.md
         - doc/decisions/00-register.md
         - doc/planning/concepts/id-prefix-register.yaml
@@ -879,6 +1174,10 @@ phases:
         - tests/structure/verify-gates-suite-map-contract.test.ts
         - tests/structure/supervision-error-family.test.ts
         - tests/structure/cross-repository-contract.test.ts
+        - tests/behaviour/ceremony-nonregression.test.ts
+        - tests/checks/install-error-domain.test.ts
+        - tests/checks/id-prefix-register-binding.test.ts
+        - tests/fixtures/dispatch/operator/contract-baseline.ts
         - tests/structure/merge-refusal-rows.test.ts
         - tests/structure/capsule-contract.test.ts
         - tests/structure/capsule-imports.test.ts
@@ -1243,6 +1542,22 @@ phases:
     # exact length and one derived mutate copy; header inventory (d) names them
     # all, and they move in this phase's single edit-set or the boundary is red.
     #
+    # TWO MORE PIN FAMILIES, found by the inventory (d) read step rather than by
+    # the literal grep alone:
+    #   - `tests/checks/provider-entrypoint-reachability.test.ts` pins the count
+    #     twice: the full-set control 32 -> 34 and the mutant control that drops
+    #     `provider` 31 -> 33.
+    #   - the alias-help delta is pinned by a TEST AND A CAPTURED FIXTURE:
+    #     `tests/fixtures/entrypoint/alias-baseline.json` holds the help cell the
+    #     case compares byte-for-byte against the LIVE `--help`, so the two new
+    #     rows change it and its Commands count goes 32 -> 34;
+    #     `tests/checks/provider-alias-baseline.test.ts` then re-bases its seven
+    #     tail assertions to `at(-9)`..`at(-1)`, extends its `withoutNew`
+    #     equality, reads `afterOther` 31 -> 33 and `after.rows` 32 -> 34, and
+    #     gains the GH-434 provenance clause. `beforeOther` (25) and `loopOther`
+    #     (26) are `git show` materialisations of historical commits and do not
+    #     move: a capture of a past commit is not a live count.
+    #
     # `packages/cli/src/commands/blockers.ts`: the change arm is selected by a
     # resolved change ref with no `--lane`; `add`, `clear`, `list`, `publish`
     # (a question with a default and an expiry, or an owner gate with
@@ -1378,8 +1693,23 @@ phases:
     #     copy's five-member tail reads `sync` at(-1), `decisions` at(-2), `state`
     #     at(-3), `push` at(-4), `provider` at(-5) with its failure names re-based
     #     per member and its removal controls reading `count 33 != 34`; and the
-    #     discovery greps in inventory (d) print nothing (no stale 23..32 pin and
-    #     no "thirty-second" tail sentence survives);
+    #     discovery step is the inventory (d) SPLIT, not a single vanish: the
+    #     documentation roots (`doc/spec doc/quality doc/planning`) carry 34 and
+    #     no retired family literal, so its grep prints nothing, while the
+    #     five-root read step (`tests doc/spec doc/quality scripts doc/planning`)
+    #     CLASSIFIES every `tests` hit as one of three things — a
+    #     `stale`/forbidden phrase (a retired literal kept on purpose), a pinning
+    #     suite's descriptive text that names the moved count, or a live pin this
+    #     phase moves. A live `32` pin that this phase does not move is not a
+    #     tolerance: it is an escalation (stop and report), because a pin outside
+    #     the declared set is how the last three omissions happened. After this
+    #     phase the read step's live-pin set is EXACTLY the declared one — every
+    #     remaining hit is a `stale`/forbidden phrase or descriptive text — and no
+    #     `PROMPT_REQUIRED_COMMANDS` length pin, no mutant minus-one control and
+    #     no alias-rollup pin anywhere still reads 32 (or 31 for the minus-one
+    #     control): the alias baseline fixture carries 34 rows, `afterOther`
+    #     carries 33, and the seven tail assertions read the re-based
+    #     `at(-9)`..`at(-1)` positions;
     #   - the third lint target is declared with its flag, its two refusal rows
     #     and its `positionals`, the selection rule is
     #     `pmNotesSelected = flags["--pm-notes"] === true || !(registrySelected ||
@@ -1438,6 +1768,9 @@ phases:
         - tests/checks/doc-conformance.test.ts
         - tests/checks/install-migration-retirement.test.ts
         - tests/checks/install-conformance-mutants.test.ts
+        - tests/checks/provider-entrypoint-reachability.test.ts
+        - tests/checks/provider-alias-baseline.test.ts
+        - tests/fixtures/entrypoint/alias-baseline.json
         - tests/structure/lint-surface.test.ts
         - tests/structure/metrics-mounting.test.ts
         - tests/structure/provider-mounting.test.ts

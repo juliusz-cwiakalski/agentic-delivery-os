@@ -191,6 +191,7 @@ describe("TC-IDREG-031 inventory, topology and bindingness meta-tests stay green
         "DM",
         "EVT",
         "F",
+        "INS",
         "MET",
         "NG",
         "NFR",

@@ -123,7 +123,8 @@ describe("TC-IDREG-001 register parses with a schema version and covers the base
     expect(register.exemptions.some((entry) => entry.kind === "story-code")).toBe(true);
     const prefixes = register.rows.map((entry) => entry.prefix);
     expect(new Set(prefixes).size).toBe(prefixes.length);
-    expect(register.rows).toHaveLength(26);
+    // GH-434 adopts the INS- instrumentation-slice row (26 -> 27).
+    expect(register.rows).toHaveLength(27);
   });
 
   test("a duplicated prefix key is refused by the pinned parser", () => {
@@ -689,7 +690,7 @@ describe("TC-IDREG-034 not-adopted spaces, the MET row and the CEO allowance", (
     const register = live();
     const notAdopted = register.exemptions.filter((entry) => entry.kind === "not-adopted");
     expect(notAdopted.map((entry) => entry.prefix).sort()).toEqual(
-      ["HYP", "INS", "INVAR", "JR", "MILE", "PRC", "QUE", "SPEC", "UNK"].sort(),
+      ["HYP", "INVAR", "JR", "MILE", "PRC", "QUE", "SPEC", "UNK"].sort(),
     );
     for (const entry of notAdopted) {
       expect(entry.reason.length).toBeGreaterThan(0);
@@ -703,6 +704,17 @@ describe("TC-IDREG-034 not-adopted spaces, the MET row and the CEO allowance", (
     expect(register.exemptions.some((entry) => entry.prefix === "MET")).toBe(false);
     expect(register.grandfatherByPrefix.has("MET")).toBe(false);
     expect(analyzeToken(register, "MET-CHURN").status).toBe("valid");
+    // GH-434 adopts INS as a slug row with a home and evidence, and removes its
+    // not-adopted exemption: an exemption would shadow the row.
+    const instrumentation = row(register, "INS");
+    expect(instrumentation.bodyStyle).toBe("slug");
+    expect(instrumentation.width).toBe("not-applicable");
+    expect(instrumentation.status).toBe("active");
+    expect(instrumentation.homes[0]?.allocator).toContain("measurement-baseline.yaml");
+    expect(instrumentation.evidence.join(" ")).toContain("INS-CAPSULE-PHASE");
+    expect(register.exemptions.some((entry) => entry.prefix === "INS")).toBe(false);
+    expect(analyzeToken(register, "INS-CAPSULE-GATE").status).toBe("valid");
+    expect(analyzeToken(register, "INS-CAPSULE-GATE").kind).not.toBe("exempt");
     expect(row(register, "CEO").allowance?.scopeSegmentMinLength).toBe(1);
     expect(row(register, "PH").allowance).toBeUndefined();
     expect(analyzeToken(register, "PH-01-S-02").status).toBe("finding");

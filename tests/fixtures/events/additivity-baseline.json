@@ -10,7 +10,9 @@
     "capsule.retro-coverage",
     "capsule.compaction-checkpoint",
     "capsule.backfill-gap",
-    "capsule.closed"
+    "capsule.closed",
+    "change.classified",
+    "contract.written"
   ],
   "dependencies": {
     "@delivery-os/adapters": {

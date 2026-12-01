@@ -741,10 +741,11 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "The table declares 176 machine identities",
       "allowlist of 75 declared identities",
       "the twelve concrete `merge` rows",
+      "The table declares 177 machine identities",
     ],
     required: [
       "install | user | false | not_landed | Build and install from the main checkout",
-      "The table declares 177 machine identities",
+      "The table declares 185 machine identities",
       "allowlist of 76 declared identities",
       "the ten `install` rows",
       "the thirteen `harness` rows",
@@ -764,8 +765,9 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "68-entry allowlist",
       "176 identities",
       "75-entry allowlist",
+      "177 identities",
     ],
-    required: ["177 identities", "76-entry allowlist"],
+    required: ["185 identities", "76-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -795,12 +797,15 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "175 delivered rows",
       "75 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 142",
-    ],
-    required: [
       "177 entries",
       "176 delivered rows",
-      "76 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 143",
+    ],
+    required: [
+      "185 entries",
+      "184 delivered rows",
+      "76 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 151",
       "family count (32)",
     ],
   },
@@ -929,10 +934,10 @@ describe("GH-346 TC-INST-111/112 the page set states the delivered truth", () =>
     );
     const withoutRequired = (page: string): string | undefined =>
       page === "doc/spec/features/feature-ceremony-runner.md"
-        ? (pageText(page) ?? "").replaceAll("177 identities", "the moved count")
+        ? (pageText(page) ?? "").replaceAll("185 identities", "the moved count")
         : pageText(page);
     expect(pageClaimViolations(GH346_ROWS, withoutRequired).join("\n")).toContain(
-      "missing required phrase: 177 identities",
+      "missing required phrase: 185 identities",
     );
   });
 
@@ -1014,12 +1019,15 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "The table declares 176 machine identities",
       "the same 176 identities",
       "BASELINE_ROWS.length + 142",
+      "The table declares 177 machine identities",
+      "the same 177 identities",
+      "BASELINE_ROWS.length + 143",
     ],
     required: [
-      "177 machine identities",
-      "the same 177 identities",
+      "185 machine identities",
+      "the same 185 identities",
       "delivered-rows metric",
-      "BASELINE_ROWS.length + 143",
+      "BASELINE_ROWS.length + 151",
       "the sixteen `provider` rows",
       "provider.peak.zone-unknown",
       "provider.budget.exceeded",
@@ -1034,8 +1042,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "169 identities",
       "66-entry allowlist",
       "68-entry allowlist",
+      "177 identities",
     ],
-    required: ["177 identities", "76-entry allowlist"],
+    required: ["185 identities", "76-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1052,8 +1061,11 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "176 entries",
       "175 delivered rows",
       "BASELINE_ROWS.length + 142",
+      "177 entries",
+      "176 delivered rows",
+      "BASELINE_ROWS.length + 143",
     ],
-    required: ["177 entries", "176 delivered rows", "BASELINE_ROWS.length + 143"],
+    required: ["185 entries", "184 delivered rows", "BASELINE_ROWS.length + 151"],
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
@@ -1065,8 +1077,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "68 declared identities",
       "declared table total at 176 machine identities",
       "75 declared identities",
+      "declared table total at 177 machine identities",
     ],
-    required: ["declared table total at 177 machine identities", "76 declared identities"],
+    required: ["declared table total at 185 machine identities", "76 declared identities"],
   },
   {
     page: "doc/spec/features/feature-provider-engine.md",
