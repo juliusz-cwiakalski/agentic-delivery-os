@@ -15,7 +15,7 @@ phases:
   delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
   system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
   review_fix: { started: null, completed: 2026-12-02T10:38:11.932Z }
-  quality_gates: { started: null, completed: 2026-12-02T05:32:47.024Z }
+  quality_gates: { started: null, completed: 2026-12-02T11:24:20.295Z }
   dod_check: { started: null, completed: 2026-12-02T05:33:23.180Z }
   pr_creation: { started: null, completed: 2026-12-02T05:35:34.575Z }
 
@@ -568,6 +568,40 @@ notes:
       ordering-gate failure, ~2 of ~50 multi-file runs). The earlier
       TC-MERGE-020 finding remains green. Diagnose the shared state, temp path,
       or ordering gate before choosing a fix."
+    type: info
+    date: "2026-12-02"
+  - text: "Second fix (32a2a74e), root cause confirmed by instrumentation: the
+      intermittent scenario-10 failure was a real ordering bug in the closeout
+      lane-log sweep, not a recorded-head race. The sweep ordered dated
+      runner-log directories by directory mtime (name only as a tie-break);
+      scenario 10 creates the older date directory (2026-11-24) after the newer
+      (2026-11-25), so an occasional filesystem tick inversion gave the older
+      directory the newer mtime, the over-cap entry was processed first,
+      `truncated` latched, and the newer small entry was then skipped by the
+      truncated branch, producing `closeout.lane-log-sweep-failed :: no
+      runner-log entry fits ...` and the generic `closeout.write.failed`. Fixed
+      by ordering dated `YYYY-MM-DD` entries by name descending (chronological),
+      with non-dated names still falling back to mtime then name; the regression
+      is pinned by forcing the older directory's mtime to 2030 with utimesSync
+      in scenario 10. The three `GH424DEBUG` console.error instrumentation
+      blocks (swept into 69d640bb by the repair commit) were removed. Evidence:
+      scenario 10 0/100 failures in four modes (TMPDIR set/unset,
+      pinned/unpinned; pre-fix 3/50 unpinned and 1/1 forced inversion), full
+      file 22 pass in both TMPDIR modes, board+closeout suites 564 pass in both
+      modes, multi-file order 584 pass, tests/gate 111 pass, typecheck, biome,
+      and diff check clean. The full battery is being run twice for the gate, as
+      the review requires."
+    type: info
+    date: "2026-12-02"
+  - text: "Quality-gate re-run twice on the fixed tree (head 5c5883d1) with
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check`, as the review requires: run 1 exit 0
+      with 14 003 pass / 4 skip / 0 fail across 14 007 tests and 1 665 files in
+      1 256.49 s; run 2 exit 0 with the same counts in 1 255.72 s; both failure
+      scans are empty; the table printed `target = 0.1m` in both. Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 52
+      commits, 0 offending, merge-base d386325, head 5c5883d1. Combined with the
+      fixer's 0/100 scenario-10 runs in four modes, this evidences the flake is
+      gone."
     type: info
     date: "2026-12-02"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
