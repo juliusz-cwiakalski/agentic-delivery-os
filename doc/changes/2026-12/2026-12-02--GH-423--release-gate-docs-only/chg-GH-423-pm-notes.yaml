@@ -20,7 +20,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-02T21:49:40.729Z }
   quality_gates: { started: null, completed: 2026-12-02T22:14:28.612Z }
   dod_check: { started: null, completed: 2026-12-02T22:15:10.308Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-02T22:17:47.291Z }
 
 decisions: []
 open_questions: []
@@ -811,5 +811,23 @@ notes:
       environment refusal in either gate. Logs:
       tmp/run-logs-runner/2026-12-02/gh423-quality-gates-pnpm-check.log and
       gh423-quality-gates-range-lint.log.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      PR_creation: pull request #456 created against main-tools (head
+      feat/GH-423/release-gate-docs-only, 29 commits, OPEN, not merged):
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/456. Title
+      "feat(GH-423): distinguish docs-only from a missing changeset (M4-S52)".
+      The body carries the what/why, the delivered surfaces, the ticket's two
+      acceptance criteria and the 14 spec ACs (linked to the test plan), the
+      gate evidence (14 223 pass / 4 skip / 0 fail across 14 227 tests in 1 685
+      files; commitlint PASS 27 commits; review PASS iteration 2; plan valid;
+      live pre-check satisfied), TDR-0083 Proposed with owner acceptance at this
+      review, the F-11..F-21 declared residuals, and single-revert rollback. The
+      PR was created through the gh CLI because the MCP create_pull_request call
+      returned an authentication error; MCP reads worked. Merge authority stays
+      with the owner. Pre-PR sync answered up-to-date / behind false / consumed
+      false, so the post-sync range gate, synced-head push and CI read did not
+      fire; the branch was pushed by the PR creation.
     type: info
     date: "2026-12-02"
