@@ -11,7 +11,7 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-02T19:17:05.443Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -85,4 +85,61 @@ notes:
       .changeset/gh-424-gate-battery-durations-minor.md — this change must not
       re-deliver it.
     type: info
+    date: "2026-12-02"
+  - text: >-
+      Phase 2 (specification) COMPLETE. chg-GH-423-spec.md authored in the
+      change folder. 15 acceptance criteria across five capability groups:
+      AC-F1-1..5 (classification and fast failure), AC-F2-1..4 (release-suite
+      adoption and the cannot-classify refusal), AC-F3-1..3 (wiring ahead of the
+      battery on both surfaces), AC-F4-1 (lifecycle guidance on @coder,
+      /run-plan, /check, /check-fix, and the human lifecycle guide, with the
+      generated plugin in step), AC-F5-1 (determinism and hermeticity). DEC-1
+      resolves the docs-only boundary as an exhaustive allowlist of five
+      documentation-only classes (doc/**; top-level README/AGENTS/CLAUDE;
+      .ai/memory/**; .changeset/**; packages/testkit/**) with every unlisted
+      path requiring a changeset. DEC-6 requests a durable TDR at
+      delivery-planning; the register's highest record is TDR-0082 (read
+      2026-12-02), so the next free identifier is expected to be TDR-0083 and
+      the plan must re-read doc/decisions/00-index.md at authoring time. PM
+      validation finding: the first draft let a single invocation take up to 3
+      000 ms while AC-F1-1 said "under one second"; the spec was returned for
+      correction and now binds one contract everywhere — one warm-up then three
+      timed invocations, median and every sample under 1 000 ms, all three
+      values recorded, no per-run tolerance.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      TOOL DEFECT, PRE-EXISTING, OUT OF SCOPE (recorded, not fixed here): the
+      typed open-items write path refuses every write on this repository.
+      `delivery-os decisions add GH-423 ... --owner pm --due PH-02` exits 2 with
+      `fallback.internal` / "the primitive refused", reproducible with a short
+      text and a valid --due, while `blockers list GH-423` reads the same store
+      successfully. Isolation evidence: the typed write's commit act stages an
+      absolute scope path (the change folder resolved under ${cwd}) while the
+      git seam reports repository-relative paths, so the just-written open-items
+      file is classified `stray` and the staging set is empty —
+      `commit.staging-blocked-untracked`, then masked to `fallback.internal`
+      because the code's domain kind (`commit`) does not match the `change`
+      wrapper. No `*open-items*.yaml` exists anywhere in the repository, so the
+      typed store has never landed here. Consequence for this change: the typed
+      decisions store is unavailable, so the docs-only boundary decision is
+      recorded durably in the spec as DEC-1 (and requested as a TDR in DEC-6)
+      instead of the typed store; the pm-notes typed collections are left
+      untouched and empty. Not fixed in this change: it is unrelated to the
+      release gate and would broaden scope. Recommended follow-up (not minted;
+      PM does not create tickets autonomously): one change fixing the scope-path
+      source and the cross-kind error projection.
+    type: risk
+    date: "2026-12-02"
+  - text: >-
+      Retro (phase 2): the typed decisions write failed three times before the
+      cause was isolated (argument validation checks pass; the refusal is the
+      commit staging path), costing one diagnostic cycle; the read arm works, so
+      a store read cannot be used to confirm a write landed — confirm by
+      listing. Also, the first spec draft introduced a latency contradiction
+      between the ticket AC and an anti-flake tolerance; PM validation caught it
+      before the phase commit, which is cheaper than a DoR round. Improvement:
+      when a ticket states a hard numeric bound, the spec's KPI, NFR, AC and
+      risk rows should be cross-checked against it before the phase closes.
+    type: retro
     date: "2026-12-02"
