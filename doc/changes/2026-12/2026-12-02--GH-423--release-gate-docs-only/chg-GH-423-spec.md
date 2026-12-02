@@ -111,7 +111,13 @@ Everything not listed above requires a changeset. This includes, without limitat
 
 The private-testkit exemption is preserved deliberately (DOC-5), not dropped: it is the one existing exemption the delivered suite already encodes, and `.changeset/config.json` and `scripts/checks/changesets-group.ts` make testkit's exclusion from release a repository invariant rather than a convenience.
 
-The changed-path set is the union of (a) the committed diff against the merge base of the configured base branch and `HEAD`, (b) the working-tree diff against that merge base, and (c) untracked-but-not-ignored files. Ignored paths (`tmp/**`, `.ai/local/**`, `node_modules/**`, build output) are never part of the set. Classification is deterministic over that set and independent of the order in which git reports paths.
+The changed-path set is the union of (a) the committed diff against the merge base of the configured base branch and `HEAD`, (b) the working-tree diff against that merge base, and (c) untracked-but-not-ignored files. Ignored paths (`tmp/**`, `.ai/local/**`, `node_modules/**`, build output) are never part of the set.
+
+A **deletion** contributes one changed path, at the path that was deleted, and is classified exactly like any other changed path: deleting a release-affecting file is release-affecting and requires a changeset; deleting a documentation-class file is documentation-only.
+
+A **rename** contributes both of its endpoints — the source path and the destination path — or, where the reader disables rename detection, the pair appears as a deletion at the source plus an addition at the destination. No representation may hide either endpoint. A rename across the boundary therefore classifies both sides: `packages/core/x.ts` → `doc/x.md` is release-affecting because its source is, and `doc/y.md` → `scripts/y.ts` is release-affecting because its destination is, so neither can pass as documentation-only.
+
+Classification is deterministic over that set and independent of the order in which git reports paths.
 
 **F-2 — Fast changeset pre-check.** A standalone executable classifies a delivery and reports one of three outcomes:
 
@@ -372,7 +378,7 @@ N/A — the pre-check reads only local git metadata and local file paths. No net
 
 | ID | Criterion | Linked |
 |----|-----------|--------|
-| AC-F5-1 | **Given** an unchanged tree and base, **when** the pre-check runs twice, **then** both runs produce byte-identical output, perform no network access, write no file, and spawn no build or test runner. | F-2, NFR-2 |
+| AC-F5-1 | **Given** an unchanged tree and base, **when** the pre-check runs twice, **then** both runs produce byte-identical output and the same classification, that classification is independent of the order in which the changed paths are presented, and both runs perform no network access, write no file, and spawn no build or test runner. | F-2, NFR-2 |
 
 ## 18. ROLLOUT & CHANGE MANAGEMENT (HIGH-LEVEL)
 
@@ -433,9 +439,8 @@ N/A — the pre-check reads local git metadata and local file paths only. It emi
 | `.changeset/gh-423-release-gate-docs-only-minor.md` | DOC-4 | No (it is the changeset) |
 | `packages/testkit/src/index.ts` | DOC-5 | No |
 | `packages/core/src/branding/index.ts` | release-affecting | Yes |
-| `scripts/checks/privacy-release.test.ts` | release-affecting | Yes |
-| `scripts/gate/battery-durations.ts` | release-affecting | Yes |
 | `tests/checks/privacy-release.test.ts` | release-affecting | Yes |
+| `scripts/gate/battery-durations.ts` | release-affecting | Yes |
 | `.opencode/agent/coder.md` | release-affecting | Yes |
 | `.ai/rules/testing-strategy.md` | release-affecting | Yes |
 | `.github/workflows/ci.yml` | release-affecting | Yes |
@@ -453,6 +458,7 @@ N/A — the pre-check reads local git metadata and local file paths only. It emi
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-12-02 | `@spec-writer` | Initial specification for GH-423: root cause with line evidence, the enumerable documentation-only boundary (DEC-1), the pre-check's three-way verdict and bounded message, the two wiring points, the lifecycle ordering rule, the release-suite adoption, and the request for the durable boundary record (DEC-6). |
+| 1.1 | 2026-12-02 | `@spec-writer` | Specification-phase gap corrections found by test-plan authoring: (1) F-1 now states deletion and rename semantics — a deletion is classified at its deleted path, and a rename contributes both endpoints (or a deletion plus an addition), so a rename across the boundary cannot pass as documentation-only; (2) Appendix A no longer names a non-existent `scripts/checks/privacy-release.test.ts` and names the release suite at its real path, `tests/checks/privacy-release.test.ts`; (3) path-order independence is now stated in AC-F5-1. The acceptance-criteria count stays 14; no contract, AC id, DEC, NFR, figure, or latency bound changed. |
 
 ---
 
