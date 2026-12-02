@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "files": {
+    "tests/behaviour/example-a.test.ts": 1668000,
+    "tests/behaviour/example-b.test.ts": 402000,
+    "tests/structure/example-c.test.ts": 124000,
+    "tests/structure/example-l.test.ts": 60000,
+    "tests/checks/example-k.test.ts": 36000,
+    "tests/checks/example-d.test.ts": 12400,
+    "tests/checks/example-e.test.ts": 4800,
+    "tests/behaviour/example-f.test.ts": 1240,
+    "tests/conformance/example-g.test.ts": 1240,
+    "tests/boundaries/example-i.test.ts": 1000,
+    "tests/structure/example-h.test.ts": 120,
+    "tests/structure/example-j.test.ts": 37
+  }
+}

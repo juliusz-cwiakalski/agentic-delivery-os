@@ -276,7 +276,21 @@ test_at_threshold_stalled() {
   capture_main out rc main "ses_at_threshold001"
 
   [[ "${rc}" -ne 0 ]] || { printf '  expected non-zero exit at threshold (>=)\n' >&2; return 1; }
-  assert_contains "${out}" "seconds_since_last_message=600" "should report 600s"
+  # The probe samples the wall clock again after this fixture seeds its
+  # timestamps, so one scheduler second can elapse between seeding and the read:
+  # the reported whole-second count is 600 or 601. The threshold contract is
+  # ">= 600 is stalled", so assert the value is at least 600 rather than one
+  # exact second.
+  local reported
+  reported="$(printf '%s\n' "${out}" | sed -n 's/^seconds_since_last_message=//p')"
+  [[ "${reported}" =~ ^[0-9]+$ ]] || {
+    printf '  expected a numeric seconds_since_last_message (got %q)\n' "${reported}" >&2
+    return 1
+  }
+  [[ "${reported}" -ge 600 ]] || {
+    printf '  expected >=600s at threshold (>=), got %s\n' "${reported}" >&2
+    return 1
+  }
 }
 
 # test_growing_gap: intervals 10,30,90,200s -> gap_trend=growing.

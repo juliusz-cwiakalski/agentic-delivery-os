@@ -74,6 +74,7 @@ import {
   statSync,
   symlinkSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1167,6 +1168,13 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       const smallDate = join(runnerLogs, "2026-11-25");
       mkdirSync(smallDate, { recursive: true });
       writeFileSync(join(smallDate, "gate.log"), "small evidence\n");
+      // Pin the ordering race deterministically: an OLDER run date can carry a
+      // NEWER directory mtime (a resumed lane or a backfill touches it last).
+      // A pure-mtime order would then spend the cap on the huge entry first and
+      // refuse with nothing preserved; the sweep must order dated entries by
+      // their date, not by directory mtime.
+      const newerMtime = new Date("2030-01-01T00:00:00.000Z");
+      utimesSync(hugeDate, newerMtime, newerMtime);
       const apply = await world.run(["closeout", "GH-943", "--apply", "--json"], world.repo);
       expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
       const cleanup = stepsOf(apply).find((step) => step.stepId === "worktree-cleanup");

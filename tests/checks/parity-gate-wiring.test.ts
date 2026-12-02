@@ -203,7 +203,7 @@ const globMatches = (pattern: string, path: string): boolean => {
 };
 
 describe("TC-GATE-001 the gate rides the existing aggregate test path", () => {
-  test("the ts-test job runs exactly `pnpm test` and the script is exactly `bun test`", () => {
+  test("the ts-test job runs exactly `pnpm test` and the test step runs Bun's runner over the whole tree", () => {
     const workflow = parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
       jobs?: Record<string, { steps?: Array<{ name?: string; run?: string }> }>;
     };
@@ -214,7 +214,14 @@ describe("TC-GATE-001 the gate rides the existing aggregate test path", () => {
     const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
-    expect(packageJson.scripts.test).toBe("bun test");
+    // Re-pinned (GH-424 plan phase 2): the property that still holds is Bun's
+    // own runner over the whole tree with no bypass and no narrowed path.
+    expect(packageJson.scripts.test).toBe("bun run scripts/gate/battery-durations.ts run");
+    expect(packageJson.scripts.test).not.toMatch(/tests\//);
+    expect(packageJson.scripts.test).not.toMatch(/--changed/);
+    for (const bypass of ["|| true", "--passWithNoTests", "--filter", "--bail"]) {
+      expect(packageJson.scripts.test).not.toContain(bypass);
+    }
   });
 
   test("the discovery root is `.` and no new suite path is ignored", () => {

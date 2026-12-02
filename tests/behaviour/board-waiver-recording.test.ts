@@ -5,6 +5,8 @@
  * payload schema and the unwaived escalation posture are unchanged.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import { nodeRepositoryIo } from "../../packages/adapters/src/repo/index";
 import { createBoardCommandDefinition } from "../../packages/cli/src/commands/board";
 import { createBoardCommandRuntime, type StatusTransport } from "../../packages/cli/src/edge";
@@ -14,6 +16,12 @@ import {
   MERGE_WAIVER_SCHEMA,
 } from "../../packages/core/src/contracts/index";
 import { appendMergeWaiver } from "../../packages/core/src/state/index";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
+import {
+  createRepository,
+  removeDirectory,
+  setOriginRemote,
+} from "../fixtures/projects/temp-repos";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -53,7 +61,28 @@ const credential = () => ({
   resolve: () => ({ ok: true as const, material: { value: "fixture-token" } }),
 });
 
-const runBoard = async (store: ReturnType<typeof makeAuditStore>["store"], seed = true) => {
+const REPOSITORY_KEY = "board-waiver-repository";
+
+/**
+ * One real checkout under the repository-local scratch base, with a declared
+ * origin. The board derives the invoking identity from the checkout's identity
+ * marker, which a clean runner checkout does not carry, so the already-resolved
+ * key is injected exactly as the production composition injects it — the test
+ * never depends on the checkout that runs it.
+ */
+const makeRepository = (label: string): { readonly root: string; readonly dispose: () => void } => {
+  mkdirSync(APPROVED_BASE, { recursive: true });
+  const base = mkdtempSync(join(APPROVED_BASE, `gh229-${label}-`));
+  const root = createRepository(base, "repo");
+  setOriginRemote(root, "https://github.com/owner/repo.git");
+  return { root, dispose: () => removeDirectory(base) };
+};
+
+const runBoard = async (
+  repositoryRoot: string,
+  store: ReturnType<typeof makeAuditStore>["store"],
+  seed = true,
+) => {
   if (seed) {
     const appended = appendMergeWaiver(store, {
       fenceToken: "fixture-board-waiver",
@@ -70,7 +99,8 @@ const runBoard = async (store: ReturnType<typeof makeAuditStore>["store"], seed 
   }
   const runtime = createBoardCommandRuntime({
     store,
-    repository: { cwd: process.cwd(), io: nodeRepositoryIo() },
+    repository: { cwd: repositoryRoot, io: nodeRepositoryIo() },
+    repositoryKey: REPOSITORY_KEY,
     github: {
       instance: github(),
       credentials: credential() as never,
@@ -108,8 +138,9 @@ const runBoard = async (store: ReturnType<typeof makeAuditStore>["store"], seed 
 describe("TC-MERGE-020 board consumes recorded waivers", () => {
   test("a recorded waiver flips the gate to waiver-kind with its authorizer", async () => {
     const fixture = makeAuditStore("board-waiver");
+    const repository = makeRepository("recorded");
     try {
-      const first = await runBoard(fixture.store);
+      const first = await runBoard(repository.root, fixture.store);
       expect(first.exitCode).toBe(0);
       const gates = first.envelope.data?.gates ?? [];
       const waived = gates.find((gate) => gate.id.startsWith("301:"));
@@ -141,29 +172,33 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
       // The unwaived never-merge gate keeps its escalation posture.
       expect(unwaived?.slaState).toBe("escalated");
       // Determinism.
-      const second = await runBoard(fixture.store);
+      const second = await runBoard(repository.root, fixture.store);
       expect(second.envelope.data).toEqual(first.envelope.data);
     } finally {
       removeRoot(fixture.root);
+      repository.dispose();
     }
   });
 
   test("no recorded waiver leaves waivedBy null (no synthesis)", async () => {
     const fixture = makeAuditStore("board-waiver-absent");
+    const repository = makeRepository("absent");
     try {
-      const result = await runBoard(fixture.store, false);
+      const result = await runBoard(repository.root, fixture.store, false);
       const gates = result.envelope.data?.gates ?? [];
       expect(gates.every((gate) => gate.waivedBy === null)).toBe(true);
       expect(gates.every((gate) => gate.kind === "owner-review")).toBe(true);
     } finally {
       removeRoot(fixture.root);
+      repository.dispose();
     }
   });
 
   test("a waiver record never authorizes a merge by itself", async () => {
     const fixture = makeAuditStore("board-waiver-only");
+    const repository = makeRepository("only");
     try {
-      await runBoard(fixture.store);
+      await runBoard(repository.root, fixture.store);
       // The board render is a read; it performs no merge and writes no
       // transaction record.
       const before = fixture.store.readRecords();
@@ -175,6 +210,7 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
       }
     } finally {
       removeRoot(fixture.root);
+      repository.dispose();
     }
   });
 });

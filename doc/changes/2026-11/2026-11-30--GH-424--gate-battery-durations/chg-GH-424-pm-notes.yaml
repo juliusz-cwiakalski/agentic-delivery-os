@@ -1,0 +1,657 @@
+change_id: GH-424
+title: "M4-S53: The gate battery takes about 28 minutes; 97 per cent is the test
+  step (M4)"
+milestone: "M4: Jaiship-native delivery"
+story_code: M4-S53
+branch: feat/GH-424/gate-battery-durations
+delivery_mode: autonomous
+
+phases:
+  clarify_scope: { started: null, completed: 2026-11-30T21:58:57.916Z }
+  specification: { started: null, completed: 2026-11-30T23:09:19.830Z }
+  test_planning: { started: null, completed: 2026-11-30T23:09:46.515Z }
+  delivery_planning: { started: null, completed: 2026-11-30T23:10:12.766Z }
+  dor_check: { started: null, completed: 2026-11-30T23:11:49.580Z }
+  delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
+  system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
+  review_fix: { started: null, completed: 2026-12-02T15:23:13.827Z }
+  quality_gates: { started: null, completed: 2026-12-02T16:02:47.933Z }
+  dod_check: { started: null, completed: 2026-12-02T16:04:45.328Z }
+  pr_creation: { started: null, completed: 2026-12-02T16:06:45.334Z }
+
+decisions:
+  - text: "Milestone confirmed at intake: GH-424 is attached to M4: Jaiship-native
+      delivery (milestone 5) and carries story code M4-S53. The ticket's one
+      owner comment (2026-11-30) records a clear-surface verdict beside A3 #441;
+      the master plan's prerequisite #445 is merged at 51923fbf1. No milestone
+      change proposed and no owner question raised at intake."
+    date: "2026-11-30"
+  - text: "Scope read, taken from the ticket without adding or removing scope. The
+      observed object is the repository's own check chain on a developer host
+      (package.json `check`: lint, format, typecheck, test, boundaries and the
+      invariant checks; 1 707 s measured, 27.8 min of it in `test`), not the
+      product's `verify gates` merge battery, which evaluates evidence and runs
+      no test suite. Three required behaviours are in scope: (1) report per-file
+      durations instead of one total; (2) a lane runs the tests its change
+      affects while it iterates and the whole battery once at the gate; (3) the
+      slowest files are named with a target decided in the lane from the
+      measured list. The two acceptance criteria are the measurable form of (1)
+      and (2)."
+    date: "2026-11-30"
+  - text: "Surface decision (design settlement, recorded as a decision record in
+      this change): the deliverable is repository-internal gate tooling under
+      `scripts/` plus the `package.json` entry points and the testing-strategy
+      rule, not a new product CLI family. Rationale: the ticket's measurement is
+      the `pnpm check` chain on a developer host, the acceptance criteria are
+      operational (a duration table; a lane's declared affected files), and the
+      product's merge battery runs no tests, so widening the product contract
+      would add schema, inventory, prompt-required and help-page surface for no
+      ticket requirement. The existing `verify gates` and CI remain the
+      authority for merge evidence."
+    date: "2026-11-30"
+  - text: "Duration-capture decision: per-file durations come from one `bun test`
+      run with the JUnit reporter written to a file under the repository's
+      `tmp/tmpdir` scratch root, then aggregated per test file. The battery is
+      never re-run once per file to time it: that would multiply the 28 minutes
+      and change what is measured. The same run keeps its pass/fail verdict and
+      exit code."
+    date: "2026-11-30"
+  - text: "Affected-selection decision: a declared path-to-suite map (data) mirrors
+      the module-to-test mapping already stated in
+      `.ai/rules/testing-strategy.md`. A change names the test files it affects
+      before it starts, from the changed paths; a path with no mapping fails
+      open to the full battery with a printed reason, so selective running can
+      never silently narrow the gate. The full `pnpm check` stays the gate."
+    date: "2026-11-30"
+  - text: "Target decision: the per-file report names the ten slowest files with
+      their minutes and carries a target column drawn from one declared per-file
+      budget; the lane decides the target for the files it will work from the
+      measured list. This change adds no hard over-budget failure to the gate
+      unless the specification proves it necessary and records why."
+    date: "2026-11-30"
+
+  - text: "TDR-0081
+      (`doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md`)
+      records the four settled arms and its index row is added: D1 repository
+      tooling; D2 one battery run with Bun's timing file and a fail-loud
+      renderer; D3 a git-diff declaration through a declared path-prefix map
+      plus `--changed` execution and the declared remainder; D4 a report-only
+      target from one declared per-file budget. Measured engine facts the record
+      binds: the timing file is merged (truncate before each run), a red run
+      still writes it, and `--changed` alone silently selects nothing for a
+      changed data file. Three defaults are left to the specification: the
+      per-file budget value and the first ten slowest files (from the first full
+      battery run), the map's home and format, and the scratch file name and
+      lifetime."
+    date: "2026-11-30"
+
+open_questions: []
+blockers: []
+
+notes:
+  - text: "State detection at session start (2026-11-30): the lane's own worktree
+      was a clean detached HEAD at origin/main-tools c243ab90f, 0 behind and 0
+      ahead after one fetch. No feat/GH-424 branch existed locally or on origin,
+      no change folder or chg-GH-424 artifact existed, no pull request was open,
+      and .ai/local had no pm-context. jaiship dispatch status GH-424 reported
+      the delivered lane record: delivering=true, stale=false, marker=active,
+      probe=live, pid 1 301 632, harness opencode, iterationOrdinal=1,
+      restartsConsumed=0, attemptId
+      attempt-GH-424-1796075534322-fa6c6550-c048-4f65-92a5-fd0547cf8506,
+      sessionId ses_dd18e386fffeFDBLxmnS2lL5o2, ownerStartedAt
+      2026-11-30T21:51:35.799Z, recordedAt 2026-11-30T21:52:14.322Z,
+      worktreePath equal to this session's own working directory, behind=false.
+      Branch feat/GH-424/gate-battery-durations was created from c243ab90f. This
+      session continues that recorded lane in its own worktree; it is not a
+      second session."
+    type: info
+    date: "2026-11-30"
+  - text: "Clarify-scope system-spec cross-check. The observed battery is
+      package.json `check`; .ai/rules/testing-strategy.md already states the
+      module-to-test mapping and the narrow-first rule that affected selection
+      must mirror. The product surface doc/spec/features/feature-verify-gates.md
+      and feature-verify-change-and-exit-taxonomy.md describe an evidence
+      evaluator (verify gates) that appends merge evidence and runs no tests: it
+      is out of scope and unchanged. feature-config-layer.md records
+      lane.ci-wait bounded above the owner's measured ~28-minute battery, which
+      corroborates the ticket's measurement and is unchanged. No contradiction
+      with current behaviour was found; the ticket asks for new repository
+      tooling, not a change to a stated contract."
+    type: info
+    date: "2026-11-30"
+  - text: "Documentation impact to reconcile in phase 7:
+      .ai/rules/testing-strategy.md (the gate battery and the affected-selection
+      rule), package.json script entry points if delivered, AGENTS.md 'Running
+      tests' only if the documented invocation changes, and any
+      doc/spec/features page the change introduces or touches.
+      scripts/install.sh registration is decided by scope: repository-only
+      tooling is not part of ADOS_DELIVERY_SCRIPTS unless the change makes it
+      adopter infrastructure."
+    type: info
+    date: "2026-11-30"
+  - text: "Bun 1.4.4 capability probe (the pinned engine). `bun test
+      --timings=<file> --update-timings` writes one JSON document of shape
+      {version:1, files:{<path>: <ms>}} for the run; `bun test
+      --changed=<commit|branch>` runs only the test files git-based affectedness
+      selects and prints '--changed: N changed files, but no test files are
+      affected' when the set is empty; `--reporter=junit
+      --reporter-outfile=<path>` emits per-suite and per-testcase time. The
+      three measures of one 19-test file disagreed (timings 552 ms, human 562
+      ms, JUnit 0.5198 s), so the record must bind one of them as the reported
+      value; the timings file is the leading arm because Bun writes per-file
+      totals there. Probes changed no tracked file."
+    type: info
+    date: "2026-11-30"
+  - text: "Phase checkpoint incident at clarify_scope (2026-11-30T21:58Z): `phase
+      complete GH-424 clarify_scope` returned exit 2 with the closed code
+      `state.lock.busy` and no explanation line, because the sibling GH-441 lane
+      held the host state fence while writing its own ledger. The transition
+      record, the post-transition pm-notes document, and the completion commit
+      (fc7731d7d) all landed before the projection write was refused. Read-only
+      inspection confirmed consistency: `phase list` shows clarify_scope
+      completed at 2026-11-30T21:58:57.916Z, `lint` conforms, `lint --registry`
+      verifies 15 786 records with a present projection, and the pm-notes has no
+      divergence. The capsule files (events.jsonl, candidates/) do not exist yet
+      because the next owning command auto-opens the capsule on its first
+      append. No state repair was performed and no second transition was
+      written."
+    type: info
+    date: "2026-11-30"
+  - text: "Specification reopened on 2026-11-30T22:10:34.224Z for three test-plan
+      findings: SF-1 the Appendix A map sketch omitted documented rule areas
+      (scripts/*.sh, root workspace configs, a changed test file), which would
+      contradict AC-F2-5 and make TC-GMAP-001 red; SF-2 DM-3 called its list
+      four map-side arms while DM-4/AC-F2-3/NFR-7 name five (adding an
+      unresolvable base); SF-3 AC-F1-1 said 'every test file' while the timing
+      file holds only the files the run executed. The spec was revised to v1.1
+      with a complete map sketch, test-file self-selection, the five-arm
+      enumeration, and the 'present in the timing file' wording. No other
+      artifact was reopened."
+    type: info
+    date: "2026-11-30"
+  - text: "Plan-level findings INC-1..INC-7 (authored by @plan-writer, each recorded
+      with a recommended default) and their resolution: INC-1 a FOURTH suite
+      pins `scripts.test` (`tests/checks/merge-suite-discovery.test.ts`,
+      TC-F7-006) and was missing from spec Appendix F - spec revised to v1.2 and
+      the test plan to v1.2; INC-2 the test plan's budget ordering contradicted
+      itself - resolved by the plan's arm (phase-4 full test-step measurement
+      seeds the median-derived `budgetMs`, phase-9 gate runs `pnpm check` once;
+      two full test executions accepted); INC-3 the map is YAML and the tool
+      uses the existing root devDependency `yaml` 2.9.1 (no new package; spec
+      v1.2 and test plan v1.2 say so); INC-4 the TDR index row was already
+      committed at fc7731d7d and is only verified (spec v1.2); INC-5 `pnpm
+      typecheck` does not cover `scripts/gate/**` or `tests/gate/**` (no
+      tsconfig change; recorded as a later-ticket gap); INC-6 the manual
+      selective run would be a third full execution because
+      `.ai/rules/testing-strategy.md` and `AGENTS.md` are deliberately unplaced,
+      so only the declaration runs by hand; INC-7 `privacy-literals` flagged an
+      absolute worktree path in this pm-notes - redacted, and the check is green
+      with 0 violations."
+    type: info
+    date: "2026-11-30"
+  - text: "Retro note: the specification needed two reopen cycles (v1.1 for map
+      coverage and fail-open enumeration, v1.2 for the fourth pinned suite and
+      the already-committed index row). Both gaps were factually findable before
+      the spec was written: a grep for `scripts.test` in `tests/**` returns all
+      four pins, and the decisions index row was already in git. A future spec
+      in this family should enumerate every assertion its wiring touches by
+      grep, not from memory, and should check `git log` for artifacts it plans
+      to 'commit'."
+    type: retro
+    date: "2026-11-30"
+  - text: "Definition of Ready iteration 1: NOT_READY (report
+      readiness-review/readiness-iter-1.md; no pause required). Seven blocking
+      findings: F1 critical - the plan's fixed phase-4 order runs the one
+      measurement before `scripts/gate/affected-tests.yaml` exists, so the
+      required `budgetMs` has no source and the settled budget arm cannot
+      execute (absent-map/budget behaviour undefined); F2 run/render cases
+      assert a target footer with no budget seam and no absent-map case; F3
+      AC-F2-5 and TC-GMAP-001 require rule rows (root workspace configs) the
+      delivered rule does not carry and the plan does not add; F4 phase-4 step 4
+      requires the map/rule consistency test green before step 5 reconciles the
+      rule; F5 TC-GWIRE-003 step 6 asks for a moving-base diff, forbidden by the
+      testing strategy; F6 'no tests/ prefix' contradicts the required
+      `tests/conformance/` entry; F7 the equal-length tie arm is unconstructible
+      and TC-DECL-002 step 6 contradicts the sorted/deduped contract. Four
+      non-blocking advisories: F8 (SF-2 misquotes the ticket; it says
+      `new-code-naming`), F9 (AC-F2-1 'before starting work' vs diff-based
+      declaration), F10 (AC-F1-1 run-level half owns no phase), F11 (exit codes
+      deferred). Reopened specification, test_planning, and delivery_planning;
+      delivery was not reopened."
+    type: info
+    date: "2026-11-30"
+  - text: "Definition of Ready iteration 2: NOT_READY (report
+      readiness-review/readiness-iter-2.md; no pause). All eleven iteration-1
+      findings were verified addressed. One new blocking finding: R1 - plan
+      phase 2 owns TC-RUN-008, whose Arm B reads
+      `tests/fixtures/gate/maps/no-budget.yaml`, but that folder is declared
+      only in phase 3, so phase 2 cannot close without undeclared drift. Ten
+      non-blocking advisories were recorded: R2 (phase 1 claims a TC-RENDER-003
+      target-unset arm the case does not have), R3 (spec section 18 delivery
+      order vs phase assignment), R4 (AC-F3-1 wording vs DM-2/Appendix C), R5
+      (TDR-0081 is already tracked at a48f9ff26, yet some text calls it
+      untracked), R6 (stale traces omitting AC-F3-5), R7 (declaration-path
+      fail-open exit still deferred), R8 (TC-GWIRE-003 property-name exposure),
+      R9 (no real-CLI argument-wiring case; accepted trade-off), R10 (Appendix A
+      pins 300000 while DEC-4 forbids a pinned number), R11 (phase-4 step 2
+      derives from the rule before step 3 edits it). Reopened specification,
+      test_planning, and delivery_planning for a final remediation pass;
+      delivery stays closed. This is DoR iteration 2 of the maximum 3."
+    type: info
+    date: "2026-11-30"
+  - text: "Definition of Ready iteration 3 (final): NOT_READY (report
+      readiness-review/readiness-iter-3.md). All eleven iteration-2 findings
+      were verified resolved. The three new blocking findings were mechanical
+      target-cell inconsistencies: N1 the plan prose said the per-row target
+      column carries the budget or `target unset`; N2 AC-F3-5/DM-5/NFR-6/DoD
+      said the target column reads `target unset` while DM-2/Appendix C say the
+      footer; N3 the test plan's `renderTable` signature required `budgetMs` and
+      declared no exit decision while its cases need an unset render and a
+      planned exit. The gate exhausted its three iterations; its own report says
+      no human pause is required and not to run a fourth gate, and to decide
+      explicitly. PM OVERRIDE RECORDED: the three artifacts were corrected in
+      one pass to the already-settled DM-2/Appendix C contract (per-row target
+      status `over`/`ok`; the table footer carries `target = <b>m` or exactly
+      `target unset`; `renderTable` takes an optional `budgetMs` and returns the
+      footer plus the planned exit). No requirement, scope, AC intent, or TDR
+      decision changed; the correction is wording and signature alignment only.
+      Residual risk: a missed prose instance, to be corrected at delivery
+      review. N4-N7 are non-blocking and recorded in the report."
+    type: info
+    date: "2026-12-01"
+  - text: "Delivery plan-phase evidence (recorded by the PM from @coder's completion
+      report). P1 commit 0c8ad094: `bun test
+      tests/gate/battery-durations-render.test.ts` 28 pass / 0 fail; the seven
+      delivered pin suites 81 pass / 0 fail; `pnpm typecheck` pass; TDR-0081
+      verified tracked and its index row Proposed. P2 commit cad91ae34:
+      `tests/gate/battery-durations-run.test.ts` 18 pass / 0 fail; wrapper +
+      four re-pinned + three aggregate + build-artifact-entry 105 pass / 0 fail;
+      `script-surface` OK; `pnpm typecheck` pass; aggregate `check`
+      byte-unchanged; `test` = `bun run scripts/gate/battery-durations.ts run`.
+      P3 commit fcc2ec3c: declaration + selector suites 29 pass / 0 fail; four
+      re-pinned suites 33 pass / 0 fail; `pnpm typecheck` pass. P4 commit
+      fa3ffb48: the single full measurement `TMPDIR=$PWD/tmp/tmpdir pnpm test`
+      exit 0 with 13 754 pass / 0 fail across 13 758 tests and 1 618 files in 1
+      187.71 s; the first table's footer read `target unset`; the median
+      per-file duration was 23 ms, rounded up to 5 s, written as `budgetMs:
+      5000`; the re-render from the same timing file printed footer `target =
+      0.1m`; the two new phase-4 suites 33 pass / 0 fail; all `tests/gate` 108
+      pass / 0 fail; the re-pinned/aggregate/pretest pins 87 pass / 0 fail; the
+      hand-run declaration exited 0 with 57 changed paths, 12 affected test
+      files, and 38 unplaced paths (all `tests/fixtures/gate/**` plus
+      `.ai/rules/testing-strategy.md`), announcing the whole-battery fallback;
+      the selective run was not executed (its plan is the whole battery). The
+      map carries 15 entries."
+    type: info
+    date: "2026-12-01"
+  - text: "Delivery deviations recorded, none accepted silently: (1) the delivery
+      commits carry the commit primitive's generated subjects (`chore(GH-424):
+      update <path>`), not the plan's stated intents; the primitive derives the
+      type from the last completed lifecycle phase (`dor_check`), and the coder
+      did not hand-compose messages. (2) test plan TC-RENDER-003 step 7 says the
+      unset arm has 'no ok', while the plan and the delivered renderer mark
+      every row `ok`; the plan was followed and the test plan text is stale. (3)
+      test plan TC-GMAP-002 step 3 forbids a trailing `/` in prefixes, while
+      Appendix A and the delivered map use `doc/` and `scripts/gate/`; matching
+      normalizes the boundary and the suite passes. (4)
+      `tests/fixtures/gate/maps/malformed-variants.ts` exports an
+      `equalLengthAmbiguous` variant the delivered loader does not exercise
+      because the tie rule was retired; harmless unused fixture data. (5) `git
+      diff --check` flagged a trailing blank line at the end of
+      `scripts/gate/battery-durations.ts` introduced by the P2 commit; a
+      targeted one-line remediation was delegated to @coder before the delivery
+      checkpoint."
+    type: info
+    date: "2026-12-01"
+  - text: "Pre-existing coverage gap recorded, not introduced by this change:
+      `biome.json` includes `scripts/checks/**` but not `scripts/**`, so
+      `scripts/gate/battery-durations.ts` — like the delivered precedent
+      `scripts/build-binary.ts` — is neither biome-linted/formatted nor
+      typechecked by `pnpm check`. The new file follows
+      `.ai/rules/typescript.md` by hand, and `tests/gate/**` is inside the biome
+      and test discovery sets. A later ticket may add the scripts root tools to
+      the lint/typecheck sets; this change records the gap rather than widening
+      the gate in scope."
+    type: info
+    date: "2026-12-01"
+  - text: "System-doc reconciliation (phase 7, @doc-syncer): no `doc/spec/**` page
+      changes and no feature-spec gap - this is repository-internal gate
+      tooling. `.ai/rules/testing-strategy.md` was verified to state the
+      scripts/gate row, the five root-config rows, the
+      check/CI-to-`tests/checks` translation, the per-file table with the ten
+      slowest and the report-only target plus `target unset`, the
+      declaration/union/five fail-open arms, and the two file names; the
+      map-consistency suite (15 pass) proves the map and the rule agree.
+      `AGENTS.md` 'Running tests' needs no material edit (the documented
+      invocations are unchanged and it delegates the battery to the rule).
+      Residual gaps fixed in the rule: GAP-1 the affected commands require
+      `--base`; GAP-2 `.ai/**` and `AGENTS.md` are also deliberately unplaced
+      (not only `tests/fixtures/**`); GAP-3 the runner-layer list gains the
+      `tests/gate` layer. GAP-4 (`AGENTS.md` repo-structure omits
+      `scripts/gate/`) is deferred: `AGENTS.md` was not declared in the plan and
+      the omission is cosmetic. A pre-existing unrelated drift in
+      feature-monorepo-scaffold-toolchain.md (the aggregate chain omits two
+      steps) was reported and is not this change's."
+    type: info
+    date: "2026-12-01"
+  - text: "Review iteration 1: PASS, 0 blocking (0 critical/high/medium; 5 low, 4
+      info). All 15 ACs and the four plan phases verified; `check`
+      byte-identical, `pretest` unchanged, four re-pins preserve every property,
+      TDR untouched; live render footer `target = 5.0m` and live declaration
+      fail-open confirmed; range lint 27 commits PASS. Low findings: F-1 the
+      map/rule consistency test uses hand-copied area lists rather than deriving
+      from the rule; F-2 a flag-like `suites` entry is not rejected; F-3
+      `--base` has no leading-dash guard; F-4 `run` forwards `--changed`, which
+      could narrow the whole-tree run; F-5 `test:affected:run` has no build
+      step, so a fresh-worktree selective run may not resolve `dist`. Info: F-6
+      unused fixtures, F-7 dead ambiguous-prefix branch and a misnamed fixture,
+      F-8 TC-RUN-004 only inside a combined label, F-9 a vacuous sub-assertion.
+      The optional pre-gate pass was taken for F-2, F-3, F-4, F-5 and the F-7
+      cleanup; F-1 is recorded as a maintainability follow-up and F-6/F-8/F-9 as
+      info."
+    type: info
+    date: "2026-12-01"
+  - text: "Review iteration 2 (after the optional pre-gate pass, commit e71b9fce):
+      PASS, 0 blocking, 1 new low documentation finding F-10 (the `loadMap` doc
+      comment still named the removed equal-length-ambiguous refusal). F-2, F-3,
+      F-4, F-5 and F-7 verified resolved with no regression: 15 ACs intact, 111
+      tests/gate pass, four re-pins and aggregate pins green, script-surface OK,
+      new-code-naming/forbidden-literals/privacy-literals green, commit-range
+      lint 28 commits PASS. F-10 was fixed by a comment-only commit; it changes
+      no code, type, or test, so no third review was run. F-1 remains the
+      recorded maintainability follow-up."
+    type: info
+    date: "2026-12-01"
+  - text: "Quality-gate run 1 (started 2026-12-01T01:12 local; interrupted by the
+      04:00Z peak park) failed on exactly two cases. (a) A REAL
+      change-introduced failure: TC-PROSCAN-001 flagged the retired noun
+      `project` at `.ai/rules/testing-strategy.md:26`, introduced by the GAP-3
+      edit ('type-test project'); fixed by commit c89a0d71 to 'type-test tree',
+      and `bun test tests/checks/vocabulary-prose.test.ts` is 21 pass / 0 fail
+      with no other occurrence in the file. (b) A PRE-EXISTING, unrelated
+      host-noise failure: TC-DAEMON-121 foreground stop latency measured one
+      sample at 251.498 ms against a 250 ms budget (other four samples 228-237
+      ms); the branch changes no `packages/**` file (`git diff --stat
+      origin/main-tools...HEAD -- packages/` is empty), so the daemon code is
+      untouched. The biome `useTemplate` item at
+      `packages/cli/src/commands/verify.ts:153` is an info-only, pre-existing
+      diagnostic (biome exit 0; no `Found N error` line), not the failure. Gate
+      run 2 was started after the vocabulary fix; if TC-DAEMON-121 recurs it is
+      recorded as a base-quality flake, not this change's defect."
+    type: info
+    date: "2026-12-01"
+  - text: "Quality-gate run 2 (2026-12-01T05:10:37Z) PASS. `TMPDIR=$PWD/tmp/tmpdir
+      pnpm check` exit 0 with 13 790 pass / 4 skip / 0 fail across 13 794 tests
+      and 1 620 files in 1 315.80 s; every step green - lint (142 non-blocking
+      warnings), format:check, typecheck (6 packages + tests/types), test,
+      check:boundaries (541 modules, 1 770 dependencies), allowlist-tripwire,
+      memory-lint (0 errors), forbidden-literals (0 violations), new-code-naming
+      (2 635 files, 0 violations), vocabulary-prose (82 files, 0 unlisted),
+      namespace-tree, prompt-conformance (5 prompts), help-guide-coverage, and
+      exports-parity. The per-file table printed 1 620 rows, named the ten
+      slowest (queue-reconcile-bounds 2.5m and queue-reconcile-read-cost 2.5m
+      top), and carried `target = 0.1m` with two over-target marks; verdict
+      unchanged. The first-run TC-DAEMON-121 host-noise failure did not recur.
+      Range lint `./scripts/lint-commit-range.sh --base origin/main-tools` PASS:
+      31 commits, 0 offending, 0 rules hit, head c89a0d71. Log:
+      tmp/run-logs-runner/2026-12-01/051037-pnpm-check-rerun.log."
+    type: info
+    date: "2026-12-01"
+  - text: "Definition of Done walkthrough (all fourteen Appendix G bullets
+      evidenced). DoD-1: the gate run printed 1 620 rows, the ten slowest in
+      minutes, and the table footer; the absent-budget `target unset` path is
+      TC-RUN-008 and TC-RENDER-003. DoD-2: red-run rendering and the child's
+      code is TC-RUN-004. DoD-3: truncation is TC-RUN-001. DoD-4: the shape
+      refusals are TC-RENDER-007 and TC-RUN-006. DoD-5: the wiring and four
+      re-pins are TC-GWIRE-001..004 with no assertion deleted. DoD-6: the
+      declaration is TC-DECL-001. DoD-7: the data-file remainder arm is
+      TC-SELECT-002. DoD-8: the five fail-open arms and the declared exits (0
+      nothing-selected, 2 pre-spawn/malformed) are TC-SELECT-004/005,
+      TC-DECL-004/006. DoD-9: the docs-only arm is TC-DECL-003. DoD-10: the
+      map/rule match is TC-GMAP-001/002 (15 pass). DoD-11: the target contract
+      is AC-F3-1..AC-F3-5. DoD-12: NFR-1..5 are one child per run, zero new
+      dependencies, the bounded deterministic renderer, and the git-ignored
+      secret-free scratch file. DoD-13: the `pnpm check` battery is PASS (13 790
+      pass / 4 skip / 0 fail) and the commit-range gate is PASS (31 commits, 0
+      offending). DoD-14: TDR-0081 is tracked and its index row is unchanged;
+      `.ai/rules/testing-strategy.md` is reconciled; no `doc/spec/**` page
+      changed. Plan completion: each plan phase P1-P4 has a pm-notes note naming
+      its commit and test result. Reviews: iteration 1 PASS and iteration 2 PASS
+      (0 blocking)."
+    type: info
+    date: "2026-12-01"
+  - text: "Pull request created: #450 at
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/450, base
+      `main-tools`, head `feat/GH-424/gate-battery-durations` at 8e3632ca,
+      mergeable, left open for owner review. Title `feat(scripts): report
+      per-file test durations and select affected tests`. The pre-PR `sync
+      GH-424` answer was `outcome=up-to-date`, `behind=false`, `consumed=false`,
+      so the three sync-tail acts were skipped by rule; the branch was published
+      with the delivered `push` seam (lanePush=pushed, head 8e3632ca) because no
+      remote head existed for the PR. The push's durable record did not land
+      (`recorded=false`) while the push itself did. The `sync` command's first
+      invocation returned `state.write.failed` on the up-to-date record and the
+      identical retry succeeded (`recorded=true`)."
+    type: info
+    date: "2026-12-01"
+  - text: "Base moved after PR creation: origin/main-tools advanced to 571c9353
+      (GH-441: identifier register, its lint, and the CI wiring). `jaiship sync
+      GH-424` attempted the append-only merge and aborted it with `conflicted`
+      on exactly one path, `tests/checks/privacy-ci-wiring.test.ts`; the seam's
+      conflicted arm aborts its own merge, so the sync left no merge state. A
+      manual base-sync merge was performed: commit 8754d9f0 (parents 1673591d
+      and 571c9353). Resolution: the `AGGREGATE` constant is GH-441's verbatim,
+      including `bun run scripts/checks/id-prefix-register.ts`; this change's
+      `TEST_SCRIPT = bun run scripts/gate/battery-durations.ts run` and its
+      assertion set are kept; the old `toBe(\"bun test\")` pin is not restored.
+      `tests/checks/milestone-gate.test.ts`, `package.json`, and
+      `doc/00-index.md` auto-merged with both intents intact. Affected checks
+      after the merge: the eight pinned/aggregate/pretest suites 88 pass / 0
+      fail; the GH-441 `id-prefix-register` check OK (26 rows, 33 grandfathered,
+      25 exemptions, 0 findings); `script-surface` OK; `pnpm typecheck` pass;
+      `git diff --check` clean; tree clean. The full battery was re-run on the
+      merged tree."
+    type: info
+    date: "2026-12-01"
+  - text: "Post-park final evidence on the merged head bdca4dee (the base-sync merge
+      8754d9f0, the aggregate pin fix ac9476fc, and the merge note): the full
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exited 0 with 13 834 pass / 4 skip / 0
+      fail across 13 838 tests and 1 623 files in 1 416.99 s; every gate step is
+      green, including GH-441's `id-prefix-register`; the per-file table printed
+      1 623 rows and named the ten slowest (queue-reconcile-bounds 2.7m,
+      queue-reconcile-read-cost 2.5m, boundaries 1.7m) with `target = 0.1m` (27
+      files over, advisory, verdict unchanged). Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 37
+      commits, 0 offending, merge-base 571c9353, head bdca4dee. This is the
+      evidence the earlier base-sync note anticipated. The only post-merge
+      code/test correction is ac9476fc (the aggregate step count 14 to 15,
+      GH-441's `id-prefix-register` step)."
+    type: info
+    date: "2026-12-01"
+  - text: "Post-merge CI review finding (2026-12-02), review fix re-entered: PR
+      #450's CI on head 2bf38d0 fails TC-MERGE-020
+      (`tests/behaviour/board-waiver-recording.test.ts:117`, expected `waiver`,
+      received undefined, twice in the job log); the test passes alone and
+      main-tools at 571c9353 is green. Local diagnosis: the deterministic
+      reproduction is NOT the board test but
+      `tests/behaviour/dispatch-production-worktree.test.ts` scenario 10 (the
+      closeout lane-log sweep): with `TMPDIR=$PWD/tmp/tmpdir` it passes, with
+      `TMPDIR` unset (`os.tmpdir()` = `/tmp`) it fails `closeout.write.failed`
+      (apply exit 2), alone and in a four-file suite. The generic error hides
+      the failing step. The board test additionally reads `process.cwd()` for
+      the repository, so any cwd/public-state leak is a risk. CI runs `pnpm
+      test` without TMPDIR, which is the environment where scenario 10 fails."
+    type: info
+    date: "2026-12-02"
+  - text: "CI finding root cause and fix (review_fix re-entered). Two independent
+      causes. (1) Production bug, reproduced as scenario 10: the lane-log sweep
+      sorted the dated entries by directory `mtime` only; on tmpfs (`/tmp`) the
+      directory mtimes collapse to the same jiffy value, so `readdir` order
+      decided, the older over-cap entry could come first, `truncated` latched,
+      and the newer 15-byte entry was then omitted too, producing the
+      `closeout.lane-log-sweep-failed :: no runner-log entry fits ...` refusal
+      and the generic `closeout.write.failed`. Fixed in aa0c8ae90
+      (`packages/cli/src/production.ts`): a deterministic newest-first tie-break
+      by name (dated directory names order chronologically); cap, newest-first,
+      truncation disclosure, staging/merge/refusal and the nothing-fits refusal
+      are unchanged. (2) The board test was non-hermetic: `runBoard` used
+      `process.cwd()` and the invoking repository key resolved from
+      `.git/project-identity.json`, which exists in a developer checkout but not
+      in a clean CI runner checkout, so `repositories` was empty and the gates
+      were absent. Fixed in c5d1f6d11: a per-test real checkout under the
+      repository-local `tmp/tmpdir` scratch base with an origin remote, passing
+      the resolved `repositoryKey` as production does; assertions, schema-key
+      pin, determinism and merge-write checks unchanged. Verification: the six
+      affected suites 53 pass / 0 fail in both `TMPDIR` modes; scenario 10 alone
+      with `TMPDIR` unset passes 8/8; the board suite passes from a
+      non-repository cwd and the pre-fix file reproduces the CI error there;
+      `pnpm typecheck` pass; `git diff --check` clean. The temporary closeout
+      instrumentation was removed. Residual caveat: scenario 10 failed
+      intermittently (~2 of ~50 multi-file runs) at a pre-sweep ordering gate
+      during investigation, not reproduced in 37 further runs; watch for
+      recurrence."
+    type: info
+    date: "2026-12-02"
+  - text: "Base moved again while fixing: origin/main-tools advanced to d386325b2
+      (GH-434, A4, the installed product). The first sync attempt was refused on
+      the clean-tree precondition because the reopened quality_gates bookkeeping
+      edit was uncommitted; after committing it (dd1c00ea), `jaiship sync
+      GH-424` merged cleanly (commit e148d9f45, outcome=synced, behind=false,
+      consumed=true, recorded=true, no conflict paths). GH-434's typed working
+      state and the sweep tie-break both survived the auto-merge
+      (`packages/cli/src/production.ts` line ~2146). The first post-merge
+      affected run failed only because `packages/core/dist` was stale after the
+      merge (addOpenItem missing); `pnpm typecheck` rebuilt and the re-run was
+      70 pass / 0 fail across the four affected invocations in both TMPDIR
+      modes. The fix touches publishable `packages/cli/src/production.ts`, so
+      the release test requires a changeset: added
+      `.changeset/gh-424-gate-battery-durations-minor.md` (five fixed packages
+      at minor, body describing the sweep tie-break), which makes
+      privacy-release and changeset-additivity green (19 pass). The earlier
+      no-TMPDIR full battery failed `ci-baseline-parity` with an EXDEV (`git
+      clone --local` from the repo to tmpfs `/tmp`); that is host-specific
+      (`/tmp` is a different filesystem here) and passes with the documented
+      `TMPDIR=$PWD/tmp/tmpdir`; the CI runner's `/tmp` is same-filesystem, so CI
+      passes. A post-merge full battery with TMPDIR was started for the final
+      evidence."
+    type: info
+    date: "2026-12-02"
+  - text: "Post-merge full battery evidence (final): on the merged d386325 base with
+      the sweep tie-break fix and the changeset, `TMPDIR=$PWD/tmp/tmpdir pnpm
+      check` exited 0 with 14 003 pass / 4 skip / 0 fail across 14 007 tests and
+      1 665 files in 1 514.79 s; every gate step is green (depcruise 558 modules
+      with no violations, ambient-globals, workspace-entrypoints,
+      secret-read-boundary, allowlist-tripwire, memory-lint 0 errors,
+      forbidden-literals 7/7, new-code-naming 2 702 files 0 violations,
+      vocabulary-prose, namespace-tree, id-prefix-register, prompt-conformance,
+      help-guide-coverage, exports-parity). The table printed the ten slowest
+      and 51 files over `target = 0.1m` (advisory, verdict unchanged). Range
+      lint PASS: 44 commits, 0 offending, merge-base d386325, head b6bcc00. The
+      changeset required by the publishable `packages/cli/src/production.ts` fix
+      is committed at 4df29795
+      (`.changeset/gh-424-gate-battery-durations-minor.md`, five packages
+      minor); the changeset/release suites are 19 pass. The earlier no-TMPDIR
+      `ci-baseline-parity` EXDEV is host-specific (`/tmp` is a different
+      filesystem here) and passes with the documented TMPDIR; the CI runner's
+      `/tmp` is same-filesystem. The board test and scenario 10 pass in both
+      TMPDIR modes."
+    type: info
+    date: "2026-12-02"
+  - text: "Second post-merge CI review finding (2026-12-02), review_fix re-entered:
+      the pull_request run of head f2591948 is green, but the push run
+      46818301254 fails the TS aggregate check at
+      `dispatch-production-worktree.test.ts` scenario 10 (the cap truncation is
+      disclosed in the applied payload) with expected 0, received 2, twice in
+      the log. Same head, different event: the failure is
+      order/concurrency-dependent, not a plain regression. This matches the
+      residual caveat recorded after the first fix (an intermittent pre-sweep
+      ordering-gate failure, ~2 of ~50 multi-file runs). The earlier
+      TC-MERGE-020 finding remains green. Diagnose the shared state, temp path,
+      or ordering gate before choosing a fix."
+    type: info
+    date: "2026-12-02"
+  - text: "Second fix (32a2a74e), root cause confirmed by instrumentation: the
+      intermittent scenario-10 failure was a real ordering bug in the closeout
+      lane-log sweep, not a recorded-head race. The sweep ordered dated
+      runner-log directories by directory mtime (name only as a tie-break);
+      scenario 10 creates the older date directory (2026-11-24) after the newer
+      (2026-11-25), so an occasional filesystem tick inversion gave the older
+      directory the newer mtime, the over-cap entry was processed first,
+      `truncated` latched, and the newer small entry was then skipped by the
+      truncated branch, producing `closeout.lane-log-sweep-failed :: no
+      runner-log entry fits ...` and the generic `closeout.write.failed`. Fixed
+      by ordering dated `YYYY-MM-DD` entries by name descending (chronological),
+      with non-dated names still falling back to mtime then name; the regression
+      is pinned by forcing the older directory's mtime to 2030 with utimesSync
+      in scenario 10. The three `GH424DEBUG` console.error instrumentation
+      blocks (swept into 69d640bb by the repair commit) were removed. Evidence:
+      scenario 10 0/100 failures in four modes (TMPDIR set/unset,
+      pinned/unpinned; pre-fix 3/50 unpinned and 1/1 forced inversion), full
+      file 22 pass in both TMPDIR modes, board+closeout suites 564 pass in both
+      modes, multi-file order 584 pass, tests/gate 111 pass, typecheck, biome,
+      and diff check clean. The full battery is being run twice for the gate, as
+      the review requires."
+    type: info
+    date: "2026-12-02"
+  - text: "Quality-gate re-run twice on the fixed tree (head 5c5883d1) with
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check`, as the review requires: run 1 exit 0
+      with 14 003 pass / 4 skip / 0 fail across 14 007 tests and 1 665 files in
+      1 256.49 s; run 2 exit 0 with the same counts in 1 255.72 s; both failure
+      scans are empty; the table printed `target = 0.1m` in both. Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 52
+      commits, 0 offending, merge-base d386325, head 5c5883d1. Combined with the
+      fixer's 0/100 scenario-10 runs in four modes, this evidences the flake is
+      gone."
+    type: info
+    date: "2026-12-02"
+  - text: "Third post-merge CI review finding (2026-12-02): the push run on head
+      3f5ec514 failed `scripts/.tests/test-pm-liveness.sh` at 'at threshold
+      (600s) stalled'. The test captured `now_ms`, then `pm-liveness.sh`
+      captured `now_epoch` one second later, so the output was
+      `seconds_since_last_message=601` while the test asserted the exact string
+      `=600`. The script's `>=` semantics are correct; the test was the bug.
+      Fixed the test (`scripts/.tests/test-pm-liveness.sh`): parse the
+      `seconds_since_last_message` value and assert it is `>= 600` plus the
+      non-zero exit, instead of one exact second; the rest of the test is
+      unchanged. No production behaviour or threshold contract was changed. The
+      suite is being run 20 times, then the full battery twice, as the review
+      requires."
+    type: info
+    date: "2026-12-02"
+  - text: "Third-fix evidence: `scripts/.tests/test-pm-liveness.sh` ran 20/20 with
+      zero failures (both threshold assertions pass every run; 18/18 assertions
+      per run); the repaired assertion parses `seconds_since_last_message` and
+      requires `>= 600` plus the non-zero exit. The full battery ran twice on
+      the fixed tree: run 1 exit 0 with 14 003 pass / 4 skip / 0 fail across 14
+      007 tests and 1 665 files in 1 102.40 s; run 2 exit 0 with the same counts
+      in 1 102.67 s; the nine liveness suites are `ok` in both. Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 57
+      commits, 0 offending, merge-base d386325, head 5e73e6d6. No production
+      behaviour or threshold contract changed; only the test was repaired."
+    type: info
+    date: "2026-12-02"
+  - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
+      that survived the spec, test-plan and plan reviews: the artifact chain
+      agreed on a budget-sequencing story that could not execute because the
+      measurement precedes the data file that holds the budget. It also caught
+      three unimplementable test steps and one contradictory 'no tests/ prefix'
+      rule. Cost: one full DoR iteration and three artifact revisions. Lesson: a
+      sequencing decision that spans artifacts needs one executable dry-run of
+      its critical path at plan time, not three prose agreements."
+    type: retro
+    date: "2026-11-30"
+  - text: "Retro note: the host state fence is shared by concurrent lanes, so a
+      phase checkpoint can return `state.lock.busy` after its write has landed.
+      The command should either retry the projection write inside the same act
+      or report which parts landed; today the operator must inspect. This cost
+      one read-only inspection pass in this delivery."
+    type: retro
+    date: "2026-11-30"
+  - text: "Retro note: the ticket is terse (three required behaviours, two
+      acceptance criteria) and its object ('the gate battery') is ambiguous
+      between the repository check chain and the product verify-gates surface.
+      Clarifying that cost one decision pass before specification. A future
+      ticket in this family should name the command it measures in its first
+      line."
+    type: retro
+    date: "2026-11-30"

@@ -1,0 +1,51 @@
+# The declared affected-file map and the per-file report-only budget (GH-424).
+#
+# `entries` mirrors `.ai/rules/testing-strategy.md` §Module-to-test mapping row by
+# row, translating that rule's check/CI targets to their `bun test` suites; the
+# rule names this file as the canonical mapping data. A changed path is placed by
+# the longest matching prefix; a changed `*.test.ts` file self-selects before the
+# lookup; `suites: []` is a placement meaning "no bun suite"; and
+# `tests/fixtures/**` is deliberately unplaced, so a changed fixture fails open to
+# the whole battery. `budgetMs` is the median of the measured per-file durations
+# from the first full battery run (2026-12-01: 1 618 files, 1 187 336 ms total,
+# median 23 ms) rounded up to the next 5 seconds. It is a report-only target: a
+# row over it is marked `over` and never changes the verdict.
+version: 1
+budgetMs: 5000
+entries:
+  # Documentation and templates: static/diff and content checks only, no bun suite.
+  - prefix: "doc/"
+    suites: []
+  # Bash tool and bash script tests run outside bun.
+  - prefix: "tools/"
+    suites: []
+  - prefix: "scripts/"
+    suites: []
+  # Longer prefixes outrank "scripts/": the invariant checks and this gate tool.
+  - prefix: "scripts/checks/"
+    suites: ["tests/checks"]
+  - prefix: "scripts/gate/"
+    suites: ["tests/gate"]
+  # TypeScript workspace layers.
+  - prefix: "packages/"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "packages/testkit/src/conformance/"
+    suites: ["tests/conformance", "tests/structure/conformance-coverage.test.ts"]
+  - prefix: "tests/conformance/"
+    suites: ["tests/conformance", "tests/checks/conformance-workflow.test.ts"]
+  # CI workflow definitions and the boundary rule.
+  - prefix: ".github/workflows/"
+    suites: ["tests/checks"]
+  - prefix: ".dependency-cruiser.cjs"
+    suites: ["tests/boundaries"]
+  # Root workspace configs resolve to the TypeScript workspace layers.
+  - prefix: "package.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.base.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "biome.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "bunfig.toml"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]

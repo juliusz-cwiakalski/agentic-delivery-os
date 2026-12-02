@@ -1,0 +1,2 @@
+doc/example.md
+doc/templates/example.md
