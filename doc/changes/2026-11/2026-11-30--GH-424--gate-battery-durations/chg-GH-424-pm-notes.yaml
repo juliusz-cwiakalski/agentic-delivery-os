@@ -512,6 +512,29 @@ notes:
       recurrence."
     type: info
     date: "2026-12-02"
+  - text: "Base moved again while fixing: origin/main-tools advanced to d386325b2
+      (GH-434, A4, the installed product). The first sync attempt was refused on
+      the clean-tree precondition because the reopened quality_gates bookkeeping
+      edit was uncommitted; after committing it (dd1c00ea), `jaiship sync GH-424`
+      merged cleanly (commit e148d9f45, outcome=synced, behind=false,
+      consumed=true, recorded=true, no conflict paths). GH-434's typed working
+      state and the sweep tie-break both survived the auto-merge
+      (`packages/cli/src/production.ts` line ~2146). The first post-merge affected
+      run failed only because `packages/core/dist` was stale after the merge
+      (addOpenItem missing); `pnpm typecheck` rebuilt and the re-run was 70 pass /
+      0 fail across the four affected invocations in both TMPDIR modes. The fix
+      touches publishable `packages/cli/src/production.ts`, so the release test
+      requires a changeset: added `.changeset/gh-424-gate-battery-durations-minor.md`
+      (five fixed packages at minor, body describing the sweep tie-break), which
+      makes privacy-release and changeset-additivity green (19 pass). The earlier
+      no-TMPDIR full battery failed `ci-baseline-parity` with an EXDEV
+      (`git clone --local` from the repo to tmpfs `/tmp`); that is host-specific
+      (`/tmp` is a different filesystem here) and passes with the documented
+      `TMPDIR=$PWD/tmp/tmpdir`; the CI runner's `/tmp` is same-filesystem, so CI
+      passes. A post-merge full battery with TMPDIR was started for the final
+      evidence."
+    type: info
+    date: "2026-12-02"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the
