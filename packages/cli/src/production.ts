@@ -2100,7 +2100,16 @@ export const createLaneLogSweep = (deps: {
       const entries = readdirSync(runnerLogs, { withFileTypes: true })
         .map((entry) => ({ name: entry.name, path: join(runnerLogs, entry.name) }))
         // Newest-first by modified time (the runner writes date directories).
-        .sort((left, right) => statSync(right.path).mtimeMs - statSync(left.path).mtimeMs);
+        // The name descends on a tie: a filesystem whose timestamps collapse to
+        // one tick (tmpfs stamps whole jiffies) would otherwise let readdir
+        // order decide, so an older entry could take the budget and a newer
+        // one be disclosed as omitted. Dated directory names sort
+        // chronologically, and any other name still orders deterministically.
+        .sort((left, right) => {
+          const byTime = statSync(right.path).mtimeMs - statSync(left.path).mtimeMs;
+          if (byTime !== 0) return byTime;
+          return left.name < right.name ? 1 : left.name > right.name ? -1 : 0;
+        });
       rmSync(staging, { recursive: true, force: true });
       mkdirSync(staging, { recursive: true });
       mkdirSync(destination, { recursive: true });
