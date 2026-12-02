@@ -559,3 +559,53 @@ notes:
       steps and no workflow file changed.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 7 (lifecycle guidance and generated plugin) COMPLETE, commit
+      f70e5430f. Added the phrase `changeset before the first gate run` exactly
+      once to each of .opencode/agent/coder.md, .opencode/command/run-plan.md,
+      .opencode/command/check.md and .opencode/command/check-fix.md (all four
+      edits routed through @toolsmith), and regenerated .ados-claude with
+      scripts/build-claude-plugin.sh (the four counterparts
+      .ados-claude/agents/coder.md, skills/run-plan/SKILL.md, skills/check/SKILL.md
+      and skills/check-fix/SKILL.md carry the phrase and their GENERATED FILE
+      headers; the second regeneration is byte-identical). The guide's
+      `### 6) delivery` section carries exactly one sentence, the `**Delivery
+      mode**` block carries zero, and the whole guide carries exactly once.
+      .ai/rules/testing-strategy.md now states the two pre-spawn exit classes
+      (exit 1 missing-changeset, exit 2 cannot-classify, no child) and the
+      release suite's gate-time exception to the moving-base prohibition. Both
+      conformance tables gained the pin: doc-conformance's change-lifecycle row
+      and lifecycle.json (coder/run-plan required plus new check.md/check-fix.md
+      entries). Added tests/checks/changeset-lifecycle-guidance.test.ts
+      (TC-CHGSET-060..062, 064). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-lifecycle-guidance + doc-conformance -> 71 pass, 0 fail;
+      prompt-conformance -> 7 prompt(s) clean; help-guide-coverage -> all
+      commands covered; pnpm check:vocabulary-prose -> OK; plugin currency
+      idempotent; git diff --check clean.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DOC-SYNC INPUT LIST for the lifecycle system_spec_update phase (plan phase
+      8 records it; it authors no page body). Reconcile these current-truth
+      pages through `@doc-syncer`: (1)
+      doc/spec/features/feature-privacy-guard.md — the release-suite row and the
+      NFR-8 wording for the docs-only/missing-changeset distinction and the five
+      documentation-only classes; (2)
+      doc/spec/features/feature-quality-gates-and-pr.md — the pre-check before
+      the battery on both wired surfaces and the 17-step aggregate chain; (3)
+      doc/spec/features/feature-delivery-lifecycle.md — the delivery-phase
+      contract gains the changeset-before-first-gate-run step; (4)
+      doc/spec/features/feature-agents-and-commands.md — the `@coder`,
+      `/run-plan`, `/check`, `/check-fix` behaviour (`@runner` unchanged); (5)
+      doc/spec/features/feature-monorepo-scaffold-toolchain.md — its line 169
+      enumeration becomes the 17-step chain with the pre-check before `pnpm
+      test` (it was four members stale); (6) doc/overview/glossary.md — new terms
+      (documentation-only delivery, release-affecting path, changeset pre-check,
+      base anchor). Already landed in this delivery and NOT to be re-authored:
+      doc/guides/change-lifecycle.md (phase 7), .ai/rules/testing-strategy.md
+      (phase 7) and doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
+      (landed before the gate, verified by phase 1). doc/00-index.md needs no
+      row; an escalation trigger covers a row the reconciliation turns out to
+      need.
+    type: info
+    date: "2026-12-02"
