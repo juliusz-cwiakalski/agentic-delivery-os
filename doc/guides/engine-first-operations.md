@@ -8,7 +8,7 @@ owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
 links:
   related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0081"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082"]
 ---
 
 # Engine-first delivery operations

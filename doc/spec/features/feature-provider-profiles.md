@@ -9,7 +9,7 @@ service: delivery-os
 summary: "Model-profile selection and provider watching: the typed provider.profiles branch (tiers, profiles, seats with a typed pacingClass, preference chain, pacing rungs, watch targets, optional per-profile peak-window rules that drive both owning lane watches and ship empty), the pure selection engine (declarative heuristics, hard capability gate, lazy memoized eligibility probes over declaration, enablement, declared peak, recorded parks, and watch freshness, with seat-level substitution and a named refusal), profile park/switch/revert with a persisted target record, the coding-plan/DeepSeek/OpenAI watch mappings, the provider profile resolve and provider watch status CLI surfaces, resolve-before-spawn with a hardened data-v1 env-record contract, and the per-lane seat binding that carries a nominated profile's seat models to the harness over the three-source roster."
 links:
   related_changes: ["GH-234", "GH-182", "GH-233", "GH-242", "GH-294", "GH-335", "GH-350", "GH-374", "GH-377", "GH-412", "GH-413", "GH-419", "GH-422"]
-  related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "TDR-0028", "TDR-0032", "TDR-0062", "TDR-0075", "TDR-0081"]
+  related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "TDR-0028", "TDR-0032", "TDR-0062", "TDR-0075", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/provider-profile.ts"
     - "packages/core/src/contracts/provider.ts"
