@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-IDENTIFIER-REGISTER
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 summary: "The machine-readable identifier register (`id-prefix-register.v1`), the single loader that reads it, and the repository invariant that enforces R5, R11 and the identifier grammar: per-prefix rows with homes, body style, allocation and accepted widths, forms, R12 applicability and evidence; a rules block carrying the grammar, the complete R5 baseline with Hamming-plus-strict-prefix admission, the R11 admitted sets, R12, the scope-citation rule, the exemption model and the declared scan corpus; grandfather entries and the live-prefix inventory; the R5/R11/grammar/scan diagnostics; the aggregate and CI binding; and the T2 contracts seam; and the `INS` row adopted from a `not-adopted` exemption by ODR-0002 DC-6 with the measurement log as its single allocator."
 links:
-  related_changes: ["GH-441", "GH-434"]
+  related_changes: ["GH-441", "GH-434", "GH-423"]
   decisions: ["ODR-0002"]
   contracts:
     - "doc/planning/concepts/id-prefix-register.yaml"
@@ -112,7 +112,7 @@ The register is committed data. The loader owns the only parse and validation pa
 | `scripts/checks/id-prefix-register.ts` | Identifier lint | Evaluates R5, R11, the grammar and the scan corpus, emits findings, and projects the exit. |
 | `scripts/checks/ci-topology.ts` | CI topology meta-test | Requires every `scripts/checks/*.ts` to be named by the aggregate chain or a CI job; the non-recursive readdir skips `scripts/checks/id-prefix/`. |
 | `scripts/checks/ci-bindingness.ts` | CI bindingness meta-test | Rejects bypass constructs in the `ts-*` jobs. |
-| `package.json` | Aggregate gate | Chains `bun run scripts/checks/id-prefix-register.ts` after `pnpm check:namespace-tree` and before the prompt-conformance scan. |
+| `package.json` | Aggregate gate | Chains `bun run scripts/checks/id-prefix-register.ts` after `pnpm check:namespace-tree` and before the harness seat-binding invariant and the prompt-conformance scan. |
 | `.github/workflows/ci.yml` | CI job | Runs the same invocation in `ts-invariants`. |
 | `tests/checks/id-prefix-register.test.ts` | Register and lint suite | Register completeness and evidence, row shape, rules-as-data flips, exemptions, grandfathering, inventory, determinism and diagnostics. |
 | `tests/checks/id-prefix-register-mutants.test.ts` | Mutation suite | Temporary workspaces with planted R5, R11 and grammar violations and controls. |
