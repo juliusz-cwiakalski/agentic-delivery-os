@@ -320,7 +320,7 @@ Every in-repository consumer of the singular roots moves. The sweep covers the f
 - Vocabulary conformance: its governed markdown roots point at the plural directories, with the same absent-root protection.
 - Seat binding: the checkout roster reads `.opencode/agents` and reports 25 identities; an absent or empty definitions directory is a finding, not an empty roster.
 - CLI checkout roster: the dispatch admission read points at `.opencode/agents`; the existing behaviour that a missing directory is an empty source stays, but the composition path is the new directory, and a structure test asserts the 25 identities are seen.
-- Body and prose references: `bootstrap.md`'s `subtask: false` sentence, `.opencode/README.md`'s “prefer `subtask: true`”, `doc/guides/adding-tool-support.md`'s `subtask: true` example, `feature-remote-code-review.md` and `feature-bootstrapper.md`'s statements, and `toolsmith`'s rule, step phrase, and two examples all move to `subagent`; a generic “subagents/subtasks” mention that names no field may stay.
+- Body and prose references: `bootstrap.md`'s `subtask: false` sentence, `.opencode/README.md`'s “prefer `subtask: true`”, `doc/guides/adding-tool-support.md`'s `subtask: true` example, `feature-remote-code-review.md` and `feature-bootstrapper.md`'s statements, and `toolsmith`'s rule, step phrase, and two examples all move to `subagent`; `ceo.md`'s two protected-path literals move to the plural layout; a generic “subagents/subtasks” mention that names no field may stay.
 
 #### 5.1.12 Documentation reconciliation (F-12)
 
@@ -475,7 +475,7 @@ This change adds no production telemetry, metric, or trace. The observable surfa
 | RSK-3 | Appending a model variant for sampling changes the binding and hits an unknown variant on an adopter's model | H | M | Ruling C2: drop the inert fields; keep the `{env:...}` references and the `claude.model` hints unchanged | Sampling remains absent, as it is effectively absent today |
 | RSK-4 | The move touches `ceo.md` and `ceo-assistant.md`, which the repository merge bar protects | H | M | The owner authorized a format-only migration after a hand review of the exact diff (CEO-D-171); the PR states the authorization and leaves merge authority with the owner | Merge still requires the owner's hand review |
 | RSK-5 | The native `subagent` name changes command background behaviour relative to V1 | M | L | The supported harness already translates `subtask: true` to background delegation; the rename keeps the same boolean; `bootstrap` keeps `subagent: false` | A harness regression outside the pinned window is out of contract |
-| RSK-6 | Adding an invariant to the aggregate chain and the CI job breaks pinned topology, chain, and count strings | M | H | The change updates the named pinned tests (`ci-checks`, `license-ci-binding`, `privacy-ci-wiring`, `id-prefix-register-binding`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`, `ci-wiring`) in the same delivery | A missed pin fails CI visibly, not silently |
+| RSK-6 | Adding an invariant to the aggregate chain and the CI job breaks pinned topology, chain, and count strings | M | H | The change updates the named pinned tests (`license-ci-binding`, `privacy-ci-wiring`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`, `harness-seat-binding-config`, `ci-wiring`), records `id-prefix-register-binding` as declared-but-nil, and leaves the `workflow-topology` `checkNames` pin unchanged | A missed pin fails CI visibly, not silently |
 | RSK-7 | A reader "fixes" `image-generator`'s `edit deny` to `allow` because the V1 file said `write: true` | H | M | The declaration golden records the observed resolved effect and the static test pins it; the spec states the collapse rule and the evidence | A deliberate broadening would still pass if the golden is edited with it; review must treat the golden as a security surface |
 | RSK-8 | A stale singular path survives in a less obvious consumer, silently disabling a gate | H | M | The §16.1 sweep, the four non-vacuity guards, and the current-truth phrase table | Some prose mention may remain; the phrase table's stale scan is scoped to the named pages |
 
@@ -550,13 +550,13 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 
 | Path or glob | Impact |
 |---|---|
-| `.opencode/agents/*.md` | 25 files added by move + V2 conversion; `source` link updated; `toolsmith` body examples and its `subtask` mentions converted |
+| `.opencode/agents/*.md` | 25 files added by move + V2 conversion; `source` link updated; `toolsmith` body examples and its `subtask` mentions converted; `ceo.md`'s two protected-path literals updated to the plural layout |
 | `.opencode/commands/*.md` | 20 files added by move + V2 conversion; `source` link updated; `subtask`→`subagent` frontmatter, plus `bootstrap.md`'s one body sentence |
 | `.opencode/agent/**`, `.opencode/command/**` | Removed by the move; the invariant fails if either remains |
-| `.opencode/README.md` | Layout statement and convention updated; “prefer `subtask: true`” becomes `subagent: true` |
-| `AGENTS.md` | 11 references: repo structure, header paths, agent/command paths, no-hand-edit steps |
-| `CLAUDE.md` | Tracked symlink to `AGENTS.md`; its 14 reference surfaces are the same file, so no separate edit |
-| `README.md` | 21 links to `.opencode/agent/*` and `.opencode/command/*`; public landing page |
+| `.opencode/README.md` | Delivery (definitions phase, via `@toolsmith`): layout statement and convention updated; “prefer `subtask: true`” becomes `subagent: true` |
+| `AGENTS.md` | Delivery (consumer phase): 11 references: repo structure, header paths, agent/command paths, no-hand-edit steps |
+| `CLAUDE.md` | Tracked symlink to `AGENTS.md`; its 14 reference surfaces are the same file, so no separate edit (delivery, consumer phase) |
+| `README.md` | Delivery (consumer phase): 21 links to `.opencode/agent/*` and `.opencode/command/*`; public landing page |
 | `scripts/install.sh` | 5 sites: global sources/destinations, two repository detections, help text |
 | `scripts/add-header-location.sh` | Default path list and examples |
 | `scripts/build-claude-plugin.sh` | Source globs, source-of-truth headers, git-ignore probes |
@@ -581,21 +581,23 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `tests/fixtures/agent-permissions/roster.json` | New golden declaration fixture |
 | `tests/checks/v1-frontmatter.test.ts` | New mutation and non-vacuity test |
 | `tests/checks/agent-declaration-surface.test.ts` | New static declaration test |
-| `tests/checks/ci-checks.test.ts` | Chain expectation and new test-name pin |
+| `tests/checks/ci-checks.test.ts` | Literal-only: its describe/test names are the `workflow-topology` `checkNames` pin; the invariant's wiring block goes to `ci-wiring.test.ts` |
 | `tests/checks/license-ci-binding.test.ts` | Full aggregate-chain string |
 | `tests/checks/privacy-ci-wiring.test.ts` | Full aggregate-chain string |
 | `tests/checks/changeset-classification.test.ts` | Boundary probe paths and expected classifications |
 | `tests/checks/changeset-lifecycle-guidance.test.ts` | Prompt paths read for the guidance phrases |
-| `tests/gate/changeset-precheck-wiring.test.ts` | Aggregate-chain string |
-| `tests/checks/id-prefix-register-binding.test.ts` | Aggregate-chain string |
-| `tests/checks/ci-wiring.test.ts` | May gain a block for the invariant's own wiring |
-| `tests/gate/gate-wiring-invariants.test.ts` | Aggregate step count and first-five slice move by exactly the new step |
+| `tests/gate/changeset-precheck-wiring.test.ts` | Aggregate-chain string, two step-count deltas (17→18), and live-chain-minus-seat-binding length 16→17 |
+| `tests/checks/id-prefix-register-binding.test.ts` | Declared-but-nil delta: it constrains only its own member relative to `namespace-tree`/`prompt-conformance`; no edit |
+| `tests/checks/ci-wiring.test.ts` | Gains the invariant's own wiring block |
+| `tests/gate/gate-wiring-invariants.test.ts` | Aggregate step count 17→18 and first-five slice move by exactly the new step |
 | `tests/checks/milestone-gate.test.ts` | `parts.length` formula and `memoryIndex`/allowlist indices move by exactly the new step |
+| `tests/structure/harness-seat-binding-config.test.ts` | `checkoutAgents` helper reads `.opencode/agent`; path update required |
+| `tests/fixtures/pins/workflow-topology.json` | No edit: the job set and `checkNames` are unchanged |
 | `.github/workflows/ci.yml` | `ts-invariants` step for the new invariant |
 | `package.json` | Aggregate `check` chain member and any named script alias |
-| `.ai/agent/code-review-instructions.md` | Two-stack path statement |
-| `.ai/agent/decision-instructions.md` | Product definition path statement |
-| `.ai/agent/pm-instructions.md` | Doc-syncer prompt reference |
+| `.ai/agent/code-review-instructions.md` | Delivery (consumer phase): two-stack path statement |
+| `.ai/agent/decision-instructions.md` | Delivery (consumer phase): product definition path statement |
+| `.ai/agent/pm-instructions.md` | Delivery (consumer phase): doc-syncer prompt reference |
 | `doc/spec/features/feature-agents-and-commands.md` | Required phase-7 page: layout, frontmatter, migration, inert sampling, invariant, fixture |
 | `doc/spec/features/feature-claude-plugin-generation.md` | Required phase-7 page: source paths and regenerated headers |
 | `doc/spec/features/feature-install-lifecycle.md` | Required phase-7 page §3.13: installer destinations, copy-by-name, #415 split |
@@ -606,7 +608,8 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/spec/features/feature-delivery-lifecycle.md` | Required phase-7 page: path references |
 | `doc/spec/features/feature-external-researcher.md` | Required phase-7 page: path references |
 | `doc/spec/features/feature-cli-entrypoint.md` | Required phase-7 page: path references |
-| `doc/spec/features/feature-quality-gates-and-pr.md` | Path references only; reconcile if still stale |
+| `doc/spec/features/feature-quality-gates-and-pr.md` | Required phase-7 page: aggregate seventeen→eighteen steps, the inserted invariant, and the assertion-group/suite count |
+| `doc/spec/features/feature-monorepo-scaffold-toolchain.md` | Required phase-7 page: aggregate seventeen→eighteen steps and the inserted invariant |
 | `doc/spec/features/feature-milestone-governance.md` | Path references only; reconcile if still stale |
 | `doc/spec/features/feature-vocabulary-conformance.md` | Governed-root statement; reconcile |
 | `doc/spec/features/feature-decision-records.md` | Path references only; reconcile if still stale |
@@ -621,9 +624,10 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/guides/decision-records-management.md` | Definition paths |
 | `doc/guides/copywriting.md` | Governed-surface path statement |
 | `doc/guides/external-researcher-setup.md` | Research-agent path |
-| `doc/documentation-handbook.md` | 8 references: layout and distribution examples |
+| `doc/documentation-handbook.md` | Delivery (consumer phase, not a phase-7 write root): 8 references: layout and distribution examples |
 | `doc/00-index.md` | 2 references |
-| `doc/overview/glossary.md` | 3 references |
+| `doc/overview/glossary.md` | 3 references; the “Aggregate check” entry moves seventeen→eighteen steps |
+| `doc/quality/test-specs/test-spec-autonomous-delivery.md` | Required phase-7 page: `.opencode/agent/ceo.md` → `.opencode/agents/ceo.md` |
 | `doc/planning/oss-tooling/milestones/{m1,m4}/commands/*.md` | Only where a definition path is stated |
 | `.ados-claude/**` | 46 generated files (25 agents + 20 skills + the manifest) / 99 source-path references; regenerated only, never hand-edited |
 | `.changeset/<new>.md` | New changeset for the five fixed packages |
@@ -631,6 +635,10 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/decisions/**`, older `doc/changes/**` | Not rewritten; historical records keep their wording and date |
 
 Pinned-string convention: `tests/checks/license-ci-binding.test.ts` and `tests/checks/privacy-ci-wiring.test.ts` pin the aggregate chain string against `origin/main-tools...HEAD`. This change updates only the exact-string delta and leaves that anchor unchanged.
+
+Phase-7 write-root split: `@doc-syncer`'s safety rule admits only `doc/00-index.md` and `doc/{guides,overview,spec,contracts,domain,quality,ops,diagrams,decisions}/**`. `AGENTS.md`, `README.md`, `.opencode/README.md`, `doc/documentation-handbook.md`, and `.ai/agent/*.md` therefore cannot land in phase 7. Delivery lands them: `.opencode/README.md` in the definitions phase through `@toolsmith`, and the rest in the consumer phase. The rows above and in §16.1.1 mark those pages `delivery`, not phase 7; phase 7 covers only the pages its write roots admit.
+
+Reported, not declared: `doc/inception/analysis/phase-5-framework-verification.md` and `doc/planning/concepts/structured-change-artifacts/**` carry singular definition paths but are historical or planning material, outside `@doc-syncer`'s write roots and this change's current-truth scope. They are reported in the plan and are not edited.
 
 #### 16.1.1 Current-Truth Phrase Table (phase 7)
 
@@ -648,14 +656,19 @@ The single source for the phase-7 scan over the pages below. Historical decision
 | `feature-delivery-lifecycle.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
 | `feature-external-researcher.md` | `".opencode/agent/"` | `".opencode/agents/"` | engineering |
 | `feature-cli-entrypoint.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
-| `AGENTS.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"`, `"V1-frontmatter invariant"` | engineering |
-| `README.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
-| `.opencode/README.md` | `".opencode/agent/"`, `".opencode/command/"`, `"uses singular folders"`, `"subtask: true"` | `".opencode/agents/"`, `".opencode/commands/"`, `"subagent: true"` | engineering |
+| `AGENTS.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"`, `"V1-frontmatter invariant"` | delivery |
+| `README.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | delivery |
+| `.opencode/README.md` | `".opencode/agent/"`, `".opencode/command/"`, `"uses singular folders"`, `"subtask: true"` | `".opencode/agents/"`, `".opencode/commands/"`, `"subagent: true"` | delivery |
 | `doc/guides/adding-tool-support.md` | `".opencode/agent/"`, `".opencode/command/"`, `"subtask: true"` | `".opencode/agents/"`, `".opencode/commands/"`, `"subagent: true"` | engineering |
 | `doc/guides/*.md` (the eight guides with direct path references) | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
-| `doc/documentation-handbook.md`, `doc/00-index.md`, `doc/overview/glossary.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
+| `feature-quality-gates-and-pr.md` | `"seventeen steps"` | `"eighteen steps"`, `"v1-frontmatter"` | engineering |
+| `feature-monorepo-scaffold-toolchain.md` | `"seventeen steps"` | `"eighteen steps"`, `"v1-frontmatter"` | engineering |
+| `doc/overview/glossary.md` | `"seventeen steps"` | `"eighteen steps"` | engineering |
+| `doc/documentation-handbook.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | delivery |
+| `doc/00-index.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
+| `doc/quality/test-specs/test-spec-autonomous-delivery.md` | `".opencode/agent/ceo.md"` | `".opencode/agents/ceo.md"` | engineering |
 
-`CLAUDE.md` is a tracked symlink to `AGENTS.md`, so the `AGENTS.md` row covers it. A required phrase applies to a page that states that surface; a page that does not state the surface is removed from the row during phase 7 with the reason recorded on the change. Historical decision records and old change folders are excluded from the scan.
+`CLAUDE.md` is a tracked symlink to `AGENTS.md`, so the `AGENTS.md` row covers it. Rows marked `delivery` land in the delivery phases, not phase 7 (see the write-root split above). A required phrase applies to a page that states that surface; a page that does not state the surface is removed from the row during phase 7 with the reason recorded on the change. Historical decision records and old change folders are excluded from the scan.
 
 ### 16.2 Release and Changeset Note
 
@@ -675,7 +688,7 @@ Every criterion is mechanically checkable by the named test, fixture, command, o
 | AC-6 | **Given** `image-generator`, **when** its converted `permissions` are read, **then** the collapsed `edit` effect is `deny` (the harness-resolved V1 effect), and the spec/decision record states why it is not widened to allow | F-4, DEC-4 |
 | AC-7 | **Given** the four sampling agents, **when** the converted files are read, **then** `temperature`, `reasoningEffort`, `textVerbosity`, `effort`, and their commented siblings are absent, `request` is not introduced, and `steps` is retained; the inert equivalence is stated in the spec and the reconciled page | F-5, NFR-5 |
 | AC-8 | **Given** a V1 key injected into any file under the new roots, **when** the invariant runs, **then** it exits 1 naming the file, line, and key; the delivered tree exits 0; two runs are identical; an absent/empty root or a singular directory fails; the mutation test asserts exactly the injected findings | F-6, NFR-1, NFR-3 |
-| AC-9 | **Given** the aggregate `check` chain and the CI `ts-invariants` job, **when** they are read, **then** the invariant is invoked by name exactly once in the chain, as its own step in the job, with no bypass; the pinned chain and count tests (`ci-checks`, `license-ci-binding`, `privacy-ci-wiring`, `id-prefix-register-binding`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`) are updated by the exact step delta and green, and `ci-wiring` may gain a block for the invariant's own wiring | F-6, NFR-2 |
+| AC-9 | **Given** the aggregate `check` chain and the CI `ts-invariants` job, **when** they are read, **then** the invariant is invoked by name exactly once in the chain, as its own step in the job, with no bypass; the pinned chain and count tests (`license-ci-binding`, `privacy-ci-wiring`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`) are updated by the exact step delta and green; `id-prefix-register-binding` is declared-but-nil; `ci-checks` stays literal-only and the `workflow-topology` `checkNames` pin is unchanged; `harness-seat-binding-config` moves its `.opencode/agent` read; `ci-wiring` gains the invariant's wiring block | F-6, NFR-2 |
 | AC-10 | **Given** the reference host with `opencode v2.3.2`, **when** the fixture runs against the isolated scratch project, **then** all 25 repository agents resolve, `mode`/`hidden` match, `steps` equals the declared value or is `null`/absent, `system` matches, and for every declaration-bearing agent (*N* > 0) the last *N* resolved rules equal the file's declared sequence; for the other 17 (*N* = 0) no tail is compared and only resolution is required | F-7, NFR-6 |
 | AC-11 | **Given** one declared rule removed from a copied agent file, **when** the fixture runs, **then** it exits 1 naming the agent and the rule; without the harness binary it exits 2 unless `--allow-skip`, and it never reports success on a mismatch | F-7, NFR-6 |
 | AC-12 | **Given** CI without a harness binary, **when** the static declaration test runs, **then** it recomputes every declaration from the golden, compares it with every agent file, fails by name on a removed rule or a removed/extra golden entry, and proves the golden is non-vacuous with the sentinel rules | F-8, NFR-7 |
@@ -687,7 +700,7 @@ Every criterion is mechanically checkable by the named test, fixture, command, o
 | AC-18 | **Given** the migration, **when** the configuration and bindings are compared, **then** `.opencode/opencode.jsonc` is byte-identical, the 25 `{env:...}` references and 25 `claude.model` hints are unchanged, no variant is appended, and `HARNESS_SUPPORTED_VERSION_WINDOW` is unchanged | F-13, NFR-10 |
 | AC-19 | **Given** `toolsmith`'s body, **when** read, **then** its authoring examples use `permissions`, `subagent`, the plural paths, and no sampling field or `maxSteps`; the rule, the “subtask usage” step phrase, and both examples name `subagent`, and no body text names the `subtask` field (the generic “subagents/subtasks” context rule may stay because it names no field) | F-14 |
 | AC-20 | **Given** the delivery, **when** the gates run, **then** one `minor` changeset for the five fixed packages is added before the first gate run, the changeset pre-check passes, and `pnpm check` plus CI (including the new invariant and declaration test) are green | F-6, F-8, §16.2 |
-| AC-21 | **Given** the 45 delivered bodies, **when** they are diffed against the pre-migration bodies, **then** every agent system body and command template is identical except the `toolsmith` authoring examples, `bootstrap.md`'s one `subtask: false` → `subagent: false` sentence, and the `source` frontmatter link; no other instruction, role, or template sentence is changed | F-2, F-3, NFR-4 |
+| AC-21 | **Given** the 45 delivered bodies, **when** they are diffed against the pre-migration bodies, **then** 42/45 are byte-identical and exactly three exceptions exist: `toolsmith`'s authoring examples, `bootstrap.md`'s one `subtask: false` → `subagent: false` sentence, and `ceo.md`'s exact two protected-path literals (`.opencode/agents/ceo.md` and `.opencode/agents/ceo-assistant.md` in the `autonomous_merge_policy`); no other instruction, role, or template sentence is changed | F-2, F-3, NFR-4 |
 | AC-22 | **Given** the fixture code, **when** the tree is inspected and the comparator test runs, **then** `scripts/checks/agent-resolution/compare.ts` is a pure comparator with no I/O or harness call, `scripts/checks/agent-resolution/fixture.ts` implements the documented invocation and exit contract, and `tests/checks/agent-resolution-fixture.test.ts` proves a removed rule, a changed mode, a changed body, a missing roster entry, an ambient-only id, an *N* = 0 agent against a base-policy-only array, and a truncated declared-agent array each fail by name while a clean fixture passes; the subdirectory is not required by `ci-topology.ts` or the aggregate chain; all of it is offline | F-7, NFR-6, NFR-7 |
 | AC-23 | **Given** the invariant's labels, **when** the product error table and result-contract pages are inspected, **then** `definition.frontmatter.v1-key` and `definition.layout` exist only as repository-check labels, no `definition.*` row or identity is added to `packages/core/src/contracts/error-table.ts`, and no result-contract page or declared identity count changes | F-6 |
 
@@ -814,6 +827,7 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 |---|---|---|---|
 | 1.0 | 2026-12-02 | spec-writer | Initial specification |
 | 1.1 | 2026-12-03 | spec-writer | Test-planning corrections: the changeset level is `minor` (the delivered additivity invariant); the aggregate pin surface names `gate-wiring-invariants` and `milestone-gate`; AC-16's 45-file scan is proven by a coverage test; 46 generated plugin files; the duplicate `feature-bootstrapper` row and the mistaken `workflow-topology` `checkNames` claim are removed; the pre-existing `origin/main-tools...HEAD` pin anchor is stated. |
+| 1.2 | 2026-12-03 | spec-writer | Plan-writer corrections: `ceo.md`'s two protected-path literals are the third body exception (42/45 bodies unchanged); the doc-sync write-root split marks `AGENTS.md`, `README.md`, `.opencode/README.md`, the handbook, and `.ai/agent/**` as delivery; the 18-step current-truth pages are added; the pin surface records `harness-seat-binding-config`, the nil `id-prefix-register-binding` delta, and the unchanged `workflow-topology` pin; historical/planning singular paths are reported, not edited. |
 
 ---
 

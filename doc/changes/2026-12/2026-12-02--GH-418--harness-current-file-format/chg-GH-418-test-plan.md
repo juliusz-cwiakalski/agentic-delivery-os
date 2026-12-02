@@ -85,7 +85,7 @@ The regression risk is concentrated where a whole-file format switch is quiet: a
 | AC-18 | `opencode.jsonc` byte-identical, 25 env refs, 25 claude hints, no variant, window unchanged | TC-GH418-038 | Covered (structure + inspection) |
 | AC-19 | `toolsmith` examples use `permissions`, `subagent`, plural paths, no sampling/`maxSteps`; no body text names the `subtask` field | TC-GH418-036 | Covered (CI) |
 | AC-20 | One **`minor`** changeset for the five packages before the first gate (spec v1.1); pre-check passes; `pnpm check` + CI green | TC-GH418-039, TC-GH418-040 | Covered (CI) |
-| AC-21 | 45 bodies identical to pre-migration except `toolsmith` examples, `bootstrap`'s sentence, `source` link | TC-GH418-037 | Covered (inspection, one-time) |
+| AC-21 | 42/45 bodies identical to pre-migration; three exceptions — `toolsmith` examples, `bootstrap`'s sentence, `ceo.md`'s two protected-path literals — plus the `source` link (frontmatter) | TC-GH418-037 | Covered (inspection, one-time) |
 | AC-22 | Pure comparator (no I/O/harness), documented runner contract, comparator test proves 7 named failures + clean pass, subdirectory not required by topology/chain, offline | TC-GH418-019, TC-GH418-020, TC-GH418-021, TC-GH418-022 | Covered (CI) |
 | AC-23 | Labels are repository-check labels only; no `definition.*` row or identity in `error-table.ts`; no result-contract change | TC-GH418-016 | Covered (inspection) |
 
@@ -220,7 +220,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 | TC-GH418-034 | No in-repository consumer still reads a singular root | Manual | inspection | Critical | AC-16 |
 | TC-GH418-035 | Every §16.1.1 page is free of stale phrases and carries its required ones | Manual | inspection | Critical | AC-17 |
 | TC-GH418-036 | `toolsmith` teaches only the current authoring format | Regression | structure | High | AC-19 |
-| TC-GH418-037 | All 45 bodies equal their pre-migration bodies except the stated exceptions | Regression | inspection | Critical | AC-21 |
+| TC-GH418-037 | 42 of 45 bodies equal their pre-migration bodies; three exceptions | Regression | inspection | Critical | AC-21 |
 | TC-GH418-038 | Configuration and binding are byte-unchanged | Regression | structure | Critical | AC-18 |
 | TC-GH418-039 | One changeset for the five fixed packages precedes the first gate | Happy Path | integration | High | AC-20 |
 | TC-GH418-040 | The aggregate battery and the CI job set are green | Happy Path | integration | Critical | AC-20 |
@@ -588,7 +588,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Related IDs**: AC-9, F-6, F-11, RSK-6
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/checks/ci-checks.test.ts`, `tests/checks/ci-wiring.test.ts` (the invariant's own wiring block), `tests/checks/license-ci-binding.test.ts`, `tests/checks/privacy-ci-wiring.test.ts`, `tests/gate/changeset-precheck-wiring.test.ts` (cross-suite equality loop), `tests/checks/id-prefix-register-binding.test.ts` (membership/adjacency)
+**Target Layer / Location**: `tests/checks/ci-checks.test.ts` (literal-only), `tests/checks/ci-wiring.test.ts` (the invariant's own wiring block), `tests/checks/license-ci-binding.test.ts`, `tests/checks/privacy-ci-wiring.test.ts`, `tests/gate/changeset-precheck-wiring.test.ts` (cross-suite equality loop), `tests/checks/id-prefix-register-binding.test.ts` (declared, **nil delta**)
 **Tags**: @backend, @gate, @ci
 
 **Preconditions**:
@@ -602,16 +602,20 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 3. Assert `ci.yml` `ts-invariants` runs the command in its own step, with no `continue-on-error`, `|| true`, `set +e`, or `exit 0`.
 4. Assert `tests/checks/ci-wiring.test.ts` carries the invariant's own wiring block, mirroring the GH-422 seat-binding block: `manifest.scripts.check` contains the command, `ci.yml` contains the command, `scripts/checks/v1-frontmatter.ts` exists, and the three new suites (`tests/checks/v1-frontmatter.test.ts`, `tests/checks/agent-declaration-surface.test.ts`, `tests/checks/agent-resolution-fixture.test.ts`) exist so they ride the battery.
-5. Assert `bun run scripts/checks/ci-topology.ts` and `bun test tests/structure/ci-topology-pin.test.ts` are green.
+5. Assert `tests/checks/id-prefix-register-binding.test.ts` is **declared but not edited**: `git diff --exit-code "$BASE" -- tests/checks/id-prefix-register-binding.test.ts` is empty, and the suite is green because its assertions are membership/adjacency and the insertion keeps `harness-seat-binding` immediately before `prompt-conformance`.
+6. Assert `tests/fixtures/pins/workflow-topology.json` is not edited (TC-GH418-015 owns that check).
+7. Assert `bun run scripts/checks/ci-topology.ts` and `bun test tests/structure/ci-topology-pin.test.ts` are green.
 
 **Expected Outcome**:
 - The three exact-string copies (`ci-checks`, `license-ci-binding`, `privacy-ci-wiring`) and the equality loop in `changeset-precheck-wiring` all move to the same new string; a one-sided edit fails by file name.
 - `id-prefix-register-binding`'s membership/adjacency assertions still hold: `harness-seat-binding` immediately precedes `prompt-conformance`, and the new member sits immediately after it.
-- `ci-wiring` states the invariant is wired in both places, so a chain-only or CI-only edit fails there.
+- `ci-wiring` states the invariant is wired in both places, so a chain-only or CI-only edit fails there; `ci-checks` stays literal-only (the exact string and its `without` array) and does not grow the wiring block.
+- `id-prefix-register-binding` is a nil delta: declared in the pin surface, unedited, and proved unedited by the empty diff.
+- `workflow-topology.json` is unchanged.
 - The GH-422 adjacency assertion stays true because the insertion point is after `prompt-conformance`. If delivery inserts before it, the same pins must move and the adjacency must be re-pinned to `v1-frontmatter` → `prompt-conformance`.
 
 **Oracle**: `package.json`, `.github/workflows/ci.yml`, and the pin suites' own literals.
-**Evidence**: `bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/id-prefix-register-binding.test.ts tests/gate/changeset-precheck-wiring.test.ts tests/structure/ci-topology-pin.test.ts` (`git fetch origin main-tools` first — see §8.3).
+**Evidence**: `bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/id-prefix-register-binding.test.ts tests/gate/changeset-precheck-wiring.test.ts tests/structure/ci-topology-pin.test.ts`, plus the empty diff for `id-prefix-register-binding.test.ts` (`git fetch origin main-tools` first — see §8.3).
 
 #### TC-GH418-015 - CI topology fails an unwired top-level check and exempts the fixture subdirectory
 
@@ -1019,14 +1023,14 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Steps**:
 1. Run `bun run scripts/checks/prompt-conformance.ts`; assert exit 0.
-2. Assert the scanned file set equals all 25 + 20 definition files. This is a coverage assertion in the test: every `.md` under `.opencode/agents` and `.opencode/commands` is visited, and none is left unscanned. The check's own success line still prints its 7 inventory prompts and is **not** used as the 45-file oracle.
+2. Assert the scanned file set equals all 25 + 20 definition files. This is a coverage assertion in the test, in either form AC-16 allows: a counted walk (the visited set equals 45) or a planted file in each root that the walker must visit. The check's own success line still prints its 7 inventory prompts and is **not** used as the 45-file oracle.
 3. Point a declared root at an absent directory and at an empty directory; assert each is a finding.
 4. Run the mutant suite; assert every mutant still fails by rule.
 
 **Expected Outcome**:
 - 45 files visited, zero findings; absent/empty root fails; mutants fail by rule.
 - The 7 inventory paths resolve under `.opencode/agents`/`.opencode/commands`.
-- A new definition file added without being visited fails the coverage assertion; the check's `N prompt(s) clean` line is irrelevant to this case.
+- A new definition file added without being visited fails the coverage assertion, and a planted sentinel under `.opencode/agents` or `.opencode/commands` that the walker misses fails by path; the check's `N prompt(s) clean` line is irrelevant to this case.
 
 **Oracle**: The walked-file set compared to the directory listing, not the check's stdout.
 **Evidence**: `bun test tests/checks/prompt-conformance.test.ts tests/checks/prompt-conformance-mutants.test.ts`.
@@ -1154,19 +1158,28 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Steps**:
 1. For each page in the §16.1.1 table, run the stale check, e.g.:
 
-   `for p in doc/spec/features/feature-agents-and-commands.md doc/spec/features/feature-claude-plugin-generation.md doc/spec/features/feature-install-lifecycle.md doc/spec/features/feature-local-code-review.md doc/spec/features/feature-remote-code-review.md doc/spec/features/feature-bootstrapper.md doc/spec/features/feature-decision-making.md doc/spec/features/feature-delivery-lifecycle.md doc/spec/features/feature-external-researcher.md doc/spec/features/feature-cli-entrypoint.md AGENTS.md README.md .opencode/README.md doc/guides/adding-tool-support.md doc/documentation-handbook.md doc/00-index.md doc/overview/glossary.md; do grep -Hn -e '\.opencode/agent/' -e '\.opencode/command/' -e 'subtask: true' -e 'subtask: false' -e 'uses singular folders' -e 'V1 frontmatter' -e 'deprecated translation' -e '~/.config/opencode/agent/' -e '~/.config/opencode/command/' "$p"; done`
+   `for p in doc/spec/features/feature-agents-and-commands.md doc/spec/features/feature-claude-plugin-generation.md doc/spec/features/feature-install-lifecycle.md doc/spec/features/feature-local-code-review.md doc/spec/features/feature-remote-code-review.md doc/spec/features/feature-bootstrapper.md doc/spec/features/feature-decision-making.md doc/spec/features/feature-delivery-lifecycle.md doc/spec/features/feature-external-researcher.md doc/spec/features/feature-cli-entrypoint.md doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md doc/quality/test-specs/test-spec-autonomous-delivery.md AGENTS.md README.md .opencode/README.md doc/guides/adding-tool-support.md doc/documentation-handbook.md doc/00-index.md doc/overview/glossary.md; do grep -Hn -e '\.opencode/agent/' -e '\.opencode/command/' -e 'subtask: true' -e 'subtask: false' -e 'uses singular folders' -e 'V1 frontmatter' -e 'deprecated translation' -e '~/.config/opencode/agent/' -e '~/.config/opencode/command/' -e 'seventeen steps' "$p"; done`
 
    and require zero hits.
 
 2. Verify required phrases per row, e.g. `grep -n '\.opencode/agents/' doc/spec/features/feature-agents-and-commands.md`, `grep -n 'V1-frontmatter invariant' doc/spec/features/feature-agents-and-commands.md AGENTS.md`, `grep -n 'harness-resolution fixture\|no declared restriction can be silently lost' doc/spec/features/feature-agents-and-commands.md`, `grep -n '#415' doc/spec/features/feature-install-lifecycle.md`, `grep -n 'subagent: false' doc/spec/features/feature-bootstrapper.md`.
-3. Confirm the sampling-equivalence sentence and the fixture paragraph exist on `feature-agents-and-commands.md`.
+3. Verify the aggregate count and member list on the three pages that enumerate it:
+   - `grep -n 'eighteen steps' doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md doc/overview/glossary.md` — present on all three (the §16.1.1 required cell for each);
+   - `grep -n 'v1-frontmatter' doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md` — the enumerated list names the new member immediately after the prompt scan (`prompt-conformance` → `v1-frontmatter` → `help-guide-coverage` → `exports-parity`); the §16.1.1 glossary row pins only `eighteen steps`, so read its "Aggregate check" entry and confirm the enumerated members include `v1-frontmatter` rather than grepping for it;
+   - `grep -n 'seventeen steps' doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md doc/overview/glossary.md` — zero hits.
+4. Verify the singular path on the current-truth test spec: `grep -n '\.opencode/agents/' doc/quality/test-specs/test-spec-autonomous-delivery.md` is present and `grep -n '\.opencode/agent/'` is absent.
+5. Confirm the sampling-equivalence sentence and the fixture paragraph exist on `feature-agents-and-commands.md`.
 
 **Expected Outcome**:
 - Zero stale hits; every required phrase present on the page that states that surface.
+- The three aggregate-enumerating pages read `eighteen steps` with the new member in position, and the current-truth test spec names the plural path.
 - A page deleted from a row during phase 7 has the reason recorded on the change (spec §16.1.1 note).
 
-**Oracle**: The §16.1.1 table, row by row.
-**Evidence**: Two command outputs plus a per-row checklist signed off in the change folder.
+**Oracle**: The §16.1.1 table row by row, plus the delivered chain string (18 steps) for the three enumerating pages.
+**Evidence**: Three command outputs plus a per-row checklist signed off in the change folder.
+
+**Notes / Clarifications**:
+- Four of these pages — `doc/spec/features/feature-monorepo-scaffold-toolchain.md`, `doc/spec/features/feature-quality-gates-and-pr.md`, `doc/overview/glossary.md`, and `doc/quality/test-specs/test-spec-autonomous-delivery.md` — are declared by the delivery plan rather than listed in spec §16.1, on the GH-423 F16 precedent: each states a surface this change moves (the aggregate count/list, or a definition path on a `status: Current` page).
 
 #### TC-GH418-036 - `toolsmith` teaches only the current authoring format
 
@@ -1195,7 +1208,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: Spec §5.1.14 and §5.1.3's body-level note.
 **Evidence**: `bun test tests/checks/agent-declaration-surface.test.ts` with the four body assertions.
 
-#### TC-GH418-037 - All 45 bodies equal their pre-migration bodies except the stated exceptions
+#### TC-GH418-037 - 42 of 45 bodies equal their pre-migration bodies; three exceptions
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1215,15 +1228,22 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
    `for f in $(git ls-tree -r --name-only "$BASE" .opencode/agent .opencode/command); do printf '%s %s\n' "$(git show "$BASE:$f" | awk 'BEGIN{n=0} /^---$/{n++; next} n>=2' | sha256sum | cut -d' ' -f1)" "$f"; done | sort -k2`
 
 2. Recompute the same hashes over the delivered plural tree.
-3. Compare to the manifest; require equality for 43 files and allow exactly: `toolsmith.md` (authoring examples), `commands/bootstrap.md` (the one `subtask: false` → `subagent: false` sentence), and the `source` frontmatter link change (frontmatter, not body).
-4. For each allowed exception, diff the body and confirm only the stated lines moved.
+3. Compare to the manifest; require equality for **42** files and allow exactly three body exceptions:
+   - `agents/toolsmith.md` — the authoring examples (`permissions`, `subagent`, plural paths, no sampling/`maxSteps`);
+   - `commands/bootstrap.md` — the one `subtask: false` → `subagent: false` sentence;
+   - `agents/ceo.md` — the two protected-path literals in `autonomous_merge_policy` (`.opencode/agent/ceo.md` and `.opencode/agent/ceo-assistant.md`) move to `.opencode/agents/...`; the merge guard must name a file that exists after the move.
+   The `source` frontmatter link is a fourth, *frontmatter* difference and is exempt by definition (it is not body).
+4. For each of the three exceptions, diff the body line by line. For `ceo.md`, assert exactly those two literals changed on that one bullet and no other character of the policy, role, or instruction set moved.
 
 **Expected Outcome**:
-- 43/45 bodies byte-identical; 2 with only the stated edits; zero other instruction, role, or template sentence changed.
-- The manifest's `commit` field equals the recorded base.
+- **42/45** bodies byte-identical; 3 with only the stated edits; zero other instruction, role, or template sentence changed.
+- The manifest's `commit` field equals the recorded base and its `exceptions` array carries the three body exceptions.
 
-**Oracle**: The pre-migration hash manifest, plus a line-level diff for the two exceptions.
-**Evidence**: The comparison table and the two exception diffs recorded in the change folder.
+**Oracle**: The pre-migration hash manifest, plus a line-level diff for the three exceptions.
+**Evidence**: The comparison table and the three exception diffs recorded in the change folder.
+
+**Notes / Clarifications**:
+- The third exception is AC-21's correction: a byte-identical `ceo.md` would leave its merge guard pointing at `.opencode/agent/ceo.md`, a path the change deletes. A 43/45 expectation is therefore wrong and fails on `ceo.md` by path.
 
 #### TC-GH418-038 - Configuration and binding are byte-unchanged
 
@@ -1233,7 +1253,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Related IDs**: AC-18, F-13, NFR-10, NG-5, NG-6
 **Test Type(s)**: Unit (structure)
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/structure/harness-seat-binding-config.test.ts` + inspection
+**Target Layer / Location**: `tests/structure/harness-seat-binding-config.test.ts` — its `checkoutAgents` helper (around line 47) derives the roster from `.opencode/agent` and moves that one literal to `.opencode/agents`; the assertions are untouched — plus inspection
 **Tags**: @backend, @config
 
 **Preconditions**:
@@ -1244,13 +1264,15 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 2. Assert 25 `OC_JAISHIP_AGENT_*_MODEL` references and 25 `claude.model` hints with the 11 `opus` / 12 `sonnet` / 2 `haiku` split.
 3. Assert no `#variant` is appended to any reference.
 4. Assert `HARNESS_SUPPORTED_VERSION_WINDOW.minors` is `["2.3","2.2"]`.
-5. Run the seat-binding configuration suite.
+5. Assert the helper reads the plural root: `grep -n '\.opencode/agents' tests/structure/harness-seat-binding-config.test.ts` finds it and `grep -n '\.opencode/agent\"'` finds nothing.
+6. Run the seat-binding configuration suite and assert it is green with the 25-agent roster.
 
 **Expected Outcome**:
 - Byte-identical configuration and window; 25/25 references and hints; no variant.
+- The suite's roster helper reads the plural root. Before that one-literal edit the helper sees an empty roster and `TC-SEATB-CONF-001` fails — a visible failure, not a silent pass.
 
-**Oracle**: The base-commit diff and the value greps.
-**Evidence**: Empty diff output, the three counts, and the suite result.
+**Oracle**: The base-commit diff, the value greps, and the suite's roster equality.
+**Evidence**: Empty diff output, the three counts, the helper grep, and `bun test tests/structure/harness-seat-binding-config.test.ts`.
 
 #### TC-GH418-039 - One changeset for the five fixed packages precedes the first gate
 
@@ -1269,7 +1291,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Steps**:
 1. Run `bun run scripts/checks/changeset-precheck.ts`; assert exit 0 (`satisfied`).
 2. Assert exactly one added changeset names `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp`, `@delivery-os/opencode`, with `@delivery-os/testkit` absent and a non-empty body.
-3. Assert the added changeset declares all five packages at **`minor`**, which is AC-20's bump as corrected in spec v1.1 and the level `tests/structure/changeset-additivity.test.ts` (`TC-SYNC-011`) requires. A `patch` entry fails the additivity invariant by name (`changeset.bump.not-minor: <package> is declared patch; expected minor`).
+3. Assert the added changeset declares all five packages at **`minor`**, which is AC-20's bump as corrected in spec v1.1 and the level `tests/structure/changeset-additivity.test.ts` (`TC-SYNC-011`) requires. A `patch` entry fails the additivity invariant by name: `changeset.bump.not-minor` naming the package (for example `@delivery-os/cli`), the changeset file, and `expected minor`.
 4. Assert the first gate run recorded in the change folder is after the changeset commit (a gate run before it exits 1 with `missing changeset` and spawns no test).
 5. Run `bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts`.
 
@@ -1324,15 +1346,15 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Steps**:
 1. In `gate-wiring-invariants.test.ts`, assert `scripts.check.split(" && ").length` equals the delivered step count: **18** (re-pinned from 17).
-2. In `changeset-precheck-wiring.test.ts`, assert its own `steps.length` is **18**, `steps.indexOf(PRE_CHECK) === 3` is unchanged, and the pre-check still precedes `pnpm test`.
+2. In `changeset-precheck-wiring.test.ts`, assert its own `steps.length` is **18**, `steps.indexOf(PRE_CHECK) === 3` is unchanged, and the pre-check still precedes `pnpm test`. Assert also the live `without` length pin (around line 416): the chain minus `harness-seat-binding` was 16 entries and is now **17**, with `without.indexOf(PRE_CHECK) === 3` unchanged.
 3. Assert that suite's source-text pin over `gate-wiring-invariants.test.ts` now expects `steps.length).toBe(18)` — it asserts the sibling's literal, so a one-sided count edit fails there by name.
 4. Assert the same suite's source-text pins for `milestone-gate.test.ts` still expect `NAMED_CHECKS.length + 1`, `NAMED_CHECKS.length + 2`, and `allowlist-tripwire`.
 
 **Expected Outcome**:
-- Both step counts read 18; the pre-check index stays 3; `pnpm test` stays after it.
-- Editing only one of the two counts fails the other suite's source assertion, naming the file and the literal.
+- Both step counts read 18 and the `without` list reads 17; the pre-check index stays 3 in the full chain and in the `without` list; `pnpm test` stays after it.
+- Editing only one of the three counts fails the other suite's source assertion or the equality, naming the file and the literal.
 
-**Oracle**: The delivered chain string split on `" && "` — 18 steps, with the invariant at 0-based index 15.
+**Oracle**: The delivered chain string split on `" && "` — 18 steps, 17 without the seat-binding member, with the invariant at 0-based index 15.
 **Evidence**: `bun test tests/gate/gate-wiring-invariants.test.ts tests/gate/changeset-precheck-wiring.test.ts`.
 
 #### TC-GH418-042 - The milestone-gate formula and indices are re-pinned
@@ -1413,7 +1435,7 @@ Rules for the fixture:
 ```json
 { "commit": "ece89cdad", "algorithm": "sha256",
   "bodies": { "agents": { "reviewer": "SHA256 of the reviewer body" }, "commands": { "bootstrap": "SHA256 of the bootstrap body" } },
-  "exceptions": ["agents/toolsmith.md", "commands/bootstrap.md"] }
+  "exceptions": ["agents/toolsmith.md", "commands/bootstrap.md", "agents/ceo.md"] }
 ```
 
 **Reference-host evidence** — `reference-host-resolution.json` + `reference-host-resolution.md` in the change folder: the filtered 25-agent record (id, mode, hidden, steps, permission tail), harness version `v2.3.2`, run date, invocation, and the isolated roots.
@@ -1436,8 +1458,8 @@ Bounds are recorded as evidence and reviewed at the quality-gate phase; they are
 | TC-GH418-001..004 | `tests/checks/v1-frontmatter.test.ts`, `tests/checks/agent-declaration-surface.test.ts` (new) | `bun test tests/checks/v1-frontmatter.test.ts tests/checks/agent-declaration-surface.test.ts` | To Implement |
 | TC-GH418-005..009 | `tests/checks/agent-declaration-surface.test.ts` (new); fixture `tests/fixtures/agent-permissions/roster.json` (new) | `bun test tests/checks/agent-declaration-surface.test.ts` | To Implement |
 | TC-GH418-010..013 | `tests/checks/v1-frontmatter.test.ts` (new); `scripts/checks/v1-frontmatter.ts` (new) | `bun test tests/checks/v1-frontmatter.test.ts` | To Implement |
-| TC-GH418-014 | the three exact-string copies (`tests/checks/{ci-checks,license-ci-binding,privacy-ci-wiring}.test.ts`), the cross-suite loop (`tests/gate/changeset-precheck-wiring.test.ts`), the adjacency pin (`tests/checks/id-prefix-register-binding.test.ts`), and the invariant's own wiring block (`tests/checks/ci-wiring.test.ts`); `package.json`, `.github/workflows/ci.yml` (update) | see TC-014 | Existing – Update |
-| TC-GH418-015 | `tests/checks/ci-checks.test.ts`, `tests/structure/ci-topology-pin.test.ts`, `tests/fixtures/pins/workflow-topology.json` (update) | `bun test tests/checks/ci-checks.test.ts tests/structure/ci-topology-pin.test.ts` + `bun run scripts/checks/ci-topology.ts` | Existing – Update |
+| TC-GH418-014 | the three exact-string copies (`tests/checks/{ci-checks,license-ci-binding,privacy-ci-wiring}.test.ts`), the cross-suite loop (`tests/gate/changeset-precheck-wiring.test.ts`), the invariant's own wiring block (`tests/checks/ci-wiring.test.ts`); `package.json`, `.github/workflows/ci.yml` (update); `tests/checks/id-prefix-register-binding.test.ts` (**nil delta** — declared, not edited) | see TC-014 | Existing – Update |
+| TC-GH418-015 | `tests/checks/ci-checks.test.ts`, `tests/structure/ci-topology-pin.test.ts` (update); `tests/fixtures/pins/workflow-topology.json` (**no change** — job sets and triggers unchanged, no `checkNames` slot for a new suite) | `bun test tests/checks/ci-checks.test.ts tests/structure/ci-topology-pin.test.ts` + `bun run scripts/checks/ci-topology.ts` | Existing – Update |
 | TC-GH418-016 | none (inspection) | see TC-016 | Manual Only |
 | TC-GH418-017..018 | `scripts/checks/agent-resolution/fixture.ts` (new) | `bun run scripts/checks/agent-resolution/fixture.ts` | To Implement |
 | TC-GH418-019..022 | `tests/checks/agent-resolution-fixture.test.ts` (new); `scripts/checks/agent-resolution/{compare,fixture}.ts` (new) | `bun test tests/checks/agent-resolution-fixture.test.ts` | To Implement |
@@ -1450,10 +1472,10 @@ Bounds are recorded as evidence and reviewed at the quality-gate phase; they are
 | TC-GH418-032 | `scripts/checks/harness-seat-binding.ts` (update); `tests/checks/harness-seat-binding-invariant.test.ts`, `tests/structure/harness-seat-binding-roster.test.ts` (update) | `bun test tests/checks/harness-seat-binding-invariant.test.ts tests/structure/harness-seat-binding-roster.test.ts` | Existing – Update |
 | TC-GH418-033 | `packages/cli/src/production.ts` (update); `tests/structure/harness-seat-binding-roster.test.ts`, `tests/behaviour/seat-binding-admission.test.ts` (update) | `bun test tests/structure/harness-seat-binding-roster.test.ts tests/behaviour/seat-binding-admission.test.ts` | Existing – Update |
 | TC-GH418-034 | none (inspection) | see TC-034 | Manual Only |
-| TC-GH418-035 | docs (phase 7) | see TC-035 | Manual Only |
+| TC-GH418-035 | docs (phase 7), including the four plan-declared pages (`feature-monorepo-scaffold-toolchain.md`, `feature-quality-gates-and-pr.md`, `doc/overview/glossary.md`, `test-spec-autonomous-delivery.md`) | see TC-035 | Manual Only |
 | TC-GH418-036 | `tests/checks/agent-declaration-surface.test.ts` (new) | `bun test tests/checks/agent-declaration-surface.test.ts` | To Implement |
-| TC-GH418-037 | change-folder manifest + evidence | see TC-037 | Manual Only |
-| TC-GH418-038 | `tests/structure/harness-seat-binding-config.test.ts` (no change) + inspection | `bun test tests/structure/harness-seat-binding-config.test.ts` | Existing – No Change |
+| TC-GH418-037 | change-folder manifest (three body exceptions) + evidence | see TC-037 | Manual Only |
+| TC-GH418-038 | `tests/structure/harness-seat-binding-config.test.ts` (update — one literal in the `checkoutAgents` helper) + inspection | `bun test tests/structure/harness-seat-binding-config.test.ts` | Existing – Update |
 | TC-GH418-039 | one new `.changeset/*.md` file (new); existing pre-check and additivity suites | `bun run scripts/checks/changeset-precheck.ts` + `bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts` | Existing – Update |
 | TC-GH418-040 | none (aggregate) | `pnpm check` + CI | Existing – No Change |
 | TC-GH418-041 | `tests/gate/gate-wiring-invariants.test.ts`, `tests/gate/changeset-precheck-wiring.test.ts` (update) | `bun test tests/gate/gate-wiring-invariants.test.ts tests/gate/changeset-precheck-wiring.test.ts` | Existing – Update |
@@ -1472,7 +1494,7 @@ Every new gate has a control that fails by name, not by count:
 | `scripts/checks/agent-resolution/compare.ts` | TC-GH418-019 (removed rule, changed mode, changed body, missing roster entry, ambient-only id), TC-GH418-020 (N=0), TC-GH418-021 (truncated) | names the agent and the delta |
 | `scripts/checks/agent-resolution/fixture.ts` | TC-GH418-018 (removed rule; missing binary; `--allow-skip`) | `agent-resolution: harness binary not found` / agent + rule |
 | `scripts/install.sh` | TC-GH418-026 (prior singular entry and unrelated plural entry survive) | non-empty destination diff |
-| Aggregate chain count/index pins | TC-GH418-041 (one-sided `steps.length` edit), TC-GH418-042 (one-sided formula or index edit, plus a synthetic insertion before `check:memory`) | the sibling suite's source assertion names the file and the literal; `parts.length` / `memoryIndex` mismatch by name |
+| Aggregate chain count/index pins | TC-GH418-041 (one-sided `steps.length` edit, or a `without` length left at 16), TC-GH418-042 (one-sided formula or index edit, plus a synthetic insertion before `check:memory`) | the sibling suite's source assertion names the file and the literal; `steps.length`, `without` length (16 vs 17), `parts.length`, and `memoryIndex` mismatch by name |
 | Prompt / vocabulary / seat binding | TC-GH418-030..032 (absent or empty root) | the scan's own root finding / `nothing-examined` |
 
 ### 7.2 Ordering Evidence in the Change Folder
@@ -1525,6 +1547,7 @@ The CI-visible half of the permission proof is TC-GH418-005/009 (static) and TC-
 | TQ-5 (closed) | §16.1 listed `doc/spec/features/feature-bootstrapper.md` twice (required page and "path references only"). | Closed by spec v1.1: one row remains, the required page, keeping the `subtask: false` → `subagent: false` note. TC-GH418-035 applies it |
 | TQ-6 (closed) | "45 generated files" vs the delivered tree. | Closed: `.ados-claude/` holds **46** files (25 agents + 20 skills + `.claude-plugin/plugin.json`). TC-GH418-028/029 assert 46, and a 45-file expectation fails by count |
 | TQ-7 (closed) | AC-20/§16.2 originally required a **`patch`** changeset; `tests/structure/changeset-additivity.test.ts` (TC-SYNC-011) requires every added changeset at **`minor`** and fails `patch` with `changeset.bump.not-minor`. | **Closed by spec v1.1: `minor`.** TC-GH418-039 asserts the five packages at `minor`, alongside the delivered additivity invariant |
+| TQ-8 (reported, not declared) | `doc/inception/analysis/phase-5-framework-verification.md` (a relative link that will not resolve after the move) and `doc/planning/concepts/structured-change-artifacts/**` (the singular path) carry stale references but sit outside `@doc-syncer`'s set and outside spec §16.1. | Reported in the change folder, never fixed here unless `@pm` declares them; a hit is recorded as a follow-up, not a gate failure |
 | OQ-1 (spec) | Should the live fixture ever run in CI, and with which pinned binary? | Deferred; this plan keeps it reference-host-only |
 
 ## 9. Plan Revision Log
@@ -1533,6 +1556,7 @@ The CI-visible half of the permission proof is TC-GH418-005/009 (static) and TC-
 |---|---|---|---|
 | 1.0 | 2026-12-03 | test-plan-writer | Initial plan: 40 cases, 23/23 AC coverage, three-way permission proof, delivery-order evidence, negative-control register |
 | 1.1 | 2026-12-03 | test-plan-writer | Aligned to spec v1.1: the changeset is `minor` (TQ-7 closed); added TC-041/042 for the step-count and formula/index pins and extended TC-014 to the invariant's own `ci-wiring` block; AC-16 coverage is a visited-file-set assertion, not stdout parsing; `.ados-claude` is 46 files; TQ-2/3/5/6 closed |
+| 1.2 | 2026-12-03 | test-plan-writer | Aligned to the delivery plan's findings: AC-21's third body exception (`ceo.md`'s two protected-path literals) makes 42/45 bodies identical; `harness-seat-binding-config.test.ts` is an update (its `checkoutAgents` helper literal), not a no-change; TC-041 gains the live `without` length pin (16→17); TC-014 records `id-prefix-register-binding` as a declared nil delta and the topology pin as no edit; TC-035 covers the four plan-declared count/path pages; §8.3 records the reported-not-declared inception/planning pages |
 
 ## 10. Test Execution Log
 

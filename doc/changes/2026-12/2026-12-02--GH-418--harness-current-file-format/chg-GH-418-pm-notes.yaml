@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-02T22:51:25.820Z }
   specification: { started: null, completed: 2026-12-02T23:02:59.804Z }
   test_planning: { started: null, completed: 2026-12-02T23:14:59.647Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-02T23:51:37.092Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -193,7 +193,7 @@ notes:
     type: info
     date: "2026-12-02"
   - text: >-
-      Test planning delivered 40 cases with 23/23 AC coverage and found a
+      Test planning delivered 42 cases with 23/23 AC coverage and found a
       blocking spec inconsistency: the spec required a `patch` changeset while
       the delivered additivity suite requires `minor`. Closed by the spec
       correction above. Five non-blocking findings were also closed: the
@@ -205,5 +205,48 @@ notes:
       45-file scan count is proven by a coverage test, not the check's output;
       and `.ados-claude` has 46 files (25 agents + 20 skills + the manifest),
       not 45.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan findings and PM rulings, closed in spec revision 1.2 and test-plan
+      revision 1.2. (1) Ruling: `ceo.md`'s `autonomous_merge_policy` names
+      `.opencode/agent/ceo.md` and `.opencode/agent/ceo-assistant.md` as the
+      protected paths; those two literals move to the plural layout, so AC-21
+      has three body exceptions (42/45 identical), not two. This is a path
+      reference permitted by NG-1/NFR-4, not an instruction or authority change,
+      and it keeps the CEO's merge guard pointing at files that exist. (2) The
+      lifecycle phase-7 `@doc-syncer` write roots admit only `doc/00-index.md`
+      and
+      `doc/{guides,overview,spec,contracts,domain,quality,ops,diagrams,decisions}/**`;
+      `AGENTS.md`, `README.md`, `.opencode/README.md`,
+      `doc/documentation-handbook.md` and `.ai/agent/*.md` therefore land in
+      delivery (definitions phase via `@toolsmith`; the rest in the consumer
+      phase), and phase 7 records only the pages its roots admit. (3) The
+      aggregate pin surface is seven owners: the three exact chain strings, the
+      cross-suite equality loop, the two step-count pins, the live `without`
+      length 16->17, the `milestone-gate` formula/indices, and the `ci-wiring`
+      block; `id-prefix-register-binding` is a declared nil delta,
+      `workflow-topology.json` is unchanged, and `ci-checks` stays literal-only
+      because its names are the topology pin. (4) Four current-truth pages that
+      state the 17-step aggregate/path are added to phase 7:
+      `feature-monorepo-scaffold-toolchain.md`,
+      `feature-quality-gates-and-pr.md`, `doc/overview/glossary.md`, and
+      `doc/quality/test-specs/test-spec-autonomous-delivery.md`. (5) The
+      inception analysis and planning-concepts singular paths are reported, not
+      edited.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Delivery planning delivered `chg-GH-418-plan.yaml` (1290 lines, seven
+      delivery phases, 200 declared scope paths, 87 verify lines) with `plan
+      validate GH-418` = valid and `readyForDevelopment: true`. Phase order: (1)
+      baseline golden + body-hash manifest + minor changeset; (2) move +
+      wholly-V2 conversion via `@toolsmith`; (3) consumer sweep plus the four
+      non-vacuity guards; (4) the invariant, static declaration test,
+      comparator/fixture, and the aggregate re-pins; (5) plugin regeneration;
+      (6) reference-host evidence; (7) final verification and the doc-sync input
+      declaration. The plan declares its two transients (phase 2 -> 3 consumers,
+      phase 3 -> 5 plugin freshness) and keeps the whole battery out of plan
+      phases.
     type: info
     date: "2026-12-02"
