@@ -19,7 +19,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-02T21:13:56.587Z }
   review_fix: { started: null, completed: 2026-12-02T21:49:40.729Z }
   quality_gates: { started: null, completed: 2026-12-02T22:14:28.612Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-02T22:15:10.308Z }
   pr_creation: { started: null, completed: null }
 
 decisions: []
