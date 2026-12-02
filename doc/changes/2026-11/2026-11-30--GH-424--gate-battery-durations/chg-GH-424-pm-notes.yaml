@@ -604,6 +604,20 @@ notes:
       gone."
     type: info
     date: "2026-12-02"
+  - text: "Third post-merge CI review finding (2026-12-02): the push run on head
+      3f5ec514 failed `scripts/.tests/test-pm-liveness.sh` at 'at threshold (600s)
+      stalled'. The test captured `now_ms`, then `pm-liveness.sh` captured
+      `now_epoch` one second later, so the output was
+      `seconds_since_last_message=601` while the test asserted the exact string
+      `=600`. The script's `>=` semantics are correct; the test was the bug. Fixed
+      the test (`scripts/.tests/test-pm-liveness.sh`): parse the
+      `seconds_since_last_message` value and assert it is `>= 600` plus the
+      non-zero exit, instead of one exact second; the rest of the test is
+      unchanged. No production behaviour or threshold contract was changed. The
+      suite is being run 20 times, then the full battery twice, as the review
+      requires."
+    type: info
+    date: "2026-12-02"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the
