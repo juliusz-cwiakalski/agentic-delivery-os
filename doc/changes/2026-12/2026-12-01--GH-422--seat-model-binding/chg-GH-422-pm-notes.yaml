@@ -18,7 +18,7 @@ phases:
   delivery: { started: null, completed: 2026-12-01T22:05:20.456Z }
   system_spec_update: { started: null, completed: 2026-12-02T18:00:31.899Z }
   review_fix: { started: null, completed: 2026-12-01T23:53:28.955Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-02T18:21:33.143Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 
@@ -1401,5 +1401,35 @@ notes:
       the owner wants it exact, the change is one clause in C-4, its
       verification in C-5 and one dated revision entry, and it is the owner's or
       the `@decision-advisor`'s to make.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `quality_gates` evidence, run by `@runner` on the clean tree at
+      5d0e61c2c76304943f0158ada4d575e790167143 (44 commits over
+      origin/main-tools 685815437). (1) THE AGGREGATE GATE:
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 in 19m23s — `14169 pass, 4
+      skip, 0 fail, 129208 expect() calls, 14173 tests across 1680 files`; no
+      failing suite. Its members reported green: `depcruise` no dependency
+      violations (562 modules, 1843 dependencies); `memory-lint` 3 records, 8
+      areas, 0 errors, 0 advisories; `forbidden-literals` 7/7 scope classes, 0
+      violations; `new-code-naming` 2727 files, 0 violations; `vocabulary-prose`
+      82 files, 0 unlisted; `namespace-tree` conforms; `id-prefix-register` 27
+      rows, 33 grandfathered, 24 exemptions, 0 findings; `harness-seat-binding`
+      0 findings over 25 roster agents and 1 discovered configuration;
+      `prompt-conformance` 5 prompts clean; `help-guide-coverage` all
+      prompt-required commands covered; `exports-parity` 5 publishables pass.
+      (2) THE COMMIT-RANGE GATE: `./scripts/lint-commit-range.sh --base
+      origin/main-tools` VERDICT PASS — `RANGE LINT: base=origin/main-tools
+      source=explicit merge-base=685815437f46a94eb805e4658b53c458b6fd2230
+      head=5d0e61c2c commits=44 binary=node_modules/.bin/commitlint
+      origin=repository-local ref=origin/main-tools`; Summary 44 commits in
+      range, 0 offending commits, 0 distinct rules hit; remediation mode: none
+      (no MODE line, which the gate emits only on a violation). (3) THE
+      DOC-DISTRIBUTION GUARD: `bash scripts/.tests/test-doc-distribution.sh`
+      exit 0, no drift across 96 in-scope docs, install set matches the
+      `ados_distribution` markers. (4) The working tree was empty before and
+      after every run (`git status --porcelain` empty); logs live under the
+      ignored `tmp/run-logs-runner/2026-12-02/`. No fixer was needed: no gate
+      failed at this head, before or after the iteration-3 corrections.
     type: info
     date: "2026-12-02"
