@@ -442,3 +442,19 @@ notes:
       delivery` and zero in `**Delivery mode**`), and phase 8 repeats it.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 1 (planning, verify-only) COMPLETE; no commit. Verified the
+      already-landed release intent and boundary record: `.changeset/` differs
+      from origin/main-tools by exactly one A line
+      (`.changeset/gh-423-release-gate-docs-only-minor.md`); the changeset and
+      `doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md`
+      are tracked; the record is status Proposed and its rows are in
+      doc/decisions/00-index.md and 00-register.md; the four
+      TC-RELEASE-001 cases are green (TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/privacy-release.test.ts -t "TC-RELEASE-001" -> 4 pass, 3
+      filtered out, 0 fail); every pre-existing changeset and
+      .changeset/config.json are byte-identical to origin/main-tools;
+      changesets-group -> OK; decision-record + doc-conformance -> 83 pass, 0
+      fail; git diff --check clean. Nothing authored, staged or committed.
+    type: info
+    date: "2026-12-02"
