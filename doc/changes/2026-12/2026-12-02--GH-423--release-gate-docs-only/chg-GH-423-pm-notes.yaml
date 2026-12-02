@@ -12,7 +12,7 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
   specification: { started: null, completed: 2026-12-02T20:09:45.912Z }
-  test_planning: { started: null, completed: 2026-12-02T19:42:39.836Z }
+  test_planning: { started: null, completed: 2026-12-02T20:10:04.469Z }
   delivery_planning: { started: null, completed: 2026-12-02T19:53:13.302Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
