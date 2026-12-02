@@ -12,7 +12,7 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
   specification: { started: null, completed: 2026-12-02T20:09:45.912Z }
-  test_planning: { started: null, completed: 2026-12-02T20:10:04.469Z }
+  test_planning: { started: null, completed: 2026-12-02T20:32:32.341Z }
   delivery_planning: { started: null, completed: 2026-12-02T20:19:46.544Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -363,4 +363,38 @@ notes:
       artifacts and were safe). The same completion commit also carried the
       untracked readiness verdict, which is the intended landing.
     type: risk
+    date: "2026-12-02"
+  - text: >-
+      Doc-risk register extended (DoR iteration 2, finding 16 and nit 14):
+      .ai/rules/testing-strategy.md must carry the two pre-spawn exit classes
+      (exit 1 missing-changeset, exit 2 cannot-classify, no child) and record
+      the release suite's gate-time exception to its moving-base prohibition
+      (spec A-5); doc/spec/features/feature-monorepo-scaffold-toolchain.md
+      enumerates the aggregate chain (line 169) and goes stale at 17 steps; and
+      scripts/checks/ci-topology.ts is a READ-ONLY delivered invariant whose
+      top-level-only scripts/checks scan constrains where new check modules may
+      live (a subdirectory, as scripts/checks/id-prefix/ does; the invoked entry
+      is the top-level pre-check). The plan now declares the first two as
+      doc-update obligations.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DoR iteration 2 NOT_READY (2026-12-02), record
+      readiness-review/readiness-iter-2.md: 1 critical, 0 major, 2 minor, 4 nit;
+      9 facets PASS, plan_code_area_coverage FAIL. All iteration-1 findings 1-11
+      are closed; the critical is NEW: scripts/checks/ci-topology.ts scans only
+      top-level scripts/checks/*.ts and fails any basename absent from the
+      aggregate or a workflow, so the classification core at a top-level path
+      would fail four topology suites at phase 6 after phases 2-5 landed. Fix:
+      the core moves to scripts/checks/changeset/classification.ts (the
+      id-prefix/ precedent; directories are skipped) and the pre-check stays
+      top-level, invoked by the aggregate in phase 6; phase 2 gains a
+      ci-topology verify line. Minor: TDR-0083 still said "four suites"/"four
+      re-pins" (corrected by its author with a dated revision entry), and
+      feature-monorepo-scaffold-toolchain.md was undeclared (now declared).
+      Nits: milestone-gate has six memoryIndex + n assertions not five; N1
+      overclaims what TC-062 catches; TC-054 lacked a non-vacuity guard on the
+      timing-file signal. This is iteration 2 of the 3-iteration cap; a
+      persisting finding 12 at iteration 3 escalates to the human.
+    type: info
     date: "2026-12-02"

@@ -92,6 +92,9 @@ blocked by a spec gap; §8.3 records each resolution so the DoR gate can verify 
 | `tests/checks/milestone-gate.test.ts` | TC-GATE-001 (lines 30–67): the first-five slice (lines 34–38), `parts[NAMED_CHECKS.length]` = the allowlist tripwire (line 41), `memoryIndex === NAMED_CHECKS.length + 1` (line 43), the five `memoryIndex + n` member assertions (lines 44–56), and `parts.length === 16` (line 66). |
 | `tests/checks/id-prefix-register-binding.test.ts` | Order-only aggregate assertion (named checks in order) — must stay satisfied by the new step. |
 | `scripts/checks/script-surface.ts` | Five named checks in order; rejects alternate aggregates and bypass constructs. |
+| `scripts/checks/ci-topology.ts` | Lines 341–355 scan the **top-level** `scripts/checks/*.ts` entries and fail any basename that is not a substring of `package.json` or a workflow file; directory entries are skipped. This is why the classification core lives at `scripts/checks/changeset/classification.ts` and only the aggregate-invoked `scripts/checks/changeset-precheck.ts` sits at the top level. |
+| `scripts/checks/changeset/classification.ts` | The classification core under test (`classifyChangedPaths`, the DOC-1…DOC-5 table, `BASE_ANCHOR`-style shared anchor); never invoked by the aggregate, hence the subdirectory. |
+| `scripts/checks/id-prefix/register-loader.ts` | The delivered precedent for a `scripts/checks/<area>/` subdirectory module that the topology scan skips. |
 | `scripts/checks/changesets-group.ts` | The delivered fixed-group authority (`FIXED_GROUP`, testkit exclusion, private-package flags). |
 | `scripts/gate/battery-durations.ts` | `runBattery` pre-spawn refusals, `ChildRunner`, `RunOptions`, `PRE_SPAWN_FAILURE_EXIT_CODE`, `TIMING_PATH_RELATIVE`. |
 | `scripts/gate/affected-tests.yaml` | Prefix→suite map; `scripts/checks/` → `tests/checks`, `scripts/gate/` → `tests/gate`, `tests/**` unplaced. |
@@ -156,7 +159,7 @@ no new aggregate script, no new dependency (spec `NG-4`, `NG-5`, `NFR-8`).
 
 | Layer | Location | What it proves here |
 |---|---|---|
-| Unit / in-process | `tests/checks/changeset-classification.test.ts` | The pure classification core: class table, default-requires, mutation resistance, order independence. |
+| Unit / in-process | `tests/checks/changeset-classification.test.ts` over `scripts/checks/changeset/classification.ts` | The pure classification core: class table, default-requires, mutation resistance, order independence. |
 | Contract (process boundary) | `tests/checks/changeset-precheck.test.ts` | The executable contract: three-way exit, message bounds, latency, determinism, hermeticity. |
 | Contract + integration (pure verdict) | `tests/checks/changeset-release-verdict.test.ts` | The release suite's adopted verdict, the presence-vs-shape boundary, and this delivery's own release metadata. |
 | Integration (delivered seams) | `tests/gate/changeset-precheck-wiring.test.ts` | `runBattery`'s pre-spawn seam and the aggregate chain's step order and stop semantics. |
@@ -173,10 +176,18 @@ the code.
   an explicit changed-path list and an explicit added-changeset list and returns the
   classification, the release-affecting subset and the changesets-added count (`DM-2`). It
   must be importable with no git read, no process spawn and no filesystem write. Declared
-  name for this plan: `classifyChangedPaths`, exported from a module under
-  `scripts/checks/`; a single `CLASSIFICATION_MODULE` constant in each suite holds the
-  specifier so a filename change touches one line per suite. If the implementation cannot
-  expose this shape, the classification cases cannot be hermetic and the plan must be
+  name for this plan: `classifyChangedPaths`, exported from
+  **`scripts/checks/changeset/classification.ts`**; a single `CLASSIFICATION_MODULE` constant
+  in each suite holds the specifier so a filename change touches one line per suite.
+  **Why a subdirectory:** `scripts/checks/ci-topology.ts` (lines 341–355) scans the
+  **top-level** `scripts/checks/*.ts` entries and fails any whose basename is not a substring
+  of `package.json` or a workflow file. The classification core is a library — not invoked by
+  the aggregate — so a top-level `scripts/checks/changeset-classification.ts` would fail the
+  topology suites; a directory entry is skipped by `readdirSync` because it does not end in
+  `.ts`. This follows the delivered `scripts/checks/id-prefix/register-loader.ts` precedent.
+  The one top-level file this change adds, `scripts/checks/changeset-precheck.ts`, is the
+  aggregate-invoked entry (TR-3) and therefore passes the same scan. If the implementation
+  cannot expose this shape, the classification cases cannot be hermetic and the plan must be
   re-cut before delivery — this is a blocking coordination point, not a nicety.
 - **TR-2 — pure release verdict.** The release suite's presence rule must be consumable as
   a pure function over the same two inputs, returning either "satisfied" or a failure whose
@@ -186,8 +197,11 @@ the code.
   string, held in a single `PRECHECK_COMMAND` constant per suite. Because
   `tests/gate/gate-wiring-invariants.test.ts` forbids `scripts/gate/` in the aggregate and
   `scripts/checks/` already maps to `tests/checks`, the entry belongs under
-  `scripts/checks/` (`scripts/checks/changeset-precheck.ts` by this plan's declaration;
-  renaming it is a one-constant edit per suite plus the aggregate literal).
+  `scripts/checks/` and stays **top-level** at `scripts/checks/changeset-precheck.ts` (by this
+  plan's declaration; renaming it is a one-constant edit per suite plus the aggregate literal).
+  It is the only top-level `scripts/checks/*.ts` file this change adds and it is invoked by the
+  aggregate step, which is what `scripts/checks/ci-topology.ts` requires; the classification
+  core it imports lives one level down (TR-1), where the same scan does not look.
   Declared invocation form: `bun run scripts/checks/changeset-precheck.ts --base REF`.
   **Default `REF`:** when `--base` is omitted the entry resolves the configured base **as CI
   and lanes resolve it, `origin/main-tools`** — the delivered release suite's anchor
@@ -198,10 +212,12 @@ the code.
   Fixtures that do not model a remote pass `--base main` (or their own baseline ref)
   explicitly. The declaration matches the implementation plan's placement reading N4.
 - **TR-4 — case table as data.** The boundary case table must be a data structure
-  (`{path, expected, class}` rows) exported for tests, so the mutation probes can evaluate
-  the same table against a mutant module copy. Mutation plumbing reuses
+  (`{path, expected, class}` rows) exported for tests from
+  `scripts/checks/changeset/classification.ts`, so the mutation probes can evaluate the same
+  table against a mutant module copy. Mutation plumbing reuses
   `tests/checks/privacy-support.ts`'s `makeMutantCheck` / `mutateArrowFunction` pattern
-  (a temp copy of the module imported through a `file://` URL), never an in-place edit.
+  (a temp copy of the module imported through a `file://` URL), never an in-place edit to the
+  delivered file.
 - **TR-5 — runner seam without moving production wiring into the orchestrator.**
   `runBattery` gains an optional `preCheck` seam in `RunOptions` (the same shape as the
   existing `loadMap`, `ensureDirectory` and `childRunner` seams). The **real** pre-check must
@@ -283,7 +299,8 @@ the code.
 
 **Preconditions**:
 
-- `CLASSIFICATION_MODULE` exports `classifyChangedPaths` (TR-1) and the case table (TR-4).
+- `CLASSIFICATION_MODULE` (= `scripts/checks/changeset/classification.ts`) exports
+  `classifyChangedPaths` (TR-1) and the case table (TR-4).
 
 **Steps**:
 
@@ -559,7 +576,8 @@ the code.
 
 **Preconditions**:
 
-- `makeMutantCheck`-style temp copy of `CLASSIFICATION_MODULE` (TR-4).
+- `makeMutantCheck`-style temp copy of `CLASSIFICATION_MODULE`
+  (`scripts/checks/changeset/classification.ts`) (TR-4).
 
 **Steps**:
 
@@ -1409,20 +1427,29 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 5. Satisfied arm: add a valid changeset, re-run, and assert the sentinel file appears
    **once** (a second run would append twice; assert one line) and the exit code equals the
    sentinel's declared code.
+6. **Non-vacuity guard for step 4**: in the same satisfied arm, assert
+   `FIXTURE_ROOT/tmp/tmpdir/gate-battery-timings.json` **is** written — it exists, parses as
+   JSON, carries `version` and a `files` object, and has a non-zero size. If the satisfied arm
+   does not write it, the case fails with that message: an absent file on the missing-changeset
+   arm only proves something if the file is written when the run proceeds.
 
 **Expected Outcome**:
 
 - On a missing changeset: zero spawns observed by two independent signals (sentinel absent,
   scratch file absent) and the pre-check's code and message, with the anchor resolved from
   the production default rather than a fixture-specific `--base`.
-- On a satisfied pre-check: exactly one spawn (one sentinel line) and the child's verdict.
+- On a satisfied pre-check: exactly one spawn (one sentinel line), the child's verdict, and
+  the timing scratch file written with the expected shape — which is what makes the earlier
+  absence assertion non-vacuous.
 - This case also proves the production wiring lives on the `run` command path (TR-5), not
   only in the injected seam, and that the default anchor resolves in a CI-shaped fixture
   (N2).
 
 **Notes**: A `PATH` stub for `bun` would not distinguish the runner from the child — both
 are the same binary — so the observation is a child side effect plus the pre-spawn scratch
-file rather than a stubbed executable.
+file rather than a stubbed executable. Step 6 exists because a "must not exist" assertion is
+only meaningful next to a positive control: the satisfied arm must produce the file, or the
+missing-changeset arm's absence proves nothing.
 
 ---
 
@@ -1918,7 +1945,9 @@ asserts one occurrence in the phase section and zero in the block.
    `DELIVERED_DEV_DEPENDENCIES` set (the list already pinned by
    `tests/gate/gate-wiring-invariants.test.ts`), and that `dependencies` is undefined.
 2. Assert the lockfile importer set and the root importer's devDependency set are unchanged.
-3. Collect the import specifiers of the classification module and the pre-check entry and
+3. Collect the import specifiers of the classification module
+   (`scripts/checks/changeset/classification.ts`) and the pre-check entry
+   (`scripts/checks/changeset-precheck.ts`) and
    assert every specifier is either `node:*`, relative, or one of the already-pinned
    packages; assert none contains `dist/` and none is `@delivery-os/` (the pre-check must not
    depend on built workspace output, or it would need a build before the gate — which would
@@ -1932,6 +1961,12 @@ asserts one occurrence in the phase section and zero in the block.
 
 **Environment**: local developer host and the existing CI `ts-test` / `ts-aggregate` jobs.
 No staging, no service, no network, no credential, no `$HOME` read.
+
+**Modules under test and their suites** — `scripts/checks/changeset/classification.ts` (the
+classification core, exercised by `tests/checks/changeset-classification.test.ts` through the
+`CLASSIFICATION_MODULE` constant) and `scripts/checks/changeset-precheck.ts` (the CLI entry,
+exercised by `tests/checks/changeset-precheck.test.ts`). The core is imported in-process; the
+entry is spawned as a child process. Neither is imported from built output.
 
 **Fixture roots** — every fixture is created with `mkdtempSync` under the repository scratch
 root `REPO_ROOT/tmp/tmpdir/` (the `TMPDIR=$PWD/tmp/tmpdir` convention recorded in the pm-notes,
@@ -1987,7 +2022,7 @@ fresh fixture rather than a shared one, so a failure in one cannot perturb the o
 
 | TC ID | Test file | Status | Notes |
 |---|---|---|---|
-| 001–013 | `tests/checks/changeset-classification.test.ts` (new) | To Implement | Pure core + case table + mutants; imports `CLASSIFICATION_MODULE` (TR-1) and reuses `mutateArrowFunction` from `privacy-support.ts` (TR-4). |
+| 001–013 | `tests/checks/changeset-classification.test.ts` (new) over `scripts/checks/changeset/classification.ts` | To Implement | Pure core + case table + mutants; imports `CLASSIFICATION_MODULE` (TR-1) and reuses `mutateArrowFunction` from `privacy-support.ts` (TR-4). The core sits in a subdirectory because `scripts/checks/ci-topology.ts` requires top-level `scripts/checks/*.ts` basenames to be aggregate- or CI-invoked. |
 | 020–031 | `tests/checks/changeset-precheck.test.ts` (new) | To Implement | Uses `createReleaseRepo`; spawns the pre-check by absolute script path with `process.execPath`. |
 | 040–046, 071 | `tests/checks/changeset-release-verdict.test.ts` (new) | To Implement | Imports the delivered `parseChangeset` / `validateChangeset` / `preExistingViolations` and the new pure verdict (TR-2). |
 | 050–058 | `tests/gate/changeset-precheck-wiring.test.ts` (new) | To Implement | Imports `runBattery`, `TIMING_FLAGS`, `TIMING_PATH_RELATIVE`, `NAMED_CHECKS`, `validate as validateScriptSurface`; reuses `childGreen`/`childRed` fixtures from `tests/fixtures/gate/scripts/`. |
@@ -2095,6 +2130,7 @@ aggregate step, no new CI job, and no re-balancing of the battery.
 | 1.1 | 2026-12-02 | `@test-plan-writer` | Aligned to spec revision 1.1 without changing case ids, the case count, the latency contract, the fixture strategy, the four aggregate literals or the AC coverage matrix. TC-CHGSET-008 now asserts the spec's deletion contract (one changed path at the deleted path, classified like any other); TC-CHGSET-009 asserts the spec's rename contract (both endpoints, or a deletion plus an addition, so a cross-boundary rename is release-affecting) and adds a `doc → scripts` pair; TC-CHGSET-013 cites AC-F5-1's path-order clause as the criterion it proves; TA-4 restates the rename contract as the spec's; OQ-1 and OQ-2 marked Resolved, OQ-3 and OQ-6 marked Closed, OQ-4 and OQ-5 unchanged; §1.2 records that no spec gap remains blocking. |
 | 1.2 | 2026-12-02 | `@test-plan-writer` | Reconciled with the implementation plan's placement readings N1–N4 (the plan's placement-note set is N1–N5; N5 is DEC-6 wording and is out of scope here). TR-3 now states the resolved default anchor precisely: `origin/main-tools`, the delivered suite's anchor and the ref both CI jobs fetch, because a local-branch-only default would answer `cannot-classify` in CI, with fixtures passing `--base` explicitly (N4). TC-CHGSET-054 now requires a `refs/remotes/origin/main-tools` ref at the fixture baseline and spawns the entry with no `--base`, so it exercises the production default (N2). TC-CHGSET-056 now states its real method: a recording `pnpm` stub (exit 0) satisfies the three prefix steps while the pre-check step runs the real entry, and the recorder plus the absent sentinel prove the `&&` stop with the pre-check's own code and message (N3). TC-CHGSET-062 now names the `**Delivery mode**` block as the asserted window, asserts the LAST occurrence of P1, and asserts exactly one occurrence there and none in `### 6) delivery`; the group-E phrase contract now names the two conformance pins it shares (N1). §2 line anchors corrected: `AGGREGATE` at line 29, `PINNED_CHECK` at line 21. Case ids, the 50-case count, the AC coverage matrix, the latency contract and the fixture strategy are unchanged. |
 | 1.3 | 2026-12-02 | `@test-plan-writer` | Closes the four findings of DoR iteration 1 (NOT_READY). (1) major, cross-artifact: TC-CHGSET-062 is re-cut to the `### 6) delivery` section — the window is that heading to the next `### ` heading, with exactly one occurrence of P1 inside it — and, because the corrected AC-F4-1 now states the exclusion, zero occurrences inside the `**Delivery mode**` block; the earlier reading (phrase in the block, zero in the phase section, per plan N1) is superseded. (2) critical, plan/code-area coverage: TC-CHGSET-057 now covers six assertion groups in five suites — `gate-wiring-invariants` (step count, first-five slice, no-`scripts/gate/`, plus TC-GWIRE-005's `["yaml"]` import pin, which must stay untouched because the runner spawns rather than imports the pre-check), `privacy-ci-wiring`, `ci-checks` (main literal **and** the GH-422 exact 15-step list), `license-ci-binding`, and `milestone-gate` (first-five slice, `parts[NAMED_CHECKS.length]` tripwire, `memoryIndex`, `parts.length`); the two first-five slices are re-derived as order assertions because any insertion before `pnpm test` breaks them, and the milestone indices shift by one. (3) minor: TC-CHGSET-071 drops the moving-base byte comparison to `MERGE_BASE`, keeping the shape assertion and a tree-local `git status` check; byte identity stays the suite's gate-time rule and TC-CHGSET-070/-072's delivery-time evidence. (4) minor: the reference host is now defined (developer/lane host running the battery; the case spawns the pre-check as a child and measures that child), the CI escalation route is stated, and OQ-4's premise is corrected (`bunfig.toml` sets no concurrency; Bun runs files sequentially, so the residual risk is host CPU contention). Case ids, the 50-case count, the 14-AC coverage matrix, the latency bound and the aggregate pin set (six groups in five suites) are unchanged. |
+| 1.4 | 2026-12-02 | `@test-plan-writer` | Closes DoR iteration 2's two items against this plan. (1) critical, shared with the implementation plan: the classification core's path is now `scripts/checks/changeset/classification.ts`, not a top-level `scripts/checks/*.ts` file. `scripts/checks/ci-topology.ts` (lines 341–355) scans top-level entries only and fails any basename the aggregate or a CI job does not name; the core is a library and is never invoked, so it moves into a subdirectory (the `scripts/checks/id-prefix/register-loader.ts` precedent) while the one top-level file this change adds, `scripts/checks/changeset-precheck.ts`, is the aggregate-invoked entry and passes the same scan. The path and the rationale are stated in TR-1 (first naming), TR-3, TR-4, the §2 reference rows (which gained `ci-topology.ts` and the module), the §4 layer row, the §6 module listing, the §7 mapping row, TC-CHGSET-080's import scan and the case preconditions that name `CLASSIFICATION_MODULE`; the test file `tests/checks/changeset-classification.test.ts` is unchanged. (2) nit: TC-CHGSET-054 gains a non-vacuity guard — the satisfied arm must assert the timing scratch file is written and parses with `version` and `files`, so the missing-changeset arm's absent-file signal is meaningful, and the case fails if the satisfied arm cannot write it. Case ids, the 50-case count, the 14-AC coverage matrix, the latency contract and the six assertion groups in five suites are unchanged. |
 
 ## 10. Test Execution Log
 
