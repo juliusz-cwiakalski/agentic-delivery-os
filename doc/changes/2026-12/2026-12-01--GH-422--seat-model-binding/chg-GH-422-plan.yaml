@@ -2,15 +2,16 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
-# Plan revision v1.13 (2026-12-02): identifier correction only. The successor
-# decision record this plan's phase 2 stages is renumbered TDR-0081 ->
-# TDR-0082, because the main-tools merge brought GH-424's own TDR-0081 (the
-# gate-battery record, landed at a48f9ff26 before this branch was cut) and the
-# later, unlanded allocation yields, as ADR-0013 did at the GH-349 merge.
-# Phase ids, order, kinds, titles, summaries, scopes, verify lines, exit
-# criteria and progress are unchanged; no phase was added, removed or
-# renumbered, and no declared scope entry moves except the record's own file
-# name.
+# Plan revision v1.13 (2026-12-02): the current revision, an identifier
+# correction only, and this row supersedes v1.12's "the current revision"
+# label rather than rewriting it. The successor decision record this plan's
+# phase 2 stages is renumbered TDR-0081 -> TDR-0082, because the main-tools
+# merge brought GH-424's own TDR-0081 (the gate-battery record, landed at
+# a48f9ff26 before this branch was cut) and the later, unlanded allocation
+# yields, as ADR-0013 did at the GH-349 merge. Phase ids, order, kinds,
+# titles, summaries, scopes, verify lines, exit criteria and progress are
+# unchanged; no phase was added, removed or renumbered, and no declared scope
+# entry moves except the record's own file name.
 #
 # Plan revision v1.12 (2026-12-02): the current revision, appended by the
 # reviewer from code-review/review-iter-2.yaml (FAIL at HEAD c0a33289: 3

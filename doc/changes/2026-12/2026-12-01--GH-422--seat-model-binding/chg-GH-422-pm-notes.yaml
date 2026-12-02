@@ -1207,3 +1207,102 @@ notes:
       outside the declared scope changed.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Base integration at the resumed quality_gates phase, commit fd2a46ce8
+      (merge of origin/main-tools 685815437 into the branch, whose merge-base
+      was 571c9353c). The base moved by two commits: d386325b2 (GH-434, the
+      typed change working state and cost behaviour) and 685815437 (GH-424, the
+      battery duration and affected-test selection). Twenty paths had changed on
+      both sides; thirteen auto-merged and were verified rather than trusted
+      (`doc/00-index.md`, `doc/decisions/00-register.md`, `package.json`,
+      `packages/cli/src/edge.ts`, `packages/cli/src/production.ts`,
+      `packages/core/src/contracts/index.ts`, `packages/core/src/index.ts`,
+      `tests/checks/milestone-gate.test.ts`,
+      `tests/fixtures/dispatch/operator/contract-baseline.ts`,
+      `tests/fixtures/events/state-additivity-baseline.json`,
+      `tests/structure/content-inventory.test.ts`,
+      `tests/structure/entrypoint-bin.test.ts`, `tests/structure/inventory.json`),
+      and both sides' members are present in the two barrels, the CLI edge and
+      the production composition. Seven conflicted textually and were resolved
+      keeping both sides' substance, never dropping one to clear the marker:
+      `doc/decisions/00-index.md`, four `doc/spec/features/*` pages
+      (`feature-agents-and-commands`, `feature-event-taxonomy`,
+      `feature-result-contract`, `feature-state-layer`),
+      `tests/checks/privacy-ci-wiring.test.ts` (the aggregate step list keeps
+      GH-422's `harness-seat-binding.ts` step and GH-424's battery `test`
+      wrapper) and `tests/fixtures/ports/v1-contract-inventory.json` (the union
+      of contract names, duplicate-free, 3 346 entries parses). Two follow-up
+      pins were repaired in cf79cdecc through the commit primitive: the seat
+      binding vocabulary suite's ERROR_TABLE pin 177 -> 186 (#434's nine typed
+      working-state rows) and the gate-wiring aggregate-step pin 15 -> 16
+      (GH-422's own new step). Verify on the merged tree: targeted suites 2 372
+      pass then 111 pass after the repair, and the aggregate
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 with 14 169 pass, 0 fail, the
+      invariant reading `0 findings over 25 roster agents, 1 discovered
+      configurations`. Protected paths are byte-identical to the pre-merge head
+      (`git diff a976d8048 -- .github/workflows/ci.yml .opencode/opencode.jsonc`
+      empty) and `.opencode/agent/ceo.md` and
+      `.opencode/agent/ceo-assistant.md` are byte-identical to main-tools.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Ruling R23 (the duplicate decision identifier the merge exposed). Both
+      branches independently allocated TDR-0081: GH-424's gate-battery record
+      (`doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md`,
+      dated 2026-11-30, landed on main-tools at a48f9ff26 before this branch was
+      cut) and this change's seat-binding record (dated 2026-12-01, not yet
+      landed). The merge put both rows in `doc/decisions/00-index.md`. The LATER
+      and UNLANDED allocation yields: this change's record is renumbered
+      TDR-0081 -> TDR-0082, following the register's own documented precedent in
+      the same file (ADR-0013 renumbered from ADR-0012 when the GH-349 merge
+      brought upstream's ADR-0012; TDR-0057…0062 then TDR-0058…0063 at the
+      GH-348 and GH-354 merges). The record, its file name, its index row (with
+      the malformed link fixed) and register prose, the eleven current-truth
+      `related_decisions` lists and the six change artifacts follow the new
+      identifier; the GH-424 record, its row and its artifacts are untouched,
+      and the point-in-time `readiness-review/` and `code-review/` records keep
+      the identifier they were written under. No clause, constraint, decision or
+      status moves. Landed in 3f7b115af (record, index, register and the eleven
+      `related_decisions` lists) and cd4f36181 (the change artifacts and their
+      three revision-log rows). Verify: `bun test
+      tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
+      83 pass, `bun test tests/structure` 2 148 pass, and `jaiship plan validate
+      GH-422` valid with `jaiship lint plan GH-422` valid.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Ruling R24 (the review of record at resume). The persisted review artifact
+      is `code-review/review-iter-2.yaml`, `status: FAIL`, `reviewed_head:
+      c0a332897`, three high findings (F-1 the silent walk bound, F-2 the
+      unasserted held-session arm, F-3 the unasserted composed-path injection)
+      and `next_step: EXECUTE_REMEDIATION_PHASE`. The `review_fix` phase was
+      completed at 2026-12-01T23:53:28.955Z, which is BEFORE the remediation
+      landed (f86adaee6 appended plan phase 11 and the review artifact; a976d8048
+      carries the remediation itself), so no review iteration has ever verified
+      the remediation and the phase's completion is not backed by a PASS. The
+      resumed lane does not re-do the phase's work, and it does not ship a FAIL
+      verdict of record either: ONE closing review iteration (iteration 3) runs
+      on the post-merge, post-renumber head, over both the remediation and the
+      merge resolution, and its verdict is recorded here. If it returns FAIL the
+      findings are remediated and re-reviewed; if it PASSes the phase's
+      completion stands with the verdict named.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Retro (how the lane reached quality_gates without a passing review). Three
+      process faults stack here. (1) `review_fix` was completed on a FAIL
+      artifact 2m42s after the reviewer wrote it, with the remediation appended
+      as a plan phase instead of the phase's own loop running to a verdict; the
+      lifecycle state then read "complete" for a phase whose exit condition the
+      policy states as PASS. (2) The lane was interrupted after the remediation
+      commit and resumed through a lane-state repair, so the interruption was
+      invisible in the phase state and only the review artifact recorded it. (3)
+      Two independent branches allocated the same decision id in the same day
+      with no allocation check, which no gate catches and which a merge reveals
+      only as two rows in the index; the register documents the remedy but
+      nothing enforces the invariant. Each fault is cheap to prevent at its own
+      layer: complete a phase only on its stated verdict, have the resume read
+      the phase's own evidence rather than its timestamp, and check id
+      allocation against the tree at the moment of allocation.
+    type: retro
+    date: "2026-12-02"
