@@ -510,3 +510,26 @@ notes:
       git status --porcelain shows no edit to it (TC-071).
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 5 (runner wiring) COMPLETE, commit 309446765. Added the
+      optional `preCheck` seam (PreCheckAnswer) to RunOptions and the pre-spawn
+      gate in runBattery, and wired the REAL pre-check in runRunCommand by
+      SPAWNING scripts/checks/changeset-precheck.ts at a module-relative path
+      with cwd = root (never imported; no second hard-coded base or cwd-relative
+      path). The PRE_SPAWN_FAILURE_EXIT_CODE comment and the runBattery
+      docstring state the pre-check arm: exit 1 also means a gate precondition
+      failed and no test ran, while 2 keeps its meaning for cannot-classify and
+      the existing pre-spawn refusals. Added
+      tests/gate/changeset-precheck-wiring.test.ts (TC-CHGSET-050..054 and the
+      TC-CHGSET-080 manifest half). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-precheck-wiring -> 6 pass, 0 fail; the five delivered gate
+      suites (battery-durations-run/-render, affected-declaration/-select,
+      gate-wiring-invariants) -> 96 pass, 0 fail, so TC-RUN-001..008 and
+      TC-GWIRE-005's ["yaml"] import pin are untouched and green; pnpm typecheck
+      green; pnpm lint exit 0; git diff --check clean. TC-CHGSET-054 proved the
+      process-level wiring: the real `run` entry against a fixture with
+      refs/remotes/origin/main-tools signals nothing on a missing changeset
+      (sentinel absent, timing file absent) and exactly one spawn when satisfied
+      (sentinel once, timing file written).
+    type: info
+    date: "2026-12-02"

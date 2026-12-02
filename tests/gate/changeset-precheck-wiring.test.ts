@@ -14,9 +14,23 @@
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { BASH_JOBS, TS_JOBS } from "../../scripts/checks/ci-topology";
+import {
+  ALTERNATE_AGGREGATES,
+  NAMED_CHECKS,
+  validate as validateScriptSurface,
+} from "../../scripts/checks/script-surface";
 import {
   type ChildRunner,
   DATA_FILE_RELATIVE,
@@ -26,7 +40,7 @@ import {
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
 } from "../../scripts/gate/battery-durations";
-import { createReleaseRepo } from "../checks/changeset-support";
+import { createReleaseRepo, PRECHECK_PATH } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
 
 const ROOT = process.cwd();
@@ -257,5 +271,184 @@ describe("TC-CHGSET-080 the manifest half: no new dependency and an unchanged lo
       importers?: Record<string, unknown>;
     };
     expect(sorted(Object.keys(lock.importers ?? {}))).toEqual(sorted(DELIVERED_IMPORTERS));
+  });
+});
+
+const PRECHECK_COMMAND = "bun run scripts/checks/changeset-precheck.ts";
+const MEMBER = "bun run scripts/checks/harness-seat-binding.ts";
+
+const manifestScripts = (): Record<string, string> =>
+  (
+    JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      scripts?: Record<string, string>;
+    }
+  ).scripts ?? {};
+
+const aggregateSteps = (): string[] => (manifestScripts().check ?? "").split(" && ");
+
+const orderHolds = (steps: string[]): boolean => {
+  if (steps.filter((step) => step === PRECHECK_COMMAND).length !== 1) return false;
+  if (!(steps.indexOf(PRECHECK_COMMAND) < steps.indexOf("pnpm test"))) return false;
+  let cursor = -1;
+  for (const name of NAMED_CHECKS) {
+    const index = steps.findIndex((step, at) => at > cursor && step.includes(name));
+    if (index <= cursor) return false;
+    cursor = index;
+  }
+  return true;
+};
+
+const importSpecifiers = (source: string): string[] =>
+  [...source.matchAll(/(?:from|import)\s+"([^"]+)"/g)].map((match) => match[1] ?? "");
+
+describe("TC-CHGSET-055 the aggregate runs the pre-check before the test step", () => {
+  test("exactly one pre-check step sits immediately before the test step and the invariants survive", () => {
+    const steps = aggregateSteps();
+    expect(steps.filter((step) => step === PRECHECK_COMMAND)).toHaveLength(1);
+    expect(steps.indexOf(PRECHECK_COMMAND)).toBe(3);
+    expect(steps.indexOf(PRECHECK_COMMAND)).toBeLessThan(steps.indexOf("pnpm test"));
+    expect(steps.length).toBe(17);
+    expect(orderHolds(steps)).toBe(true);
+    const aggregate = manifestScripts().check ?? "";
+    for (const bypass of ["|| true", "--no-verify", "--passWithNoTests", "--filter", "--bail"]) {
+      expect(aggregate).not.toContain(bypass);
+    }
+    expect(aggregate).not.toContain("scripts/gate/");
+    expect(aggregate).toContain("scripts/checks/exports-parity.ts");
+  });
+});
+
+describe("TC-CHGSET-056 the aggregate stops at the failing pre-check step", () => {
+  test("the chain-prefix execution stops at the pre-check with its own code and never reaches the sentinel", () => {
+    const repo = createReleaseRepo({
+      committed: { "package.json": "{}\n" },
+      branchChanges: { "packages/core/src/added.ts": "export const added = 1;\n" },
+      remoteBase: true,
+    });
+    try {
+      const stubDirectory = mkdtempSync(join(ROOT, "tmp/tmpdir/gate-423-pnpmstub-"));
+      const recorder = join(stubDirectory, "recorder.txt");
+      const stub = join(stubDirectory, "pnpm");
+      writeFileSync(stub, `#!/bin/sh\nprintf '%s %s\\n' "pnpm" "$*" >> "${recorder}"\nexit 0\n`);
+      chmodSync(stub, 0o755);
+
+      const marker = join(repo.root, "sentinel-marker.txt");
+      const steps = aggregateSteps();
+      const precheckIndex = steps.indexOf(PRECHECK_COMMAND);
+      const executedPrefix = steps
+        .slice(0, precheckIndex + 1)
+        .join(" && ")
+        .replace(PRECHECK_COMMAND, `bun run ${join(ROOT, PRECHECK_PATH)}`);
+      const command = `${executedPrefix} && printf done > '${marker}'`;
+      const result = spawnSync("sh", ["-c", command], {
+        cwd: repo.root,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${stubDirectory}:${process.env.PATH ?? ""}` },
+      });
+      expect(result.status).toBe(1);
+      expect(`${result.stdout ?? ""}${result.stderr ?? ""}`).toContain("missing changeset");
+      expect(existsSync(marker)).toBe(false);
+      const recorded = existsSync(recorder) ? readFileSync(recorder, "utf8") : "";
+      expect(recorded.split("\n").filter((line) => line.length > 0)).toEqual([
+        "pnpm lint",
+        "pnpm format:check",
+        "pnpm typecheck",
+      ]);
+    } finally {
+      repo.cleanup();
+    }
+  });
+});
+
+describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned with intent preserved", () => {
+  test("the equality literals are identical and equal to the manifest", () => {
+    const aggregate = manifestScripts().check ?? "";
+    for (const relative of [
+      "tests/checks/privacy-ci-wiring.test.ts",
+      "tests/checks/ci-checks.test.ts",
+      "tests/checks/license-ci-binding.test.ts",
+    ]) {
+      const source = readFileSync(join(ROOT, relative), "utf8");
+      expect(source, relative).toContain(aggregate);
+    }
+  });
+
+  test("the structural pins moved together and the count assertions were replaced, not deleted", () => {
+    const gateWiring = readFileSync(
+      join(ROOT, "tests/gate/gate-wiring-invariants.test.ts"),
+      "utf8",
+    );
+    const milestone = readFileSync(join(ROOT, "tests/checks/milestone-gate.test.ts"), "utf8");
+    expect(gateWiring).toContain("steps.length).toBe(17)");
+    expect(milestone).toContain("parts.length).toBe(");
+    for (const source of [gateWiring, milestone]) {
+      expect(source).toContain("scripts/gate/");
+      expect(source).toContain(PRECHECK_COMMAND);
+      expect(source).toContain("pnpm test");
+    }
+    // The GH-422 `without` list carries 16 entries with the pre-check at index 3.
+    const without = aggregateSteps().filter((step) => step !== MEMBER);
+    expect(without).toHaveLength(16);
+    expect(without.indexOf(PRECHECK_COMMAND)).toBe(3);
+  });
+
+  test("the import pin is unchanged and script-surface validates", () => {
+    const toolSource = readFileSync(join(ROOT, RUNNER_PATH), "utf8");
+    const nonBuiltin = importSpecifiers(toolSource).filter(
+      (specifier) => !specifier.startsWith("node:"),
+    );
+    expect(nonBuiltin).toEqual(["yaml"]);
+    expect(validateScriptSurface(ROOT)).toEqual([]);
+    for (const alternate of ALTERNATE_AGGREGATES) {
+      expect(manifestScripts()[alternate]).toBeUndefined();
+    }
+  });
+
+  test("mutations that remove the step, move it after the test step, or import the pre-check are caught", () => {
+    const steps = aggregateSteps();
+    expect(orderHolds(steps)).toBe(true);
+    expect(orderHolds(steps.filter((step) => step !== PRECHECK_COMMAND))).toBe(false);
+    const moved = steps.filter((step) => step !== PRECHECK_COMMAND);
+    moved.splice(moved.indexOf("pnpm test") + 1, 0, PRECHECK_COMMAND);
+    expect(orderHolds(moved)).toBe(false);
+
+    const toolSource = `${readFileSync(join(ROOT, RUNNER_PATH), "utf8")}\nimport { BASE_ANCHOR } from "../checks/changeset/classification";\n`;
+    const mutatedNonBuiltin = importSpecifiers(toolSource).filter(
+      (specifier) => !specifier.startsWith("node:"),
+    );
+    expect(mutatedNonBuiltin.sort()).not.toEqual(["yaml"]);
+  });
+});
+
+describe("TC-CHGSET-058 no CI job changes and both pre-check jobs still fetch the base", () => {
+  const CI_PATH = ".github/workflows/ci.yml";
+
+  const jobBlock = (text: string, jobId: string): string => {
+    const lines = text.split("\n");
+    const start = lines.findIndex((line) => line === `  ${jobId}:`);
+    if (start < 0) return "";
+    let end = lines.length;
+    for (let index = start + 1; index < lines.length; index += 1) {
+      if (/^ {2}[a-z0-9-]+:\s*$/.test(lines[index] as string)) {
+        end = index;
+        break;
+      }
+    }
+    return lines.slice(start, end).join("\n");
+  };
+
+  test("the job set is unchanged and both pre-check jobs fetch the base", () => {
+    const text = readFileSync(join(ROOT, CI_PATH), "utf8");
+    const workflow = parseYaml(text) as { jobs?: Record<string, unknown> };
+    expect(Object.keys(workflow.jobs ?? {}).sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
+    const aggregate = jobBlock(text, "ts-aggregate");
+    expect(aggregate).toContain("pnpm check");
+    expect(aggregate).toContain("git fetch --no-tags origin main-tools");
+    const test = jobBlock(text, "ts-test");
+    expect(test).toContain("git fetch --no-tags origin main-tools");
+    for (const job of [aggregate, test]) {
+      expect(job).not.toContain("continue-on-error");
+      expect(job).not.toContain("|| true");
+    }
   });
 });
