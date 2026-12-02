@@ -15,7 +15,7 @@ change:
     - refactor
     - installer
     - m4
-  version_impact: patch
+  version_impact: minor
   audience: internal
   security_impact: low
   risk_level: medium
@@ -62,7 +62,7 @@ Read-only inventory and harness probes were taken on 2026-12-02 against the chec
 | Harness resolution | `opencode debug agents` resolves all 25 repository agents and exposes `permissions`, `request.body`, `mode`, `hidden`, `steps`, and `system`; V1 `tools`/`permission` are translated to permission rules and V1 sampling is preserved in the inert `request.body` |
 | Ambient probe | the same probe listed 64 agents (25 repository, 7 built-in, 32 ambient) and every repository rule appeared twice, because the global and project definition copies both load; `opencode debug config` lists the global, workspace, and checkout configuration documents |
 | Installed layout | the global install lands in `~/.config/opencode/agent/` and `~/.config/opencode/command/`; the plural `agents/`/`commands/` directories do not exist there |
-| Path-reference sweep | 31 test files / 87 references, 16 script files / 63 references, 3 package files / 8 references, 45 generated plugin files / 99 references, 14 spec pages / 90 references, 8 guides / 17 direct references plus the onboarding guide named by the doc register, plus root and handbook references (see §16.1) |
+| Path-reference sweep | 31 test files / 87 references, 16 script files / 63 references, 3 package files / 8 references, 46 generated plugin files / 99 references, 14 spec pages / 90 references, 8 guides / 17 direct references plus the onboarding guide named by the doc register, plus root and handbook references (see §16.1) |
 
 Cross-check against the delivered current truth:
 
@@ -316,7 +316,7 @@ The `install status` definitions-revision clause is **not delivered**. It belong
 
 Every in-repository consumer of the singular roots moves. The sweep covers the five surfaces in §16.1 and adds four non-vacuity guards:
 
-- Prompt conformance: its inventory roots and prompt paths point at the plural directories, and a declared root that is absent or empty is a finding, not a silent pass.
+- Prompt conformance: its inventory roots and prompt paths point at the plural directories, and a declared root that is absent or empty is a finding, not a silent pass; its non-vacuity/coverage test asserts that all 45 definition files under the plural roots are visited, while the check's own success line stays as delivered.
 - Vocabulary conformance: its governed markdown roots point at the plural directories, with the same absent-root protection.
 - Seat binding: the checkout roster reads `.opencode/agents` and reports 25 identities; an absent or empty definitions directory is a finding, not an empty roster.
 - CLI checkout roster: the dispatch admission read points at `.opencode/agents`; the existing behaviour that a missing directory is an empty source stays, but the composition path is the new directory, and a structure test asserts the 25 identities are seen.
@@ -475,7 +475,7 @@ This change adds no production telemetry, metric, or trace. The observable surfa
 | RSK-3 | Appending a model variant for sampling changes the binding and hits an unknown variant on an adopter's model | H | M | Ruling C2: drop the inert fields; keep the `{env:...}` references and the `claude.model` hints unchanged | Sampling remains absent, as it is effectively absent today |
 | RSK-4 | The move touches `ceo.md` and `ceo-assistant.md`, which the repository merge bar protects | H | M | The owner authorized a format-only migration after a hand review of the exact diff (CEO-D-171); the PR states the authorization and leaves merge authority with the owner | Merge still requires the owner's hand review |
 | RSK-5 | The native `subagent` name changes command background behaviour relative to V1 | M | L | The supported harness already translates `subtask: true` to background delegation; the rename keeps the same boolean; `bootstrap` keeps `subagent: false` | A harness regression outside the pinned window is out of contract |
-| RSK-6 | Adding an invariant to the aggregate chain and the CI job breaks pinned topology and chain strings | M | H | The change updates the named pinned tests and the workflow-topology fixture in the same delivery | A missed pin fails CI visibly, not silently |
+| RSK-6 | Adding an invariant to the aggregate chain and the CI job breaks pinned topology, chain, and count strings | M | H | The change updates the named pinned tests (`ci-checks`, `license-ci-binding`, `privacy-ci-wiring`, `id-prefix-register-binding`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`, `ci-wiring`) in the same delivery | A missed pin fails CI visibly, not silently |
 | RSK-7 | A reader "fixes" `image-generator`'s `edit deny` to `allow` because the V1 file said `write: true` | H | M | The declaration golden records the observed resolved effect and the static test pins it; the spec states the collapse rule and the evidence | A deliberate broadening would still pass if the golden is edited with it; review must treat the golden as a security surface |
 | RSK-8 | A stale singular path survives in a less obvious consumer, silently disabling a gate | H | M | The §16.1 sweep, the four non-vacuity guards, and the current-truth phrase table | Some prose mention may remain; the phrase table's stale scan is scoped to the named pages |
 
@@ -588,7 +588,9 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `tests/checks/changeset-lifecycle-guidance.test.ts` | Prompt paths read for the guidance phrases |
 | `tests/gate/changeset-precheck-wiring.test.ts` | Aggregate-chain string |
 | `tests/checks/id-prefix-register-binding.test.ts` | Aggregate-chain string |
-| `tests/fixtures/pins/workflow-topology.json` | `checkNames` registration for the new test |
+| `tests/checks/ci-wiring.test.ts` | May gain a block for the invariant's own wiring |
+| `tests/gate/gate-wiring-invariants.test.ts` | Aggregate step count and first-five slice move by exactly the new step |
+| `tests/checks/milestone-gate.test.ts` | `parts.length` formula and `memoryIndex`/allowlist indices move by exactly the new step |
 | `.github/workflows/ci.yml` | `ts-invariants` step for the new invariant |
 | `package.json` | Aggregate `check` chain member and any named script alias |
 | `.ai/agent/code-review-instructions.md` | Two-stack path statement |
@@ -606,7 +608,6 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/spec/features/feature-cli-entrypoint.md` | Required phase-7 page: path references |
 | `doc/spec/features/feature-quality-gates-and-pr.md` | Path references only; reconcile if still stale |
 | `doc/spec/features/feature-milestone-governance.md` | Path references only; reconcile if still stale |
-| `doc/spec/features/feature-bootstrapper.md` | Path references only; reconcile if still stale |
 | `doc/spec/features/feature-vocabulary-conformance.md` | Governed-root statement; reconcile |
 | `doc/spec/features/feature-decision-records.md` | Path references only; reconcile if still stale |
 | `doc/spec/features/feature-autonomous-delivery.md` | Path references only; reconcile if still stale |
@@ -624,10 +625,12 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/00-index.md` | 2 references |
 | `doc/overview/glossary.md` | 3 references |
 | `doc/planning/oss-tooling/milestones/{m1,m4}/commands/*.md` | Only where a definition path is stated |
-| `.ados-claude/**` | 45 generated files / 99 source-path references; regenerated only, never hand-edited |
+| `.ados-claude/**` | 46 generated files (25 agents + 20 skills + the manifest) / 99 source-path references; regenerated only, never hand-edited |
 | `.changeset/<new>.md` | New changeset for the five fixed packages |
 | `doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.{json,md}` | New evidence artifacts |
 | `doc/decisions/**`, older `doc/changes/**` | Not rewritten; historical records keep their wording and date |
+
+Pinned-string convention: `tests/checks/license-ci-binding.test.ts` and `tests/checks/privacy-ci-wiring.test.ts` pin the aggregate chain string against `origin/main-tools...HEAD`. This change updates only the exact-string delta and leaves that anchor unchanged.
 
 #### 16.1.1 Current-Truth Phrase Table (phase 7)
 
@@ -656,7 +659,7 @@ The single source for the phase-7 scan over the pages below. Historical decision
 
 ### 16.2 Release and Changeset Note
 
-The change edits release-affecting surfaces, so it adds one changeset before the first gate run. The five packages in the fixed group (`@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp`, `@delivery-os/opencode`) carry the same `patch` bump. The change is behaviour-preserving: no public command grammar, record shape, or error identity moves. Release notes state the definition layout change, the installer's plural destinations, the duplicate-directory condition for an adopter who reinstalls without removing the prior directories, and that the `install status` definitions-revision report is not part of this release (#415).
+The change edits release-affecting surfaces, so it adds one changeset before the first gate run. The five packages in the fixed group (`@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp`, `@delivery-os/opencode`) carry the same `minor` bump, as the delivered additivity invariant requires of every added changeset. The change is behaviour-preserving: no public command grammar, record shape, or error identity moves. Release notes state the definition layout change, the installer's plural destinations, the duplicate-directory condition for an adopter who reinstalls without removing the prior directories, and that the `install status` definitions-revision report is not part of this release (#415).
 
 ## 17. ACCEPTANCE CRITERIA
 
@@ -672,18 +675,18 @@ Every criterion is mechanically checkable by the named test, fixture, command, o
 | AC-6 | **Given** `image-generator`, **when** its converted `permissions` are read, **then** the collapsed `edit` effect is `deny` (the harness-resolved V1 effect), and the spec/decision record states why it is not widened to allow | F-4, DEC-4 |
 | AC-7 | **Given** the four sampling agents, **when** the converted files are read, **then** `temperature`, `reasoningEffort`, `textVerbosity`, `effort`, and their commented siblings are absent, `request` is not introduced, and `steps` is retained; the inert equivalence is stated in the spec and the reconciled page | F-5, NFR-5 |
 | AC-8 | **Given** a V1 key injected into any file under the new roots, **when** the invariant runs, **then** it exits 1 naming the file, line, and key; the delivered tree exits 0; two runs are identical; an absent/empty root or a singular directory fails; the mutation test asserts exactly the injected findings | F-6, NFR-1, NFR-3 |
-| AC-9 | **Given** the aggregate `check` chain and the CI `ts-invariants` job, **when** they are read, **then** the invariant is invoked by name exactly once in the chain, as its own step in the job, with no bypass; the pinned chain/topology tests are updated and green | F-6, NFR-2 |
+| AC-9 | **Given** the aggregate `check` chain and the CI `ts-invariants` job, **when** they are read, **then** the invariant is invoked by name exactly once in the chain, as its own step in the job, with no bypass; the pinned chain and count tests (`ci-checks`, `license-ci-binding`, `privacy-ci-wiring`, `id-prefix-register-binding`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`) are updated by the exact step delta and green, and `ci-wiring` may gain a block for the invariant's own wiring | F-6, NFR-2 |
 | AC-10 | **Given** the reference host with `opencode v2.3.2`, **when** the fixture runs against the isolated scratch project, **then** all 25 repository agents resolve, `mode`/`hidden` match, `steps` equals the declared value or is `null`/absent, `system` matches, and for every declaration-bearing agent (*N* > 0) the last *N* resolved rules equal the file's declared sequence; for the other 17 (*N* = 0) no tail is compared and only resolution is required | F-7, NFR-6 |
 | AC-11 | **Given** one declared rule removed from a copied agent file, **when** the fixture runs, **then** it exits 1 naming the agent and the rule; without the harness binary it exits 2 unless `--allow-skip`, and it never reports success on a mismatch | F-7, NFR-6 |
 | AC-12 | **Given** CI without a harness binary, **when** the static declaration test runs, **then** it recomputes every declaration from the golden, compares it with every agent file, fails by name on a removed rule or a removed/extra golden entry, and proves the golden is non-vacuous with the sentinel rules | F-8, NFR-7 |
 | AC-13 | **Given** `scripts/install.sh --global`, **when** it runs, **then** the agent source is `.opencode/agents`, the command source is `.opencode/commands`, the destinations are `~/.config/opencode/agents/` and `.../commands/`, files are copied by name, the detection probes the plural roots, the help text names them, and no destination entry outside the copied names is removed | F-9, NFR-9 |
 | AC-14 | **Given** the completed change, **when** the installer criterion is read, **then** no `install status` definitions-revision behaviour is claimed, and the outstanding clause is recorded with #415 in the spec, the plan, and the phase-7 docs | F-9, DEC-1 |
 | AC-15 | **Given** the moved sources, **when** the plugin is built, **then** `.ados-claude/` regenerates 25 agents, 20 skills, and the manifest with the new source headers; a second build is byte-identical; the CI freshness gate is green; the 1:1 invariant holds | F-10, NFR-8 |
-| AC-16 | **Given** the path sweep, **when** the named scripts, package sources, checks, tests, and fixtures are inspected, **then** no consumer reads a singular root; prompt conformance scans the 45 definition files; vocabulary governs the plural roots; seat binding sees 25 checkout agents; the CLI checkout roster reads `.opencode/agents`; an absent/empty root fails rather than passes | F-11, NFR-3 |
+| AC-16 | **Given** the path sweep, **when** the named scripts, package sources, checks, tests, and fixtures are inspected, **then** no consumer reads a singular root; the prompt-conformance non-vacuity/coverage test asserts that every one of the 45 definition files under the plural roots is visited (a counted walk or a planted file in each root), while the check's own success line stays as delivered; vocabulary governs the plural roots; seat binding sees 25 checkout agents; the CLI checkout roster reads `.opencode/agents`; an absent/empty root fails rather than passes | F-11, NFR-3 |
 | AC-17 | **Given** phase 7, **when** the current-truth pages are reconciled, **then** every page in §16.1.1 contains no stale phrase and contains its required phrases, and the layout, invariant, fixture, sampling rule, installer split, and #415 status are stated | F-12 |
 | AC-18 | **Given** the migration, **when** the configuration and bindings are compared, **then** `.opencode/opencode.jsonc` is byte-identical, the 25 `{env:...}` references and 25 `claude.model` hints are unchanged, no variant is appended, and `HARNESS_SUPPORTED_VERSION_WINDOW` is unchanged | F-13, NFR-10 |
 | AC-19 | **Given** `toolsmith`'s body, **when** read, **then** its authoring examples use `permissions`, `subagent`, the plural paths, and no sampling field or `maxSteps`; the rule, the “subtask usage” step phrase, and both examples name `subagent`, and no body text names the `subtask` field (the generic “subagents/subtasks” context rule may stay because it names no field) | F-14 |
-| AC-20 | **Given** the delivery, **when** the gates run, **then** one `patch` changeset for the five fixed packages is added before the first gate run, the changeset pre-check passes, and `pnpm check` plus CI (including the new invariant and declaration test) are green | F-6, F-8, §16.2 |
+| AC-20 | **Given** the delivery, **when** the gates run, **then** one `minor` changeset for the five fixed packages is added before the first gate run, the changeset pre-check passes, and `pnpm check` plus CI (including the new invariant and declaration test) are green | F-6, F-8, §16.2 |
 | AC-21 | **Given** the 45 delivered bodies, **when** they are diffed against the pre-migration bodies, **then** every agent system body and command template is identical except the `toolsmith` authoring examples, `bootstrap.md`'s one `subtask: false` → `subagent: false` sentence, and the `source` frontmatter link; no other instruction, role, or template sentence is changed | F-2, F-3, NFR-4 |
 | AC-22 | **Given** the fixture code, **when** the tree is inspected and the comparator test runs, **then** `scripts/checks/agent-resolution/compare.ts` is a pure comparator with no I/O or harness call, `scripts/checks/agent-resolution/fixture.ts` implements the documented invocation and exit contract, and `tests/checks/agent-resolution-fixture.test.ts` proves a removed rule, a changed mode, a changed body, a missing roster entry, an ambient-only id, an *N* = 0 agent against a base-policy-only array, and a truncated declared-agent array each fail by name while a clean fixture passes; the subdirectory is not required by `ci-topology.ts` or the aggregate chain; all of it is offline | F-7, NFR-6, NFR-7 |
 | AC-23 | **Given** the invariant's labels, **when** the product error table and result-contract pages are inspected, **then** `definition.frontmatter.v1-key` and `definition.layout` exist only as repository-check labels, no `definition.*` row or identity is added to `packages/core/src/contracts/error-table.ts`, and no result-contract page or declared identity count changes | F-6 |
@@ -790,7 +793,7 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 - Resolved V1 effects: `reviewer`/`readiness-reviewer`/`review-feedback-applier` edit/shell allow; `image-generator` edit deny; `external-researcher` shell and edit deny; `toolsmith` skill allow; `ceo-assistant` web/question deny and subagent limited to `external-researcher`; sampling in `request.body`.
 - A later probe on 2026-12-03 confirmed `debug agents` exposes `steps`: `ceo-assistant` resolves `150`; an agent that declares none resolves `steps: null`.
 - `~/.config/opencode/agent` and `command` exist; `agents` and `commands` do not.
-- Path sweep: 31 test files / 87 references; 16 script files / 63; 3 package files / 8; 45 generated plugin files / 99; 14 spec pages / 90; 8 guides / 17; root docs and handbook as listed.
+- Path sweep: 31 test files / 87 references; 16 script files / 63; 3 package files / 8; 46 generated plugin files / 99; 14 spec pages / 90; 8 guides / 17; root docs and handbook as listed.
 
 ### F. Quality-assurance strategy
 
@@ -810,6 +813,7 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 | Version | Date | Author | Changes |
 |---|---|---|---|
 | 1.0 | 2026-12-02 | spec-writer | Initial specification |
+| 1.1 | 2026-12-03 | spec-writer | Test-planning corrections: the changeset level is `minor` (the delivered additivity invariant); the aggregate pin surface names `gate-wiring-invariants` and `milestone-gate`; AC-16's 45-file scan is proven by a coverage test; 46 generated plugin files; the duplicate `feature-bootstrapper` row and the mistaken `workflow-topology` `checkNames` claim are removed; the pre-existing `origin/main-tools...HEAD` pin anchor is stated. |
 
 ---
 
