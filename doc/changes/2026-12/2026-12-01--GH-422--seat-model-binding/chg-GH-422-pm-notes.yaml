@@ -1498,3 +1498,39 @@ notes:
       carrying the one behaviour change and the durable residuals.
     type: info
     date: "2026-12-02"
+  - text: >-
+      `pr_creation` BLOCKED at the push, by the platform and not by the change.
+      `jaiship sync GH-422` answered `outcome=up-to-date behind=false
+      consumed=false` (base still 685815437, nothing to merge), so the no-work
+      arm applied and the PR tail was entered directly; the branch had never been
+      published (`git ls-remote --heads origin '*GH-422*'` empty, no PR in any
+      state), so `jaiship push GH-422` was run first. It refused twice,
+      `lanePush=failed cause=unclassified` (recorded 2026-12-02T18:24:49.529Z and
+      18:26:26.093Z), and the branch is still absent from the remote. The cause is
+      now established and is not the adapter's: `git push --dry-run` succeeds
+      (credentials, transport and rules resolve), and tracing the real act with
+      `GIT_TRACE_PACKET` captured GitHub's receive-pack refusal verbatim —
+      "refusing to allow an OAuth App to create or update workflow
+      `.github/workflows/ci.yml` without `workflow` scope" — sent as a per-ref
+      `ng` AFTER `unpack ok`, i.e. at ref-update time, which a dry run never
+      reaches. The credential is an OAuth App token whose scopes are
+      `admin:public_key, gist, read:org, repo` — no `workflow` — and this change
+      edits `.github/workflows/ci.yml` (the added seat-binding check step at
+      0167c551), so EVERY push of this branch from this credential is refused,
+      whatever the branch name. Ruled out: the one repository ruleset
+      (`main-protected`) has empty `ref_name` include/exclude and GitHub's
+      evaluator returns `[]` for `main`, `main-tools` and this branch, so it is
+      inert; legacy `main-tools` protection has `block_creations: false` and does
+      not bind `feat/**`; `.husky/_/pre-push` ran and passed. Two real findings
+      fall out for the product's own tracker: the push adapter's closed cause set
+      has no token-scope class, so this refusal collapses to `unclassified` and
+      the raw text is discarded by design; and no dry run can pre-detect a
+      receive-time scope refusal, so the lane cannot avoid spending an attempt to
+      learn it. REMEDY, an owner action and not the lane's: give the credential
+      the `workflow` scope (`gh auth refresh -h github.com -s workflow`) or supply
+      a workflow-scoped token for the push, then re-run `jaiship push GH-422` and
+      the PR tail. Until then: no pull request exists, the branch is not on the
+      remote, nothing is claimed mergeable, and `pr_creation` stays incomplete
+      with the ten earlier phases complete and the gates green at 5d0e61c2c.
+    type: blocker
+    date: "2026-12-02"
