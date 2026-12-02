@@ -7,9 +7,15 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  BASE_ANCHOR,
+  classifyChangedPaths,
+  readChangedPaths,
+  renderMissingChangesetMessage,
+} from "../../scripts/checks/changeset/classification";
 import { ROOT } from "./privacy-support";
 
-const BASE = "origin/main-tools";
+const BASE = BASE_ANCHOR;
 /**
  * The branch under review must add exactly one changeset; its name is the
  * delivery's own choice, so it is derived from the diff against the base
@@ -130,19 +136,77 @@ const baseContents = (): Record<string, string> => {
   return contents;
 };
 
+/**
+ * The pure release verdict (`TR-2`, `F-5`): the same two inputs as the shared
+ * classification core, satisfied or a failure whose message is the shared
+ * missing-changeset verdict. It reads no git itself; the live suite adapts its
+ * reads into it.
+ */
+export type ReleaseVerdict =
+  | { readonly kind: "satisfied" }
+  | { readonly kind: "failure"; readonly message: string };
+
+export type ReleaseVerdictInput = {
+  readonly changedPaths: readonly string[];
+  readonly addedChangesets: readonly string[];
+  readonly preExistingViolations?: readonly string[];
+};
+
+export const releaseVerdict = (input: ReleaseVerdictInput): ReleaseVerdict => {
+  if (input.addedChangesets.length > 1) {
+    return {
+      kind: "failure",
+      message: `release suite: expected exactly one added changeset, found: ${input.addedChangesets.join(", ")}`,
+    };
+  }
+  if ((input.preExistingViolations?.length ?? 0) > 0) {
+    return {
+      kind: "failure",
+      message: `release suite: ${(input.preExistingViolations ?? []).join("; ")}`,
+    };
+  }
+  if (input.addedChangesets.length === 1) return { kind: "satisfied" };
+  const classification = classifyChangedPaths(input.changedPaths, []);
+  if (classification.classification === "documentation-only") return { kind: "satisfied" };
+  return {
+    kind: "failure",
+    message: renderMissingChangesetMessage(classification.releaseAffecting),
+  };
+};
+
+/**
+ * The shape arm's outcome: a documentation-only delivery needs no changeset, so
+ * the shape arm reports that and validates nothing; any other delivery is
+ * validated by the suite's five shape guarantees.
+ */
+export type ShapeArmOutcome =
+  | { readonly kind: "skipped"; readonly message: string }
+  | { readonly kind: "validate" };
+
+export const shapeArmOutcome = (addedChangesets: readonly string[]): ShapeArmOutcome =>
+  addedChangesets.length === 0
+    ? { kind: "skipped", message: "no changeset required for a documentation-only delivery" }
+    : { kind: "validate" };
+
 describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
   test("exactly one changeset is added by this change and pre-existing ones are byte-identical", () => {
     const added = addedChangesetPaths();
     if (added.length === 0) {
-      // Docs-only deliveries change no publishable surface and legitimately
-      // ship no changeset. Anything touching a publishable path must ship one.
-      const publishable = git(["diff", "--name-only", `${BASE}...HEAD`, "--", "packages/"])
-        .split("\n")
-        .filter((line) => line.length > 0)
-        // `@delivery-os/testkit` is private and dev-only: a testkit-only
-        // delivery changes no publishable surface and ships no changeset.
-        .filter((line) => !line.startsWith("packages/testkit/"));
-      expect(publishable).toEqual([]);
+      // Documentation-only deliveries change no release-affecting surface and
+      // legitimately ship no changeset. The shared classification decides which
+      // deliveries those are, so a release-affecting delivery without its
+      // changeset fails by name instead of by a raw path list (F-5, A-8).
+      const read = readChangedPaths(ROOT, BASE_ANCHOR);
+      if (read.kind !== "read") {
+        throw new Error(
+          `release classification could not read the changed paths against ${BASE_ANCHOR}`,
+        );
+      }
+      const verdict = releaseVerdict({
+        changedPaths: read.changedPaths,
+        addedChangesets: read.addedChangesets,
+      });
+      if (verdict.kind === "failure") throw new Error(verdict.message);
       return;
     }
     expect(added).toHaveLength(1);
@@ -166,7 +230,7 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
   });
 
   test("the added changeset declares exactly five minor packages and a body", () => {
-    if (addedChangesetPaths().length === 0) return; // docs-only delivery
+    if (shapeArmOutcome(addedChangesetPaths()).kind === "skipped") return; // docs-only delivery
     const text = readFileSync(join(ROOT, changesetPath()), "utf8");
     expect(validateChangeset(text)).toEqual([]);
     const { body } = parseChangeset(text);

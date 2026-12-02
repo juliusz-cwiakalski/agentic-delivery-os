@@ -477,3 +477,21 @@ notes:
       ls-files --others --exclude-standard).
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 3 (fast pre-check CLI) COMPLETE, commit d6f495a2f. Landed
+      scripts/checks/changeset-precheck.ts (--base <ref> defaulting to
+      origin/main-tools; exit 0 satisfied / 1 missing-changeset / 2
+      cannot-classify; no bypass flag; no shape validation) and
+      tests/checks/changeset-precheck.test.ts (TC-CHGSET-020..031), and added
+      the TC-CHGSET-080 import scan to changeset-classification.test.ts over
+      both modules. Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-classification + changeset-precheck -> 27 pass, 0 fail; live
+      smoke `bun run scripts/checks/changeset-precheck.ts` ->
+      "satisfied: 1 changeset(s) added against origin/main-tools"; pnpm
+      typecheck green; pnpm lint exit 0; new-code-naming OK; namespace-tree OK;
+      script-surface OK; git diff --check clean. Latency case: one warm-up,
+      three sequential samples, each and the median under 1 000 ms. No
+      ci-topology run in this phase (declared transient: the top-level entry is
+      not aggregate-invoked until phase 6).
+    type: info
+    date: "2026-12-02"
