@@ -560,8 +560,8 @@ notes:
   - text: "Second post-merge CI review finding (2026-12-02), review_fix re-entered:
       the pull_request run of head f2591948 is green, but the push run
       46818301254 fails the TS aggregate check at
-      `dispatch-production-worktree.test.ts` scenario 10 ("the cap truncation is
-      disclosed in the applied payload") with expected 0, received 2, twice in the
+      `dispatch-production-worktree.test.ts` scenario 10 (the cap truncation is
+      disclosed in the applied payload) with expected 0, received 2, twice in the
       log. Same head, different event: the failure is order/concurrency-dependent,
       not a plain regression. This matches the residual caveat recorded after the
       first fix (an intermittent pre-sweep ordering-gate failure, ~2 of ~50
