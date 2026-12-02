@@ -15,7 +15,7 @@ phases:
   delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
   system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
   review_fix: { started: null, completed: 2026-12-02T15:23:13.827Z }
-  quality_gates: { started: null, completed: 2026-12-02T11:24:20.295Z }
+  quality_gates: { started: null, completed: 2026-12-02T16:02:47.933Z }
   dod_check: { started: null, completed: 2026-12-02T11:25:01.930Z }
   pr_creation: { started: null, completed: 2026-12-02T11:27:38.030Z }
 
@@ -616,6 +616,18 @@ notes:
       unchanged. No production behaviour or threshold contract was changed. The
       suite is being run 20 times, then the full battery twice, as the review
       requires."
+    type: info
+    date: "2026-12-02"
+  - text: "Third-fix evidence: `scripts/.tests/test-pm-liveness.sh` ran 20/20 with
+      zero failures (both threshold assertions pass every run; 18/18 assertions
+      per run); the repaired assertion parses `seconds_since_last_message` and
+      requires `>= 600` plus the non-zero exit. The full battery ran twice on
+      the fixed tree: run 1 exit 0 with 14 003 pass / 4 skip / 0 fail across 14
+      007 tests and 1 665 files in 1 102.40 s; run 2 exit 0 with the same counts
+      in 1 102.67 s; the nine liveness suites are `ok` in both. Range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 57
+      commits, 0 offending, merge-base d386325, head 5e73e6d6. No production
+      behaviour or threshold contract changed; only the test was repaired."
     type: info
     date: "2026-12-02"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
