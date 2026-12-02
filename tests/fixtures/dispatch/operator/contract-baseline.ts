@@ -62,6 +62,8 @@ export const LANE_KEYS = [
   "worktreePath",
   "providerProfile",
   "baseRef",
+  // GH-422 DM-4: the lane's binding set, additive and optional.
+  "seats",
 ] as const;
 
 /** The attempt record key set (the delivered field set; no field may be added). */

@@ -142,12 +142,21 @@ export {
   type EnvRecordValidation,
   type EnvRecordValidationError,
   envRecordNameForSeat,
+  envRecordNameForAgent,
   type ProfileEnvRecordInput,
   type ResolvedEnvRecordPolicy,
   resolveEnvRecordPolicy,
   serializeEnvRecord,
   validateEnvRecord,
 } from "./profile-env-record.js";
+export {
+  bindingSeatName,
+  resolveSeatBindingSet,
+  type SeatBindingRecordValues,
+  type SeatBindingResolutionInput,
+  seatBindingRoster,
+  validatedSeatBindingRecordValues,
+} from "./seat-binding.js";
 export {
   createProfileTargetRecord,
   evaluateProfileLifecycle,

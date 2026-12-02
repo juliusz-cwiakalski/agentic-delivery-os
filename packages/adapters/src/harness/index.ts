@@ -57,6 +57,7 @@ export {
 } from "./telemetry-claude.js";
 export {
   createOpencodeTelemetryExtractor,
+  createOpencodeSeatProjection,
   type OpencodeTelemetryExtractor,
   type OpencodeTelemetryOptions,
 } from "./telemetry-opencode.js";

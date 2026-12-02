@@ -90,6 +90,8 @@ export {
   type DispatchPeakWatchPorts,
   type DispatchPorts,
   type DispatchRunResult,
+  type DispatchSeatBindingCoveragePort,
+  type DispatchSeatBindingCoverageResult,
   type DispatchTruthReads,
   type DispatchWorktreeProvisioning,
   dispatchRenewalCadenceMs,
@@ -132,6 +134,12 @@ export {
   runDispatchLanePush,
 } from "./dispatch-lane-push.js";
 export {
+  type LaneSyncMergeOutcome,
+  type LaneSyncPorts,
+  type LaneSyncResult,
+  runLaneSync,
+} from "./dispatch-lane-sync.js";
+export {
   newestDispatchLaneWorktreePaths,
   type OperatorDeliveringRead,
   type OperatorLaneReadFailure,
@@ -146,31 +154,29 @@ export {
   readDispatchLastMessage,
 } from "./dispatch-last-message.js";
 export {
-  type LaneSyncMergeOutcome,
-  type LaneSyncPorts,
-  type LaneSyncResult,
-  runLaneSync,
-} from "./dispatch-lane-sync.js";
-export {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchHandover,
   appendDispatchLane,
   appendDispatchLanePush,
   appendDispatchLaneSync,
+  appendDispatchSeatBinding,
   type DispatchAppendResult,
   type DispatchLedgerRead,
   foldDispatchDivergences,
   isDispatchLaneRecord,
   isDispatchLaneSyncRecord,
+  isDispatchSeatBindingPayload,
   isEvidenceClass,
   latestDispatchLaneFor,
+  latestDispatchSeatBindingFor,
   readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
   readDispatchLanes,
+  readDispatchSeatBindings,
   resolveDispatchDivergence,
   writeDispatchAuthority,
 } from "./dispatch-ledger.js";
@@ -194,6 +200,16 @@ export {
   observeDispatchPeak,
   standingPeakPark,
 } from "./dispatch-peak-pause.js";
+export {
+  compareSeatBinding,
+  differingIdentityCount,
+  foldCounts,
+  foldSeatBinding,
+  laneSeatFacts,
+  type SeatBindingVerificationView,
+  seatBindingEntryKey,
+  seatBindingVerificationView,
+} from "./dispatch-seat-binding.js";
 export {
   type DispatchStopOutcome,
   type DispatchStopPorts,
@@ -381,24 +397,24 @@ export {
  */
 export {
   type CheckoutIdentityFacts,
+  type CloneScopeInput,
+  type CloneScopeOutcome,
   checkoutDirectoryName,
+  cloneKeyFor,
   type HostStateRootInput,
   hostIndexPath,
   type LaneWorktreePlacement,
   type LegacyStoreFacts,
   legacyStoreWarning,
   type ProjectIdentityPorts,
-  type CloneScopeInput,
-  type CloneScopeOutcome,
   type ProjectsScopeFailure,
   parseProjectIdentityMarker,
   projectDiscriminator,
-  cloneKeyFor,
   projectStateRoot,
   projectsContainerPath,
+  resolveCloneScope,
   resolveHostStateRoot,
   resolveLaneWorktreePlacement,
-  resolveCloneScope,
   type StateScopeRoots,
   sanitizeProjectBasename,
   serializeProjectIdentityMarker,

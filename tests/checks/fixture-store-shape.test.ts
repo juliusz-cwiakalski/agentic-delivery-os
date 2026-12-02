@@ -65,6 +65,10 @@ describe("TC-HARNESS-025 fixture store shape", () => {
     // The extractor is not part of the fixture; content exists only in the store.
     const extractor = read("packages/adapters/src/harness/telemetry-opencode.ts");
     expect(extractor).not.toContain("data.content");
-    expect(extractor).not.toContain("json_extract");
+    expect(extractor).not.toContain("$.content");
+    // GH-422 DEC-16: the identity-only projection extracts the two identity
+    // paths in SQL, so the data document (cost, tokens, content) never leaves
+    // the store; no content path and no whole-document selection appears.
+    expect(extractor).not.toContain("SELECT data");
   });
 });

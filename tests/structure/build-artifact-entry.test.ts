@@ -141,6 +141,13 @@ export const buildSideLiteralSites = (root: string): readonly LiteralSite[] => {
 /** The declared build-side inventory: exactly one site, on the build entry. */
 const DECLARED_BUILD_SIDE_SITES: readonly LiteralSite[] = [
   { file: BUILD_ENTRY, constant: "PRIMARY_WORKING_NAME", value: "jaiship" },
+  // GH-422 A-6: the seat-binding invariant declares this repository's working
+  // name as its static input; it never resolves the brand at check time.
+  {
+    file: "scripts/checks/harness-seat-binding.ts",
+    constant: "PINNED_WORKING_NAME",
+    value: "jaiship",
+  },
 ];
 
 /** Compare the build-side scan with its declared inventory in both directions. */
@@ -273,10 +280,11 @@ describe("TC-BIN-060 the additive artifact build entry", () => {
     expect(manifest.scripts?.pretypecheck).toBe("pnpm build");
   });
 
-  test("the build entry is the one declared build-side identity-literal site", () => {
+  test("the build entry and the seat-binding invariant are the declared build-side identity-literal sites", () => {
     const sites = buildSideLiteralSites(ROOT);
     expect(sites.map((site) => `${site.file}:${site.constant}=${site.value}`)).toEqual([
       `${BUILD_ENTRY}:PRIMARY_WORKING_NAME=jaiship`,
+      "scripts/checks/harness-seat-binding.ts:PINNED_WORKING_NAME=jaiship",
     ]);
     expect(buildSideViolations(ROOT)).toEqual([]);
     // The product-surface walk stays at its delivered five: the build-side root

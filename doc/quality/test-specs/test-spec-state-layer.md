@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-STATE-LAYER
 status: Current
 created: 2026-11-05
-last_updated: 2026-11-25
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-174", "GH-222", "GH-227", "GH-223", "GH-232", "GH-241", "GH-291", "GH-320", "GH-296", "GH-287", "GH-346", "GH-404"]
+  related_changes: ["GH-174", "GH-222", "GH-227", "GH-223", "GH-232", "GH-241", "GH-291", "GH-320", "GH-296", "GH-287", "GH-346", "GH-404", "GH-422"]
   feature_spec: doc/spec/features/feature-state-layer.md
 ---
 
@@ -20,7 +20,7 @@ The state-layer suite protects one property: a store either yields verified trut
 ## Test Scope
 
 - Components under test: the state facade (`packages/core/src/state/index.ts`), the ledger verification and tear-topology helpers (`state/ledger.ts`), the runtime-neutral storage-error classification (`state/storage-error.ts`), the reusable artifact boundary (`state/artifact-boundary.ts`), the delivery registry consumer (`state/registry.ts`), the closeout ledger (`state/closeout.ts`), the commit telemetry ledger (`state/commit-telemetry.ts`), the audit consumer (`state/audit.ts`), the retro registry consumer (`state/retro-registry.ts`), the action registry consumer (`state/action-registry.ts`), the evidence sidecar consumer (`state/retro-sidecar.ts`), the coordinator record consumer (`state/coordinator.ts`), the ceremony record consumer (`state/ceremony.ts`), the harness telemetry ledger (`state/harness-telemetry.ts`), the telemetry v2 step and baseline families with re-read migration (`state/telemetry.ts`), the runtime edge (`state/driver/runtime-edge.ts`), and the two read strategies (`state/driver/strategy.ts`).
-- Contracts under test: the driver-neutral state vocabulary in `packages/core/src/contracts/state.ts`, the audit vocabulary in `packages/core/src/contracts/audit.ts`, the retro vocabulary in `packages/core/src/contracts/retro.ts`, the action-registry vocabulary in `packages/core/src/contracts/action.ts`, the coordinator record vocabulary in `packages/core/src/contracts/coordinator.ts`, the telemetry v2 vocabulary in `packages/core/src/contracts/telemetry.ts`, and the nine `state` rows in `packages/core/src/contracts/error-table.ts`, synchronized with the documented table in [the result contract](../../spec/features/feature-result-contract.md).
+- Contracts under test: the driver-neutral state vocabulary in `packages/core/src/contracts/state.ts`, the audit vocabulary in `packages/core/src/contracts/audit.ts`, the retro vocabulary in `packages/core/src/contracts/retro.ts`, the action-registry vocabulary in `packages/core/src/contracts/action.ts`, the coordinator record vocabulary in `packages/core/src/contracts/coordinator.ts`, the telemetry v2 vocabulary in `packages/core/src/contracts/telemetry.ts`, the dispatch seat-binding vocabulary in `packages/core/src/contracts/dispatch.ts` (record kind, payload schema, key prefix, closed verdicts and reason, entry and payload bounds, the per-session cap, the walk bound, and the payload guard), and the nine `state` rows in `packages/core/src/contracts/error-table.ts`, synchronized with the documented table in [the result contract](../../spec/features/feature-result-contract.md).
 - Integration points: the registry projection and presence-tolerant read, the provider park fold, closeout history, the owner-gate decision ledger, the commit telemetry history and its convergence use, the audit reservation/invocation ledger with its keyed chain and store-managed key artifact, the retro registry's three kinds, the action registry's two kinds under the `retro.actions:`/`retro.action-closures:` prefixes, the independent evidence sidecar with its own key and fence, the coordinator's six record kinds with their ledger-sequence folds and per-epoch ordinals, the closeout-captured harness telemetry families, the v2 step/baseline families behind the spend fold, and the error-table sync check that binds machine and documented rows.
 - Exclusions: there is no command surface, so no end-to-end tier applies. Real disk exhaustion, backup/restore, prune/compaction, retro report/export behavior, the action registry's filing/aging/closure behaviour, and the ceremony runner’s command behaviour are out of scope; the telemetry v2 storage-version migration is exercised by re-reading versioned records in a temp store, not by migrating a real historical store on disk. Retro-domain suites are indexed by [the retro feature spec](../../spec/features/feature-retro-pipeline.md#quality-assurance-strategy), action-registry suites by [the action registry feature spec](../../spec/features/feature-retro-action-registry.md#quality-assurance-strategy), and ceremony-runtime suites by [the ceremony feature spec](../../spec/features/feature-ceremony-runner.md#6-quality-assurance-strategy). Windows ACL execution is platform-conditional and is not claimed by a Linux run. Salvage, rebuild, and classification performance is not measured.
 
@@ -46,6 +46,7 @@ Every integration store lives under a per-test temporary root and is driven thro
 - `state-index.test.ts`, `state-index-post-salvage.test.ts` — rebuild from the ledger alone for absent, corrupt, divergent, and post-salvage indexes.
 - `state-fence.test.ts`, `state-atomic-replace.test.ts`, `state-permissions.test.ts` — fence contention and recovery, atomic replace observability, and POSIX permission enforcement.
 - `state-error-classification.test.ts` — the nine-code trigger and round-trip sweep.
+- `seat-binding-pivot.test.ts` (the ledger half) and `event-state-additivity.test.ts` — the `dispatch.seat-binding` family: the fenced append and its post-append verified read, append-on-change over the newest record for the attempt, the read of the family, and the state-additivity baseline gaining exactly the record kind, payload schema, and key prefix constants.
 - `phase-registry.test.ts` — the delivery registry consumer's fold, projection, verified reads, and classified failures.
 - `board-records.test.ts`, `board-defaults.test.ts` — the owner-gate decision ledger's exactly-one-record idempotency, replay no-op, and torn history.
 - `audit-ledger.test.ts`, `audit-outcomes.test.ts`, `audit-timestamp.test.ts`, `audit-identity.test.ts`, `audit-write-failure.test.ts`, `audit-ordinal-gap.test.ts`, `audit-reservation-orphan.test.ts`, `audit-reservation-failure.test.ts`, `audit-malformed.test.ts`, `audit-rebuild-orphan.test.ts`, `audit-redaction.test.ts`, `audit-scenario-m1-23.test.ts` — the audit consumer's two-phase append, exactly-one invocation record per outcome class, durable ordinal and skipped-ordinal findings, timestamp and claimed-identity capture, classified write degradation, malformed-entry classification, redaction, and the seeded end-to-end scenario.
@@ -140,6 +141,16 @@ None apply: the state tier is a local library surface with no command, and all a
 
 - **Given** a read query with a mandatory limit and optional scope, repo, command, outcome, and inclusive `startedAt` filters, **when** the read executes, **then** it returns only verified invocation records that match, reports matched and returned counts plus in-band truncation, and reports the full chain verdict and skipped-ordinal findings.
 - **And** a missing or invalid bound or filter refuses with `input.value.rejected`, the read acquires no fence and writes no audit record (a derived-index rebuild, if any, is reported by the store), and a torn or unknown store classifies without a silent zero.
+
+### Scenario: Seat-binding verification record
+
+- **Given** a lane's binding set and one recorded group per seat
+- **When** a verification pass appends its payload under the store fence
+- **Then** one `dispatch.seat-binding` record lands under `dispatch.seat-binding:<ref>` with the closed payload, and the post-append verified read observes exactly it.
+- **And when** a later pass states the same entry set
+- **Then** nothing is appended; a pass that states a new or changed entry identity appends one record whose fold supersedes the earlier one.
+- **And given** a wrong record kind, a malformed payload, a count mismatch, or a capped session
+- **Then** the first three are `state.store.torn` (never a zeroed verification) and the last is carried as the counted `sessionCap` disclosure with no array member.
 
 ## Performance & Load Tests
 

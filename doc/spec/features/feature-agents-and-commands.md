@@ -11,7 +11,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions, a precise two-layer model-configuration mechanism, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow, and the deterministic prompt, help/guide, and document conformance scans that enforce them."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-434"]
+  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-422", "GH-434"]
   guides:
     - "doc/guides/opencode-model-configuration.md"
 ---
@@ -60,11 +60,11 @@ Model assignment is split across two **independent** layers. Conflating them is 
 Key facts (authoritative: `.opencode/opencode.jsonc`, [doc/guides/opencode-model-configuration.md](../../guides/opencode-model-configuration.md), [AGENTS.md](../../../AGENTS.md) "Multi-tool support"):
 
 - **OpenCode ignores the `claude:` frontmatter key entirely.** The `claude.model` hint has no effect on OpenCode runtime behavior; it is consumed only by the build script that generates the Claude Code plugin.
-- **In this repo, `.opencode/opencode.jsonc` does NOT contain a per-agent model table.** Its comment (line 25) explicitly delegates per-agent model assignments to user-global config: *"rest (models etc) are customized in user-centric global configs so they don't have to be added below."* The repo's `.opencode/opencode.jsonc` instead customizes per-agent *tool access* (e.g. enabling `github*` tools for `pm`, `pr-manager`, `reviewer`, `review-feedback-applier`).
-- **The OpenCode-effective model assignment lives in the OpenCode config layer** (merged across remote → user-global → product → env, per [opencode-model-configuration.md](../../guides/opencode-model-configuration.md)). In this repo the repository file delegates the per-agent model selection to the user's global config.
+- **In this repo, `.opencode/opencode.jsonc` carries a per-agent `model` entry for every roster agent, and every value is a variable reference.** Each entry is `{env:OC_JAISHIP_AGENT_<AGENT>_MODEL}`, the product variable that the delivery's seat binding supplies per lane; no entry carries a model literal. The same document also customizes per-agent *tool access* (e.g. enabling `github*` tools for `pm`, `pr-manager`, `reviewer`, `review-feedback-applier`).
+- **The OpenCode-effective model assignment lives in the OpenCode config layer** (merged across remote → user-global → product → env, per [opencode-model-configuration.md](../../guides/opencode-model-configuration.md)). In this repo the repository file names the variable, the delivery supplies its value from the nominated profile, and a repository invariant recomputes the whole block and fails the quality gate on a literal, a legacy seat-family name, a missing entry, or a mistyped name ([Provider Profiles](feature-provider-profiles.md#configuration-model), [Dispatch Engine](feature-dispatch-engine.md#binding-coverage)).
 - **The two concerns are independent:** changing `claude.model` in an agent prompt changes the generated Claude Code plugin's model; it does **not** change the OpenCode runtime model (and vice versa).
 
-> **Do not** imply `.opencode/opencode.jsonc` holds a literal per-agent model table — it does not (in this repo). It holds tool-access customizations and delegates model selection to user-global config. The general README line ("models are assigned in `opencode*.jsonc` config files") refers to the OpenCode config layer as a whole, not to this repo's `.opencode/opencode.jsonc` specifically.
+> **Do not** write a model literal into `.opencode/opencode.jsonc`. Every per-agent `model` value is a reference to that agent's own product variable, and the block is a repository truth the invariant recomputes. A literal, another agent's variable, or a legacy seat-family name fails the gate.
 
 ### No-Hand-Edit Discipline (F-6)
 
@@ -127,7 +127,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 |------|-----------|----------------|
 | `.opencode/agent/*.md` | Agent definitions (source) | One prompt per agent; frontmatter (`description`, `mode`, `claude.model`) |
 | `.opencode/command/*.md` | Command definitions (source) | One prompt per command; thin entry points delegating to agents |
-| `.opencode/opencode.jsonc` | Repo OpenCode config | `default_agent`, MCP, per-agent **tool access** customizations; delegates per-agent models to user-global config |
+| `.opencode/opencode.jsonc` | Repo OpenCode config | `default_agent`, MCP, per-agent **tool access** customizations, and the per-agent `model` map whose every value is that agent's own product variable reference (no literal) |
 | `.ados-claude/**` | Generated Claude Code plugin | Build artifact; never hand-edited; regenerated by `scripts/build-claude-plugin.sh` |
 | `.opencode/README.md` | Inventory | Agent/command listing + conventions |
 | `.opencode/agent/toolsmith.md` | Toolsmith agent | Author/tune agents, commands, skills |
@@ -145,7 +145,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 |----|----------|-------------|-----------|
 | NFR-1 | Single source | `.opencode/` is the only place to edit tool definitions | Zero hand-edits to `.ados-claude/` |
 | NFR-2 | Freshness | `.ados-claude/` is regenerated in the same commit as any `.opencode/` edit | 1:1 invariant; CI gate |
-| NFR-3 | Config clarity | The two model-config layers are documented and not conflated | No claim that `.opencode/opencode.jsonc` holds a per-agent model table |
+| NFR-3 | Config clarity | The two model-config layers are documented and not conflated | No model literal in `.opencode/opencode.jsonc`, and no claim that a per-agent model assignment there is anything but a product-variable reference |
 
 ## Quality Assurance Strategy
 
@@ -157,12 +157,13 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 | CI | Prompt invariants | `bun run scripts/checks/prompt-conformance.ts` fails on a rule match, a missing required phrase, or a retired literal; `pnpm check` also runs it |
 | CI | Help/guide coverage | `bun run scripts/checks/help-guide-coverage.ts` fails on a missing page or a page without `--help`/`--version` |
 | CI | Current-truth phrases | `tests/checks/doc-conformance.test.ts` fails on a stale or missing phrase-table phrase |
-| Manual | Model-config understanding | Read `.opencode/opencode.jsonc` line 25 + `opencode-model-configuration.md` |
+| CI | Committed binding block | `scripts/checks/harness-seat-binding.ts` (through `pnpm check` and the `ts-invariants` job) fails on a model literal, a legacy seat-family name, a missing roster entry, a mistyped name, a second discovered configuration, or an agent definition no profile binds |
+| Manual | Model-config understanding | Read `.opencode/opencode.jsonc` + `opencode-model-configuration.md` |
 
 ## Dependencies & Risks
 
 - **Depends on:** `scripts/build-claude-plugin.sh` (generation) and `@toolsmith` (authoring).
-- **Risk:** Model-config conflation — mitigated by the two-layer table above and the explicit delegation note.
+- **Risk:** Model-config conflation — mitigated by the two-layer table above, the committed binding block, and the invariant that recomputes it.
 - **Risk:** Stale generated plugin — mitigated by CI freshness gate and the source+generated commit invariant.
 
 ## Related Documentation
@@ -170,7 +171,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 - **System bootstrap:** [AGENTS.md](../../../AGENTS.md) — agent team, commands, "Multi-tool support", repo structure.
 - **Tool inventory + conventions:** [.opencode/README.md](../../../.opencode/README.md).
 - **Model configuration (mechanism):** [doc/guides/opencode-model-configuration.md](../../guides/opencode-model-configuration.md) — config precedence, agent override behavior, tier recommendations.
-- **Repo config:** `.opencode/opencode.jsonc` (tool access; delegates models to user-global config — see line 25).
+- **Repo config:** `.opencode/opencode.jsonc` (tool access, and the per-agent `model` map of product-variable references).
 - **Toolsmith agent:** `.opencode/agent/toolsmith.md` (authoring/tuning tools).
 - **Milestone governance:** [feature-milestone-governance.md](feature-milestone-governance.md) — the creation, intake, and issue-event rules the prompts carry.
 - **Sibling spec:** [feature-claude-plugin-generation.md](feature-claude-plugin-generation.md) — the `.opencode/`→`.ados-claude/` build contract, idempotency, and CI freshness gate.

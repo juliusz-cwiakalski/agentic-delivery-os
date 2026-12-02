@@ -177,6 +177,8 @@ import {
   isLiveDbSession,
   isMemberRef,
   joinAttributionSubstrates,
+  laneSeatFacts,
+  latestDispatchSeatBindingFor,
   listRetroActions,
   type MergeTransactionPorts,
   memberRefFor,
@@ -217,6 +219,7 @@ import {
   readDispatchLanes,
   readDispatchLastMessage,
   readDispatchLog,
+  readDispatchSeatBindings,
   readOperatorDelivering,
   readOperatorStatus,
   readOutboxEffects,
@@ -229,6 +232,7 @@ import {
   removeQueueDependency,
   removeQueueEntry,
   reportRetro,
+  resolveCloneScope,
   resolveCloseoutBaseRef,
   resolveConfig,
   resolveDispatchDivergenceEvidence,
@@ -236,7 +240,6 @@ import {
   resolveMergeGateSet,
   resolveMetricsBurnRate,
   resolveMetricsWindow,
-  resolveCloneScope,
   resolveQueueSettings,
   resolveQueueWeight,
   resumeCeremony,
@@ -275,6 +278,7 @@ import {
 import type { BrandingInputError, ResolverInput } from "@delivery-os/core/branding";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
+  ClonesListData,
   CredentialFailureProjection,
   CredentialFailureReason,
   ProviderZoneFacts,
@@ -538,6 +542,7 @@ import {
   type CeremonyCommandRuntime,
   createCeremonyCommandDefinition,
 } from "./commands/ceremony.js";
+import { type ClonesCommandRuntime, createClonesCommandDefinition } from "./commands/clones.js";
 import {
   type CloseoutCommandRuntime,
   createCloseoutCommandDefinition,
@@ -593,6 +598,10 @@ import {
 } from "./commands/phase.js";
 import { createPlanCommandDefinition, type PlanCommandRuntime } from "./commands/plan.js";
 import {
+  createProductsCommandDefinition,
+  type ProductsCommandRuntime,
+} from "./commands/products.js";
+import {
   createProjectsCommandDefinition,
   type ProjectGroupWorkRead,
   type ProjectsCommandRuntime,
@@ -615,14 +624,6 @@ import {
   toQueueReadData,
 } from "./commands/queue.js";
 import { createReposCommandDefinition, type ReposCommandRuntime } from "./commands/repos.js";
-import { createClonesCommandDefinition, type ClonesCommandRuntime } from "./commands/clones.js";
-import { renderClonesText } from "./output/repos-text.js";
-import { isProductsListData, renderProductsText } from "./output/projects-text.js";
-import type { ClonesListData } from "@delivery-os/core/contracts";
-import {
-  createProductsCommandDefinition,
-  type ProductsCommandRuntime,
-} from "./commands/products.js";
 import {
   createRetroCommandDefinition,
   type RetroCommandRuntimeWithActions,
@@ -636,6 +637,8 @@ import {
 } from "./commands/supervise.js";
 import { createSyncCommandDefinition, type SyncCommandRuntime } from "./commands/sync.js";
 import { createVerifyCommandDefinition, type VerifyCommandRuntime } from "./commands/verify.js";
+import { isProductsListData, renderProductsText } from "./output/projects-text.js";
+import { renderClonesText } from "./output/repos-text.js";
 
 export type {
   DispatchAttemptsRuntime,
@@ -7872,6 +7875,9 @@ export const createLanesCommandRuntime = (
 ): import("./commands/lanes.js").LanesCommandRuntime => {
   const readLanesBase = (
     alreadyRead?: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+    seatFactsByLane?: Readonly<
+      Record<string, import("@delivery-os/core/contracts").QueueLaneSeatFacts>
+    >,
   ) => {
     const built = buildQueueFacts(composition, parkContextFor(composition));
     if (!built.ok) {
@@ -7929,14 +7935,41 @@ export const createLanesCommandRuntime = (
           mode: watchComposed ? "window-watch" : "iteration-start-gating",
           parkClaimed,
         },
+        // The seat join (GH-422 DM-9): one bounded `dispatch.seat-binding`
+        // family read covers every listed lane that carries a nomination or a
+        // recorded set, and a member-less population contributes nothing.
+        ...(seatFactsByLane === undefined ? {} : { seatFactsByLane }),
       }),
     };
+  };
+  /** The per-ref seat facts of the listed lanes (GH-422 DM-9). */
+  const seatFactsFor = (
+    records: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[],
+  ): Readonly<Record<string, import("@delivery-os/core/contracts").QueueLaneSeatFacts>> => {
+    // Zero family reads for a population whose lanes carry neither a recorded
+    // set nor a nomination; otherwise ONE bounded family read for the listing.
+    if (
+      !records.some((record) => record.seats !== undefined || record.providerProfile !== undefined)
+    ) {
+      return {};
+    }
+    const family = readDispatchSeatBindings(composition.store);
+    if (!family.ok) return {};
+    const facts: Record<string, import("@delivery-os/core/contracts").QueueLaneSeatFacts> = {};
+    for (const record of records) {
+      const computed = laneSeatFacts({
+        seats: record.seats,
+        newest: latestDispatchSeatBindingFor(family.records, record.ref),
+      });
+      if (computed !== undefined) facts[record.ref] = computed;
+    }
+    return facts;
   };
   const readLanes = async (): Promise<import("./commands/lanes.js").LanesRuntimeRead> => {
     // R54: one lane read for both the worktree-path join and the behind join.
     const dispatchLanes = readDispatchLanes(composition.store);
     const records = dispatchLanes.ok ? dispatchLanes.records : undefined;
-    const base = readLanesBase(records);
+    const base = readLanesBase(records, records === undefined ? undefined : seatFactsFor(records));
     if (!base.ok || composition.behindByLane === undefined || records === undefined) return base;
     if (!records.some((record) => record.worktreePath !== undefined)) return base;
     const behindByLane = await composition.behindByLane(records);
@@ -8007,6 +8040,14 @@ export type DispatchComposition = {
    * profiles branch has no enforcement key to record).
    */
   readonly nominate?: DispatchPorts["nominate"];
+  /**
+   * The binding-coverage gate (GH-422 F-4, DEC-5): the composed dispatch path
+   * always supplies it; a direct composition that omits it is the declared
+   * fail-open residual, never a supported dispatch configuration.
+   */
+  readonly seatBindingCoverage?: DispatchPorts["seatBindingCoverage"];
+  readonly seatBindingProjection?: DispatchPorts["seatBindingProjection"];
+  readonly seatBindingSet?: DispatchPorts["seatBindingSet"];
   readonly repository: (ref: string) => string;
   readonly readTruth: (ref: string) => Promise<DispatchTruthReads>;
   /**
@@ -8271,6 +8312,13 @@ export type DispatchOperatorComposition = {
   readonly transcript?: DispatchTranscriptRead;
   /** The adapter's declared `session-introspection` support (GH-354 DM-3). */
   readonly supportsIntrospection?: (kind: HarnessKind) => boolean;
+  /**
+   * The read-time seat facts of `dispatch status` (GH-422 DM-8, DEC-8): the
+   * live projection over one bounded identity-only read, appended nowhere,
+   * with its disclosed basis. Absent keeps every delivered answer
+   * byte-identical.
+   */
+  readonly seatFacts?: import("@delivery-os/core/contracts").DispatchSeatFactsPort;
 };
 
 /**
@@ -8312,6 +8360,7 @@ export const createDispatchOperatorRuntime = (
           ref: input.ref,
           probe: composition.probe,
           ...(composition.behind === undefined ? {} : { readBehind: composition.behind }),
+          ...(composition.seatFacts === undefined ? {} : { seatFacts: composition.seatFacts }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
         return { ok: true as const, data: read.data };
@@ -8504,6 +8553,15 @@ export const createDispatchCommandRuntime = (
         handoverState: handover,
         nowIso: composition.nowIso,
         ...(composition.nominate === undefined ? {} : { nominate: composition.nominate }),
+        ...(composition.seatBindingCoverage === undefined
+          ? {}
+          : { seatBindingCoverage: composition.seatBindingCoverage }),
+        ...(composition.seatBindingProjection === undefined
+          ? {}
+          : { seatBindingProjection: composition.seatBindingProjection }),
+        ...(composition.seatBindingSet === undefined
+          ? {}
+          : { seatBindingSet: composition.seatBindingSet }),
         newAttemptId: () => composition.newAttemptId(input.ref),
         newDivergenceId: () => composition.newDivergenceId(input.ref),
         readTruth: () => composition.readTruth(input.ref),

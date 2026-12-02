@@ -36,13 +36,20 @@ import {
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_NOTE_CHARS,
   DISPATCH_PUSH_RECORDABLE_CAUSES,
+  DISPATCH_SEAT_BINDING_KEY_PREFIX,
+  DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
+  DISPATCH_SEAT_BINDING_RECORD_KIND,
   type DispatchAttemptRecord,
   type DispatchAuthorityView,
   type DispatchDivergenceRecord,
   type DispatchHandoverRecord,
   type DispatchLanePushRecord,
   type DispatchLaneRecord,
+  type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchSeatBindingEntry,
+  type DispatchSeatBindingPayload,
+  type DispatchSeatBindingSessionCap,
   dispatchAttemptRecordKey,
   dispatchDivergenceRecordKey,
   dispatchHandoverRecordKey,
@@ -50,6 +57,13 @@ import {
   dispatchLaneRecordKey,
   dispatchLaneSyncRecordKey,
   HARNESS_KINDS,
+  SEAT_BINDING_MAX_PAYLOAD_BYTES,
+  SEAT_BINDING_MAX_RECORD_ENTRIES,
+  SEAT_BINDING_SESSION_GROUP_CAP,
+  SEAT_BINDING_STRING_MAX_BYTES,
+  SEAT_BINDING_UNOBSERVED_REASON,
+  SEAT_BINDING_VERDICTS,
+  SEATS_MAX_ENTRIES,
   type StateAppendOutcome,
   type StateFailureCode,
   type StateJsonValue,
@@ -447,6 +461,41 @@ const isLaneOwner = (value: unknown): boolean =>
   isInstant(value.startedAt);
 
 /**
+ * The lane's seat block guard (GH-422 DM-4): the DM-3 entries in roster order,
+ * at most `SEATS_MAX_ENTRIES`, and a counted truncation that is exact when the
+ * bound was reached and absent otherwise.
+ */
+const isBindingSetEntry = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (Object.keys(value).sort().join(",") !== "agent,model,seat,variable") return false;
+  if (!seatBindingString(value.agent) || !seatBindingString(value.variable)) return false;
+  if (value.seat !== null && !seatBindingString(value.seat)) return false;
+  if (value.model !== null && !seatBindingString(value.model)) return false;
+  return true;
+};
+
+const isLaneSeats = (value: unknown): value is DispatchLaneSeats => {
+  if (!isRecord(value) || !Array.isArray(value.entries)) return false;
+  if (
+    Object.keys(value).sort().join(",") !==
+    (value.truncation === undefined ? "entries" : "entries,truncation")
+  ) {
+    return false;
+  }
+  if (value.entries.length > SEATS_MAX_ENTRIES) return false;
+  if (!value.entries.every((entry) => isBindingSetEntry(entry))) return false;
+  if (value.truncation === undefined) return true;
+  const truncation = value.truncation;
+  if (!isRecord(truncation)) return false;
+  if (typeof truncation.kept !== "number" || truncation.kept !== SEATS_MAX_ENTRIES) return false;
+  return (
+    typeof truncation.omitted === "number" &&
+    Number.isInteger(truncation.omitted) &&
+    truncation.omitted > 0
+  );
+};
+
+/**
  * The closed lane-record guard (DM-1): the exact field set's values, the
  * `active`/`terminal` state, and the terminal-only token/outcome pair.
  */
@@ -499,6 +548,10 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   ) {
     return false;
   }
+  // GH-422 DM-4: the lane's `seats` block is bounded at `SEATS_MAX_ENTRIES`
+  // with a counted, exact truncation; a malformed block refuses the record
+  // rather than reaching a surface.
+  if (value.seats !== undefined && !isLaneSeats(value.seats)) return false;
   if (value.state === "active")
     return value.lastToken === undefined && value.lastOutcome === undefined;
   if (value.state !== "terminal") return false;
@@ -761,4 +814,222 @@ export const appendDispatchLaneSync = (
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
   return appendLedger(store, fenceToken, DISPATCH_LANE_SYNC_RECORD_KIND, recordKey, record, false);
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 F-5, EVT-1, DM-7 — the `dispatch.seat-binding` record (DEC-6).     */
+/* ------------------------------------------------------------------------- */
+
+const seatBindingString = (value: unknown): boolean =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  utf8ByteCount(value) <= SEAT_BINDING_STRING_MAX_BYTES &&
+  !/[\r\n]/u.test(value);
+
+/**
+ * The closed key set of one stored object: a key outside the
+ * declaration is refused, so no `cost`, `tokens_*`, `content` or other payload
+ * field can ride a stored record.
+ */
+const hasExactlyKeys = (
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): boolean => {
+  const allowed = new Set([...required, ...optional]);
+  return (
+    Object.keys(value).every((key) => allowed.has(key)) && required.every((key) => key in value)
+  );
+};
+
+const SEAT_BINDING_ENTRY_KEYS = [
+  "sessionId",
+  "agent",
+  "seat",
+  "bindingModel",
+  "recordedModel",
+  "verdict",
+] as const;
+
+const isSeatBindingVerdict = (value: unknown): boolean =>
+  (SEAT_BINDING_VERDICTS as readonly unknown[]).includes(value);
+
+const isSeatBindingEntry = (value: unknown): value is DispatchSeatBindingEntry => {
+  if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, SEAT_BINDING_ENTRY_KEYS, ["reason"])) return false;
+  if (!seatBindingString(value.sessionId) || !seatBindingString(value.agent)) return false;
+  if (value.seat !== null && !seatBindingString(value.seat)) return false;
+  if (value.bindingModel !== null && !seatBindingString(value.bindingModel)) return false;
+  if (value.recordedModel !== null && !seatBindingString(value.recordedModel)) return false;
+  if (!isSeatBindingVerdict(value.verdict)) return false;
+  if (value.verdict === "unobserved") {
+    if (value.reason !== SEAT_BINDING_UNOBSERVED_REASON) return false;
+  } else if (value.reason !== undefined) {
+    return false;
+  }
+  return true;
+};
+
+const isSessionCap = (value: unknown): value is DispatchSeatBindingSessionCap => {
+  if (!isRecord(value)) return false;
+  const keys = Object.keys(value).sort();
+  if (keys.join(",") !== "cap,kept,omitted") return false;
+  return [value.cap, value.kept, value.omitted].every(
+    (figure) => typeof figure === "number" && Number.isInteger(figure) && figure >= 0,
+  );
+};
+
+const isSeatBindingTruncation = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, ["omitted", "cap"])) return false;
+  return (
+    value.cap === SEAT_BINDING_MAX_RECORD_ENTRIES &&
+    typeof value.omitted === "number" &&
+    Number.isInteger(value.omitted) &&
+    value.omitted >= 0
+  );
+};
+
+/** The walk-bound disclosure: three integers, a positive bound and a cut. */
+const isIntegerFigure = (figure: unknown): figure is number =>
+  typeof figure === "number" && Number.isInteger(figure) && figure >= 0;
+
+const isWalkTruncation = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, ["bound", "read", "omitted"])) return false;
+  const bound = value.bound;
+  const read = value.read;
+  const omitted = value.omitted;
+  if (!isIntegerFigure(bound) || !isIntegerFigure(read) || !isIntegerFigure(omitted)) {
+    return false;
+  }
+  if (bound < 1) return false;
+  if (read > bound) return false;
+  // A disclosure states a cut; a complete read carries no member at all.
+  return omitted >= 1;
+};
+
+const SEAT_BINDING_PAYLOAD_KEYS = [
+  "ref",
+  "repository",
+  "attemptId",
+  "providerProfile",
+  "verifiedAt",
+  "basis",
+  "entryCount",
+  "entries",
+  "counts",
+] as const;
+
+/** The closed `dispatch.seat-binding` payload guard (EVT-1, DM-7). */
+export const isDispatchSeatBindingPayload = (
+  value: unknown,
+): value is DispatchSeatBindingPayload => {
+  if (!isRecord(value)) return false;
+  if (
+    !hasExactlyKeys(value, SEAT_BINDING_PAYLOAD_KEYS, [
+      "truncation",
+      "sessionCap",
+      "walkTruncation",
+    ])
+  ) {
+    return false;
+  }
+  if (!seatBindingString(value.ref) || !seatBindingString(value.repository)) return false;
+  if (!seatBindingString(value.attemptId) || !seatBindingString(value.providerProfile))
+    return false;
+  if (!isInstant(value.verifiedAt)) return false;
+  if (value.basis !== "recorded") return false;
+  if (!Array.isArray(value.entries) || !value.entries.every(isSeatBindingEntry)) return false;
+  if (
+    typeof value.entryCount !== "number" ||
+    !Number.isInteger(value.entryCount) ||
+    value.entryCount < value.entries.length
+  ) {
+    return false;
+  }
+  if (value.entries.length > SEAT_BINDING_MAX_RECORD_ENTRIES) return false;
+  const counts = value.counts;
+  if (!isRecord(counts)) return false;
+  if (Object.keys(counts).sort().join(",") !== "diverged,matched,unbound,unobserved") return false;
+  // The counts describe the WHOLE pass (they sum to `entryCount`), so they are
+  // reconciled with the total and bounded below by the kept entries' tally
+  // (DM-7; review F-9).
+  const tally = { matched: 0, diverged: 0, unobserved: 0, unbound: 0 };
+  for (const entry of value.entries) tally[entry.verdict] += 1;
+  let counted = 0;
+  for (const verdict of SEAT_BINDING_VERDICTS) {
+    const figure = counts[verdict];
+    if (typeof figure !== "number" || !Number.isInteger(figure) || figure < 0) return false;
+    if (figure < tally[verdict]) return false;
+    counted += figure;
+  }
+  if (counted !== value.entryCount) return false;
+  if (value.truncation !== undefined) {
+    if (!isSeatBindingTruncation(value.truncation)) return false;
+  }
+  if (value.sessionCap !== undefined) {
+    if (!isSessionCap(value.sessionCap)) return false;
+    if (value.sessionCap.cap !== SEAT_BINDING_SESSION_GROUP_CAP) return false;
+  }
+  if (value.walkTruncation !== undefined) {
+    if (!isWalkTruncation(value.walkTruncation)) return false;
+  }
+  const payloadBytes = utf8ByteCount(JSON.stringify(value));
+  return payloadBytes <= SEAT_BINDING_MAX_PAYLOAD_BYTES;
+};
+
+/** Count UTF-8 bytes without a runtime text-encoding API (the ledger is neutral). */
+const utf8ByteCount = (text: string): number => {
+  let bytes = 0;
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+  }
+  return bytes;
+};
+
+/** Read every seat-binding record in append order, bounded and verified. */
+export const readDispatchSeatBindings = (
+  store: StateStorePort,
+  options: { readonly max?: number } = {},
+): DispatchLedgerRead<DispatchSeatBindingPayload> =>
+  readLedger(store, {
+    kind: DISPATCH_SEAT_BINDING_RECORD_KIND,
+    schema: DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA,
+    keyPrefix: DISPATCH_SEAT_BINDING_KEY_PREFIX,
+    isRecord: isDispatchSeatBindingPayload,
+    max: options.max ?? DISPATCH_MAX_ATTEMPT_RECORDS,
+  });
+
+/** Append exactly one seat-binding record under the store fence. */
+export const appendDispatchSeatBinding = (
+  store: StateStorePort,
+  fenceToken: string,
+  payload: DispatchSeatBindingPayload,
+): DispatchAppendResult<DispatchSeatBindingPayload> => {
+  const recordKey = `${DISPATCH_SEAT_BINDING_KEY_PREFIX}${payload.ref}`;
+  if (!isDispatchSeatBindingPayload(payload)) {
+    return { ok: false, code: "state.write.failed", path: recordKey };
+  }
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_SEAT_BINDING_RECORD_KIND,
+    recordKey,
+    payload,
+    false,
+  );
+};
+
+/** The newest seat-binding record for the ref, or `undefined` when none exists. */
+export const latestDispatchSeatBindingFor = (
+  records: readonly DispatchSeatBindingPayload[],
+  ref: string,
+): DispatchSeatBindingPayload | undefined => {
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record !== undefined && record.ref === ref) return record;
+  }
+  return undefined;
 };

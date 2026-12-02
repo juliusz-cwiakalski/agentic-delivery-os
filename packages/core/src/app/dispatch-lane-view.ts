@@ -16,6 +16,7 @@ import type {
   DispatchLaneRecord,
   DispatchOwnerProbe,
   DispatchProbeVerdict,
+  DispatchSeatFactsPort,
   DispatchStatusData,
   DispatchStatusLanePushFact,
   DispatchStatusParkFact,
@@ -115,10 +116,18 @@ export const readOperatorStatus = async (input: {
     readonly records: readonly DispatchLaneRecord[];
     readonly record: DispatchLaneRecord;
   }) => Promise<boolean | undefined>;
+  /**
+   * GH-422 DM-8, DEC-8: the live seat read, computed at read time over one
+   * bounded identity-only projection and appended nowhere. Supplied by the
+   * composition, which owns the store projection, the current configuration and
+   * the clock; absent keeps every delivered answer byte-identical.
+   */
+  readonly seatFacts?: DispatchSeatFactsPort;
 }): Promise<OperatorStatusRead> => {
   const read = readDispatchLanes(input.store);
   if (!read.ok) return { ok: false, code: read.code, path: read.path };
   const record = operatorLaneFor(read.records, input.repository, input.ref);
+  const seatFacts = input.seatFacts?.({ record });
   const parks = readQueueParks(input.store);
   const park = parks.ok
     ? dispatchStatusParkFact(
@@ -153,6 +162,10 @@ export const readOperatorStatus = async (input: {
       ...(park === undefined ? {} : { park }),
       ...(lanePush === undefined ? {} : { lanePush }),
       ...(behind === undefined ? {} : { behind }),
+      ...(seatFacts?.seats === undefined ? {} : { seats: seatFacts.seats }),
+      ...(seatFacts?.seatVerification === undefined
+        ? {}
+        : { seatVerification: seatFacts.seatVerification }),
     }),
   };
 };

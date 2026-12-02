@@ -28,7 +28,7 @@ import {
  * credential reference. The optional marker is variable-only.
  */
 export type HarnessEnvironmentSetting =
-  | { readonly name: string; readonly optional?: boolean }
+  | { readonly name: string; readonly optional?: boolean; readonly valueFrom?: "record" }
   | { readonly name: string; readonly credentialRef: string };
 
 /** The resolved harness branch. */
@@ -143,7 +143,7 @@ export const resolveHarnessSettings = (
     }
     if (Object.hasOwn(entry, "credentialRef")) {
       // The optional marker is variable-only; a credential entry stays required.
-      if (Object.hasOwn(entry, "optional")) {
+      if (Object.hasOwn(entry, "optional") || Object.hasOwn(entry, "valueFrom")) {
         return failure("config.value.invalid", origins, path);
       }
       if (typeof entry.credentialRef !== "string" || entry.credentialRef.length === 0) {
@@ -158,12 +158,24 @@ export const resolveHarnessSettings = (
     if (Object.hasOwn(entry, "optional") && typeof entry.optional !== "boolean") {
       return failure("config.value.invalid", origins, path);
     }
-    if (Object.keys(entry).some((key) => key !== "name" && key !== "optional")) {
+    if (Object.hasOwn(entry, "valueFrom") && entry.valueFrom !== "record") {
       return failure("config.value.invalid", origins, path);
     }
-    settings.push(
-      entry.optional === true ? { name: entry.name, optional: true } : { name: entry.name },
-    );
+    // The two markers are mutually exclusive (DM-6): record-only plus optional
+    // is a configuration error naming the field, never a silent precedence.
+    if (entry.valueFrom === "record" && entry.optional === true) {
+      return failure("config.value.invalid", origins, path);
+    }
+    if (
+      Object.keys(entry).some((key) => key !== "name" && key !== "optional" && key !== "valueFrom")
+    ) {
+      return failure("config.value.invalid", origins, path);
+    }
+    settings.push({
+      name: entry.name,
+      ...(entry.optional === true ? { optional: true } : {}),
+      ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
+    });
   }
 
   return {

@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-20
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker on a declared environment variable; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354"]
-  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422"]
+  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
     - "packages/core/src/contracts/economics.ts"
@@ -388,8 +388,8 @@ resolves to the shipped defaults (opencode, host execution, default store
 locations, the default allowlist below) with `defaults` origins. Unknown kinds,
 wrong-typed or empty store paths, and unknown branch keys classify with the
 configuration path; an allowlist entry carrying a literal value is rejected by
-`config.secret.forbidden`, and an invalid `optional` marker or a credential entry
-carrying the marker is `config.value.invalid`. The configured-kind registry
+`config.secret.forbidden`, and an invalid `optional` or `valueFrom` marker or a
+credential entry carrying either marker is `config.value.invalid`. The configured-kind registry
 validates that exactly the two shipped kinds are registered and never silently
 defaults.
 
@@ -444,6 +444,17 @@ whitespace-only identity is invalid input refused as `config.value.invalid`. A
 spawn whose caller supplies no agent binds nothing and is disclosed as an
 unresolved seat.
 
+The per-spawn binding is the belt for the one identity the product spawns, not the
+mechanism that binds a lane's other seats. A lane's seats are the sessions the
+harness starts on the agent's behalf, which are never calls at this port; the
+mechanism that reaches them is the lane's record-only environment (below) beside
+the repository's committed harness configuration, in which every roster agent's
+`model` is a reference to that agent's own product variable
+(`OC_<PREFIX>_AGENT_<AGENT>_MODEL`). A role-less spawn keeps its byte-identical
+passthrough and is bound by that configuration exactly as any other lane's seats
+are ([Provider Profiles](feature-provider-profiles.md#spawn-integration-and-env-records),
+[Dispatch Engine](feature-dispatch-engine.md#seat-binding-verification-record)).
+
 Seat propagation is one of three spawn facts the caller supplies as data; the other
 two are the deterministic fresh-spawn title and the lifecycle prompt. The title is
 the `ticket-` prefix plus the work-item reference grammar, one short single token
@@ -457,13 +468,28 @@ adds a CLI flag, argument, or output key.
 
 The shipped `harness.environment` default declares `PATH` and `HOME` as required
 entries, `TMPDIR` as an optional entry, and the composition-injected
-`DELIVERY_WORK_PATH` as a required entry. It declares no model variable: model
-selection is the harness's own configuration concern, and no ambient
-provider-model environment variable is mapped, forwarded, or synthesized. An entry without the `optional` marker keeps
+`DELIVERY_WORK_PATH` as a required entry. An entry without the `optional` marker keeps
 required semantics, so an absent required entry fails the spawn closed with
 `harness.spawn.variable-missing` naming the variable in `field`; an absent
 optional entry is omitted while a present one is forwarded. The marker is
 variable-only and never applies to a credential entry.
+
+A declared variable entry accepts one additive optional marker, `valueFrom:
+"record"`, and the marker is **record-only**: the value comes from the validated
+environment record and from nowhere else. The parent environment is never read,
+probed, or consulted for precedence for that name, and an absent value fails the
+spawn closed with `harness.spawn.variable-missing` naming the variable rather than
+inheriting. Record-only and `optional` are mutually exclusive — declaring both is
+`config.value.invalid` naming the field — and the marker is variable-only, so a
+credential entry carrying it is the same refusal.
+
+The session-bearing spawn and resume path declares one record-only entry per
+binding entry of the lane's binding set, named by the agent-keyed variable and
+derived from that set rather than authored as a second list. The bounded version
+probe and every other pre-session read keep the delivered minimal declaration
+byte-for-byte, so the single-probe rule and its environment are unchanged. The
+four delivered names keep their parent-sourced semantics, and none of them is a
+model ([Provider Profiles](feature-provider-profiles.md#spawn-integration-and-env-records)).
 
 ## 5. Telemetry extraction
 
@@ -517,6 +543,33 @@ instead of collapsing to one. A session whose agent/model groups exceed the
 per-session group cap truncates with an explicit `truncated` warning at capture
 level that names the omitted-group and cap counts; no group is dropped silently.
 Claude Code emits one record per session.
+
+The adapter also exposes one **identity-only projection** beside the capture, and
+it is the only reader a seat verification uses. It selects the session row's `id`,
+`parent_id`, `agent`, and `model` as each session's baseline, and from the message
+table every row's `type` and the identity fields of its `data` (`$.agent`,
+`$.model`) over the delivered window (`type IN
+('assistant','agent-switched','model-switched')`, `seq` order, `LIMIT 512`),
+including the legacy generation that declares no `type` and is read by its
+identity fields alone. It applies the delivered transformation: a switch row moves
+the running pair and forms no group, any other row is a usage row whose own
+identity wins over the running pair, occurrences of a pair collapse into one
+group, and a message-less session falls back to its session-row pair. It selects
+no `cost` column, no `tokens_*` column, and no body, text, parts, or tool-output
+path: it reads no account figure and no content. The ban is on columns and not on
+rows — the grouping is built from the usage rows, so a row-level ban would forbid
+the rows the transformation needs. Four boundaries are stated rather than
+crossed: the two spend-derived usage tests of the capture are not evaluated, so
+the projection may only add a group the capture would omit and a message-less
+session that carries usage but no identity yields no entry; the per-session
+16-group cap is mirrored at 16 in first-appearance order with its omission
+counted; the 512-row window is reproduced exactly; and the identity-only walk is
+bounded by its own declared 1024-session `SEAT_BINDING_WALK_SESSION_BOUND`,
+disclosed through the counted `walkTruncation` rather than crossed. The delivered
+capture —
+its `cost` and `tokens_*` selection and the rows it groups by — is unchanged and
+is not reused by this read
+([Dispatch Engine](feature-dispatch-engine.md#seat-binding-verification-record)).
 
 opencode extraction opens the session store read-only, sets the query-only
 pragma before the first read, and issues only bounded indexed queries with no
@@ -696,6 +749,23 @@ Worktree-activity sourcing and Claude Code liveness remain declared gaps.
   README.
 - `tests/structure/harness-review-deferrals.test.ts` — the F-8/F-11 resolution
   and F-9 re-deferral record with its owner and revisit trigger.
+- `tests/structure/harness-seat-binding-config.test.ts`,
+  `harness-seat-binding-roster.test.ts` and the record-only half of
+  `harness-environment-marker.test.ts` — the committed per-agent binding block,
+  the three-source roster, and the additive `valueFrom: "record"` marker.
+- `tests/behaviour/seat-binding-spawn-env.test.ts`,
+  `seat-binding-hostile-env.test.ts` — the record-only value source with
+  fail-closed absence, the derived declared entries, the delivered minimal
+  environment on the version probe, and the hostile-launching-environment
+  control.
+- `tests/behaviour/seat-binding-pivot.test.ts`,
+  `seat-binding-status-basis.test.ts` and
+  `tests/checks/seat-binding-boundary.test.ts`,
+  `seat-binding-evidence-bounds.test.ts`, `seat-binding-privacy.test.ts` — the
+  identity-only projection reproducing the delivered grouping with no spend
+  column and no content selected, the four verdicts and their fold, the payload
+  bounds and the counted `sessionCap` and `walkTruncation` disclosures, and zero
+  account figure on the record, the surfaces, and the evidence.
 - `tests/checks/harness-{mutants,determinism,ci-parity}.test.ts`
 
 ## Related

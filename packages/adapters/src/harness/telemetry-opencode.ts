@@ -19,6 +19,7 @@ import {
   HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
   HARNESS_TELEMETRY_SCHEMA_ID,
   normalizeStoredHarnessVersion,
+  SEAT_BINDING_WALK_SESSION_BOUND,
   type HarnessAgentCount,
   type HarnessCaptureAbsence,
   type HarnessModelCount,
@@ -31,6 +32,8 @@ import {
   type HarnessTelemetryWarning,
   type HarnessTokenCounts,
   type HarnessTruncation,
+  type SeatBindingProjectionReadPort,
+  type SeatBindingProjectionSession,
 } from "@delivery-os/core/contracts";
 import {
   type HarnessSqliteHandle,
@@ -255,17 +258,41 @@ const projectMessages = (
 const SESSION_COLUMNS =
   "id, parent_id, version, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated";
 
+/** One generation's selected message columns: the capture reads the whole row payload. */
+const MESSAGE_COLUMNS: Readonly<Record<StoreGeneration, string>> = {
+  current: "type, data",
+  legacy: "data",
+};
+
+/**
+ * One generation's identity-only selected message columns (DEC-16): `type` and
+ * the two identity fields of `data`, extracted in SQL so the payload never
+ * leaves the store.
+ */
+const SEAT_MESSAGE_COLUMNS: Readonly<Record<StoreGeneration, string>> = {
+  current: "type, json_extract(data, '$.agent') AS agent, json_extract(data, '$.model') AS model",
+  legacy: "json_extract(data, '$.agent') AS agent, json_extract(data, '$.model') AS model",
+};
+
 /**
  * Per-message usage rows: the current generation reads the assistant usage rows
  * AND the observed `agent-switched` / `model-switched` transition rows in `seq`
  * order (spec §8.3, plan 5.1); the legacy generation has no type column and is
  * read in timestamp order. The `LIMIT` bounds ROWS, not usage rows: a
  * switch-heavy session consumes part of the same bound (review F-13).
+ *
+ * ONE statement builder serves the delivered capture and the identity-only
+ * projection; only the selected columns differ.
  */
-const messageSql = (generation: StoreGeneration): string =>
-  generation === "current"
-    ? `SELECT type, data FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
-    : `SELECT data FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+const messageSql = (
+  generation: StoreGeneration,
+  columns: Readonly<Record<StoreGeneration, string>> = MESSAGE_COLUMNS,
+): string => {
+  const selected = columns[generation];
+  return generation === "current"
+    ? `SELECT ${selected} FROM session_message WHERE session_id = ? AND type IN ('assistant', 'agent-switched', 'model-switched') ORDER BY seq LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`
+    : `SELECT ${selected} FROM message WHERE session_id = ? ORDER BY time_created, id LIMIT ${String(MAX_MESSAGES_PER_SESSION)}`;
+};
 
 const detectGeneration = (handle: HarnessSqliteHandle): StoreGeneration | undefined => {
   const tables = new Set(
@@ -574,3 +601,199 @@ export const createOpencodeTelemetryExtractor = (
     }
   },
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 F-5, DEC-16, A-7 — the declared identity-only seat projection.      */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The identity-only projection's declared field set (DEC-16, A-7): the session
+ * row's `id`, `parent_id`, `agent` and `model` as each session's baseline, and
+ * every message row's `type` and the identity fields of its `data` over the
+ * delivered window. It selects no `cost` column, no `tokens_*` column and no
+ * body, text, parts or tool-output path.
+ */
+export const SEAT_PROJECTION_SESSION_COLUMNS = "id, parent_id, agent, model" as const;
+
+/** The per-session identity-group cap the projection mirrors (first-appearance). */
+const SEAT_PROJECTION_GROUP_CAP = 16;
+
+const seatSessionSql = (table: string): string =>
+  `SELECT ${SEAT_PROJECTION_SESSION_COLUMNS} FROM ${table} WHERE id = ? LIMIT 1`;
+
+const seatChildrenSql = (table: string, bound: number): string =>
+  `SELECT id FROM ${table} WHERE parent_id = ? ORDER BY id LIMIT ${String(bound + 1)}`;
+
+/** One session's baseline identity as the projection reads it. */
+type SeatSessionFacts = {
+  readonly id: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+};
+
+/**
+ * Project one session's rows into identity groups, reproducing the delivered
+ * `projectMessages`/`groupsOf` transformation: a switch row moves the running
+ * pair and forms no group; any other row is a usage row whose own identity wins
+ * over the running pair where it states one; occurrences collapse into one
+ * group; a message-less session states the session row's own pair when it
+ * carries an identity. At most 16 groups are kept in first-appearance order
+ * (the delivered order is a call count the pivot may not read) with the
+ * omission disclosed.
+ */
+const seatGroupsOf = (
+  baseline: { readonly agent: string | null; readonly model: string | null },
+  rows: readonly HarnessSqliteRow[],
+): {
+  readonly groups: readonly { readonly agent: string | null; readonly model: string | null }[];
+  /** The distinct pairs the window states, before the cap. */
+  readonly total: number;
+} => {
+  let runningAgent = baseline.agent;
+  let runningModel = baseline.model;
+  const pairs: Array<{ readonly agent: string | null; readonly model: string | null }> = [];
+  for (const row of rows) {
+    const type = str(row.type);
+    if (type === "agent-switched") {
+      runningAgent = str(row.agent) ?? runningAgent;
+      continue;
+    }
+    if (type === "model-switched") {
+      runningModel = canonicalModel(row.model) ?? runningModel;
+      continue;
+    }
+    pairs.push({
+      agent: str(row.agent) ?? runningAgent,
+      model: canonicalModel(row.model) ?? runningModel,
+    });
+  }
+  const distinct = new Map<string, { agent: string | null; model: string | null }>();
+  if (pairs.length === 0) {
+    // The stated boundary: the delivered capture consults a spend-derived usage
+    // test here; the pivot states the session-row pair whenever it names one.
+    if (baseline.agent !== null || baseline.model !== null) {
+      distinct.set("\u0000", { agent: baseline.agent, model: baseline.model });
+    }
+  } else {
+    for (const pair of pairs) {
+      const key = `${pair.agent ?? ""}\u0000${pair.model ?? ""}`;
+      if (!distinct.has(key)) distinct.set(key, pair);
+    }
+  }
+  const all = [...distinct.values()];
+  return { groups: all.slice(0, SEAT_PROJECTION_GROUP_CAP), total: all.length };
+};
+
+/**
+ * Build the identity-only projection over the injected read-only store seam.
+ *
+ * The read walks the SESSION TREE the delivered capture walks: every input
+ * identity is a root, its children are found by `parent_id` in breadth-first
+ * order, and the walk is bounded by the pivot's OWN declared bound
+ * (`SEAT_BINDING_WALK_SESSION_BOUND`), not the capture's spend-read cap: the
+ * pivot classifies a lane's whole tree, and a lane of ~120 nodes must fit. One
+ * projection session is emitted per classified node. When the bound is reached
+ * with nodes unread, the walk stops, discloses the cut (the bound, the sessions
+ * read and the sessions omitted) and counts the remainder through an id-only
+ * continuation that reads no message row. One bounded read-only read per pass;
+ * no harness-store write, no network, no second reader beside the delivered
+ * capture, and no account figure or content selected.
+ */
+export const createOpencodeSeatProjection = (
+  options: OpencodeTelemetryOptions,
+): SeatBindingProjectionReadPort => {
+  return (input) => {
+    const opened = openHarnessStoreReadOnly(options.opener, options.storePath, options.onStatement);
+    if (!opened.ok) throw new Error("the opencode session store could not be opened read-only");
+    const handle = opened.handle;
+    const generation = detectGeneration(handle);
+    if (generation === undefined) {
+      throw new Error("the opencode session store carries no recognised session generation");
+    }
+    const table = generation === "current" ? "session_v2" : "session";
+    const bound = options.maxSessions ?? SEAT_BINDING_WALK_SESSION_BOUND;
+    const readSession = (id: string): SeatSessionFacts | undefined => {
+      const row = handle.query(seatSessionSql(table), [id])[0];
+      if (row === undefined) return undefined;
+      const identity = str(row.id);
+      if (identity === undefined) return undefined;
+      return {
+        id: identity,
+        agent: str(row.agent) ?? null,
+        model: canonicalModel(row.model),
+      };
+    };
+    const readChildren = (parentId: string): readonly string[] =>
+      handle
+        .query(seatChildrenSql(table, SEAT_BINDING_WALK_SESSION_BOUND), [parentId])
+        .map((row) => str(row.id))
+        .filter((id): id is string => id !== undefined);
+    const roots = [...new Set(input.sessionIds)].sort();
+    const sessions: SeatBindingProjectionSession[] = [];
+    const classified = new Set<string>();
+    const discovered = new Set<string>();
+    let read = 0;
+    for (const inputId of roots) {
+      if (read >= bound) break;
+      const root = readSession(inputId);
+      if (root === undefined || discovered.has(root.id)) continue;
+      const tree: SeatSessionFacts[] = [root];
+      const queue: SeatSessionFacts[] = [root];
+      discovered.add(root.id);
+      while (queue.length > 0 && read + tree.length < bound) {
+        const next = queue.shift();
+        if (next === undefined) break;
+        for (const childId of readChildren(next.id)) {
+          if (read + tree.length >= bound) break;
+          if (discovered.has(childId)) continue;
+          const child = readSession(childId);
+          if (child === undefined) continue;
+          discovered.add(child.id);
+          tree.push(child);
+          queue.push(child);
+        }
+      }
+      for (const session of tree) {
+        read += 1;
+        classified.add(session.id);
+        const baseline = { agent: session.agent, model: session.model };
+        const projected = seatGroupsOf(
+          baseline,
+          handle.query(messageSql(generation, SEAT_MESSAGE_COLUMNS), [session.id]),
+        );
+        sessions.push({
+          sessionId: session.id,
+          groups: projected.groups.map((group) => ({ ...group, sessionId: session.id })),
+          ...(projected.total > SEAT_PROJECTION_GROUP_CAP
+            ? {
+                sessionCap: {
+                  cap: SEAT_PROJECTION_GROUP_CAP,
+                  kept: SEAT_PROJECTION_GROUP_CAP,
+                  omitted: projected.total - SEAT_PROJECTION_GROUP_CAP,
+                },
+              }
+            : {}),
+        });
+      }
+    }
+    if (read < bound) return { sessions };
+    // The bound is reached. Count the remainder EXACTLY through an id-only
+    // continuation: a session row and its child ids, never a message row, so the
+    // classified read stays bounded while the disclosure states the whole cut.
+    // Classified nodes are traversed but not counted again.
+    const seen = new Set<string>();
+    const pending: string[] = [...roots];
+    let omitted = 0;
+    while (pending.length > 0) {
+      const id = pending.shift();
+      if (id === undefined) break;
+      if (seen.has(id)) continue;
+      const row = readSession(id);
+      if (row === undefined) continue;
+      seen.add(row.id);
+      if (!classified.has(row.id)) omitted += 1;
+      for (const childId of readChildren(row.id)) pending.push(childId);
+    }
+    return omitted === 0 ? { sessions } : { sessions, walkTruncation: { bound, read, omitted } };
+  };
+};

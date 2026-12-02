@@ -74,6 +74,22 @@ export const buildHarnessSpawnEnvironment = (input: {
   const environment: Record<string, string> = {};
   for (const entry of input.descriptor.environment) {
     if (entry.kind === "variable") {
+      if (entry.valueFrom === "record") {
+        // Record-only (GH-422 DM-6, DEC-4): the validated record is the only
+        // source. The parent environment is never read, probed or consulted for
+        // precedence for this name, and absence fails the spawn closed.
+        const value = input.record?.[entry.name];
+        if (value === undefined) {
+          return failure({
+            kind: "harness",
+            code: "harness.spawn.variable-missing",
+            field: entry.name,
+            summary: `declared record-only environment variable ${entry.name} is absent from the validated record`,
+          });
+        }
+        environment[entry.name] = value;
+        continue;
+      }
       const value = input.record?.[entry.name] ?? input.parentEnvironment[entry.name];
       if (value === undefined) {
         if (entry.optional === true) continue;

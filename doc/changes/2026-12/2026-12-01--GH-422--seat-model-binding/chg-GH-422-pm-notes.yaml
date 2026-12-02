@@ -1,0 +1,1565 @@
+# pm-notes for GH-422 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-422
+title: "M4-S51: A lane runs each seat on the model its nominated profile binds,
+  and the launching shell never decides"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-422/seat-model-binding
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-01T10:54:08.203Z }
+  specification: { started: null, completed: 2026-12-01T15:33:50.418Z }
+  test_planning: { started: null, completed: 2026-12-01T15:36:24.001Z }
+  delivery_planning: { started: null, completed: 2026-12-01T15:38:10.912Z }
+  dor_check: { started: null, completed: 2026-12-01T19:33:45.740Z }
+  delivery: { started: null, completed: 2026-12-01T22:05:20.456Z }
+  system_spec_update: { started: null, completed: 2026-12-02T18:00:31.899Z }
+  review_fix: { started: null, completed: 2026-12-01T23:53:28.955Z }
+  quality_gates: { started: null, completed: 2026-12-02T18:21:33.143Z }
+  dod_check: { started: null, completed: 2026-12-02T18:22:40.647Z }
+  pr_creation: { started: null, completed: 2026-12-02T18:37:17.905Z }
+
+decisions: []
+
+open_questions: []
+
+blockers: []
+
+notes:
+  - text: >-
+      Intake state observed, not assumed: the worktree lane for this ref
+      provisioned detached at main-tools tip 571c9353c; delivery registry held
+      zero phase transitions for GH-422; no feat/GH-422 branch, no change
+      folder, no pull request, and no commit mentioning GH-422 anywhere. Ticket
+      open, milestone M4 attached, label `change`. Delivery branch
+      feat/GH-422/seat-model-binding created from that tip (0 ahead / 0 behind
+      origin/main-tools).
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Resume sync: the pre-intake `sync GH-422 --check` answered outcome=failed,
+      branch=HEAD, cause=unclassified because no delivery branch existed yet;
+      the independent behind test read 0/0 against origin/main-tools, so the
+      lane started at the base tip. Sync runs again at the pull-request tail now
+      that the branch exists.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Current-truth cross-check for phase 1. The committed policy already
+      declares 25 delivery seats over two profiles (.jaiship/config.yaml
+      provider.profiles); the delivered spec says the opencode harness exposes
+      no per-seat model variable family, so its propagation surface is the
+      per-invocation agent/model pair, and the dispatch composition mounts the
+      per-spawn profile wrapper that resolves only the caller-supplied `pm`
+      identity. A lane's downstream seats (coder, runner, spec-writer,
+      plan-writer, readiness-reviewer, reviewer, doc-syncer, pr-manager) are
+      therefore chosen by whatever the harness resolves for itself, which is the
+      defect this ticket records. Live corroboration on this host: the committed
+      policy binds the `pm` seat to zai-coding-plan/glm-5.3-flash, and this
+      session runs deepseek/deepseek-flash.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Doc-risk register for phase 7 (all to be resolved in-change, none deferred
+      to a ticket): doc/spec/features/feature-provider-profiles.md (spawn
+      integration and env records; seat table and binding);
+      feature-harness-adapters.md (deny-by-default spawn environment, per-spawn
+      seat binding, telemetry model axis); feature-dispatch-engine.md
+      (admission, nomination, lane record and the `dispatch status` / `lanes`
+      surfaces); feature-state-layer.md and feature-event-taxonomy.md (any
+      additive record kind or event kind); feature-cli-entrypoint.md plus the
+      M4/M1 command reference pages for any surface change;
+      doc/overview/glossary.md; doc/00-index.md; and, if the mechanism choice
+      sets precedent, a decision record under doc/decisions/.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Scope boundary confirmed from the delivery master plan (B6) and the
+      ticket: this change adds no role to the seat table (T2 and T4 add theirs),
+      it does not edit the lifecycle core, and the pair with line A #434 was
+      recorded clear on the ticket on 2026-12-01.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Requirements are complete and consistent with the system spec: five
+      required behaviours and five acceptance criteria are stated, the milestone
+      is attached, and the master plan fixes the ordering and the surface
+      boundary. The one open engineering choice the ticket deliberately leaves
+      open — whether the spawn expresses the seat or the repository harness
+      configuration binds each agent to the product seat variable — is left to
+      the specification, which must select one mechanism, justify it against the
+      delivered harness surfaces, and record it if it sets precedent. No human
+      question is raised for it.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Specification landed as commit cb792b23a (661 lines, 18 acceptance
+      criteria, 13 decisions) and the ticket carries `spec-ready`. The spec
+      selects the committed-harness-configuration mechanism (DEC-1) over the
+      per-spawn carrier, because a lane's downstream seats are spawned by the
+      harness and never reach the product's harness port, and requests a
+      successor record to TDR-0040 (DEC-11), whose C-2 forbids both a harness
+      configuration document and any widening of the declared environment
+      allowlist.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Test planning delivered 31 cases with 18/18 acceptance-criteria coverage
+      and found a real defect in the specification: AC-F4-1's precondition ("a
+      nominated profile that binds no model for at least one roster seat") is
+      not reachable through a validated configuration — configuration validation
+      refuses an empty seats map and an agentOverrides entry naming an
+      undeclared seat, and the delivered targetSeatName falls back to the first
+      sorted seat for every agent, so a validated non-empty profile binds the
+      whole roster. The criterion, RSK-10 and the refusal's own justification
+      therefore rest on a state the product cannot produce. Specification is
+      reopened for this and for three smaller gaps it exposed: NFR-4's "at most
+      two recorded passes per lane" against F-5's "every later acquisition"
+      write moment on a lane allowed three restarts; the roster ordering the
+      pinned error.summary grammar relies on, which is named but not defined;
+      and unstated numeric bounds for the summary, the seats member, the
+      verification and the lanes summary.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      The test-plan author also confirmed two facts the plan must carry rather
+      than hide: tests/ contract/ does not exist in this repository, so
+      contract-shaped assertions belong to tests/structure/** and
+      tests/conformance/**; and buildProfileEnvRecord emits one entry per seat
+      rather than per roster agent, so the agent-keyed build path is part of the
+      delivery.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Decision record TDR-0082 (TDR-0040 C-2 superseded in scope) was authored
+      at doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md but
+      could NOT be committed: the commit primitive stages untracked work only
+      inside a declared scope, and a plan-absent commit's scope is the change
+      folder, so the record was reported as a stray and left behind while the
+      modified doc/decisions/00-index.md would have ridden the commit alone. The
+      sanctioned remedy is the advisor's: a plan phase must declare both paths
+      in its declared scope and land them together. The index edit was therefore
+      restored to HEAD and its two blocks are preserved verbatim here so the
+      landing phase re-applies them exactly.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      TDR-0082 index row to re-apply at the landing phase, verbatim: "|
+      [TDR-0082] (TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md) | TDR | A
+      Lane Binds Every Seat Through the Committed Harness Configuration: One
+      Product Variable per Agent, a Record-Only Declared Spawn Environment, and
+      the Store Pivot (TDR-0040 C-2 Superseded in Scope; TDR-0054 Unchanged) |
+      Proposed | 2026-12-01 | Juliusz Ćwiąkalski |" inserted after the TDR-0080
+      row (index line 111), and this register prose after the ODR-0007
+      paragraph: "Decision TDR-0082 is the binding design of change GH-422's
+      DEC-11 (the successor record the specification requests before the
+      delivery phase commits to the carrier); its owner acceptance is that
+      change's pull-request review, and its status moves from Proposed there
+      rather than in the delivery commits. It supersedes, by scoped
+      supersession, two clauses of TDR-0040 C-2 and their restatements: No
+      harness configuration document is authored and the declared environment
+      allowlist is neither widened nor mutated. In their place it permits
+      exactly one committed harness configuration, never one per spawn, carrying
+      variable references only (no model literal, no legacy-prefixed name, no
+      per-seat envName override naming a binding entry), and a record-only
+      widening of the declared allowlist derived from the product's own binding
+      set, never read from the parent environment, failing the spawn closed on
+      absence. Every other clause of TDR-0040 stands: the one-seat-per-spawn
+      cardinality (C-1), the no-fabrication rule (C-3), the delivered surfaces
+      (C-5), the pre-session closed-identity discipline (C-6), and every
+      prohibition on a per-spawn document, a second pre-session child process,
+      and a harness store or configuration write at delivery time. TDR-0040's
+      row title above predates this supersession and is not edited. TDR-0054 is
+      unchanged and is recorded as unchanged. TDR-0040 itself is not edited: it
+      stays Proposed with an empty superseded_by, in the register's
+      scoped-supersession form (ODR-0004 DC-5, ODR-0007). The record states its
+      durable residual plainly: a machine-wide or managed harness configuration
+      can still outrank the repository's, so the binding is prevented in the
+      normal case and detected in every case by the store pivot, which is why
+      the pivot is a requirement of the decision and not a diagnostic."
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Specification reopened, revised to v1.1 and re-landed as commit 17043a9fd.
+      The blocking finding is closed by DEC-14: the binding's seat resolution
+      narrows to overrides, an identically named seat, or the profile's only
+      seat when it declares exactly one, and is otherwise unbound, so a
+      validated profile of two or more seats that omits a roster agent with no
+      override legitimately reaches the admission refusal. Delivered
+      targetSeatName is untouched and pinned by an unedited existing control.
+      The three smaller gaps are closed too: the pass bound is per write moment
+      with the lane total derived from lane.restart-budget, roster order is
+      ascending byte order of the agent identity, and the numeric bounds are
+      stated (3 named unbound seats, SEATS_MAX_ENTRIES of 32, 64 verification
+      entries, no array on seatBounds). The test plan was revised to v1.1 with
+      32 cases and 18/18 coverage.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      First delivery-process defect: phase complete GH-422 test_planning aborted
+      as commit.atomic-abort / state.lock.busy (exit 2) right after the
+      specification completion. The shared ledger's fence.default.lock was held
+      for a moment by a concurrent lane (GH-424 and GH-434 write the same host
+      root), so the abort was contention, not content: lint conformed on both
+      sides and the atomic act restored pm-notes to its pre-write bytes. Cost
+      was one retry. The abort still appended three ledger records with no phase
+      state, so registry record counts drift from visible phase state after an
+      aborted attempt.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R1 (AC-F5-4 evidence form, plan finding I-7). The reference-host
+      pivot is evidenced as the delivered live projection read over the store
+      groups of a lane that ALREADY ran on this host, recorded on the pull
+      request as a seat-to-model mapping only. Delivery does not self-dispatch:
+      a dispatch would claim the same work item's lease and be refused
+      queue.single-flight, and a synthetic lane would be fabricated evidence.
+      The first lane dispatched after this lands re-runs the same read, and the
+      pull request says so. This satisfies "on the reference host one lane's
+      store pivot matches the nominated profile seat for seat" without inventing
+      a lane.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R2 (alternate carrier vs repository rules, plan finding I-6).
+      AGENTS.md states that models are assigned in opencode*.jsonc configuration
+      files and not in agent definitions. If the DEC-10 probe fails and the
+      carrier must move to the agent definitions' model field, the same change
+      edits that AGENTS.md paragraph to state the new truth; a fallback that
+      silently contradicts the repository's own bootstrap file is not
+      acceptable. The primary carrier remains the committed configuration, and
+      the probe decides.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R3 (index prose anchor, plan finding I-2). The advisor's stated
+      anchor ("after the ODR-0007 paragraph") does not exist in
+      doc/decisions/00-index.md; the register prose ends with the TDR-0077/0078
+      material. The row is inserted in the register table in id order, and the
+      prose is placed at the end of the register-prose block as the last
+      binding-design paragraph. The advisor confirms the exact placement when it
+      reconciles the record; the pm-notes verbatim text stands otherwise.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R4 (placement of the bootstrap-file statement, plan amendment A5).
+      The AGENTS.md sentence that says models are assigned in opencode*.jsonc
+      configuration files is edited in the phase that MOVES the carrier (phase
+      3), never in the probe phase, so no intermediate commit asserts a carrier
+      the change has not yet implemented. On the PASS branch AGENTS.md is
+      byte-unchanged and stays out of the changed set; the path is declared in
+      exactly one phase so plan diff classifies it unambiguously on both probe
+      outcomes.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R5 (version citations in the decision record, raised by the plan's
+      amendment recorded there as A4 and originally numbered A5 in this note's
+      first draft). The plan's phase-2 citation instruction must name the
+      artifact versions current at the commit rather than a hardcoded plan
+      version, because the plan was revised twice after the record was
+      reconciled (v1.1 for the rulings, v1.2 for the placement). The record's
+      four current-state citation sites and its implementation-plan line
+      therefore cite the plan version landed at that commit, and a later plan
+      revision moves them with it, the same "current means current at the
+      commit" rule the GH-412 precedent used for TDR-0080. Plan v1.2 is a
+      placement-only micro-amendment and states no decision the record depends
+      on.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iteration 1 (evidence:
+      readiness-review/readiness-iter-1.md): NOT_READY, nine facets failing and
+      one passing. Blocking findings: B-1 (the ticket's manual acceptance
+      criterion is weakened across three artifacts — the ticket requires a
+      lane's pivot to MATCH seat for seat, ruling R1 evidences it with a
+      pre-change lane that ran without the binding, and phase 8's exit criterion
+      and EVID-002's oracle accept "matches or diverges", so the phase cannot
+      fail on substance and dod_check can pass with the criterion unmet; no lane
+      can run under this change before merge, so the owner must rule what the
+      criterion's evidence is), B-2 ("identity columns only, never read" is
+      unachievable as specified because the delivered extractor selects cost and
+      every tokens column and reads message rows, and no phase declares the
+      adapter file), B-3 (the refusal-grammar builder's declared home cannot
+      reach boundedSummaryValue, which lives in packages/cli while the declared
+      glob is core-only and the dependency rules forbid core to cli). Majors M-4
+      (the roster derives from the same configuration the gate checks, so a
+      configuration omitting an agent from every profile admits at N-1/N-1), M-5
+      (the legacy family is OC_ADOS_AGENT_*_MODEL, not bare ADOS_*), M-6 (the
+      FAIL branch ships an unprobed alternate carrier), M-7 (the 65-character
+      seat-name arm is unconstructible). Minors m-1..m-7 as recorded. Reopened:
+      specification, test_planning, delivery_planning.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Gate evidence that held: the reachability argument survived an adversarial
+      check (the parser has no per-agent rule, so a two-or-more-seat profile
+      that omits a roster agent validates and is refused, while delivered
+      targetSeatName stays pinned), phase 2's single-commit landing of an
+      untracked record plus a tracked index is executable under the commit
+      primitive, no phase runs the aggregate gate or edits the lifecycle core,
+      the 32-case ownership map is complete, and RSK-1 states the
+      machine-wide-configuration residual honestly. The gate also spot-checked
+      the load-bearing file:line claims and they matched.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Retro: the first DoR pass found three blocking defects the artifact chain
+      did not catch, and two of them (B-2, B-3) are claims about DELIVERED code
+      the spec asserted without reading the implementation — the telemetry
+      extractor's actual column set, and where the bounded-summary helper lives
+      relative to the package boundary. A spec that names a delivered seam
+      should cite the file that implements it, not only the page that describes
+      it. B-1 is different in kind: the ticket's criterion is unachievable
+      before merge, which no authoring fixes and which intake should have
+      flagged.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R6 (B-1, ticket acceptance criterion 5). No lane can run under this
+      change before it merges: single flight refuses a second dispatch of
+      GH-422's own ref, and the installed binary on this host is main-tools. The
+      criterion is therefore restated as two clauses in one voice across the
+      spec, the test plan and the plan: clause (a), in-change and gated,
+      requires the delivered pivot to CLASSIFY a pre-change lane's recorded
+      groups correctly against the nominated profile, recorded on the pull
+      request as detector evidence with no account figures, and either verdict
+      is a correct classification outcome; clause (b), a post-merge obligation,
+      discharges the ticket's "matches seat for seat" by the first lane
+      dispatched after merge, read back on the ticket, and dod_check records it
+      as outstanding rather than satisfied. A non-interactive run cannot ask the
+      owner, so this ruling is the PM's and is stated on the ticket at
+      pull-request time.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R7 (B-2, the pivot's read surface). Option (a): the change declares
+      an additive identity-only projection in the delivered harness adapter
+      (packages/adapters/src/harness/telemetry-opencode.ts), selecting only
+      session identity, parent, agent and model and reading no message rows, so
+      the guarantee that no cost, token, balance or quota value is read survives
+      rather than being weakened to "read then dropped". No second store reader
+      is added, and the adapter file becomes part of the declared delivery
+      surface.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R8 (M-4, the roster). The roster widens to the union of the
+      configuration's declared seats, every agentOverrides key, and the harness
+      agent definitions present in the checkout, injected as a deterministic
+      input rather than read ambiently by the pure resolver, so an agent file
+      that no profile binds is refused at admission — the ticket's behaviour 2.
+      The residual is stated: an agent that exists only in a global install and
+      in no checkout definition is detected as unbound, never prevented.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R9 (M-5, the legacy family). The legacy seat family is the
+      pre-rename brand prefix inside the product variable grammar, today
+      OC_ADOS_AGENT_<TOKEN>_MODEL, plus bare ADOS_* names. The invariant's
+      legacy class, the hostile-environment fixture and the old-brand name set
+      all use both forms; a bare ADOS_* definition alone would have tested a
+      paste nobody makes.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R10 (M-6, the alternate carrier). A substitution FAIL is remedied
+      by a second bounded delivery-time probe of the agent-definition model
+      surface, recorded in the same evidence file before the carrier moves. A
+      precedence FAIL is not remedied by moving the carrier at all: it stops
+      delivery and reports, because prevention then fails on every machine
+      carrying a global profile and RSK-1 becomes the operating mode.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R11 (M-8, version citations). The "versions current at the commit"
+      rule applies to the test-plan version as well as the plan version: phase
+      2's instruction, its exit criteria and its escalation trigger never
+      hardcode a version, because this gate reopens the test plan and a
+      hardcoded target would be stale on arrival.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R12 (changeset, plan finding I-5). The change ships a changeset
+      (.changeset/gh-422-seat-model-binding-minor.md) because version_impact is
+      minor, the lockstep fixed group requires it, the changeset-additivity pin
+      requires at least one addition, and every delivered change of this kind
+      carries one. Recorded so the requirement is a decision rather than an
+      inferred convention.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R13 (copilot template question). TDR-0082's open question about the
+      per-agent literal model template is closed as deferred by NG-11: the
+      template is not a discovered configuration, the invariant inspects only
+      discovered configurations, and a copied-in template would be recorded as a
+      divergence by the pivot. No conversion work is added.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Correction to an earlier suspicion. A specification-completion commit
+      (32d5f457a) appeared that this session did not knowingly issue, and I
+      flagged a possible concurrent actor on GH-422. A read-only investigation
+      shows the commit came from this lane's OWN delegated runner: its first
+      attempt landed the completion and a later retry reconciled it as a clean
+      no-op (outcome no-op, commitSkipped no-op, reconciliation
+      existing-completion), which is the phase command's documented convergence
+      path. Exactly one process chain operates on GH-422 (the lane dispatched at
+      11:47:36Z), the branch exists in one worktree as a local ref only, and no
+      second ledger-writing session exists. The repeated state.lock.busy is the
+      concurrent GH-434 lane sharing this host root plus a transient fence, not
+      a second lane on this ref.
+    type: resolved
+    date: "2026-12-01"
+  - text: >-
+      Ruling R14 (iteration-2 blocking finding 2B-1). The pivot's (session,
+      agent, model) groups come from the store's switch rows, not from one row
+      per session: the delivered extractor projects messages and walks
+      agent-switched and model-switched events, falling back to the session row
+      only for a message-less session. A four-column session-table projection
+      therefore cannot reproduce the groups and would collapse a session that
+      changed model to one pair. The declared identity-only projection widens to
+      the switch rows' `type` and the identity fields of their `data`, with no
+      message body or content column, no cost column and no tokens column, and
+      it reproduces the delivered grouping exactly. The guarantee is restated
+      precisely: the pivot reads no account figure and no content, rather than
+      "no message row".
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R15 (iteration-2 major 2M-1). The verification's unit is the
+      recorded group, not the seat. The pull-request evidence lists each group
+      (session, agent, model, verdict) plus a per-seat rollup that NAMES every
+      seat carrying more than one group, because that is exactly the runner-seat
+      split the ticket measured (25 sessions on one provider, 15 on the other).
+      The ticket's seat-for-seat clause (b) compares the per-seat mapping and
+      reports multi-group seats explicitly instead of pretending a seat has one
+      model.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R16 (iteration-2 major 2M-2). A declined second probe STOPS
+      delivery. The three artifacts said three different things about that
+      sub-branch (carrier stays on the disproven surface, alternate carrier
+      ships unprobed, or no evidence file exists), and two of them made the
+      Definition of Done unmeetable anyway. There is one rule: if the first
+      probe's substitution fails and the second probe of the agent-definition
+      surface is declined, delivery stops and reports for a decision; no carrier
+      ships on an unproven substitution claim.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R17 (iteration-2 major 2M-3). The product variable's brand prefix
+      is the invoking binary's working name, and a shell-read override wins over
+      it, so A-6's claim that the prefix is resolvable from configuration is
+      wrong for this repository, which carries no such configuration key. The
+      spec states the prefix's real source and the override's precedence, the
+      committed block pins this repository's prefix, and a mismatch is detected
+      by the pivot rather than prevented.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R18 (iteration-2 major 2M-4). Phase 3's ports-inventory delta
+      belongs to the contracts module it edits, so
+      `packages/core/src/contracts/dispatch.ts` is declared in phase 3's scope
+      rather than left to phase 6. The narrowed
+      `packages/core/src/*/seat-binding-coverage*.ts` glob is a name filter, not
+      a boundary: the package boundary is enforced by the dependency-cruiser
+      rule, and both are stated.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iteration 2). The gate found that the remedy for B-2 reproduced the
+      original mistake one layer down: iteration 1's repair was itself derived
+      from a reading of the adapter rather than from the grouping the adapter
+      performs, so a projection that looked sufficient could not produce the
+      groups the feature promises. The lesson is not "check the file"; it is
+      "check the transformation the file performs, against the fixture the
+      acceptance case will use". Two further majors came from the same root:
+      evidence shaped per seat while the oracle is per group, and a three-way
+      disagreement about a sub-branch nobody owned.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iteration 3 (evidence:
+      readiness-review/readiness-iter-3.md): NOT_READY. Ten iteration-2 findings
+      closed, four partially closed. One blocking finding, and it is the same
+      class one layer deeper: groupsOf collapses pairs over USAGE rows, switch
+      rows only move the running pair, and a usage row's own
+      data.agent/data.model beats the running pair, so a "switch rows only" read
+      emits phantom running states and misses a group reached only through a
+      usage row's own identity. Majors and minors: two gate architectures live
+      in different artifacts; the pm seat is argv-bound so "every seat diverged"
+      is false for 24 not 25; RSK-12 is absent from the test plan whose
+      integrity table claims 11 of 11; "two statements per pass" matches neither
+      the delivered read pattern nor the legacy message table; and phase 2's
+      narrative still says the record lags v1.4 after its fourth revision.
+      Reopened: specification, test_planning, delivery_planning.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Ruling R19 (iteration-3 blocking finding, the row scope of the pivot's
+      read). The pivot reproduces the delivered grouping by reading the identity
+      fields of message rows whether the row is a switch row or a usage row -
+      `type`, and `data.agent` / `data.model` - selecting no cost column, no
+      tokens column and no body, text, parts or tool-output column, and
+      reproducing groupsOf's behaviour exactly including its null-usage drop,
+      its group cap and its bounded row window. The prohibition is restated as
+      "reads no account figure and no content", which forbids COLUMNS, not usage
+      rows: the previous wording banned reading the very rows the grouping is
+      built from, which is why two successive derivations were wrong. Every
+      artifact states the transformation groupsOf performs rather than a
+      description of the adapter's clauses.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Ruling R20 (iteration-3 major, the gate architecture). There is one
+      architecture. The binding-coverage check is MANDATORY in the composed
+      dispatch path, which always supplies it; the injected port member stays
+      optional only so the delivered unedited runDispatch doubles remain valid,
+      and a composition that omits it is a declared fail-open residual, stated
+      once and identically in the spec, the test plan and the plan. The test
+      plan asserts the composed path's behaviour and does not describe the check
+      as conditional on an injected member.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iteration 3). The same blocking defect recurred for the third time
+      because the projection was each time derived from a DESCRIPTION of the
+      adapter rather than from running the delivered grouping against a
+      delivered fixture; the record's author had already written down the
+      missing premise and the handoff to the spec-writer had no owning phase, so
+      it was recorded and dropped. Two process faults: a gate finding that names
+      a handoff must become an owned phase action, and a read prohibition
+      phrased as "never read the rows" instead of "never read these columns"
+      will always collide with a transformation that needs the rows.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Ruling R21 (iteration-4 major and minors; supersedes R19's and R20's
+      wording where they differ). (a) R19 amended: the pivot STATES, but cannot
+      evaluate, the two spend-derived usage tests, so it may only ADD a group
+      the delivered capture would omit; the 16-group cap is mirrored at 16 in
+      first-appearance order with truncation disclosed, and the capture's
+      call-count-descending order means the two sets need not coincide; the
+      512-row window is the one boundary reproduced exactly. R19's phrase
+      "reproducing exactly its null-usage drop, its group cap" is withdrawn. (b)
+      R20 clarified, and this is the single wording every artifact carries: the
+      binding-coverage check is MANDATORY wherever admission runs; the composed
+      dispatch path ALWAYS supplies the gate and that injection is asserted; the
+      port member's optionality is a type-level affordance for the delivered
+      unedited doubles only; nothing conditions whether the check RUNS; a
+      composition that omits the gate is a declared fail-open residual and not a
+      supported dispatch configuration. The two sentences are consistent because
+      the residual describes an out-of-contract composition, never a second
+      switch inside the supported path. (c) DM-7's fold rule for the coarse
+      divergence identity is stated rather than left implicit: a session that
+      keeps one agent and switches model lists both groups while the fold counts
+      the identity once, and the per-seat rollup names the seat's distinct
+      recorded models; the case that pins it is added to the test plan. (d) The
+      per-session group cap's disclosure has a home in EVT-1's payload or is
+      stated as not applied per session; whichever the spec chooses, the payload
+      is closed and the case stops asserting a count the fixture does not yield.
+      (e) The named-export barrels the phases will edit are declared in those
+      phases' scope: packages/core/src/contracts/index.ts,
+      packages/core/src/index.ts and packages/core/src/app/index.ts, following
+      the GH-412 precedent.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Definition of Ready, iterations 4, 5 and 6 (evidence: readiness-iter-4.md,
+      readiness-iter-5.md, readiness-iter-6.md). Iteration 4: NOT_READY, no
+      blocking finding, design sound, one restatement contradiction and four
+      one-line items. Iteration 5: NOT_READY, no blocking finding, one new major
+      (the plan had been aligned to the test plan's v1.8 fold rule after the
+      test plan moved to v1.9) plus three minors. Iteration 6: NOT_READY, NO
+      blocking and NO major, two one-clause minors, with the gate itself
+      recommending that the change proceed to delivery rather than be
+      re-authored and that the remedy be a bounded pass "verifiable by diff ...
+      not a seventh full review".
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Ruling R22 (the DoR checkpoint, recorded as an explicit override).
+      Iteration 6 closed every iteration-5 finding and confirmed that the four
+      canonical sentences (the ordered total fold rule, the non-additive corner,
+      the sessionCap member, the one gate-architecture sentence) are identical
+      across the spec, the test plan, the plan and TDR-0082; that
+      seatBounds.diverged counts diverged or unbound identities; that no
+      artifact asserts a non-roster declared seat; and that the whole-change
+      facets are green. Its two remaining minors were one-clause restatements,
+      both fixed and verified by diff: test plan v1.12's BIND-002 step 3 now
+      asserts coder-premium's OWN agent-keyed entry present instead of asserting
+      its absence, and spec v1.8's Flow 3 now states the read-time comparison
+      with the disclosed basis instead of a stored snapshot. The PM therefore
+      records an explicit override of the gate's WORDING, not of its substance:
+      no finding is open, and a seventh full review is the remedy the gate
+      itself judged wrong. Recorded residual for phase 7: the spec's §10
+      "absence is disclosed" line says a lane with no recorded verification
+      reads as absent, while the plan's narrower condition (no recorded
+      verification AND no readable store) is the more accurate claim for a live
+      projection.
+    type: decision
+    date: "2026-12-01"
+  - text: >-
+      Retro (iterations 4 to 6). The recurring defect was never the design; it
+      was version drift between four artifacts under a gate that reads them all.
+      Each pass aligned one artifact to a sibling that then moved, so the same
+      class reappeared three times. What converged it was freezing one canonical
+      sentence per rule and requiring every artifact to quote it verbatim, plus
+      a gate asked to treat disclosed boundaries as residuals rather than
+      findings. Cost of not doing that earlier: six gate iterations and about a
+      dozen authoring passes on a change whose implementation had not started.
+    type: retro
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 1 complete at commit 857eedab4004756c2d250b007f9c6e4d1b95e075
+      (the substitution probe, the two pre-change captures and the privacy
+      suite's evidence-file arm). Verdict PASS: under opencode 2.3.2 (inside the
+      pinned 2.3/2.2 window) the project configuration's `agent.committer.model`
+      reference `{env:OC_JAISHIP_PROBE_MODEL}` resolved to the variable's value
+      `zai-coding-plan/glm-5.4` in two arms whose conflicting user-global values
+      were `deepseek/deepseek-flash` and `deepseek/deepseek-v4-pro`; the
+      recorded model was the project value in both, so substitution AND
+      project-over-user-global precedence hold. No condition failed, so no
+      second probe section was run or declined. Carrier that ships: the
+      committed harness configuration `.opencode/opencode.jsonc`; AGENTS.md
+      untouched. The two captures are committed
+      (tests/fixtures/seat-binding/opencode-prechange.jsonc is a byte copy of
+      the delivered document; probe-env-prechange.json is the delivered minimal
+      version-probe environment produced by the delivered builder over its
+      stated parent). The scratch project was removed and the working tree
+      showed no change under `.opencode/`. Verify: `TMPDIR=$PWD/tmp/tmpdir bun
+      test tests/checks/seat-binding-privacy.test.ts` — 4 pass, 0 fail.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 2 complete at commit 122da8a63a37511ed6e3b2aedd05738d6d04f84a
+      (TDR-0082 landed with its index row and register prose). The record is
+      tracked at `Proposed` with `decision_date: null`, `links.supersedes:
+      ["TDR-0040"]` and `links.superseded_by: []`; its content was verified
+      against spec v1.8 and test plan v1.12 and its eighth dated revision
+      records that verification and the citation sync (the plan stays cited at
+      the revision current at the commit). Both open questions it owns are
+      `[x]`: the reference-host one per R1/R6/R15, the copilot-template one
+      deferred by NG-11 (R13); revisit trigger 1 names R10, R2 and R16. The
+      index row landed verbatim immediately after the TDR-0080 row and the prose
+      verbatim at the end of the file after the lease sentence; the commit
+      staged the record and the index together with no stray, and TDR-0040 and
+      TDR-0054 are byte-unchanged. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
+      — 80 pass, 0 fail.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 3 complete at commit 0167c5517590282d14de18ba45efc71fe9cd46b9
+      (the binding set, the committed block and the invariant). The block lives
+      in `.opencode/opencode.jsonc` as 25 agent-keyed
+      `{env:OC_JAISHIP_AGENT_<TOKEN>_MODEL}` references, seeded by the
+      production derivation `envRecordNameForAgent`; the pure resolver
+      `resolveSeatBindingSet` lives in
+      `packages/core/src/provider/seat-binding.ts` over the three-source roster
+      with the checkout identities injected; the binding entry type and the
+      string/entry bounds are contracts names in
+      `packages/core/src/contracts/dispatch.ts` and the contracts barrel. The
+      invariant `scripts/checks/harness-seat-binding.ts` is static and offline
+      under the declared working name `jaiship`, reads a DECLARED discovered set
+      (never the copilot template), reports 25 roster agents and the
+      configuration count, and fails by agent/class/file on the four drifts, on
+      a second discovered configuration and on a checkout agent no profile
+      binds. Gate position: the new member sits in the aggregate `check` chain
+      immediately after `id-prefix-register.ts` and before the three trailing
+      scans, and is its own step of the `ts-invariants` job after the delivered
+      invariant run block. The five chain pins, the topology `checkNames` entry
+      and the `parts.length` arithmetic moved by exactly one; the source
+      inventory, the ports contract inventory and the changeset
+      (`.changeset/gh-422-seat-model-binding-minor.md`, five packages at minor)
+      are declared pins. Verify: the three phase lines (config/roster/set and
+      the delivered provider controls; the invariant and the five pins plus the
+      two inventories and the changeset; the invariant script, `ci-topology`,
+      `ci-bindingness` and `pnpm check:boundaries`) all exit 0 — 63 pass, 128
+      pass, 154 pass and four green scripts, 0 fail everywhere. The FAIL-branch
+      AGENTS.md line did not run, because the probe selected the configuration
+      carrier. AGENTS.md is byte-unchanged.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 4 scope deviation, declared before the phase commit. The plan
+      places the record-only marker's cross-field validation on
+      `packages/core/src/config/catalog.ts:425-434` ("where the cross-field rule
+      lives"). That is not true in the code: the catalog holds only the
+      declarative entry shape; the runtime rule lives in
+      `packages/core/src/config/harness.ts` (`resolveHarnessSettings`, the
+      `harness.environment` loop). AC-F3-2's `config.value.invalid` for
+      record-only plus optional, and the refusal of the marker on a credential
+      entry, cannot be produced from the catalog. Phase 4 therefore edits that
+      one file — `packages/core/src/config/harness.ts` — beside the declared
+      `catalog.ts` shape, and declares it here instead of silently widening the
+      scope. It is the only path this phase touches that its declared scope does
+      not name; every other edit is declared. `packages/core/src/index.ts` is a
+      declared barrel (phase 3, phase 5) and carries the new module's exports.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 5 scope deviation, declared before the phase commit. The plan
+      places the composed dispatch path's port bundle in
+      `packages/cli/src/production.ts` and asserts the injection there. The
+      engine-facing composition TYPE (`DispatchComposition`) and the one
+      `runDispatch({...})` call that forwards its members live in
+      `packages/cli/src/edge.ts`, which phase 5's declared scope does not name
+      (phase 7 declares it for the `lanes` runtime). The injected
+      `seatBindingCoverage` member therefore crosses edge.ts as one additive
+      optional member and one conditional forward; without it the composed path
+      cannot supply the gate and the phase's own exit criterion would fail. The
+      edit is additive only, touches no delivered member, and is declared here.
+      `packages/cli/src/production.ts` still holds the gate's renderer, the
+      three-source roster read and the port's injection.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 4 complete at commit 1d2438bd23bdf8dc365eef6e206bb6cc2e19986e
+      (the record-only seam, the derived declaration, the agent-keyed record and
+      the confinement). `HarnessEnvironmentVariable` gains the additive optional
+      `valueFrom: "record"`; `resolveHarnessSettings` refuses record-only plus
+      optional and the marker on a credential entry as `config.value.invalid`;
+      `buildHarnessSpawnEnvironment` takes a record-only entry's value only from
+      the validated record and fails `harness.spawn.variable-missing` with zero
+      parent reads and no partial environment. `declaredBindingEntries` and
+      `seatBindingRecordValues` derive the declared entries from the binding set
+      (one function, no second list), `buildProfileEnvRecord` gains the
+      agent-keyed path over a complete binding set while the standalone
+      `provider profile resolve --for-spawn` keeps its delivered seat-keyed
+      output, and the cli composition declares the derived entries on the
+      session-bearing descriptor only (opencode kind), leaving the bounded
+      version probe byte-identical. The scope deviation above is the only
+      undeclared path. Verify: the four phase lines (set/hostile/spawn-env plus
+      the delivered provider control; the marker, the two inventories; the
+      sixteen delivered controls; `pnpm check:boundaries`) exit 0 — 57 pass, 37
+      pass, 202 pass, boundaries green, 0 fail everywhere.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 5 complete at commit 4eed6b7e7b420e2dcfdd1427c04e8511269be2ab
+      (the admission gate). `evaluateSeatBindingCoverage` is the pure core
+      predicate returning the unbound roster agents in roster order and the
+      bound/required counts and rendering nothing; the bounded summary is
+      rendered in `packages/cli/src/production.ts` by
+      `renderSeatBindingCoverageSummary`, reusing `boundedSummaryValue` and
+      `PROFILE_SUMMARY_MAX_CHARS` in place. `runDispatch` runs the gate
+      immediately after the nomination and before the multi-repository refusal,
+      the preflight, the harness admission and the lease claim, refusing on the
+      delivered `provider.profile.invalid` with no `detail` member; the composed
+      path always supplies the port. The roster's third source is
+      `.opencode/agent/` of the launch checkout, read once in the composition.
+      Verify: the four phase lines (admission; vocabulary plus
+      `error-table-sync`; the seven delivered controls; the two inventories plus
+      `pnpm check:boundaries`) exit 0 — 12 pass, 3 pass with the sync gate
+      green, 334 pass, 28 pass, boundaries green, 0 fail everywhere. The one
+      declared deviation is `packages/cli/src/edge.ts`, stated above.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 6 scope deviation, declared before the phase commit. The
+      projection lives in the declared
+      `packages/adapters/src/harness/telemetry-opencode.ts`; the one line that
+      re-exports it from the adapter subpath is
+      `packages/adapters/src/harness/index.ts`, a barrel phase 6's scope does
+      not name. It is an additive re-export of the two new names and nothing
+      else. The engine wiring is placed at the terminal classification, a
+      qualifying write moment, with append-on-change over the newest record for
+      the ref; the comparison, the ordered total fold and the payload builder
+      are the pure functions the phase's tests exercise, and no per-invocation
+      figure is asserted.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 6 complete at commit 36dab07524319371c3fc38dd341e47840c4b2ed1
+      (the store pivot and its record kind; the phase stops after this commit,
+      see the final report). EVT-1's three constants, the four closed verdicts
+      and the `no-model-identity` reason, the entry and payload types and their
+      bounds (64 entries, 200-byte strings, 16 KiB, the additive optional
+      `sessionCap` of three integers) are contracts names; the validator, family
+      read and fenced append live in `dispatch-ledger.ts`; the pure comparison,
+      ordered total fold and payload builder live in
+      `packages/core/src/app/dispatch-seat-binding.ts`; the declared
+      identity-only projection lives in the telemetry adapter beside the
+      untouched delivered capture; the composed path supplies the projection and
+      the binding set, and the engine appends on change at the terminal
+      classification. `tests/fixtures/events/state-additivity-baseline.json`
+      gains exactly the three constants. Verify: the four phase lines (pivot;
+      evidence bounds, boundary and state additivity; the two inventories and
+      `pnpm check:boundaries`; the seven delivered controls) exit 0 — 11 pass,
+      14 pass, 28 pass, 82 pass, boundaries green, 0 fail everywhere.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 6 gap closed at commit
+      723f40623ea9301d4eb74b43ee39e70b6e102c22, inside phase 6's declared
+      surface (`packages/core/src/app/dispatch.ts` and
+      `tests/behaviour/seat-binding-pivot.test.ts`; no new path, no scope
+      deviation). The recorded pass was wired at the TERMINAL classification
+      only, while F-5/NFR-4 and TC-SEATB-PIVOT-005 require one at EVERY
+      qualifying moment. The pass is now one helper (`runSeatBindingPass`)
+      called at the one place a session is acquired and only when the invocation
+      has already acquired one — so a restart re-entered inside the run and
+      every resume after a standing park each run exactly one pass with exactly
+      one bounded read, at most one appended record, append-on-change — plus its
+      one call on the terminal classification. The first acquisition runs none.
+      TC-SEATB-PIVOT-005 is now real: six lane scenarios over the injected
+      dispatch ports with a counting projection and a counting restart seam —
+      (i) first acquisition only, (ii) one restart out of an injected budget of
+      3 with a constant entry set (append-on-change), (iii) budget 3 exhausted,
+      (iv) injected budget 5, (v) a standing-park resume that consumes no
+      ordinal, (vi) ONE invocation holding a restart AND a resume. Every total
+      is computed from the injected tuple (`restarts + resumes + 1` against
+      `budget + resumes + 1`); no constant and no per-invocation figure is
+      asserted, and a per-invocation or per-lane cap fails (iv) and (v). THE GAP
+      EXPOSED A PHASE-6 DEFECT the phase's own verify lines could not see: with
+      the pass unguarded, an unopenable harness store threw out of the terminal
+      `record()` and the composed CLI answered `fallback.internal` at exit 2 —
+      the delivered `dispatch-push-parity` suite (which drives the production
+      composition over a checkout with no opencode store) went from 22/22 to
+      8/22 at phase 6's commit and is 22/22 again here. The read is now guarded:
+      a throwing projection appends nothing, translates no identity and never
+      fails the run (AC-F5-2's "a throwing read appends nothing"). Verify:
+      `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/behaviour/seat-binding-pivot.test.ts` — 17 pass, 0 fail (was 11);
+      the three other phase-6 verify lines — 14 pass, 28 pass plus `pnpm
+      check:boundaries` green, 82 pass, 0 fail; the whole delivered dispatch
+      behaviour group (`tests/behaviour/dispatch*`) 837 pass, 0 fail (was 813
+      pass / 24 fail at the previous HEAD); `tests/conformance/dispatch` 190
+      pass, 0 fail; `tests/golden` 352 pass, 0 fail. The local `dist/` was
+      rebuilt (git-ignored) because the production-composition suites import the
+      package exports, not `src/`.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 7 scope deviations, declared before the phase commit, plus the
+      two latent gate breaks this phase had to repair. (1) The status payload
+      builder lives in `packages/core/src/domain/dispatch-operator-view.ts`, not
+      in the `packages/core/src/domain/status.ts` the plan names; `status.ts` is
+      the GH-354 operator surface and carries no lane projection, so this phase
+      edits `dispatch-operator-view.ts` (the additive `seats` and
+      `seatVerification` members) and leaves `status.ts` untouched — an
+      `undeclared-missing` observation on the declared page, never a silent
+      widening. (2) `scripts/checks/no-shell-dispatch.ts` gains ONE line: its
+      DISPATCH_FLOW_SURFACE is the declared static surface every `dispatch*`
+      module must appear in, and phase 6 added
+      `packages/core/src/app/dispatch-seat-binding.ts` without declaring it
+      there, so `tests/checks/no-shell-dispatch.test.ts` TC-SHELL-002 was RED at
+      phase 6's commit — a latent break the phase's verify lines could not see.
+      (3) `tests/structure/build-artifact-entry.test.ts` and
+      `tests/structure/entrypoint-bin.test.ts` declare the build-side
+      identity-literal inventory: phase 3's invariant
+      (`scripts/checks/harness-seat-binding.ts`) declares the pinned working
+      name `jaiship` as its static input, exactly as spec A-6 requires, so the
+      inventory gains that one declared site beside `scripts/build-binary.ts`'s
+      and both tests' exact expectations and one planted-fixture arm follow —
+      also RED at phase 6's commit. Both repairs are one-line facts about
+      already-delivered behaviour, neither widens a delivered rule, and both are
+      recorded here rather than left for the quality-gates phase to discover.
+      The declared shape decision this phase made inside the plan's own design:
+      the lane record's one additive key is `seats`, carrying `{entries,
+      truncation?}` — one key, so the three field-set pins move by exactly
+      `seats` as the plan states, and the counted truncation rides inside it
+      rather than as a second member.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 7 complete at commit aa402b76ae0c76141ed7cbca9fca8e6af9966990
+      (the read surfaces: the lane record's `seats`, `dispatch status` `seats`
+      and `seatVerification` with the live projection and its disclosed basis,
+      `lanes` `seatBounds` and the `lanes show` per-seat list). The lane record
+      gains ONE additive key, `seats` `{entries, truncation?}`, bounded at
+      `SEATS_MAX_ENTRIES = 32`, written at every `active` acquisition and on the
+      terminal record from the one binding set admission resolved, and validated
+      closed in `dispatch-ledger.ts`. `dispatch status` computes the comparison
+      AT READ TIME over the composition's one declared identity-only projection,
+      appends nothing, discloses its `basis` (`recorded` when the record carries
+      the set, `resolved-at-read` for a pre-change lane, resolved from the
+      current configuration and never written back) and answers NO seat member
+      at all — never an empty list — for a lane with neither; an unopenable
+      store answers the seats alone. `lanes list` carries `seatBounds {bound,
+      diverged, verifiedAt?}` (no array member, no truncation) from ONE bounded
+      `dispatch.seat-binding` family read covering every lane that carries a
+      nomination or a set, with `diverged` counting the fold's DIFFERING
+      identities — `diverged` plus `unbound`; `lanes show <ref>` alone carries
+      the record's own 32-entry list, its own counted truncation and the stored
+      entries, and the list form strips both. The two latent gate breaks are
+      declared above and repaired. Verify: the four phase lines —
+      `tests/golden/dispatch-status-seats.test.ts` with the three lane goldens
+      20 pass; the four behaviour/checks suites 44 pass; the three field-set
+      pins with the two read-cost suites and both inventories 69 pass; the nine
+      delivered byte/golden controls 51 pass — and `pnpm check:boundaries`
+      green, 0 fail everywhere. The new goldens live under
+      `tests/fixtures/seat-binding/golden/`; every delivered golden is
+      byte-identical with the members absent.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 8 complete at commit fa28ce9d2421b3494e2458d1e6763ec20720e3df
+      (the reference-host pivot: ruling R6 clause (a) as an artifact). The lane
+      read is `GH-412`, a delivery lane of this repository that ran on this host
+      BEFORE this change: its lane record carries no `seats[]` (the pre-change
+      shape) and no `dispatch.seat-binding` record exists for it, so the path
+      read is the LIVE PROJECTION and the disclosed basis is `resolved-at-read`
+      — never claimed as `recorded`. Two recorded session identities yielded two
+      groups, both `pm` on `deepseek/deepseek-flash`, each classified `diverged`
+      against the profile's `zai-coding-plan/glm-5.3-flash` binding (counts:
+      matched 0, diverged 2, unobserved 0, unbound 0, over two `(attempt,
+      session, agent)` identities). The evidence is one line per recorded group
+      with the binding model beside it, a per-seat rollup that NAMES `pm` as the
+      seat carrying more than one group (2 groups, one distinct recorded model,
+      verdict set `diverged`) and closes arithmetically (2 = 2), the profile's
+      25 bindings beside it, the read instant, the second enumeration with its
+      stated limit (it validates the classification, never the projection's
+      completeness), and zero account figures of any kind. Clause (b) — the
+      ticket's "matches seat for seat" — is RECORDED AS OUTSTANDING and claimed
+      satisfied nowhere; the evidence file and this note say it is discharged by
+      the first lane dispatched after merge, read back on the ticket with the
+      same per-group lines and per-seat rollup compared row by row. The one
+      honest limit the file states: this lane's store records one grouped
+      identity per session, so the read classifies what the store holds and
+      makes no claim about the wider 25-seat roster, which is clause (b)'s
+      subject. No lane was dispatched, parked, stopped, resumed or synthesised;
+      the read wrote nothing. Verify: `TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/seat-binding-privacy.test.ts` — 8 pass, 0 fail, with the
+      evidence-file scan now covering both committed evidence files.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 9 — the finalize and handover declaration (declaration only:
+      this phase authors no current-truth page, runs no aggregate gate, creates
+      no pull request and pushes nothing; those are lifecycle phases 7, 9 and 11
+      respectively). It is recorded here, in the change folder, because the
+      plan's phase 9 declares the current-truth pages whose handover it
+      describes and no delivery artifact of its own, and the commit primitive
+      stages no untracked file outside a declared scope. (1) THE DOCUMENTATION
+      RECONCILIATION INPUT is the page list the plan's phase-9 block carries,
+      one reason per page and unchanged: feature-provider-profiles.md (the seat
+      table's binding statement, the replaced "no per-seat model variable
+      family" line, the agent-keyed record DM-5, the narrowed binding resolution
+      beside the unchanged `targetSeatName`, DEC-14, and the brand-prefix source
+      with RSK-12 and the adopter statement); feature-harness-adapters.md (the
+      record-only marker DM-6, the derived declared entries and their
+      confinement F-3, the replacement of "declares no model variable", the one
+      declared identity-only projection with its three stated boundaries and the
+      "no account figure and no content" guarantee, and the copilot template's
+      deferred conversion); feature-dispatch-engine.md (the admission gate and
+      ruling R21(b)'s one architecture, the three-source roster DM-10/DEC-17
+      with RSK-11, the lane's `seats`, the record kind EVT-1 with `sessionCap`,
+      the two read surfaces with the disclosed basis, and the per-moment write
+      bound); feature-state-layer.md (the record kind, its bounds, its
+      `sessionCap` and its "not an event-taxonomy kind"
+      statement);  feature-config-layer.md (the record-only entry and its
+      validation); feature-scheduling-engine.md (`seatBounds` on both forms, the
+      detail on `lanes show` only, one family read per listed lane); the three
+      M1 command reference pages; and, only if reached,
+      feature-cli-entrypoint.md (no command, flag or help entry changed),
+      feature-event-taxonomy.md, feature-result-contract.md,
+      feature-agents-and-commands.md (unreached: the configuration carrier
+      shipped), feature-board.md, doc/spec/nonfunctional.md (the read posture
+      and NFR-4/NFR-5), doc/guides/engine-first-operations.md (reading a verdict
+      and the honest limits), the two test-spec pages,
+      doc/decisions/00-register.md's "Seat binding" row (doc-syncer's own
+      decision with the PM; TDR-0082's row and prose stay where phase 2 landed
+      them), and doc/overview/glossary.md with doc/00-index.md. A page named
+      there and not reached is an `undeclared-missing` observation; a page
+      reached and not named there updates that list in the same change. (2) THE
+      RELEASE NOTE the pull request carries: ONE behaviour change at admission
+      only (a profile that binds some roster agents but not all was accepted and
+      silently lent each unnamed agent the alphabetically first seat's model,
+      and is now refused by name; with the roster widened to the checkout's
+      definitions an agent definition no profile binds refuses a lane that used
+      to be defaulted); the durable residuals (a managed or system-wide
+      configuration remains outside the repository's control and the pivot is
+      the control that remains; an agent in no checkout definition is detected
+      `unbound`, never prevented; a lane under another brand identity binds none
+      of the 24 seats the block names while `pm` keeps its argv belt and reads
+      `matched`); the adopter surface (the refusal and the pivot, no generation
+      surface in this change); the deferred per-agent literal template; the two
+      evidence links (the substitution probe and the reference-host pivot) with
+      DEC-15 clause (b)'s statement; and TDR-0082 at `Proposed` for the owner's
+      acceptance. (3) THE DEFINITION-OF-DONE STATEMENT: all eighteen ACs proven
+      by their mapped cases with AC-F5-4 clause (a) evidenced by the
+      reference-host pivot and clause (b) RECORDED AS OUTSTANDING (never
+      satisfied), ruling R6 posted on the ticket at pull-request time with
+      clause (b) assigned, the probe's evidence standing with the configuration
+      carrier it selected; every plan phase complete with its pm-notes `notes:`
+      evidence (phases 1 to 9, phase 6's gap closure included); TDR-0082 landed
+      as `Proposed` with its index row and prose at ruling R3's anchors, its two
+      questions closed and TDR-0040 unedited; the invariant green on the
+      delivered tree with its planted drift classes failing it by name; the
+      seven declared pin updates applied by exactly their deltas; the gate
+      battery green with every suite executed and the commit-range gate PASS
+      (its documented SKIP the one alternative) — both the LIFECYCLE
+      quality-gates phase's execution; and the reconciliation input handed over
+      with `@doc-syncer` reporting no unresolved gap. (4) THE TICKET POSTING
+      owed at pull-request time: ruling R6 in both clauses and the spec's one
+      voice, clause (a) evidenced by the reference-host pivot link and clause
+      (b) named as a post-merge obligation with its owner assigned.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 9 complete at commit 6edd85ee2c793f84e180b98f993994686eae3c56
+      (the finalize and handover declaration, recorded above in this change
+      folder: the documentation reconciliation input for the lifecycle's phase
+      7, the release note, the Definition-of-Done statement with AC-F5-4 clause
+      (b) outstanding, and the ticket posting ruling R6 requires at pull-request
+      time). Declaration only: no current-truth page is edited, no aggregate
+      gate is run and no pull request is created by any delivery phase. No
+      phase-specific verify line exists for this phase (the plan declares none);
+      the state it hands over was produced by the phases before it, whose verify
+      commands all exited 0. With this entry all nine plan phases are complete,
+      each with its own `notes:` evidence naming its plan phase id, its commit
+      and its test result; the lifecycle `phase complete GH-422 delivery`
+      remains for the lifecycle boundary, and the aggregate gate battery, the
+      documentation reconciliation and the pull request are lifecycle phases 9,
+      7 and 11.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Plan phase 7 correction after the final read-through, at commit
+      d38099a22efa218553b015b1d5d6db1f1b9c4af1 (still inside phase 7's declared
+      surface: `packages/core/src/domain/queue-lanes.ts`,
+      `tests/golden/lanes-seat-bounds.test.ts`,
+      `tests/checks/seat-binding-privacy.test.ts`). The fold gated the per-seat
+      list on a `seatDetail` flag the lanes runtime never passed, so a
+      production `lanes show` would have answered `seatBounds` only — the
+      single-lane detail the phase's own exit criterion requires was reachable
+      only from a test that set the flag. The fold now carries the detail on the
+      row and the form decision lives where the grammar is decided: the `lanes
+      list` branch strips `seats` and `seatVerification`, `lanes show` keeps
+      them, and the human renderer emits one `seat <ref> …` line per kept entry
+      plus the record's own counted truncation and stored entry lines. Verify:
+      the four lane/status goldens and the privacy suite 21 pass, 0 fail; the
+      whole delivered lanes/board/queue behaviour group 746 pass, 1 skip, 0
+      fail; `tsc -p tests/types/tsconfig.json` clean. The full delivered suite
+      was green immediately before this correction (13 856 pass, 4 skip, 0 fail
+      across 1 632 files), so this commit is the only delta.
+    type: info
+    date: "2026-12-01"
+  - text: >-
+      Remediation pass, plan phase 10 ("Code Review Remediation (Iteration 1)",
+      plan v1.11), scope declaration recorded before the remediation commit.
+      Phase 10's declared scope covers every path this pass edits, the nine the
+      review's F-6 lists included (`.opencode/README.md`, the six delivery paths
+      it names, and the two reconciliation pages
+      `doc/guides/opencode-model-configuration.md` and
+      `doc/overview/architecture-overview.md`), so the nine are DECLARED by the
+      plan revision and require no further deviation. Two paths the pass also
+      touches are inside phase 10's folder and glob declarations rather than its
+      explicit file list: `tests/fixtures/seat-binding/store.ts` (the new store
+      A fixture, under the declared `tests/fixtures/seat-binding` folder) and
+      `packages/core/src/provider/seat-binding.ts` (the declared
+      `packages/core/src/*/seat-binding*.ts` glob, which gains the
+      `validatedSeatBindingRecordValues` helper). The review artifact
+      `doc/changes/2026-12/2026-12-01--GH-422--seat-model-binding/code-review/review-iter-1.yaml`
+      lands with this commit as the review of record. The pass is remediation of
+      the review inside phase 10, and no plan edit of its own is made.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 10 remediation, review finding by finding, with the plan's
+      ordered items in brackets. [1/F-1] `pnpm exec biome format --write` over
+      the sixteen files the review named plus the three the first run added
+      (`production.ts`, `dispatch-seat-binding.ts`, `harness-seat-binding.ts`
+      were already formatted by the pass), 19 files formatted, `biome format .`
+      then reports no error over 3 384 files. [2/F-2] the identity-only
+      projection now walks the session tree from each requested root (children
+      by `parent_id`, breadth-first, bounded by the capture's
+      `HARNESS_MAX_SESSIONS`, identity-only, one projection session per node)
+      and the child-session arm is on the delivered `ses_root`/`ses_child_a`
+      fixture and on the new store A. [3/F-3] every recorded pass and `dispatch
+      status` read every root session id the attempt/lane records carry
+      (`heldSessionIds` accumulated and de-duplicated in `runDispatch`;
+      `laneSeatSessionIds` for the live read), with an arm asserting the
+      requested list after a restart — CORRECTED by review iteration 2 (F-2): no
+      such arm existed in phase 10; the delivered stall double resumes the same
+      session, so two root ids could not arise. The arm is delivered in plan
+      phase 11 (a fresh-session restart double; every pass requests both ids,
+      asserted) and this sentence is corrected rather than left as a claim the
+      record did not keep. [4/F-2] reference-host-pivot.md rewritten from a
+      fresh read: 64 nodes, 64 groups, 63 `matched` + 1 `diverged` (`pm`), 11
+      seats, 7 multi-group seats, `resolved-at-read`, no account figure, and a
+      corrected §7 that states the store holds a 116-node tree and the read is
+      bounded at 64. [5/F-4] the gate and the read-time resolver now use the
+      current selection's substitution-applied `seatModels` when that selection
+      is the recorded profile, proven by an arm comparing `pm`'s binding model
+      to `resolveBinding`'s. [6/F-5] the lane's values come from
+      `validatedSeatBindingRecordValues` over `buildProfileEnvRecord`'s data-v1
+      record (duplicate-name refusal, the prefix-derived name allowlist, the
+      record limits), proven by an equality arm and a colliding token-pair
+      refusal. [7/F-7] `verdictOf` returns `unbound` for a null-seat entry, with
+      the partial-entry arm. [8/F-8] the comparison is total: the shrink-to-fit
+      loop cuts entries with a counted `truncation` instead of throwing, and
+      both callers are guarded/measured. [9/F-12] a refused verification append
+      sets `seat-binding:append-failed` on the attempt, with an arm that throws
+      from a store wrapper. [10/F-9] `counts` is the whole pass's tally and sums
+      to `entryCount`; the ledger accepts counts at or above the kept tally and
+      rejects any other sum; the spec (v1.9) and test plan (v1.13) rows are
+      reconciled. [11/F-10] the projection selects `json_extract(data,
+      '$.agent')`/`$.model` (legacy: the two extracts) and the boundary suite
+      asserts the received rows' exact field sets and the canary's absence.
+      [12/F-6] declared by plan v1.11's phase 10. [13/F-11] the README sentence
+      is narrowed and names the copilot template. [14/F-13] the human `lanes
+      show` emits differing verdicts before matched ones, with a full-roster
+      arm. [15/F-14] `omitted-agent` is evaluated over every profile, with a
+      one-profile-omits arm. [16/F-16] the composed session environment is
+      driven behaviourally through `sessionBindingEnvironmentEntries` (the
+      optional spawn-through-the- composition arm is not built). [17/F-17] the
+      in-flight edits are committed under this phase. F-15 is closed by items 2
+      and 3; F-18 is a tooling note, not a change item.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 10 scope deviation, declared after its commit and before this
+      notes commit: `tests/checks/fixture-store-shape.test.ts` is NOT in phase
+      10's declared file list, and it had to change. Its "message JSON ... never
+      projected" arm forbade the string `json_extract` anywhere in the telemetry
+      adapter, which is the exact mechanism review F-10 requires; the arm now
+      forbids the content paths (`data.content`, `$.content`) and a
+      whole-document `SELECT data` instead, so the privacy property it exists
+      for (content is a store-only canary) still fails on a content read. The
+      file needs a plan scope addition by the PM/plan-writer at the next plan
+      revision. The commit primitive committed it with the follow-up fix
+      (`bf0b0a6d2`); this note is the declaration the rule asks for, recorded
+      one commit late.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 10 complete at commits 7b4ab7887 (the remediation itself) and
+      bf0b0a6d2 (the two follow-ups the first full-suite run surfaced: the
+      forbidden-literal `delivery-os` in a new comment, and the fixture-shape
+      arm reconciled to the `json_extract` selection). `jaiship commit GH-422
+      --phase delivery` was run first and answered `stagedFiles: []` with
+      `ledgerTransition.delivery.noOp: true` — the lifecycle `delivery` phase
+      completed at 2026-12-01T22:05Z, so the atomic form has no transition to
+      make; the commits went through the same primitive without `--phase`, which
+      records the same ledger entry. Verify results, each run on the quiet tree:
+      `pnpm lint` no error (145 pre-existing warnings, none in this diff); `pnpm
+      format:check` exit 0 over 3 384 files (19 files were formatted; the
+      review's 16 plus three the first run surfaced); the six behaviour suites
+      73 pass; the five checks suites 35 pass; the four golden/structure suites
+      32 pass; the seven ci/inventory/conformance suites 134 pass;
+      `scripts/checks/harness-seat-binding.ts` 0 findings over 25 agents; `pnpm
+      check:boundaries` green (545 modules, 4 sub-checks); `pnpm typecheck` exit
+      0; `jaiship plan validate` valid and `jaiship lint plan` valid; `git diff
+      --check` clean. The whole suite, run by directory on the committed tree:
+      `tests/checks` 1 846 pass, 0 fail; `tests/structure` + `tests/golden` +
+      `tests/conformance` + `tests/boundaries` 3 187 pass, 0 fail;
+      `tests/behaviour` 8 841 pass, 4 skip, 0 fail — 13 874 pass, 4 skip, 0 fail
+      over 1 632 files, with the one failure the first full run reported
+      (`tests/checks/ ci-baseline-parity.test.ts`, caused by HEAD still carrying
+      the `delivery-os` literal) re-run green after `bf0b0a6d2` (1 pass). The
+      reference-host read was re-done after the fixes and is unchanged (64
+      nodes, 64 groups, 63 `matched` + 1 `diverged`). The named acceptances:
+      AC-F1-1's resolved model now comes from the selection's
+      substitution-applied `seatModels`; AC-F5-1/2/3 read every session id the
+      attempt holds and walk each root's tree; AC-F5-4 clause (a) is the
+      rewritten reference-host read; clause (b) stays OUTSTANDING and is claimed
+      satisfied nowhere.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Review findings verified REAL but NOT remediated by plan phase 10's
+      ordered list, recorded so iteration 2 schedules them rather than
+      discovering them again: none. The two the earlier note listed as open (the
+      declared-model binding set, and the lane path bypassing the validated
+      data-v1 record) are items 5 and 6 of phase 10 and are FIXED with arms; the
+      counts semantics (item 10) and the human lanes ordering (item 14) are
+      fixed too. The residual this pass knowingly leaves: the live read starts
+      from the lane record's one `sessionId` and the attempt-recorded roots of
+      the same ref, so a root session recorded outside both is not read (the
+      reference-host document states it); and the phase-10 optional item 16 (a
+      full spawn through the composed session path under a hostile parent) is
+      not built — the composed environment is driven at the exported
+      `sessionBindingEnvironmentEntries` seam instead.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 11 scope deviation, declared BEFORE its commit. Five paths the
+      phase's declared scope does not list had to change, each named with its
+      reason; the plan's YAML scope is NOT rewritten here (a coder records
+      progress and deviations in the pm-notes, never by editing declared scope),
+      and the plan-writer should add these to phase 11 at the next revision. (a)
+      `packages/core/src/contracts/index.ts`: the contracts barrel re-exports
+      the new `SEAT_BINDING_WALK_SESSION_BOUND`,
+      `DispatchSeatBindingWalkTruncation` and `SeatBindingProjectionRead`, so
+      the adapter, the engine and the tests consume one declaration. (b)
+      `packages/core/src/contracts/dispatch-operator.ts`:
+      `DispatchSeatVerification` gains the additive optional `walkTruncation`
+      member (F-1's disclosure on `dispatch status`). (c)
+      `packages/core/src/contracts/queue.ts`: `QueueLaneSeatVerification` gains
+      `walkTruncation` and `QueueLaneSeatBounds` gains the optional
+      `entriesOmitted` integer (F-1 and F-7's disclosures on `lanes show`/`lanes
+      list`). (d) `tests/fixtures/ports/v1-contract-inventory.json`: the
+      contract-surface pin gains exactly the three new names in `dispatch.ts`
+      and `index.ts`, by insertion and nothing else. (e)
+      `doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md`: the
+      dated 2026-12-02 revision entry the iteration-2 review and this phase's
+      instruction require, stating the fourth boundary in C-4 (iv) and C-5 and
+      leaving every earlier revision entry as history. The two new fixtures
+      (`tests/fixtures/seat-binding/wide-tree.ts`, `restart-double.ts`) sit
+      inside phase 11's declared `tests/fixtures/seat-binding` folder. No other
+      path outside the declared scope changed.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Base integration at the resumed quality_gates phase, commit fd2a46ce8
+      (merge of origin/main-tools 685815437 into the branch, whose merge-base
+      was 571c9353c). The base moved by two commits: d386325b2 (GH-434, the
+      typed change working state and cost behaviour) and 685815437 (GH-424, the
+      battery duration and affected-test selection). Twenty paths had changed on
+      both sides; thirteen auto-merged and were verified rather than trusted
+      (`doc/00-index.md`, `doc/decisions/00-register.md`, `package.json`,
+      `packages/cli/src/edge.ts`, `packages/cli/src/production.ts`,
+      `packages/core/src/contracts/index.ts`, `packages/core/src/index.ts`,
+      `tests/checks/milestone-gate.test.ts`,
+      `tests/fixtures/dispatch/operator/contract-baseline.ts`,
+      `tests/fixtures/events/state-additivity-baseline.json`,
+      `tests/structure/content-inventory.test.ts`,
+      `tests/structure/entrypoint-bin.test.ts`,
+      `tests/structure/inventory.json`), and both sides' members are present in
+      the two barrels, the CLI edge and the production composition. Seven
+      conflicted textually and were resolved keeping both sides' substance,
+      never dropping one to clear the marker: `doc/decisions/00-index.md`, four
+      `doc/spec/features/*` pages (`feature-agents-and-commands`,
+      `feature-event-taxonomy`, `feature-result-contract`,
+      `feature-state-layer`), `tests/checks/privacy-ci-wiring.test.ts` (the
+      aggregate step list keeps GH-422's `harness-seat-binding.ts` step and
+      GH-424's battery `test` wrapper) and
+      `tests/fixtures/ports/v1-contract-inventory.json` (the union of contract
+      names, duplicate-free, 3 346 entries parses). Two follow-up pins were
+      repaired in cf79cdecc through the commit primitive: the seat binding
+      vocabulary suite's ERROR_TABLE pin 177 -> 186 (#434's nine typed
+      working-state rows) and the gate-wiring aggregate-step pin 15 -> 16
+      (GH-422's own new step). Verify on the merged tree: targeted suites 2 372
+      pass then 111 pass after the repair, and the aggregate
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 with 14 169 pass, 0 fail, the
+      invariant reading `0 findings over 25 roster agents, 1 discovered
+      configurations`. Protected paths are byte-identical to the pre-merge head
+      (`git diff a976d8048 -- .github/workflows/ci.yml .opencode/opencode.jsonc`
+      empty) and `.opencode/agent/ceo.md` and `.opencode/agent/ceo-assistant.md`
+      are byte-identical to main-tools.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Ruling R23 (the duplicate decision identifier the merge exposed). Both
+      branches independently allocated TDR-0081: GH-424's gate-battery record
+      (`doc/decisions/TDR-0081-gate-battery-duration-and-affected-selection.md`,
+      dated 2026-11-30, landed on main-tools at a48f9ff26 before this branch was
+      cut) and this change's seat-binding record (dated 2026-12-01, not yet
+      landed). The merge put both rows in `doc/decisions/00-index.md`. The LATER
+      and UNLANDED allocation yields: this change's record is renumbered
+      TDR-0081 -> TDR-0082, following the register's own documented precedent in
+      the same file (ADR-0013 renumbered from ADR-0012 when the GH-349 merge
+      brought upstream's ADR-0012; TDR-0057…0062 then TDR-0058…0063 at the
+      GH-348 and GH-354 merges). The record, its file name, its index row (with
+      the malformed link fixed) and register prose, the eleven current-truth
+      `related_decisions` lists and the six change artifacts follow the new
+      identifier; the GH-424 record, its row and its artifacts are untouched,
+      and the point-in-time `readiness-review/` and `code-review/` records keep
+      the identifier they were written under. No clause, constraint, decision or
+      status moves. Landed in 3f7b115af (record, index, register and the eleven
+      `related_decisions` lists) and cd4f36181 (the change artifacts and their
+      three revision-log rows). Verify: `bun test
+      tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts`
+      83 pass, `bun test tests/structure` 2 148 pass, and `jaiship plan validate
+      GH-422` valid with `jaiship lint plan GH-422` valid.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Ruling R24 (the review of record at resume). The persisted review artifact
+      is `code-review/review-iter-2.yaml`, `status: FAIL`, `reviewed_head:
+      c0a332897`, three high findings (F-1 the silent walk bound, F-2 the
+      unasserted held-session arm, F-3 the unasserted composed-path injection)
+      and `next_step: EXECUTE_REMEDIATION_PHASE`. The `review_fix` phase was
+      completed at 2026-12-01T23:53:28.955Z, which is BEFORE the remediation
+      landed (f86adaee6 appended plan phase 11 and the review artifact;
+      a976d8048 carries the remediation itself), so no review iteration has ever
+      verified the remediation and the phase's completion is not backed by a
+      PASS. The resumed lane does not re-do the phase's work, and it does not
+      ship a FAIL verdict of record either: ONE closing review iteration
+      (iteration 3) runs on the post-merge, post-renumber head, over both the
+      remediation and the merge resolution, and its verdict is recorded here. If
+      it returns FAIL the findings are remediated and re-reviewed; if it PASSes
+      the phase's completion stands with the verdict named.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Retro (how the lane reached quality_gates without a passing review). Three
+      process faults stack here. (1) `review_fix` was completed on a FAIL
+      artifact 2m42s after the reviewer wrote it, with the remediation appended
+      as a plan phase instead of the phase's own loop running to a verdict; the
+      lifecycle state then read "complete" for a phase whose exit condition the
+      policy states as PASS. (2) The lane was interrupted after the remediation
+      commit and resumed through a lane-state repair, so the interruption was
+      invisible in the phase state and only the review artifact recorded it. (3)
+      Two independent branches allocated the same decision id in the same day
+      with no allocation check, which no gate catches and which a merge reveals
+      only as two rows in the index; the register documents the remedy but
+      nothing enforces the invariant. Each fault is cheap to prevent at its own
+      layer: complete a phase only on its stated verdict, have the resume read
+      the phase's own evidence rather than its timestamp, and check id
+      allocation against the tree at the moment of allocation.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Review iteration 3, verdict PASS (evidence:
+      code-review/review-iter-3.yaml, reviewed_head 9194223f5, base 685815437,
+      spec v1.11, plan v1.13, test plan v1.15, TDR-0082). Ruling R24 is
+      discharged: the closing iteration verified both the iteration-2
+      remediation and the merge resolution. Severity: 0 critical, 0 high, 1
+      medium, 2 low, 5 info; spec compliance PASS. All three iteration-2 high
+      findings are CLOSED with probes, not assertions — F-1 (the walk binds to
+      SEAT_BINDING_WALK_SESSION_BOUND = 1024 and discloses a counted
+      walkTruncation into EVT-1, the validator, `dispatch status` and `lanes
+      show`; the live reference lane re-read at 127 nodes with no cut), F-2 (a
+      fresh-session restart double asserts every later pass receives every held
+      id, the attempt's sessionIds and the record's two roots, plus a
+      single-root control), F-3 (createProductionComposer over a scratch
+      checkout refuses, and a mutant composition with the injection deleted
+      stops refusing). F-5, F-6, F-8, F-9 and F-10 close as remediation claimed;
+      F-7 is PARTIALLY closed (disclosure delivered, EVT-1's truncation sentence
+      still names only the entry bound, now this iteration's F-2); F-11, F-12
+      and F-13 stand as recorded, with the `plan diff` refusal re-confirmed. The
+      reference-host evidence reproduces exactly (2 roots, 127 sessions, no
+      truncation, entryCount 127, counts 125/2/0/0, 13 seats, `pm` the only
+      diverged seat), the merge is behaviour-neutral across the audited surface,
+      the two protected paths carry only this change, and the ceo agent files
+      are byte-identical to main-tools. Not verifiable at this head: AC-F5-4
+      clause (a)'s posting and TDR-0082's owner acceptance, both `pr_creation`
+      work. The reviewer's next step is PROCEED, closing its medium and two lows
+      in one documentation and plan-scope pass, with no re-review unless code
+      moves.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `system_spec_update` reopened (2026-12-02T17:52:14.455Z) and re-run for
+      the gap the iteration-3 review found, then completed again. Reason
+      recorded on the transition: the current-truth pages lagged specification
+      v1.10 — the record field table, the harness-adapters boundary count, the
+      scheduling-engine and command-page `seatBounds` wording and the declared
+      1024-session walk bound were unreconciled. The re-run closed them on
+      eleven pages: `doc/spec/features/feature-dispatch-engine.md` (the
+      whole-pass `counts`, the `{cap, omitted}` truncation present when either
+      the 64-entry bound or the payload's 16 KiB byte bound binds, a new
+      `walkTruncation` row, the append-on-change key including `entryCount` and
+      `counts` with its residual, the `dispatch status` shape carrying
+      `walkTruncation`, the bounds table and the two honest counting limits),
+      `feature-harness-adapters.md` (three boundaries to four, the walk bound as
+      the fourth, disclosed rather than crossed), `feature-scheduling-engine.md`
+      (`entriesOmitted`, `diverged` as the kept entries' fold),
+      `m1/commands/lanes.md` and `m1/commands/dispatch.md` (the summary member,
+      the rendering suffix, the `seatVerification` truncation and
+      `walkTruncation` lines, and the constant named), `feature-state-layer.md`,
+      `doc/guides/engine-first-operations.md` (whole-pass counts, the
+      `entriesOmitted` and `seatWalkTruncation` lines, and an "eight limits"
+      off-by-one corrected to seven), and both test specs. Verify: `bun test
+      tests/checks/doc-conformance.test.ts` 66 pass, 0 fail; `bun test
+      tests/structure/content-inventory.test.ts
+      tests/checks/vocabulary-prose.test.ts` 33 pass, 0 fail; the six-phrase
+      grep returns zero "three boundaries" and every seat-context `64`/`1024`
+      hit naming the delivered bound.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Iteration-3 review corrections applied to the two authority artifacts in
+      the same pass (specification v1.12, plan v1.14; no requirement, acceptance
+      criterion, decision or identifier moves). (1) §8.2 EVT-1's payload list is
+      complete and its truncation trigger is the delivered one: the counted
+      `walkTruncation` `{bound, read, omitted}` joins the closed payload, and
+      `truncation` is `{cap, omitted}` present when either the 64-entry bound or
+      the payload's 16 KiB byte bound binds, `cap` staying 64 on a byte-bound
+      cut — the earlier wording named the entry bound alone, which the delivered
+      `fitPayload` is not (the reviewer's low F-2). (2) §5.1 F-6 now agrees with
+      DM-9: `seatBounds` carries the optional `entriesOmitted`, so `diverged` is
+      a lower bound beside `counts`, and the sentence that said the summary
+      carries no truncation member is corrected. (3) §7.1's declared pins are
+      eight: `tests/gate/gate-wiring-invariants.test.ts`, whose aggregate-step
+      pin the base merge moved 15 -> 16, is named there and declared in plan
+      phase 11's `scope.files` (plan v1.14) — it was the one path outside every
+      declared scope (the reviewer's low F-3). Verify: `jaiship plan validate
+      GH-422` valid, `jaiship lint plan GH-422` valid, `bun test
+      tests/checks/doc-conformance.test.ts` 66 pass, 0 fail.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Recorded residual, deliberately not fixed here. TDR-0082's C-4 and C-5
+      restatements describe the entry-bound `truncation` as present when the
+      64-entry bound is reached, while the delivered payload also cuts at its 16
+      KiB byte bound; the specification (the authority for behaviour, now v1.12)
+      states both bounds, and the record already carries the walk bound and
+      `walkTruncation`. The record's normative clauses do not change — it is a
+      gloss in two restatement sentences, not a decision — and the record is
+      `Proposed` with the owner's acceptance at this pull request, so it is left
+      for the owner's review rather than amended inside a remediation pass. If
+      the owner wants it exact, the change is one clause in C-4, its
+      verification in C-5 and one dated revision entry, and it is the owner's or
+      the `@decision-advisor`'s to make.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `quality_gates` evidence, run by `@runner` on the clean tree at
+      5d0e61c2c76304943f0158ada4d575e790167143 (44 commits over
+      origin/main-tools 685815437). (1) THE AGGREGATE GATE:
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit 0 in 19m23s — `14169 pass, 4
+      skip, 0 fail, 129208 expect() calls, 14173 tests across 1680 files`; no
+      failing suite. Its members reported green: `depcruise` no dependency
+      violations (562 modules, 1843 dependencies); `memory-lint` 3 records, 8
+      areas, 0 errors, 0 advisories; `forbidden-literals` 7/7 scope classes, 0
+      violations; `new-code-naming` 2727 files, 0 violations; `vocabulary-prose`
+      82 files, 0 unlisted; `namespace-tree` conforms; `id-prefix-register` 27
+      rows, 33 grandfathered, 24 exemptions, 0 findings; `harness-seat-binding`
+      0 findings over 25 roster agents and 1 discovered configuration;
+      `prompt-conformance` 5 prompts clean; `help-guide-coverage` all
+      prompt-required commands covered; `exports-parity` 5 publishables pass.
+      (2) THE COMMIT-RANGE GATE: `./scripts/lint-commit-range.sh --base
+      origin/main-tools` VERDICT PASS — `RANGE LINT: base=origin/main-tools
+      source=explicit merge-base=685815437f46a94eb805e4658b53c458b6fd2230
+      head=5d0e61c2c commits=44 binary=node_modules/.bin/commitlint
+      origin=repository-local ref=origin/main-tools`; Summary 44 commits in
+      range, 0 offending commits, 0 distinct rules hit; remediation mode: none
+      (no MODE line, which the gate emits only on a violation). (3) THE
+      DOC-DISTRIBUTION GUARD: `bash scripts/.tests/test-doc-distribution.sh`
+      exit 0, no drift across 96 in-scope docs, install set matches the
+      `ados_distribution` markers. (4) The working tree was empty before and
+      after every run (`git status --porcelain` empty); logs live under the
+      ignored `tmp/run-logs-runner/2026-12-02/`. No fixer was needed: no gate
+      failed at this head, before or after the iteration-3 corrections.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 11 complete at commit a976d804883710988785d52ce382ecf442f11f99
+      ("preserve the interrupted gate and review work"), recorded HERE at the
+      `dod_check` pass because the lane was interrupted after the commit and
+      before this entry could be written; the work itself was verified by review
+      iteration 3, not assumed from the commit. Phase 11 closed review iteration
+      2's remediation list inside its declared surface plus the five deviations
+      declared in the preceding note: the identity-only walk bound
+      (`SEAT_BINDING_WALK_SESSION_BOUND = 1024`) with the counted
+      `walkTruncation {bound, read, omitted}` carried on the record, the closed
+      validator, `dispatch status` and `lanes show`, and the wide-tree and
+      last-sorting-seat arms; the fresh-session restart double and the
+      every-held-session-id assertions on the later passes, the terminal pass,
+      the attempt's `sessionIds` and the record's two roots, with a single-root
+      control; the composed-path gate assertion (the production composer
+      refusing over a scratch checkout, and a mutant composer with the injection
+      deleted no longer refusing); the whole-pass `counts` with the
+      shrunk-with-truncation comparison; the `entriesOmitted` summary member;
+      the append-on-change key including `entryCount` and `counts`; the
+      `json_extract` identity selection with its field-set assertion; the
+      rewritten `reference-host-pivot.md` (127 sessions over two roots, 64
+      groups, 63 matched + 1 diverged, 11 seats, 7 multi-group seats,
+      `resolved-at-read`, no account figure); and the TDR-0082 revision entry
+      stating the fourth boundary. Verify: the reviewer's independent re-run of
+      the seat-binding, working-state, checks, gate, golden, structure and
+      conformance suites — 85 + 58 + 2342 + 2671 pass, 0 fail — and the
+      aggregate gate at this change's head, `14169 pass, 4 skip, 0 fail` over
+      1680 files; iteration 3's verdict is PASS with all three iteration-2 high
+      findings closed by probe.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `dod_check` result: PASS, with the four obligations that belong to
+      `pr_creation` named rather than claimed. (1) PHASES: `jaiship phase list
+      GH-422` records clarify_scope, specification, test_planning,
+      delivery_planning, dor_check, delivery, review_fix and quality_gates
+      complete, and system_spec_update complete again at
+      2026-12-02T18:00:31.899Z after its reopen; `pr_creation` is the only phase
+      still to run, which is this check's own next step. (2) PLAN: all eleven
+      declared plan phases carry a `notes:` entry naming the phase id, its
+      commit and its test result — 1 857eedab4, 2 122da8a63, 3 0167c551, 4
+      1d2438bd, 5 4eed6b7e, 6 36dab075 plus its gap closure 723f4062, 7 aa402b76
+      plus its correction d38099a2, 8 fa28ce9d, 9 6edd85ee, 10 7b4ab7887 with
+      bf0b0a6d2, 11 a976d8048 recorded in the entry above; `jaiship plan
+      validate` and `jaiship lint plan` both valid at v1.14. (3) ACCEPTANCE
+      CRITERIA: the eighteen criteria of specification v1.12 §17 are each
+      carried by their mapped cases (test plan v1.15, 33 cases, 18/18 coverage)
+      and were judged satisfied with evidence by review iteration 3
+      (`spec_compliance: PASS`); the ticket's fifth criterion is split by ruling
+      R6 and DEC-15 — clause (a) is the delivered reference-host read and is
+      evidenced on the pull request, clause (b) is a POST-MERGE OBLIGATION and
+      is recorded outstanding here and claimed satisfied nowhere. (4)
+      DOCUMENTATION: `@doc-syncer`'s re-run closed every gap the review found
+      and reports no unresolved gap on the eleven pages it reconciled; the one
+      residual is disclosed in the note above (TDR-0082's two restatement
+      sentences gloss the truncation trigger as entry-bound, the specification
+      states both bounds) and is the owner's to accept as written or to have
+      synced. (5) GATE EVIDENCE at the head that will ship: the aggregate gate
+      exit 0, the commit-range gate PASS with 0 offending commits, the
+      doc-distribution guard green. OWED AT `pr_creation`: the clause (a)
+      evidence and its posting, ruling R6 in both clauses on the ticket with
+      clause (b) assigned, TDR-0082's owner acceptance, and the release note
+      carrying the one behaviour change and the durable residuals.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `pr_creation` BLOCKED at the push, by the platform and not by the change.
+      `jaiship sync GH-422` answered `outcome=up-to-date behind=false
+      consumed=false` (base still 685815437, nothing to merge), so the no-work
+      arm applied and the PR tail was entered directly; the branch had never
+      been published (`git ls-remote --heads origin '*GH-422*'` empty, no PR in
+      any state), so `jaiship push GH-422` was run first. It refused twice,
+      `lanePush=failed cause=unclassified` (recorded 2026-12-02T18:24:49.529Z
+      and 18:26:26.093Z), and the branch is still absent from the remote. The
+      cause is now established and is not the adapter's: `git push --dry-run`
+      succeeds (credentials, transport and rules resolve), and tracing the real
+      act with `GIT_TRACE_PACKET` captured GitHub's receive-pack refusal
+      verbatim — "refusing to allow an OAuth App to create or update workflow
+      `.github/workflows/ci.yml` without `workflow` scope" — sent as a per-ref
+      `ng` AFTER `unpack ok`, i.e. at ref-update time, which a dry run never
+      reaches. The credential is an OAuth App token whose scopes are
+      `admin:public_key, gist, read:org, repo` — no `workflow` — and this change
+      edits `.github/workflows/ci.yml` (the added seat-binding check step at
+      0167c551), so EVERY push of this branch from this credential is refused,
+      whatever the branch name. Ruled out: the one repository ruleset
+      (`main-protected`) has empty `ref_name` include/exclude and GitHub's
+      evaluator returns `[]` for `main`, `main-tools` and this branch, so it is
+      inert; legacy `main-tools` protection has `block_creations: false` and
+      does not bind `feat/**`; `.husky/_/pre-push` ran and passed. Two real
+      findings fall out for the product's own tracker: the push adapter's closed
+      cause set has no token-scope class, so this refusal collapses to
+      `unclassified` and the raw text is discarded by design; and no dry run can
+      pre-detect a receive-time scope refusal, so the lane cannot avoid spending
+      an attempt to learn it. REMEDY, an owner action and not the lane's: give
+      the credential the `workflow` scope (`gh auth refresh -h github.com -s
+      workflow`) or supply a workflow-scoped token for the push, then re-run
+      `jaiship push GH-422` and the PR tail. Until then: no pull request exists,
+      the branch is not on the remote, nothing is claimed mergeable, and
+      `pr_creation` stays incomplete with the ten earlier phases complete and
+      the gates green at 5d0e61c2c.
+    type: blocker
+    date: "2026-12-02"
+  - text: >-
+      Blocker RESOLVED, and the phase completed. The CEO published the lane's
+      own commit over SSH: `origin/feat/GH-422/seat-model-binding` and the local
+      head both read 7645fc02e76e1a6e6ee06883e20a7ff67578d99d, so the branch
+      carries the same tree the gates certified. Per the owner's instruction no
+      `jaiship push` was run again — the OAuth App token still lacks the
+      `workflow` scope, so a retry would fail exactly as recorded above, and the
+      push seam was left untouched. Pull request created against `main-tools`:
+      **https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/455**,
+      title `feat(GH-422): run every seat on the model its nominated profile
+      binds` (Conventional Commit subject, 70 characters, lowercase subject),
+      head `7645fc02e`, ready for review (not draft). Its body carries the
+      release note, the AC-F5-4 clause (a) detector evidence as one line per
+      recorded group (127 groups over 2 roots, 13 seats, `matched` 125 /
+      `diverged` 2, basis `resolved-at-read`, walk bound 1024 not reached, no
+      account figure of any kind) with the per-seat rollup, clause (b) stated as
+      OUTSTANDING, the three durable residuals, the adopter surface and the
+      deferred template, the review and gate evidence, TDR-0082 at `Proposed`
+      for the owner's acceptance, and the two protected paths the owner reviews
+      by hand (`.github/workflows/ci.yml`'s seat-binding check step and
+      `.opencode/opencode.jsonc`'s committed block). The ticket's `blocked`
+      label and the owner assignment are removed now that the blocker is
+      resolved; the ticket keeps `change` and gains `review`. The
+      phase-completion commit is local only (no push in this tail, by
+      instruction), so the PR head stays 7645fc02e while the branch's local head
+      moves by this metadata commit.
+    type: resolved
+    date: "2026-12-02"

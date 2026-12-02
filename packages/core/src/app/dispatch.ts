@@ -8,6 +8,7 @@
  * no exit literal, and no token literal lives here.
  */
 import {
+  boundedLaneSeats,
   type CommandFailureHarnessDetail,
   type CredentialFailureReason,
   DELIVERY_RESULT_TAXONOMY,
@@ -16,6 +17,7 @@ import {
   DISPATCH_ATTEMPT_PAYLOAD_SCHEMA,
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
@@ -27,9 +29,9 @@ import {
   type DispatchEpisodeFact,
   type DispatchEvidenceClass,
   type DispatchHandoverState,
-  type DispatchPhaseLedger,
-  DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
@@ -54,6 +56,9 @@ import {
   type ProviderZoneFacts,
   type QueueParkPreservation,
   type QueueParkRecord,
+  type SeatBindingProjectionRead,
+  type SeatBindingProjectionReadPort,
+  type SeatBindingSet,
   type StateStorePort,
 } from "#contracts";
 import {
@@ -84,10 +89,13 @@ import {
   appendDispatchAttempt,
   appendDispatchDivergence,
   appendDispatchLane,
+  appendDispatchSeatBinding,
   foldDispatchDivergences,
+  latestDispatchSeatBindingFor,
   readDispatchDivergences,
   readDispatchLanePushes,
   readDispatchLaneSyncs,
+  readDispatchSeatBindings,
 } from "./dispatch-ledger.js";
 import {
   type DispatchPeakObservation,
@@ -95,6 +103,7 @@ import {
   evaluateDispatchPeakResume,
   observeDispatchPeak,
 } from "./dispatch-peak-pause.js";
+import { compareSeatBinding, seatBindingEntryKey } from "./dispatch-seat-binding.js";
 import type { DispatchLeaseRenewalOutcome } from "./queue.js";
 
 /** `f` failed, `su` state-unverified, `mr` max-restarts, `po` pr-open,
@@ -337,6 +346,26 @@ export type DispatchNomination =
  */
 export type DispatchNominatePort = () => DispatchNomination;
 
+/** The binding-coverage gate's result (GH-422 F-4). */
+export type DispatchSeatBindingCoverageResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly summary: string };
+
+/**
+ * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DM-10).
+ *
+ * Runs immediately after the nomination and before the credential preflight,
+ * the multi-repository refusal and the lease claim. The composed dispatch path
+ * ALWAYS supplies it and that injection is asserted; its optionality is a
+ * type-level affordance for the delivered unedited `runDispatch` doubles only.
+ * Nothing inside the supported path conditions whether the check runs; a
+ * composition that omits the gate is the declared fail-open residual and not a
+ * supported dispatch configuration.
+ */
+export type DispatchSeatBindingCoveragePort = (input: {
+  readonly profile?: string;
+}) => DispatchSeatBindingCoverageResult | Promise<DispatchSeatBindingCoverageResult>;
+
 /** Everything the one-shot run consumes; every field is injected. */
 /**
  * The one provision-after-lease outcome (GH-404 F-2, F-8, DEC-8): either the
@@ -432,6 +461,19 @@ export type DispatchPorts = {
    * Absent keeps the delivered no-nomination behavior for pre-change suites.
    */
   readonly nominate?: DispatchNominatePort;
+  /**
+   * The binding-coverage gate (GH-422 F-4): mandatory wherever admission runs,
+   * always supplied by the composed dispatch path and asserted there, optional
+   * only as a type-level affordance for the delivered unedited doubles.
+   */
+  readonly seatBindingCoverage?: DispatchSeatBindingCoveragePort;
+  /**
+   * The recorded pass's inputs (GH-422 F-5, DEC-8): the one identity-only
+   * projection and the binding set admission resolved. Absent keeps every
+   * delivered double and every pre-change composition unchanged.
+   */
+  readonly seatBindingProjection?: SeatBindingProjectionReadPort;
+  readonly seatBindingSet?: () => SeatBindingSet | undefined;
   /**
    * The multi-repository refusal (GH-412 F-8, DM-9, DEC-8): one bounded plan
    * read that precedes the claim and its queue-entry lookup. A refusal is
@@ -955,6 +997,28 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     nomination = { profile: nominated.profile };
   }
 
+  // The binding-coverage gate (GH-422 F-4, DEC-5): immediately after the
+  // nomination and before the multi-repository refusal, the credential
+  // preflight, the harness admission and the one lease claim. A refusal is
+  // pre-session on the delivered `provider.profile.invalid`: no lease,
+  // worktree, attempt, divergence, handover, lane or queue record, no event,
+  // no spawn and no resume.
+  if (ports.seatBindingCoverage !== undefined) {
+    const coverage = await ports.seatBindingCoverage(
+      nomination === undefined ? {} : { profile: nomination.profile },
+    );
+    if (!coverage.ok) {
+      return {
+        ok: false,
+        error: {
+          kind: "provider",
+          code: "provider.profile.invalid",
+          summary: coverage.summary,
+        },
+      };
+    }
+  }
+
   // The multi-repository refusal (GH-412 F-8): the one bounded plan read runs
   // before the claim (and therefore before its queue-entry lookup). A refusal
   // is pre-session and appends nothing.
@@ -1125,10 +1189,17 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const now = ports.nowIso();
     const attemptId = ports.newAttemptId();
     let restarts = ports.initialRestarts ?? 0;
+    // Whether this invocation has already acquired a session: a LATER
+    // acquisition is a qualifying write moment for the recorded pass, the first
+    // one is not (GH-422 F-5, DEC-8, NFR-4).
+    let acquiredEarlier = false;
     // The persisted total after this dispatch (the recorded count plus the
     // ordinals this invocation consumes); the envelope reports it.
     const persistedRestarts = restarts;
     let laneAppendFailed = false;
+    // A seat-binding verification append that the store refused is disclosed as
+    // bounded evidence; the pass never silently drops its one fact (review F-12).
+    let seatBindingAppendFailed = false;
     // The 1-based iteration ordinal within this dispatch; phase 5 increments it
     // per consumed restart.
     let iterationOrdinal = 1;
@@ -1142,9 +1213,85 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const budget = ports.restartBudget ?? 0;
     let resumeMode = ports.resumeMode;
     let prefillCostAcknowledged = ports.prefillCostAcknowledged;
-    // The one session identity this attempt held, set by a successful
-    // spawn/resume (GH-335 DM-8). A pre-session refusal leaves it unset.
-    let heldSessionId: string | undefined;
+    // The session identities this attempt held, in acquisition order; a later
+    // resume of the same session adds nothing. A pre-session refusal leaves the
+    // list empty (GH-335 DM-8, GH-422 F-5).
+    const heldSessionIds: string[] = [];
+
+    /**
+     * The lane record's additive `seats` block (GH-422 DM-4): the binding set
+     * this admission resolved, in roster order and bounded at
+     * `SEATS_MAX_ENTRIES` with a counted truncation. One resolution feeds every
+     * consumer (F-1); a lane with no resolved set appends no member, which is
+     * the pre-change shape the surfaces read with the `resolved-at-read` basis.
+     */
+    const laneSeatsFact = (): { readonly seats?: DispatchLaneSeats } => {
+      const set = ports.seatBindingSet?.();
+      return set === undefined ? {} : { seats: boundedLaneSeats(set.entries) };
+    };
+
+    /**
+     * The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4). ONE pass at ONE
+     * qualifying write moment: exactly one bounded identity-only read, one
+     * comparison, at most one appended record, append-on-change over the newest
+     * record for this attempt. The read covers EVERY session identity this
+     * attempt has held so far, and the projection walks each root's session
+     * tree, so a restart's earlier session is compared beside the new one. A
+     * pass with no group to compare appends nothing, a read that fails states
+     * nothing, and a comparison that cannot complete states nothing (AC-F5-2: a
+     * torn store never overwrites a prior divergence and never becomes a zeroed
+     * verification).
+     *
+     * The bound is per moment, so no per-invocation or per-lane count is
+     * computed here: the moments are every later acquisition (a restart, or a
+     * resume after a standing park) and the terminal classification, and the
+     * lane total is the function of those facts its caller observes.
+     */
+    const runSeatBindingPass = (): void => {
+      if (ports.seatBindingProjection === undefined || ports.seatBindingSet === undefined) return;
+      if (nomination === undefined) return;
+      if (heldSessionIds.length === 0) return;
+      const set = ports.seatBindingSet();
+      if (set === undefined) return;
+      let projection: SeatBindingProjectionRead;
+      try {
+        projection = ports.seatBindingProjection({ sessionIds: [...heldSessionIds] });
+      } catch {
+        // The store's own classified identity is never translated here; the
+        // failed read simply states nothing (AC-F5-2).
+        return;
+      }
+      // A comparison failure is disclosed as nothing appended; it must never
+      // reach the engine's fallback identity (review F-8).
+      const wrapped = (() => {
+        try {
+          return compareSeatBinding({
+            ref: ports.ref,
+            repository: ports.repository,
+            attemptId,
+            providerProfile: nomination.profile,
+            verifiedAt: ports.nowIso(),
+            set,
+            sessions: projection.sessions,
+            ...(projection.walkTruncation === undefined
+              ? {}
+              : { walkTruncation: projection.walkTruncation }),
+          });
+        } catch {
+          return undefined;
+        }
+      })();
+      if (wrapped === undefined) return;
+      if (wrapped.entryCount === 0) return;
+      const read = readDispatchSeatBindings(ports.store);
+      if (!read.ok) return;
+      const newest = latestDispatchSeatBindingFor(read.records, ports.ref);
+      if (newest !== undefined && seatBindingEntryKey(newest) === seatBindingEntryKey(wrapped)) {
+        return;
+      }
+      const appended = appendDispatchSeatBinding(ports.store, ports.fenceToken, wrapped);
+      if (!appended.ok) seatBindingAppendFailed = true;
+    };
 
     const record = (input: {
       readonly token: DispatchToken;
@@ -1182,28 +1329,34 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           restartsConsumed: restarts - persistedRestarts,
           state: "terminal",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
+          ...laneSeatsFact(),
           lastToken: input.token,
           lastOutcome: input.outcome,
           recordedAt: now,
         });
         if (!terminal.ok) laneAppendFailed = true;
       }
+      // The recorded pass (GH-422 F-5, DEC-8): the terminal classification is a
+      // qualifying write moment, and it runs the one pass any moment runs over
+      // every session identity this attempt held.
+      if (heldSession !== undefined) runSeatBindingPass();
       // Disclosure refs are RESERVED ahead of the 16-slice (GH-347 AC-F1-3,
       // NFR-7): a resumability disclosure is never silently truncated away.
       // GH-386 joins the push parity verdict to the same reservation, beside
       // the lane-append disclosure, so parity evidence is never truncated.
       const attemptEvidenceRefs = [
         ...(laneAppendFailed ? ["lane:append-failed"] : []),
+        ...(seatBindingAppendFailed ? ["seat-binding:append-failed"] : []),
         ...(leaseLost ? ["lease:not-owned"] : []),
         ...(leaseRenewalFailure === undefined ? [] : ["lease:renewal-failed"]),
         ...(peakRecoveryAppendFailed ? ["park:recovery-append-failed"] : []),
         ...(input.pushRef === undefined ? [] : [input.pushRef]),
-        // GH-416: the lane's own act joins the reservation beside the five
+        // GH-416: the lane's own act joins the reservation beside the six
         // delivered disclosures; at most two references, so the block's
-        // maximum is seven of the sixteen-reference budget.
+        // maximum is eight of the sixteen-reference budget.
         ...lanePushEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         // GH-412: the sync fact joins the reservation; at most two references,
-        // so the block's maximum is nine of the sixteen-reference budget.
+        // so the block's maximum is ten of the sixteen-reference budget.
         ...laneSyncEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         ...input.evidenceRefs,
       ].slice(0, DISPATCH_MAX_EVIDENCE_REFS);
@@ -1226,7 +1379,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
         ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
-        ...(heldSessionId === undefined ? {} : { sessionIds: [heldSessionId] }),
+        ...(heldSessionIds.length === 0 ? {} : { sessionIds: [...heldSessionIds] }),
         ...(ports.harnessBinding === undefined ? {} : { binding: ports.harnessBinding }),
         // GH-335 F-1/F-2: the recorded outcome facts this run actually holds.
         ...(ports.harnessFacts === undefined
@@ -1437,8 +1590,20 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         });
       }
 
-      heldSessionId = session.value.sessionId;
+      // A resume continues the same session, so the identity list keeps one
+      // entry per distinct session (the attempt's recorded list is a set).
+      if (!heldSessionIds.includes(session.value.sessionId)) {
+        heldSessionIds.push(session.value.sessionId);
+      }
       heldSession = session.value;
+      // The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4): a session
+      // acquisition that FOLLOWS an earlier acquisition — a restart re-entered
+      // inside the run, or a resume after a standing park, which consumes no
+      // restart budget — is a qualifying write moment. The first acquisition is
+      // not one. One pass per acquisition, one bounded read per pass, over every
+      // session identity the attempt has held so far.
+      if (acquiredEarlier) runSeatBindingPass();
+      acquiredEarlier = true;
       // The active lane record at acquisition (GH-347 AC-F1-1, DM-1): written
       // as the handle is acquired, before any outcome is known. A pre-session
       // refusal never reaches this point, so it appends none.
@@ -1457,6 +1622,10 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
           ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
+          // GH-422 DM-4: the binding set this admission resolved, bounded at
+          // `SEATS_MAX_ENTRIES` with a counted truncation. The one resolution
+          // every consumer reads; a lane with no binding set appends none.
+          ...laneSeatsFact(),
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;

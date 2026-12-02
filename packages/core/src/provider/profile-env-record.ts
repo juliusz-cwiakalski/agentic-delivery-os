@@ -21,6 +21,7 @@ import {
   type EnvRecordEntry,
   type ProviderEnvRecordPolicy,
   type ProviderProfileSeat,
+  type SeatBindingSet,
 } from "#contracts";
 
 export type EnvRecordErrorCode =
@@ -252,7 +253,25 @@ export type ProfileEnvRecordInput = {
   readonly seats: Readonly<Record<string, ProviderProfileSeat>>;
   readonly namePrefix: string;
   readonly policy?: ProviderEnvRecordPolicy;
+  /**
+   * The complete binding set (GH-422 DM-5, DEC-3): when supplied, the record is
+   * built AGENT-keyed — one entry per binding entry, named by the agent-keyed
+   * variable and valued by that agent's model — with no seat-keyed entry. The
+   * standalone `provider profile resolve --for-spawn` omits it and keeps the
+   * delivered seat-keyed output byte-for-byte.
+   */
+  readonly bindingSet?: SeatBindingSet;
 };
+
+/** The token a name grammar uses for an identity: upper-case, one `_` per run. */
+const nameToken = (identity: string): string =>
+  identity
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+/** The brand prefix a name grammar prefixes: trimmed and upper-cased. */
+const namePrefixOf = (namePrefix: string): string => namePrefix.replace(/_+$/, "").toUpperCase();
 
 /** Derive the env-record name for a seat (explicit or `OC_<PREFIX>_AGENT_<SEAT>_MODEL`). */
 export const envRecordNameForSeat = (
@@ -261,13 +280,20 @@ export const envRecordNameForSeat = (
   namePrefix: string,
 ): string => {
   if (seat.envName !== undefined && seat.envName.length > 0) return seat.envName;
-  const prefix = namePrefix.replace(/_+$/, "").toUpperCase();
-  const seatToken = seatName
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  return `OC_${prefix}_AGENT_${seatToken}_MODEL`;
+  return `OC_${namePrefixOf(namePrefix)}_AGENT_${nameToken(seatName)}_MODEL`;
 };
+
+/**
+ * Derive the agent-keyed binding variable name (DM-2): the delivered token rule
+ * applied to the AGENT identity under the supplied prefix, never to a seat's
+ * per-seat `envName` override and never with a hardcoded brand.
+ *
+ * The prefix is a declared input, so the committed block, the invariant and the
+ * resolver all supply the pinned working name and no site resolves the brand at
+ * spawn or check time.
+ */
+export const envRecordNameForAgent = (agentName: string, namePrefix: string): string =>
+  `OC_${namePrefixOf(namePrefix)}_AGENT_${nameToken(agentName)}_MODEL`;
 
 /** Build, serialize, and validate the resolved model environment as data records. */
 export const buildProfileEnvRecord = (
@@ -276,22 +302,37 @@ export const buildProfileEnvRecord = (
   | { readonly ok: true; readonly record: EnvRecord }
   | { readonly ok: false; readonly error: EnvRecordValidationError } => {
   const entries: EnvRecordEntry[] = [];
-  for (const seatName of Object.keys(input.seats).sort()) {
-    const seat = input.seats[seatName];
-    if (seat === undefined) {
-      return {
-        ok: false,
-        error: {
-          code: "provider.env-record.malformed",
-          detail: `seat ${seatName} is not declared`,
-        },
-      };
+  if (input.bindingSet !== undefined) {
+    for (const entry of input.bindingSet.entries) {
+      if (entry.model === null) {
+        return {
+          ok: false,
+          error: {
+            code: "provider.env-record.malformed",
+            detail: `agent ${entry.agent} has no binding model`,
+          },
+        };
+      }
+      entries.push({ operation: "set", name: entry.variable, value: entry.model });
     }
-    entries.push({
-      operation: "set",
-      name: envRecordNameForSeat(seatName, seat, input.namePrefix),
-      value: input.seatModels[seatName] ?? seat.model,
-    });
+  } else {
+    for (const seatName of Object.keys(input.seats).sort()) {
+      const seat = input.seats[seatName];
+      if (seat === undefined) {
+        return {
+          ok: false,
+          error: {
+            code: "provider.env-record.malformed",
+            detail: `seat ${seatName} is not declared`,
+          },
+        };
+      }
+      entries.push({
+        operation: "set",
+        name: envRecordNameForSeat(seatName, seat, input.namePrefix),
+        value: input.seatModels[seatName] ?? seat.model,
+      });
+    }
   }
   const serialized = serializeEnvRecord(entries, input.policy);
   if (!serialized.ok) return serialized;

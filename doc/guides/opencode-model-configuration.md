@@ -4,7 +4,7 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/opencode-model-configuration.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-374", "GH-365"]
+  related_changes: ["GH-374", "GH-365", "GH-422"]
 ---
 # OpenCode Model Configuration Guide
 
@@ -21,8 +21,12 @@ This separation enables:
 
 For optional scheduling hooks and their safe wrapper-local environment-return
 boundary, see [Delivery Modes](delivery-modes.md#optional-pre-iteration-hooks).
-Model profile variables and `{env:...}` configuration remain owner choices, not
-a guarantee of OpenCode's selected model.
+A delivery's model profile variables are supplied by the lane's binding: the
+repository's committed configuration names each agent's product variable and the
+delivery resolves its value from the nominated profile, so a lane runs the models
+its profile binds. A machine-wide configuration that outranks the repository's, and
+a lane dispatched under another brand identity, are detected by the store pivot
+rather than prevented ([engine-first operations](engine-first-operations.md#6-declared-residuals)).
 
 **Official documentation:**
 - [OpenCode Models](https://opencode.ai/docs/en/models/) — Model configuration syntax
@@ -237,10 +241,17 @@ The typed `provider` and `provider.profiles` branches are the canonical routing
 path for this repository. The typed profile branch is the canonical path for
 routing: `provider profile resolve` answers which model a seat receives, and this
 repository's seats and models are committed in `.jaiship/config.yaml`. The
-per-agent table above is harness assignment — the OpenCode configuration remains
-the assignment authority for a spawn — while routing policy (provider
-eligibility, cost class, declared-zone peak windows, subscription quota, spend
-ceilings, and watch freshness) is configuration, not a prompt.
+per-agent table above is harness assignment, and in this repository every value in
+it is a reference to that agent's own product variable
+(`{env:OC_JAISHIP_AGENT_<AGENT>_MODEL}`): the configuration wires the agent to the
+variable, the lane's binding supplies the variable's value from the nominated
+profile, and no entry carries a model literal. Harness assignment and routing
+policy therefore meet at the variable, and a repository invariant recomputes the
+block and fails the quality gate on a literal or a drift
+([provider profiles](../spec/features/feature-provider-profiles.md#configuration-model)).
+Routing policy — provider eligibility, cost class, declared-zone peak windows,
+subscription quota, spend ceilings, and watch freshness — is configuration, not a
+prompt.
 
 No provider/model identifier belongs in an agent prompt or command definition: a
 prompt that names a model is a second policy authority. Prompt-authoring guidance

@@ -281,6 +281,9 @@ jobs:
           bun run scripts/checks/memory-lint.ts
           bun run scripts/checks/id-prefix-register.ts
 
+      - name: Verify the committed seat-binding block
+        run: bun run scripts/checks/harness-seat-binding.ts
+
   ts-typecheck:
     name: TS typecheck
     runs-on: ubuntu-latest

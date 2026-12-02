@@ -724,6 +724,14 @@ export type DispatchLaneRecord = {
    * records and never inferred.
    */
   readonly baseRef?: string;
+  /**
+   * The binding set the lane resolved at admission (GH-422 DM-4, F-1): the DM-3
+   * entries in roster order, bounded at `SEATS_MAX_ENTRIES` with a counted
+   * truncation, written on every `active` record and on the terminal record.
+   * Additive and optional: absent on a pre-change record, which reads normally
+   * and whose surfaces answer the `resolved-at-read` basis instead.
+   */
+  readonly seats?: DispatchLaneSeats;
   readonly recordedAt: string;
 };
 
@@ -1055,3 +1063,214 @@ const SAFE_REF_FORBIDDEN = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
  */
 export const isSafeRef = (value: string): boolean =>
   SAFE_REF_PATTERN.test(value) && !SAFE_REF_FORBIDDEN.test(value) && !value.startsWith("-");
+
+/* ------------------------------------------------------------------------- */
+/* GH-422 — the seat binding set (F-1, DM-2, DM-3, DM-10; DEC-1, DEC-14).    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The binding string bound (EVT-1, DM-7): 200 bytes per agent, seat, model and
+ * variable string. One declared bound serves the binding set, its consumers and
+ * the record's per-group entries, so no site transcribes a number of its own.
+ */
+export const SEAT_BINDING_STRING_MAX_BYTES = 200;
+
+/**
+ * The binding set's entry bound (EVT-1's record bound, DM-7): at most 64
+ * entries, with a counted truncation where a consumer must bound them.
+ */
+export const SEAT_BINDING_MAX_ENTRIES = 64;
+
+/**
+ * One roster agent's binding (DM-3): the agent identity, the seat the binding
+ * seat resolution named (or `null` when the agent is unbound), that seat's
+ * resolved model (or `null`), and the agent-keyed variable name (DM-2).
+ */
+export type SeatBindingEntry = {
+  readonly agent: string;
+  readonly seat: string | null;
+  readonly model: string | null;
+  readonly variable: string;
+};
+
+/**
+ * The binding set (F-1): one pure resolution over the nominated profile and the
+ * three-source roster, ordered by the ascending byte order of the agent
+ * identity (DM-10), and the single input of the lane record, the environment
+ * record, the declared entries and the verification.
+ */
+export type SeatBindingSet = {
+  readonly profile: string;
+  readonly entries: readonly SeatBindingEntry[];
+};
+
+/**
+ * The bound on one seat list a read surface or the lane record carries (GH-422
+ * F-6, DM-4, DM-8, DM-9): the roster's 25 plus headroom for the seat additions
+ * the follow-on changes make, with a counted truncation beyond it.
+ */
+export const SEATS_MAX_ENTRIES = 32 as const;
+
+/** The counted seat-list truncation: the entries kept and the seats omitted. */
+export type DispatchSeatsTruncation = {
+  readonly kept: number;
+  readonly omitted: number;
+};
+
+/**
+ * One bounded seat list (GH-422 DM-4, DM-8, DM-9): the DM-3 entries in roster
+ * order plus, only past the bound, the counted truncation. The lane record
+ * carries it as its one additive `seats` member and the read surfaces project
+ * the same shape, so no site invents a second list.
+ */
+export type DispatchLaneSeats = {
+  readonly entries: readonly SeatBindingEntry[];
+  readonly truncation?: DispatchSeatsTruncation;
+};
+
+/**
+ * Which source a read surface's verification compared against (GH-422 DM-8,
+ * DEC-8): the lane record's own binding set, or the set resolved from the
+ * current configuration at read time for a pre-change lane. The basis is
+ * disclosed because the two are not equally authoritative; a resolved-at-read
+ * set is never written back and never presented as the lane's record.
+ */
+export const SEAT_BINDING_BASES = ["recorded", "resolved-at-read"] as const;
+export type SeatBindingBasis = (typeof SEAT_BINDING_BASES)[number];
+
+/**
+ * The one bounded seat list for a binding set (GH-422 DM-4, DM-8): the DM-3
+ * entries in roster order, bounded at `SEATS_MAX_ENTRIES`, with the counted
+ * truncation past the bound. Pure and total.
+ */
+export const boundedLaneSeats = (entries: readonly SeatBindingEntry[]): DispatchLaneSeats => {
+  const kept = entries.slice(0, SEATS_MAX_ENTRIES);
+  return {
+    entries: kept,
+    ...(entries.length > SEATS_MAX_ENTRIES
+      ? { truncation: { kept: SEATS_MAX_ENTRIES, omitted: entries.length - SEATS_MAX_ENTRIES } }
+      : {}),
+  };
+};
+
+/* GH-422 F-5, EVT-1, DM-7 — the `dispatch.seat-binding` record kind. */
+
+/** The state-layer record kind (EVT-1; not an event-taxonomy topic or kind). */
+export const DISPATCH_SEAT_BINDING_RECORD_KIND = "dispatch.seat-binding" as const;
+/** The record's payload schema (EVT-1). */
+export const DISPATCH_SEAT_BINDING_PAYLOAD_SCHEMA = "delivery.dispatch.seat-binding.v1" as const;
+/** The record's store-scoped key prefix (EVT-1). */
+export const DISPATCH_SEAT_BINDING_KEY_PREFIX = "dispatch.seat-binding:" as const;
+
+/** The four closed verdicts (DM-7). */
+export const SEAT_BINDING_VERDICTS = ["matched", "diverged", "unobserved", "unbound"] as const;
+export type SeatBindingVerdict = (typeof SEAT_BINDING_VERDICTS)[number];
+
+/** The closed `unobserved` reason (DM-7). */
+export const SEAT_BINDING_UNOBSERVED_REASON = "no-model-identity" as const;
+
+/** The record's entry bound (EVT-1): 64 entries with a counted truncation. */
+export const SEAT_BINDING_MAX_RECORD_ENTRIES = 64;
+/** The record's payload byte bound (EVT-1): 16 KiB. */
+export const SEAT_BINDING_MAX_PAYLOAD_BYTES = 16 * 1024;
+/** The per-session group cap the projection mirrors (EVT-1, DM-7). */
+export const SEAT_BINDING_SESSION_GROUP_CAP = 16;
+/**
+ * The identity-only walk's own session bound (DEC-16's fourth boundary). It is
+ * deliberately larger than the delivered capture's spend-read cap
+ * (`HARNESS_MAX_SESSIONS`, 64): the pivot classifies a lane's whole session
+ * tree, not one spend window, so the capture's motivation does not apply. A
+ * walk that reaches the bound stops and discloses the counted cut; the
+ * delivered capture's own bound is untouched.
+ */
+export const SEAT_BINDING_WALK_SESSION_BOUND = 1024;
+
+/** One recorded group as an entry (the group grain). */
+export type DispatchSeatBindingEntry = {
+  readonly sessionId: string;
+  readonly agent: string;
+  readonly seat: string | null;
+  readonly bindingModel: string | null;
+  readonly recordedModel: string | null;
+  readonly verdict: SeatBindingVerdict;
+  readonly reason?: typeof SEAT_BINDING_UNOBSERVED_REASON;
+};
+
+/** The record's closed per-verdict counts. */
+export type DispatchSeatBindingCounts = Readonly<Record<SeatBindingVerdict, number>>;
+
+/** The counted entry-bound truncation. */
+export type DispatchSeatBindingTruncation = {
+  readonly omitted: number;
+  readonly cap: number;
+};
+
+/** The additive per-session cap disclosure (three integers, no array member). */
+export type DispatchSeatBindingSessionCap = {
+  readonly cap: number;
+  readonly kept: number;
+  readonly omitted: number;
+};
+
+/**
+ * The additive walk-bound disclosure (DEC-16's fourth boundary): the bound the
+ * identity-only walk stopped at, the sessions it classified, and the sessions
+ * it left unclassified. Three integers and no array member, so the payload
+ * cannot grow with the lane's tree; absent when the walk reached every node.
+ */
+export type DispatchSeatBindingWalkTruncation = {
+  readonly bound: number;
+  readonly read: number;
+  readonly omitted: number;
+};
+
+/** The closed EVT-1 payload. */
+export type DispatchSeatBindingPayload = {
+  readonly ref: string;
+  readonly repository: string;
+  readonly attemptId: string;
+  readonly providerProfile: string;
+  readonly verifiedAt: string;
+  readonly basis: "recorded";
+  readonly entryCount: number;
+  readonly entries: readonly DispatchSeatBindingEntry[];
+  readonly counts: DispatchSeatBindingCounts;
+  readonly truncation?: DispatchSeatBindingTruncation;
+  readonly sessionCap?: DispatchSeatBindingSessionCap;
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
+};
+
+/** One observed group the identity-only projection yields. */
+export type SeatBindingProjectionGroup = {
+  readonly sessionId: string;
+  readonly agent: string | null;
+  readonly model: string | null;
+};
+
+/** One session's projected groups and its per-session cap disclosure, if capped. */
+export type SeatBindingProjectionSession = {
+  readonly sessionId: string;
+  readonly groups: readonly SeatBindingProjectionGroup[];
+  readonly sessionCap?: DispatchSeatBindingSessionCap;
+};
+
+/**
+ * One identity-only read's result (DEC-16): the sessions the walk classified,
+ * and — only when the walk reached its declared bound with nodes unread — the
+ * counted cut. The cut is a fact of the READ, never of a session, so it lives
+ * beside the list rather than inside an entry.
+ */
+export type SeatBindingProjectionRead = {
+  readonly sessions: readonly SeatBindingProjectionSession[];
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
+};
+
+/**
+ * The identity-only projection's read port (DEC-16, A-7): one bounded
+ * read-only read per pass over the lane's sessions, returning the delivered
+ * transformation's groups and nothing else. The adapter implements it; the
+ * engine consumes only this type.
+ */
+export type SeatBindingProjectionReadPort = (input: {
+  readonly sessionIds: readonly string[];
+}) => SeatBindingProjectionRead;
