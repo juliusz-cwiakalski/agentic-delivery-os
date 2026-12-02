@@ -52,6 +52,7 @@ allowed-tools:
 <item>If remediation tasks were added after review, execute them first and re-validate affected acceptance criteria.</item>
 <item>Validate acceptance criteria with evidence.</item>
 <item>Commit via the `commit` primitive after completing each plan phase (one commit per phase); at the lifecycle boundary run `phase complete <workItemRef> delivery`.</item>
+<item>Add the delivery's changeset before the first gate run; a release-affecting phase that has not added it is a gate precondition, not a test failure.</item>
 <item>Publish a typed blocker on the change arm with `blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>` (a resolved ref, no `--lane`) instead of prose; never write the pm-notes `blockers:` collection.</item>
 <item>Stop only when all phases are complete or blocked.</item>
 </core_responsibilities>

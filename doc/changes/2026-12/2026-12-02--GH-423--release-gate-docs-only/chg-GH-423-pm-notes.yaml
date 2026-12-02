@@ -533,3 +533,29 @@ notes:
       (sentinel once, timing file written).
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 6 (aggregate wiring and re-pins) COMPLETE, commit dfc3c5666.
+      package.json `scripts.check` gains ONE step, `bun run
+      scripts/checks/changeset-precheck.ts`, at index 3 (immediately before
+      `pnpm test`): 17 steps, pretest unchanged, no devDependency moved.
+      Re-pinned the six assertion groups in five suites: gate-wiring-invariants
+      TC-GWIRE-002 (count 16 -> 17; first-five slice replaced by an order
+      assertion plus the pre-check position; the no-`scripts/gate/` property
+      kept) with TC-GWIRE-005's ["yaml"] import pin untouched;
+      privacy-ci-wiring AGGREGATE; ci-checks main literal plus the GH-422
+      `without` list (16 entries, pre-check at index 3); license-ci-binding
+      PINNED_CHECK; milestone-gate TC-GATE-001 (first-five slice replaced;
+      tripwire -> parts[NAMED_CHECKS.length + 1]; memoryIndex ->
+      NAMED_CHECKS.length + 2; the six relative memoryIndex+n member assertions
+      unchanged; the parts.length formula EDITED to
+      NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3 = 17). Added TC-CHGSET-055..058
+      to changeset-precheck-wiring.test.ts. Verified: TMPDIR=$PWD/tmp/tmpdir bun
+      test changeset-precheck-wiring + gate-wiring-invariants + milestone-gate
+      -> 39 pass, 0 fail; the nine delivered aggregate readers -> 91 pass, 0
+      fail; script-surface OK; ci-topology OK (the aggregate step now invokes
+      the entry, so it is topology-clean); live pre-check `satisfied` exit 0;
+      pnpm typecheck green; pnpm lint exit 0; pnpm format:check exit 0;
+      pnpm-lock.yaml unchanged; git diff --check clean. The aggregate is 17
+      steps and no workflow file changed.
+    type: info
+    date: "2026-12-02"

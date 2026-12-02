@@ -24,7 +24,8 @@
         "phase complete",
         "blockers publish",
         "blockers publish <workItemRef>",
-        "pm-notes"
+        "pm-notes",
+        "changeset before the first gate run"
       ]
     },
     {
@@ -46,9 +47,20 @@
         "phase complete",
         "blockers publish",
         "blockers publish <workItemRef>",
-        "pm-notes"
+        "pm-notes",
+        "changeset before the first gate run"
       ],
       "forbidden": ["commit per task"]
+    },
+    {
+      "path": ".opencode/command/check.md",
+      "kind": "lifecycle",
+      "required": ["changeset before the first gate run"]
+    },
+    {
+      "path": ".opencode/command/check-fix.md",
+      "kind": "lifecycle",
+      "required": ["changeset before the first gate run"]
     }
   ],
   "scanRoots": [".opencode/agent", ".opencode/command"]

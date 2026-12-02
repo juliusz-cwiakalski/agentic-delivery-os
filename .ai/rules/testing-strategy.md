@@ -60,7 +60,10 @@ in the data file before it gets a narrow run.
   `tmp/tmpdir/gate-battery-timings.json`, runs exactly one `bun test` child with
   the wrapper-owned `--timings` and `--update-timings` flags, prints a per-file
   duration table from that timing file, names the ten slowest files in minutes,
-  and exits with the child's own code on green and on red.
+  and exits with the child's own code on green and on red. A changeset pre-check
+  refusal stops the run before any child is spawned: exit 1 for a missing
+  changeset (which on that arm also means a gate precondition failed and no test
+  ran) and exit 2 for cannot-classify.
 - The table carries a report-only target from `budgetMs` in
   `scripts/gate/affected-tests.yaml`: a row whose raw duration exceeds it is
   marked `over` and never changes the verdict or the exit code. Before a measured
@@ -89,7 +92,7 @@ in the data file before it gets a narrow run.
 
 ## Invariant-test authoring (permanent suites)
 
-- Permanent suites (`tests/**`) assert properties of the current tree or HEAD. They must never assert a diff against a moving base branch (`origin/main-tools...HEAD`): such an assertion only holds at the PR that introduced it and fails every later delivery.
+- Permanent suites (`tests/**`) assert properties of the current tree or HEAD. They must never assert a diff against a moving base branch (`origin/main-tools...HEAD`): such an assertion only holds at the PR that introduced it and fails every later delivery. One declared exception is the release-integrity suite's gate-time role: it classifies the delivery's diff against the merge base to decide whether a changeset is required, because that distinction exists only at the gate moment, and its permanent shape invariants stay in the tree-invariant suites.
 - Branch-diff shape checks (exactly one changeset added, only these files changed, coverage titles preserved) belong to review and CI PR-time gates, not the permanent suite. When such a check is needed permanently, convert it to a tree invariant (golden/snapshot fixture, coverage floor, structural assertion).
 - Snapshots and goldens that pin preserved data are updated deliberately in review; regenerate them with an explicit command, never by blanket rewrite.
 - Assert the value's meaning, not a count that grows (non-vacuity bounds such as `toBeGreaterThan(0)` or a floor), when the population is expected to grow.
