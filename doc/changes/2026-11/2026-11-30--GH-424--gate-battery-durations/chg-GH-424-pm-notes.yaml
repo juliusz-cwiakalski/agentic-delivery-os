@@ -14,7 +14,7 @@ phases:
   dor_check: { started: null, completed: 2026-11-30T23:11:49.580Z }
   delivery: { started: null, completed: 2026-11-30T23:51:44.289Z }
   system_spec_update: { started: null, completed: 2026-11-30T23:56:23.903Z }
-  review_fix: { started: null, completed: 2026-12-01T00:11:20.650Z }
+  review_fix: { started: null, completed: 2026-12-02T04:37:07.043Z }
   quality_gates: { started: null, completed: 2026-12-01T04:33:45.979Z }
   dod_check: { started: null, completed: 2026-12-01T04:34:48.338Z }
   pr_creation: { started: null, completed: 2026-12-01T04:38:37.036Z }
@@ -436,37 +436,82 @@ notes:
     date: "2026-12-01"
   - text: "Base moved after PR creation: origin/main-tools advanced to 571c9353
       (GH-441: identifier register, its lint, and the CI wiring). `jaiship sync
-      GH-424` attempted the append-only merge and aborted it with `conflicted` on
-      exactly one path, `tests/checks/privacy-ci-wiring.test.ts`; the seam's
+      GH-424` attempted the append-only merge and aborted it with `conflicted`
+      on exactly one path, `tests/checks/privacy-ci-wiring.test.ts`; the seam's
       conflicted arm aborts its own merge, so the sync left no merge state. A
-      manual base-sync merge was performed: commit 8754d9f0 (parents 1673591d and
-      571c9353). Resolution: the `AGGREGATE` constant is GH-441's verbatim,
+      manual base-sync merge was performed: commit 8754d9f0 (parents 1673591d
+      and 571c9353). Resolution: the `AGGREGATE` constant is GH-441's verbatim,
       including `bun run scripts/checks/id-prefix-register.ts`; this change's
       `TEST_SCRIPT = bun run scripts/gate/battery-durations.ts run` and its
       assertion set are kept; the old `toBe(\"bun test\")` pin is not restored.
-      `tests/checks/milestone-gate.test.ts`, `package.json`, and `doc/00-index.md`
-      auto-merged with both intents intact. Affected checks after the merge: the
-      eight pinned/aggregate/pretest suites 88 pass / 0 fail; the GH-441
-      `id-prefix-register` check OK (26 rows, 33 grandfathered, 25 exemptions, 0
-      findings); `script-surface` OK; `pnpm typecheck` pass; `git diff --check`
-      clean; tree clean. The full battery was re-run on the merged tree."
+      `tests/checks/milestone-gate.test.ts`, `package.json`, and
+      `doc/00-index.md` auto-merged with both intents intact. Affected checks
+      after the merge: the eight pinned/aggregate/pretest suites 88 pass / 0
+      fail; the GH-441 `id-prefix-register` check OK (26 rows, 33 grandfathered,
+      25 exemptions, 0 findings); `script-surface` OK; `pnpm typecheck` pass;
+      `git diff --check` clean; tree clean. The full battery was re-run on the
+      merged tree."
     type: info
     date: "2026-12-01"
-  - text: "Post-park final evidence on the merged head bdca4dee (the base-sync
-      merge 8754d9f0, the aggregate pin fix ac9476fc, and the merge note): the
-      full `TMPDIR=$PWD/tmp/tmpdir pnpm check` exited 0 with 13 834 pass / 4 skip
-      / 0 fail across 13 838 tests and 1 623 files in 1 416.99 s; every gate step
-      is green, including GH-441's `id-prefix-register`; the per-file table
-      printed 1 623 rows and named the ten slowest (queue-reconcile-bounds 2.7m,
+  - text: "Post-park final evidence on the merged head bdca4dee (the base-sync merge
+      8754d9f0, the aggregate pin fix ac9476fc, and the merge note): the full
+      `TMPDIR=$PWD/tmp/tmpdir pnpm check` exited 0 with 13 834 pass / 4 skip / 0
+      fail across 13 838 tests and 1 623 files in 1 416.99 s; every gate step is
+      green, including GH-441's `id-prefix-register`; the per-file table printed
+      1 623 rows and named the ten slowest (queue-reconcile-bounds 2.7m,
       queue-reconcile-read-cost 2.5m, boundaries 1.7m) with `target = 0.1m` (27
       files over, advisory, verdict unchanged). Range lint
-      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 37 commits,
-      0 offending, merge-base 571c9353, head bdca4dee. This is the evidence the
-      earlier base-sync note anticipated. The only post-merge code/test
-      correction is ac9476fc (the aggregate step count 14 to 15, GH-441's
-      `id-prefix-register` step)."
+      `./scripts/lint-commit-range.sh --base origin/main-tools` PASS: 37
+      commits, 0 offending, merge-base 571c9353, head bdca4dee. This is the
+      evidence the earlier base-sync note anticipated. The only post-merge
+      code/test correction is ac9476fc (the aggregate step count 14 to 15,
+      GH-441's `id-prefix-register` step)."
     type: info
     date: "2026-12-01"
+  - text: "Post-merge CI review finding (2026-12-02), review fix re-entered: PR
+      #450's CI on head 2bf38d0 fails TC-MERGE-020
+      (`tests/behaviour/board-waiver-recording.test.ts:117`, expected `waiver`,
+      received undefined, twice in the job log); the test passes alone and
+      main-tools at 571c9353 is green. Local diagnosis: the deterministic
+      reproduction is NOT the board test but
+      `tests/behaviour/dispatch-production-worktree.test.ts` scenario 10 (the
+      closeout lane-log sweep): with `TMPDIR=$PWD/tmp/tmpdir` it passes, with
+      `TMPDIR` unset (`os.tmpdir()` = `/tmp`) it fails `closeout.write.failed`
+      (apply exit 2), alone and in a four-file suite. The generic error hides
+      the failing step. The board test additionally reads `process.cwd()` for
+      the repository, so any cwd/public-state leak is a risk. CI runs `pnpm
+      test` without TMPDIR, which is the environment where scenario 10 fails."
+    type: info
+    date: "2026-12-02"
+  - text: "CI finding root cause and fix (review_fix re-entered). Two independent
+      causes. (1) Production bug, reproduced as scenario 10: the lane-log sweep
+      sorted the dated entries by directory `mtime` only; on tmpfs (`/tmp`) the
+      directory mtimes collapse to the same jiffy value, so `readdir` order
+      decided, the older over-cap entry could come first, `truncated` latched,
+      and the newer 15-byte entry was then omitted too, producing the
+      `closeout.lane-log-sweep-failed :: no runner-log entry fits ...` refusal
+      and the generic `closeout.write.failed`. Fixed in aa0c8ae90
+      (`packages/cli/src/production.ts`): a deterministic newest-first tie-break
+      by name (dated directory names order chronologically); cap, newest-first,
+      truncation disclosure, staging/merge/refusal and the nothing-fits refusal
+      are unchanged. (2) The board test was non-hermetic: `runBoard` used
+      `process.cwd()` and the invoking repository key resolved from
+      `.git/project-identity.json`, which exists in a developer checkout but not
+      in a clean CI runner checkout, so `repositories` was empty and the gates
+      were absent. Fixed in c5d1f6d11: a per-test real checkout under the
+      repository-local `tmp/tmpdir` scratch base with an origin remote, passing
+      the resolved `repositoryKey` as production does; assertions, schema-key
+      pin, determinism and merge-write checks unchanged. Verification: the six
+      affected suites 53 pass / 0 fail in both `TMPDIR` modes; scenario 10 alone
+      with `TMPDIR` unset passes 8/8; the board suite passes from a
+      non-repository cwd and the pre-fix file reproduces the CI error there;
+      `pnpm typecheck` pass; `git diff --check` clean. The temporary closeout
+      instrumentation was removed. Residual caveat: scenario 10 failed
+      intermittently (~2 of ~50 multi-file runs) at a pre-sweep ordering gate
+      during investigation, not reproduced in 37 further runs; watch for
+      recurrence."
+    type: info
+    date: "2026-12-02"
   - text: "Retro note: the readiness gate caught a delivery-blocking deadlock (F1)
       that survived the spec, test-plan and plan reviews: the artifact chain
       agreed on a budget-sequencing story that could not execute because the
