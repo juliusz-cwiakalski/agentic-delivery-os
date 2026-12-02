@@ -19,7 +19,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-02T18:00:31.899Z }
   review_fix: { started: null, completed: 2026-12-01T23:53:28.955Z }
   quality_gates: { started: null, completed: 2026-12-02T18:21:33.143Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-02T18:22:40.647Z }
   pr_creation: { started: null, completed: null }
 
 decisions: []
@@ -1431,5 +1431,70 @@ notes:
       after every run (`git status --porcelain` empty); logs live under the
       ignored `tmp/run-logs-runner/2026-12-02/`. No fixer was needed: no gate
       failed at this head, before or after the iteration-3 corrections.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 11 complete at commit a976d804883710988785d52ce382ecf442f11f99
+      ("preserve the interrupted gate and review work"), recorded HERE at the
+      `dod_check` pass because the lane was interrupted after the commit and
+      before this entry could be written; the work itself was verified by review
+      iteration 3, not assumed from the commit. Phase 11 closed review iteration
+      2's remediation list inside its declared surface plus the five deviations
+      declared in the preceding note: the identity-only walk bound
+      (`SEAT_BINDING_WALK_SESSION_BOUND = 1024`) with the counted
+      `walkTruncation {bound, read, omitted}` carried on the record, the closed
+      validator, `dispatch status` and `lanes show`, and the wide-tree and
+      last-sorting-seat arms; the fresh-session restart double and the
+      every-held-session-id assertions on the later passes, the terminal pass,
+      the attempt's `sessionIds` and the record's two roots, with a single-root
+      control; the composed-path gate assertion (the production composer
+      refusing over a scratch checkout, and a mutant composer with the injection
+      deleted no longer refusing); the whole-pass `counts` with the
+      shrunk-with-truncation comparison; the `entriesOmitted` summary member;
+      the append-on-change key including `entryCount` and `counts`; the
+      `json_extract` identity selection with its field-set assertion; the
+      rewritten `reference-host-pivot.md` (127 sessions over two roots, 64
+      groups, 63 matched + 1 diverged, 11 seats, 7 multi-group seats,
+      `resolved-at-read`, no account figure); and the TDR-0082 revision entry
+      stating the fourth boundary. Verify: the reviewer's independent re-run of
+      the seat-binding, working-state, checks, gate, golden, structure and
+      conformance suites — 85 + 58 + 2342 + 2671 pass, 0 fail — and the
+      aggregate gate at this change's head, `14169 pass, 4 skip, 0 fail` over
+      1680 files; iteration 3's verdict is PASS with all three iteration-2 high
+      findings closed by probe.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `dod_check` result: PASS, with the four obligations that belong to
+      `pr_creation` named rather than claimed. (1) PHASES: `jaiship phase list
+      GH-422` records clarify_scope, specification, test_planning,
+      delivery_planning, dor_check, delivery, review_fix and quality_gates
+      complete, and system_spec_update complete again at
+      2026-12-02T18:00:31.899Z after its reopen; `pr_creation` is the only phase
+      still to run, which is this check's own next step. (2) PLAN: all eleven
+      declared plan phases carry a `notes:` entry naming the phase id, its
+      commit and its test result — 1 857eedab4, 2 122da8a63, 3 0167c551, 4
+      1d2438bd, 5 4eed6b7e, 6 36dab075 plus its gap closure 723f4062, 7 aa402b76
+      plus its correction d38099a2, 8 fa28ce9d, 9 6edd85ee, 10 7b4ab7887 with
+      bf0b0a6d2, 11 a976d8048 recorded in the entry above; `jaiship plan
+      validate` and `jaiship lint plan` both valid at v1.14. (3) ACCEPTANCE
+      CRITERIA: the eighteen criteria of specification v1.12 §17 are each
+      carried by their mapped cases (test plan v1.15, 33 cases, 18/18 coverage)
+      and were judged satisfied with evidence by review iteration 3
+      (`spec_compliance: PASS`); the ticket's fifth criterion is split by ruling
+      R6 and DEC-15 — clause (a) is the delivered reference-host read and is
+      evidenced on the pull request, clause (b) is a POST-MERGE OBLIGATION and
+      is recorded outstanding here and claimed satisfied nowhere. (4)
+      DOCUMENTATION: `@doc-syncer`'s re-run closed every gap the review found
+      and reports no unresolved gap on the eleven pages it reconciled; the one
+      residual is disclosed in the note above (TDR-0082's two restatement
+      sentences gloss the truncation trigger as entry-bound, the specification
+      states both bounds) and is the owner's to accept as written or to have
+      synced. (5) GATE EVIDENCE at the head that will ship: the aggregate gate
+      exit 0, the commit-range gate PASS with 0 offending commits, the
+      doc-distribution guard green. OWED AT `pr_creation`: the clause (a)
+      evidence and its posting, ruling R6 in both clauses on the ticket with
+      clause (b) assigned, TDR-0082's owner acceptance, and the release note
+      carrying the one behaviour change and the durable residuals.
     type: info
     date: "2026-12-02"
