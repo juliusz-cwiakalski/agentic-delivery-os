@@ -216,7 +216,18 @@ describe("TC-CHGSET-054 process level: the real run command spawns nothing on a 
       const satisfied = spawn();
       expect(satisfied.status).toBe(0);
       expect(readFileSync(join(repo.root, "sentinel-ran.txt"), "utf8").trim()).toBe("ran");
-      expect(existsSync(join(repo.root, TIMING_PATH_RELATIVE))).toBe(true);
+      // Step 6, the non-vacuity guard: the satisfied arm must write a parseable
+      // timing document, otherwise the earlier absence assertion proves nothing.
+      const timingPath = join(repo.root, TIMING_PATH_RELATIVE);
+      expect(existsSync(timingPath)).toBe(true);
+      const timing = JSON.parse(readFileSync(timingPath, "utf8")) as {
+        version?: unknown;
+        files?: unknown;
+      };
+      expect(typeof timing.version).toBe("number");
+      expect(timing.files).not.toBeNull();
+      expect(typeof timing.files).toBe("object");
+      expect(Object.keys(timing.files as Record<string, unknown>).length).toBeGreaterThan(0);
     } finally {
       repo.cleanup();
     }
@@ -268,9 +279,15 @@ describe("TC-CHGSET-080 the manifest half: no new dependency and an unchanged lo
       sorted(DELIVERED_DEV_DEPENDENCIES),
     );
     const lock = parseYaml(readFileSync(join(ROOT, "pnpm-lock.yaml"), "utf8")) as {
-      importers?: Record<string, unknown>;
+      importers?: Record<string, { devDependencies?: Record<string, unknown> }>;
     };
     expect(sorted(Object.keys(lock.importers ?? {}))).toEqual(sorted(DELIVERED_IMPORTERS));
+    // The root importer's declared devDependency set is the lockfile half of the
+    // same pin: a new dependency cannot slip in through the lock alone.
+    const rootImporter = (lock.importers ?? {})["."] ?? {};
+    expect(sorted(Object.keys(rootImporter.devDependencies ?? {}))).toEqual(
+      sorted(DELIVERED_DEV_DEPENDENCIES),
+    );
   });
 });
 
@@ -327,33 +344,37 @@ describe("TC-CHGSET-056 the aggregate stops at the failing pre-check step", () =
     });
     try {
       const stubDirectory = mkdtempSync(join(ROOT, "tmp/tmpdir/gate-423-pnpmstub-"));
-      const recorder = join(stubDirectory, "recorder.txt");
-      const stub = join(stubDirectory, "pnpm");
-      writeFileSync(stub, `#!/bin/sh\nprintf '%s %s\\n' "pnpm" "$*" >> "${recorder}"\nexit 0\n`);
-      chmodSync(stub, 0o755);
+      try {
+        const recorder = join(stubDirectory, "recorder.txt");
+        const stub = join(stubDirectory, "pnpm");
+        writeFileSync(stub, `#!/bin/sh\nprintf '%s %s\\n' "pnpm" "$*" >> "${recorder}"\nexit 0\n`);
+        chmodSync(stub, 0o755);
 
-      const marker = join(repo.root, "sentinel-marker.txt");
-      const steps = aggregateSteps();
-      const precheckIndex = steps.indexOf(PRECHECK_COMMAND);
-      const executedPrefix = steps
-        .slice(0, precheckIndex + 1)
-        .join(" && ")
-        .replace(PRECHECK_COMMAND, `bun run ${join(ROOT, PRECHECK_PATH)}`);
-      const command = `${executedPrefix} && printf done > '${marker}'`;
-      const result = spawnSync("sh", ["-c", command], {
-        cwd: repo.root,
-        encoding: "utf8",
-        env: { ...process.env, PATH: `${stubDirectory}:${process.env.PATH ?? ""}` },
-      });
-      expect(result.status).toBe(1);
-      expect(`${result.stdout ?? ""}${result.stderr ?? ""}`).toContain("missing changeset");
-      expect(existsSync(marker)).toBe(false);
-      const recorded = existsSync(recorder) ? readFileSync(recorder, "utf8") : "";
-      expect(recorded.split("\n").filter((line) => line.length > 0)).toEqual([
-        "pnpm lint",
-        "pnpm format:check",
-        "pnpm typecheck",
-      ]);
+        const marker = join(repo.root, "sentinel-marker.txt");
+        const steps = aggregateSteps();
+        const precheckIndex = steps.indexOf(PRECHECK_COMMAND);
+        const executedPrefix = steps
+          .slice(0, precheckIndex + 1)
+          .join(" && ")
+          .replace(PRECHECK_COMMAND, `bun run ${join(ROOT, PRECHECK_PATH)}`);
+        const command = `${executedPrefix} && printf done > '${marker}'`;
+        const result = spawnSync("sh", ["-c", command], {
+          cwd: repo.root,
+          encoding: "utf8",
+          env: { ...process.env, PATH: `${stubDirectory}:${process.env.PATH ?? ""}` },
+        });
+        expect(result.status).toBe(1);
+        expect(`${result.stdout ?? ""}${result.stderr ?? ""}`).toContain("missing changeset");
+        expect(existsSync(marker)).toBe(false);
+        const recorded = existsSync(recorder) ? readFileSync(recorder, "utf8") : "";
+        expect(recorded.split("\n").filter((line) => line.length > 0)).toEqual([
+          "pnpm lint",
+          "pnpm format:check",
+          "pnpm typecheck",
+        ]);
+      } finally {
+        rmSync(stubDirectory, { recursive: true, force: true });
+      }
     } finally {
       repo.cleanup();
     }
@@ -381,6 +402,11 @@ describe("TC-CHGSET-057 the six assertion groups in five suites are re-pinned wi
     const milestone = readFileSync(join(ROOT, "tests/checks/milestone-gate.test.ts"), "utf8");
     expect(gateWiring).toContain("steps.length).toBe(17)");
     expect(milestone).toContain("parts.length).toBe(");
+    // The milestone group's tripwire and memory indices move together with the
+    // count; asserting the expressions keeps a one-sided edit from passing here.
+    expect(milestone).toContain("NAMED_CHECKS.length + 1");
+    expect(milestone).toContain("NAMED_CHECKS.length + 2");
+    expect(milestone).toContain("allowlist-tripwire");
     for (const source of [gateWiring, milestone]) {
       expect(source).toContain("scripts/gate/");
       expect(source).toContain(PRECHECK_COMMAND);

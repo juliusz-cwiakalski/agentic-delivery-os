@@ -849,11 +849,13 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 3. Assert the message names the unresolvable ref and one remedy (a fetch or a resolvable
    base), and contains neither `satisfied` nor `documentation-only`.
 4. Assert exit `2 !== 0` explicitly, so "cannot evaluate" is never read as a pass.
+5. Run with a path-like `--base` (an absolute value); assert exit `2`, the value is not
+   echoed, and the remedy still names the fetch — the remedy is chosen per cause (`NFR-3`).
 
 **Expected Outcome**:
 
-- Exit `2` with a named precondition and remedy on both arms; the verdict string is never
-  `satisfied`.
+- Exit `2` with a named precondition and remedy on every arm; the verdict string is never
+  `satisfied` and no absolute path is printed.
 
 ---
 
@@ -872,7 +874,9 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 
 1. Create a temp directory with no `.git`; run the pre-check with `--base main`.
 2. Assert exit `2`, the message names "not a repository" (or the equivalent declared
-   precondition phrase) and the remedy, and no path classification is printed.
+   precondition phrase) and the working-directory remedy (run from the repository root),
+   and no path classification is printed. The remedy is cause-specific: it does not name a
+   base fetch here.
 
 **Expected Outcome**:
 
@@ -893,9 +897,12 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 
 **Steps**:
 
-1. Run each of: no arguments; `--base` with no value; `--base -x`; an unknown flag
-   `--skip`; two `--base` values.
-2. Assert exit `2` for each and a message naming the malformed invocation.
+1. Run each of: `--base` with no value; `--base -x`; an unknown flag `--skip`; two
+   `--base` values; a positional argument. A bare invocation is **not** malformed:
+   it resolves the production default anchor (TR-3), and its `cannot-classify`
+   arm is TC-CHGSET-025 arm 2.
+2. Assert exit `2` for each and a message naming the malformed invocation; a
+   path-like token is not echoed back.
 3. Assert no bypass flag exists: `--skip`, `--force`, `--no-verify` are all rejected
    (spec §21: the change adds no override that skips the pre-check).
 
@@ -1040,11 +1047,20 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
    in the changed-path set.
 3. Arm C: modify a tracked file without committing it (working-tree diff) and assert it is
    classified, proving the union of committed + working-tree + untracked.
+4. Arm D: a non-ASCII path (`doc/café-guide.md`) on an otherwise documentation-only branch;
+   assert exit `0` and `documentation-only`, proving the reads disable `core.quotePath`
+   instead of classifying a C-quoted name. A non-ASCII-named added changeset
+   (`.changeset/café-minor.md`) alongside a release-affecting edit asserts exit `0` and the
+   `1 changeset` verdict.
+5. Arm E: an **untracked** `.changeset/untracked-minor.md` alongside a release-affecting
+   edit; assert exit `0` and the `1 changeset` verdict — the pre-check answers from the
+   working tree, and CI answers from the committed state.
 
 **Expected Outcome**:
 
 - Committed, working-tree and untracked-but-not-ignored paths are all classified; ignored
-  paths are absent from the set and from the count.
+  paths are absent from the set and from the count; a non-ASCII path classifies by its class.
+  An untracked changeset satisfies the local pre-check (the declared working-tree residual).
 
 ---
 
@@ -1246,6 +1262,11 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
    presence rule is satisfied by classification.
 3. Evaluate the release verdict; assert arm A fails `pre-existing changeset modified` and
    arm B fails `pre-existing changeset deleted`.
+4. Drive the **live adapter** (`liveReleaseVerdict`) over both fixture repos with no added
+   changeset and assert the same two failures, plus a control arm (an untouched pre-existing
+   changeset on a documentation-only branch) that is `satisfied`. The claim that the suite
+   catches the edit is thereby proved on the production path, not only on the pure function
+   (review iteration 1, F-1).
 
 **Expected Outcome**:
 
@@ -2134,6 +2155,7 @@ aggregate step, no new CI job, and no re-balancing of the battery.
 | 1.2 | 2026-12-02 | `@test-plan-writer` | Reconciled with the implementation plan's placement readings N1–N4 (the plan's placement-note set is N1–N5; N5 is DEC-6 wording and is out of scope here). TR-3 now states the resolved default anchor precisely: `origin/main-tools`, the delivered suite's anchor and the ref both CI jobs fetch, because a local-branch-only default would answer `cannot-classify` in CI, with fixtures passing `--base` explicitly (N4). TC-CHGSET-054 now requires a `refs/remotes/origin/main-tools` ref at the fixture baseline and spawns the entry with no `--base`, so it exercises the production default (N2). TC-CHGSET-056 now states its real method: a recording `pnpm` stub (exit 0) satisfies the three prefix steps while the pre-check step runs the real entry, and the recorder plus the absent sentinel prove the `&&` stop with the pre-check's own code and message (N3). TC-CHGSET-062 now names the `**Delivery mode**` block as the asserted window, asserts the LAST occurrence of P1, and asserts exactly one occurrence there and none in `### 6) delivery`; the group-E phrase contract now names the two conformance pins it shares (N1). §2 line anchors corrected: `AGGREGATE` at line 29, `PINNED_CHECK` at line 21. Case ids, the 50-case count, the AC coverage matrix, the latency contract and the fixture strategy are unchanged. |
 | 1.3 | 2026-12-02 | `@test-plan-writer` | Closes the four findings of DoR iteration 1 (NOT_READY). (1) major, cross-artifact: TC-CHGSET-062 is re-cut to the `### 6) delivery` section — the window is that heading to the next `### ` heading, with exactly one occurrence of P1 inside it — and, because the corrected AC-F4-1 now states the exclusion, zero occurrences inside the `**Delivery mode**` block; the earlier reading (phrase in the block, zero in the phase section, per plan N1) is superseded. (2) critical, plan/code-area coverage: TC-CHGSET-057 now covers six assertion groups in five suites — `gate-wiring-invariants` (step count, first-five slice, no-`scripts/gate/`, plus TC-GWIRE-005's `["yaml"]` import pin, which must stay untouched because the runner spawns rather than imports the pre-check), `privacy-ci-wiring`, `ci-checks` (main literal **and** the GH-422 exact 15-step list), `license-ci-binding`, and `milestone-gate` (first-five slice, `parts[NAMED_CHECKS.length]` tripwire, `memoryIndex`, `parts.length`); the two first-five slices are re-derived as order assertions because any insertion before `pnpm test` breaks them, and the milestone indices shift by one. (3) minor: TC-CHGSET-071 drops the moving-base byte comparison to `MERGE_BASE`, keeping the shape assertion and a tree-local `git status` check; byte identity stays the suite's gate-time rule and TC-CHGSET-070/-072's delivery-time evidence. (4) minor: the reference host is now defined (developer/lane host running the battery; the case spawns the pre-check as a child and measures that child), the CI escalation route is stated, and OQ-4's premise is corrected (`bunfig.toml` sets no concurrency; Bun runs files sequentially, so the residual risk is host CPU contention). Case ids, the 50-case count, the 14-AC coverage matrix, the latency bound and the aggregate pin set (six groups in five suites) are unchanged. |
 | 1.4 | 2026-12-02 | `@test-plan-writer` | Closes DoR iteration 2's two items against this plan. (1) critical, shared with the implementation plan: the classification core's path is now `scripts/checks/changeset/classification.ts`, not a top-level `scripts/checks/*.ts` file. `scripts/checks/ci-topology.ts` (lines 341–355) scans top-level entries only and fails any basename the aggregate or a CI job does not name; the core is a library and is never invoked, so it moves into a subdirectory (the `scripts/checks/id-prefix/register-loader.ts` precedent) while the one top-level file this change adds, `scripts/checks/changeset-precheck.ts`, is the aggregate-invoked entry and passes the same scan. The path and the rationale are stated in TR-1 (first naming), TR-3, TR-4, the §2 reference rows (which gained `ci-topology.ts` and the module), the §4 layer row, the §6 module listing, the §7 mapping row, TC-CHGSET-080's import scan and the case preconditions that name `CLASSIFICATION_MODULE`; the test file `tests/checks/changeset-classification.test.ts` is unchanged. (2) nit: TC-CHGSET-054 gains a non-vacuity guard — the satisfied arm must assert the timing scratch file is written and parses with `version` and `files`, so the missing-changeset arm's absent-file signal is meaningful, and the case fails if the satisfied arm cannot write it. (3) consistency correction raised with iteration 2: the delivered `milestone-gate` suite carries **six** relative `memoryIndex + n` member assertions (lines 44, 48, 49, 50, 55, 56), not five — §2's reference row, TC-CHGSET-057's precondition 6 and its step-2 bullet now say six and state those six need no edit because they are expressed relative to `memoryIndex` and follow the shifted index. Case ids, the 50-case count, the 14-AC coverage matrix, the latency contract and the six assertion groups in five suites are unchanged. |
+| 1.5 | 2026-12-02 | `@test-plan-writer` | Closes review iteration 1's three test-plan items (F-1, F-3, F-5). (1) F-1: TC-CHGSET-045 gains step 4, driving the live adapter (`liveReleaseVerdict`) over a fixture that modifies, then deletes, a pre-existing changeset with no added one, with a satisfied control arm, so the byte-identity claim is proved on the production path. (2) F-3: TC-CHGSET-030 gains arm D (a non-ASCII path classifies by its class, and a non-ASCII-named added changeset counts) and arm E (an untracked changeset counts, the declared working-tree residual). (3) F-5: TC-CHGSET-027 drops "no arguments" from the malformed list because a bare invocation is the designed default-anchor form, and points that arm at TC-CHGSET-025 arm 2. TC-CHGSET-025 and TC-CHGSET-026 state the cause-specific `cannot-classify` remedy and the no-absolute-path rule. Case ids, the 50-case count, the 14-AC coverage matrix, the latency contract and the six assertion groups in five suites are unchanged. |
 
 ## 10. Test Execution Log
 

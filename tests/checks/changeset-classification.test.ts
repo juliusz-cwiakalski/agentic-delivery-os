@@ -204,15 +204,20 @@ describe("TC-CHGSET-010..012 mutation probes over the classifier", () => {
     const mutant = makeClassificationMutant([
       {
         search: "? RELEASE_AFFECTING : DOCUMENTATION_ONLY",
-        replacement: "? DOCUMENTATION_ONLY : DOCUMENTATION_ONLY",
+        replacement: "? DOCUMENTATION_ONLY : RELEASE_AFFECTING",
       },
     ]);
     try {
       const module = await mutant.importModule();
       const mismatches = tableMismatches(module, BOUNDARY_CASES);
       expect(mismatches.length).toBeGreaterThan(0);
+      // The default is inverted: unmatched paths become documentation-only.
       expect(mismatches).toContain("packages/core/src/branding/index.ts");
       expect(mismatches).toContain("newarea/thing.txt");
+      // The matched side moves too, which is what a swap (not a double-exempt)
+      // mutant proves: the comparison, not only its else-branch, decides.
+      expect(mismatches).toContain("doc/spec/features/x.md");
+      expect(mismatches).toContain("README.md");
       // Non-vacuity: the live module passes the same table.
       expect(tableMismatches(mod, BOUNDARY_CASES)).toEqual([]);
     } finally {

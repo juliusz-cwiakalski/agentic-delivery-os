@@ -210,6 +210,20 @@ const fitToByteBudget = (lines: readonly string[]): string => {
 };
 
 /**
+ * Bound one already-composed one-line message to the declared byte budget
+ * (`NFR-3`): the pre-check refuses with a message that never exceeds it,
+ * whatever precondition it names.
+ */
+export const boundMessage = (message: string): string => {
+  if (Buffer.byteLength(message, "utf8") <= MAX_MESSAGE_BYTES) return message;
+  let end = message.length;
+  while (end > 0 && Buffer.byteLength(`${message.slice(0, end)}…`, "utf8") > MAX_MESSAGE_BYTES) {
+    end -= 1;
+  }
+  return `${message.slice(0, end)}…`;
+};
+
+/**
  * Render the bounded missing-changeset message (`F-2`, `NFR-3`): the cause, the
  * count, at most ten paths then a `+N more` tail, and the remedy. It prints no
  * absolute path, no clock, and no environment value.
@@ -266,7 +280,8 @@ export type ChangedPathRead =
  * the merge base and untracked-but-not-ignored files. Rename detection is
  * disabled, so a rename contributes both endpoints as a deletion plus an
  * addition; a deletion contributes one path. Both endpoints of every change are
- * therefore classified (`F-1`, `DM-4`).
+ * therefore classified (`F-1`, `DM-4`). `core.quotePath` is disabled on both
+ * reads, so a non-ASCII path arrives unquoted and classifies by its class.
  */
 export const readChangedPaths = (
   root: string = process.cwd(),
@@ -285,7 +300,17 @@ export const readChangedPaths = (
     };
   }
   const mergeBase = mergeBaseResult.stdout.trim();
-  const statusResult = runGit(root, ["diff", "--name-status", "--no-renames", mergeBase]);
+  // `-c core.quotePath=false` keeps a non-ASCII path in its real bytes; the
+  // default C-quotes it (`".changeset/caf\303\251-minor.md"`), which matches no
+  // class and would answer `missing-changeset` for a documentation-only path.
+  const statusResult = runGit(root, [
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "--name-status",
+    "--no-renames",
+    mergeBase,
+  ]);
   if (statusResult.status !== 0) {
     return {
       kind: "unresolvable-base",
@@ -293,7 +318,13 @@ export const readChangedPaths = (
       detail: `the diff against "${base}" could not be read`,
     };
   }
-  const untrackedResult = runGit(root, ["ls-files", "--others", "--exclude-standard"]);
+  const untrackedResult = runGit(root, [
+    "-c",
+    "core.quotePath=false",
+    "ls-files",
+    "--others",
+    "--exclude-standard",
+  ]);
   if (untrackedResult.status !== 0) {
     return {
       kind: "unresolvable-base",

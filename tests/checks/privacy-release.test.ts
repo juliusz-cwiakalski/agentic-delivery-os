@@ -22,11 +22,11 @@ const BASE = BASE_ANCHOR;
  * branch instead of pinned here. A test that pinned this delivery's file
  * name would fail every later delivery that lands its own changeset.
  */
-const addedChangesetPaths = (): string[] => {
-  const nameStatus = git(["diff", "--name-status", `${BASE}...HEAD`, "--", ".changeset/"])
+const addedChangesetPathsIn = (root: string, base: string): string[] => {
+  const nameStatus = gitAt(root, ["diff", "--name-status", `${base}...HEAD`, "--", ".changeset/"])
     .split("\n")
     .filter((line) => line.length > 0);
-  const untracked = git(["ls-files", "--others", "--exclude-standard", "--", ".changeset/"])
+  const untracked = gitAt(root, ["ls-files", "--others", "--exclude-standard", "--", ".changeset/"])
     .split("\n")
     .filter((line) => line.length > 0);
   const added = [
@@ -35,6 +35,8 @@ const addedChangesetPaths = (): string[] => {
   ];
   return [...new Set(added)];
 };
+
+const addedChangesetPaths = (): string[] => addedChangesetPathsIn(ROOT, BASE);
 
 const singleAddedChangeset = (): string => {
   const added = addedChangesetPaths();
@@ -54,7 +56,9 @@ const FIXED_PACKAGES = [
 ] as const;
 const PACKAGE_DIRS = ["core", "adapters", "cli", "mcp", "opencode", "testkit"] as const;
 
-const git = (args: string[]): string => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+const gitAt = (root: string, args: string[]): string =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8" });
+const git = (args: string[]): string => gitAt(ROOT, args);
 
 export const parseChangeset = (
   text: string,
@@ -112,26 +116,52 @@ export const preExistingViolations = (
  * cut; changesets added to the base after that point are not this change's
  * responsibility, so pre-existing comparisons anchor on the merge base.
  */
-const mergeBase = (): string => git(["merge-base", BASE, "HEAD"]).trim();
+const mergeBaseOf = (root: string, base: string): string =>
+  gitAt(root, ["merge-base", base, "HEAD"]).trim();
 
-const baseChangesetFiles = (): string[] =>
-  git(["ls-tree", "-r", "--name-only", mergeBase(), "--", ".changeset/"])
+const mergeBase = (): string => mergeBaseOf(ROOT, BASE);
+
+const baseChangesetFilesOf = (root: string, baseCommit: string): string[] =>
+  gitAt(root, ["ls-tree", "-r", "--name-only", baseCommit, "--", ".changeset/"])
     .split("\n")
     .filter((path) => path.endsWith(".md"));
 
-const currentChangesetFiles = (): string[] =>
-  readdirSync(join(ROOT, ".changeset"))
+const currentChangesetFilesOf = (root: string): string[] => {
+  const directory = join(root, ".changeset");
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory)
     .filter((name) => name.endsWith(".md"))
     .map((name) => `.changeset/${name}`)
     .sort();
+};
 
-const baseContents = (): Record<string, string> => {
+const currentChangesetFiles = (): string[] => currentChangesetFilesOf(ROOT);
+
+/** The pre-existing changesets as the merge base records them. */
+const preExistingContentsOf = (
+  root: string,
+  baseCommit: string,
+  added: readonly string[],
+): Record<string, string> => {
   const contents: Record<string, string> = {};
-  const added = new Set(addedChangesetPaths());
-  const base = mergeBase();
-  for (const path of baseChangesetFiles()) {
-    if (added.has(path)) continue;
-    contents[path] = git(["show", `${base}:${path}`]);
+  const addedSet = new Set(added);
+  for (const path of baseChangesetFilesOf(root, baseCommit)) {
+    if (addedSet.has(path)) continue;
+    contents[path] = gitAt(root, ["show", `${baseCommit}:${path}`]);
+  }
+  return contents;
+};
+
+const baseContents = (): Record<string, string> =>
+  preExistingContentsOf(ROOT, mergeBase(), addedChangesetPaths());
+
+/** The working tree's pre-existing changesets, excluding this delivery's own. */
+const currentContentsOf = (root: string, added: readonly string[]): Record<string, string> => {
+  const addedSet = new Set(added);
+  const contents: Record<string, string> = {};
+  for (const path of currentChangesetFilesOf(root)) {
+    if (addedSet.has(path)) continue;
+    contents[path] = readFileSync(join(root, path), "utf8");
   }
   return contents;
 };
@@ -175,6 +205,28 @@ export const releaseVerdict = (input: ReleaseVerdictInput): ReleaseVerdict => {
 };
 
 /**
+ * The live adapter: the suite's own git reads over one repository and base,
+ * adapted into the pure verdict. Byte-identity of every pre-existing changeset
+ * is supplied here, so a delivery that only modifies or deletes one fails
+ * whatever else it changed (`TDR-0083` DC-6, `TC-CHGSET-045`). A read that
+ * cannot classify throws rather than answering satisfied.
+ */
+export const liveReleaseVerdict = (root: string, base: string): ReleaseVerdict => {
+  const read = readChangedPaths(root, base);
+  if (read.kind !== "read") {
+    throw new Error(`release classification could not read the changed paths against ${base}`);
+  }
+  return releaseVerdict({
+    changedPaths: read.changedPaths,
+    addedChangesets: read.addedChangesets,
+    preExistingViolations: preExistingViolations(
+      preExistingContentsOf(root, read.mergeBase, read.addedChangesets),
+      currentContentsOf(root, read.addedChangesets),
+    ),
+  });
+};
+
+/**
  * The shape arm's outcome: a documentation-only delivery needs no changeset, so
  * the shape arm reports that and validates nothing; any other delivery is
  * validated by the suite's five shape guarantees.
@@ -195,17 +247,11 @@ describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {
       // Documentation-only deliveries change no release-affecting surface and
       // legitimately ship no changeset. The shared classification decides which
       // deliveries those are, so a release-affecting delivery without its
-      // changeset fails by name instead of by a raw path list (F-5, A-8).
-      const read = readChangedPaths(ROOT, BASE_ANCHOR);
-      if (read.kind !== "read") {
-        throw new Error(
-          `release classification could not read the changed paths against ${BASE_ANCHOR}`,
-        );
-      }
-      const verdict = releaseVerdict({
-        changedPaths: read.changedPaths,
-        addedChangesets: read.addedChangesets,
-      });
+      // changeset fails by name instead of by a raw path list (F-5, A-8). The
+      // live adapter supplies the pre-existing byte-identity rule too, so a
+      // delivery that only edits or deletes a pre-existing changeset fails here
+      // (TDR-0083 DC-6, TC-CHGSET-045).
+      const verdict = liveReleaseVerdict(ROOT, BASE_ANCHOR);
       if (verdict.kind === "failure") throw new Error(verdict.message);
       return;
     }

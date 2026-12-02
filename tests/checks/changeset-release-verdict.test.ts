@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { combinedOutput, createReleaseRepo, runPrecheck } from "./changeset-support";
 import {
+  liveReleaseVerdict,
   parseChangeset,
   preExistingViolations,
   releaseVerdict,
@@ -217,6 +218,51 @@ describe("TC-CHGSET-040..046 the pure release verdict and its shared vocabulary"
       expect(verdict.kind).toBe("failure");
       if (verdict.kind !== "failure") return;
       expect(verdict.message).toContain("pre-existing changeset deleted");
+    } finally {
+      deleteRepo.cleanup();
+    }
+  });
+
+  test("TC-CHGSET-045 the live adapter fails a modified or deleted pre-existing changeset", () => {
+    const base = { ".changeset/old-minor.md": validChangeset() };
+
+    // Control: an untouched pre-existing changeset on a documentation-only
+    // branch is satisfied, so the failing arms below are not vacuous.
+    const control = createReleaseRepo({
+      committed: base,
+      branchChanges: { "doc/guides/x.md": "guide\n" },
+    });
+    try {
+      const verdict = liveReleaseVerdict(control.root, "main");
+      expect(verdict.kind).toBe("satisfied");
+    } finally {
+      control.cleanup();
+    }
+
+    const modifyRepo = createReleaseRepo({
+      committed: base,
+      branchChanges: { ".changeset/old-minor.md": `${validChangeset()}\nmodified\n` },
+    });
+    try {
+      const verdict = liveReleaseVerdict(modifyRepo.root, "main");
+      expect(verdict.kind).toBe("failure");
+      if (verdict.kind !== "failure") return;
+      expect(verdict.message).toContain("pre-existing changeset modified");
+      expect(verdict.message).toContain(".changeset/old-minor.md");
+    } finally {
+      modifyRepo.cleanup();
+    }
+
+    const deleteRepo = createReleaseRepo({
+      committed: base,
+      deleted: [".changeset/old-minor.md"],
+    });
+    try {
+      const verdict = liveReleaseVerdict(deleteRepo.root, "main");
+      expect(verdict.kind).toBe("failure");
+      if (verdict.kind !== "failure") return;
+      expect(verdict.message).toContain("pre-existing changeset deleted");
+      expect(verdict.message).toContain(".changeset/old-minor.md");
     } finally {
       deleteRepo.cleanup();
     }

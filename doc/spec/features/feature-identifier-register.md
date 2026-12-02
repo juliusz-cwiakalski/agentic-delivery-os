@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The machine-readable identifier register (`id-prefix-register.v1`), the single loader that reads it, and the repository invariant that enforces R5, R11 and the identifier grammar: per-prefix rows with homes, body style, allocation and accepted widths, forms, R12 applicability and evidence; a rules block carrying the grammar, the complete R5 baseline with Hamming-plus-strict-prefix admission, the R11 admitted sets, R12, the scope-citation rule, the exemption model and the declared scan corpus; grandfather entries and the live-prefix inventory; the R5/R11/grammar/scan diagnostics; the aggregate and CI binding; and the T2 contracts seam; and the `INS` row adopted from a `not-adopted` exemption by ODR-0002 DC-6 with the measurement log as its single allocator."
 links:
-  related_changes: ["GH-441", "GH-434", "GH-423"]
+  related_changes: ["GH-441", "GH-434"]
   decisions: ["ODR-0002"]
   contracts:
     - "doc/planning/concepts/id-prefix-register.yaml"

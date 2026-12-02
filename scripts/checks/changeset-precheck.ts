@@ -15,6 +15,7 @@
  */
 import {
   BASE_ANCHOR,
+  boundMessage,
   type ChangedPathRead,
   classifyChangedPaths,
   readChangedPaths,
@@ -37,9 +38,17 @@ export type ParsedArguments =
   | { readonly ok: false; readonly detail: string };
 
 /**
+ * A reference as the message may print it (`NFR-3`): a value that looks like a
+ * filesystem path is never echoed, because the pre-check's output carries no
+ * absolute path.
+ */
+const displayValue = (value: string): string =>
+  value.startsWith("/") || value.startsWith("~") ? "<ref>" : value;
+
+/**
  * Parse the only accepted flag, `--base <ref>`. Everything else is a malformed
  * invocation; no bypass flag exists (`--skip`, `--force`, `--no-verify` are
- * all rejected as unrecognised).
+ * all rejected as unrecognised). A path-like token is never echoed back.
  */
 export const parseArguments = (arguments_: readonly string[]): ParsedArguments => {
   let base: string | undefined;
@@ -48,7 +57,7 @@ export const parseArguments = (arguments_: readonly string[]): ParsedArguments =
     if (token !== "--base") {
       return {
         ok: false,
-        detail: `unrecognised argument "${String(token)}"; only --base <ref> is accepted`,
+        detail: `unrecognised argument "${displayValue(String(token))}"; only --base <ref> is accepted`,
       };
     }
     if (base !== undefined) {
@@ -59,7 +68,10 @@ export const parseArguments = (arguments_: readonly string[]): ParsedArguments =
       return { ok: false, detail: "--base requires a base reference value" };
     }
     if (value.startsWith("-")) {
-      return { ok: false, detail: `the --base value "${value}" is not a usable base reference` };
+      return {
+        ok: false,
+        detail: `the --base value "${displayValue(value)}" is not a usable base reference`,
+      };
     }
     base = value;
     index += 1;
@@ -74,10 +86,14 @@ export type EvaluateInput = {
   readonly read?: () => ChangedPathRead;
 };
 
-const cannotClassify = (detail: string): PrecheckOutcome => ({
+/**
+ * One `cannot-classify` answer (`DM-3`): the precondition, the remedy chosen for
+ * that precondition, and a message bounded to the declared byte budget.
+ */
+const cannotClassify = (cause: string): PrecheckOutcome => ({
   verdict: "cannot-classify",
   exitCode: 2,
-  message: `cannot-classify: ${detail}; fetch the base branch (git fetch origin main-tools) or name a resolvable base with --base <ref>`,
+  message: boundMessage(`cannot-classify: ${cause}`),
 });
 
 /**
@@ -85,16 +101,24 @@ const cannotClassify = (detail: string): PrecheckOutcome => ({
  *
  * `cannot-classify` is never rendered as `satisfied` (`DEC-3`); a delivery with
  * at least one added changeset is satisfied on presence alone, and the message
- * carries no shape claim because shape is the release suite's rule.
+ * carries no shape claim because shape is the release suite's rule. Each
+ * precondition names its own remedy: a non-repository is a working-directory
+ * error, an unresolvable base is a fetch error.
  */
 export const evaluatePrecheck = (input: EvaluateInput): PrecheckOutcome => {
   const read = input.read ?? (() => readChangedPaths(input.root ?? process.cwd(), input.base));
   const result = read();
   if (result.kind === "not-a-repository") {
-    return cannotClassify("the current directory is not a repository");
+    return cannotClassify(
+      "the current directory is not a repository; run the pre-check from the repository root",
+    );
   }
   if (result.kind === "unresolvable-base") {
-    return cannotClassify(result.detail);
+    const base = displayValue(result.base);
+    const detail = result.detail.split(`"${result.base}"`).join(`"${base}"`);
+    return cannotClassify(
+      `${detail}; fetch it (git fetch ${base}) or name a resolvable base with --base <ref>`,
+    );
   }
   const classification = classifyChangedPaths(result.changedPaths, result.addedChangesets);
   const changedCount = result.changedPaths.length;
@@ -122,7 +146,9 @@ export const evaluatePrecheck = (input: EvaluateInput): PrecheckOutcome => {
 const main = (): number => {
   const parsed = parseArguments(process.argv.slice(2));
   if (!parsed.ok) {
-    process.stderr.write(`changeset-precheck: malformed invocation: ${parsed.detail}\n`);
+    process.stderr.write(
+      `${boundMessage(`changeset-precheck: malformed invocation: ${parsed.detail}`)}\n`,
+    );
     return 2;
   }
   const outcome = evaluatePrecheck({ base: parsed.base });

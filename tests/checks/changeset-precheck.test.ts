@@ -212,6 +212,19 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
       expect(output).not.toContain("documentation-only");
     });
 
+    // A path-like base is never echoed, and the remedy still names the fetch.
+    const pathLike = createReleaseRepo({ committed: { "package.json": "{}\n" } });
+    withRepo(pathLike, () => {
+      const result = runPrecheck(pathLike.root, ["--base", "/tmp/not-a-ref"]);
+      const output = combinedOutput(result);
+      expect(result.status).toBe(2);
+      expect(output).toContain("cannot-classify");
+      expect(output).toContain("<ref>");
+      expect(output).toContain("fetch");
+      expect(output).not.toContain("/tmp/not-a-ref");
+      for (const line of output.split("\n")) expect(line.startsWith("/")).toBe(false);
+    });
+
     const noAnchor = createReleaseRepo({
       committed: { "package.json": "{}\n" },
       remoteBase: true,
@@ -240,7 +253,9 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
       const output = combinedOutput(result);
       expect(result.status).toBe(2);
       expect(output).toContain("not a repository");
-      expect(output).toContain("fetch");
+      // The remedy names the working-directory cause, not a base fetch.
+      expect(output).toContain("repository root");
+      expect(output).not.toContain("fetch");
       expect(output).not.toContain("documentation-only");
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -267,6 +282,13 @@ describe("TC-CHGSET-025..027 the cannot-classify refusals", () => {
       // `no --base` is not malformed: it resolves the production default anchor.
       const noArgs = runPrecheck(repo.root, []);
       expect(combinedOutput(noArgs)).not.toContain("malformed invocation");
+
+      // A path-like positional is refused without being echoed (NFR-3).
+      const pathLike = runPrecheck(repo.root, ["/tmp/not-a-flag"]);
+      const pathLikeOutput = combinedOutput(pathLike);
+      expect(pathLike.status).toBe(2);
+      expect(pathLikeOutput).toContain("malformed invocation");
+      expect(pathLikeOutput).not.toContain("/tmp/not-a-flag");
     });
   });
 });
@@ -335,54 +357,63 @@ describe("TC-CHGSET-029 determinism, no writes, no build or runner spawn", () =>
     });
     withRepo(repo, () => {
       const stubDirectory = mkdtempSync(join(SCRATCH_ROOT, "gate-423-stubs-"));
-      const recorder = join(stubDirectory, "recorder.txt");
-      const realGit = resolveExecutable("git");
-      writeStub(
-        stubDirectory,
-        "git",
-        `printf '%s %s\\n' "git" "$*" >> "${recorder}"\nexec "${realGit}" "$@"`,
-      );
-      for (const name of ["bun", "pnpm", "node", "sh", "bash"]) {
-        writeStub(stubDirectory, name, `printf '%s %s\\n' "${name}" "$*" >> "${recorder}"\nexit 0`);
-      }
-      const env = {
-        ...process.env,
-        PATH: `${stubDirectory}:${process.env.PATH ?? ""}`,
-        GH423_RECORDER: recorder,
-      };
+      try {
+        const recorder = join(stubDirectory, "recorder.txt");
+        const realGit = resolveExecutable("git");
+        writeStub(
+          stubDirectory,
+          "git",
+          `printf '%s %s\\n' "git" "$*" >> "${recorder}"\nexec "${realGit}" "$@"`,
+        );
+        for (const name of ["bun", "pnpm", "node", "sh", "bash"]) {
+          writeStub(
+            stubDirectory,
+            name,
+            `printf '%s %s\\n' "${name}" "$*" >> "${recorder}"\nexit 0`,
+          );
+        }
+        const env = {
+          ...process.env,
+          PATH: `${stubDirectory}:${process.env.PATH ?? ""}`,
+        };
 
-      const before = snapshotTree(repo.root);
-      const statusBefore = gitStatus(repo.root);
-      const first = runPrecheck(repo.root, ["--base", "main"], env);
-      const second = runPrecheck(repo.root, ["--base", "main"], env);
-      expect(first.status).toBe(1);
-      expect(second.status).toBe(first.status);
-      expect(second.stdout).toBe(first.stdout);
-      expect(second.stderr).toBe(first.stderr);
-      expect(snapshotTree(repo.root)).toEqual(before);
-      expect(gitStatus(repo.root)).toBe(statusBefore);
+        const before = snapshotTree(repo.root);
+        const statusBefore = gitStatus(repo.root);
+        const first = runPrecheck(repo.root, ["--base", "main"], env);
+        const second = runPrecheck(repo.root, ["--base", "main"], env);
+        expect(first.status).toBe(1);
+        expect(second.status).toBe(first.status);
+        expect(second.stdout).toBe(first.stdout);
+        expect(second.stderr).toBe(first.stderr);
+        expect(snapshotTree(repo.root)).toEqual(before);
+        expect(gitStatus(repo.root)).toBe(statusBefore);
 
-      const recorded = existsSync(recorder) ? readFileSync(recorder, "utf8") : "";
-      const invocations = recorded.split("\n").filter((line) => line.length > 0);
-      expect(invocations.length).toBeGreaterThan(0);
-      for (const invocation of invocations) {
-        expect(invocation.startsWith("git "), invocation).toBe(true);
-        expect(
-          ["merge-base", "diff", "ls-files", "rev-parse"].some((verb) => invocation.includes(verb)),
-          invocation,
-        ).toBe(true);
-      }
+        const recorded = existsSync(recorder) ? readFileSync(recorder, "utf8") : "";
+        const invocations = recorded.split("\n").filter((line) => line.length > 0);
+        expect(invocations.length).toBeGreaterThan(0);
+        for (const invocation of invocations) {
+          expect(invocation.startsWith("git "), invocation).toBe(true);
+          expect(
+            ["merge-base", "diff", "ls-files", "rev-parse"].some((verb) =>
+              invocation.includes(verb),
+            ),
+            invocation,
+          ).toBe(true);
+        }
 
-      const source = readFileSync(join(ROOT, CLASSIFICATION_MODULE_PATH), "utf8");
-      for (const forbidden of ["node:http", "node:https", "node:net", "node:tls", "node:dns"]) {
-        expect(source).not.toContain(forbidden);
-      }
-      expect(source).not.toContain("fetch(");
-      const specifiers = [...source.matchAll(/(?:from|import)\s+"([^"]+)"/g)].map(
-        (match) => match[1] ?? "",
-      );
-      for (const specifier of specifiers) {
-        expect(specifier.startsWith("node:") || specifier.startsWith("./")).toBe(true);
+        const source = readFileSync(join(ROOT, CLASSIFICATION_MODULE_PATH), "utf8");
+        for (const forbidden of ["node:http", "node:https", "node:net", "node:tls", "node:dns"]) {
+          expect(source).not.toContain(forbidden);
+        }
+        expect(source).not.toContain("fetch(");
+        const specifiers = [...source.matchAll(/(?:from|import)\s+"([^"]+)"/g)].map(
+          (match) => match[1] ?? "",
+        );
+        for (const specifier of specifiers) {
+          expect(specifier.startsWith("node:") || specifier.startsWith("./")).toBe(true);
+        }
+      } finally {
+        rmSync(stubDirectory, { recursive: true, force: true });
       }
     });
   });
@@ -423,6 +454,51 @@ describe("TC-CHGSET-030 the changed-path reader's union", () => {
       const result = runPrecheck(workingArm.root, ["--base", "main"]);
       expect(result.status).toBe(1);
       expect(combinedOutput(result)).toContain("packages/core/src/x.ts");
+    });
+
+    // A non-ASCII path arrives unquoted and classifies by its class; the
+    // default `core.quotePath` would C-quote it and fail a docs-only delivery.
+    const nonAsciiDoc = createReleaseRepo({
+      committed: { "package.json": "{}\n" },
+      branchChanges: { "doc/café-guide.md": "guide\n" },
+    });
+    withRepo(nonAsciiDoc, () => {
+      const result = runPrecheck(nonAsciiDoc.root, ["--base", "main"]);
+      const output = combinedOutput(result);
+      expect(result.status).toBe(0);
+      expect(output).toContain("documentation-only");
+      expect(output).not.toContain("missing changeset");
+    });
+
+    const nonAsciiChangeset = createReleaseRepo({
+      committed: { "package.json": "{}\n" },
+      branchChanges: {
+        "packages/core/src/x.ts": "export const x = 1;\n",
+        ".changeset/café-minor.md": '---\n"@delivery-os/core": minor\n---\n\nA release note.\n',
+      },
+    });
+    withRepo(nonAsciiChangeset, () => {
+      const result = runPrecheck(nonAsciiChangeset.root, ["--base", "main"]);
+      const output = combinedOutput(result);
+      expect(result.status).toBe(0);
+      expect(output).toContain("1 changeset");
+    });
+
+    // An untracked changeset counts as added: the pre-check answers from the
+    // working tree, while CI answers from the committed state (declared residual).
+    const untrackedChangeset = createReleaseRepo({
+      committed: { "package.json": "{}\n" },
+      branchChanges: { "packages/core/src/x.ts": "export const x = 1;\n" },
+      untracked: {
+        ".changeset/untracked-minor.md":
+          '---\n"@delivery-os/core": minor\n---\n\nA release note.\n',
+      },
+    });
+    withRepo(untrackedChangeset, () => {
+      const result = runPrecheck(untrackedChangeset.root, ["--base", "main"]);
+      const output = combinedOutput(result);
+      expect(result.status).toBe(0);
+      expect(output).toContain("1 changeset");
     });
   });
 });

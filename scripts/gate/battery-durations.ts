@@ -564,9 +564,12 @@ const reportTiming = (input: ReportInput): ReportOutcome => {
  *
  * The scratch file is truncated to the canonical empty document before the
  * spawn, exactly one `bun test` child runs with the wrapper's timing flags plus
- * any forwarded positionals, the table is rendered on green and on red, and the
- * exit code is always the child's. A setup failure before the spawn exits with
- * the declared pre-spawn code and prints no table.
+ * any forwarded positionals, the table is rendered on green and on red, and
+ * once a child has been spawned the exit code is the child's. A pre-spawn stop
+ * prints no table: on the pre-check arm it exits with the pre-check's own code,
+ * and for the other refusals and a setup failure it exits with the declared
+ * pre-spawn code. A `satisfied` pre-check's message is also written as a
+ * diagnostic, so the gate log records the verdict on both wired surfaces.
  */
 export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> => {
   const root = options.root ?? process.cwd();
@@ -593,6 +596,9 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
       writeDiagnostic(answer.message);
       return { exitCode: answer.exitCode, diagnostic: answer.message, childArguments: [] };
     }
+    // The satisfied verdict is recorded, so a gate log distinguishes a
+    // satisfied pre-check from one that never ran.
+    if (answer.message.length > 0) writeDiagnostic(answer.message);
   }
 
   const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
@@ -1425,8 +1431,19 @@ const spawnPreCheck: PreCheck = (input) => {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+  if (result.error !== undefined) {
+    return {
+      verdict: "cannot-classify",
+      exitCode: PRE_SPAWN_FAILURE_EXIT_CODE,
+      message: `cannot-classify: the changeset pre-check could not be spawned (${result.error.message}); ensure bun is on PATH and run from the repository root`,
+    };
+  }
   const status = result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE;
-  const message = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  const recorded = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  const message =
+    recorded.length > 0
+      ? recorded
+      : "cannot-classify: the changeset pre-check exited without a diagnostic; run it directly (bun run scripts/checks/changeset-precheck.ts) from the repository root";
   if (status === 0) return { verdict: "satisfied", exitCode: 0, message };
   if (status === 1) return { verdict: "missing-changeset", exitCode: 1, message };
   return { verdict: "cannot-classify", exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, message };

@@ -2,7 +2,51 @@
 # GH-423: M4-S52: the release gate distinguishes a docs-only delivery from a
 # missing changeset, and a fast pre-check names the missing changeset
 #
-# Plan revision v1.3 (2026-12-02): the current revision, the DoR iteration-2
+# Plan revision v1.5 (2026-12-02): scope extension for the phase-9 remediation,
+# no design change. Three paths phase 9 edits were not declared:
+# `tests/checks/changeset-classification.test.ts` (F-10a: TC-CHGSET-010's swap
+# mutant), `doc/spec/features/feature-identifier-register.md` (F-2: the GH-423
+# attribution leaves `related_changes` while the content correction stays) and
+# the change's own test plan (F-5 and the F-1/F-3 case arms, test plan revision
+# 1.5) and the reviewer's `code-review/review-iter-1.yaml` artifact (a NEW
+# change-folder file, which the commit primitive stages only under a declared
+# path). Phase 9's `scope.files` gains the four. Nothing else moves: no AC, TC,
+# verify line, trigger, phase id or order, and the tier's phases list stays
+# [1..8]. Phase 8's declaration of feature-identifier-register.md from v1.4
+# stands.
+#
+# Plan revision v1.4 (2026-12-02): the review_fix
+# iteration-1 remediation (code-review/review-iter-1.yaml, FAIL: 1 medium /
+# 8 low / 5 info). Phases 1 to 8, their ids, kinds, scopes, verify lines and
+# triggers are unchanged; the tier's phases list stays [1..8]. One phase is
+# appended: phase 9 (Code Review Remediation, Iteration 1), `kind: delivery`,
+# following the coder-executes / reviewer-re-reviews convention. Scope
+# entries declared by phase 9: 9 (the files its findings edit). Changelog:
+#   - F-1 (medium, phase 9 task 1): the live release suite's
+#     no-added-changeset branch never supplies `preExistingViolations` to
+#     `releaseVerdict`, so a delivery that only edits or deletes a
+#     pre-existing changeset passes the suite, while TDR-0083 DC-6 and C-5,
+#     test plan TC-CHGSET-045/TA-6 and phase 4's exit criterion 2 state the
+#     suite catches it. Phase 9 wires the violations into the live branch
+#     (or, by owner choice recorded in pm-notes, corrects the record and the
+#     plan wording instead); one of the two, never both silent.
+#   - F-2 (low, SCOPE_DEVIATION): phase 8's scope gains
+#     `doc/spec/features/feature-identifier-register.md`, edited by the
+#     doc-sync commit 6c898e386 as an adjacent reconciliation of a chain
+#     statement stale since GH-422 (the harness seat-binding step sits between
+#     the identifier lint and the prompt-conformance scan). Declared here,
+#     after the fact, per the escalation trigger's "declare through @pm".
+#   - F-3 to F-9 and F-14 (low/info): phase 9 tasks 2 to 8 (core.quotePath
+#     on the two git reads, the TC-054 step-6 JSON guard, the runner
+#     docstring's stale paragraph, the empty diagnostic on a pre-check spawn
+#     failure and the discarded satisfied line, the per-precondition
+#     cannot-classify remedy, the privacy-guard page's changed-path-set
+#     wording, the TC-027 test-plan correction, the two stub directories
+#     TC-029 and TC-056 leak per run). F-10 to F-13 are informational; no
+#     task.
+#   No AC, TC, other scope entry, verify line or trigger moves.
+#
+# Plan revision v1.3 (2026-12-02): the DoR iteration-2
 # remediation (readiness-review/readiness-iter-2.md, NOT_READY; finding 12
 # critical, finding 16 minor, findings 13 and 17 nits against this plan),
 # aligned to chg-GH-423-spec.md revision 1.2 and chg-GH-423-test-plan.md
@@ -746,6 +790,9 @@ phases:
         - doc/spec/features/feature-agents-and-commands.md
         - doc/spec/features/feature-monorepo-scaffold-toolchain.md
         - doc/overview/glossary.md
+        # Declared by revision v1.4 (review F-2): an adjacent reconciliation
+        # the doc-sync commit 6c898e386 carried without a declaration.
+        - doc/spec/features/feature-identifier-register.md
     verify:
       # Every new suite, together.
       - 'bun test tests/checks/changeset-classification.test.ts tests/checks/changeset-precheck.test.ts tests/checks/changeset-release-verdict.test.ts tests/checks/changeset-lifecycle-guidance.test.ts tests/gate/changeset-precheck-wiring.test.ts'
@@ -783,3 +830,68 @@ phases:
       - "TC-CHGSET-070 and TC-CHGSET-072 are recorded in the test plan's section 10 log with the command, the result and the added changeset's path, and the local `scripts/build-claude-plugin.sh` run TC-CHGSET-061 depends on is recorded there too; the post-merge CI verdict for `ts-test` and `ts-aggregate` is recorded as a review-time obligation"
       - "the doc-sync input list is recorded as a pm-notes `notes:` entry naming `doc/spec/features/feature-privacy-guard.md`, `doc/spec/features/feature-quality-gates-and-pr.md`, `doc/spec/features/feature-delivery-lifecycle.md`, `doc/spec/features/feature-agents-and-commands.md`, `doc/spec/features/feature-monorepo-scaffold-toolchain.md` and `doc/overview/glossary.md`, with `doc/guides/change-lifecycle.md`, `.ai/rules/testing-strategy.md` and the decision record marked as already landed"
       - "`plan validate GH-423` returns `valid` with `readyForDevelopment: true`, and every path in the scope listing (the branch diff outside the change folder) is declared by some phase's scope, with no undeclared path; the tree is gate-ready for lifecycle phase 9"
+
+  # -----------------------------------------------------------------------
+  # Phase 9 — Code Review Remediation (Iteration 1).
+  #
+  # Appended by @reviewer (code-review/review-iter-1.yaml, FAIL: 1 medium /
+  # 8 low / 5 info). Phases 1 to 8 are complete and are not reopened; the
+  # tier's phases list stays [1..8] and this phase follows the review_fix
+  # convention (coder executes, reviewer re-reviews as iteration 2). Every
+  # file this phase edits is release-affecting under A-3 and the change's own
+  # changeset exists (phase 1), so no new changeset is needed. Nothing here
+  # may weaken, delete or skip a delivered assertion (trigger 4), touch a
+  # workflow (trigger 2), edit a pre-existing changeset (trigger 3), add a
+  # bypass flag (trigger 9) or default the pre-check inside `runBattery`
+  # (trigger 10).
+  # -----------------------------------------------------------------------
+  - id: 9
+    title: "Code Review Remediation (Iteration 1): the live suite's byte-identity arm and the review nits"
+    kind: delivery
+    summary: "wire preExistingViolations into the live no-added-changeset branch, or correct the record; then the low findings"
+    dependsOn: [8]
+    scope:
+      files:
+        - tests/checks/privacy-release.test.ts
+        - tests/checks/changeset-release-verdict.test.ts
+        - scripts/checks/changeset/classification.ts
+        - tests/checks/changeset-precheck.test.ts
+        - scripts/gate/battery-durations.ts
+        - scripts/checks/changeset-precheck.ts
+        - tests/gate/changeset-precheck-wiring.test.ts
+        - doc/spec/features/feature-privacy-guard.md
+        - doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
+        # Declared by revision v1.5 (F-10a: TC-CHGSET-010's swap mutant).
+        - tests/checks/changeset-classification.test.ts
+        # Declared by revision v1.5 (F-2: attribution only).
+        - doc/spec/features/feature-identifier-register.md
+        # Declared by revision v1.5 (F-5 and the F-1/F-3 case arms).
+        - doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/chg-GH-423-test-plan.md
+        # Declared by revision v1.5: the reviewer's iteration-1 artifact is
+        # untracked, and the commit primitive stages a new file only under a
+        # declared path, so the review record lands with its remediation.
+        - doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/code-review/review-iter-1.yaml
+    interactions:
+      - kind: contract-file
+        target: tests/checks/privacy-release.test.ts
+        role: consumer
+    verify:
+      - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/checks/privacy-release.test.ts tests/checks/changeset-release-verdict.test.ts tests/checks/changeset-classification.test.ts tests/checks/changeset-precheck.test.ts tests/gate/changeset-precheck-wiring.test.ts'
+      - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/gate/gate-wiring-invariants.test.ts tests/gate/battery-durations-run.test.ts tests/gate/battery-durations-render.test.ts tests/checks/milestone-gate.test.ts tests/checks/ci-checks.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/license-ci-binding.test.ts tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts'
+      - 'pnpm lint'
+      - 'bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/script-surface.ts && bun run scripts/checks/ci-topology.ts'
+      - 'bun run scripts/checks/changeset-precheck.ts'
+      - 'git diff --exit-code origin/main-tools -- .changeset/install-lifecycle-minor.md .changeset/gh-424-gate-battery-durations-minor.md .changeset/config.json pnpm-lock.yaml'
+      - 'pnpm exec jaiship plan validate GH-423'
+      # F-14: the two stub-leaking suites leave no new stub directory behind.
+      - 'before=$(ls tmp/tmpdir 2>/dev/null | grep -c "gate-423-stubs\|gate-423-pnpmstub"); TMPDIR="$PWD/tmp/tmpdir" bun test tests/checks/changeset-precheck.test.ts tests/gate/changeset-precheck-wiring.test.ts >/dev/null 2>&1; after=$(ls tmp/tmpdir | grep -c "gate-423-stubs\|gate-423-pnpmstub"); [ "$after" = "$before" ]'
+      - 'git diff --check'
+    exitCriteria:
+      - "F-1 is closed by exactly one of two recorded choices: (a) the live suite's `added.length === 0` branch computes `preExistingViolations(baseContents(), <live non-added changeset contents>)` and passes it to `releaseVerdict`, and a new live-path case in `tests/checks/changeset-release-verdict.test.ts` drives a fixture whose branch modifies, then deletes, a pre-existing changeset with no added one and observes the failure message; or (b) TDR-0083 DC-6 and C-5's verification clause, test plan TC-CHGSET-045 (title, steps, expected outcome) and TA-6, and the phase-4 exit criterion 2 wording are corrected by `@decision-advisor` to state that byte-identity is enforced when a changeset was added and that a delivery editing only pre-existing changesets passes the suite today. The choice and its owner are recorded as a pm-notes `notes:` entry; the record and the code never disagree at re-review"
+      - "the delivered TC-RELEASE-001 guarantees are untouched in the `added.length > 0` branch (`toHaveLength(1)`, the `[MD]\\t` rule, `validateChangeset(`, `body.length`, `preExistingViolations(`), TC-CHGSET-042's source pin stays green, and the privacy-release, verdict, classification, precheck and wiring suites are green together (F-1; no delivered assertion weakened)"
+      - "both git reads in `readChangedPaths` disable `core.quotePath` (or use `-z`), and TC-CHGSET-030 carries a non-ASCII path arm asserting it classifies by its class and that a non-ASCII-named added changeset counts (F-3)"
+      - "TC-CHGSET-054 step 6 parses the satisfied arm's timing file and asserts a numeric `version` and a non-null `files` object (F-4); TC-CHGSET-029's and TC-CHGSET-056's stub directories are removed in their `finally` blocks, so one run of both suites leaves no `gate-423-stubs-*` or `gate-423-pnpmstub-*` directory under `tmp/tmpdir/` (F-14)"
+      - "the `runBattery` docstring's trailing paragraph states the pre-check arm (the child's code once a child has been spawned; the pre-check's own code or the declared pre-spawn code before it); `spawnPreCheck` returns a named `cannot-classify` answer on `result.error` instead of an empty diagnostic, and the satisfied message is forwarded through `writeDiagnostic` on the runner path so both wired surfaces record the verdict; TC-CHGSET-050..054 stay green (F-6, F-7)"
+      - "the cannot-classify remedy is chosen per precondition kind (not-a-repository names the repository root; unresolvable-base names the fetch of the supplied base or `--base`), an absolute-looking `--base` value is not echoed, and TC-CHGSET-025/026/027 stay green with their assertions adjusted only to the new remedy wording, never removed (F-8)"
+      - "`doc/spec/features/feature-privacy-guard.md` names the changed-path set as committed and working-tree changes against the merge base plus untracked-but-not-ignored files (F-9); test plan revision 1.5 removes \"no arguments\" from TC-CHGSET-027 step 1 and points the default-anchor arm at TC-CHGSET-025 arm 2 (F-5); TDR-0083's owner-acceptance list carries the F-11 anchor and revision-citation corrections (F-11)"
+      - "`plan validate GH-423` returns `valid`, every path in the branch diff outside the change folder is declared by a phase's scope, no pre-existing changeset, the lockfile or a workflow file changed, the live pre-check answers `satisfied`, and no `pnpm test` or `pnpm check` ran inside this phase"

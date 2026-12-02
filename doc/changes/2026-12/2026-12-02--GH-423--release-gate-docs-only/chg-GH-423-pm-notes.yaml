@@ -642,3 +642,51 @@ notes:
       quality_gates; this delivery did not run pnpm test or pnpm check.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Review iteration 1 FAIL (2026-12-02). Record: the review artifact the
+      reviewer wrote under the change folder (iteration 1). Evidence it ran
+      green: 330 targeted tests across the 5 new and 11 changed suites,
+      ci-topology, script-surface, prompt-conformance, help-guide-coverage,
+      new-code-naming, changesets-group, vocabulary-prose, forbidden-literals,
+      biome, strict tsc on the three production modules, plan validate valid,
+      branch-range commitlint PASS (24 commits), plugin regeneration
+      byte-identical, and an strace of one pre-check invocation showing 1 bun +
+      exactly 4 git execs in 30-53 ms. Findings: 0 critical, 0 high, 1 medium,
+      8 low, 5 info. F-1 (medium): the live no-added-changeset branch never
+      passes preExistingViolations into releaseVerdict, so a delivery that only
+      edits or deletes a pre-existing changeset passes TC-RELEASE-001, while
+      TDR-0083 DC-6/C-5, test plan TC-045/TA-6 and plan phase-4 exit criterion 2
+      claim the suite catches it - wire the check (preferred) or correct the
+      record and plan, never both silent. F-2 (low): feature-identifier-register.md
+      was edited by doc-syncer although undeclared in plan phase 8 (content
+      legitimate, process scope creep; declare it in plan v1.4 and fix the
+      GH-423 attribution). F-3: git core.quotePath C-quotes non-ASCII paths ->
+      false missing-changeset. F-4: TC-054 step 6 asserts existence only, not
+      the JSON shape. F-5: test plan TC-027 calls "no arguments" malformed while
+      the design treats it as valid. F-6: the runner docstring still says the
+      exit code is always the child's. F-7: spawnPreCheck ignores result.error
+      and swallows the satisfied line. F-8: one fixed remedy appended to every
+      cannot-classify cause and an absolute --base echoed. F-14: TC-056/TC-029
+      stub directories leak. Info: privacy-guard page omits working-tree changes
+      from the changed-path set; TC-010 mutant not default-isolating; TC-057
+      skips the milestone index pins; dead GH423_RECORDER; shapeArmOutcome
+      over-documented; TDR anchors stale (owner-acceptance pass); unused
+      commit-intent subjects; untracked changeset satisfies locally but not in CI
+      (unspecified). Remediation phase 9 (Code Review Remediation, Iteration 1)
+      was appended to the plan by the reviewer; @coder executes it next, then
+      the reviewer re-runs.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Retro (review iteration 1): the medium finding is the interesting one - a
+      delivered invariant's documentation, a decision record and a test plan all
+      claimed a guarantee the suite did not execute on the live branch. The
+      suite's pure verdict was proven by a unit case while the live wiring was
+      not, so the claim outran the code. Improvement: whenever a guarantee is
+      asserted in three places (record, plan, test plan), require one live-path
+      case that exercises the production call, not only a pure-function case.
+      Second: doc-syncer corrected a genuinely stale adjacent page but left it
+      undeclared and re-attributed a GH-422 omission to GH-423; an adjacent fix
+      must still be declared and must keep its own provenance.
+    type: retro
+    date: "2026-12-02"

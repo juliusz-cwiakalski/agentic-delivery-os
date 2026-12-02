@@ -1,0 +1,332 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-423
+branch: feat/GH-423/release-gate-docs-only
+status: FAIL
+summary: >
+  The delivered change meets its specification and test plan on every audited
+  surface: the five-class allowlist with default-requires is segment-exact
+  (docx/, doc-other, packages/testkit-notes.md, .ai/memoryx/ are
+  release-affecting), deletions are one path and renames yield both endpoints
+  (--no-renames), the changed-path set is committed + working tree +
+  untracked-not-ignored over merge-base(origin/main-tools, HEAD), the core is
+  pure with exactly four bounded git reads (strace: 1 bun + 4 git, 30-53 ms per
+  invocation), the CLI holds the 0/1/2 contract with a <=10-path, <=2 KiB
+  message and no bypass flag, the runner wires the REAL pre-check on the run
+  command path only (TC-GWIRE-005 still reads ["yaml"]), the aggregate is 17
+  steps with the pre-check at index 3 and all six pin groups re-pinned with no
+  count assertion deleted, the four lifecycle surfaces plus the guide's
+  `### 6) delivery` section carry the phrase exactly once (zero in
+  `**Delivery mode**`), the generated plugin is byte-current (a regeneration in
+  a scratch worktree changed nothing), no dependency, lockfile, workflow or
+  pre-existing changeset moved, and 330 targeted tests plus every static check
+  are green on this tree. One medium finding blocks: the live release suite's
+  no-added-changeset branch never supplies `preExistingViolations` to
+  `releaseVerdict`, so a delivery that only edits or deletes a pre-existing
+  changeset passes the suite (probe: {"kind":"satisfied"}) while TDR-0083 DC-6
+  and C-5, test plan TC-CHGSET-045/TA-6 and plan phase-4 exit criterion 2 all
+  state the suite catches it. The remaining findings are low (one undeclared
+  doc page, core.quotePath quoting, an under-implemented TC-054 guard, a stale
+  runner docstring paragraph, an empty diagnostic on pre-check spawn failure, a
+  one-remedy-fits-all cannot-classify message, one test-plan step that
+  contradicts the design, two stub directories leaked per battery run) and
+  informational.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 8
+  info: 5
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: correctness
+    location: tests/checks/privacy-release.test.ts:205
+    message: >-
+      The live suite's no-added-changeset branch calls `releaseVerdict` with only
+      `changedPaths` and `addedChangesets`; the function's `preExistingViolations`
+      input is never supplied by the live adapter, so a delivery that only
+      modifies or deletes a pre-existing changeset (DOC-4, hence
+      documentation-only) with no added changeset returns `satisfied` and passes
+      TC-RELEASE-001 (verified with a fixture probe against the real
+      `readChangedPaths`: `{"kind":"satisfied"}`; the same input with violations
+      supplied fails). TDR-0083 DC-6 (line 505, "is caught by the suite's
+      byte-identity rule") and C-5's verification clause (line 148), test plan
+      TC-CHGSET-045 (line 1230, "fails the suite only") and TA-6 (line 2106),
+      and plan phase-4 exit criterion 2 (line 516) all state the opposite. The
+      delivered TC-045 proves only the pure function with hand-built violations.
+      Pre-existing gap (the old escape also returned early), not a regression,
+      but a Proposed decision record and the test plan assert a guarantee the
+      suite does not provide, and `releaseVerdict` carries a half-wired input.
+    suggestion: >-
+      In the `added.length === 0` branch compute
+      `preExistingViolations(baseContents(), currentChangesetFilesSnapshot)` and
+      pass it to `releaseVerdict` (the function already fails on it), then add a
+      live-path case that drives the branch with a fixture repo; if the owner
+      prefers to keep the suite as delivered, instead correct TDR-0083 DC-6 and
+      C-5, TC-CHGSET-045/TA-6 and the phase-4 exit criterion to say byte-identity
+      is enforced only when a changeset was added. One of the two, never both
+      silent, before the TDR is accepted.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/spec/features/feature-identifier-register.md:115
+    message: >-
+      SCOPE_DEVIATION: this page was edited in 6c898e386 (the
+      system_spec_update commit) but is not in plan phase 8's `scope.files`
+      (lines 742-748); it is the only undeclared path in the branch diff
+      outside the change folder. On the specific question: the edit is a
+      legitimate adjacent reconciliation in content (the row's "before the
+      prompt-conformance scan" statement had been stale since GH-422 inserted
+      the harness seat-binding step; GH-423 does not touch that neighbourhood),
+      but it is scope creep in process: the plan's escalation trigger required
+      declaring the path through @pm before committing, and the
+      `related_changes: GH-423` link attributes a GH-422 omission to this
+      change. The six declared pages reported as `excluded.scopeDrift` are a
+      commit-primitive staging-scope artefact, not a delivery defect.
+    suggestion: >-
+      Add the page to phase 8's `scope.files` with a plan revision row recording
+      it as an adjacent reconciliation discovered at doc-sync, and either keep
+      the attribution with a one-clause note or move the stale-statement fix to
+      its own docs-only change. For future phases, declare before committing as
+      the trigger states.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/changeset/classification.ts:288
+    message: >-
+      `git diff --name-status` (line 288) and `git ls-files --others` (line 296)
+      inherit `core.quotePath` (default true), so any non-ASCII path arrives
+      C-quoted (verified: `".changeset/caf\303\251-minor.md"`); the quoted form
+      matches no DOC class and is not recognised by `isChangesetMarkdown`, so a
+      docs-only delivery with a non-ASCII file name, or a delivery whose changeset
+      carries one, answers `missing-changeset` (exit 1). Safe direction, but a
+      false failure that disagrees with the class table and is untested.
+    suggestion: >-
+      Run both reads as `git -c core.quotePath=false ...` (or use `-z` and split
+      on NUL) and add one non-ASCII path row to TC-CHGSET-030 (ignored-class and
+      added-changeset arms).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/gate/changeset-precheck-wiring.test.ts:219
+    message: >-
+      TC-CHGSET-054 step 6 (the non-vacuity guard DoR iteration 2 asked for and
+      test plan revision 1.4 item 2 restates) is under-implemented: the satisfied
+      arm asserts only that the timing file exists, not that it parses as JSON
+      carrying `version` and a `files` object, so a zero-byte or malformed file
+      would still satisfy the guard.
+    suggestion: >-
+      Read the file, `JSON.parse` it and assert `version` is a number and `files`
+      is a non-null object, with the plan's wording in the failure message.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/chg-GH-423-test-plan.md:896
+    message: >-
+      TC-CHGSET-027 step 1 lists "no arguments" among the malformed invocations
+      and step 2 expects exit 2 for each, but a bare invocation is the designed
+      form (TR-3 default anchor, the aggregate step, TC-CHGSET-054) and the
+      delivered test correctly treats it as valid
+      (`changeset-precheck.test.ts:267-269`). The plan case and the design
+      contradict each other; the implementation is right.
+    suggestion: >-
+      In the next test-plan revision remove "no arguments" from TC-027 step 1 and
+      note that the default anchor's cannot-classify arm is TC-CHGSET-025 arm 2.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: low
+    confidence: high
+    category: documentation
+    location: scripts/gate/battery-durations.ts:566
+    message: >-
+      The `runBattery` docstring's second paragraph still reads "the exit code is
+      always the child's" and "A setup failure before the spawn exits with the
+      declared pre-spawn code", which the new first paragraph contradicts on the
+      pre-check arm (exit 1, not the declared code 2). Spec section 8.5 requires
+      the docstring and the stated exit contract to say exactly the new semantics.
+    suggestion: >-
+      Amend the trailing sentences to "once a child has been spawned the exit
+      code is the child's; a pre-spawn stop prints no table and exits with the
+      pre-check's own code or, for the other refusals, the declared pre-spawn
+      code".
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: low
+    confidence: high
+    category: reliability
+    location: scripts/gate/battery-durations.ts:1423
+    message: >-
+      `spawnPreCheck` ignores `result.error`: when `bun` is not resolvable on
+      PATH the runner exits 2 with an EMPTY diagnostic, whereas the spec requires
+      cannot-classify to name the precondition and the remedy. On the satisfied
+      arm the pre-check's "satisfied: ..." line is captured and discarded
+      (line 591 writes only non-satisfied answers), so the direct `pnpm test`
+      path's gate log cannot distinguish "satisfied" from "did not run" (spec
+      section 10). The aggregate path still prints the standalone step's line.
+    suggestion: >-
+      When `result.error !== undefined` return a `cannot-classify` answer whose
+      message names the spawn failure; forward the satisfied message through
+      `writeDiagnostic` so both wired surfaces record the verdict (TC-052's
+      assertions on calls, exit code and table are unaffected).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: medium
+    category: correctness
+    location: scripts/checks/changeset-precheck.ts:77
+    message: >-
+      `cannotClassify` appends one fixed remedy ("fetch the base branch (git
+      fetch origin main-tools) or name a resolvable base with --base <ref>") to
+      every precondition: it is irrelevant for "not a repository" (TC-026 even
+      asserts it) and names the wrong ref when `--base` was supplied. It also
+      interpolates `base` and, via the malformed-argument path, the offending
+      token verbatim, so an absolute `--base` value is echoed into the output
+      (NFR-3 "no absolute path"). Messages are not explicitly bounded to 2 KiB.
+    suggestion: >-
+      Choose the remedy per `kind` (not-a-repository: "run from the repository
+      root"; unresolvable-base: fetch `<base>` or name a resolvable base), elide
+      a value that starts with "/" or "~", and route every message through the
+      core's byte-budget helper.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-privacy-guard.md:163
+    message: >-
+      "The changed-path set is the committed diff against the merge base plus
+      untracked-but-not-ignored files" omits working-tree modifications, which
+      `git diff <merge-base>` includes and TC-CHGSET-030 arm C proves.
+    suggestion: >-
+      "committed and working-tree changes against the merge base plus
+      untracked-but-not-ignored files".
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/checks/changeset-classification.test.ts:204
+    message: >-
+      Test-precision nits: (a) TC-CHGSET-010's mutant flips both branches to
+      documentation-only rather than isolating the default (a swap mutant
+      would); (b) TC-CHGSET-057 step 2 does not assert the milestone-gate
+      tripwire/memoryIndex index expressions (only `parts.length).toBe(`), so a
+      one-sided edit of those two indices rests on the milestone suite alone;
+      (c) TC-CHGSET-080 step 2 checks the lockfile importer set but not the root
+      importer's devDependency set; (d) TC-CHGSET-029 sets `GH423_RECORDER` but
+      never reads it; (e) `shapeArmOutcome` (privacy-release.test.ts:186) is
+      documented as classification-aware but skips whenever zero changesets are
+      added, and is safe only because test 1 runs first.
+    suggestion: >-
+      Optional: use a swap mutant for (a); add the two index substrings to
+      TC-057 for (b); drop the dead env for (d); rename or re-document
+      `shapeArmOutcome` as "no added changeset" for (e).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md:594
+    message: >-
+      TDR-0083 is `Proposed` with `decision_date: null` and internally consistent
+      on the decision, but its revision entry cites file line anchors that do
+      not match the files (`AGGREGATE` "line 155" vs 29; `PINNED_CHECK` "line
+      116" vs 21; ci-checks "line 848"; milestone "lines 36 to 66" vs 30-67) and
+      its contributors cite spec v1.1 / test plan v1.2 / plan v1.0 (current 1.2
+      / 1.4 / v1.3). Plan F15 defers these to the owner-acceptance pass.
+    suggestion: >-
+      Carry them explicitly on the owner-acceptance correction list together
+      with the F-1 wording, so one pass fixes the record.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/chg-GH-423-plan.yaml:396
+    message: >-
+      The per-phase "Commit intent" subjects (`feat(scripts): land the pure
+      classification core and its suite`, ...) were not used: every
+      delivery-phase commit carries the primitive's path-derived template
+      (`chore(GH-423): update doc/changes/.../chg-GH-423-pm-notes.yaml`), so
+      the git log cannot tell which phase landed which code. Conventional and
+      lint-clean (range lint PASS, 24 commits); owned by the commit primitive's
+      template, not by this change.
+    suggestion: >-
+      Record as a primitive follow-up (derive the subject from the first
+      non-change-folder staged path); no action in this change.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    severity: info
+    confidence: medium
+    category: correctness
+    location: scripts/checks/changeset/classification.ts:315
+    message: >-
+      An untracked `.changeset/*.md` is counted as an added changeset, so an
+      uncommitted changeset satisfies the pre-check and the live suite locally
+      while CI evaluates the committed state and answers `missing-changeset`.
+      Unspecified and untested; defensible (the gate tests the working tree) but
+      worth one sentence in TDR-0083 DC-6 or a fixture row.
+    suggestion: >-
+      Add a DC-6 residual sentence and one TC-CHGSET-030 arm.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    severity: low
+    confidence: high
+    category: testing
+    location: tests/gate/changeset-precheck-wiring.test.ts:329
+    message: >-
+      Resource leak in the suites' own fixtures: TC-CHGSET-056's pnpm stub
+      directory (`mkdtempSync(... "gate-423-pnpmstub-")`, line 329) and
+      TC-CHGSET-029's stub directory (`tests/checks/changeset-precheck.test.ts:337`,
+      "gate-423-stubs-") are never removed; their `finally` blocks clean only the
+      fixture repo. Each battery run leaves two directories (six stub executables
+      and a recorder) under `tmp/tmpdir/` (11 were present after this lane's and
+      this review's runs), contradicting test plan section 6's "removed in a
+      finally with rmSync" statement.
+    suggestion: >-
+      Remove the stub directory in the same `finally` (`rmSync(stubDirectory,
+      { recursive: true, force: true })`) in both cases.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-02T21:23:47Z
+next_step: EXECUTE_REMEDIATION_PHASE
