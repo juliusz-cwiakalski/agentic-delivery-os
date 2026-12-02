@@ -286,10 +286,15 @@ carries exactly one `query` discriminator (`status`, `log`, `is-delivering`,
   `seat agent=… name=… model=… variable=…` line per seat — and `seatVerification` —
   the live comparison, `seatVerificationBasis` (`recorded` or `resolved-at-read`),
   `seatVerificationAt`, `seatVerificationCounts`, the per-entry
-  `seatVerification agent=… session=… recorded=… binding=… verdict=…` lines, and a
-  counted truncation. `resolved-at-read` marks a pre-change lane whose set was
-  resolved from the current configuration and is disclosed rather than recorded. A
-  lane with neither a recorded set nor a nomination answers no seat member at all.
+  `seatVerification agent=… session=… recorded=… binding=… verdict=…` lines, a
+  counted entry truncation (`seatVerificationTruncation=cap:…,omitted:…`), and the
+  counted walk-bound disclosure
+  `seatVerificationWalkTruncation=bound:…,read:…,omitted:…` when the identity-only
+  walk reached its declared `SEAT_BINDING_WALK_SESSION_BOUND = 1024` sessions
+  instead of classifying the lane's whole tree. `resolved-at-read` marks a
+  pre-change lane whose set was resolved from the current configuration and is
+  disclosed rather than recorded. A lane with neither a recorded set nor a
+  nomination answers no seat member at all.
   The read costs at most one bounded identity-only store projection and no
   account figure is carried ([dispatch engine](../../../../../spec/features/feature-dispatch-engine.md#lane-view)).
 - `is-delivering` answers a boolean: `ref` set for the per-ref form (no `refs`

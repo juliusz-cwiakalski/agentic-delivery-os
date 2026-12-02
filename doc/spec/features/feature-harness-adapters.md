@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the pinned supported-version window and probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port."
@@ -558,12 +558,15 @@ group, and a message-less session falls back to its session-row pair. It selects
 no `cost` column, no `tokens_*` column, and no body, text, parts, or tool-output
 path: it reads no account figure and no content. The ban is on columns and not on
 rows — the grouping is built from the usage rows, so a row-level ban would forbid
-the rows the transformation needs. Three boundaries are stated rather than
+the rows the transformation needs. Four boundaries are stated rather than
 crossed: the two spend-derived usage tests of the capture are not evaluated, so
 the projection may only add a group the capture would omit and a message-less
 session that carries usage but no identity yields no entry; the per-session
 16-group cap is mirrored at 16 in first-appearance order with its omission
-counted; and the 512-row window is reproduced exactly. The delivered capture —
+counted; the 512-row window is reproduced exactly; and the identity-only walk is
+bounded by its own declared 1024-session `SEAT_BINDING_WALK_SESSION_BOUND`,
+disclosed through the counted `walkTruncation` rather than crossed. The delivered
+capture —
 its `cost` and `tokens_*` selection and the rows it groups by — is unchanged and
 is not reused by this read
 ([Dispatch Engine](feature-dispatch-engine.md#seat-binding-verification-record)).
@@ -761,8 +764,8 @@ Worktree-activity sourcing and Claude Code liveness remain declared gaps.
   `seat-binding-evidence-bounds.test.ts`, `seat-binding-privacy.test.ts` — the
   identity-only projection reproducing the delivered grouping with no spend
   column and no content selected, the four verdicts and their fold, the payload
-  bounds and the counted `sessionCap`, and zero account figure on the record,
-  the surfaces, and the evidence.
+  bounds and the counted `sessionCap` and `walkTruncation` disclosures, and zero
+  account figure on the record, the surfaces, and the evidence.
 - `tests/checks/harness-{mutants,determinism,ci-parity}.test.ts`
 
 ## Related

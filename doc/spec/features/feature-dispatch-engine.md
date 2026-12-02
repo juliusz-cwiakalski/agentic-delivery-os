@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<checkout-basename>-<ref>`, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the pinned supported-version window and declared integration mode evaluated once before the lease, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the lane lease (the `worktree` scope under the per-lane key `queue.leases:<repository>#<ref>`, folded one active lease per `(repository, work item)`) with the admission decided inside the claim in one declared order (single flight, the lane cap, the declared budget, the sync iteration, then the claim) and its same-ref, capacity, budget, sync-iteration, and multi-repository refusals, and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`, and the lane's sync before the pull request: the prompt-required `sync <ref>` command (one bounded base fetch through the new fetch seam, one behind test, one append-only merge when the lane is behind and its one merge iteration is unspent), the append-only `dispatch.lane-sync` record, its fold into the attempt's reserved `sync:<outcome>` and `sync-cause:<cause>` evidence references, the `consumed` discriminator that keys the sync tail, the additive `behind` member on `dispatch status`, `lanes`, and `board`, and the per-lane seat binding: one binding set resolved at admission over the three-source roster, the `provider.profile.invalid` coverage refusal naming the profile and the unbound seats before any lease or session, the additive `seats` member on the durable lane record, the append-only `dispatch.seat-binding` verification record with its four closed verdicts and per-identity fold, and the additive `seats` and `seatVerification` members on `dispatch status`."
@@ -596,9 +596,10 @@ state-layer record kind and **not** an event-taxonomy topic or kind
 | `verifiedAt` | The pass instant. |
 | `basis` | `recorded`. A written record always carries the recorded set. |
 | `entryCount`, `entries[]` | The recorded groups, one entry per `(session, agent, recorded model)`: `sessionId`, `agent`, `seat` or `null`, `bindingModel` or `null`, `recordedModel` or `null`, `verdict` over the closed `matched`/`diverged`/`unobserved`/`unbound`, and `reason` (`no-model-identity`) only for `unobserved`. Ordered by the roster order of the recorded agent, then by session identity and then by recorded model, each ascending byte order. |
-| `counts` | Per-verdict counts over the entries. |
-| `truncation` | The counted entry-bound disclosure, present only when the 64-entry bound was reached. |
+| `counts` | The whole pass's per-verdict counts: the four figures sum to `entryCount`, and each is at least the kept entries' own tally, so an entry the bound cut stays visible in the record. |
+| `truncation` | The counted disclosure `{cap, omitted}` of the entries the payload does not carry, present when either bound binds — the 64-entry bound or the payload's 16 KiB byte bound, whichever binds first — so the measured byte-bound pass keeps 24 of 64 entries with `omitted` 40. |
 | `sessionCap` | The counted per-session group-cap disclosure `{cap, kept, omitted}`, present only when at least one session's group set was capped. It is three integers and adds no array member, so it cannot grow with the lane's session count, and it is independent of `truncation`: one record can carry both. |
+| `walkTruncation` | The counted walk-bound disclosure `{bound, read, omitted}`, present only when the identity-only walk reached its declared `SEAT_BINDING_WALK_SESSION_BOUND` of 1024 sessions with nodes unread, and absent when the walk classified the whole tree. It is three integers and adds no array member, so it cannot grow with the lane's tree; `omitted` is counted exactly by an id-only continuation that reads no message row. |
 
 **Verdicts and the fold.** `matched` means the recorded model equals the binding's;
 `diverged` means both are present and unequal; `unobserved` means the group states
@@ -616,17 +617,27 @@ when any group is; otherwise `matched`.
 write moments — at a session acquisition that follows an earlier one (a restart,
 and a resume after a standing park, when the store already holds groups for the
 ref) and at the terminal classification — one bounded read-only store read and one
-pass per qualifying moment, at most one record per pass. A pass whose entry set
-equals the newest record for the attempt appends nothing; a pass that adds a new
-or changed entry identity appends one record. The lane's pass and record totals
-are therefore a function of `lane.restart-budget` and the lane's observed resumes
-plus the terminal classification, never a constant, and append-on-change keeps the
-record count at or below the pass count. A read that fails appends nothing and
-keeps the store's classified `state.*` identity; a wrong kind, a malformed
-payload, or a count mismatch is `state.store.torn`, never a zeroed verification.
+pass per qualifying moment, at most one record per pass. A pass whose
+append-on-change key — the kept entry set plus `entryCount` and `counts` — equals
+the newest record for the attempt appends nothing, so two passes that share the
+kept prefix but differ beyond the entry bound are unequal; a pass that adds a new
+or changed entry identity appends one record. The residual is stated: two passes
+that differ only beyond the 1,024-session walk bound compare equal, because
+neither read the region their difference lies in. The lane's pass and record
+totals are therefore a function of `lane.restart-budget` and the lane's observed
+resumes plus the terminal classification, never a constant, and append-on-change
+keeps the record count at or below the pass count. A read that fails appends
+nothing and keeps the store's classified `state.*` identity; a wrong kind, a
+malformed payload, or a count mismatch is `state.store.torn`, never a zeroed
+verification.
 
 **Bounds and secrecy.** At most 64 entries with the counted truncation, each agent,
-seat, model and variable string at most 200 bytes, the payload at most 16 KiB. The
+seat, model and variable string at most 200 bytes, the payload at most 16 KiB, and
+at most 1,024 sessions per identity-only walk with the counted `walkTruncation`
+past that bound. The walk bounds the classification, not the count: a read that
+reaches the bound still traverses the remainder id-only to count `omitted`, so the
+count is not free, and it undercounts when more than 1,024 children hang under a
+single parent, because the continuation is per root's breadth-first frontier. The
 payload carries no prompt, transcript, message body, tool output, credential, and
 no account figure. Appends use the store's single-writer fence with a post-append
 verified re-read, as every other additive kind does.
@@ -718,8 +729,11 @@ lane record carries (or the set resolved at read time for a pre-change lane, wit
 the basis disclosed), one entry per roster agent in roster order, bounded at 32
 entries with a counted truncation. `seatVerification` is the same comparison the
 recorded pass makes, computed at read time and appended nowhere:
-`{basis, verifiedAt?, counts, entries[], truncation?}`, with the entries bounded
-at 64 and reusing the verification record's bound. `basis` is `recorded` when the
+`{basis, verifiedAt?, counts, entries[], truncation?, walkTruncation?}`, with the
+entries bounded at 64 and reusing the verification record's bound, `counts` the
+record's whole-pass tally rather than the kept entries' own, and `walkTruncation`
+(`bound`, `read`, `omitted`) present when the identity-only walk reached its
+declared 1,024-session bound. `basis` is `recorded` when the
 lane record carries its binding set; it is `resolved-at-read` when a pre-change
 lane carries only its nomination and the set is resolved from the current
 configuration — disclosed, non-authoritative, and never written back. A lane that
@@ -1419,6 +1433,7 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Seat-verification payload | 16 KiB |
 | Seat-verification per-session group cap | 16 groups in first-appearance order, disclosed as `sessionCap` `{cap, kept, omitted}` |
 | Seat-verification store read | at most one bounded, read-only identity-only projection per qualifying write moment and per `dispatch status` answer; the 512-row message window |
+| Seat-verification walk | at most 1,024 sessions, with a counted `walkTruncation` (`bound`, `read`, `omitted`) past the bound |
 | Seat-binding records retained per verified read | 5,000 |
 | Sync fetch child timeout | 60 000 ms default, one attempt, no retry |
 | `behind` read | at most one bounded lane-sync family read per operator answer, taken only when a listed lane has a worktree path, and at most two bounded local read-only git invocations per lane |

@@ -16,7 +16,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-01T15:38:10.912Z }
   dor_check: { started: null, completed: 2026-12-01T19:33:45.740Z }
   delivery: { started: null, completed: 2026-12-01T22:05:20.456Z }
-  system_spec_update: { started: null, completed: 2026-12-01T22:21:18.364Z }
+  system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: 2026-12-01T23:53:28.955Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -1077,19 +1077,19 @@ notes:
       status` read every root session id the attempt/lane records carry
       (`heldSessionIds` accumulated and de-duplicated in `runDispatch`;
       `laneSeatSessionIds` for the live read), with an arm asserting the
-      requested list after a restart — CORRECTED by review iteration 2 (F-2):
-      no such arm existed in phase 10; the delivered stall double resumes the
-      same session, so two root ids could not arise. The arm is delivered in
-      plan phase 11 (a fresh-session restart double; every pass requests both
-      ids, asserted) and this sentence is corrected rather than left as a claim
-      the record did not keep. [4/F-2] reference-host-pivot.md rewritten
-      from a fresh read: 64 nodes, 64 groups, 63 `matched` + 1 `diverged`
-      (`pm`), 11 seats, 7 multi-group seats, `resolved-at-read`, no account
-      figure, and a corrected §7 that states the store holds a 116-node tree and
-      the read is bounded at 64. [5/F-4] the gate and the read-time resolver now
-      use the current selection's substitution-applied `seatModels` when that
-      selection is the recorded profile, proven by an arm comparing `pm`'s
-      binding model to `resolveBinding`'s. [6/F-5] the lane's values come from
+      requested list after a restart — CORRECTED by review iteration 2 (F-2): no
+      such arm existed in phase 10; the delivered stall double resumes the same
+      session, so two root ids could not arise. The arm is delivered in plan
+      phase 11 (a fresh-session restart double; every pass requests both ids,
+      asserted) and this sentence is corrected rather than left as a claim the
+      record did not keep. [4/F-2] reference-host-pivot.md rewritten from a
+      fresh read: 64 nodes, 64 groups, 63 `matched` + 1 `diverged` (`pm`), 11
+      seats, 7 multi-group seats, `resolved-at-read`, no account figure, and a
+      corrected §7 that states the store holds a 116-node tree and the read is
+      bounded at 64. [5/F-4] the gate and the read-time resolver now use the
+      current selection's substitution-applied `seatModels` when that selection
+      is the recorded profile, proven by an arm comparing `pm`'s binding model
+      to `resolveBinding`'s. [6/F-5] the lane's values come from
       `validatedSeatBindingRecordValues` over `buildProfileEnvRecord`'s data-v1
       record (duplicate-name refusal, the prefix-derived name allowlist, the
       record limits), proven by an equality arm and a colliding token-pair
@@ -1184,27 +1184,28 @@ notes:
       Plan phase 11 scope deviation, declared BEFORE its commit. Five paths the
       phase's declared scope does not list had to change, each named with its
       reason; the plan's YAML scope is NOT rewritten here (a coder records
-      progress and deviations in the pm-notes, never by editing declared
-      scope), and the plan-writer should add these to phase 11 at the next
-      revision. (a) `packages/core/src/contracts/index.ts`: the contracts barrel
-      re-exports the new `SEAT_BINDING_WALK_SESSION_BOUND`,
-      `DispatchSeatBindingWalkTruncation` and `SeatBindingProjectionRead`, so the
-      adapter, the engine and the tests consume one declaration. (b)
-      `packages/core/src/contracts/dispatch-operator.ts`: `DispatchSeatVerification`
-      gains the additive optional `walkTruncation` member (F-1's disclosure on
-      `dispatch status`). (c) `packages/core/src/contracts/queue.ts`:
-      `QueueLaneSeatVerification` gains `walkTruncation` and
-      `QueueLaneSeatBounds` gains the optional `entriesOmitted` integer (F-1 and
-      F-7's disclosures on `lanes show`/`lanes list`). (d)
-      `tests/fixtures/ports/v1-contract-inventory.json`: the contract-surface pin
-      gains exactly the three new names in `dispatch.ts` and `index.ts`, by
-      insertion and nothing else. (e) `doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md`:
-      the dated 2026-12-02 revision entry the iteration-2 review and this phase's
+      progress and deviations in the pm-notes, never by editing declared scope),
+      and the plan-writer should add these to phase 11 at the next revision. (a)
+      `packages/core/src/contracts/index.ts`: the contracts barrel re-exports
+      the new `SEAT_BINDING_WALK_SESSION_BOUND`,
+      `DispatchSeatBindingWalkTruncation` and `SeatBindingProjectionRead`, so
+      the adapter, the engine and the tests consume one declaration. (b)
+      `packages/core/src/contracts/dispatch-operator.ts`:
+      `DispatchSeatVerification` gains the additive optional `walkTruncation`
+      member (F-1's disclosure on `dispatch status`). (c)
+      `packages/core/src/contracts/queue.ts`: `QueueLaneSeatVerification` gains
+      `walkTruncation` and `QueueLaneSeatBounds` gains the optional
+      `entriesOmitted` integer (F-1 and F-7's disclosures on `lanes show`/`lanes
+      list`). (d) `tests/fixtures/ports/v1-contract-inventory.json`: the
+      contract-surface pin gains exactly the three new names in `dispatch.ts`
+      and `index.ts`, by insertion and nothing else. (e)
+      `doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md`: the
+      dated 2026-12-02 revision entry the iteration-2 review and this phase's
       instruction require, stating the fourth boundary in C-4 (iv) and C-5 and
       leaving every earlier revision entry as history. The two new fixtures
-      (`tests/fixtures/seat-binding/wide-tree.ts`, `restart-double.ts`) sit inside
-      phase 11's declared `tests/fixtures/seat-binding` folder. No other path
-      outside the declared scope changed.
+      (`tests/fixtures/seat-binding/wide-tree.ts`, `restart-double.ts`) sit
+      inside phase 11's declared `tests/fixtures/seat-binding` folder. No other
+      path outside the declared scope changed.
     type: info
     date: "2026-12-02"
   - text: >-
@@ -1221,19 +1222,20 @@ notes:
       `tests/fixtures/dispatch/operator/contract-baseline.ts`,
       `tests/fixtures/events/state-additivity-baseline.json`,
       `tests/structure/content-inventory.test.ts`,
-      `tests/structure/entrypoint-bin.test.ts`, `tests/structure/inventory.json`),
-      and both sides' members are present in the two barrels, the CLI edge and
-      the production composition. Seven conflicted textually and were resolved
-      keeping both sides' substance, never dropping one to clear the marker:
-      `doc/decisions/00-index.md`, four `doc/spec/features/*` pages
-      (`feature-agents-and-commands`, `feature-event-taxonomy`,
-      `feature-result-contract`, `feature-state-layer`),
-      `tests/checks/privacy-ci-wiring.test.ts` (the aggregate step list keeps
-      GH-422's `harness-seat-binding.ts` step and GH-424's battery `test`
-      wrapper) and `tests/fixtures/ports/v1-contract-inventory.json` (the union
-      of contract names, duplicate-free, 3 346 entries parses). Two follow-up
-      pins were repaired in cf79cdecc through the commit primitive: the seat
-      binding vocabulary suite's ERROR_TABLE pin 177 -> 186 (#434's nine typed
+      `tests/structure/entrypoint-bin.test.ts`,
+      `tests/structure/inventory.json`), and both sides' members are present in
+      the two barrels, the CLI edge and the production composition. Seven
+      conflicted textually and were resolved keeping both sides' substance,
+      never dropping one to clear the marker: `doc/decisions/00-index.md`, four
+      `doc/spec/features/*` pages (`feature-agents-and-commands`,
+      `feature-event-taxonomy`, `feature-result-contract`,
+      `feature-state-layer`), `tests/checks/privacy-ci-wiring.test.ts` (the
+      aggregate step list keeps GH-422's `harness-seat-binding.ts` step and
+      GH-424's battery `test` wrapper) and
+      `tests/fixtures/ports/v1-contract-inventory.json` (the union of contract
+      names, duplicate-free, 3 346 entries parses). Two follow-up pins were
+      repaired in cf79cdecc through the commit primitive: the seat binding
+      vocabulary suite's ERROR_TABLE pin 177 -> 186 (#434's nine typed
       working-state rows) and the gate-wiring aggregate-step pin 15 -> 16
       (GH-422's own new step). Verify on the merged tree: targeted suites 2 372
       pass then 111 pass after the repair, and the aggregate
@@ -1241,8 +1243,8 @@ notes:
       invariant reading `0 findings over 25 roster agents, 1 discovered
       configurations`. Protected paths are byte-identical to the pre-merge head
       (`git diff a976d8048 -- .github/workflows/ci.yml .opencode/opencode.jsonc`
-      empty) and `.opencode/agent/ceo.md` and
-      `.opencode/agent/ceo-assistant.md` are byte-identical to main-tools.
+      empty) and `.opencode/agent/ceo.md` and `.opencode/agent/ceo-assistant.md`
+      are byte-identical to main-tools.
     type: info
     date: "2026-12-02"
   - text: >-
@@ -1277,15 +1279,15 @@ notes:
       unasserted held-session arm, F-3 the unasserted composed-path injection)
       and `next_step: EXECUTE_REMEDIATION_PHASE`. The `review_fix` phase was
       completed at 2026-12-01T23:53:28.955Z, which is BEFORE the remediation
-      landed (f86adaee6 appended plan phase 11 and the review artifact; a976d8048
-      carries the remediation itself), so no review iteration has ever verified
-      the remediation and the phase's completion is not backed by a PASS. The
-      resumed lane does not re-do the phase's work, and it does not ship a FAIL
-      verdict of record either: ONE closing review iteration (iteration 3) runs
-      on the post-merge, post-renumber head, over both the remediation and the
-      merge resolution, and its verdict is recorded here. If it returns FAIL the
-      findings are remediated and re-reviewed; if it PASSes the phase's
-      completion stands with the verdict named.
+      landed (f86adaee6 appended plan phase 11 and the review artifact;
+      a976d8048 carries the remediation itself), so no review iteration has ever
+      verified the remediation and the phase's completion is not backed by a
+      PASS. The resumed lane does not re-do the phase's work, and it does not
+      ship a FAIL verdict of record either: ONE closing review iteration
+      (iteration 3) runs on the post-merge, post-renumber head, over both the
+      remediation and the merge resolution, and its verdict is recorded here. If
+      it returns FAIL the findings are remediated and re-reviewed; if it PASSes
+      the phase's completion stands with the verdict named.
     type: decision
     date: "2026-12-02"
   - text: >-
@@ -1307,30 +1309,96 @@ notes:
     type: retro
     date: "2026-12-02"
   - text: >-
-      Review iteration 3, verdict PASS (evidence: code-review/review-iter-3.yaml,
-      reviewed_head 9194223f5, base 685815437, spec v1.11, plan v1.13, test plan
-      v1.15, TDR-0082). Ruling R24 is discharged: the closing iteration verified
-      both the iteration-2 remediation and the merge resolution. Severity: 0
-      critical, 0 high, 1 medium, 2 low, 5 info; spec compliance PASS. All three
-      iteration-2 high findings are CLOSED with probes, not assertions — F-1 (the
-      walk binds to SEAT_BINDING_WALK_SESSION_BOUND = 1024 and discloses a
-      counted walkTruncation into EVT-1, the validator, `dispatch status` and
-      `lanes show`; the live reference lane re-read at 127 nodes with no cut),
-      F-2 (a fresh-session restart double asserts every later pass receives every
-      held id, the attempt's sessionIds and the record's two roots, plus a
+      Review iteration 3, verdict PASS (evidence:
+      code-review/review-iter-3.yaml, reviewed_head 9194223f5, base 685815437,
+      spec v1.11, plan v1.13, test plan v1.15, TDR-0082). Ruling R24 is
+      discharged: the closing iteration verified both the iteration-2
+      remediation and the merge resolution. Severity: 0 critical, 0 high, 1
+      medium, 2 low, 5 info; spec compliance PASS. All three iteration-2 high
+      findings are CLOSED with probes, not assertions — F-1 (the walk binds to
+      SEAT_BINDING_WALK_SESSION_BOUND = 1024 and discloses a counted
+      walkTruncation into EVT-1, the validator, `dispatch status` and `lanes
+      show`; the live reference lane re-read at 127 nodes with no cut), F-2 (a
+      fresh-session restart double asserts every later pass receives every held
+      id, the attempt's sessionIds and the record's two roots, plus a
       single-root control), F-3 (createProductionComposer over a scratch
-      checkout refuses, and a mutant composition with the injection deleted stops
-      refusing). F-5, F-6, F-8, F-9 and F-10 close as remediation claimed; F-7 is
-      PARTIALLY closed (disclosure delivered, EVT-1's truncation sentence still
-      names only the entry bound, now this iteration's F-2); F-11, F-12 and F-13
-      stand as recorded, with the `plan diff` refusal re-confirmed. The
+      checkout refuses, and a mutant composition with the injection deleted
+      stops refusing). F-5, F-6, F-8, F-9 and F-10 close as remediation claimed;
+      F-7 is PARTIALLY closed (disclosure delivered, EVT-1's truncation sentence
+      still names only the entry bound, now this iteration's F-2); F-11, F-12
+      and F-13 stand as recorded, with the `plan diff` refusal re-confirmed. The
       reference-host evidence reproduces exactly (2 roots, 127 sessions, no
       truncation, entryCount 127, counts 125/2/0/0, 13 seats, `pm` the only
       diverged seat), the merge is behaviour-neutral across the audited surface,
-      the two protected paths carry only this change, and the ceo agent files are
-      byte-identical to main-tools. Not verifiable at this head: AC-F5-4 clause
-      (a)'s posting and TDR-0082's owner acceptance, both `pr_creation` work.
-      The reviewer's next step is PROCEED, closing its medium and two lows in one
-      documentation and plan-scope pass, with no re-review unless code moves.
+      the two protected paths carry only this change, and the ceo agent files
+      are byte-identical to main-tools. Not verifiable at this head: AC-F5-4
+      clause (a)'s posting and TDR-0082's owner acceptance, both `pr_creation`
+      work. The reviewer's next step is PROCEED, closing its medium and two lows
+      in one documentation and plan-scope pass, with no re-review unless code
+      moves.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      `system_spec_update` reopened (2026-12-02T17:52:14.455Z) and re-run for the
+      gap the iteration-3 review found, then completed again. Reason recorded on
+      the transition: the current-truth pages lagged specification v1.10 — the
+      record field table, the harness-adapters boundary count, the
+      scheduling-engine and command-page `seatBounds` wording and the declared
+      1024-session walk bound were unreconciled. The re-run closed them on eleven
+      pages: `doc/spec/features/feature-dispatch-engine.md` (the whole-pass
+      `counts`, the `{cap, omitted}` truncation present when either the 64-entry
+      bound or the payload's 16 KiB byte bound binds, a new `walkTruncation` row,
+      the append-on-change key including `entryCount` and `counts` with its
+      residual, the `dispatch status` shape carrying `walkTruncation`, the bounds
+      table and the two honest counting limits), `feature-harness-adapters.md`
+      (three boundaries to four, the walk bound as the fourth, disclosed rather
+      than crossed), `feature-scheduling-engine.md` (`entriesOmitted`, `diverged`
+      as the kept entries' fold), `m1/commands/lanes.md` and
+      `m1/commands/dispatch.md` (the summary member, the rendering suffix, the
+      `seatVerification` truncation and `walkTruncation` lines, and the constant
+      named), `feature-state-layer.md`,
+      `doc/guides/engine-first-operations.md` (whole-pass counts, the
+      `entriesOmitted` and `seatWalkTruncation` lines, and an "eight limits"
+      off-by-one corrected to seven), and both test specs. Verify: `bun test
+      tests/checks/doc-conformance.test.ts` 66 pass, 0 fail; `bun test
+      tests/structure/content-inventory.test.ts tests/checks/vocabulary-prose.test.ts`
+      33 pass, 0 fail; the six-phrase grep returns zero "three boundaries" and
+      every seat-context `64`/`1024` hit naming the delivered bound.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Iteration-3 review corrections applied to the two authority artifacts in
+      the same pass (specification v1.12, plan v1.14; no requirement, acceptance
+      criterion, decision or identifier moves). (1) §8.2 EVT-1's payload list is
+      complete and its truncation trigger is the delivered one: the counted
+      `walkTruncation` `{bound, read, omitted}` joins the closed payload, and
+      `truncation` is `{cap, omitted}` present when either the 64-entry bound or
+      the payload's 16 KiB byte bound binds, `cap` staying 64 on a byte-bound cut
+      — the earlier wording named the entry bound alone, which the delivered
+      `fitPayload` is not (the reviewer's low F-2). (2) §5.1 F-6 now agrees with
+      DM-9: `seatBounds` carries the optional `entriesOmitted`, so `diverged` is
+      a lower bound beside `counts`, and the sentence that said the summary
+      carries no truncation member is corrected. (3) §7.1's declared pins are
+      eight: `tests/gate/gate-wiring-invariants.test.ts`, whose aggregate-step pin
+      the base merge moved 15 -> 16, is named there and declared in plan phase
+      11's `scope.files` (plan v1.14) — it was the one path outside every declared
+      scope (the reviewer's low F-3). Verify: `jaiship plan validate GH-422`
+      valid, `jaiship lint plan GH-422` valid, `bun test
+      tests/checks/doc-conformance.test.ts` 66 pass, 0 fail.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Recorded residual, deliberately not fixed here. TDR-0082's C-4 and C-5
+      restatements describe the entry-bound `truncation` as present when the
+      64-entry bound is reached, while the delivered payload also cuts at its
+      16 KiB byte bound; the specification (the authority for behaviour, now
+      v1.12) states both bounds, and the record already carries the walk bound and
+      `walkTruncation`. The record's normative clauses do not change — it is a
+      gloss in two restatement sentences, not a decision — and the record is
+      `Proposed` with the owner's acceptance at this pull request, so it is left
+      for the owner's review rather than amended inside a remediation pass. If the
+      owner wants it exact, the change is one clause in C-4, its verification in
+      C-5 and one dated revision entry, and it is the owner's or the
+      `@decision-advisor`'s to make.
     type: info
     date: "2026-12-02"

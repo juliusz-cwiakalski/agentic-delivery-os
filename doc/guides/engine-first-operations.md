@@ -3,7 +3,7 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, and the declared residuals."
 links:
@@ -268,7 +268,8 @@ roster agent — `seat agent=<agent> name=<seat> model=<model> variable=<variabl
 in roster order, bounded at 32 entries with a counted `seatsTruncation`. The
 comparison reads `seatVerificationBasis`, `seatVerificationAt`,
 `seatVerificationCounts`, and one `seatVerification` line per recorded group
-(`session`, `recorded`, `binding`, `verdict`), bounded at 64 entries. Read it as:
+(`session`, `recorded`, `binding`, `verdict`), bounded at 64 entries; the counts
+cover the whole pass, so they can exceed the groups the lines show. Read it as:
 
 - `seatVerificationBasis=recorded` means the lane record itself carries the
   binding that was resolved at admission. `resolved-at-read` means a lane that ran
@@ -287,9 +288,13 @@ comparison reads `seatVerificationBasis`, `seatVerificationAt`,
 - A seat that ran two models appears as two `seatVerification` lines and **one**
   differing identity, because the fold counts a `(attempt, session, agent)`
   identity once. `lanes list` answers the fleet question with
-  `seatBounds=bound:<n>,diverged:<n>,verifiedAt:<instant>`; `lanes show <ref>`
-  carries the per-seat list and the stored verification entries. No surface carries
-  a cost or token figure.
+  `seatBounds=bound:<n>,diverged:<n>,verifiedAt:<instant>[,entriesOmitted:<n>]`;
+  `lanes show <ref>` carries the per-seat list, the stored verification entries,
+  and the counted `seatWalkTruncation` line when the walk reached its declared
+  1,024-session bound. When `entriesOmitted` is present the newest record's entry
+  bound cut its entry set, so `diverged` counts only the kept entries and is a
+  lower bound rather than the whole pass. No surface carries a cost or token
+  figure.
 
 **Gate on `is-delivering`.** Use the per-ref form when one delivery is in
 question and the ref-less form to ask whether the repository is busy; the
@@ -481,7 +486,7 @@ contains the base, and is refused only when a merge would be needed.
 
 ## 6. Declared residuals
 
-Eight limits are stated so an operator does not plan around capability that does not
+Seven limits are stated so an operator does not plan around capability that does not
 exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's

@@ -47,13 +47,20 @@ whose fact is absent renders byte-identically to a lane without it.
 `seatBounds` is the additive bounded summary (GH-422) of a lane's record-only seat
 binding: `bound` (the seats the lane binds), `diverged` (its differing
 `(attempt, session, agent)` identities in the stored fold, so a seat that ran two
-models counts once), and `verifiedAt` when a verification record exists. It is two
-integers and one optional instant and carries no array member, so it has no
-truncation and renders as a `seatBounds=bound:…,diverged:…,verifiedAt:…` suffix on
-the lane's own line. It is present for every lane that carries a recorded seat set
-or a stored verification and absent, byte-identically, for a lane with neither. The per-seat list (`seats`, bounded at 32 with the record's
+models counts once), `verifiedAt` when a verification record exists, and
+`entriesOmitted` when the newest record's own entry bound cut its entry set —
+`diverged` is the fold over the KEPT entries, so beside `counts` it is a lower
+bound and never the whole pass. It is two integers, one optional instant and that
+optional counted cut, and it carries no array member, so it can never grow with the
+lane's session count; it renders as a `seatBounds=bound:…,diverged:…,verifiedAt:…`
+suffix on the lane's own line, with `,entriesOmitted:…` appended when the cut is
+present. The summary is present for every lane that carries a recorded seat set
+or a stored verification and absent, byte-identically, for a lane with neither.
+The per-seat list (`seats`, bounded at 32 with the record's
 own counted truncation) and the stored verification's entries (`seatVerification`,
-at most 64) ride the `lanes show <ref>` lane only; `lanes list` strips them, so the
+at most 64) ride the `lanes show <ref>` lane only, together with that record's
+counted `walkTruncation` (`bound`, `read`, `omitted`) when the identity-only walk
+reached its declared 1,024-session bound; `lanes list` strips them, so the
 list form stays a bounded table. The join costs at most one bounded
 `dispatch.seat-binding` family read per answer, taken only when at least one listed
 lane carries a recorded set or a nomination; a lane population with neither pays

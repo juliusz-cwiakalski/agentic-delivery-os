@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-STATE-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 summary: "The implemented state layer: an injected store identity, an append-only schema-versioned JSONL ledger as durable truth, disposable JSONL-scan and SQLite-index driver kinds over the same ledger, rebuild from the ledger alone including a post-salvage ledger, classified torn/unknown detection with verified-empty evidence, explicit guided terminal-tail salvage with quarantine, reusable validated artifact-boundary contracts, store-managed artifact read/get-or-create with runtime-edge random material, fail-closed storage exhaustion, key-set assertions with no default substitution, single-writer fences with explicit reported recovery, atomic derived-document replace, least-privilege permissions with a documented Windows ACL contract, the provider park/announcement record kinds with the rebuildable provider-parks.json projection, the additive provider.profile-target lifecycle record kind, the additive closeout.operation outcome ledger, the additive commit.telemetry event ledger, the additive owner-gate.decision default-application ledger, the additive audit reservation/invocation kinds with a keyed chain and bounded read surface, the additive merge-domain gate-verification, waiver, and transaction kinds, the additive harness.telemetry session-group and capture-outcome kinds with the additive seat, resolved-model, duration, and observed-axis-absence payload members, the additive harness.telemetry.step and harness.telemetry.baseline families under the delivery.telemetry.storage.v1 storage identity with re-read migration, the additive economics.restart and economics.budget-exhaustion record kinds with the per-delivery economics fold, the spend read side's verified read-only consumer over those telemetry and transition records, the six additive queue scheduling kinds with the rebuildable queue-graph document, and the retro registry's three validated record kinds beside the independent evidence sidecar artifact family and the sibling action registry's two validated record kinds, the additive blocker.question and blocker.answer question-channel records, the seven additive daemon and external-effect record kinds, the six additive coordinator iteration, restart, stuck, exhaustion, wake, and fence record kinds with coordinator-scoped key prefixes and ledger-sequence folds, the two additive loop.session and loop.stop kinds carrying the CEO loop's durable session identity and its identity-scoped durable stop under loop-scoped key prefixes, and the change capsule's events.jsonl and candidates/ as file artifacts in the change folder, not state record kinds, and the ceremony runner's two additive record kinds beside its per-run artifact family, whose run status and durations are folds rather than stored documents, the dispatch lane's append-only `dispatch.lane-sync` and `dispatch.seat-binding` record families beside the queue ledgers, the dispatch operator surface's per-reference `dispatch-logs.<workspace>/<REF>/` harness-stdout artifact family beside the ledger, outside the record set, the derived-document set, the salvage path, and the repair path, the per-sweep-capped closeout runner-log destination `<state root>/closeout-lane-logs/<REF>/` outside the same sets, and the shared clone identity a linked worktree resolves with its main checkout, and the steer channel's three additive record kinds — `steering.message`, `steering.outcome`, and `steering.completion` — under one `steering.` boundary with a derived lifecycle and no derived document."
@@ -464,12 +464,15 @@ the newest record per lane, and compared against by the verification's own
 append-on-change rule. It is a state-layer record kind and not an
 event-taxonomy topic or kind. A record carries the ref, repository, attempt, the
 nomination, the pass instant, `basis: recorded`, the bounded per-group entries with
-their closed verdict, the per-verdict counts, the counted entry-bound
-`truncation`, and the additive counted `sessionCap` `{cap, kept, omitted}`
-disclosure present only when at least one session's group set was capped; the two
-counted disclosures are independent and one record can carry both. Each entry is
-one `(session, agent, recorded model)` group with the seat and binding the recorded
-agent resolves to; the fold over the family yields exactly one verdict per
+their closed verdict, the whole pass's per-verdict counts, the counted `truncation`
+of the entries the payload does not carry (the 64-entry bound or the 16 KiB payload
+bound, whichever binds first), the additive counted `sessionCap` `{cap, kept,
+omitted}` disclosure present only when at least one session's group set was capped,
+and the additive counted `walkTruncation` `{bound, read, omitted}` disclosure
+present only when the identity-only walk reached its declared 1,024-session bound;
+the counted disclosures are independent and one record can carry more than one.
+Each entry is one `(session, agent, recorded model)` group with the seat and binding
+the recorded agent resolves to; the fold over the family yields exactly one verdict per
 `(attempt, session, agent)` divergence identity, which is coarser than the group.
 Strings are bounded at 200 bytes, entries at 64, the payload at 16 KiB, and the
 payload carries no prompt, transcript, tool output, credential, or account figure.

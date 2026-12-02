@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-SCHEDULING-ENGINE
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
@@ -301,12 +301,16 @@ than discovering work by hand.
   record's expiry, and absent otherwise, never inferred and never defaulted; an
   `owner-hold` park carries no expiry and contributes no `until`
   ([Supervise](feature-supervise.md)). It carries the additive seat facts: a
-  bounded `seatBounds` summary (`bound`, `diverged`, `verifiedAt?` — two
-  integers and one optional instant, no array member and therefore no
-  truncation) on both forms for every lane that carries a recorded seat set or a
+  bounded `seatBounds` summary (`bound`, `diverged`, `verifiedAt?`,
+  `entriesOmitted?` — two integers, one optional instant and the record's own
+  counted entry-bound cut, no array member; `diverged` is the fold over the KEPT
+  entries, so beside `counts` it is a lower bound and never the whole pass) on
+  both forms for every lane that carries a recorded seat set or a
   stored verification, and, on `lanes show <ref>` only, the
   lane's bounded per-seat list (at most 32 entries with the record's own counted
-  truncation) and the newest stored verification's entries (at most 64). The
+  truncation), the newest stored verification's entries (at most 64), and that
+  record's counted `walkTruncation` (`bound`, `read`, `omitted`) when the
+  identity-only walk reached its declared 1,024-session bound. The
   join costs at most one bounded `dispatch.seat-binding` family read per answer,
   taken only when at least one listed lane carries a recorded seat set or a
   nomination; a member-less population pays none and renders the delivered table

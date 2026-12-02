@@ -2,6 +2,15 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
+# Plan revision v1.14 (2026-12-02): the current revision, a scope declaration only,
+# and this row supersedes v1.13's "the current revision" label rather than
+# rewriting it. Phase 11's declared files gain
+# tests/gate/gate-wiring-invariants.test.ts, the aggregate-step pin the base merge
+# required (the seat-binding check's step in the `ts-invariants` job, 15 -> 16),
+# which no phase declared; code review iteration 3 recorded it as the one path
+# outside every declared scope. No phase id, order, kind, title, summary, verify
+# line, exit criterion or progress moves, and no other declared entry changes.
+#
 # Plan revision v1.13 (2026-12-02): the current revision, an identifier
 # correction only, and this row supersedes v1.12's "the current revision"
 # label rather than rewriting it. The successor decision record this plan's
@@ -5525,6 +5534,7 @@ phases:
         - tests/checks/seat-binding-evidence-bounds.test.ts
         - tests/checks/seat-binding-privacy.test.ts
         - tests/checks/seat-binding-vocabulary.test.ts
+        - tests/gate/gate-wiring-invariants.test.ts
         - tests/golden/dispatch-status-seats.test.ts
         - tests/golden/lanes-seat-bounds.test.ts
         - tests/structure/content-inventory.test.ts
