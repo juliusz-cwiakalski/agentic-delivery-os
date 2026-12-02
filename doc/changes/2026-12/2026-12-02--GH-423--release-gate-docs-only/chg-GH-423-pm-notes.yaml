@@ -17,7 +17,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-02T20:48:43.636Z }
   delivery: { started: null, completed: 2026-12-02T21:08:00.348Z }
   system_spec_update: { started: null, completed: 2026-12-02T21:13:56.587Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-02T21:49:40.729Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -651,14 +651,14 @@ notes:
       biome, strict tsc on the three production modules, plan validate valid,
       branch-range commitlint PASS (24 commits), plugin regeneration
       byte-identical, and an strace of one pre-check invocation showing 1 bun +
-      exactly 4 git execs in 30-53 ms. Findings: 0 critical, 0 high, 1 medium,
-      8 low, 5 info. F-1 (medium): the live no-added-changeset branch never
-      passes preExistingViolations into releaseVerdict, so a delivery that only
-      edits or deletes a pre-existing changeset passes TC-RELEASE-001, while
-      TDR-0083 DC-6/C-5, test plan TC-045/TA-6 and plan phase-4 exit criterion 2
-      claim the suite catches it - wire the check (preferred) or correct the
-      record and plan, never both silent. F-2 (low): feature-identifier-register.md
-      was edited by doc-syncer although undeclared in plan phase 8 (content
+      exactly 4 git execs in 30-53 ms. Findings: 0 critical, 0 high, 1 medium, 8
+      low, 5 info. F-1 (medium): the live no-added-changeset branch never passes
+      preExistingViolations into releaseVerdict, so a delivery that only edits
+      or deletes a pre-existing changeset passes TC-RELEASE-001, while TDR-0083
+      DC-6/C-5, test plan TC-045/TA-6 and plan phase-4 exit criterion 2 claim
+      the suite catches it - wire the check (preferred) or correct the record
+      and plan, never both silent. F-2 (low): feature-identifier-register.md was
+      edited by doc-syncer although undeclared in plan phase 8 (content
       legitimate, process scope creep; declare it in plan v1.4 and fix the
       GH-423 attribution). F-3: git core.quotePath C-quotes non-ASCII paths ->
       false missing-changeset. F-4: TC-054 step 6 asserts existence only, not
@@ -671,9 +671,9 @@ notes:
       from the changed-path set; TC-010 mutant not default-isolating; TC-057
       skips the milestone index pins; dead GH423_RECORDER; shapeArmOutcome
       over-documented; TDR anchors stale (owner-acceptance pass); unused
-      commit-intent subjects; untracked changeset satisfies locally but not in CI
-      (unspecified). Remediation phase 9 (Code Review Remediation, Iteration 1)
-      was appended to the plan by the reviewer; @coder executes it next, then
+      commit-intent subjects; untracked changeset satisfies locally but not in
+      CI (unspecified). Remediation phase 9 (Code Review Remediation, Iteration
+      1) was appended to the plan by the reviewer; @coder executes it next, then
       the reviewer re-runs.
     type: info
     date: "2026-12-02"
@@ -692,34 +692,35 @@ notes:
     date: "2026-12-02"
   - text: >-
       Plan phase 9 (Code Review Remediation, Iteration 1) COMPLETE, commit
-      2c48aca64; this evidence note and the F-10e shapeArmOutcome trim land in the
-      follow-up commit. Review artifact: code-review/review-iter-1.yaml (tracked
-      with this phase). Scope extension recorded as plan revision v1.5: phase 9
-      gains tests/checks/changeset-classification.test.ts, the change's test plan,
-      doc/spec/features/feature-identifier-register.md and the review artifact;
-      nothing else moved and plan validate stays valid. FINDINGS: F-1 (medium)
-      FIXED by wiring, not by correcting the record - the live no-added-changeset
-      arm now calls the exported liveReleaseVerdict, which reads the changed paths
-      through the shared core, compares every pre-existing changeset against the
-      merge base and passes preExistingViolations into releaseVerdict; a new
-      live-path case drives a fixture that modifies, then deletes, a pre-existing
-      changeset with no added one and observes the failure, with a satisfied
-      control arm. The added-changeset arm's five guarantees are untouched.
-      F-2 FIXED - phase 8 already declared feature-identifier-register.md in plan
-      v1.4; GH-423 leaves related_changes while the stale-statement correction
-      stays, and the attribution edit is declared in phase 9. F-3 FIXED - both
-      changed-path reads run `git -c core.quotePath=false`; TC-CHGSET-030 gains a
-      non-ASCII doc arm and a non-ASCII-named added-changeset arm. F-4 FIXED -
+      2c48aca64; this evidence note and the F-10e shapeArmOutcome trim land in
+      the follow-up commit. Review artifact: code-review/review-iter-1.yaml
+      (tracked with this phase). Scope extension recorded as plan revision v1.5:
+      phase 9 gains tests/checks/changeset-classification.test.ts, the change's
+      test plan, doc/spec/features/feature-identifier-register.md and the review
+      artifact; nothing else moved and plan validate stays valid. FINDINGS: F-1
+      (medium) FIXED by wiring, not by correcting the record - the live
+      no-added-changeset arm now calls the exported liveReleaseVerdict, which
+      reads the changed paths through the shared core, compares every
+      pre-existing changeset against the merge base and passes
+      preExistingViolations into releaseVerdict; a new live-path case drives a
+      fixture that modifies, then deletes, a pre-existing changeset with no
+      added one and observes the failure, with a satisfied control arm. The
+      added-changeset arm's five guarantees are untouched. F-2 FIXED - phase 8
+      already declared feature-identifier-register.md in plan v1.4; GH-423
+      leaves related_changes while the stale-statement correction stays, and the
+      attribution edit is declared in phase 9. F-3 FIXED - both changed-path
+      reads run `git -c core.quotePath=false`; TC-CHGSET-030 gains a non-ASCII
+      doc arm and a non-ASCII-named added-changeset arm. F-4 FIXED -
       TC-CHGSET-054 step 6 parses the satisfied arm's timing file and asserts a
       numeric version, a non-null files object and a non-empty entry set. F-5
       FIXED - test plan revision 1.5 removes "no arguments" from TC-CHGSET-027
       and points the default-anchor arm at TC-CHGSET-025 arm 2; the delivered
-      test already treated a bare invocation as valid. F-6 FIXED - the runBattery
-      docstring states the pre-check arm and the declared pre-spawn code.
-      F-7 FIXED - spawnPreCheck returns a named cannot-classify answer on
+      test already treated a bare invocation as valid. F-6 FIXED - the
+      runBattery docstring states the pre-check arm and the declared pre-spawn
+      code. F-7 FIXED - spawnPreCheck returns a named cannot-classify answer on
       result.error and on an empty child diagnostic, and a satisfied pre-check's
-      message is forwarded through writeDiagnostic so the runner path records the
-      verdict. F-8 FIXED - the cannot-classify remedy is chosen per cause
+      message is forwarded through writeDiagnostic so the runner path records
+      the verdict. F-8 FIXED - the cannot-classify remedy is chosen per cause
       (repository-root for not-a-repository, fetch for unresolvable-base), a
       path-like --base or positional token prints as <ref>, and every refusal
       message is bounded by the core's new boundMessage helper. F-9 FIXED - the
@@ -733,20 +734,58 @@ notes:
       GH423_RECORDER is removed, (e) shapeArmOutcome is documented as "no added
       changeset" and its message names no classification. F-13 FIXED as a
       declared residual - the privacy-guard page states that an untracked
-      .changeset/*.md counts as added, and TC-030 arm E proves the local verdict.
-      F-11 DEFERRED, recorded with a reason: the TDR anchor and contributor
-      citations are carried on a new owner-acceptance correction list in
-      TDR-0083 (the delivery rule places record corrections in the acceptance
-      pass); F-12 DEFERRED, recorded with a reason: the per-phase commit-intent
-      subjects are unused because the commit primitive derives the message, which
-      is a primitive follow-up and no part of this change. TESTS: the five
-      changed suites together -> 56 pass / 0 fail; the nine pin, gate, CI,
-      decision and doc suites -> 221 pass / 0 fail; pnpm lint exit 0; biome
+      .changeset/*.md counts as added, and TC-030 arm E proves the local
+      verdict. F-11 DEFERRED, recorded with a reason: the TDR anchor and
+      contributor citations are carried on a new owner-acceptance correction
+      list in TDR-0083 (the delivery rule places record corrections in the
+      acceptance pass); F-12 DEFERRED, recorded with a reason: the per-phase
+      commit-intent subjects are unused because the commit primitive derives the
+      message, which is a primitive follow-up and no part of this change. TESTS:
+      the five changed suites together -> 56 pass / 0 fail; the nine pin, gate,
+      CI, decision and doc suites -> 221 pass / 0 fail; pnpm lint exit 0; biome
       format:check clean; prompt-conformance, script-surface and ci-topology
       green; forbidden-literals, vocabulary-prose, new-code-naming and
       namespace-tree green; the live pre-check answers satisfied with 1 added
       changeset and 47 changed paths; plan validate valid; the stub-directory
-      count is unchanged across a run of both leaking suites. No pnpm test and no
-      pnpm check ran in this phase.
+      count is unchanged across a run of both leaking suites. No pnpm test and
+      no pnpm check ran in this phase.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Review iteration 2 PASS (2026-12-02), record
+      code-review/review-iter-2.yaml. Every iteration-1 finding is closed in the
+      tree or an accepted, recorded deferral (F-11 TDR anchors on the
+      owner-acceptance list; F-12 commit-intent subjects, a primitive
+      follow-up). The reviewer verified the F-1 fix directly: liveReleaseVerdict
+      feeds preExistingViolations into releaseVerdict, the live branch calls it,
+      the new live-path case fails on modify and on delete (non-vacuous against
+      its own iteration-1 probe) and the satisfied control passes; the
+      added-changeset arm is textually unchanged and TC-042's five source pins
+      still resolve. Plan status: ALL_TASKS_DONE, phases 1-9 each evidenced,
+      zero open phases, zero scope deviations, all 39 branch paths declared.
+      Evidence on the tree: 364 targeted tests across 23 suites, 0 fail; lint,
+      format, prompt/help conformance, script-surface, ci-topology, naming,
+      namespace, forbidden-literals, vocabulary-prose, boundaries and
+      changesets-group green; strict tsc clean; plan validate valid; live
+      pre-check satisfied (1 changeset, 47 changed paths); plugin
+      byte-idempotent; 17-step aggregate with six pin groups intact and
+      TC-GWIRE-005 still ["yaml"]; phrase once in the four sources, their four
+      generated counterparts and the guide's ### 6) delivery window, zero in
+      Delivery mode and runner.md; no dependency, lockfile, workflow or
+      pre-existing-changeset drift. CARRIED RESIDUALS from the seven new
+      non-blocking findings (disclosed, not fixed): F-15 the empty-diagnostic
+      fallback applies to all statuses, so a silent exit-0 child would print a
+      cannot-classify line while exiting 0 (unreachable with the real entry);
+      F-16 displayValue misses the --base=/abs spelling, echoing an absolute
+      path on exit 2 (NFR-3 spelling gap); F-17 the release suite's own
+      added-changeset read inherits core.quotePath, so a non-ASCII changeset
+      passes the pre-check and fails the suite at existsSync (contrived,
+      safe-direction); F-18 the satisfied-line forwarding and the
+      spawn-failure/empty-diagnostic arms are proven by the reviewer's probes
+      but unasserted in the suite; F-19 spec/plan still say "the one remedy";
+      F-20 boundMessage truncates one code unit per iteration (bounded output,
+      ~1.25 s on a 120 KB malformed argument); F-21 the two failed-read
+      unresolvable-base variants still get the fetch remedy. These ride the PR
+      body as declared residuals.
     type: info
     date: "2026-12-02"
