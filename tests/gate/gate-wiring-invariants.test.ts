@@ -111,9 +111,10 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     expect(aggregate).toContain("pnpm test");
     expect(aggregate).toContain("pnpm check:boundaries");
     const steps = aggregate.split(" && ");
-    // This change adds no step and removes none: the fifteen-step aggregate is
-    // the base's, whose `id-prefix-register` step arrives from GH-441.
-    expect(steps.length).toBe(15);
+    // The sixteen-step aggregate is the repository's; `id-prefix-register` and
+    // `harness-seat-binding` are its two invariant steps between the namespace
+    // tree and the prompt-conformance scan.
+    expect(steps.length).toBe(16);
     expect(steps.slice(0, NAMED_CHECKS.length)).toEqual(NAMED_CHECKS.map((name) => `pnpm ${name}`));
     expect(aggregate).not.toContain("scripts/gate/");
   });
