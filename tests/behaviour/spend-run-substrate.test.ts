@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderSpendHuman } from "../../packages/core/src/domain/index";
 import { A01, A02, A06, A07, A08, A11, type AmplificationCase } from "../fixtures/spend/cases";
-import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/harness";
+import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/join-fixtures";
 
 const foldOf = (testCase: AmplificationCase, label: string) => {
   const folded = foldSeed(testCase.seed, label);

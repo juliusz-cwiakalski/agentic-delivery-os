@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SPEND
 status: Current
 created: 2026-11-07
-last_updated: 2026-11-26
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
-summary: "The Learn-family spend read side: the read-only `spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--window-evidence --from <iso> --through <iso>] [--json]` command folding the closeout-captured harness.telemetry session-group and capture-outcome records, the v2 per-step and session-baseline telemetry families, and phase.transition history into five-class token totals, calls, per-agent/model roll-ups, capture-time per-phase attribution with the named unknown fallback, restart counts over the union of run identities, the TDR-0011 resume-amplification ratio with the additive progressRun field and named restart-loop prefill re-pay events, the additive v2 cost totals, five-dimension breakdowns, per-phase timing summaries, the telemetry-state disclosure, the window-scoped zero-spend evidence for peak-pause episodes with its closed four-value exclusion-reason set and classified telemetry absence, the DEC-5 reconciliation disclosure against summed harness session totals at the stated 0.02 tolerance, the closed degradation disclosure, bounded deterministic human and machine output with breakdown-aware truncation, the single spend.telemetry-absent error row, and the status digest section 8 projection fed by the same fold."
+summary: "The Learn-family spend read side: the read-only `spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--window-evidence --from <iso> --through <iso>] [--json]` command folding the closeout-captured harness.telemetry session-group and capture-outcome records, the v2 per-step and session-baseline telemetry families, and phase.transition history into five-class token totals, calls, per-agent/model roll-ups, capture-time per-phase attribution with the named unknown fallback, restart counts over the union of run identities, the TDR-0011 resume-amplification ratio with the additive progressRun field and named restart-loop prefill re-pay events, the additive v2 cost totals, five-dimension breakdowns, per-phase timing summaries, the telemetry-state disclosure, the window-scoped zero-spend evidence for peak-pause episodes with its closed four-value exclusion-reason set and classified telemetry absence, the DEC-5 reconciliation disclosure against summed harness session totals at the stated 0.02 tolerance, the closed degradation disclosure, bounded deterministic human and machine output with breakdown-aware truncation, the single spend.telemetry-absent error row, and the status digest section 8 projection fed by the same fold; plus the `spend change` subcommand and its `delivery.spend.change.v1` projection over the delivered report and the `runId` cost join."
 links:
-  related_changes: ["GH-236", "GH-240", "GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-413"]
+  related_changes: ["GH-236", "GH-240", "GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-413", "GH-434"]
   related_decisions: ["TDR-0011", "ADR-0003", "TDR-0004", "TDR-0005", "TDR-0040"]
   contracts:
     - "packages/core/src/contracts/spend.ts"
@@ -22,7 +22,7 @@ links:
 
 ## Overview
 
-The spend read side is the Learn-family `spend` command. Its surface is exactly `<binary> spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--window-evidence --from <iso> --through <iso>] [--json]`: a deterministic, read-only fold over the event log. It reports per-ticket and per-phase tokens by class, calls, per-agent/model roll-ups, per-delivery restart counts, the resume-amplification metric with amplification events flagged by name, and the window-scoped zero-spend evidence for a parked lane. Every figure derives from verified state-ledger reads of the telemetry record families for one work-item ref plus that ref's `phase.transition` history; the command never opens a harness store, reads a session database, queries a provider, or writes state.
+The spend read side is the Learn-family `spend` command. Its surface is exactly `<binary> spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--window-evidence --from <iso> --through <iso>] [--json]`: a deterministic, read-only fold over the event log. It reports per-ticket and per-phase tokens by class, calls, per-agent/model roll-ups, per-delivery restart counts, the resume-amplification metric with amplification events flagged by name, and the window-scoped zero-spend evidence for a parked lane. Every figure derives from verified state-ledger reads of the telemetry record families for one work-item ref plus that ref's `phase.transition` history; the command never opens a harness store, reads a session database, queries a provider, or writes state. The family also carries `spend change`, the projection that adds the phase cost, the gate cost, the four figures and the `runId` join over the same report and fold ([Cost Join and `spend change`](feature-cost-join.md)).
 
 The success payload is the standard `CommandResult` envelope whose `data` carries schema identity `delivery.spend.v1` with the delivered six keys — `tokensByClass`, `perPhase[]`, `perAgent[]`, `restarts`, `amplification`, and `degradation` — plus exactly five additive v2 keys: `costTotals`, `breakdowns`, `phaseTiming`, `telemetryState`, and `reconciliation`. The additions sit beside the six keys under the unchanged identity; no v1 key is renamed, removed, or re-semanted (DEC-6). The schema identity is a declared contract constant, not a `data` key. `--amplification` adds the amplification section to the human digest; the machine envelope always carries the full amplification block. `--breakdown <field>` selects the human-emphasis breakdown dimension and changes no machine figure. `--json` is the global machine-output switch.
 
@@ -71,6 +71,7 @@ The handler owns the value grammar before any read and performs no stream write 
 | Missing flag value or unexpected positional | Refuses `input.value.rejected` (exit 1). |
 | Undeclared flag | Refuses through the shared parser as `fallback.invocation` (exit 1). |
 | `--json` | Forces the standard envelope; the handler never inspects it. |
+| `spend change [--ref <ref>] [--phase <phase>] [--by role\|phase\|gate]` | The `delivery.spend.change.v1` projection over the delivered report and the `runId` join; its own flag grammar is parsed before any read (see below). |
 | `--help` | Not a command-local flag; usage lives on the documented help surfaces. |
 
 Registration is composition-only: the command exists in a program only when its spend composition is supplied.
@@ -214,6 +215,12 @@ One new domain kind, `spend`, carries exactly one row: `spend.telemetry-absent` 
 
 Machine consumers branch on the error code, never the exit code alone. Store damage is never re-projected as telemetry-absent, and telemetry-absent is never reused for store damage.
 
+### `spend change`
+
+`spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` is a subcommand of the family and a projection of the same read and fold. It returns `delivery.spend.change.v1`, whose `report` member is the delivered `delivery.spend.v1` data unchanged and whose additive members are the phase cost, the gate cost, the four figures (`MET-TOKENS-PHASE`, `MET-TOKENS-GATE`, `MET-CATCHES-GATE`, `MET-ROUNDS-GATE`), the `runId` join with its `unattributed`, `missing` and `ambiguous` outcomes, and — where the two per-phase attributions disagree — a declared `attributionDivergence` section. The `runId` attribution is authoritative for the phase cost, the gate cost and the four figures; the embedded report's capture-time phase dimension is not. Nothing is silently preferred, reattributed or zero-filled.
+
+The subcommand parses its own flag grammar before any read: a malformed ref, an unresolvable selection when `--ref` is omitted, an out-of-vocabulary phase or breakdown, or a missing value refuses `input.value.rejected`; an undeclared flag keeps the delivered `fallback.invocation`. `--phase` filters the phase and gate entries and leaves the figures complete. A landed change is read from the committed change folder and the state ledger with no worktree, so the report renders after the merge and the worktree removal, and a record that is gone appears in `missing`. The delivered `spend [--ref]` output and grammar are unchanged; `spend change` is not an alias. The join and the divergence rule are specified in [Cost Join and `spend change`](feature-cost-join.md).
+
 ### Status digest collaboration
 
 Status digest section 8 `spend` is a collector section fed by the same `readSpendLedger` call and pure fold the command consumes, over the digest's active change ref. Its delivered projections are:
@@ -244,6 +251,7 @@ The digest carries the spend projection as the section's `spend` field. The sect
 | `packages/core/src/domain/telemetry-attribution.ts` | Pure attribution | Five-dimension attribution from the injected economics and audit identity; absent dimensions excluded with `unattributable-step`, never defaulted. |
 | `packages/core/src/domain/spend.ts` | Pure fold | Five-class sums with null exclusion, degradation accounting, per-agent roll-ups, capture-time phase attribution, restart counts, the TDR-0011 amplification formula, the v2 breakdown/cost/timing/telemetry-state/reconciliation additions, bounding, and the status-digest projection. Zero I/O, clock, or randomness. |
 | `packages/core/src/domain/spend-text.ts` | Human renderer | The bounded deterministic human digest, telemetry-state and reconciliation lines, breakdown sections, disclosure lines, amplification emphasis section, and truncation marker. |
+| `packages/core/src/domain/spend-join.ts`, `spend-change.ts`, `spend-change-text.ts` | The `runId` cost join, the `delivery.spend.change.v1` projection and its bounded digest | Attribution of each record to exactly one phase or gate, the four figures, the divergence disclosure, and the subcommand's render; see [Cost Join](feature-cost-join.md). |
 | `packages/cli/src/commands/spend.ts` | Command definition | The locked grammar, value validation before any read, default-ref resolution, human render and failure hooks. No stream write and no exit choice. |
 | `packages/cli/src/edge.ts` | CLI edge | Composition of the read-only state and local-context seams, the command runtime, and the status digest's spend projection over the same fold. |
 
@@ -317,6 +325,7 @@ Behaviour suites live under `tests/behaviour/spend-*.test.ts` and `tests/behavio
 | Behaviour — v2 read side | `spend-v2-breakdown`, `spend-v2-fold-basis`, `spend-v2-v1-compat`, `spend-v2-refusals`, `spend-reconciliation` | Five-dimension breakdowns summing to the totals, the reading-basis matrix (stream ingest, closeout capture, combined), the unchanged six v1 keys, the pre-read `--breakdown` refusal, and the R-01..R-08 reconciliation matrix with the stated tolerance and one verdict. |
 | Behaviour — window evidence | `spend-zero-window` | The present-zero reading with its named basis, the classified absence that never renders zero, the inclusive boundary scoping with named exclusions, the seeded mid-window breach that proves the count falsifiable, and the multi-ref render proof (TC-SPEND-035): the reading reports exactly the requested ref's steps on a ledger holding several refs' telemetry, with foreign steps in neither matched nor excluded set. |
 | Behaviour — consumer citation | `brief-spend-citation`, `retro-telemetry-evidence` | The declared brief spend surface and the declared `spend-telemetry` retro source, including the classified absence. |
+| Behaviour — change projection | `spend-change-live`, `spend-change-landed`, `spend-change-selection`, `spend-change-refusals`, `spend-join-*`; `tests/checks/spend-change-bounds`, `spend-join-determinism`, `spend-join-performance`, `spend-join-privacy` | The `delivery.spend.change.v1` projection, the four figures from the join, the divergence disclosure, the selection and refusal matrix, the landed read without a worktree, and the join's bounds and privacy. |
 | Behaviour — cross-cutting honesty | `telemetry-disclosure`, `telemetry-determinism`, `telemetry-privacy`, `telemetry-audit-compose` | State and tolerance on every render path, byte-identical repeats with zero model calls, aggregate-only records and reports, and the invocation audit with a failing-write control. |
 | Checks — hermeticity, conformance, mutants | `tests/checks/telemetry-hermetic`, `telemetry-mutants`, `privacy-literals`; `tests/structure/telemetry-contract`, `telemetry-imports` | Offline posture across every new suite, the ten disabling honesty mutants, brand neutrality, record-kind and schema patterns, error-table sync, and the live exit-code and forbidden-literal scans. |
 | Golden | `tests/golden/spend` | Healthy, restart-loop, degraded, and over-cap machine and human bytes, never rewritten by the suite. |
@@ -367,6 +376,8 @@ The command writes nothing and retains nothing. Its recurring cost is the local 
 | Amplification event | A named `restart-loop prefill re-pay` flag attributing a superseded run's spend as re-paid, with its window and `tokensWasted`. |
 | Degradation | The disclosure block counting records with null classes or closed-vocabulary warnings and their reasons. |
 | `state-log` | The status-digest evidence source id naming state-ledger-derived sections. |
+| `runId` join | The attribution of a telemetry record to exactly one phase or gate event by its run identity, with explicit unattributed, missing and ambiguous outcomes. |
+| `spend change` | The projection subcommand returning `delivery.spend.change.v1` for a live or landed change; not an alias of `spend`. |
 
 ## Related
 
@@ -381,4 +392,5 @@ The command writes nothing and retains nothing. Its recurring cost is the local 
 - [PM-Notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md) — the `phase.transition` history.
 - [Glossary](../../overview/glossary.md) — repository-wide terms.
 - [TDR-0011](../../decisions/TDR-0011-spend-resume-amplification-v0-formula.md) — the amplification formula, amendment, and stability contract.
-- Change record: `doc/changes/2026-11/2026-11-07--GH-236--spend-read-side/`.
+- [Cost Join and `spend change`](feature-cost-join.md) — the `runId` join, the four figures and the `delivery.spend.change.v1` projection.
+- Change record: `doc/changes/2026-11/2026-11-07--GH-236--spend-read-side/`, and `doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/` for the change projection.

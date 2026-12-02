@@ -17,7 +17,7 @@ import {
   seedSpend,
   spendRuntimeOver,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 import { P12, T1, T2, T3 } from "../fixtures/spend/transitions";
 
 const seed = {

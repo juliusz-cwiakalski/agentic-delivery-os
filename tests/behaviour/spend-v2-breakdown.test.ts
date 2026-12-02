@@ -13,7 +13,7 @@ import {
   SPEND_V2_DATA_KEYS,
   type HarnessTokenClass,
 } from "../../packages/core/src/contracts/index";
-import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/harness";
+import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/join-fixtures";
 import {
   AGENT_ROLE,
   LANE,

@@ -10,13 +10,20 @@
  * `fallback.invocation`. The handler performs no stream write and chooses no
  * exit code. `--json` is a global flag the handler never inspects.
  */
-import { renderSpendHuman } from "@delivery-os/core";
+import {
+  isSpendChangeBreakdown,
+  buildSpendChangeReport,
+  renderSpendChangeHuman,
+  renderSpendHuman,
+} from "@delivery-os/core";
 import {
   type BrandIdentity,
   CANONICAL_PHASE_IDS,
   type PmNotesPhaseId,
   SPEND_BREAKDOWN_FIELDS,
   SPEND_BREAKDOWN_FLAG,
+  SPEND_CHANGE_FLAGS,
+  SPEND_CHANGE_SCHEMA_ID,
   SPEND_FLAGS,
   SPEND_HUMAN_AMPLIFICATION_FLAG,
   SPEND_WINDOW_EVIDENCE_FLAG,
@@ -26,6 +33,9 @@ import {
   type SpendBreakdownField,
   type SpendCommandRuntime,
   type SpendReport,
+  type SpendChangeBreakdown,
+  type SpendChangeReport,
+  type SpendChangeSelection,
   type SpendSelection,
   type SpendTruncation,
   type SpendWindowEvidence,
@@ -56,6 +66,82 @@ const isBreakdownField = (value: string): value is SpendBreakdownField =>
 const reject = (detail: string): { readonly error: unknown } => ({
   error: { kind: "input", code: "input.value.rejected", summary: `spend: ${detail}` },
 });
+
+const unknownFlag = (): { readonly error: unknown } => ({
+  error: { kind: "fallback", code: "fallback.invocation" },
+});
+
+const isSpendChangeFlag = (token: string): boolean =>
+  (SPEND_CHANGE_FLAGS as readonly string[]).includes(token);
+
+/**
+ * `spend change` (GH-434 F-8): its own flag grammar, parsed here before any
+ * read; an out-of-vocabulary phase or breakdown refuses `input.value.rejected`
+ * before the runtime is called, and the delivered `spend` grammar is untouched.
+ */
+const changeHandler = (
+  runtime: SpendCommandRuntime,
+  tokens: readonly string[],
+): { readonly data?: unknown; readonly error?: unknown } => {
+  let ref: string | undefined;
+  let phase: PmNotesPhaseId | undefined;
+  let by: SpendChangeBreakdown | undefined;
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) continue;
+    if (!isSpendChangeFlag(token)) {
+      return token.startsWith("--") ? unknownFlag() : reject(`unexpected positional "${token}"`);
+    }
+    const value = tokens[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      return reject(`missing value for "${token}"`);
+    }
+    index += 1;
+    if (token === "--ref") {
+      if (!REF_PATTERN.test(value)) {
+        return reject(`invalid ref "${value}"; expected the canonical uppercase shape`);
+      }
+      ref = value;
+      continue;
+    }
+    if (token === "--phase") {
+      if (!isCanonicalPhase(value)) {
+        return reject(
+          `unknown phase "${value}"; declared phases: ${CANONICAL_PHASE_IDS.join(", ")}`,
+        );
+      }
+      phase = value;
+      continue;
+    }
+    if (!isSpendChangeBreakdown(value)) {
+      return reject("unknown breakdown; declared values: role, phase, gate");
+    }
+    by = value;
+  }
+  const active = ref ?? runtime.resolveActiveRef().ref;
+  if (active === null) {
+    return reject("no active change context; pass --ref <ref>");
+  }
+  if (runtime.change === undefined) {
+    return reject("spend change is not composed in this runtime");
+  }
+  const selection: SpendChangeSelection = {
+    workItemRef: active,
+    ...(phase === undefined ? {} : { phase }),
+    ...(by === undefined ? {} : { breakdown: by }),
+  };
+  const outcome = runtime.change(selection);
+  if (!outcome.ok) return { error: outcome.error };
+  return {
+    data: buildSpendChangeReport({
+      ref: active,
+      report: outcome.report,
+      join: outcome.join,
+      ...(phase === undefined ? {} : { phase }),
+      ...(by === undefined ? {} : { breakdown: by }),
+    }),
+  };
+};
 
 /** The selection summary the classified absence names. */
 const selectionText = (selection: SpendSelection): string =>
@@ -121,9 +207,20 @@ const renderWindowEvidence = (data: SpendWindowEvidence, brand: BrandIdentity): 
 /** Build the spend command definition over the injected runtime. */
 export const createSpendCommandDefinition = (runtime: SpendCommandRuntime): CommandDefinition => ({
   flags: [...SPEND_FLAGS],
+  // The handler parses the whole argv itself: the delivered forms keep their
+  // exact refusals and `spend change` carries its own subcommand grammar.
+  acceptsAnyFlag: true,
   positionals: { max: 8 },
   humanText: (data: unknown, brand: BrandIdentity): string | undefined => {
     if (isWindowEvidence(data)) return renderWindowEvidence(data, brand);
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      !Array.isArray(data) &&
+      (data as { readonly schemaId?: unknown }).schemaId === SPEND_CHANGE_SCHEMA_ID
+    ) {
+      return renderSpendChangeHuman(data as SpendChangeReport);
+    }
     const report = data as HumanAnnotatedReport;
     return renderSpendHuman(report, {
       brand,
@@ -136,6 +233,7 @@ export const createSpendCommandDefinition = (runtime: SpendCommandRuntime): Comm
     renderFailure(error, brand),
   handler: async (invocation) => {
     const tokens = invocation.argv;
+    if (tokens[1] === "change") return changeHandler(runtime, tokens);
     let ref: string | undefined;
     let phase: PmNotesPhaseId | undefined;
     let breakdown: SpendBreakdownField | undefined;
@@ -162,6 +260,10 @@ export const createSpendCommandDefinition = (runtime: SpendCommandRuntime): Comm
         token !== SPEND_WINDOW_FROM_FLAG &&
         token !== SPEND_WINDOW_THROUGH_FLAG
       ) {
+        // An undeclared flag keeps the delivered fallback.invocation identity
+        // (now classified in the handler, because the handler owns the grammar);
+        // a stray positional stays input.value.rejected.
+        if (token.startsWith("--")) return unknownFlag();
         return reject(`unexpected positional "${token}"`);
       }
       const value = tokens[index + 1];

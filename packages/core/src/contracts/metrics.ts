@@ -416,6 +416,90 @@ export type MetricsBaselineRow = {
   readonly counters: Readonly<Record<string, number>>;
 };
 
+/**
+ * The measurement-log write schema (GH-434 F-9, DEC-9): v3 is additive over v2.
+ *
+ * The v2 reader is retained for existing data; a write carries v3.
+ */
+export const MEASUREMENT_LOG_SCHEMA_VERSION = 3 as const;
+export const MEASUREMENT_LOG_READ_SCHEMA_VERSIONS = [2, 3] as const;
+
+/** The four cost figures a measurement row carries (DM-8, DEC-10). */
+export const COST_METRIC_IDS = [
+  "MET-TOKENS-PHASE",
+  "MET-TOKENS-GATE",
+  "MET-CATCHES-GATE",
+  "MET-ROUNDS-GATE",
+] as const;
+export type CostMetricId = (typeof COST_METRIC_IDS)[number];
+
+/** The `INS-` instrumentation slices the four figures resolve to (DM-8). */
+export const COST_INSTRUMENTATION_SLICE_IDS = [
+  "INS-HARNESS-TELEMETRY",
+  "INS-CAPSULE-PHASE",
+  "INS-CAPSULE-GATE",
+  "INS-CAPSULE-FINDINGS",
+] as const;
+export type CostInstrumentationSliceId = (typeof COST_INSTRUMENTATION_SLICE_IDS)[number];
+
+/** The four declared `MET-` -> `INS-` pairings (DEC-10, DM-8). */
+export const COST_METRIC_SLICES = {
+  "MET-TOKENS-PHASE": ["INS-HARNESS-TELEMETRY", "INS-CAPSULE-PHASE"],
+  "MET-TOKENS-GATE": ["INS-HARNESS-TELEMETRY", "INS-CAPSULE-GATE"],
+  "MET-CATCHES-GATE": ["INS-CAPSULE-FINDINGS", "INS-CAPSULE-GATE"],
+  "MET-ROUNDS-GATE": ["INS-CAPSULE-GATE"],
+} as const satisfies Readonly<Record<CostMetricId, readonly CostInstrumentationSliceId[]>>;
+
+/** One per-phase aggregate of a measurement cost row (appendix D). */
+export type MeasurementCostPerPhase = {
+  readonly phase: string;
+  readonly sessions: number;
+  /** Null when no attributed record carried the class: absence, never a zero. */
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly cacheTokens: number | null;
+  readonly minutes: number | null;
+};
+
+/** One per-seat harness/model identity of a measurement cost row (appendix D). */
+export type MeasurementCostPerSeat = {
+  readonly harness: string;
+  readonly model: string;
+};
+
+/** One per-gate aggregate of a measurement cost row (appendix D). */
+export type MeasurementCostPerGate = {
+  readonly gateSet: string;
+  readonly rounds: number;
+  readonly findingsByCategory: Readonly<Record<string, number>>;
+  readonly materiality: Readonly<Record<string, number>>;
+};
+
+/** The committed provenance of a host-local-captured cost row (DEC-14). */
+export type MeasurementCostProvenance = {
+  readonly capsuleEventKeys: readonly string[];
+  readonly runIds: readonly string[];
+};
+
+/** The additive cost block of one measurement row (DM-8, appendix D). */
+export type MeasurementCostBlock = {
+  readonly status: MetricStatus;
+  readonly fourFigures: Readonly<Record<CostMetricId, number>>;
+  readonly perPhase: readonly MeasurementCostPerPhase[];
+  readonly perSeat: readonly MeasurementCostPerSeat[];
+  readonly perGate: readonly MeasurementCostPerGate[];
+  readonly provenance: MeasurementCostProvenance;
+  readonly missingSource?: string;
+};
+
+/** One `changes[]` row of the v3 log: one row per change folder (DM-8). */
+export type MeasurementChangeRow = {
+  readonly ref: string;
+  readonly change_folder: string | null;
+  readonly pm_notes?: string;
+  readonly cost: MeasurementCostBlock;
+};
+
 /** The parsed committed baseline document (F-2). */
 export type MetricsBaselineDocument = {
   readonly sourceCommit: string;

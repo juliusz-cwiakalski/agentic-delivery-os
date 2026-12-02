@@ -12,9 +12,11 @@
  * `lint.phases.divergent`. Detection never repairs a document.
  */
 import {
+  canonicalOpenItemsBytes,
   comparedPhaseCount,
   firstPhaseDivergence,
   lintPmNotes,
+  parseOpenItemsValue,
   type PhaseDivergence,
   type PmNotesLintFinding,
   validatePlan,
@@ -60,12 +62,26 @@ export type LintRegistryRead =
     }
   | { readonly ok: false; readonly error: StateFailure };
 
+/** The open-items target read: verified-empty, bytes, or a classified damage. */
+export type LintOpenItemsRead =
+  | { readonly ok: true; readonly file: string; readonly bytes: string; readonly value: unknown }
+  | { readonly ok: false; readonly reason: "missing" }
+  | {
+      readonly ok: false;
+      readonly reason: "malformed";
+      readonly file: string;
+      readonly detail?: string;
+    }
+  | { readonly ok: false; readonly error: StateFailure };
+
 /** Everything the lint surface reads; all I/O and state access is injected. */
 export type LintCommandRuntime = {
   readonly readPmNotes: (changeRef: string) => LintPmNotesRead;
   readonly readRegistry: (changeRef: string) => LintRegistryRead;
   /** The additive plan target: absent when the surface is not configured. */
   readonly readPlan?: (changeRef: string) => PlanArtifactRead;
+  /** The additive open-items target: the tool-written change-folder store. */
+  readonly readOpenItems?: (changeRef: string) => LintOpenItemsRead;
   readonly parseYaml?: PlanYamlParser;
 };
 
@@ -249,8 +265,83 @@ const planTarget = (
  * invocation targets pm-notes; `--registry` targets the registry; both flags
  * target both, checked pm-notes first so the first failure wins.
  */
+type OpenItemsTargetOutcome =
+  | { readonly ok: true; readonly data: Record<string, unknown> }
+  | { readonly ok: false; readonly error: Record<string, unknown> };
+
+/**
+ * The `--open-items` target (GH-434 F-5, AC-F5-1): schema conformance and the
+ * canonical-divergence verdict. An absent file is verified-empty, never a
+ * failure; a non-canonical emission is `change.canonical.diverges`; a schema
+ * failure is `change.schema.invalid`. The target never repairs.
+ */
+const openItemsTarget = (
+  runtime: LintCommandRuntime,
+  changeRef: string,
+): OpenItemsTargetOutcome => {
+  if (runtime.readOpenItems === undefined) {
+    return {
+      ok: false,
+      error: {
+        kind: "lint",
+        code: LINT_DOCUMENT_UNREADABLE_CODE,
+        summary: "the open-items target is not configured",
+      },
+    };
+  }
+  const read = runtime.readOpenItems(changeRef);
+  if (!read.ok) {
+    if ("error" in read) {
+      const failure = read.error;
+      return {
+        ok: false,
+        error: {
+          kind: failure.kind,
+          code: failure.code,
+          consequence: failure.consequence,
+          location: failure.location,
+        },
+      };
+    }
+    if (read.reason === "missing") {
+      return { ok: true, data: { target: "open-items", changeRef, verdict: "absent" } };
+    }
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: "change.schema.invalid",
+        summary: `the open-items document ${read.file} is not readable (${read.detail ?? read.reason})`,
+      },
+    };
+  }
+  const parsed = parseOpenItemsValue(read.value);
+  if (!parsed.ok) {
+    const first = parsed.issues[0];
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: "change.schema.invalid",
+        summary: `${read.file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+      },
+    };
+  }
+  if (canonicalOpenItemsBytes(parsed.document) !== read.bytes) {
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: "change.canonical.diverges",
+        summary: `${read.file}: the document does not re-emit its canonical bytes; run state repair`,
+      },
+    };
+  }
+  return { ok: true, data: { target: "open-items", changeRef, verdict: "valid", file: read.file } };
+};
+
 export const createLintCommandDefinition = (runtime: LintCommandRuntime): CommandDefinition => ({
-  flags: ["--pm-notes", "--registry"],
+  flags: ["--pm-notes", "--registry", "--open-items"],
   positionals: { max: 2 },
   humanSuccess: true,
   exitProjection: (data) => {
@@ -281,7 +372,9 @@ export const createLintCommandDefinition = (runtime: LintCommandRuntime): Comman
     }
     const changeRef = positionals[0] as string;
     const registrySelected = flags["--registry"] === true;
-    const pmNotesSelected = flags["--pm-notes"] === true || !registrySelected;
+    const openItemsSelected = flags["--open-items"] === true;
+    const pmNotesSelected =
+      flags["--pm-notes"] === true || !(registrySelected || openItemsSelected);
     const targets: Record<string, unknown>[] = [];
     let document: unknown;
     let fold: PhaseStateProjection | undefined;
@@ -295,6 +388,11 @@ export const createLintCommandDefinition = (runtime: LintCommandRuntime): Comman
       const result = registryTarget(runtime, changeRef);
       if (!result.ok) return { error: result.error };
       fold = result.fold;
+      targets.push(result.data);
+    }
+    if (openItemsSelected) {
+      const result = openItemsTarget(runtime, changeRef);
+      if (result.ok === false) return { error: result.error };
       targets.push(result.data);
     }
     // The both-target comparison runs only after both conformance checks passed,

@@ -19,9 +19,9 @@ import {
 } from "../fixtures/ceremony/comparison/baseline";
 
 describe("golden: the committed ceremony-share comparison", () => {
-  test("the log is schema version 2 with an additive comparisons list", () => {
+  test("the log is schema version 3 with an additive comparisons list", () => {
     const log = readCommittedLog();
-    expect(log.schema_version).toBe(2);
+    expect(log.schema_version).toBe(3);
     expect(Array.isArray(log.comparisons)).toBe(true);
     expect(log.comparisons).toHaveLength(1);
     expect(ceremonyShareRow().value).toBe(0.406648);

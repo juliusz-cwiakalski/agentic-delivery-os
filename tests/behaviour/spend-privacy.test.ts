@@ -13,7 +13,7 @@ import {
   SYNTHETIC_BRAND,
   tokens,
   warning,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const CANARY = "CANARY-prompt-transcript-diff-8f3a";
 

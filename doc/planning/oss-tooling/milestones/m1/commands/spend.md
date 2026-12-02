@@ -74,6 +74,31 @@ output at most 200 lines and 16 384 UTF-8 bytes. Truncation drops trailing
 with a recorded `truncated` marker; totals, restarts, ratio, and
 `progressRun` are never truncated.
 
+## `spend change`
+
+`spend change [--ref <ref>] [--phase <phase>] [--by role|phase|gate]` reports one
+change's cost: the delivered `delivery.spend.v1` report embedded unchanged, plus
+the phase cost, the gate cost, the four figures and the `runId` join.
+
+The subcommand carries its own flag grammar and is parsed by its handler before
+the family's shared flag validation; the delivered `spend` grammar above is
+unchanged. With `--ref` omitted it resolves the active change in a lane; a
+landed change outside a lane requires `--ref`, and an unresolvable selection or
+an out-of-vocabulary `--phase`/`--by` is `input.value.rejected` before any read.
+
+The machine identity is `delivery.spend.change.v1`. The `runId` attribution is
+authoritative for the phase cost, the gate cost and the four figures; the
+embedded report's capture-time phase dimension is not. Where the two disagree,
+the payload carries the declared `attributionDivergence` section with the
+per-phase delta and counts, and never silently prefers one attribution. The four
+figures are `MET-TOKENS-PHASE`, `MET-TOKENS-GATE`, `MET-CATCHES-GATE` and
+`MET-ROUNDS-GATE`.
+
+A telemetry record is attributed to exactly one phase or gate event or listed as
+`unattributed`/`ambiguous`; a phase or gate event with no record is `missing`
+with its dimension, `runId` and reason — never zero. A landed change reads from
+the committed change folder and the state ledger with no worktree.
+
 ## EXIT STATUS
 
 0 reported (including a capture-outcome-only store and the degenerate

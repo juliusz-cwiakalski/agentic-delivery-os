@@ -1,0 +1,334 @@
+/**
+ * The one typed-write transaction (GH-434 F-4; AC-F4-1..AC-F4-6, AC-F1-3,
+ * AC-F1-4, AC-F6-1, AC-F6-2, AC-F10-3, AC-G1-1, AC-G1-3).
+ *
+ * The declared order runs exactly once per attempt: resolve, lock, idempotency
+ * receipt, committed-blob comparison, expected revision, expected generation,
+ * role, full validation, canonical bytes through a same-directory temporary and
+ * rename, the optional state event, stage only the written files and commit
+ * through the delivered primitive, release the lock, report. Every refusal
+ * returns before any byte is visible, and a late refusal restores the previous
+ * bytes.
+ */
+import {
+  type CapsuleEventKind,
+  type CapsulePayload,
+  CHANGE_WRITER_ROLES,
+  type ChangeClockPort,
+  type ChangeCommitRequest,
+  type ChangeGenerationInput,
+  type ChangeLockPort,
+  type ChangeOpenItemsDocument,
+  type ChangeRepositoryPort,
+  type ChangeStorePort,
+  type ChangeWriteReport,
+  type ChangeWriterRole,
+} from "#contracts";
+import { computeChangeGeneration } from "./change-generation.js";
+import { acquireChangeLock, type ChangeLockAcquisition } from "./change-lock.js";
+import {
+  type ChangeIssue,
+  type ChangeOpenItemsParseResult,
+  canonicalOpenItemsBytes,
+  parseOpenItemsValue,
+} from "./change-open-items.js";
+
+/** The capsule append the transaction performs for a state-carrying write. */
+export type ChangeStateEvent = {
+  readonly kind: CapsuleEventKind;
+  readonly eventKey: string;
+  readonly payload: CapsulePayload;
+};
+
+/** The injected capsule append runtime (the delivered append path). */
+export type ChangeCapsulePort = {
+  readonly append: (
+    request: ChangeStateEvent & { readonly changeRef: string },
+  ) =>
+    | { readonly ok: true; readonly appended: boolean }
+    | { readonly ok: false; readonly code: string; readonly detail: string };
+};
+
+/** The generation facts the runtime reads under the lock (DM-4). */
+export type ChangeGenerationFacts = {
+  readonly eventCount: number;
+  readonly tailEventKey?: string;
+  readonly artifacts: readonly { readonly name: string; readonly contentHash: string }[];
+};
+
+/** One typed write. Every dependency is injected; nothing is ambient. */
+export type ChangeWriteRequest = {
+  readonly changeRef: string;
+  readonly role: ChangeWriterRole;
+  readonly idempotencyKey: string;
+  readonly expectedRevision?: number;
+  readonly expectedGeneration?: string;
+  readonly generatedBy: string;
+  /** The pure transform from the current document to the next one. */
+  readonly mutate: (current: ChangeOpenItemsDocument) => ChangeOpenItemsDocument;
+  readonly message: { readonly subject: string; readonly body?: string };
+  readonly stateEvent?: ChangeStateEvent;
+};
+
+/** The runtime the transaction consumes. */
+export type ChangeTransactionRuntime = {
+  readonly clock: ChangeClockPort;
+  readonly store: ChangeStorePort;
+  readonly repository: ChangeRepositoryPort;
+  readonly decode: (text: string) => unknown;
+  readonly lockPath: string;
+  readonly lock: {
+    readonly port: ChangeLockPort;
+    readonly sleep: (milliseconds: number) => void;
+    readonly maxAttempts?: number;
+    readonly retryMs?: number;
+    readonly stalenessMs?: number;
+  };
+  readonly generationFacts: (folder: string) => ChangeGenerationFacts;
+  /** The whole-file validation (schema, grammar, references, policy, secrets). */
+  readonly validate: (document: ChangeOpenItemsDocument) => readonly ChangeIssue[];
+  readonly capsule?: ChangeCapsulePort;
+};
+
+/** One refusal the transaction returns; every code is a declared identity. */
+export type ChangeTransactionRefusal = {
+  readonly ok: false;
+  readonly code: string;
+  readonly detail: string;
+  readonly field?: string;
+  readonly observedRevision?: number;
+  readonly observedGeneration?: string;
+  readonly attempts?: number;
+  readonly ageMs?: number;
+  readonly overStale?: boolean;
+};
+
+/** The transaction outcome. */
+export type ChangeTransactionOutcome =
+  | {
+      readonly ok: true;
+      readonly report: ChangeWriteReport;
+      readonly document: ChangeOpenItemsDocument;
+      readonly lock: ChangeLockAcquisition;
+    }
+  | ChangeTransactionRefusal;
+
+const refusal = (
+  code: string,
+  detail: string,
+  extra: Omit<ChangeTransactionRefusal, "ok" | "code" | "detail"> = {},
+): ChangeTransactionRefusal => ({ ok: false, code, detail, ...extra });
+
+const generationOf = (changeRef: string, facts: ChangeGenerationFacts): string =>
+  computeChangeGeneration({
+    changeRef,
+    eventCount: facts.eventCount,
+    ...(facts.tailEventKey === undefined ? {} : { tailEventKey: facts.tailEventKey }),
+    artifacts: facts.artifacts,
+  } satisfies ChangeGenerationInput);
+
+const parseCurrent = (
+  runtime: ChangeTransactionRuntime,
+  file: string | undefined,
+): ChangeOpenItemsParseResult | undefined => {
+  if (file === undefined) return undefined;
+  const text = runtime.store.read(file);
+  if (text === undefined) return undefined;
+  return parseOpenItemsValue(runtime.decode(text)) as ChangeOpenItemsParseResult;
+};
+
+/**
+ * Run one typed write.
+ *
+ * The transaction is total: every path returns an outcome, the lock is always
+ * released, and a refusal never leaves a byte behind.
+ */
+export const runChangeWrite = async (
+  runtime: ChangeTransactionRuntime,
+  request: ChangeWriteRequest,
+): Promise<ChangeTransactionOutcome> => {
+  if (!(CHANGE_WRITER_ROLES as readonly string[]).includes(request.role)) {
+    return refusal("change.schema.invalid", `role "${request.role}" is not declared`);
+  }
+  const resolved = runtime.store.resolve(request.changeRef);
+  if (!resolved.ok) return refusal(resolved.code, resolved.detail);
+
+  const lock = acquireChangeLock({
+    changeRef: request.changeRef,
+    path: runtime.lockPath,
+    port: runtime.lock.port,
+    sleep: runtime.lock.sleep,
+    ...(runtime.lock.maxAttempts === undefined ? {} : { maxAttempts: runtime.lock.maxAttempts }),
+    ...(runtime.lock.retryMs === undefined ? {} : { retryMs: runtime.lock.retryMs }),
+    ...(runtime.lock.stalenessMs === undefined ? {} : { stalenessMs: runtime.lock.stalenessMs }),
+  });
+  if (!lock.ok) {
+    return refusal(lock.code, "another writer holds the per-change lock", {
+      attempts: lock.attempts,
+      ...(lock.ageMs === undefined ? {} : { ageMs: lock.ageMs }),
+      overStale: lock.overStale,
+    });
+  }
+
+  try {
+    const currentBytes = runtime.store.read(resolved.file);
+    const currentParse = parseCurrent(runtime, resolved.file);
+    if (currentParse !== undefined && !currentParse.ok) {
+      return refusal(
+        "change.schema.invalid",
+        "the stored document is not a valid open-items file",
+        {
+          ...(currentParse.issues[0]?.field === undefined
+            ? {}
+            : { field: currentParse.issues[0].field }),
+        },
+      );
+    }
+    const current = currentParse?.document;
+
+    // 3. Idempotency receipt: a replay returns the recorded result and writes nothing.
+    if (current?.receipt?.key === request.idempotencyKey) {
+      const facts = runtime.generationFacts(resolved.folder);
+      const generation = generationOf(request.changeRef, facts);
+      return {
+        ok: true,
+        lock,
+        document: current,
+        report: {
+          changeRef: request.changeRef,
+          file: resolved.file,
+          revisionBefore: current.revision,
+          revisionAfter: current.revision,
+          generationBefore: generation,
+          generationAfter: generation,
+          idempotencyKey: request.idempotencyKey,
+          lintVerdict: "clean",
+          replayed: true,
+        },
+      };
+    }
+
+    // 4. Committed-blob comparison: a hand edit is refused before anything else.
+    const committed = runtime.store.committedBlob(resolved.file);
+    if (committed !== undefined && committed !== (currentBytes ?? undefined)) {
+      return refusal(
+        "change.file.diverges",
+        "the stored file no longer matches its committed blob",
+      );
+    }
+
+    // 5. Expected revision.
+    const revisionBefore = current?.revision ?? 0;
+    if (request.expectedRevision !== undefined && request.expectedRevision !== revisionBefore) {
+      return refusal("change.revision.stale", "the expected revision is not the stored revision", {
+        observedRevision: revisionBefore,
+      });
+    }
+
+    // 6. Expected state generation.
+    const beforeFacts = runtime.generationFacts(resolved.folder);
+    const generationBefore = generationOf(request.changeRef, beforeFacts);
+    if (
+      request.expectedGeneration !== undefined &&
+      request.expectedGeneration !== generationBefore
+    ) {
+      return refusal("change.generation.stale", "the expected generation is not the observed one", {
+        observedGeneration: generationBefore,
+      });
+    }
+
+    // 7-9. Role (typed), the pure transform, and the whole-file validation.
+    const base =
+      current ??
+      ({
+        schemaVersion: "change.open-items.v1",
+        changeRef: request.changeRef,
+        revision: 0,
+        generatedBy: request.generatedBy,
+        blockers: [],
+        questions: [],
+        decisions: [],
+      } satisfies ChangeOpenItemsDocument);
+    const transformed = request.mutate(base);
+    // A first write creates the file at revision 1 (AC-F1-1): the absent-file
+    // base is revision 0, and the create is the content write that increments.
+    const next = transformed.revision === 0 ? { ...transformed, revision: 1 } : transformed;
+    if (next.changeRef !== request.changeRef) {
+      return refusal("change.schema.invalid", "the transform changed the change ref", {
+        field: "changeRef",
+      });
+    }
+    const issues = runtime.validate(next);
+    if (issues.length > 0) {
+      const first = issues[0];
+      return refusal("change.schema.invalid", first?.detail ?? "the document is invalid", {
+        ...(first?.field === undefined ? {} : { field: first.field }),
+      });
+    }
+
+    // 10. Canonical bytes to a same-directory temporary and rename.
+    const bytes = canonicalOpenItemsBytes(next);
+    runtime.store.writeAtomic(resolved.file, bytes);
+
+    const rollback = (): void => {
+      runtime.store.restore(resolved.file, currentBytes);
+    };
+
+    // 11. The optional state event; its refusal refuses the whole write.
+    if (request.stateEvent !== undefined) {
+      if (runtime.capsule === undefined) {
+        rollback();
+        return refusal("capsule.write-failed", "no capsule append runtime is composed");
+      }
+      const appended = runtime.capsule.append({
+        changeRef: request.changeRef,
+        kind: request.stateEvent.kind,
+        eventKey: request.stateEvent.eventKey,
+        payload: request.stateEvent.payload,
+      });
+      if (!appended.ok) {
+        rollback();
+        return refusal(appended.code, appended.detail);
+      }
+    }
+
+    // 12. Stage only the written files — the target plus the change folder's
+    //     `events.jsonl` when the state event was appended — and commit through
+    //     the delivered primitive.
+    const writtenFiles =
+      request.stateEvent === undefined
+        ? [resolved.file]
+        : [resolved.file, `${resolved.folder}/events.jsonl`];
+    const commitRequest: ChangeCommitRequest = {
+      files: writtenFiles,
+      subject: request.message.subject,
+      ...(request.message.body === undefined ? {} : { body: request.message.body }),
+    };
+    const committedResult = await runtime.repository.commit(commitRequest);
+    if (!committedResult.ok) {
+      rollback();
+      return refusal(committedResult.code, committedResult.detail);
+    }
+
+    const afterFacts = runtime.generationFacts(resolved.folder);
+    return {
+      ok: true,
+      lock,
+      document: next,
+      report: {
+        changeRef: request.changeRef,
+        file: resolved.file,
+        commitSha: committedResult.sha,
+        revisionBefore,
+        revisionAfter: next.revision,
+        generationBefore,
+        generationAfter: generationOf(request.changeRef, afterFacts),
+        idempotencyKey: request.idempotencyKey,
+        lintVerdict: "clean",
+        replayed: false,
+      },
+    };
+  } finally {
+    runtime.lock.port.release(runtime.lockPath);
+  }
+};

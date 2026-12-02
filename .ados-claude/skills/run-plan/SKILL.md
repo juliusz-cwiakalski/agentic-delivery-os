@@ -101,7 +101,7 @@ For each selected phase:
    e. Run the phase's declared tests and quick validations.
 3. Close the phase:
    a. Run the phase's declared quality evidence; capture PASS/FAIL.
-   b. Append one pm-notes `notes:` entry naming the plan phase id, commit hash, and test result. Never write progress into the plan and never add a `tasks` key.
+   b. Append one pm-notes `notes:` entry naming the plan phase id, commit hash, and test result. Never write progress into the plan and never add a `tasks` key. If the phase cannot close, publish the blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).
    c. Commit with `commit <workItemRef>`, using actual values for the outcome, supported `why` from the spec/plan, and observed verification.
    d. At the lifecycle delivery boundary, run `phase complete <workItemRef> delivery` (with `--no-commit` when the request carries `"no commit"`).
 4. Stop after phasesToRun. If askForReview=true, pause with a summary.
@@ -116,7 +116,7 @@ For each selected phase:
 </commit_rules>
 
 <partial_failure_policy>
-<rule>After 3 fix attempts: record the partial state in a pm-notes `notes:` entry and publish a typed blocker with `blockers publish`.</rule>
+<rule>After 3 fix attempts: record the partial state in a pm-notes `notes:` entry and publish a typed blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).</rule>
 <rule>Do not report an acceptance criterion PASSED when behavior is deferred.</rule>
 <rule>Commit the partial progress through the primitive; pause and request guidance for the blocking failure.</rule>
 </partial_failure_policy>

@@ -76,10 +76,40 @@ import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harne
 
 const ROOT = process.cwd();
 
-const contractFiles = (): readonly string[] =>
+const contractFiles = (): readonly { readonly file: string; readonly text: string }[] =>
   readdirSync(join(ROOT, "packages/core/src/contracts"))
     .filter((file) => file.endsWith(".ts"))
-    .map((file) => readFileSync(join(ROOT, "packages/core/src/contracts", file), "utf8"));
+    .map((file) => ({
+      file,
+      text: readFileSync(join(ROOT, "packages/core/src/contracts", file), "utf8"),
+    }));
+
+/**
+ * The fold-input names and folded kinds the contract module declares on purpose
+ * (spec appendix E): a matched literal that is one of them is a requirement, not
+ * an invented identity. Every other match still fails, and the canary below
+ * proves the recognizer is not a blanket exemption.
+ */
+const declaredFoldLiterals = async (): Promise<ReadonlySet<string>> => {
+  const { CAPSULE_FOLD_INPUTS } = await import("../../packages/core/src/contracts/index");
+  const declared = new Set<string>();
+  for (const input of CAPSULE_FOLD_INPUTS) {
+    declared.add(input.input);
+    if (input.kind !== undefined) declared.add(input.kind);
+  }
+  return declared;
+};
+
+/** The quoted identity literals one forbidden pattern matches in a text. */
+const inventedIdentities = (
+  text: string,
+  forbidden: readonly RegExp[],
+  declared: ReadonlySet<string>,
+): readonly string[] =>
+  [...text.matchAll(/"([A-Za-z][A-Za-z0-9._-]*)"/gu)]
+    .map((match) => match[1] as string)
+    .filter((name) => forbidden.some((pattern) => pattern.test(`"${name}"`)))
+    .filter((name) => !declared.has(name));
 
 const parseJson = (text: string): unknown => JSON.parse(text) as unknown;
 
@@ -468,7 +498,7 @@ describe("TC-XCTR-005 closed vocabularies and bounds are exported once", () => {
     expect(parseMemberRef(fit)?.cloneKey).toBe(cloneKey);
     expect(parseMemberRef(`${fit}a`)).toBeUndefined();
 
-    const declarations = contractFiles().flatMap((text) =>
+    const declarations = contractFiles().flatMap(({ text }) =>
       [...text.matchAll(/export const ([A-Z][A-Z0-9_]*) =/gu)]
         .map((match) => match[1] as string)
         .filter((name) => name.includes("MEMBER_REF") || name === "QUEUE_MAX_REF_CHARS"),
@@ -530,6 +560,16 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-445 adds the landing-subject refusal row; the pre-change snapshot
       // is never edited for an additive row.
       "merge.landing-subject-unusable",
+      // GH-434 appends the nine typed working-state rows under one new kind.
+      "change.decision.unknown",
+      "change.file.diverges",
+      "change.canonical.diverges",
+      "change.schema.invalid",
+      "change.revision.stale",
+      "change.generation.stale",
+      "change.lock.busy",
+      "change.repair.unsafe",
+      "change.repair.not-needed",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);
@@ -550,11 +590,13 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
         .map((row) => (JSON.parse(row) as { readonly domainKind: string }).domainKind)
         .filter((kind) => kind !== "fallback"),
     );
-    expect([...DOMAIN_KINDS].sort()).toEqual([...preChangeKinds, "events", "install"].sort());
-    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 2);
+    expect([...DOMAIN_KINDS].sort()).toEqual(
+      [...preChangeKinds, "events", "install", "change"].sort(),
+    );
+    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 3);
   });
 
-  test("no member-specific identity string is invented in the contracts", () => {
+  test("no member-specific identity string is invented in the contracts", async () => {
     const forbidden = [
       /"review\.(?!verdict\b)[a-z]/u,
       /"member\.[a-z]/u,
@@ -563,9 +605,20 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       /"xrep\.[a-z]/u,
       /"cross-repository\.[a-z]/u,
     ];
-    for (const text of contractFiles()) {
-      for (const pattern of forbidden) expect(text).not.toMatch(pattern);
+    const declared = await declaredFoldLiterals();
+    for (const { file, text } of contractFiles()) {
+      expect(inventedIdentities(text, forbidden, declared), file).toEqual([]);
     }
+  });
+
+  test("the recognizer is not a blanket exemption: a planted review.invented fails", async () => {
+    const declared = await declaredFoldLiterals();
+    const planted = 'export const INVENTED = "review.invented";\n';
+    expect(inventedIdentities(planted, [/"review\.(?!verdict\b)[a-z]/u], declared)).toEqual([
+      "review.invented",
+    ]);
+    expect(declared.has("review.finding")).toBe(true);
+    expect(declared.has("review.invented")).toBe(false);
   });
 
   test("the ledger projection contract: the member record is never a ledger record", async () => {

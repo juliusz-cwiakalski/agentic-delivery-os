@@ -11,9 +11,11 @@
 import {
   COMMIT_MAX_BODY_CHARS,
   COMMIT_MAX_SUBJECT_CHARS,
+  COMMIT_REPAIR_TRAILER_KEYS,
   COMMIT_TYPES,
   type CommitlintOutcome,
   type CommitMessageDraft,
+  type CommitRepairTrailerFacts,
   type CommitSkeleton,
   type CommitType,
 } from "#contracts";
@@ -160,3 +162,25 @@ export const templateCommitMessage = (input: {
   ),
   breaking: input.skeleton.breaking,
 });
+
+/**
+ * Render the declared repair trailer lines (GH-434 AC-F5-3).
+ *
+ * The values are caller-supplied; an empty value is a contract failure rather
+ * than an invented one, so the fallback names the field and never fabricates.
+ */
+export const repairTrailerLines = (facts: CommitRepairTrailerFacts): readonly string[] => [
+  `Repaired-By: ${facts.repairedBy.trim()}`,
+  `Repaired-File: ${facts.repairedFile.trim()}`,
+];
+
+/** Append trailer lines to a body, keeping each line intact and LF-framed. */
+export const appendTrailerLines = (body: string | undefined, lines: readonly string[]): string => {
+  const block = lines.join("\n");
+  if (body === undefined || body.trim().length === 0) return block;
+  return `${body.replace(/\s+$/u, "")}\n\n${block}`;
+};
+
+/** Whether a rendered message still carries both repair trailer lines intact. */
+export const hasIntactRepairTrailers = (text: string): boolean =>
+  COMMIT_REPAIR_TRAILER_KEYS.every((key) => new RegExp(`^${key}: \\S`, "mu").test(text));

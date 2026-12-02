@@ -1,0 +1,2 @@
+{"schemaId":"delivery.capsule.event.v1","sequence":1,"eventKey":"opened","workItemRef":"GH-434","runId":"run-legacy","kind":"capsule.opened","writer":"closeout","occurredAt":"2026-11-30T10:00:00Z","payload":{"contractVersion":"delivery.capsule.v1","workItemRef":"GH-434"}}
+{"schemaId":"delivery.capsule.event.v1","sequence":2,"eventKey":"phase-1","workItemRef":"GH-434","runId":"run-legacy","kind":"phase.transition","writer":"phase","occurredAt":"2026-11-30T11:00:00Z","payload":{"phaseId":"delivery","operation":"complete","outcome":"completed"}}

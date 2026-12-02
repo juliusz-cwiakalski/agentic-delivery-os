@@ -274,6 +274,10 @@ describe("TC-METRICS-010 the real committed log is readable from the tree", () =
       "MET-CYCLE-TIME",
       "MET-CI-FAILURE-RATE",
       "MET-FALSE-SIGNAL-INCIDENTS",
+      "MET-TOKENS-PHASE",
+      "MET-TOKENS-GATE",
+      "MET-CATCHES-GATE",
+      "MET-ROUNDS-GATE",
     ]);
     // The real per-change exclusion rows are counted per closed reason.
     const cycle = read.document.rows.find((row) => row.id === "MET-CYCLE-TIME");

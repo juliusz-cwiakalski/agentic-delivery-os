@@ -343,3 +343,63 @@ export type MilestoneReadObservation =
   | { readonly observation: "observed"; readonly value: MilestoneRecord }
   | { readonly observation: "unavailable" }
   | { readonly observation: "invalid"; readonly detail: string };
+
+/**
+ * The resolved change-folder target of one typed write (GH-434 F-4, DM-1).
+ *
+ * Resolution is one month scan of the changes root: the folder and the
+ * open-items file it owns. A refusal is classified, never a created folder.
+ */
+export type ChangeStoreLocation =
+  | { readonly ok: true; readonly folder: string; readonly file: string }
+  | {
+      readonly ok: false;
+      readonly code: "capsule.folder-absent" | "capsule.folder-ambiguous";
+      readonly detail: string;
+    };
+
+/**
+ * The change-store seam the write transaction consumes (GH-434 F-4).
+ *
+ * `writeAtomic` writes a same-directory temporary and renames it over the
+ * target, so the rename is the only visibility step; `restore` puts the previous
+ * bytes back when the optional state event or the commit refuses.
+ */
+export type ChangeStorePort = {
+  readonly resolve: (changeRef: string) => ChangeStoreLocation;
+  readonly read: (file: string) => string | undefined;
+  readonly committedBlob: (file: string) => string | undefined;
+  readonly writeAtomic: (file: string, bytes: string) => void;
+  readonly restore: (file: string, bytes: string | undefined) => void;
+};
+
+/** The per-change lock seam; the lock lives outside the change folder (DEC-3). */
+export type ChangeLockPort = {
+  /** Atomically create the lock file; false when another writer holds it. */
+  readonly tryAcquire: (path: string) => boolean;
+  /** The held lock's age in milliseconds, or undefined when it is absent. */
+  readonly ageMs: (path: string) => number | undefined;
+  readonly release: (path: string) => void;
+};
+
+/** The commit the transaction hands the delivered primitive (AC-F4-1). */
+export type ChangeCommitRequest = {
+  readonly files: readonly string[];
+  readonly subject: string;
+  readonly body?: string;
+};
+
+/** The repository seam: the delivered commit primitive, never a shell-out. */
+export type ChangeRepositoryPort = {
+  readonly commit: (
+    request: ChangeCommitRequest,
+  ) => Promise<
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  >;
+};
+
+/** The injected clock the transaction stamps writes with. */
+export type ChangeClockPort = {
+  readonly nowIso: () => string;
+};

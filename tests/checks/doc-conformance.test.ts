@@ -153,6 +153,9 @@ const DOC_REQUIREMENTS: readonly {
       "phase complete",
       "phase reopen",
       "typed blocker",
+      "state repair",
+      "decisions add",
+      "open-items.yaml",
       "deliver-ticket.sh",
       "ceo-loop.sh",
     ],
@@ -426,11 +429,12 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
       "twenty-eight families",
       "twenty-nine families",
       "thirty families",
+      "thirty-two families",
     ],
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "thirty-two families",
+      "thirty-four families",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -698,9 +702,10 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "twenty-eight families",
       "twenty-nine families",
       "exactly the declared five-site inventory",
+      "thirty-two families",
     ],
     required: [
-      "thirty-two families",
+      "thirty-four families",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -741,10 +746,12 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "The table declares 176 machine identities",
       "allowlist of 75 declared identities",
       "the twelve concrete `merge` rows",
+      "The table declares 177 machine identities",
+      "The table declares 185 machine identities",
     ],
     required: [
       "install | user | false | not_landed | Build and install from the main checkout",
-      "The table declares 177 machine identities",
+      "The table declares 186 machine identities",
       "allowlist of 76 declared identities",
       "the ten `install` rows",
       "the thirteen `harness` rows",
@@ -764,8 +771,10 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "68-entry allowlist",
       "176 identities",
       "75-entry allowlist",
+      "177 identities",
+      "185 identities",
     ],
-    required: ["177 identities", "76-entry allowlist"],
+    required: ["186 identities", "76-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -795,13 +804,20 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "175 delivered rows",
       "75 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 142",
-    ],
-    required: [
       "177 entries",
       "176 delivered rows",
-      "76 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 143",
       "family count (32)",
+      "185 entries",
+      "184 delivered rows",
+      "BASELINE_ROWS.length + 151",
+    ],
+    required: [
+      "186 entries",
+      "185 delivered rows",
+      "76 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 152",
+      "family count (34)",
     ],
   },
   {
@@ -929,10 +945,10 @@ describe("GH-346 TC-INST-111/112 the page set states the delivered truth", () =>
     );
     const withoutRequired = (page: string): string | undefined =>
       page === "doc/spec/features/feature-ceremony-runner.md"
-        ? (pageText(page) ?? "").replaceAll("177 identities", "the moved count")
+        ? (pageText(page) ?? "").replaceAll("186 identities", "the moved count")
         : pageText(page);
     expect(pageClaimViolations(GH346_ROWS, withoutRequired).join("\n")).toContain(
-      "missing required phrase: 177 identities",
+      "missing required phrase: 186 identities",
     );
   });
 
@@ -1014,12 +1030,18 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "The table declares 176 machine identities",
       "the same 176 identities",
       "BASELINE_ROWS.length + 142",
+      "The table declares 177 machine identities",
+      "the same 177 identities",
+      "BASELINE_ROWS.length + 143",
+      "The table declares 185 machine identities",
+      "the same 185 identities",
+      "BASELINE_ROWS.length + 151",
     ],
     required: [
-      "177 machine identities",
-      "the same 177 identities",
+      "186 machine identities",
+      "the same 186 identities",
       "delivered-rows metric",
-      "BASELINE_ROWS.length + 143",
+      "BASELINE_ROWS.length + 152",
       "the sixteen `provider` rows",
       "provider.peak.zone-unknown",
       "provider.budget.exceeded",
@@ -1034,8 +1056,10 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "169 identities",
       "66-entry allowlist",
       "68-entry allowlist",
+      "177 identities",
+      "185 identities",
     ],
-    required: ["177 identities", "76-entry allowlist"],
+    required: ["186 identities", "76-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1052,8 +1076,14 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "176 entries",
       "175 delivered rows",
       "BASELINE_ROWS.length + 142",
+      "177 entries",
+      "176 delivered rows",
+      "BASELINE_ROWS.length + 143",
+      "185 entries",
+      "184 delivered rows",
+      "BASELINE_ROWS.length + 151",
     ],
-    required: ["177 entries", "176 delivered rows", "BASELINE_ROWS.length + 143"],
+    required: ["186 entries", "185 delivered rows", "BASELINE_ROWS.length + 152"],
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
@@ -1065,8 +1095,10 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "68 declared identities",
       "declared table total at 176 machine identities",
       "75 declared identities",
+      "declared table total at 177 machine identities",
+      "declared table total at 185 machine identities",
     ],
-    required: ["declared table total at 177 machine identities", "76 declared identities"],
+    required: ["declared table total at 186 machine identities", "76 declared identities"],
   },
   {
     page: "doc/spec/features/feature-provider-engine.md",
@@ -1582,9 +1614,10 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth and last prompt-required family",
       "The `provider` family is the twenty-eighth and last prompt-required family, appended after `loop`",
       "(`config`, `provider`, `db`, `watchdog`)",
+      "thirty-two families",
     ],
     required: [
-      "thirty-two families",
+      "thirty-four families",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the thirtieth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -1596,19 +1629,16 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
     stale: [
-      "exactly 26",
-      "at exactly 26 families",
-      "exactly 27",
-      "at exactly 27 families",
-      "exactly 28",
-      "at exactly 28 families",
+      "65-member allowlist",
       "exactly 29",
       "at exactly 29 families",
       "exactly 30",
       "at exactly 30 families",
       "the twenty-sixth prompt-required family",
+      "exactly 32",
+      "at exactly 32 families",
     ],
-    required: ["exactly 32", "at exactly 32 families", "the twenty-eighth prompt-required family"],
+    required: ["exactly 34", "at exactly 34 families", "the twenty-eighth prompt-required family"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1623,8 +1653,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "30-family mount",
       "family count (30)",
       "family-count pins read 30",
+      "32-family mount",
     ],
-    required: ["32-family mount", "twenty-fourth prompt-required command family"],
+    required: ["34-family mount", "twenty-fourth prompt-required command family"],
   },
   {
     page: "doc/00-index.md",
@@ -1634,10 +1665,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "twenty-eight-family prompt-required set",
       "twenty-nine-family prompt-required set",
       "thirty-family prompt-required set",
+      "thirty-two-family prompt-required set",
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "thirty-two-family prompt-required set",
+      "thirty-four-family prompt-required set",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -1663,10 +1695,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "with eight skip reasons",
       "Mounted as the 28th prompt-required family",
       "the prompt-required inventory is exactly 30 with `loop` 27th, `provider` 28th, `push` 29th, `sync` 30th and last, `install` 26th, and `supervise` 25th",
+      "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
     ],
     required: [
       "Mounted as the 30th prompt-required family",
-      "the prompt-required inventory is exactly 32 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `sync` 32nd and last, and `supervise` 25th",
+      "the prompt-required inventory is exactly 34 with `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `provider` 30th, `push` 31st, `state` 32nd, `decisions` 33rd, `sync` 34th and last, and `supervise` 25th",
       "`simulate --fixture <path>`",
       "`migrate legacy",
       "nine skip reasons",
@@ -2381,17 +2414,24 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the twenty-eighth prompt-required one, after `loop`",
       "the twenty-eighth prompt-required family, after",
       "the 30-family mount",
+      "the 32-family mount",
     ],
     required: [
       "the thirtieth prompt-required one, after `loop`",
       "the thirtieth prompt-required family, after",
-      "the 32-family mount",
+      "the 34-family mount",
     ],
   },
   {
     page: "doc/spec/features/feature-board.md",
-    stale: ["27-family counts", "28-family counts", "29-family counts", "30-family counts"],
-    required: ["32-family counts"],
+    stale: [
+      "27-family counts",
+      "28-family counts",
+      "29-family counts",
+      "30-family counts",
+      "32-family counts",
+    ],
+    required: ["34-family counts"],
   },
   {
     page: "doc/quality/test-specs/test-spec-loop-supervision.md",
@@ -2400,7 +2440,7 @@ const GH350_TRUTH_ROWS: readonly GH350Row[] = [
       "the prompt-required set at 30 families with `sync` last, `push` 29th, `provider` 28th, and `loop` 27th",
     ],
     required: [
-      "the prompt-required set at 32 families with `sync` last, `push` 31st, `provider` 30th, and `loop` 29th",
+      "the prompt-required set at 34 families with `sync` last, `decisions` 33rd, `state` 32nd, `push` 31st, `provider` 30th, and `loop` 29th",
     ],
   },
 ];
@@ -2464,10 +2504,10 @@ describe("GH-350 documentation truth: the mount pages state 30 families", () => 
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replaceAll("the 32-family mount", "the current mount")
+        ? (pageText(page) ?? "").replaceAll("the 34-family mount", "the current mount")
         : pageText(page);
     expect(gh350TruthViolations(GH350_TRUTH_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: the 32-family mount",
+      "missing required phrase: the 34-family mount",
     );
   });
 
@@ -3042,5 +3082,101 @@ describe("GH-419 documentation truth: the live watch shapes and the currency key
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-434 phase 10 — the three doc-sync pages: exactly one `doc/00-index.md` row
+ * each, its link resolving, and its text naming the feature. Four mutant
+ * controls prove the block non-vacuous in the suite's injected-read idiom.
+ */
+const CHG434_INDEX_PAGES = [
+  { page: "doc/spec/features/feature-open-items-store.md", name: "Open Items Store" },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    name: "Change Write Transaction",
+  },
+  { page: "doc/spec/features/feature-cost-join.md", name: "Cost Join" },
+] as const;
+
+const indexLinkOf = (page: string): string => page.replace(/^doc\//u, "");
+
+export const chg434IndexViolations = (
+  pages: readonly { readonly page: string; readonly name: string }[],
+  indexText: string,
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const rows = indexText.split("\n").filter((line) => line.trimStart().startsWith("| ["));
+  for (const { page, name } of pages) {
+    const link = indexLinkOf(page);
+    const matching = rows.filter((row) => row.includes(`](${link})`));
+    if (matching.length === 0) {
+      failures.push(`missing index row for ${page}`);
+      continue;
+    }
+    if (matching.length > 1) failures.push(`duplicate index row for ${page}`);
+    const row = matching[0] as string;
+    const target = /\]\(([^)]+)\)/u.exec(row)?.[1];
+    const resolved = target === undefined ? undefined : pageText(`doc/${target}`);
+    if (resolved === undefined) failures.push(`index row link does not resolve for ${page}`);
+    if (!row.includes(name)) failures.push(`index row does not name the feature for ${page}`);
+  }
+  return failures;
+};
+
+describe("GH-434 the three doc-sync pages are registered and indexed", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("each declared page has exactly one resolving, named index row", () => {
+    expect(chg434IndexViolations(CHG434_INDEX_PAGES, read("doc/00-index.md"), pageText)).toEqual(
+      [],
+    );
+  });
+
+  test("the three pages are each registered once and absent from the baseline", () => {
+    const registry = JSON.parse(
+      readFileSync(join(ROOT, "scripts/checks/forbidden-literals.registry.json"), "utf8"),
+    ) as { readonly registered: readonly string[] };
+    for (const { page } of CHG434_INDEX_PAGES) {
+      expect(registry.registered.filter((entry) => entry === page)).toHaveLength(1);
+    }
+    expect(registry.registered).not.toContain("doc/00-index.md");
+  });
+
+  test("the four mutant controls each fail by name", () => {
+    const index = read("doc/00-index.md");
+    const [first] = CHG434_INDEX_PAGES;
+    if (first === undefined) return;
+    const link = indexLinkOf(first.page);
+    const row = index.split("\n").find((line) => line.includes(`](${link})`)) as string;
+    const withoutRow = index
+      .split("\n")
+      .filter((line) => line !== row)
+      .join("\n");
+    expect(chg434IndexViolations([first], withoutRow, pageText).join("\n")).toContain(
+      "missing index row",
+    );
+    const duplicated = `${index}\n${row}`;
+    expect(chg434IndexViolations([first], duplicated, pageText).join("\n")).toContain(
+      "duplicate index row",
+    );
+    const unresolvedReader = (candidate: string): string | undefined =>
+      candidate === `doc/${link}` ? undefined : pageText(candidate);
+    expect(chg434IndexViolations([first], index, unresolvedReader).join("\n")).toContain(
+      "index row link does not resolve",
+    );
+    const unnamed = index
+      .replace(`](${link})`, "](spec/features/feature-open-items-store.md)")
+      .replace(row, row.replace(first.name, "An Unrelated Page"));
+    expect(chg434IndexViolations([first], unnamed, pageText).join("\n")).toContain(
+      "index row does not name the feature",
+    );
   });
 });

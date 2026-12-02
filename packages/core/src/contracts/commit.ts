@@ -463,3 +463,21 @@ export type CommitDelta =
       readonly commitSha?: string;
       readonly transitionId?: string;
     };
+
+/**
+ * The two declared repair trailer lines carried in the message body (GH-434
+ * F-4/F-5, AC-F4-1, AC-F5-3).
+ *
+ * They ride in `body`, the part the message contract already provides beside
+ * `subject`, so the delivered commit primitive needs no second path. A trailer
+ * is one `Key: value` line and is never invented: the caller that repaired the
+ * file supplies both values.
+ */
+export const COMMIT_REPAIR_TRAILER_KEYS = ["Repaired-By", "Repaired-File"] as const;
+export type CommitRepairTrailerKey = (typeof COMMIT_REPAIR_TRAILER_KEYS)[number];
+
+/** The typed repair facts the trailer lines render from. */
+export type CommitRepairTrailerFacts = {
+  readonly repairedBy: string;
+  readonly repairedFile: string;
+};

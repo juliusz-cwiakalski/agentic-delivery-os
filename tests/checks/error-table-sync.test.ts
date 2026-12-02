@@ -1084,8 +1084,8 @@ const baselineViolations = (live: readonly ErrorTableEntry[]): string[] => {
       failures.push(`${expected[0]}: pre-existing row changed`);
     }
   }
-  if (live.length !== BASELINE_ROWS.length + 143) {
-    failures.push(`table length ${live.length} != baseline + 143 (${BASELINE_ROWS.length + 143})`);
+  if (live.length !== BASELINE_ROWS.length + 152) {
+    failures.push(`table length ${live.length} != baseline + 152 (${BASELINE_ROWS.length + 152})`);
   }
   return failures;
 };
@@ -1165,7 +1165,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
     expect((await runSyncCheck({ root: ROOT })).counts.sourceEntries).toBe(
-      BASELINE_ROWS.length + 143,
+      BASELINE_ROWS.length + 152,
     );
   });
 
@@ -1188,7 +1188,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
   test("the delivered state is green with the four db rows and non-zero counts", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(BASELINE_ROWS.length + 143);
+    expect(result.counts.sourceEntries).toBe(BASELINE_ROWS.length + 152);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
     const doc = readFile(ROOT, DOC);
@@ -1779,7 +1779,7 @@ describe("TC-BLK-007 blockers family mutations fail by name", () => {
 
 /**
  * TC-COORD-082 (GH-241): the six coordinator rows bind two-way against the
- * documented table, the total is 177 (GH-292 added the two queue lifecycle
+ * documented table, the total is 186 (GH-434 appended the nine `change` rows;
  * identities, GH-309 the three group-surface identities, GH-309 the moved
  * three repos flat identities, GH-287 the three action-registry identities,
  * GH-298 the three steer identities, GH-299 the one metrics identity,
@@ -1797,11 +1797,11 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     "coordinator.wake.delivery-failed",
   ] as const;
 
-  test("the live tree is green at 177 entries and 177 documented rows", async () => {
+  test("the live tree is green at 186 entries and 186 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(177);
-    expect(result.counts.documentedRows).toBe(177);
+    expect(result.counts.sourceEntries).toBe(186);
+    expect(result.counts.documentedRows).toBe(186);
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
     expect(result.counts.recognizedS3).toBeGreaterThan(0);
     expect(result.counts.corpusRows).toBeGreaterThan(0);
@@ -1812,7 +1812,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     for (const code of COORDINATOR_CODES) {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-    expect(doc).toContain("177 identities");
+    expect(doc).toContain("186 identities");
   });
 
   test("removing a documented coordinator row fails naming the code", async () => {
@@ -1871,21 +1871,21 @@ describe("GH-350 the provider register moves as one edit-set", () => {
     }
   });
 
-  test("both counts hold 177, the delivered-rows metric 176, the arithmetic +143 and the allowlist 76", async () => {
+  test("both counts hold 186, the delivered-rows metric 185, the arithmetic +152 and the allowlist 76", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(177);
-    expect(result.counts.documentedRows).toBe(177);
+    expect(result.counts.sourceEntries).toBe(186);
+    expect(result.counts.documentedRows).toBe(186);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     const entries = ERROR_TABLE as readonly ErrorTableEntry[];
-    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(176);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(185);
     expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(76);
     const doc = readFile(ROOT, DOC);
-    expect(doc).toContain("177 machine identities");
-    expect(doc).toContain("the same 177 identities");
+    expect(doc).toContain("186 machine identities");
+    expect(doc).toContain("the same 186 identities");
     expect(doc).toContain("delivered-rows metric");
-    expect(doc).toContain("176");
-    expect(doc).toContain("BASELINE_ROWS.length + 143");
+    expect(doc).toContain("185");
+    expect(doc).toContain("BASELINE_ROWS.length + 152");
     expect(doc).toContain("exact two-segment allowlist of 76 declared identities");
   });
 
@@ -2001,8 +2001,8 @@ describe("TC-SYNC-001 every additive row is emitted by a named branch", () => {
  * `TC-FLOOR-001..005`; this block re-asserts the identity-and-count floor those
  * cases share, not their oracles.
  */
-const FLOOR_IDENTITY_TOTAL = 177;
-const FLOOR_DELIVERED_TOTAL = 176;
+const FLOOR_IDENTITY_TOTAL = 186;
+const FLOOR_DELIVERED_TOTAL = 185;
 const FLOOR_ALLOWLIST_TOTAL = 76;
 
 const FLOOR_IDENTITY_SITES = [

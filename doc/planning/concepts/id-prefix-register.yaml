@@ -150,9 +150,6 @@ rules:
       prefix: SPEC
       reason: a design-named spec-anchor space the repository has not adopted; NG-5 stands
     - kind: not-adopted
-      prefix: INS
-      reason: a design-named instrumentation-slice space the repository has not adopted; NG-5 stands
-    - kind: not-adopted
       prefix: QUE
       reason: a design-named owner-question archive space the repository has not adopted; NG-5 stands
     - kind: not-adopted
@@ -540,6 +537,19 @@ rows:
     status: active
     evidence:
       - doc/planning/oss-tooling/measurement-baseline.yaml MET-CHURN, MET-CYCLE-TIME, MET-CEREMONY-SHARE, MET-CI-FAILURE-RATE and MET-FALSE-SIGNAL-INCIDENTS
+      - doc/planning/oss-tooling/measurement-baseline.yaml MET-TOKENS-PHASE, MET-TOKENS-GATE, MET-CATCHES-GATE and MET-ROUNDS-GATE
+      - "the four declared pairings: MET-TOKENS-PHASE -> INS-HARNESS-TELEMETRY + INS-CAPSULE-PHASE; MET-TOKENS-GATE -> INS-HARNESS-TELEMETRY + INS-CAPSULE-GATE; MET-CATCHES-GATE -> INS-CAPSULE-FINDINGS + INS-CAPSULE-GATE; MET-ROUNDS-GATE -> INS-CAPSULE-GATE"
+  - prefix: INS
+    identifies: instrumentation slice, the mechanism by which a metric becomes available
+    homes:
+      - { scope: repo-local, allocator: "doc/planning/oss-tooling/measurement-baseline.yaml" }
+    bodyStyle: slug
+    width: not-applicable
+    scoped: false
+    status: active
+    evidence:
+      - doc/planning/oss-tooling/measurement-baseline.yaml INS-HARNESS-TELEMETRY, INS-CAPSULE-PHASE, INS-CAPSULE-GATE and INS-CAPSULE-FINDINGS
+    notes: adopted from a not-adopted exemption by ODR-0002 DC-6; the measurement log is its single allocator
   - prefix: CEO
     identifies: standing coordinator or owner decision
     homes:

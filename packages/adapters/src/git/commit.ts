@@ -5,7 +5,7 @@
  * shell, no network, local only. Every child process is bounded and the seam
  * reports facts, never throws across its port.
  */
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -320,4 +320,31 @@ export const createGitCommitSeam = (options: GitCommitSeamOptions = {}): CommitG
       };
     },
   };
+};
+
+/**
+ * Read one committed blob by its repository-relative path (GH-434 F-4/B1).
+ *
+ * Fixed argv (`git show HEAD:<path>`), no shell string, a bounded timeout and a
+ * kill signal; any failure — a missing path, an unborn head, a git error —
+ * yields `undefined`, so the caller's hand-edit comparison treats absence as
+ * "no committed blob" and never throws across the port.
+ */
+export const readCommittedFile = (input: {
+  readonly path: string;
+  readonly cwd?: string;
+  readonly timeoutMs?: number;
+}): string | undefined => {
+  try {
+    return execFileSync("git", ["show", `HEAD:${input.path}`], {
+      ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+      timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  } catch {
+    return undefined;
+  }
 };
