@@ -15,7 +15,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-02T20:38:25.893Z }
   delivery_planning: { started: null, completed: 2026-12-02T20:38:01.751Z }
   dor_check: { started: null, completed: 2026-12-02T20:48:43.636Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-02T21:08:00.348Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -449,8 +449,8 @@ notes:
       (`.changeset/gh-423-release-gate-docs-only-minor.md`); the changeset and
       `doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md`
       are tracked; the record is status Proposed and its rows are in
-      doc/decisions/00-index.md and 00-register.md; the four
-      TC-RELEASE-001 cases are green (TMPDIR=$PWD/tmp/tmpdir bun test
+      doc/decisions/00-index.md and 00-register.md; the four TC-RELEASE-001
+      cases are green (TMPDIR=$PWD/tmp/tmpdir bun test
       tests/checks/privacy-release.test.ts -t "TC-RELEASE-001" -> 4 pass, 3
       filtered out, 0 fail); every pre-existing changeset and
       .changeset/config.json are byte-identical to origin/main-tools;
@@ -461,20 +461,20 @@ notes:
   - text: >-
       Plan phase 2 (classification core) COMPLETE, commit 91618c3ae. Landed
       scripts/checks/changeset/classification.ts (a subdirectory library, so
-      ci-topology does not scan it), tests/checks/changeset-classification.test.ts
-      (TC-CHGSET-001..013) and tests/checks/changeset-support.ts (hermetic
-      createReleaseRepo, runPrecheck, makeClassificationMutant). Verified:
-      TMPDIR=$PWD/tmp/tmpdir bun test
-      tests/checks/changeset-classification.test.ts -> 13 pass, 0 fail;
-      pnpm typecheck green; pnpm lint exit 0; new-code-naming OK;
-      namespace-tree OK; script-surface OK; ci-topology OK (the core is in a
-      subdirectory and the top-level entry lands in phase 3); git diff --check
-      clean. The core exports the DOC-1..DOC-5 table and BOUNDARY_CASES as
-      data, classifyChangedPaths (sorted, deduplicated release-affecting
-      subset), renderMissingChangesetMessage (10-path bound, +N more, 2 KiB),
-      BASE_ANCHOR = origin/main-tools and readChangedPaths (--no-renames so a
-      rename yields both endpoints; one path per deletion; untracked via
-      ls-files --others --exclude-standard).
+      ci-topology does not scan it),
+      tests/checks/changeset-classification.test.ts (TC-CHGSET-001..013) and
+      tests/checks/changeset-support.ts (hermetic createReleaseRepo,
+      runPrecheck, makeClassificationMutant). Verified: TMPDIR=$PWD/tmp/tmpdir
+      bun test tests/checks/changeset-classification.test.ts -> 13 pass, 0 fail;
+      pnpm typecheck green; pnpm lint exit 0; new-code-naming OK; namespace-tree
+      OK; script-surface OK; ci-topology OK (the core is in a subdirectory and
+      the top-level entry lands in phase 3); git diff --check clean. The core
+      exports the DOC-1..DOC-5 table and BOUNDARY_CASES as data,
+      classifyChangedPaths (sorted, deduplicated release-affecting subset),
+      renderMissingChangesetMessage (10-path bound, +N more, 2 KiB), BASE_ANCHOR
+      = origin/main-tools and readChangedPaths (--no-renames so a rename yields
+      both endpoints; one path per deletion; untracked via ls-files --others
+      --exclude-standard).
     type: info
     date: "2026-12-02"
   - text: >-
@@ -486,13 +486,13 @@ notes:
       the TC-CHGSET-080 import scan to changeset-classification.test.ts over
       both modules. Verified: TMPDIR=$PWD/tmp/tmpdir bun test
       changeset-classification + changeset-precheck -> 27 pass, 0 fail; live
-      smoke `bun run scripts/checks/changeset-precheck.ts` ->
-      "satisfied: 1 changeset(s) added against origin/main-tools"; pnpm
-      typecheck green; pnpm lint exit 0; new-code-naming OK; namespace-tree OK;
-      script-surface OK; git diff --check clean. Latency case: one warm-up,
-      three sequential samples, each and the median under 1 000 ms. No
-      ci-topology run in this phase (declared transient: the top-level entry is
-      not aggregate-invoked until phase 6).
+      smoke `bun run scripts/checks/changeset-precheck.ts` -> "satisfied: 1
+      changeset(s) added against origin/main-tools"; pnpm typecheck green; pnpm
+      lint exit 0; new-code-naming OK; namespace-tree OK; script-surface OK; git
+      diff --check clean. Latency case: one warm-up, three sequential samples,
+      each and the median under 1 000 ms. No ci-topology run in this phase
+      (declared transient: the top-level entry is not aggregate-invoked until
+      phase 6).
     type: info
     date: "2026-12-02"
   - text: >-
@@ -504,10 +504,10 @@ notes:
       tests/checks/changeset-release-verdict.test.ts (TC-CHGSET-040..046, 071).
       Verified: TMPDIR=$PWD/tmp/tmpdir bun test
       changeset-release-verdict.test.ts privacy-release.test.ts -> 15 pass, 0
-      fail (8 verdict cases + 7 delivered release cases, deduplicated across
-      the two entries); pnpm lint exit 0; git diff --check clean.
-      install-lifecycle-minor.md is a valid five-package minor changeset and
-      git status --porcelain shows no edit to it (TC-071).
+      fail (8 verdict cases + 7 delivered release cases, deduplicated across the
+      two entries); pnpm lint exit 0; git diff --check clean.
+      install-lifecycle-minor.md is a valid five-package minor changeset and git
+      status --porcelain shows no edit to it (TC-071).
     type: info
     date: "2026-12-02"
   - text: >-
@@ -541,22 +541,22 @@ notes:
       Re-pinned the six assertion groups in five suites: gate-wiring-invariants
       TC-GWIRE-002 (count 16 -> 17; first-five slice replaced by an order
       assertion plus the pre-check position; the no-`scripts/gate/` property
-      kept) with TC-GWIRE-005's ["yaml"] import pin untouched;
-      privacy-ci-wiring AGGREGATE; ci-checks main literal plus the GH-422
-      `without` list (16 entries, pre-check at index 3); license-ci-binding
-      PINNED_CHECK; milestone-gate TC-GATE-001 (first-five slice replaced;
-      tripwire -> parts[NAMED_CHECKS.length + 1]; memoryIndex ->
-      NAMED_CHECKS.length + 2; the six relative memoryIndex+n member assertions
-      unchanged; the parts.length formula EDITED to
-      NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3 = 17). Added TC-CHGSET-055..058
-      to changeset-precheck-wiring.test.ts. Verified: TMPDIR=$PWD/tmp/tmpdir bun
-      test changeset-precheck-wiring + gate-wiring-invariants + milestone-gate
-      -> 39 pass, 0 fail; the nine delivered aggregate readers -> 91 pass, 0
-      fail; script-surface OK; ci-topology OK (the aggregate step now invokes
-      the entry, so it is topology-clean); live pre-check `satisfied` exit 0;
-      pnpm typecheck green; pnpm lint exit 0; pnpm format:check exit 0;
-      pnpm-lock.yaml unchanged; git diff --check clean. The aggregate is 17
-      steps and no workflow file changed.
+      kept) with TC-GWIRE-005's ["yaml"] import pin untouched; privacy-ci-wiring
+      AGGREGATE; ci-checks main literal plus the GH-422 `without` list (16
+      entries, pre-check at index 3); license-ci-binding PINNED_CHECK;
+      milestone-gate TC-GATE-001 (first-five slice replaced; tripwire ->
+      parts[NAMED_CHECKS.length + 1]; memoryIndex -> NAMED_CHECKS.length + 2;
+      the six relative memoryIndex+n member assertions unchanged; the
+      parts.length formula EDITED to NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3
+      = 17). Added TC-CHGSET-055..058 to changeset-precheck-wiring.test.ts.
+      Verified: TMPDIR=$PWD/tmp/tmpdir bun test changeset-precheck-wiring +
+      gate-wiring-invariants + milestone-gate -> 39 pass, 0 fail; the nine
+      delivered aggregate readers -> 91 pass, 0 fail; script-surface OK;
+      ci-topology OK (the aggregate step now invokes the entry, so it is
+      topology-clean); live pre-check `satisfied` exit 0; pnpm typecheck green;
+      pnpm lint exit 0; pnpm format:check exit 0; pnpm-lock.yaml unchanged; git
+      diff --check clean. The aggregate is 17 steps and no workflow file
+      changed.
     type: info
     date: "2026-12-02"
   - text: >-
@@ -566,18 +566,19 @@ notes:
       .opencode/command/check.md and .opencode/command/check-fix.md (all four
       edits routed through @toolsmith), and regenerated .ados-claude with
       scripts/build-claude-plugin.sh (the four counterparts
-      .ados-claude/agents/coder.md, skills/run-plan/SKILL.md, skills/check/SKILL.md
-      and skills/check-fix/SKILL.md carry the phrase and their GENERATED FILE
-      headers; the second regeneration is byte-identical). The guide's
-      `### 6) delivery` section carries exactly one sentence, the `**Delivery
-      mode**` block carries zero, and the whole guide carries exactly once.
-      .ai/rules/testing-strategy.md now states the two pre-spawn exit classes
-      (exit 1 missing-changeset, exit 2 cannot-classify, no child) and the
-      release suite's gate-time exception to the moving-base prohibition. Both
-      conformance tables gained the pin: doc-conformance's change-lifecycle row
-      and lifecycle.json (coder/run-plan required plus new check.md/check-fix.md
-      entries). Added tests/checks/changeset-lifecycle-guidance.test.ts
-      (TC-CHGSET-060..062, 064). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      .ados-claude/agents/coder.md, skills/run-plan/SKILL.md,
+      skills/check/SKILL.md and skills/check-fix/SKILL.md carry the phrase and
+      their GENERATED FILE headers; the second regeneration is byte-identical).
+      The guide's `### 6) delivery` section carries exactly one sentence, the
+      `**Delivery mode**` block carries zero, and the whole guide carries
+      exactly once. .ai/rules/testing-strategy.md now states the two pre-spawn
+      exit classes (exit 1 missing-changeset, exit 2 cannot-classify, no child)
+      and the release suite's gate-time exception to the moving-base
+      prohibition. Both conformance tables gained the pin: doc-conformance's
+      change-lifecycle row and lifecycle.json (coder/run-plan required plus new
+      check.md/check-fix.md entries). Added
+      tests/checks/changeset-lifecycle-guidance.test.ts (TC-CHGSET-060..062,
+      064). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
       changeset-lifecycle-guidance + doc-conformance -> 71 pass, 0 fail;
       prompt-conformance -> 7 prompt(s) clean; help-guide-coverage -> all
       commands covered; pnpm check:vocabulary-prose -> OK; plugin currency
@@ -599,13 +600,45 @@ notes:
       `/run-plan`, `/check`, `/check-fix` behaviour (`@runner` unchanged); (5)
       doc/spec/features/feature-monorepo-scaffold-toolchain.md — its line 169
       enumeration becomes the 17-step chain with the pre-check before `pnpm
-      test` (it was four members stale); (6) doc/overview/glossary.md — new terms
-      (documentation-only delivery, release-affecting path, changeset pre-check,
-      base anchor). Already landed in this delivery and NOT to be re-authored:
-      doc/guides/change-lifecycle.md (phase 7), .ai/rules/testing-strategy.md
-      (phase 7) and doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
+      test` (it was four members stale); (6) doc/overview/glossary.md — new
+      terms (documentation-only delivery, release-affecting path, changeset
+      pre-check, base anchor). Already landed in this delivery and NOT to be
+      re-authored: doc/guides/change-lifecycle.md (phase 7),
+      .ai/rules/testing-strategy.md (phase 7) and
+      doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
       (landed before the gate, verified by phase 1). doc/00-index.md needs no
       row; an escalation trigger covers a row the reconciliation turns out to
       need.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 8 (verification, spec-reconciliation scope, handover) COMPLETE,
+      commit 5bc6d6c99. Verify battery: the five new suites together -> 60 pass,
+      0 fail (classification 14, precheck 13, verdict+release 15, lifecycle
+      guidance+doc-conformance 71 when run as the phase-7 pair; the wiring suite
+      13); the seven changed suites together -> 165 pass, 0 fail; pnpm typecheck
+      green; pnpm lint exit 0; pnpm format:check exit 0; pnpm check:boundaries
+      green (depcruise 562 modules, ambient-globals, workspace-entrypoints,
+      secret-read-boundary); prompt-conformance 7 prompts clean and
+      help-guide-coverage all commands covered; plugin currency idempotent;
+      forbidden-literals, vocabulary-prose, new-code-naming, namespace-tree,
+      script-surface and ci-topology all OK; the live pre-check `satisfied` exit
+      0 for this delivery. TC-CHGSET-070 (delivered TC-RELEASE-001 run) and
+      TC-CHGSET-072 (gh-424 pre-existing, introducing commit 685815437 is an
+      ancestor of origin/main-tools) plus the local build-claude-plugin run and
+      the post-merge CI obligation are recorded in the test plan's section 10.
+      Byte identity: install-lifecycle-minor, gh-424 and config.json unchanged
+      against origin/main-tools; pnpm-lock.yaml unchanged. `jaiship plan
+      validate GH-423` -> verdict=valid, readyForDevelopment=true. The branch
+      diff outside the change folder lists 32 paths, every one declared by a
+      phase's scope (phase 1: changeset + three decision files; phase 2:
+      classification.ts; phase 3: changeset-precheck.ts; phase 5:
+      battery-durations.ts; phase 6: package.json + five re-pinned suites; phase
+      7: four .opencode sources, four .ados-claude counterparts,
+      change-lifecycle.md, testing-strategy.md, doc-conformance.test.ts,
+      lifecycle.json, the guidance suite; and the remaining test files by phases
+      2/3/4/5/6); no undeclared path; git diff --check clean. The tree is
+      gate-ready for the single TMPDIR=$PWD/tmp/tmpdir pnpm check at lifecycle
+      quality_gates; this delivery did not run pnpm test or pnpm check.
     type: info
     date: "2026-12-02"
