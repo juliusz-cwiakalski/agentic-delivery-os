@@ -2002,6 +2002,9 @@ export const resolveCompositionTransportSelection = async (
   return resolveTransportSelection({ policy, probe });
 };
 
+/** One runner-log entry's date directory name (the runner writes `YYYY-MM-DD`). */
+const DATED_RUNNER_LOG_ENTRY = /^\d{4}-\d{2}-\d{2}$/u;
+
 /**
  * The lane-log sweep (GH-404 F-6, NFR-5; review F-2/F-8/F-18/F-21/F-30/F-38,
  * Decision 3 and DEC-11): the lane's logs are the RUNNER-LOG directories
@@ -2136,15 +2139,24 @@ export const createLaneLogSweep = (deps: {
       }
       const entries = readdirSync(runnerLogs, { withFileTypes: true })
         .map((entry) => ({ name: entry.name, path: join(runnerLogs, entry.name) }))
-        // Newest-first by modified time (the runner writes date directories).
-        // The name descends on a tie: a filesystem whose timestamps collapse to
-        // one tick (tmpfs stamps whole jiffies) would otherwise let readdir
-        // order decide, so an older entry could take the budget and a newer
-        // one be disclosed as omitted. Dated directory names sort
-        // chronologically, and any other name still orders deterministically.
+        // Newest-first. The runner writes ONE DIRECTORY PER RUN DATE
+        // (`YYYY-MM-DD`), so the date in the name is the chronology. A
+        // directory's mtime only records when its last entry was created, so an
+        // OLDER date that gained files later (a resumed lane, a backfilled log,
+        // or a same-name rewrite) can carry a NEWER mtime than a newer date. A
+        // pure mtime order would then spend the cap on the older entry first and
+        // leave the newer one uncopied; when the older entry alone exceeds the
+        // cap the sweep refuses with nothing preserved. Dated entries therefore
+        // order by name descending (chronological); any other name falls back to
+        // mtime, with the name descending on a tie so a filesystem whose
+        // timestamps collapse to one tick still orders deterministically.
         .sort((left, right) => {
-          const byTime = statSync(right.path).mtimeMs - statSync(left.path).mtimeMs;
-          if (byTime !== 0) return byTime;
+          const leftDated = DATED_RUNNER_LOG_ENTRY.test(left.name);
+          const rightDated = DATED_RUNNER_LOG_ENTRY.test(right.name);
+          if (!leftDated || !rightDated) {
+            const byTime = statSync(right.path).mtimeMs - statSync(left.path).mtimeMs;
+            if (byTime !== 0) return byTime;
+          }
           return left.name < right.name ? 1 : left.name > right.name ? -1 : 0;
         });
       rmSync(staging, { recursive: true, force: true });

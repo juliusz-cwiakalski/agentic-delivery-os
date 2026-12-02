@@ -3071,10 +3071,6 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         if (step.stepId === "worktree-cleanup" && operation.name === "remove-worktree") {
           const gate = await gateWorktreeRemoval(input, operation);
           if (!gate.ok) {
-            console.error(
-              "GH424DEBUG gate refused",
-              JSON.stringify({ stepId: step.stepId, operation: operation.name, gate }),
-            );
             failed += 1;
             earlierFailure = true;
             if (
@@ -3090,17 +3086,6 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         }
         const result = await executeOperation(operation, input.provider, input.git, mergedHeadSha);
         if (!result.ok) {
-          console.error(
-            "GH424DEBUG operation failed",
-            JSON.stringify({
-              stepId: step.stepId,
-              operation: operation.name,
-              args: operation.arguments,
-              code: result.code,
-              detail: result.detail,
-              mergedHeadSha,
-            }),
-          );
           failed += 1;
           if (memberStep) {
             // A member's own failure is a disclosed per-member gap (DM-5); it
@@ -3206,23 +3191,6 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
     ...(queueRemovals === undefined ? {} : { queueRemovals }),
   };
   if (steps.some((step) => step.outcome === "failed")) {
-    console.error(
-      "GH424DEBUG closeout failed steps",
-      JSON.stringify(
-        steps
-          .filter((step) => step.outcome === "failed")
-          .map((step) => ({
-            stepId: step.stepId,
-            reason: step.reason,
-            operations: step.operations.map((operation) => ({
-              name: operation.name,
-              args: operation.arguments,
-              id: operation.operationId,
-            })),
-            detail: step.detail,
-          })),
-      ),
-    );
     return {
       ok: false,
       error: { kind: "closeout", code: "closeout.write.failed" },
