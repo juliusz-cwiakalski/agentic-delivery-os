@@ -1306,3 +1306,31 @@ notes:
       allocation against the tree at the moment of allocation.
     type: retro
     date: "2026-12-02"
+  - text: >-
+      Review iteration 3, verdict PASS (evidence: code-review/review-iter-3.yaml,
+      reviewed_head 9194223f5, base 685815437, spec v1.11, plan v1.13, test plan
+      v1.15, TDR-0082). Ruling R24 is discharged: the closing iteration verified
+      both the iteration-2 remediation and the merge resolution. Severity: 0
+      critical, 0 high, 1 medium, 2 low, 5 info; spec compliance PASS. All three
+      iteration-2 high findings are CLOSED with probes, not assertions — F-1 (the
+      walk binds to SEAT_BINDING_WALK_SESSION_BOUND = 1024 and discloses a
+      counted walkTruncation into EVT-1, the validator, `dispatch status` and
+      `lanes show`; the live reference lane re-read at 127 nodes with no cut),
+      F-2 (a fresh-session restart double asserts every later pass receives every
+      held id, the attempt's sessionIds and the record's two roots, plus a
+      single-root control), F-3 (createProductionComposer over a scratch
+      checkout refuses, and a mutant composition with the injection deleted stops
+      refusing). F-5, F-6, F-8, F-9 and F-10 close as remediation claimed; F-7 is
+      PARTIALLY closed (disclosure delivered, EVT-1's truncation sentence still
+      names only the entry bound, now this iteration's F-2); F-11, F-12 and F-13
+      stand as recorded, with the `plan diff` refusal re-confirmed. The
+      reference-host evidence reproduces exactly (2 roots, 127 sessions, no
+      truncation, entryCount 127, counts 125/2/0/0, 13 seats, `pm` the only
+      diverged seat), the merge is behaviour-neutral across the audited surface,
+      the two protected paths carry only this change, and the ceo agent files are
+      byte-identical to main-tools. Not verifiable at this head: AC-F5-4 clause
+      (a)'s posting and TDR-0082's owner acceptance, both `pr_creation` work.
+      The reviewer's next step is PROCEED, closing its medium and two lows in one
+      documentation and plan-scope pass, with no re-review unless code moves.
+    type: info
+    date: "2026-12-02"
