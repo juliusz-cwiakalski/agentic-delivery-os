@@ -2,6 +2,16 @@
 # GH-422: M4-S51: A lane runs each seat on the model its nominated profile
 # binds, and the launching shell never decides (M4)
 #
+# Plan revision v1.13 (2026-12-02): identifier correction only. The successor
+# decision record this plan's phase 2 stages is renumbered TDR-0081 ->
+# TDR-0082, because the main-tools merge brought GH-424's own TDR-0081 (the
+# gate-battery record, landed at a48f9ff26 before this branch was cut) and the
+# later, unlanded allocation yields, as ADR-0013 did at the GH-349 merge.
+# Phase ids, order, kinds, titles, summaries, scopes, verify lines, exit
+# criteria and progress are unchanged; no phase was added, removed or
+# renumbered, and no declared scope entry moves except the record's own file
+# name.
+#
 # Plan revision v1.12 (2026-12-02): the current revision, appended by the
 # reviewer from code-review/review-iter-2.yaml (FAIL at HEAD c0a33289: 3
 # high, 4 low and 6 info findings; 15 of the 18 acceptance criteria
@@ -282,7 +292,7 @@
 #       and "Divergence fact" glossary rows); test plan v1.9
 #       (TC-SEATB-PIVOT-002 steps 8 to 10, its DM-7 and DM-9 rows,
 #       GROUP-TP, OQ-TP-11, TC-SEATB-PIVOT-007 step 5, its revision-log
-#       rows 1.8 and 1.9); TDR-0081's sixth revision (`:616-625`, its
+#       rows 1.8 and 1.9); TDR-0082's sixth revision (`:616-625`, its
 #       References `:551`); the PM's instruction for this pass.
 #
 # Plan revision v1.8 (2026-12-01): three text
@@ -725,7 +735,7 @@
 #       STOPS delivery and reports for a decision, on exactly the same
 #       terms as a failed second probe or a precedence FAIL; no carrier is
 #       edited, committed or shipped on an unproven substitution claim, and
-#       TDR-0081's revisit trigger 1 is the `@decision-advisor`'s input.
+#       TDR-0082's revisit trigger 1 is the `@decision-advisor`'s input.
 #       The "alternate carrier ships on an unprobed surface, with a
 #       recorded ruling" residual is withdrawn from phase 1 (its outcomes,
 #       its second-probe paragraph and every exit criterion), the header's
@@ -779,7 +789,7 @@
 #       that entered phase 5 beside it (test plan v1.5's step-8 reading,
 #       which this row cites) is deleted at v1.6 (A24, ruling R20).
 #   A21 phase 2 (2m-4; finding 10): every anchor this plan cites into
-#       TDR-0081 is re-verified against the record's current text after
+#       TDR-0082 is re-verified against the record's current text after
 #       its three dated revisions and the drifted ones are corrected (the
 #       Decision Rights contributors line :204 -> :207; the reference-host
 #       question :483 -> :500; the copilot question :485 -> :502; the
@@ -911,7 +921,7 @@
 #       pm-notes note's "A5" label names that amendment, not this plan's
 #       v1.2 A5). Source: finding 8.
 #   A10 phase 2 and phase 3 (m-10, rulings R12 and R13): phase 2 closes
-#       TDR-0081's copilot-template question as deferred by NG-11 (spec
+#       TDR-0082's copilot-template question as deferred by NG-11 (spec
 #       OQ-3) in the same edit that lands the record, and states that the
 #       record's plan and test-plan citations name the versions current at
 #       the commit; phase 3 states the changeset is required by ruling R12,
@@ -1016,7 +1026,7 @@
 #   note below lists is unchanged under v1.2 (the 32 ids re-counted).
 #
 # Plan revision v1.0 (2026-12-01): authored from spec v1.1 and test plan v1.1
-# (each read in full), the two pm-notes notes that carry the TDR-0081 landing
+# (each read in full), the two pm-notes notes that carry the TDR-0082 landing
 # constraint and its verbatim index blocks, and the delivered code and pins the
 # phases name (each anchor read in the checkout at the branch point). The
 # phase count is nine, ids 1 to 9, in the order spec section 18 fixes: the
@@ -1096,7 +1106,7 @@
 #   TC-SEATB-BIND-002 step 4 and reads `seatBounds.diverged` as the
 #   `diverged` and `unbound` identities), this folder;
 #   chg-GH-422-pm-notes.yaml, whose notes bind this plan: the retro note that
-#   records why TDR-0081 could not be committed by a plan-absent commit (the
+#   records why TDR-0082 could not be committed by a plan-absent commit (the
 #   commit primitive stages an untracked file only inside a declared scope),
 #   the note that carries the verbatim index row and register prose the
 #   landing phase re-applies, and the twenty-one decision notes R1..R21
@@ -1409,7 +1419,7 @@
 #   1 the substitution probe and the two pre-change captures (the first
 #     delivery evidence; it selects the carrier and settles OQ-1, and nothing
 #     is committed to the carrier before it; the captures precede any edit);
-#   2 the successor decision record TDR-0081 (the carrier of phase 3 commits
+#   2 the successor decision record TDR-0082 (the carrier of phase 3 commits
 #     against a standing record; its index row and prose land in the same
 #     commit, at ruling R3's anchors, with its citations on the plan and
 #     test-plan versions current at that commit, its two closable open
@@ -1632,7 +1642,7 @@
 #     `lanes` and `dispatch status` goldens for member-less lanes, and
 #     `.opencode/opencode-github-copilot.jsonc` are never edited: an edit to
 #     one is disclosed, never silent. Two ruled never-edits join them: the
-#     TDR-0081 index row and prose stay where phase 2 lands them (ruling R3),
+#     TDR-0082 index row and prose stay where phase 2 lands them (ruling R3),
 #     and AGENTS.md is untouched on a PASS probe and edited in phase 3 only,
 #     on a FAIL probe (rulings R2 and R4).
 #
@@ -1772,7 +1782,7 @@
 #     synthesised one, and the first post-merge lane is the re-check. R2: a
 #     FAIL probe's carrier move carries the AGENTS.md paragraph edit in the
 #     same change, and a PASS probe leaves AGENTS.md untouched. R3: the
-#     TDR-0081 row and prose land at the two anchors phase 2 states and never
+#     TDR-0082 row and prose land at the two anchors phase 2 states and never
 #     move after. R4: that edit is declared in phase 3's scope, in the
 #     commit that moves the carrier, and in no earlier phase's, so no
 #     intermediate commit asserts a carrier the tree does not yet carry;
@@ -1804,7 +1814,7 @@
 #     `version_impact` is minor, the lockstep fixed group requires it, the
 #     changeset-additivity pin requires at least one addition and every
 #     delivered change of this kind carries one; it is a decision, not an
-#     inferred convention. R13: TDR-0081's copilot-template question is
+#     inferred convention. R13: TDR-0082's copilot-template question is
 #     closed as deferred by NG-11 (spec OQ-3), with no conversion work
 #     added. R14 (2B-1): the pivot's groups come from the store's message
 #     rows, never from one row per session, so the declared projection
@@ -1907,7 +1917,7 @@
 # Findings reported to the PM. Each records what this plan found, what it
 # declared meanwhile, and who routes it. None blocks authoring; each is
 # owner-visible at the Definition of Ready gate.
-#   I-1 (routed to the PM and `@decision-advisor`; owned by phase 2) TDR-0081
+#   I-1 (routed to the PM and `@decision-advisor`; owned by phase 2) TDR-0082
 #      was authored against spec v1.0 and lags v1.1 on two points: its DC-1
 #      resolves the binding set's seat through `targetSeatName(profile, agent)`
 #      (the delivered rule), where spec v1.1 DEC-14 narrows the BINDING seat
@@ -1920,7 +1930,7 @@
 #      the record's author before the record lands. CARRIED at revision
 #      v1.1: the record holds that reconciliation as its dated Revision entry
 #      ("consistency sync with specification v1.1"). CARRIED AGAIN at
-#      revision v1.3 (finding 2's closing instruction, "reconcile TDR-0081
+#      revision v1.3 (finding 2's closing instruction, "reconcile TDR-0082
 #      in phase 2"): the record then lagged spec v1.2, and on NFR-4 its v1.3
 #      restatement (A14), on the points DEC-15..
 #      DEC-18 and the restated NFR-4 name, and its Decision 4 passage (the
@@ -2037,7 +2047,7 @@
 #      agent-definition edits through `@toolsmith` with the generated
 #      `.ados-claude/` projection committed alongside. The spec selects that
 #      carrier only on a FAIL probe and records it as a plan change, not a
-#      decision change (DEC-10, TDR-0081 C-7). Declared: the alternate surface
+#      decision change (DEC-10, TDR-0082 C-7). Declared: the alternate surface
 #      as two folder entries in phase 3. RULED (R2): if the probe FAILS, the
 #      same change edits that AGENTS.md paragraph to state the new truth, a
 #      fallback that silently contradicts the repository's own bootstrap file
@@ -2071,7 +2081,7 @@
 #      lifecycle-core edit.
 #   I-7 (ruled: pm-notes R1, restated by R6 as DEC-15 and by R15; owned by
 #      phases 8 and 9) AC-F5-4's evidence form was a PM-owned open question
-#      (RSK-8; TDR-0081's TO-CONFIRM). RULED (R1): the delivered live
+#      (RSK-8; TDR-0082's TO-CONFIRM). RULED (R1): the delivered live
 #      projection read over the store groups of a lane that already ran on
 #      this host, a pre-change lane, recorded on the pull request with no
 #      account figure; delivery does not self-dispatch (a dispatch would be
@@ -2302,8 +2312,8 @@ tier:
   phases: [1, 2, 3, 4, 5, 6, 7, 8, 9]
   escalationTriggers:
     - "A harness configuration document is authored, generated or written per spawn or at delivery time, the product reads a harness configuration at spawn time, a second discovered configuration binds a roster agent's model, the committed block carries a model literal, a legacy-prefixed name, another agent's variable or a name taken from a per-seat envName override, or any setting in the document other than the per-agent model map changes (F-2, DM-1, DM-2, NG-7, NG-11, AC-F2-1): stop and report."
-    - "The substitution probe is skipped, is recorded without an explicit verdict, the recorded model identity or the precedence outcome, edits the committed configuration to make itself pass, is run as a runtime call or a second pre-session child, a FAIL verdict is acted on without its two conditions split (a substitution FAIL moves the carrier without a second bounded delivery-time probe of the agent-definition model surface, recorded in the same evidence file before phase 3 edits anything; a precedence FAIL moves the carrier instead of stopping delivery and reporting), a DECLINED second probe is treated as a shippable outcome (the alternate carrier ships on an unprobed surface, a carrier stays on the disproven configuration surface, or the change proceeds detection-only) instead of stopping delivery and reporting for a decision, the second probe becomes a runtime child or is recorded outside the probe's evidence file, or the carrier the probes selected is not the surface phase 3 edited (DEC-10, RSK-1, RSK-2, TDR-0081 C-7, NG-7, rulings R10 and R16, TC-SEATB-EVID-001): stop and report; on a precedence FAIL, a failed second probe or a DECLINED second probe the stop IS the outcome, never a remediation by carrier move and never a partially-satisfied change."
-    - "The alternate carrier (the agent definition's frontmatter model field, after a substitution FAIL whose second delivery-time probe passed) is treated as a specification or decision change, an acceptance criterion or a TDR-0081 clause is rewritten for it, an agent definition is hand-edited outside the toolsmith route, any prompt body of an agent definition changes (the edit is frontmatter-only, m-13), the generated .ados-claude projection is edited by hand or committed stale, the AGENTS.md model-configuration paragraph is edited in any phase other than the one that moves the carrier (phase 3), so an intermediate commit asserts a carrier the tree does not yet carry, is left stating the configuration file after the alternate carrier was selected, or is edited on a PASS probe or on a stopped delivery (DEC-10, ALT-6, AGENTS.md, finding I-6, rulings R2, R4 and R10): stop and report; it is a plan change recorded against TDR-0081."
+    - "The substitution probe is skipped, is recorded without an explicit verdict, the recorded model identity or the precedence outcome, edits the committed configuration to make itself pass, is run as a runtime call or a second pre-session child, a FAIL verdict is acted on without its two conditions split (a substitution FAIL moves the carrier without a second bounded delivery-time probe of the agent-definition model surface, recorded in the same evidence file before phase 3 edits anything; a precedence FAIL moves the carrier instead of stopping delivery and reporting), a DECLINED second probe is treated as a shippable outcome (the alternate carrier ships on an unprobed surface, a carrier stays on the disproven configuration surface, or the change proceeds detection-only) instead of stopping delivery and reporting for a decision, the second probe becomes a runtime child or is recorded outside the probe's evidence file, or the carrier the probes selected is not the surface phase 3 edited (DEC-10, RSK-1, RSK-2, TDR-0082 C-7, NG-7, rulings R10 and R16, TC-SEATB-EVID-001): stop and report; on a precedence FAIL, a failed second probe or a DECLINED second probe the stop IS the outcome, never a remediation by carrier move and never a partially-satisfied change."
+    - "The alternate carrier (the agent definition's frontmatter model field, after a substitution FAIL whose second delivery-time probe passed) is treated as a specification or decision change, an acceptance criterion or a TDR-0082 clause is rewritten for it, an agent definition is hand-edited outside the toolsmith route, any prompt body of an agent definition changes (the edit is frontmatter-only, m-13), the generated .ados-claude projection is edited by hand or committed stale, the AGENTS.md model-configuration paragraph is edited in any phase other than the one that moves the carrier (phase 3), so an intermediate commit asserts a carrier the tree does not yet carry, is left stating the configuration file after the alternate carrier was selected, or is edited on a PASS probe or on a stopped delivery (DEC-10, ALT-6, AGENTS.md, finding I-6, rulings R2, R4 and R10): stop and report; it is a plan change recorded against TDR-0082."
     - "The delivered targetSeatName changes, its unconditional first-sorted-seat fallback is narrowed, the vision capability gate or the per-seat substitution re-check is routed through the binding seat resolution, tests/behaviour/provider-policy-adoption.test.ts has an assertion moved, or the provider profile resolve --for-spawn output changes (DEC-14, RSK-10, NFR-6, TC-SEATB-BIND-004): stop and report."
     - "The per-spawn binding is widened into a seat map, a spawn carries more than one agent or model pair, one dispatch attempt spawns N sessions, or the single agent-and-model pair the composition emits for pm changes (NG-6, DEC-2, TDR-0040 C-1, TDR-0054 DC-1, TC-SEATB-BIND-004): stop and report."
     - "A record-only declared entry takes its value from the parent environment, a parent value for a record-only name is read, probed or consulted for precedence, an absent record-only entry inherits instead of failing harness.spawn.variable-missing, a partial environment is produced, record-only and optional validate together, an opt-out configuration key appears, or the declared binding entries are authored as a second list rather than derived from the binding set (F-3, DM-6, DEC-4, NFR-3, AC-F3-1, AC-F3-2, TC-SEATB-ENV-001, TC-SEATB-ENV-002): stop and report."
@@ -2319,7 +2329,7 @@ tier:
     - "The invariant is green on any of the four planted drifts, on a second discovered configuration, or on a tree with nothing examined, reports the copilot template, computes the roster from a literal list, executes anything or calls a harness, is missing from the check chain or the ts-invariants job, reorders or removes a delivered chain member, or carries a bypass construct (F-7, DEC-9, NFR-7, AC-F7-1, AC-F7-2, TC-SEATB-INV-001 to TC-SEATB-INV-003): stop and report."
     - "The brand prefix of the derived names is resolved at check time from the invoking binary or from a shell-read working-name override instead of being the committed block's pinned working name (jaiship, this repository's primary bin: packages/cli/bin/jaiship.ts:15), the committed block names a variable under another identity (the delivery-os alias or an overridden name), the invariant goes green on a block whose prefix differs from the pinned one, the invariant reads the environment or the configuration for a working-name key this repository does not carry, admission is widened to compare the block against a resolved prefix, or a lane dispatched under another brand identity is claimed prevented instead of being detected by the pivot, or its consequence is stated as every roster seat, as a whole-roster diverged set or as the block binding nothing (the delivered consequence is a difference on the 24 seats the block names, every one of them substituting empty, while pm stays bound by its argv --model belt and reads matched) (A-6, DM-1, DM-2, F-2, F-7, DEC-2, DEC-9, RSK-12, AC-F2-1, AC-F7-1, TC-SEATB-CONF-003, TC-SEATB-PIVOT-003, TC-SEATB-INV-001, ruling R17, iteration-3 minor 3): stop and report."
     - "The reference-host evidence omits a recorded group, is written as one line per seat (a seat carrying more than one recorded group collapsed into one line, or such a seat left unnamed in the per-seat rollup), drops the session column from an evidence line (the grain is (session, agent, model, verdict), one line per recorded group), expects a whole-roster diverged set on a lane dispatched under another brand identity, or relabels pm's matched verdict on such a lane (24 seats diverged and pm matched through its argv belt, RSK-12), lists only the matched seats, relabels a verdict (a diverged or unobserved group reported as matched, an unbound group reported as diverged), requires a matched verdict as its oracle, smooths a divergence into a match, claims a recorded basis for a set resolved at read time, presents the enumeration that shares the projection as a check of the projection's completeness, carries an account figure, claims the ticket's seat-for-seat match satisfied at the delivered commit or records clause (b) as a result rather than a post-merge obligation, assumes one model per seat in the clause-(b) comparison instead of reporting multi-group seats explicitly, names the first post-merge lane as the in-change evidence instead of the obligation, reads no pre-change lane, or the pull request is opened without ruling R6 and the clause-(b) obligation posted on the ticket with clause (b) assigned; or the delivery self-dispatches a lane, or synthesises one, to produce it (AC-F5-4 clauses (a) and (b), RSK-8, RSK-12, DEC-2, DEC-15, rulings R1, R6 and R15, TC-SEATB-EVID-002, CLASSIFY-TP): stop and report."
-    - "TDR-0040 or TDR-0054 is edited, TDR-0040 gains a superseded_by entry or leaves Proposed, a second decision record is created, TDR-0081 lands without its index row in the same commit, lands under a guessed id, its index row or prose is placed or later moved off ruling R3's anchors (the row immediately after the TDR-0080 row; the prose at the end of the file after the block that ends with the lease sentence), its plan or test-plan citations hardcode a version instead of naming the ones current at the commit, or name a version other than those, its copilot-template question is left open or is closed by any reason other than deferral by NG-11, its content is not verified against the specification and test-plan versions current at the commit before it lands, or a residual alignment those versions require is left unapplied (DEC-15 to DEC-18 and the restated NFR-4; the projection as the delivered transformation with its three stated boundaries, C-4's Statement and Verification, C-5, DC-5, the FACT, the Verification Criteria and the record's :602 handoff; the declined second probe as a stop, C-7, DC-8, revisit trigger 1 and the probe question; the per-group evidence, DC-5 and DC-11; the working name as the prefix's source and its 24-seat consequence, DC-1, C-6, DC-7 and RSK-12; F-4's one gate architecture in ruling R21(b)'s wording; DM-7's stated fold rule and EVT-1's sessionCap disclosure), its References pointer names a test-plan revision-log row other than the one current at the commit, or its status moves from Proposed inside delivery (DEC-11, RSK-7, rulings R3, R5, R11, R13, R14, R15, R16, R17, R19, R20 and R21, findings I-1 and I-11, iteration-3 finding 6, phase 2): stop and report."
+    - "TDR-0040 or TDR-0054 is edited, TDR-0040 gains a superseded_by entry or leaves Proposed, a second decision record is created, TDR-0082 lands without its index row in the same commit, lands under a guessed id, its index row or prose is placed or later moved off ruling R3's anchors (the row immediately after the TDR-0080 row; the prose at the end of the file after the block that ends with the lease sentence), its plan or test-plan citations hardcode a version instead of naming the ones current at the commit, or name a version other than those, its copilot-template question is left open or is closed by any reason other than deferral by NG-11, its content is not verified against the specification and test-plan versions current at the commit before it lands, or a residual alignment those versions require is left unapplied (DEC-15 to DEC-18 and the restated NFR-4; the projection as the delivered transformation with its three stated boundaries, C-4's Statement and Verification, C-5, DC-5, the FACT, the Verification Criteria and the record's :602 handoff; the declined second probe as a stop, C-7, DC-8, revisit trigger 1 and the probe question; the per-group evidence, DC-5 and DC-11; the working name as the prefix's source and its 24-seat consequence, DC-1, C-6, DC-7 and RSK-12; F-4's one gate architecture in ruling R21(b)'s wording; DM-7's stated fold rule and EVT-1's sessionCap disclosure), its References pointer names a test-plan revision-log row other than the one current at the commit, or its status moves from Proposed inside delivery (DEC-11, RSK-7, rulings R3, R5, R11, R13, R14, R15, R16, R17, R19, R20 and R21, findings I-1 and I-11, iteration-3 finding 6, phase 2): stop and report."
     - "Scope grows past the specification: a seat, role or tier added to the seat table (NG-1, #435, #437), a lifecycle-core edit (NG-2), a seat moved, changed or retired (NG-3, #414), a quota, balance or price read (NG-4, #420, #421), an alias (NG-5), a harness store or configuration write at delivery time or a catalogue read (NG-7), a new prompt-required command family, verb or flag (NG-8), the copilot template converted (NG-11), or an install or doctor generation surface (NG-12): stop and report."
     - "A new module, fixture, golden or source file lands outside the declared scope, so a commit is green locally and red on a fresh checkout; a delivered suite's assertion is rewritten to go green; one of the seven declared pin updates is regenerated by a blanket rewrite instead of edited as data; or the ports contract inventory or the source inventory is left stale (the staging rule, TC-SEATB-INV-003, TC-SEATB-INV-004): stop and declare it before committing."
     - "The full battery is started inside a plan phase, the probe's harness invocation is added to the suite battery, a gate is reported green while a check was skipped, disabled or made vacuous, or a command that did not run is reported as passing (owner delivery note 2, the testing strategy): stop; pnpm check runs once, at the lifecycle quality_gates phase."
@@ -2333,7 +2343,7 @@ phases:
     kind: delivery
     summary: "probe the carrier surface; capture the pre-change pins"
     # AC: owns no acceptance criterion whole; it carries the carrier-selection
-    # evidence of AC-F2-1 and AC-F2-2 (DEC-10, OQ-1, RSK-2, TDR-0081 C-7 and
+    # evidence of AC-F2-1 and AC-F2-2 (DEC-10, OQ-1, RSK-2, TDR-0082 C-7 and
     # DC-8) and the capture preconditions of AC-F2-1's "nothing else changed"
     # oracle (TC-SEATB-CONF-001) and of AC-F3-3's probe-environment oracle
     # (TC-SEATB-ENV-003).
@@ -2342,7 +2352,7 @@ phases:
     # suite (owned by phase 7), created here with that one arm and its
     # non-vacuity control.
     # Scope: spec DEC-10, section 12 A-1 and A-2, section 14 OQ-1, section 18
-    # ("the substitution probe and its evidence first"), TDR-0081 C-7;
+    # ("the substitution probe and its evidence first"), TDR-0082 C-7;
     # test plan TC-SEATB-EVID-001, GAP-T4, section 6.3 (the two pre-change
     # captures), section 6.4 V9; pm-notes rulings R4 (the FAIL branch's
     # AGENTS.md edit is phase 3's, not this phase's), R10 (the two FAIL
@@ -2374,12 +2384,12 @@ phases:
     #
     # Which surface each outcome selects (DEC-10; the contract is
     # agent -> product variable and is carrier-independent, so no acceptance
-    # criterion and no TDR-0081 clause moves on any outcome). Four
+    # criterion and no TDR-0082 clause moves on any outcome). Four
     # outcomes are pre-declared (rulings R10 and R16; findings M-6 and
     # 2M-2):
     #   PASS -> phase 3 edits `.opencode/opencode.jsonc`: the per-agent `model`
     #           map of the repository's committed harness configuration (the
-    #           primary surface, ALT-7 of TDR-0081). AGENTS.md is untouched.
+    #           primary surface, ALT-7 of TDR-0082). AGENTS.md is untouched.
     #   SUBSTITUTION FAIL on the first probe, PASS on the second -> phase 3
     #           edits the FRONTMATTER
     #           `model` field of each of the 25 agent definitions under
@@ -2388,7 +2398,7 @@ phases:
     #           (scripts/build-claude-plugin.sh); the same invariant pins that
     #           surface; TC-SEATB-CONF-001's FILE changes and its oracle does
     #           not (test plan TC-SEATB-CONF-001, Notes). That selection is a
-    #           plan change recorded against TDR-0081's revisit trigger 1
+    #           plan change recorded against TDR-0082's revisit trigger 1
     #           (which ruling R2 has phase 2 name). On this branch the
     #           carrier move also carries the repository-rules edit of ruling
     #           R2, the one paragraph of AGENTS.md that states models are not
@@ -2403,7 +2413,7 @@ phases:
     #           prevention then fails on every machine carrying a global
     #           profile, so RSK-1 becomes the operating mode (the pivot
     #           detects, it does not prevent). Phases 2 and 3 do not run on
-    #           this outcome (TDR-0081 is therefore still untracked), and a
+    #           this outcome (TDR-0082 is therefore still untracked), and a
     #           pm-notes `notes:` entry records the stop and the evidence.
     #           The authored record's second revisit trigger (a machine-wide
     #           configuration observed to outrank the repository's) names
@@ -2420,7 +2430,7 @@ phases:
     #           proceed detection-only: it leaves the mechanism unproven,
     #           and this change does not ship an unproven mechanism. Phases
     #           2 and 3 do not run on this outcome, a pm-notes `notes:`
-    #           entry records the stop and the evidence, and TDR-0081's
+    #           entry records the stop and the evidence, and TDR-0082's
     #           first revisit trigger is the `@decision-advisor`'s input.
     #           Decision needed: consult `@decision-advisor`; decision
     #           record placeholder: a successor to DEC-10 recording the
@@ -2526,7 +2536,7 @@ phases:
     #     probe each STOPS delivery before phase 2 and reports for a
     #     decision, on the same terms (ruling R16), and a stop is never a
     #     partially-satisfied change: no later phase of this plan commits;
-    #     the carrier move is the plan change TDR-0081's revisit
+    #     the carrier move is the plan change TDR-0082's revisit
     #     trigger 1 records, which phase 2 names ruling R2 in);
     #   - only the declared paths changed. AGENTS.md is not among them on
     #     any outcome: it is phase 3's on the alternate-carrier branch and no
@@ -2540,10 +2550,10 @@ phases:
         - tests/fixtures/seat-binding/probe-env-prechange.json
 
   - id: 2
-    title: "Decision record: TDR-0081, the scoped supersession of TDR-0040 C-2"
+    title: "Decision record: TDR-0082, the scoped supersession of TDR-0040 C-2"
     kind: delivery
-    summary: "stage TDR-0081 as Proposed with its index row and prose"
-    # AC: owns no acceptance criterion whole; it carries the TDR-0081 clause of
+    summary: "stage TDR-0082 as Proposed with its index row and prose"
+    # AC: owns no acceptance criterion whole; it carries the TDR-0082 clause of
     # the Definition of Done (spec section 17.8, RSK-7, DEC-11): the successor
     # record is authored and standing at status `Proposed`, supersedes the two
     # clauses of TDR-0040 C-2 by scoped supersession, keeps C-1/C-3/C-5/C-6
@@ -2555,7 +2565,7 @@ phases:
     # 18, "The successor decision record precedes the carrier").
     # Scope: spec DEC-11, section 7.1, section 13 (Requests), section 14
     # (OQ-3, closed as deferred by NG-11), section 16, section 17.8, section
-    # 18; the pm-notes retro note, the pm-notes note "TDR-0081 index row to
+    # 18; the pm-notes retro note, the pm-notes note "TDR-0082 index row to
     # re-apply at the landing phase, verbatim", and the pm-notes decision
     # notes R1, R2, R3, R5, R6, R11, R13, R14, R15, R16, R17, R19, R20 and
     # R21.
@@ -2575,15 +2585,15 @@ phases:
     # plan-phase commit): this is the only mechanism that can land it.
     #
     # What the phase does. It lands the two index blocks VERBATIM from the
-    # pm-notes note dated 2026-12-01 whose text begins "TDR-0081 index row
+    # pm-notes note dated 2026-12-01 whose text begins "TDR-0082 index row
     # to re-apply at the landing phase, verbatim:" (the note is the source of
     # the TEXT; nothing here re-wraps its prose) at the anchors ruling R3
     # fixes (the source of the PLACEMENT; confirmed by the record's author,
     # who verified the register's placement rules):
     #   - THE ROW, inserted IMMEDIATELY AFTER the TDR-0080 row, so the
     #     register table stays in id order (doc/decisions/00-index.md line
-    #     111 at HEAD): "| [TDR-0081] (TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md) | TDR | A Lane Binds Every Seat Through the Committed Harness Configuration: One Product Variable per Agent, a Record-Only Declared Spawn Environment, and the Store Pivot (TDR-0040 C-2 Superseded in Scope; TDR-0054 Unchanged) | Proposed | 2026-12-01 | Juliusz Ćwiąkalski |";
-    #   - THE PROSE, the note's second block (it begins "Decision TDR-0081
+    #     111 at HEAD): "| [TDR-0082] (TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md) | TDR | A Lane Binds Every Seat Through the Committed Harness Configuration: One Product Variable per Agent, a Record-Only Declared Spawn Environment, and the Store Pivot (TDR-0040 C-2 Superseded in Scope; TDR-0054 Unchanged) | Proposed | 2026-12-01 | Juliusz Ćwiąkalski |";
+    #   - THE PROSE, the note's second block (it begins "Decision TDR-0082
     #     is the binding design of change GH-422's DEC-11" and ends
     #     "...not a diagnostic."), appended AT THE END OF THE FILE, after the
     #     block that ends "... not by the lease." (line 246 at HEAD, the
@@ -2802,7 +2812,7 @@ phases:
     # Exit criteria:
     #   - the verify line exits 0;
     #   - exactly one new decision record exists, tracked, at its declared
-    #     path, `id: TDR-0081`, `status: Proposed`, `decision_date: null`,
+    #     path, `id: TDR-0082`, `status: Proposed`, `decision_date: null`,
     #     `links.supersedes: ["TDR-0040"]`, `links.superseded_by: []`;
     #     its content agrees with the specification and test-plan versions
     #     current at this
@@ -2844,7 +2854,7 @@ phases:
     scope:
       files:
         - doc/decisions/00-index.md
-        - doc/decisions/TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md
+        - doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md
         - tests/checks/decision-record.test.ts
 
   - id: 3
@@ -4558,7 +4568,7 @@ phases:
     # that one path.
     # Scope: spec section 17.5 AC-F5-4 (clauses (a) and (b)), section 17.8,
     # RSK-8, RSK-12, DEC-2, DEC-12, DEC-15, OQ-4, section 18, section 20; test plan
-    # TC-SEATB-EVID-002, CLASSIFY-TP, GAP-T4, section 6.4 V9; TDR-0081 C-5
+    # TC-SEATB-EVID-002, CLASSIFY-TP, GAP-T4, section 6.4 V9; TDR-0082 C-5
     # (the demonstration), whose open question on the evidence form rulings
     # R1 and R6 close (phase 2); pm-notes rulings R1, R6 and R15;
     # iteration-2 finding 2 (2M-1); iteration-3 minor 3 (the 24-seat shape
@@ -4758,7 +4768,7 @@ phases:
     # delivery phase on the pinned-statement rule.
     #
     # The phase 7 input, one reason per page (spec section 16, the pm-notes
-    # doc-risk register, TDR-0081's Communication Plan):
+    # doc-risk register, TDR-0082's Communication Plan):
     #   - doc/spec/features/feature-provider-profiles.md: the
     #     spawn-integration paragraph; the seat table's binding statement (each
     #     roster agent bound to its own product variable through the committed
@@ -4888,7 +4898,7 @@ phases:
     #     doc/quality/test-specs/test-spec-state-layer.md: this change's
     #     suites in the enduring map;
     #   - doc/decisions/00-register.md: the "Seat binding" topic row is
-    #     TDR-0081's own unresolved question, decided by `@doc-syncer` with
+    #     TDR-0082's own unresolved question, decided by `@doc-syncer` with
     #     `@pm` (the register's update rule admits a new row only for a new
     #     foundational topic); this phase's commit stages the record and the
     #     index only (phase 2), and the index row and prose stay exactly
@@ -4923,7 +4933,7 @@ phases:
     # first lane dispatched after the merge, read back on the ticket with
     # the same per-group lines and per-seat rollup, multi-group seats
     # reported explicitly; rulings R1, R6 and R15); and the settlements
-    # the owner reviews there (TDR-0081's acceptance and, if the probe
+    # the owner reviews there (TDR-0082's acceptance and, if the probe
     # selected it, the alternate carrier with its AGENTS.md edit, ruling R2).
     #
     # The ticket posting, OWNED HERE (iteration-2 finding 2m-5; ruling R6;
@@ -4979,7 +4989,7 @@ phases:
     #     substitution claim; a stop is never a partially-satisfied change,
     #     ruling R16);
     #   - every plan phase is complete with its pm-notes `notes:` evidence;
-    #   - TDR-0081 has landed as Proposed with its index row and prose at
+    #   - TDR-0082 has landed as Proposed with its index row and prose at
     #     ruling R3's anchors, its citations on the plan and test-plan
     #     versions current at phase 2's commit (rulings R5 and R11), its
     #     reference-host and copilot-template questions closed (rulings R1,
@@ -5034,7 +5044,7 @@ phases:
         - doc/spec/features/feature-state-layer.md
         - doc/spec/nonfunctional.md
     doneArtifacts:
-      mergeRequestUrl: "the GH-422 pull request against main-tools, open for review and carrying the release note with the one behaviour change, the durable residual, the adopter surface, the two evidence links (the reference-host pivot as one line per recorded group plus the per-seat rollup) and TDR-0081 for the owner's acceptance, with ruling R6 posted on the ticket in both clauses and clause (b) assigned as the post-merge obligation"
+      mergeRequestUrl: "the GH-422 pull request against main-tools, open for review and carrying the release note with the one behaviour change, the durable residual, the adopter surface, the two evidence links (the reference-host pivot as one line per recorded group plus the per-seat rollup) and TDR-0082 for the owner's acceptance, with ruling R6 posted on the ticket in both clauses and clause (b) assigned as the post-merge obligation"
       pipelineId: "the CI pipeline of the GH-422 pull request (the aggregate pnpm check green with every suite executed, the new invariant step green in ts-invariants, and the generated plugin current)"
   - id: 10
     title: "Code Review Remediation (Iteration 1)"
@@ -5057,7 +5067,7 @@ phases:
     # Appended at plan v1.11 from code-review/review-iter-1.yaml (FAIL at
     # c3fb8fe9: 1 critical, 3 high, 6 medium, 4 low and 4 info). The review
     # found the committed binding block, the record-only entry, the
-    # admission refusal, the check wiring, TDR-0081 and the documentation
+    # admission refusal, the check wiring, TDR-0082 and the documentation
     # reconciliation delivered, and three blocking defects: the aggregate
     # gate is red at the format step; the store pivot verifies the root pm
     # seat alone because the identity-only projection never walks the child

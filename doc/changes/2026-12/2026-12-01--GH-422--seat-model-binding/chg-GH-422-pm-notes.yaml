@@ -134,8 +134,8 @@ notes:
     type: info
     date: "2026-12-01"
   - text: >-
-      Decision record TDR-0081 (TDR-0040 C-2 superseded in scope) was authored
-      at doc/decisions/TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md but
+      Decision record TDR-0082 (TDR-0040 C-2 superseded in scope) was authored
+      at doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md but
       could NOT be committed: the commit primitive stages untracked work only
       inside a declared scope, and a plan-absent commit's scope is the change
       folder, so the record was reported as a stray and left behind while the
@@ -147,14 +147,14 @@ notes:
     type: retro
     date: "2026-12-01"
   - text: >-
-      TDR-0081 index row to re-apply at the landing phase, verbatim: "|
-      [TDR-0081] (TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md) | TDR | A
+      TDR-0082 index row to re-apply at the landing phase, verbatim: "|
+      [TDR-0082] (TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md) | TDR | A
       Lane Binds Every Seat Through the Committed Harness Configuration: One
       Product Variable per Agent, a Record-Only Declared Spawn Environment, and
       the Store Pivot (TDR-0040 C-2 Superseded in Scope; TDR-0054 Unchanged) |
       Proposed | 2026-12-01 | Juliusz Ćwiąkalski |" inserted after the TDR-0080
       row (index line 111), and this register prose after the ODR-0007
-      paragraph: "Decision TDR-0081 is the binding design of change GH-422's
+      paragraph: "Decision TDR-0082 is the binding design of change GH-422's
       DEC-11 (the successor record the specification requests before the
       delivery phase commits to the carrier); its owner acceptance is that
       change's pull-request review, and its status moves from Proposed there
@@ -392,7 +392,7 @@ notes:
     type: decision
     date: "2026-12-01"
   - text: >-
-      Ruling R13 (copilot template question). TDR-0081's open question about the
+      Ruling R13 (copilot template question). TDR-0082's open question about the
       per-agent literal model template is closed as deferred by NG-11: the
       template is not a discovered configuration, the invariant inspects only
       discovered configurations, and a copied-in template would be recorded as a
@@ -587,7 +587,7 @@ notes:
       Iteration 6 closed every iteration-5 finding and confirmed that the four
       canonical sentences (the ordered total fold rule, the non-additive corner,
       the sessionCap member, the one gate-architecture sentence) are identical
-      across the spec, the test plan, the plan and TDR-0081; that
+      across the spec, the test plan, the plan and TDR-0082; that
       seatBounds.diverged counts diverged or unbound identities; that no
       artifact asserts a non-roster declared seat; and that the whole-change
       facets are green. Its two remaining minors were one-clause restatements,
@@ -638,7 +638,7 @@ notes:
     date: "2026-12-01"
   - text: >-
       Plan phase 2 complete at commit 122da8a63a37511ed6e3b2aedd05738d6d04f84a
-      (TDR-0081 landed with its index row and register prose). The record is
+      (TDR-0082 landed with its index row and register prose). The record is
       tracked at `Proposed` with `decision_date: null`, `links.supersedes:
       ["TDR-0040"]` and `links.superseded_by: []`; its content was verified
       against spec v1.8 and test plan v1.12 and its eighth dated revision
@@ -965,7 +965,7 @@ notes:
       and NFR-4/NFR-5), doc/guides/engine-first-operations.md (reading a verdict
       and the honest limits), the two test-spec pages,
       doc/decisions/00-register.md's "Seat binding" row (doc-syncer's own
-      decision with the PM; TDR-0081's row and prose stay where phase 2 landed
+      decision with the PM; TDR-0082's row and prose stay where phase 2 landed
       them), and doc/overview/glossary.md with doc/00-index.md. A page named
       there and not reached is an `undeclared-missing` observation; a page
       reached and not named there updates that list in the same change. (2) THE
@@ -982,14 +982,14 @@ notes:
       `matched`); the adopter surface (the refusal and the pivot, no generation
       surface in this change); the deferred per-agent literal template; the two
       evidence links (the substitution probe and the reference-host pivot) with
-      DEC-15 clause (b)'s statement; and TDR-0081 at `Proposed` for the owner's
+      DEC-15 clause (b)'s statement; and TDR-0082 at `Proposed` for the owner's
       acceptance. (3) THE DEFINITION-OF-DONE STATEMENT: all eighteen ACs proven
       by their mapped cases with AC-F5-4 clause (a) evidenced by the
       reference-host pivot and clause (b) RECORDED AS OUTSTANDING (never
       satisfied), ruling R6 posted on the ticket at pull-request time with
       clause (b) assigned, the probe's evidence standing with the configuration
       carrier it selected; every plan phase complete with its pm-notes `notes:`
-      evidence (phases 1 to 9, phase 6's gap closure included); TDR-0081 landed
+      evidence (phases 1 to 9, phase 6's gap closure included); TDR-0082 landed
       as `Proposed` with its index row and prose at ruling R3's anchors, its two
       questions closed and TDR-0040 unedited; the invariant green on the
       delivered tree with its planted drift classes failing it by name; the
@@ -1198,7 +1198,7 @@ notes:
       F-7's disclosures on `lanes show`/`lanes list`). (d)
       `tests/fixtures/ports/v1-contract-inventory.json`: the contract-surface pin
       gains exactly the three new names in `dispatch.ts` and `index.ts`, by
-      insertion and nothing else. (e) `doc/decisions/TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md`:
+      insertion and nothing else. (e) `doc/decisions/TDR-0082-seat-model-binding-amends-tdr-0040-c-2.md`:
       the dated 2026-12-02 revision entry the iteration-2 review and this phase's
       instruction require, stating the fourth boundary in C-4 (iv) and C-5 and
       leaving every earlier revision entry as history. The two new fixtures

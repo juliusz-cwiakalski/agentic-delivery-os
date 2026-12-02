@@ -59,10 +59,10 @@ and no precedence failure, so §2 (the agent-definition frontmatter probe) is no
 recorded and no second probe was run or declined.
 
 **Carrier that ships.** The committed harness configuration
-`.opencode/opencode.jsonc` (the per-agent `model` map, ALT-7 of TDR-0081). Phase
+`.opencode/opencode.jsonc` (the per-agent `model` map, ALT-7 of TDR-0082). Phase
 3 seeds one `model` entry per roster agent there. `AGENTS.md` is untouched on
 this outcome, and no agent definition is edited as a carrier. The verdict moves
-no acceptance criterion and no TDR-0081 clause: the contract is agent to product
+no acceptance criterion and no TDR-0082 clause: the contract is agent to product
 variable and is carrier-independent.
 
 ## Fences observed
