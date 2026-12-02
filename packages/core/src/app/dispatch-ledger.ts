@@ -827,7 +827,7 @@ const seatBindingString = (value: unknown): boolean =>
   !/[\r\n]/u.test(value);
 
 /**
- * The closed key set of one stored object (review F-6): a key outside the
+ * The closed key set of one stored object: a key outside the
  * declaration is refused, so no `cost`, `tokens_*`, `content` or other payload
  * field can ride a stored record.
  */
@@ -890,6 +890,25 @@ const isSeatBindingTruncation = (value: unknown): boolean => {
   );
 };
 
+/** The walk-bound disclosure: three integers, a positive bound and a cut. */
+const isIntegerFigure = (figure: unknown): figure is number =>
+  typeof figure === "number" && Number.isInteger(figure) && figure >= 0;
+
+const isWalkTruncation = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  if (!hasExactlyKeys(value, ["bound", "read", "omitted"])) return false;
+  const bound = value.bound;
+  const read = value.read;
+  const omitted = value.omitted;
+  if (!isIntegerFigure(bound) || !isIntegerFigure(read) || !isIntegerFigure(omitted)) {
+    return false;
+  }
+  if (bound < 1) return false;
+  if (read > bound) return false;
+  // A disclosure states a cut; a complete read carries no member at all.
+  return omitted >= 1;
+};
+
 const SEAT_BINDING_PAYLOAD_KEYS = [
   "ref",
   "repository",
@@ -907,7 +926,13 @@ export const isDispatchSeatBindingPayload = (
   value: unknown,
 ): value is DispatchSeatBindingPayload => {
   if (!isRecord(value)) return false;
-  if (!hasExactlyKeys(value, SEAT_BINDING_PAYLOAD_KEYS, ["truncation", "sessionCap"])) {
+  if (
+    !hasExactlyKeys(value, SEAT_BINDING_PAYLOAD_KEYS, [
+      "truncation",
+      "sessionCap",
+      "walkTruncation",
+    ])
+  ) {
     return false;
   }
   if (!seatBindingString(value.ref) || !seatBindingString(value.repository)) return false;
@@ -946,6 +971,9 @@ export const isDispatchSeatBindingPayload = (
   if (value.sessionCap !== undefined) {
     if (!isSessionCap(value.sessionCap)) return false;
     if (value.sessionCap.cap !== SEAT_BINDING_SESSION_GROUP_CAP) return false;
+  }
+  if (value.walkTruncation !== undefined) {
+    if (!isWalkTruncation(value.walkTruncation)) return false;
   }
   const payloadBytes = utf8ByteCount(JSON.stringify(value));
   return payloadBytes <= SEAT_BINDING_MAX_PAYLOAD_BYTES;

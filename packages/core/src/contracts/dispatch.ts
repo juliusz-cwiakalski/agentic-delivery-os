@@ -1175,6 +1175,15 @@ export const SEAT_BINDING_MAX_RECORD_ENTRIES = 64;
 export const SEAT_BINDING_MAX_PAYLOAD_BYTES = 16 * 1024;
 /** The per-session group cap the projection mirrors (EVT-1, DM-7). */
 export const SEAT_BINDING_SESSION_GROUP_CAP = 16;
+/**
+ * The identity-only walk's own session bound (DEC-16's fourth boundary). It is
+ * deliberately larger than the delivered capture's spend-read cap
+ * (`HARNESS_MAX_SESSIONS`, 64): the pivot classifies a lane's whole session
+ * tree, not one spend window, so the capture's motivation does not apply. A
+ * walk that reaches the bound stops and discloses the counted cut; the
+ * delivered capture's own bound is untouched.
+ */
+export const SEAT_BINDING_WALK_SESSION_BOUND = 1024;
 
 /** One recorded group as an entry (the group grain). */
 export type DispatchSeatBindingEntry = {
@@ -1203,6 +1212,18 @@ export type DispatchSeatBindingSessionCap = {
   readonly omitted: number;
 };
 
+/**
+ * The additive walk-bound disclosure (DEC-16's fourth boundary): the bound the
+ * identity-only walk stopped at, the sessions it classified, and the sessions
+ * it left unclassified. Three integers and no array member, so the payload
+ * cannot grow with the lane's tree; absent when the walk reached every node.
+ */
+export type DispatchSeatBindingWalkTruncation = {
+  readonly bound: number;
+  readonly read: number;
+  readonly omitted: number;
+};
+
 /** The closed EVT-1 payload. */
 export type DispatchSeatBindingPayload = {
   readonly ref: string;
@@ -1216,6 +1237,7 @@ export type DispatchSeatBindingPayload = {
   readonly counts: DispatchSeatBindingCounts;
   readonly truncation?: DispatchSeatBindingTruncation;
   readonly sessionCap?: DispatchSeatBindingSessionCap;
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
 };
 
 /** One observed group the identity-only projection yields. */
@@ -1233,6 +1255,17 @@ export type SeatBindingProjectionSession = {
 };
 
 /**
+ * One identity-only read's result (DEC-16): the sessions the walk classified,
+ * and — only when the walk reached its declared bound with nodes unread — the
+ * counted cut. The cut is a fact of the READ, never of a session, so it lives
+ * beside the list rather than inside an entry.
+ */
+export type SeatBindingProjectionRead = {
+  readonly sessions: readonly SeatBindingProjectionSession[];
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
+};
+
+/**
  * The identity-only projection's read port (DEC-16, A-7): one bounded
  * read-only read per pass over the lane's sessions, returning the delivered
  * transformation's groups and nothing else. The adapter implements it; the
@@ -1240,4 +1273,4 @@ export type SeatBindingProjectionSession = {
  */
 export type SeatBindingProjectionReadPort = (input: {
   readonly sessionIds: readonly string[];
-}) => readonly SeatBindingProjectionSession[];
+}) => SeatBindingProjectionRead;

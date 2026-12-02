@@ -14,6 +14,7 @@ import {
   type DispatchSeatBindingPayload,
   type DispatchSeatBindingSessionCap,
   type DispatchSeatBindingTruncation,
+  type DispatchSeatBindingWalkTruncation,
   type QueueLaneSeatFacts,
   SEAT_BINDING_MAX_PAYLOAD_BYTES,
   SEAT_BINDING_MAX_RECORD_ENTRIES,
@@ -54,6 +55,12 @@ export type SeatBindingComparisonInput = {
   readonly verifiedAt: string;
   readonly set: SeatBindingSet;
   readonly sessions: readonly SeatBindingProjectionSession[];
+  /**
+   * The identity-only walk's counted cut, when the read that produced
+   * `sessions` reached its bound (DEC-16's fourth boundary). Absent when the
+   * whole tree was classified.
+   */
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
 };
 
 const verdictOf = (
@@ -61,7 +68,7 @@ const verdictOf = (
   recordedModel: string | null,
 ): SeatBindingVerdict => {
   // A binding entry the resolution could not bind states no seat and no model:
-  // it is `unbound` (F-1's unbound state), never `unobserved` (review F-5).
+  // it is `unbound` (F-1's unbound state), never `unobserved` (review F-7).
   if (binding === undefined || binding.seat === null || binding.model === null) return "unbound";
   if (recordedModel === null) return "unobserved";
   return comparableModel(recordedModel, binding.model) === binding.model ? "matched" : "diverged";
@@ -80,7 +87,7 @@ const tallyOf = (entries: readonly DispatchSeatBindingEntry[]): DispatchSeatBind
 };
 
 /**
- * Shrink the payload to the declared byte bound (review F-4): the entry bound
+ * Shrink the payload to the declared byte bound (review F-8): the entry bound
  * alone does not imply the byte bound (64 entries of bounded strings can exceed
  * 16 KiB), so entries are dropped from the tail until the serialised payload
  * fits and the counted `truncation` states the omission. The comparison never
@@ -181,6 +188,15 @@ export const compareSeatBinding = (
         }
       : {}),
     ...(sessionCap === undefined ? {} : { sessionCap }),
+    ...(input.walkTruncation === undefined
+      ? {}
+      : {
+          walkTruncation: {
+            bound: input.walkTruncation.bound,
+            read: input.walkTruncation.read,
+            omitted: input.walkTruncation.omitted,
+          },
+        }),
   };
   return fitPayload(payload);
 };
@@ -228,9 +244,20 @@ export const foldCounts = (fold: SeatBindingFold): DispatchSeatBindingCounts => 
   return counts;
 };
 
-/** The append-on-change key: the entry set, independent of order. */
-export const seatBindingEntryKey = (payload: Pick<DispatchSeatBindingPayload, "entries">): string =>
-  JSON.stringify(
+/**
+ * The append-on-change key: the entry set plus the pass's own totals. Order is
+ * irrelevant. Including `entryCount` and `counts` keeps two passes that share
+ * the kept prefix but differ beyond the entry bound unequal (review iteration 2 F-8); the
+ * residual is stated: two passes whose kept entries, entry count AND counts all
+ * coincide still compare equal, because the payload retains no identity for an
+ * entry the bound cut.
+ */
+export const seatBindingEntryKey = (
+  payload: Pick<DispatchSeatBindingPayload, "entries" | "entryCount" | "counts">,
+): string =>
+  JSON.stringify([
+    payload.entryCount,
+    payload.counts,
     payload.entries
       .map((entry) => [
         entry.sessionId,
@@ -241,7 +268,7 @@ export const seatBindingEntryKey = (payload: Pick<DispatchSeatBindingPayload, "e
         entry.verdict,
       ])
       .sort((left, right) => byteOrder(JSON.stringify(left), JSON.stringify(right))),
-  );
+  ]);
 
 /** The lane's differing identities: the fold's `diverged` plus `unbound`. */
 export const differingIdentityCount = (fold: SeatBindingFold): number => {
@@ -263,10 +290,14 @@ export type SeatBindingVerificationView = {
   readonly counts: DispatchSeatBindingCounts;
   readonly entries: readonly DispatchSeatBindingEntry[];
   readonly truncation?: DispatchSeatBindingTruncation;
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
 };
 
 export const seatBindingVerificationView = (
-  payload: Pick<DispatchSeatBindingPayload, "counts" | "entries" | "truncation" | "verifiedAt">,
+  payload: Pick<
+    DispatchSeatBindingPayload,
+    "counts" | "entries" | "truncation" | "verifiedAt" | "walkTruncation"
+  >,
   basis: SeatBindingBasis,
 ): SeatBindingVerificationView => ({
   basis,
@@ -274,6 +305,7 @@ export const seatBindingVerificationView = (
   counts: payload.counts,
   entries: payload.entries,
   ...(payload.truncation === undefined ? {} : { truncation: payload.truncation }),
+  ...(payload.walkTruncation === undefined ? {} : { walkTruncation: payload.walkTruncation }),
 });
 
 /**
@@ -298,6 +330,13 @@ export const laneSeatFacts = (input: {
           : input.seats.entries.length + (input.seats.truncation?.omitted ?? 0),
       diverged: fold === undefined ? 0 : differingIdentityCount(fold),
       ...(input.newest === undefined ? {} : { verifiedAt: input.newest.verifiedAt }),
+      // The fold above reads the KEPT entries, so when the entry bound cut the
+      // record's entry set the differing-identity count is a lower bound. The
+      // cut is disclosed here so a summary figure is never read as the whole
+      // pass beside `counts` (DM-9, review iteration 2 F-7).
+      ...(input.newest?.truncation === undefined
+        ? {}
+        : { entriesOmitted: input.newest.truncation.omitted }),
     },
     ...(input.newest === undefined
       ? {}
@@ -312,6 +351,9 @@ export const laneSeatFacts = (input: {
             ...(input.newest.sessionCap === undefined
               ? {}
               : { sessionCap: input.newest.sessionCap }),
+            ...(input.newest.walkTruncation === undefined
+              ? {}
+              : { walkTruncation: input.newest.walkTruncation }),
           },
         }),
   };

@@ -171,6 +171,25 @@ describe("TC-SEATB-PIVOT-006 the record's bounds", () => {
     ).toBe(false);
   });
 
+  test("walkTruncation is exactly three integers, states a cut, and has no array member", () => {
+    expect(
+      isDispatchSeatBindingPayload({
+        ...base(),
+        walkTruncation: { bound: 1024, read: 1024, omitted: 12 },
+      }),
+    ).toBe(true);
+    for (const refused of [
+      { bound: 1024, read: 1024, omitted: 12, extra: 1 },
+      { bound: 1024, read: 1024, omitted: [12] },
+      { bound: 1024, read: 1024, omitted: 0 },
+      { bound: 0, read: 0, omitted: 1 },
+      { bound: 4, read: 5, omitted: 1 },
+      { bound: 1024.5, read: 1024, omitted: 1 },
+    ]) {
+      expect(isDispatchSeatBindingPayload({ ...base(), walkTruncation: refused })).toBe(false);
+    }
+  });
+
   test("truncation carries the entry bound and a counted remainder", () => {
     expect(isDispatchSeatBindingPayload({ ...base(), truncation: { omitted: 6, cap: 64 } })).toBe(
       true,

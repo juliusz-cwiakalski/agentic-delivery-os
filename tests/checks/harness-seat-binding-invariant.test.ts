@@ -52,7 +52,7 @@ const addSeat = (root: string, agent: string): void => {
   const text = readFileSync(path, "utf8");
   const replacement = `        seats:\n          ${agent}: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }\n`;
   // EVERY profile binds the agent: the invariant reports an omission per
-  // profile, so the arm must leave none (review F-12).
+  // profile, so the arm must leave none (review F-14).
   writeFileSync(path, text.replaceAll("        seats:\n", replacement));
 };
 
@@ -213,7 +213,7 @@ describe("TC-SEATB-INV-002 the discovered set, the second configuration and the 
       const text = readFileSync(path, "utf8");
       // Only the delivery profile's editor seat goes: the checkout still
       // declares `editor` and `paid` still binds it, so the agent stays in the
-      // roster and the omission is the delivery profile's alone (review F-12).
+      // roster and the omission is the delivery profile's alone (review F-14).
       const removed = text.replace(
         "          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }\n",
         "",

@@ -62,7 +62,7 @@ describe("TC-SEATB-BOUND-001 the declared identity-only projection", () => {
       storePath: store.path,
       now: () => "2026-12-01T00:00:00.000Z",
     });
-    const sessions = projection({ sessionIds: store.heldSessionIds });
+    const sessions = projection({ sessionIds: store.heldSessionIds }).sessions;
     expect(sessions).toHaveLength(3);
     expect(received.length).toBeGreaterThan(0);
 

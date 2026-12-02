@@ -19,6 +19,7 @@ import type {
   DispatchSeatBindingEntry,
   DispatchSeatBindingSessionCap,
   DispatchSeatBindingTruncation,
+  DispatchSeatBindingWalkTruncation,
 } from "./dispatch.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
 import type { DeliveryStateAlias } from "./ports.js";
@@ -950,8 +951,10 @@ export type QueueLane = {
   /**
    * The lane's verification summary (GH-422 DM-9): two integers — `bound`, the
    * seats the lane binds, and `diverged`, the lane's DIFFERING identities in
-   * the stored fold (`diverged` plus `unbound`) — plus the verification's
-   * instant when one exists. No array member and therefore no truncation.
+   * the stored fold (`diverged` plus `unbound`), counted over the record's
+   * KEPT entries — plus the verification's instant when one exists, and the
+   * entry cut when the record's entry bound removed entries, so `diverged` is
+   * never read as the whole pass beside `counts` (review F-7). No array member.
    * Absent on a lane that carries neither a recorded set nor a verification,
    * which renders exactly as today.
    */
@@ -967,20 +970,24 @@ export type QueueLane = {
 };
 
 /**
- * The lane's verification summary (GH-422 DM-9): two integers and one optional
- * instant. It is bounded by construction, so it carries no truncation member.
+ * The lane's verification summary (GH-422 DM-9): two integers, one optional
+ * instant and the entry cut. It is bounded by construction, so it carries no
+ * array member; `entriesOmitted` is the record's own counted entry-bound cut,
+ * which is why `diverged` (the kept entries' fold) can be smaller than the
+ * per-verdict counts (the whole pass).
  */
 export type QueueLaneSeatBounds = {
   readonly bound: number;
   readonly diverged: number;
   readonly verifiedAt?: string;
+  readonly entriesOmitted?: number;
 };
 
 /**
  * The stored verification a lane answers (GH-422 DM-9): the newest
- * `dispatch.seat-binding` record's per-verdict counts, its bounded entries and
- * its counted truncation, carried verbatim. It is a recorded snapshot, so its
- * basis is always `recorded`.
+ * `dispatch.seat-binding` record's per-verdict counts, its bounded entries, its
+ * counted truncation and its walk-bound disclosure, carried verbatim. It is a
+ * recorded snapshot, so its basis is always `recorded`.
  */
 export type QueueLaneSeatVerification = {
   readonly verifiedAt: string;
@@ -988,6 +995,7 @@ export type QueueLaneSeatVerification = {
   readonly entries: readonly DispatchSeatBindingEntry[];
   readonly truncation?: DispatchSeatBindingTruncation;
   readonly sessionCap?: DispatchSeatBindingSessionCap;
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
 };
 
 /**

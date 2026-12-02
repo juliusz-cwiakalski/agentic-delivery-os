@@ -282,7 +282,11 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
     // list and the stored entries never do — they are the single-lane detail.
     return `${head} seatBounds=bound:${lane.seatBounds.bound},diverged:${
       lane.seatBounds.diverged
-    },verifiedAt:${lane.seatBounds.verifiedAt ?? "none"}`;
+    },verifiedAt:${lane.seatBounds.verifiedAt ?? "none"}${
+      lane.seatBounds.entriesOmitted === undefined
+        ? ""
+        : `,entriesOmitted:${String(lane.seatBounds.entriesOmitted)}`
+    }`;
   });
   // GH-422 DM-9: the per-seat list and the stored verification entries render
   // only on the single-lane form (the caller asks for the detail), each line
@@ -309,6 +313,18 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
           lane.seatVerification.counts.unobserved
         },unbound:${lane.seatVerification.counts.unbound}`,
       );
+      // GH-422 DEC-16's fourth boundary: a walk that reached its bound says so
+      // on the same bounded line, so a partial classification is never read as
+      // the whole lane (review F-1).
+      if (lane.seatVerification.walkTruncation !== undefined) {
+        detail.push(
+          `seatWalkTruncation ${lane.ref} bound:${
+            lane.seatVerification.walkTruncation.bound
+          },read:${lane.seatVerification.walkTruncation.read},omitted:${
+            lane.seatVerification.walkTruncation.omitted
+          }`,
+        );
+      }
       // GH-422 DM-9 (review F-13): inside the human line budget the differing
       // verdicts are emitted BEFORE the matched ones, in their recorded order,
       // so a late-roster divergence is never the line `+more` replaces.

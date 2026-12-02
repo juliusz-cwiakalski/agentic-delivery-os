@@ -251,6 +251,11 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
             : [
                 `seatVerificationTruncation=cap:${data.seatVerification.truncation.cap},omitted:${data.seatVerification.truncation.omitted}`,
               ]),
+          ...(data.seatVerification.walkTruncation === undefined
+            ? []
+            : [
+                `seatVerificationWalkTruncation=bound:${data.seatVerification.walkTruncation.bound},read:${data.seatVerification.walkTruncation.read},omitted:${data.seatVerification.walkTruncation.omitted}`,
+              ]),
           ...data.seatVerification.entries.map(
             (entry) =>
               `seatVerification agent=${entry.agent} session=${entry.sessionId} recorded=${

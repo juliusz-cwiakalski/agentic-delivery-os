@@ -18,6 +18,7 @@ import type {
   DispatchSeatBindingCounts,
   DispatchSeatBindingEntry,
   DispatchSeatBindingTruncation,
+  DispatchSeatBindingWalkTruncation,
   DispatchToken,
   SeatBindingBasis,
 } from "./dispatch.js";
@@ -185,6 +186,12 @@ export type DispatchSeatVerification = {
   readonly counts: DispatchSeatBindingCounts;
   readonly entries: readonly DispatchSeatBindingEntry[];
   readonly truncation?: DispatchSeatBindingTruncation;
+  /**
+   * The identity-only walk's counted cut (GH-422 DEC-16's fourth boundary):
+   * present only when the read that produced these entries reached its bound,
+   * so a partial classification is never presented as the whole lane.
+   */
+  readonly walkTruncation?: DispatchSeatBindingWalkTruncation;
 };
 
 /**

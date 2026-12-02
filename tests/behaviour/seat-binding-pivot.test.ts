@@ -33,6 +33,7 @@ import {
 import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
   HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
+  SEAT_BINDING_WALK_SESSION_BOUND,
   type DispatchSeatBindingPayload,
   type QueueParkRecord,
   type SeatBindingProjectionSession,
@@ -50,7 +51,9 @@ import {
 import { artifacts, readOk } from "../fixtures/dispatch/truth";
 import { buildOpencodeStore, ROOT_SESSION } from "../fixtures/harness/opencode-store/build";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
+import { withFreshSessionOnResume } from "../fixtures/seat-binding/restart-double";
 import { buildStoreA, STORE_A_CHILD_C } from "../fixtures/seat-binding/store";
+import { buildWideTreeStore, WIDE_TREE_ADVISOR_AGENT } from "../fixtures/seat-binding/wide-tree";
 
 const ROOT = process.cwd();
 
@@ -194,6 +197,21 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
     const reversed = { ...first, entries: [...first.entries].reverse() };
     expect(seatBindingEntryKey(reversed)).toBe(seatBindingEntryKey(first));
   });
+
+  test("the key moves with the whole-pass totals, not only the kept entries", () => {
+    const first = compare([
+      { sessionId: "ses-a", groups: [group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash")] },
+    ]);
+    // Same kept entries, different totals beyond the cut: the second pass must
+    // append rather than compare equal (review F-8).
+    expect(seatBindingEntryKey({ ...first, entryCount: 2 })).not.toBe(seatBindingEntryKey(first));
+    expect(
+      seatBindingEntryKey({
+        ...first,
+        counts: { matched: 1, diverged: 0, unobserved: 0, unbound: 1 },
+      }),
+    ).not.toBe(seatBindingEntryKey(first));
+  });
 });
 
 /** One observed identity the projection and the delivered capture both state. */
@@ -279,7 +297,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
       storePath: store.path,
       now: () => "2026-12-01T00:00:00.000Z",
     });
-    const sessions = projection({ sessionIds: store.heldSessionIds });
+    const sessions = projection({ sessionIds: store.heldSessionIds }).sessions;
     expect(sessions).toHaveLength(2);
     expect(sessions.flatMap((session) => session.groups)).toHaveLength(3);
     // Equality, not a lower bound: the delivered extractor is the oracle.
@@ -288,7 +306,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
 
   test("the projection reads the delivered switched store without a phantom pair", () => {
     const store = buildOpencodeStore({ variant: "switched" });
-    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds }).sessions;
     expect(sessions).toHaveLength(2);
     const groups = sessions.flatMap((session) => session.groups);
     expect(groups).toHaveLength(3);
@@ -302,7 +320,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
 
   test("the projection reproduces store A's five groups over three sessions", () => {
     const store = buildStoreA();
-    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds }).sessions;
     expect(sessions).toHaveLength(3);
     expect(sessions.flatMap((session) => session.groups)).toHaveLength(5);
     expect(projectedIdentities(sessions)).toEqual(deliveredIdentities(store));
@@ -317,7 +335,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
 
   test("the tree walk reaches a child session the held root alone does not name", () => {
     const store = buildOpencodeStore({ variant: "multi-group" });
-    const onlyRoot = projectionOf(store.path)({ sessionIds: [ROOT_SESSION] });
+    const onlyRoot = projectionOf(store.path)({ sessionIds: [ROOT_SESSION] }).sessions;
     expect(onlyRoot.map((session) => session.sessionId).sort()).toEqual([
       "ses_child_a",
       "ses_root",
@@ -326,7 +344,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
 
   test("the rootGroups: 17 fixture caps at 16 groups and discloses the omission", () => {
     const store = buildOpencodeStore({ rootGroups: 17 });
-    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds });
+    const sessions = projectionOf(store.path)({ sessionIds: store.heldSessionIds }).sessions;
     expect(sessions).toHaveLength(2);
     const root = sessions.find((session) => session.sessionId === ROOT_SESSION);
     expect(root?.groups).toHaveLength(16);
@@ -378,6 +396,79 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
     if (!read.ok) return;
     expect(read.records).toHaveLength(1);
     expect(read.records[0]).toEqual(payload);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* The walk bound and its disclosure (review-iter-2 F-1)                      */
+/* ------------------------------------------------------------------------- */
+
+describe("TC-SEATB-PIVOT-001 the walk bound covers a lane and discloses a cut", () => {
+  const readTree = (storePath: string, sessionIds: readonly string[], maxSessions?: number) =>
+    createOpencodeSeatProjection({
+      opener: createBunSqliteStoreOpener(),
+      storePath,
+      now: () => "2026-12-01T00:00:00.000Z",
+      ...(maxSessions === undefined ? {} : { maxSessions }),
+    })({ sessionIds });
+
+  const payloadOf = (read: ReturnType<typeof readTree>): ReturnType<typeof compareSeatBinding> =>
+    compareSeatBinding({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-1",
+      providerProfile: "delivery",
+      verifiedAt: "2026-12-01T00:00:00.000Z",
+      set: set(),
+      sessions: read.sessions,
+      ...(read.walkTruncation === undefined ? {} : { walkTruncation: read.walkTruncation }),
+    });
+
+  test("the declared bound is larger than a lane's tree and the capture's own cap", () => {
+    expect(SEAT_BINDING_WALK_SESSION_BOUND).toBeGreaterThan(118);
+    // The capture's spend-read bound is untouched and independent.
+    expect(SEAT_BINDING_WALK_SESSION_BOUND).toBeGreaterThan(64);
+  });
+
+  test("a 106-node lane is classified whole, last-sorting divergent seat included", () => {
+    const store = buildWideTreeStore({ runnerChildren: 100, advisorChildren: 5 });
+    const read = readTree(store.path, [store.rootId]);
+    // The whole tree: root plus every child, well inside the declared bound.
+    expect(read.sessions).toHaveLength(106);
+    expect(read.walkTruncation).toBeUndefined();
+    const payload = payloadOf(read);
+    // The `decision-advisor` children sort last; a bound that cut the tail would
+    // drop the whole divergent seat (the defect review-iter-2 F-1 proved).
+    const advisor = payload.entries.filter((entry) => entry.agent === WIDE_TREE_ADVISOR_AGENT);
+    expect(advisor).toHaveLength(5);
+    expect(advisor.every((entry) => entry.verdict === "diverged")).toBe(true);
+    expect(payload.walkTruncation).toBeUndefined();
+    expect(isDispatchSeatBindingPayload(payload)).toBe(true);
+  });
+
+  test("a tree wider than the bound stops and discloses the counted cut", () => {
+    const store = buildWideTreeStore({ runnerChildren: 10, advisorChildren: 1 });
+    const read = readTree(store.path, [store.rootId], 4);
+    // Twelve nodes, four classified: the cut is counted, not silent.
+    expect(read.sessions).toHaveLength(4);
+    expect(read.walkTruncation).toEqual({ bound: 4, read: 4, omitted: 8 });
+    const payload = payloadOf(read);
+    expect(payload.walkTruncation).toEqual({ bound: 4, read: 4, omitted: 8 });
+    // The closed payload accepts the member and never an array.
+    expect(isDispatchSeatBindingPayload(payload)).toBe(true);
+    expect(
+      isDispatchSeatBindingPayload({
+        ...payload,
+        walkTruncation: { bound: 4, read: [4], omitted: 8 },
+      }),
+    ).toBe(false);
+  });
+
+  test("a tree that fits exactly states no truncation", () => {
+    const store = buildWideTreeStore({ runnerChildren: 2, advisorChildren: 1 });
+    const read = readTree(store.path, [store.rootId], 4);
+    expect(read.sessions).toHaveLength(4);
+    expect(read.walkTruncation).toBeUndefined();
   });
 });
 
@@ -443,6 +534,10 @@ type LaneObservation = {
   readonly laneRecords: number;
   /** Each recorded attempt's evidence references. */
   readonly evidenceRefs: readonly (readonly string[])[];
+  /** The session ids each pass requested, in call order. */
+  readonly requested: readonly (readonly string[])[];
+  /** Each recorded attempt's session ids. */
+  readonly attemptSessionIds: readonly (readonly string[])[];
 };
 
 type LaneOptions = {
@@ -460,6 +555,8 @@ type LaneOptions = {
   readonly parkOnRestart?: boolean;
   /** Decorate the state store (e.g. refuse one record kind). */
   readonly wrapStore?: (store: StateStorePort) => StateStorePort;
+  /** Answer each restart with a FRESH session identity (the F-2 arm). */
+  readonly freshResumeSession?: boolean;
 };
 
 /**
@@ -480,19 +577,25 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
   };
   const nowIso = (): string =>
     peak === undefined ? new Date(clockMs).toISOString() : peak.clock.iso();
+  const model = createProcessTreeModel({ nowMs: () => Date.parse(nowIso()) });
   const stall = createStallPort({
-    model: createProcessTreeModel({ nowMs: () => Date.parse(nowIso()) }),
+    model,
     iterations: options.iterations,
     delay: async (ms) => {
       advance(ms);
     },
     terminateCapable: true,
   });
+  const harnessPort =
+    options.freshResumeSession === true
+      ? withFreshSessionOnResume({ port: stall.port, model })
+      : stall.port;
   if (peak !== undefined && options.seededPark === true) {
     peak.parks.push(standingPark({ until: LANE_START, recordedAt: LANE_START }));
   }
   const acquisitionsAtPass: number[] = [];
   const collectsAtPass: number[] = [];
+  const requested: (readonly string[])[] = [];
   let restarts = 0;
   let passes = 0;
   const store = options.wrapStore?.(state.store) ?? state.store;
@@ -500,7 +603,7 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
     const result = await runDispatch({
       store,
       fenceToken: state.fenceToken,
-      harness: stall.port,
+      harness: harnessPort,
       harnessKind: "opencode",
       descriptor: { kind: "host", workDirectory: state.root, environment: [] },
       prompt: "synthetic",
@@ -546,7 +649,8 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
         passes += 1;
         acquisitionsAtPass.push(stall.acquisitions());
         collectsAtPass.push(stall.calls.filter((call) => call === "collect").length);
-        return options.projection(request);
+        requested.push([...request.sessionIds]);
+        return { sessions: options.projection(request) };
       },
       seatBindingSet: () => set(),
       ...(peak === undefined ? {} : { peak: peak.peak }),
@@ -566,6 +670,8 @@ const runLane = async (options: LaneOptions): Promise<LaneObservation> => {
       attempts: attempts.ok ? attempts.records.length : -1,
       laneRecords: lanes.ok ? lanes.records.length : -1,
       evidenceRefs: attempts.ok ? attempts.records.map((entry) => entry.evidenceRefs) : [],
+      requested,
+      attemptSessionIds: attempts.ok ? attempts.records.map((entry) => entry.sessionIds ?? []) : [],
     };
   } finally {
     state.dispose();
@@ -750,6 +856,57 @@ describe("TC-SEATB-PIVOT-005 the per-moment bound and the derived lane total", (
     expect(lane.evidenceRefs.some((refs) => refs.includes("seat-binding:append-failed"))).toBe(
       true,
     );
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* The every-held-session-id rule (review-iter-2 F-2)                         */
+/* ------------------------------------------------------------------------- */
+
+describe("TC-SEATB-PIVOT-005 every held session identity reaches every pass", () => {
+  test("a restart that issues a fresh session id: every pass requests both roots", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-held-ids",
+      restartBudget: 3,
+      iterations: [STALL, CLEAN],
+      freshResumeSession: true,
+      // One group per requested root, so a pass that dropped the earlier root
+      // would also drop its entry.
+      projection: ({ sessionIds }) => sessionIds.flatMap((id) => matchedSessions(id, 1)),
+    });
+    expect(lane.acquisitions).toBe(2);
+    expect(lane.restarts).toBe(1);
+    // The default spawn's id and the restart's FRESH id are both held, in
+    // acquisition order; the double resumes into a distinct session identity.
+    expect(lane.requested[0]).toEqual(["ses-loop-1", "ses-restart-1"]);
+    // Every later pass, the terminal one included, requests every held id.
+    expect(lane.requested).toEqual([
+      ["ses-loop-1", "ses-restart-1"],
+      ["ses-loop-1", "ses-restart-1"],
+    ]);
+    // The attempt record carries both ids, and the newest verification record
+    // compares a group from each root.
+    expect(lane.attemptSessionIds).toEqual([["ses-loop-1", "ses-restart-1"]]);
+    const newest = lane.records[lane.records.length - 1];
+    if (newest === undefined) throw new Error("no verification record was appended");
+    expect([...new Set(newest.entries.map((entry) => entry.sessionId))].sort()).toEqual([
+      "ses-loop-1",
+      "ses-restart-1",
+    ]);
+  });
+
+  test("the single-root control: a resume of the same session requests one id", async () => {
+    const lane = await runLane({
+      label: "gh422-pivot-held-ids-control",
+      restartBudget: 3,
+      iterations: [STALL, CLEAN],
+      projection: ({ sessionIds }) => sessionIds.flatMap((id) => matchedSessions(id, 1)),
+    });
+    expect(lane.acquisitions).toBe(2);
+    // The delivered stall double resumes the same session, so no second id
+    // exists; the arm above is what makes the difference observable.
+    expect(lane.requested).toEqual([["ses-loop-1"], ["ses-loop-1"]]);
+    expect(lane.attemptSessionIds).toEqual([["ses-loop-1"]]);
   });
 });
 

@@ -297,12 +297,12 @@ import {
   DISPATCH_PROBE_TOLERANCE_MS,
   DISPATCH_PUSH_VERDICTS,
   type DispatchDelay,
-  type DispatchLaneRecord,
   type DispatchLedgerVariant,
   type DispatchLogFileSystem,
   type DispatchOwnerProbe,
   type DispatchPhaseLedger,
   type DispatchPushParityReading,
+  type DispatchSeatBindingPayload,
   type DispatchSeatFactsPort,
   ECONOMICS_EXHAUSTION_OPTIONS,
   ECONOMICS_EXHAUSTION_SCHEMA_ID,
@@ -373,7 +373,7 @@ import {
   type ReposHandoverGate,
   renderPriorIdentityNotice,
   type SeatBindingBasis,
-  type SeatBindingProjectionSession,
+  type SeatBindingProjectionRead,
   type SeatBindingSet,
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
@@ -1712,10 +1712,37 @@ export const renderSeatBindingCoverageSummary = (
 };
 
 /**
+ * Every session identity the ref's recorded attempts carry, plus the lane
+ * record's own (GH-422 F-5, review F-3): a restarted lane's earlier root is read
+ * beside the newest one, and every recorded id is requested in first-seen
+ * order. Pure over the two recorded facts, so the status read's request list is
+ * asserted directly.
+ */
+export const laneSeatSessionIds = (input: {
+  readonly ref: string;
+  readonly sessionId: string;
+  readonly attempts: readonly {
+    readonly ref: string;
+    readonly sessionIds?: readonly string[];
+  }[];
+}): readonly string[] => {
+  const ids: string[] = [];
+  const add = (id: string): void => {
+    if (!ids.includes(id)) ids.push(id);
+  };
+  for (const attempt of input.attempts) {
+    if (attempt.ref !== input.ref) continue;
+    for (const id of attempt.sessionIds ?? []) add(id);
+  }
+  add(input.sessionId);
+  return ids;
+};
+
+/**
  * The checkout's agent identities under one `.opencode/agent/` directory (GH-422
  * F-1, DM-10, DEC-17): the roster's third source, read once at the composition
  * edge. A missing directory states an empty source; an unreadable directory is
- * a refusal, never a silent empty roster (review F-7). The directory reader is
+ * a refusal, never a silent empty roster. The directory reader is
  * injectable so the failure arm is exercised behaviourally.
  */
 export type SeatBindingCheckoutSource =
@@ -1766,7 +1793,7 @@ export type SeatBindingCoverageGateOptions = {
  * DM-10), over injected sources so the refusal is driven behaviourally: a
  * rejected configuration, a missing checkout source and an unreadable checkout
  * directory each produce their own answer, and no path admits without a
- * complete set (review F-7).
+ * complete set.
  *
  * The set is resolved with the SELECTED profile's substitution-applied seat
  * models, so the committed block's variable and the belt's argv cannot disagree
@@ -4741,7 +4768,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     /**
      * The current configuration's profile set for the seat-binding reads (GH-422
      * F-4, DM-8): the admission gate and the read-time resolution share this one
-     * loader, so no invocation reads two different configurations (review F-14).
+     * loader, so no invocation reads two different configurations.
      */
     const loadSeatBindingProfiles = (): SeatBindingProfilesSource => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
@@ -4825,28 +4852,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
-     * Every session identity the ref's recorded attempts carry, plus the lane
-     * record's own: a restarted lane's earlier root is read beside the newest
-     * one (GH-422 F-5, review F-3). Order is first-seen; the projection walks
-     * each root's tree anyway.
-     */
-    const laneSeatSessionIds = (record: DispatchLaneRecord): readonly string[] => {
-      const ids: string[] = [];
-      const add = (id: string): void => {
-        if (!ids.includes(id)) ids.push(id);
-      };
-      const attempts = readDispatchAttempts(store);
-      if (attempts.ok) {
-        for (const attempt of attempts.records) {
-          if (attempt.ref !== record.ref) continue;
-          for (const id of attempt.sessionIds ?? []) add(id);
-        }
-      }
-      add(record.sessionId);
-      return ids;
-    };
-
-    /**
      * `dispatch status`'s live seat read (GH-422 DM-8, DEC-8, AC-F6-1): the
      * set the record itself carries (basis `recorded`), or the set resolved
      * from the current configuration for a pre-change lane (basis
@@ -4872,28 +4877,46 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return undefined;
       }
       const seats = boundedLaneSeats(set.entries);
-      let sessions: readonly SeatBindingProjectionSession[];
+      let projection: SeatBindingProjectionRead;
       try {
         const resolution = resolveProductionHarnessSettings();
         if (!resolution.ok) return { seats };
-        sessions = createOpencodeSeatProjection({
+        const attempts = readDispatchAttempts(store);
+        projection = createOpencodeSeatProjection({
           opener: createBunSqliteStoreOpener(),
           storePath: resolution.settings.opencodeDatabasePath,
           now: nowIso,
-        })({ sessionIds: laneSeatSessionIds(record) });
+        })({
+          sessionIds: laneSeatSessionIds({
+            ref: record.ref,
+            sessionId: record.sessionId,
+            attempts: attempts.ok ? attempts.records : [],
+          }),
+        });
       } catch {
         // AC-F5-2: a store the read cannot open states nothing; the seats stay.
         return { seats };
       }
-      const payload = compareSeatBinding({
-        ref: record.ref,
-        repository: record.repository,
-        attemptId: record.attemptId,
-        providerProfile: set.profile,
-        verifiedAt: nowIso(),
-        set,
-        sessions,
-      });
+      let payload: DispatchSeatBindingPayload;
+      try {
+        payload = compareSeatBinding({
+          ref: record.ref,
+          repository: record.repository,
+          attemptId: record.attemptId,
+          providerProfile: set.profile,
+          verifiedAt: nowIso(),
+          set,
+          sessions: projection.sessions,
+          ...(projection.walkTruncation === undefined
+            ? {}
+            : { walkTruncation: projection.walkTruncation }),
+        });
+      } catch {
+        // The comparison is total today; guarding the read-time caller for
+        // symmetry with the recorded pass means a throw states no match,
+        // exactly as an unreadable store does (review iteration 2 F-9).
+        return { seats };
+      }
       return { seats, seatVerification: seatBindingVerificationView(payload, basis) };
     };
 
@@ -5352,17 +5375,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // until it declares its profiles (the branch's fail-closed contract).
       nominate: nominationPredicate,
       // GH-422 F-4: the composed dispatch path ALWAYS supplies the
-      // binding-coverage gate, and the injection is asserted by
-      // TC-SEATB-ADMIT-001 step 8. Its optionality on the port type is a
-      // type-level affordance for the delivered unedited `runDispatch` doubles
-      // only; nothing inside this path conditions whether the check runs.
+      // binding-coverage gate. TC-SEATB-ADMIT-001 step 8 drives
+      // `createProductionComposer` over a scratch checkout with a partial
+      // document and observes the refusal, and a removal control (the same
+      // composition with this line deleted) no longer refuses — so the
+      // injection is observed, not assumed. Its optionality on the port type
+      // is a type-level affordance for the delivered unedited `runDispatch`
+      // doubles only; nothing inside this path conditions whether the check
+      // runs.
       seatBindingCoverage: seatBindingCoverageGate,
       // GH-422 F-5: the recorded pass reads through the one declared
       // identity-only projection and compares against the one binding set
       // admission resolved.
       seatBindingProjection: (input) => {
         const resolution = resolveProductionHarnessSettings();
-        if (!resolution.ok) return [];
+        if (!resolution.ok) return { sessions: [] };
         return createOpencodeSeatProjection({
           opener: createBunSqliteStoreOpener(),
           storePath: resolution.settings.opencodeDatabasePath,

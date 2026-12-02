@@ -11,6 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { renderDispatchStatusText } from "../../packages/cli/src/output/dispatch-text";
+import { laneSeatSessionIds } from "../../packages/cli/src/production";
 import { readOperatorStatus } from "../../packages/core/src/app/dispatch-lane-view";
 import {
   appendDispatchLane,
@@ -301,5 +302,33 @@ describe("TC-SEATB-VIEW-002 the disclosed basis", () => {
       expect(human).not.toContain("seat ");
       expect(human).not.toContain("seatVerification");
     });
+  });
+});
+
+describe("TC-SEATB-VIEW-002 (review-iter-2 F-2) the status read requests every root", () => {
+  test("two attempt records naming different roots: both are requested, then the lane's own", () => {
+    const ids = laneSeatSessionIds({
+      ref: "GH-506",
+      sessionId: "ses-lane",
+      attempts: [
+        { ref: "GH-506", sessionIds: ["ses-root-a"] },
+        { ref: "GH-506", sessionIds: ["ses-root-b", "ses-root-a"] },
+      ],
+    });
+    // First-seen order, every recorded root, then the lane record's own id.
+    expect(ids).toEqual(["ses-root-a", "ses-root-b", "ses-lane"]);
+  });
+
+  test("another ref's attempts contribute nothing, and no duplicates survive", () => {
+    const ids = laneSeatSessionIds({
+      ref: "GH-506",
+      sessionId: "ses-root-a",
+      attempts: [
+        { ref: "GH-506", sessionIds: ["ses-other"] },
+        { ref: "GH-000", sessionIds: ["ses-ignored"] },
+        { ref: "GH-506" },
+      ],
+    });
+    expect(ids).toEqual(["ses-other", "ses-root-a"]);
   });
 });

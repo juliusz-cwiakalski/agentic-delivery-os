@@ -206,7 +206,7 @@ export const validate = (
   const primary = documents.get(PRIMARY_CONFIGURATION);
   const profileNames = Object.keys(profiles.profiles).sort();
 
-  // EVERY profile must bind every roster agent (review F-12): one profile that
+  // EVERY profile must bind every roster agent (review F-14): one profile that
   // omits a seat leaves that agent to the harness default, which is exactly the
   // defect class this invariant exists for, so the omission is reported whether
   // it is the first profile or the last.

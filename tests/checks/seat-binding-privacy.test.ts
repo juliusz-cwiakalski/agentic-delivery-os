@@ -162,7 +162,7 @@ describe("TC-SEATB-VIEW-004 privacy scan: the record and the three surfaces", ()
       providerProfile: "delivery",
       verifiedAt: "2026-12-01T00:00:00.000Z",
       set,
-      sessions: projection({ sessionIds: store.heldSessionIds }),
+      sessions: projection({ sessionIds: store.heldSessionIds }).sessions,
     });
     expect(isDispatchSeatBindingPayload(payload)).toBe(true);
     expect(Object.keys(payload).sort()).toEqual([

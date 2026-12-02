@@ -9,8 +9,11 @@
  * agent no profile binds refusable, and a single-seat profile binds every agent.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import {
   readDispatchAttempts,
@@ -25,6 +28,7 @@ import {
 } from "../../packages/core/src/provider/seat-binding";
 import {
   composeSeatBindingCoverageGate,
+  createProductionComposer,
   readCheckoutSeatAgents,
   renderSeatBindingCoverageSummary,
 } from "../../packages/cli/src/production";
@@ -32,6 +36,7 @@ import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 import { NAME_PREFIX, readProfiles, reverseKeyOrder } from "../fixtures/seat-binding/binding-set";
+import { bufferSink } from "../golden/helpers";
 
 const ROOT = process.cwd();
 const TMP = join(ROOT, "tmp/tmpdir");
@@ -399,5 +404,200 @@ describe("TC-SEATB-ADMIT-004 the checkout source", () => {
     // (RSK-11, the stated limit).
     expect(gate.set.entries.some((entry) => entry.agent === "general")).toBe(false);
     expect(gate.coverage.unbound).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* TC-SEATB-ADMIT-001 step 8 — the composed path supplies and reaches the gate */
+/* ------------------------------------------------------------------------- */
+
+type ComposedRun = {
+  readonly exit: number;
+  readonly code: string | undefined;
+  readonly summary: string | undefined;
+};
+
+/**
+ * The production composition over a SCRATCH checkout: the committed profile
+ * document with every profile but `delivery` removed, and (when asked) the
+ * `editor` seat removed from it. The lane's own worktree supplies the agent
+ * definitions, so the checkout source is what makes `editor` visible.
+ */
+const composedCheckout = (input: {
+  readonly label: string;
+  readonly omitEditorSeat: boolean;
+  readonly editorDefinition: boolean;
+}): { readonly root: string; readonly home: string; readonly checkout: string } => {
+  mkdirSync(TMP, { recursive: true });
+  const root = mkdtempSync(join(TMP, `gh422-composed-${input.label}-`));
+  const home = join(root, "home");
+  const checkout = join(root, "checkout");
+  mkdirSync(home, { recursive: true });
+  mkdirSync(checkout, { recursive: true });
+  execFileSync("git", ["init", "--quiet", checkout]);
+  execFileSync("git", [
+    "-C",
+    checkout,
+    "remote",
+    "add",
+    "origin",
+    "https://github.com/owner/repo.git",
+  ]);
+  mkdirSync(join(checkout, ".jaiship"), { recursive: true });
+  const document = parseYaml(readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8")) as {
+    provider: {
+      profiles: {
+        profiles: Record<string, { seats: Record<string, unknown> }>;
+        preferenceChain: { base: string; fallbacks: readonly string[] };
+      };
+    };
+  };
+  const delivery = document.provider.profiles.profiles.delivery;
+  if (delivery === undefined) throw new Error("the delivery profile is absent");
+  if (input.omitEditorSeat) delete delivery.seats.editor;
+  document.provider.profiles.profiles = { delivery };
+  document.provider.profiles.preferenceChain = {
+    base: document.provider.profiles.preferenceChain.base,
+    fallbacks: [],
+  };
+  writeFileSync(join(checkout, ".jaiship/config.yaml"), stringifyYaml(document));
+  if (input.editorDefinition) {
+    mkdirSync(join(checkout, ".opencode/agent"), { recursive: true });
+    writeFileSync(
+      join(checkout, ".opencode/agent/editor.md"),
+      "---\ndescription: editor\nmode: all\n---\n",
+    );
+  }
+  return { root, home, checkout };
+};
+
+const runComposedDispatch = async (input: {
+  readonly home: string;
+  readonly checkout: string;
+  readonly composition?: typeof createProductionComposer;
+}): Promise<ComposedRun> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const environment = { HOME: input.home, PATH: process.env.PATH ?? "/usr/bin:/bin" };
+  const composeProgram = (input.composition ?? createProductionComposer)({
+    environment,
+    cwd: input.checkout,
+    homeDirectory: input.home,
+    workingName: "jaiship",
+    processId: process.pid,
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    dispatchDelay: async () => {},
+    harnessSpawnRunner: async () => ({
+      stdout: "[]",
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    }),
+  });
+  const exit = await runEntrypoint(["dispatch", "GH-422", "--json"], {
+    streams: { stdout, stderr },
+    environment,
+    configuredWorkingName: "jaiship",
+    composeProgram,
+    clock: { now: () => Date.parse("2026-12-01T00:00:00Z") },
+    newRunId: () => "run-composed-gate",
+  });
+  let envelope: { error?: { code?: string; summary?: string } } | undefined;
+  try {
+    envelope = JSON.parse(stdout.value) as { error?: { code?: string; summary?: string } };
+  } catch {
+    envelope = undefined;
+  }
+  return { exit, code: envelope?.error?.code, summary: envelope?.error?.summary };
+};
+
+/**
+ * Load a MUTANT copy of `production.ts` with every relative specifier rewritten
+ * to an absolute `.ts` path, so the composer under test is the delivered one
+ * with exactly the named edit. This is the removal control: the same scratch
+ * checkout and the same document, with the injection deleted.
+ */
+const mutantComposer = async (
+  label: string,
+  mutate: (source: string) => string,
+): Promise<typeof createProductionComposer> => {
+  const stamp = `${label}-${String(Date.now())}-${Math.random().toString(16).slice(2)}`;
+  const dir = join(TMP, "mutants", `gh422-production-${stamp}`);
+  mkdirSync(dir, { recursive: true });
+  const source = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
+  const rewritten = source.replace(
+    /(from\s*|import\s*\(\s*)["'](\.[^"']+)["']/gu,
+    (_match, prefix: string, specifier: string) =>
+      `${prefix}${JSON.stringify(join(ROOT, "packages/cli/src", specifier.replace(/\.js$/u, ".ts")))}`,
+  );
+  if (/from\s*["']\./u.test(rewritten)) {
+    throw new Error("the production copy still carries a relative import");
+  }
+  const file = join(dir, "production.ts");
+  writeFileSync(file, mutate(rewritten));
+  const module = (await import(`${file}?mutant=${stamp}`)) as {
+    createProductionComposer: typeof createProductionComposer;
+  };
+  return module.createProductionComposer;
+};
+
+describe("TC-SEATB-ADMIT-001 step 8 the composed dispatch supplies the gate", () => {
+  test("the production composer reaches the coverage gate and refuses the partial document", async () => {
+    const scratch = composedCheckout({
+      label: "refuse",
+      omitEditorSeat: true,
+      editorDefinition: true,
+    });
+    try {
+      const run = await runComposedDispatch(scratch);
+      expect(run.exit).toBe(1);
+      expect(run.code).toBe("provider.profile.invalid");
+      expect(run.summary).toBe(
+        "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+      );
+    } finally {
+      rmSync(scratch.root, { recursive: true, force: true });
+    }
+  });
+
+  test("the checkout source flips the outcome: the same composition admits without it", async () => {
+    const scratch = composedCheckout({
+      label: "admit",
+      omitEditorSeat: true,
+      editorDefinition: false,
+    });
+    try {
+      const run = await runComposedDispatch(scratch);
+      // The roster without the checkout definition is the profile's own 24
+      // seats, so the coverage gate admits and the run continues to a later
+      // seam — never the coverage refusal.
+      expect(run.code).not.toBe("provider.profile.invalid");
+      expect(run.summary ?? "").not.toContain("does not bind seat");
+    } finally {
+      rmSync(scratch.root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("TC-SEATB-ADMIT-001 step 8 the gate's removal changes the outcome", () => {
+  test("a composer with the injection deleted no longer refuses the partial document", async () => {
+    const scratch = composedCheckout({
+      label: "removed",
+      omitEditorSeat: true,
+      editorDefinition: true,
+    });
+    try {
+      const composition = await mutantComposer("seat-gate-removed", (source) => {
+        const marker = "      seatBindingCoverage: seatBindingCoverageGate,\n";
+        if (!source.includes(marker)) throw new Error("the gate injection marker is absent");
+        return source.replace(marker, "      seatBindingCoverage: undefined,\n");
+      });
+      const run = await runComposedDispatch({ ...scratch, composition });
+      // The same checkout, document and workspace; only the injection is gone.
+      expect(run.code).not.toBe("provider.profile.invalid");
+      expect(run.summary ?? "").not.toContain("does not bind seat");
+    } finally {
+      rmSync(scratch.root, { recursive: true, force: true });
+    }
   });
 });

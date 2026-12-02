@@ -56,8 +56,8 @@ import {
   type ProviderZoneFacts,
   type QueueParkPreservation,
   type QueueParkRecord,
+  type SeatBindingProjectionRead,
   type SeatBindingProjectionReadPort,
-  type SeatBindingProjectionSession,
   type SeatBindingSet,
   type StateStorePort,
 } from "#contracts";
@@ -1198,7 +1198,7 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     const persistedRestarts = restarts;
     let laneAppendFailed = false;
     // A seat-binding verification append that the store refused is disclosed as
-    // bounded evidence; the pass never silently drops its one fact (review F-10).
+    // bounded evidence; the pass never silently drops its one fact (review F-12).
     let seatBindingAppendFailed = false;
     // The 1-based iteration ordinal within this dispatch; phase 5 increments it
     // per consumed restart.
@@ -1253,16 +1253,16 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       if (heldSessionIds.length === 0) return;
       const set = ports.seatBindingSet();
       if (set === undefined) return;
-      let sessions: readonly SeatBindingProjectionSession[];
+      let projection: SeatBindingProjectionRead;
       try {
-        sessions = ports.seatBindingProjection({ sessionIds: [...heldSessionIds] });
+        projection = ports.seatBindingProjection({ sessionIds: [...heldSessionIds] });
       } catch {
         // The store's own classified identity is never translated here; the
         // failed read simply states nothing (AC-F5-2).
         return;
       }
       // A comparison failure is disclosed as nothing appended; it must never
-      // reach the engine's fallback identity (review F-4).
+      // reach the engine's fallback identity (review F-8).
       const wrapped = (() => {
         try {
           return compareSeatBinding({
@@ -1272,7 +1272,10 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
             providerProfile: nomination.profile,
             verifiedAt: ports.nowIso(),
             set,
-            sessions,
+            sessions: projection.sessions,
+            ...(projection.walkTruncation === undefined
+              ? {}
+              : { walkTruncation: projection.walkTruncation }),
           });
         } catch {
           return undefined;
@@ -1348,12 +1351,12 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
         ...(leaseRenewalFailure === undefined ? [] : ["lease:renewal-failed"]),
         ...(peakRecoveryAppendFailed ? ["park:recovery-append-failed"] : []),
         ...(input.pushRef === undefined ? [] : [input.pushRef]),
-        // GH-416: the lane's own act joins the reservation beside the five
+        // GH-416: the lane's own act joins the reservation beside the six
         // delivered disclosures; at most two references, so the block's
-        // maximum is seven of the sixteen-reference budget.
+        // maximum is eight of the sixteen-reference budget.
         ...lanePushEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         // GH-412: the sync fact joins the reservation; at most two references,
-        // so the block's maximum is nine of the sixteen-reference budget.
+        // so the block's maximum is ten of the sixteen-reference budget.
         ...laneSyncEvidenceRefsForAttempt(ports.store, ports.repository, attemptId),
         ...input.evidenceRefs,
       ].slice(0, DISPATCH_MAX_EVIDENCE_REFS);

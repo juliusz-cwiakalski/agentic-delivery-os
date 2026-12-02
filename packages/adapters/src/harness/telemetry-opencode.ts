@@ -19,6 +19,7 @@ import {
   HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
   HARNESS_TELEMETRY_SCHEMA_ID,
   normalizeStoredHarnessVersion,
+  SEAT_BINDING_WALK_SESSION_BOUND,
   type HarnessAgentCount,
   type HarnessCaptureAbsence,
   type HarnessModelCount,
@@ -688,10 +689,15 @@ const seatGroupsOf = (
  *
  * The read walks the SESSION TREE the delivered capture walks: every input
  * identity is a root, its children are found by `parent_id` in breadth-first
- * order, and the whole walk is bounded by the capture's own `maxSessions`. One
- * projection session is emitted per visited node. One bounded read-only read
- * per pass; no harness-store write, no network, no second reader beside the
- * delivered capture, and no account figure or content selected.
+ * order, and the walk is bounded by the pivot's OWN declared bound
+ * (`SEAT_BINDING_WALK_SESSION_BOUND`), not the capture's spend-read cap: the
+ * pivot classifies a lane's whole tree, and a lane of ~120 nodes must fit. One
+ * projection session is emitted per classified node. When the bound is reached
+ * with nodes unread, the walk stops, discloses the cut (the bound, the sessions
+ * read and the sessions omitted) and counts the remainder through an id-only
+ * continuation that reads no message row. One bounded read-only read per pass;
+ * no harness-store write, no network, no second reader beside the delivered
+ * capture, and no account figure or content selected.
  */
 export const createOpencodeSeatProjection = (
   options: OpencodeTelemetryOptions,
@@ -705,7 +711,7 @@ export const createOpencodeSeatProjection = (
       throw new Error("the opencode session store carries no recognised session generation");
     }
     const table = generation === "current" ? "session_v2" : "session";
-    const maxSessions = options.maxSessions ?? HARNESS_MAX_SESSIONS;
+    const bound = options.maxSessions ?? SEAT_BINDING_WALK_SESSION_BOUND;
     const readSession = (id: string): SeatSessionFacts | undefined => {
       const row = handle.query(seatSessionSql(table), [id])[0];
       if (row === undefined) return undefined;
@@ -719,34 +725,37 @@ export const createOpencodeSeatProjection = (
     };
     const readChildren = (parentId: string): readonly string[] =>
       handle
-        .query(seatChildrenSql(table, maxSessions), [parentId])
+        .query(seatChildrenSql(table, SEAT_BINDING_WALK_SESSION_BOUND), [parentId])
         .map((row) => str(row.id))
         .filter((id): id is string => id !== undefined);
+    const roots = [...new Set(input.sessionIds)].sort();
     const sessions: SeatBindingProjectionSession[] = [];
-    const visited = new Set<string>();
-    let considered = 0;
-    for (const inputId of [...new Set(input.sessionIds)].sort()) {
-      if (considered >= maxSessions) break;
+    const classified = new Set<string>();
+    const discovered = new Set<string>();
+    let read = 0;
+    for (const inputId of roots) {
+      if (read >= bound) break;
       const root = readSession(inputId);
-      if (root === undefined || visited.has(root.id)) continue;
-      visited.add(root.id);
+      if (root === undefined || discovered.has(root.id)) continue;
       const tree: SeatSessionFacts[] = [root];
       const queue: SeatSessionFacts[] = [root];
-      while (queue.length > 0 && considered + tree.length < maxSessions) {
+      discovered.add(root.id);
+      while (queue.length > 0 && read + tree.length < bound) {
         const next = queue.shift();
         if (next === undefined) break;
         for (const childId of readChildren(next.id)) {
-          if (considered + tree.length >= maxSessions) break;
-          if (visited.has(childId)) continue;
+          if (read + tree.length >= bound) break;
+          if (discovered.has(childId)) continue;
           const child = readSession(childId);
           if (child === undefined) continue;
-          visited.add(child.id);
+          discovered.add(child.id);
           tree.push(child);
           queue.push(child);
         }
       }
       for (const session of tree) {
-        considered += 1;
+        read += 1;
+        classified.add(session.id);
         const baseline = { agent: session.agent, model: session.model };
         const projected = seatGroupsOf(
           baseline,
@@ -767,6 +776,24 @@ export const createOpencodeSeatProjection = (
         });
       }
     }
-    return sessions;
+    if (read < bound) return { sessions };
+    // The bound is reached. Count the remainder EXACTLY through an id-only
+    // continuation: a session row and its child ids, never a message row, so the
+    // classified read stays bounded while the disclosure states the whole cut.
+    // Classified nodes are traversed but not counted again.
+    const seen = new Set<string>();
+    const pending: string[] = [...roots];
+    let omitted = 0;
+    while (pending.length > 0) {
+      const id = pending.shift();
+      if (id === undefined) break;
+      if (seen.has(id)) continue;
+      const row = readSession(id);
+      if (row === undefined) continue;
+      seen.add(row.id);
+      if (!classified.has(row.id)) omitted += 1;
+      for (const childId of readChildren(row.id)) pending.push(childId);
+    }
+    return omitted === 0 ? { sessions } : { sessions, walkTruncation: { bound, read, omitted } };
   };
 };

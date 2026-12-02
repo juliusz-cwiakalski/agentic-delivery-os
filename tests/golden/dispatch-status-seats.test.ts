@@ -126,6 +126,26 @@ describe("TC-SEATB-VIEW-001 the recorded lane's seats and verification", () => {
     expect(data.seatVerification?.entries.length).toBeLessThanOrEqual(64);
   });
 
+  test("a walk-bound cut is disclosed on the status surface", () => {
+    const base = verification();
+    const data = buildStatusData({
+      ref: "GH-422",
+      repository: "github.com/owner/repo",
+      record: record(),
+      probe: "live",
+      seats: boundedLaneSeats(setOf().entries),
+      seatVerification: {
+        ...base,
+        walkTruncation: { bound: 64, read: 64, omitted: 2 },
+      },
+    });
+    expect(data.seatVerification?.walkTruncation).toEqual({ bound: 64, read: 64, omitted: 2 });
+    const human = renderDispatchStatusText(data);
+    expect(human).toContain("seatVerificationWalkTruncation=bound:64,read:64,omitted:2");
+    // A complete read carries no member and renders exactly as before.
+    expect(renderDispatchStatusText(statusData())).not.toContain("seatVerificationWalkTruncation");
+  });
+
   test("the machine payload's new key set is exactly the declared DM-8 set", () => {
     const data = statusData();
     expect(Object.keys(data.seats ?? {}).sort()).toEqual(["entries"]);

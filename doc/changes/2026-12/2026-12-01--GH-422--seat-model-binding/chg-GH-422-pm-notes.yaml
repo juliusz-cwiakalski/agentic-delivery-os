@@ -1077,7 +1077,12 @@ notes:
       status` read every root session id the attempt/lane records carry
       (`heldSessionIds` accumulated and de-duplicated in `runDispatch`;
       `laneSeatSessionIds` for the live read), with an arm asserting the
-      requested list after a restart. [4/F-2] reference-host-pivot.md rewritten
+      requested list after a restart — CORRECTED by review iteration 2 (F-2):
+      no such arm existed in phase 10; the delivered stall double resumes the
+      same session, so two root ids could not arise. The arm is delivered in
+      plan phase 11 (a fresh-session restart double; every pass requests both
+      ids, asserted) and this sentence is corrected rather than left as a claim
+      the record did not keep. [4/F-2] reference-host-pivot.md rewritten
       from a fresh read: 64 nodes, 64 groups, 63 `matched` + 1 `diverged`
       (`pm`), 11 seats, 7 multi-group seats, `resolved-at-read`, no account
       figure, and a corrected §7 that states the store holds a 116-node tree and
@@ -1173,5 +1178,32 @@ notes:
       full spawn through the composed session path under a hostile parent) is
       not built — the composed environment is driven at the exported
       `sessionBindingEnvironmentEntries` seam instead.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 11 scope deviation, declared BEFORE its commit. Five paths the
+      phase's declared scope does not list had to change, each named with its
+      reason; the plan's YAML scope is NOT rewritten here (a coder records
+      progress and deviations in the pm-notes, never by editing declared
+      scope), and the plan-writer should add these to phase 11 at the next
+      revision. (a) `packages/core/src/contracts/index.ts`: the contracts barrel
+      re-exports the new `SEAT_BINDING_WALK_SESSION_BOUND`,
+      `DispatchSeatBindingWalkTruncation` and `SeatBindingProjectionRead`, so the
+      adapter, the engine and the tests consume one declaration. (b)
+      `packages/core/src/contracts/dispatch-operator.ts`: `DispatchSeatVerification`
+      gains the additive optional `walkTruncation` member (F-1's disclosure on
+      `dispatch status`). (c) `packages/core/src/contracts/queue.ts`:
+      `QueueLaneSeatVerification` gains `walkTruncation` and
+      `QueueLaneSeatBounds` gains the optional `entriesOmitted` integer (F-1 and
+      F-7's disclosures on `lanes show`/`lanes list`). (d)
+      `tests/fixtures/ports/v1-contract-inventory.json`: the contract-surface pin
+      gains exactly the three new names in `dispatch.ts` and `index.ts`, by
+      insertion and nothing else. (e) `doc/decisions/TDR-0081-seat-model-binding-amends-tdr-0040-c-2.md`:
+      the dated 2026-12-02 revision entry the iteration-2 review and this phase's
+      instruction require, stating the fourth boundary in C-4 (iv) and C-5 and
+      leaving every earlier revision entry as history. The two new fixtures
+      (`tests/fixtures/seat-binding/wide-tree.ts`, `restart-double.ts`) sit inside
+      phase 11's declared `tests/fixtures/seat-binding` folder. No other path
+      outside the declared scope changed.
     type: info
     date: "2026-12-02"

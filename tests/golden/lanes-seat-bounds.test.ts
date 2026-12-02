@@ -108,6 +108,56 @@ describe("TC-SEATB-VIEW-003 the bounded seat summary and the single-lane detail"
     expect(JSON.stringify(lane.seatBounds)).not.toContain("truncation");
   });
 
+  test("a truncated record discloses the entry cut beside the folded count", () => {
+    // Sixty matched kept entries and twenty unbound groups beyond the cut: the
+    // fold reads the kept entries, so `diverged` is a lower bound and the cut
+    // itself must be visible on the summary line (review F-7).
+    const kept = Array.from({ length: 64 }, (_, index) => ({
+      sessionId: `session-${String(index)}`,
+      agent: "coder",
+      seat: "coder",
+      bindingModel: "deepseek/deepseek-flash",
+      recordedModel: "deepseek/deepseek-flash",
+      verdict: "matched" as const,
+    }));
+    const newest: DispatchSeatBindingPayload = {
+      ...verificationRecord(),
+      entryCount: 80,
+      entries: kept,
+      counts: { matched: 64, diverged: 0, unobserved: 0, unbound: 16 },
+      truncation: { omitted: 16, cap: 64 },
+    };
+    const computed = laneSeatFacts({ seats: boundedLaneSeats(setOf().entries), newest });
+    if (computed === undefined) throw new Error("seat facts are absent");
+    expect(computed.seatBounds.entriesOmitted).toBe(16);
+    expect(computed.seatBounds.diverged).toBe(0);
+    // The whole pass says 16 unbound groups; the summary's fold cannot see them.
+    expect(computed.seatVerification?.counts.unbound).toBe(16);
+    const input = laneFacts();
+    const schedule = computeQueueSchedule(input.facts, { next: 20 });
+    const data = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      seatFactsByLane: { [REF]: computed },
+    });
+    expect(renderLanesHuman(data)).toContain("entriesOmitted:16");
+    // The newest record's walk cut rides the same detail block.
+    const withWalk = laneSeatFacts({
+      seats: boundedLaneSeats(setOf().entries),
+      newest: { ...newest, walkTruncation: { bound: 1024, read: 1024, omitted: 5 } },
+    });
+    if (withWalk === undefined) throw new Error("seat facts are absent");
+    const cut = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      seatFactsByLane: { [REF]: withWalk },
+    });
+    expect(renderLanesHuman(cut)).toContain("seatWalkTruncation");
+    expect(JSON.stringify(cut.lanes[0]?.seatVerification)).toContain('"omitted":5');
+  });
+
   test("the detail is on the show form only", async () => {
     const list = await runProgram(["lanes", "list", "--json"], programFor(lanesWithSeats()));
     expect(list.exitCode).toBe(0);
