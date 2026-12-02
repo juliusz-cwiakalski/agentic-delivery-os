@@ -183,6 +183,7 @@ export type ScanTreeOutcome = {
   readonly findings: Finding[];
   readonly filesScanned: number;
   readonly commandPages: number;
+  readonly pages: readonly string[];
 };
 
 /** The read-only tree walk over the declared Appendix B documentation scope. */
@@ -198,6 +199,7 @@ export const scanTreeDocs = (root: string): ScanTreeOutcome => {
   return {
     findings,
     filesScanned: files.length,
+    pages: files,
     commandPages: commandPageRoots(root).reduce(
       (total, surface) => total + markdownUnder(root, surface).length,
       0,
@@ -222,7 +224,14 @@ describe("TC-DPKCONF-001 the clean tree passes the narrowed sweep", () => {
   test("every declared documentation surface is clean and the full commands glob is walked", () => {
     const outcome = scanTreeDocs(ROOT);
     expect(outcome.findings).toEqual([]);
-    expect(outcome.commandPages).toBe(46);
+    expect(outcome.commandPages).toBe(48);
+    // The count can never move without naming the page that moved it.
+    expect(outcome.pages.some((page) => page.endsWith("milestones/m6/commands/state.md"))).toBe(
+      true,
+    );
+    expect(outcome.pages.some((page) => page.endsWith("milestones/m6/commands/decisions.md"))).toBe(
+      true,
+    );
     expect(outcome.filesScanned).toBeGreaterThan(42);
   });
 

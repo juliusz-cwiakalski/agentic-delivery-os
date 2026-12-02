@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434"]
   related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
@@ -359,6 +359,14 @@ declared (TDR-0029).
   the projection writes nothing ([Provider Peak Pausing](feature-peak-pausing.md)).
 - The `events` family adds no `--watch` topic to `queue` or `lanes`; the four
   event topics are consumed through the daemon's subscribe surface.
+- The typed change-folder working state is outside this taxonomy. The
+  open-items store (`chg-<ref>-open-items.yaml`) and the `decisions` family write
+  a committed file through the write transaction, not a state record, so
+  `blockers.state` never renders a change-folder item
+  ([Typed Open-Items Store](feature-open-items-store.md)). The capsule's
+  `change.classified` and `contract.written` events are not taxonomy topics
+  either: the capsule is a separate file-based stream with its own contract
+  ([Change Capsule](feature-capsule.md)).
 
 ## Related
 
@@ -376,6 +384,9 @@ declared (TDR-0029).
 - [Provider Peak Pausing](feature-peak-pausing.md) — the episode behavior the
   `stop`, `parked`, `resumed`, and `park-edge` kinds carry.
 - [Typed Blocker and Question Channel](feature-blockers.md) — the question and
-  answer records and the lane `resumeIntent` the `blockers.state` topic projects.
+  answer records and the lane `resumeIntent` the `blockers.state` topic projects,
+  and the change arm's separate change-folder store.
+- [Typed Open-Items Store](feature-open-items-store.md) — the change-folder
+  working state the taxonomy does not project.
 - [Test Specification: Resident Dispatch Daemon](../../quality/test-specs/test-spec-resident-daemon.md)
   — the enduring coverage map for the taxonomy suites.

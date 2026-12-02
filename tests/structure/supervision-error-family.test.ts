@@ -42,10 +42,12 @@ const superviseRows = entries.filter((entry) => entry.domainKind === "supervise"
 describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
   test("DOMAIN_KINDS gains supervise once", () => {
     expect(DOMAIN_KINDS.filter((kind) => kind === "supervise")).toHaveLength(1);
-    // GH-299's `metrics` kind mounts after `supervise`, so supervise is second-to-last.
-    expect(DOMAIN_KINDS.at(-3)).toBe("supervise");
-    expect(DOMAIN_KINDS.at(-2)).toBe("metrics");
-    expect(DOMAIN_KINDS.at(-1)).toBe("install");
+    // GH-299's `metrics`, GH-346's `install` and GH-434's `change` mount after
+    // `supervise`, in that order.
+    expect(DOMAIN_KINDS.at(-4)).toBe("supervise");
+    expect(DOMAIN_KINDS.at(-3)).toBe("metrics");
+    expect(DOMAIN_KINDS.at(-2)).toBe("install");
+    expect(DOMAIN_KINDS.at(-1)).toBe("change");
   });
 
   test("exactly two rows carry the declared identity, category, consequence, and projection", () => {
@@ -120,6 +122,7 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         entry.domainKind !== "supervise" &&
         entry.domainKind !== "metrics" &&
         entry.domainKind !== "install" &&
+        entry.domainKind !== "change" &&
         !NEW_PROVIDER_CODES.has(entry.code) &&
         !NEW_GH349_CODES.has(entry.code) &&
         !NEW_GH366_CODES.has(entry.code) &&
@@ -146,13 +149,14 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         .map((entry) => entry.code)
         .sort(),
     ).toEqual([...NEW_GH349_CODES].sort());
-    // The tail kinds are positionally unchanged: the last thirteen rows are the
-    // two supervise rows, the one metrics row, and the ten install rows.
-    expect(entries.slice(-13).map((entry) => entry.domainKind)).toEqual([
+    // The tail keeps its delivered order: the two supervise rows, the one
+    // metrics row, the ten install rows, and GH-434's nine change rows.
+    expect(entries.slice(-22).map((entry) => entry.domainKind)).toEqual([
       "supervise",
       "supervise",
       "metrics",
       ...new Array(10).fill("install"),
+      ...new Array(9).fill("change"),
     ]);
   });
 

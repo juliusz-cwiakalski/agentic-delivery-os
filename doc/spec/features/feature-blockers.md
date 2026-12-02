@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BLOCKERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-16
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
-summary: "The typed blocker and question channel: the closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family."
+summary: "The typed blocker and question channel with its two arms: the lane arm's closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family; and the change arm's five verbs over the tool-written change-folder open-items store (typed blocker, question, owner gate and decision items written only through the one write transaction), with the arm named in every payload and the two stores never conflated."
 links:
-  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298"]
+  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-434"]
   related_decisions: ["ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/blockers.ts"
@@ -25,6 +25,8 @@ The `blockers` command is the typed question channel for blocked delivery lanes.
 Open questions rank through one shared pure ordering — priority class, then oldest asked time, then question id — consumed identically by `blockers list`, the status digest's `typed-questions` section, the brief's `blocker-questions` anchored-action group, the board's `ASKS` section, and the steer read point's asks batch. Every surface renders the audience and rank per question, caps its output, and declares every omission.
 
 The channel is local-state-only: no tracker read or write, no provider call, no credential resolution, no network, and no child process. The binary name in human output comes from the injected branding configuration.
+
+The family has two arms. The **lane arm** is the channel described on this page: the state-ledger question and answer records behind `--lane`, with their digest, brief, board and steer consumers. The **change arm** is the PM's change-folder working state: it reads and writes the tool-written `chg-<ref>-open-items.yaml` store of the resolved change through the one write transaction, holds open blockers, questions, owner gates and decisions, and keeps an absent file as verified-empty evidence. The arm is selected when a change ref resolves and no `--lane` is supplied, the two arms have distinct stores, and each payload names its arm so a consumer never confuses them. The store's schema and its writers are specified in [Typed Open-Items Store](feature-open-items-store.md); the write protocol is [Change Write Transaction](feature-change-write-transaction.md).
 
 The surrounding contracts are described in [Status Digest](feature-status-digest.md), [Brief](feature-brief.md), [Board](feature-board.md), [State Layer](feature-state-layer.md), [Result Contract and Error Table](feature-result-contract.md), [Owner-Gate SLA](feature-owner-gate-sla.md), [Watchdog and Lane Contracts](feature-watchdog-lane-contracts.md), and [Branding Seam and Working Name](feature-branding-seam.md). Package placement follows [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md); the credential-guard boundary is recorded in [TDR-0012](../../decisions/TDR-0012-blockers-credential-guard-pattern-deferral.md).
 
@@ -167,9 +169,28 @@ answered
 
 Age renders as `<n>m` under one hour, `<n>h` under two days, `<n>d` thereafter, and a signed millisecond value when negative. A resolved group header appears only when answered rows are rendered. An empty list renders `  no questions`. Omitted rows append `+<n> more questions omitted`. `lane` and `ref` are clamped to 160 characters with a trailing `+` in the rendered list.
 
+### The change arm
+
+A resolved change ref without `--lane` selects the change arm. It reads and writes the change-folder open-items store, never the state ledger:
+
+```
+<binary> blockers add <ref> "<text>" --owner <owner> --due <PH-id>
+<binary> blockers clear <ref> <item-ref>
+<binary> blockers list <ref>
+<binary> blockers publish <question|owner-gate> <ref> "<text>" --owner <owner> [--default <d> --expires <when>]
+<binary> blockers answer <ref> <item-ref> [--text <answer>] [--flag <name>]
+```
+
+- `add` appends one blocker with its owner and its due `PH-` phase; `clear` closes and removes a blocker by its within-file ref; `list` returns the open blockers, questions and decisions under the shared ranking; `publish` appends a question with its default and expiry, or an owner gate with neither; `answer` closes and removes the question or gate as the owner.
+- A question must carry both `--default` and `--expires`; an owner gate carries neither and supplying either is refused, so a gate cannot expire and is closed only by the owner signature. `--no-default` is admitted by the grammar as the marker of the gate form.
+- An answer on the owner-signature path that names an owner-only flag (`--flag <name>`) also appends one `change.classified` capsule event through the write transaction, carrying the flag and the reason. A capsule refusal refuses the whole write, so the signature does not land ([Change Write Transaction](feature-change-write-transaction.md)).
+- The change arm's machine payload carries `arm: "change"` with the ref, the resulting revision and generation and, for `list`, the three lists plus the ranked `{list, ref}` projection. The lane arm's payloads carry no `arm` member and are byte-unchanged.
+- The change arm writes through the one transaction: per-change lock, committed-blob comparison, expected revision and generation, idempotency receipt, whole-file validation and the delivered commit primitive. Its refusals are the `change` family's (`change.file.diverges`, `change.canonical.diverges`, `change.schema.invalid`, `change.revision.stale`, `change.generation.stale`, `change.lock.busy`, and the two repair codes), not the channel's four.
+- The change arm publishes no state record: the channel's digest `typed-questions` section, the brief anchor, the board `ASKS` section and the steer asks batch read the lane ledger and never see a change-folder item. A change-folder blocker is read with `blockers list <ref>` and by the commit that closed it.
+
 ### Command grammar and exit matrix
 
-The command is `blockers` with exactly three subcommands. The definition declares `--open`, and the value-taking flags `--lane`, `--options`, `--audience`, `--choice`, `--text`; positionals are capped at three. A missing subcommand, an unknown subcommand, an unexpected positional, an unknown flag, or a missing flag value is refused as `fallback.invocation` with exit `1` before any state read.
+The command is `blockers` with five change-arm subcommands (`add`, `clear`, `list`, `publish`, `answer`) and three lane-arm subcommands (`list`, `publish`, `answer`). The definition declares `--open` and `--no-default`, and the value-taking flags `--lane`, `--options`, `--audience`, `--choice`, `--text`, `--owner`, `--due`, `--expires`, `--default` and `--flag`; positionals are capped at four. A missing subcommand, an unknown subcommand, an unexpected positional, an unknown flag, or a missing flag value is refused as `fallback.invocation` with exit `1` before any state read or store read.
 
 | Outcome | Envelope | Exit |
 |---|---|---|
@@ -177,9 +198,10 @@ The command is `blockers` with exactly three subcommands. The definition declare
 | `blockers.invalid-type`, `blockers.unknown-id`, `blockers.credential-value-rejected`, `blockers.audience-mismatch` | Error envelope with the exact `blockers` identity | `1` |
 | Malformed answer body (wrong channel, invalid index, already answered, empty or over-cap answer) | Error envelope with `input.value.rejected` | `1` |
 | Rejected invocation grammar | Error envelope with `fallback.invocation` | `1` |
-| State failure while reading or appending | Error envelope with the delivered `state.*` identity | Per the state row: `state.permission.denied` is `1`; `state.store.torn`, `state.store.unknown`, `state.lock.busy`, and the other platform state rows are `2` |
+| State failure while reading or appending (lane arm) | Error envelope with the delivered `state.*` identity | Per the state row: `state.permission.denied` is `1`; `state.store.torn`, `state.store.unknown`, `state.lock.busy`, and the other platform state rows are `2` |
+| Change-arm write or read refusal | Error envelope with the `change` family identity | `1` for every `change` row |
 
-The handler owns no stream writes and chooses no exit code. It returns data or one classified failure; the CLI edge renders the human form or the standard envelope, projects the exit code, and applies the single redaction path. A handler-level grammar refusal uses the reserved `fallback` namespace and resolves through `fallback.invocation`.
+The handler owns no stream writes and chooses no exit code. It returns data or one classified failure; the CLI edge renders the human form or the standard envelope, projects the exit code, and applies the single redaction path. A handler-level grammar refusal uses the reserved `fallback` namespace and resolves through `fallback.invocation`. A change-arm item that is not open is `blockers.unknown-id` on the channel's identity, unchanged, because it names an id the caller expected to find.
 
 ### Digest integration
 
@@ -260,14 +282,14 @@ The v0 production composition supplies no adapter capability fact, so a real pub
 | `packages/core/src/contracts/blockers.ts` | The complete channel vocabulary: question types, per-type answer channel, priority map, audiences consumed from the owner-gate seam, default audience, resume modes and capability sources, prefill marker, variable-name pattern, content and render bounds, record kinds and payload schemas, the delegation policy rows, the four error codes, and the record, view, and payload types. Types and `as const` data only. |
 | `packages/core/src/domain/blockers.ts` | The pure evaluator: publish and answer validation, the layered credential guard, name-shape check, answering-audience resolution, delegation validation and resolution, the one shared ranking, the pickup predicate, the resume projection, the bounded list/answer/publish projections, and the human renderers. No I/O, clock, randomness, or ambient environment. |
 | `packages/core/src/state/blockers.ts` | The two additive record kinds over the injected state port: validated artifact-boundary declaration, verified ledger read with derived closure and fail-closed classification, and fenced appends with post-append coverage verification. |
-| `packages/cli/src/commands/blockers.ts` | The `blockers` command definition: the three-subcommand grammar, validation and guard ordering, one read, at most one append, and data-or-classified-failure results with no stream writes or exit literals. |
+| `packages/cli/src/commands/blockers.ts` | The `blockers` command definition: the arm selector, the change arm's five verbs over the open-items store through the write transaction, the lane arm's three-subcommand grammar with its validation and guard ordering, one read, at most one append, and data-or-classified-failure results with no stream writes or exit literals. |
 | `packages/cli/src/edge.ts` | The blockers composition: `createBlockersCommandRuntime` wires the state store, clock, id suffix and fence-token factories, the capability and delegation snapshots, the brand, the registered secrets, and the branding-derived caller-audience environment fact; registration occurs only when a blockers composition is supplied. |
 | `packages/cli/src/classify.ts` | Resolves the reserved `fallback` namespace returned by a handler for grammar-level refusals. |
 | `packages/core/src/contracts/status.ts` | The ninth section id and title, the `blockers` evidence source, and the typed-question item and read types. |
 | `packages/core/src/domain/status.ts` | Derives the bounded `typed-questions` section from the verified read through the shared ranking and renders the human question line. |
 | `packages/core/src/contracts/brief.ts` | The ten-id surface order, the two-entry placeholder catalog, the three anchor-group ids, and the `blocker-question` action evidence type. |
 | `packages/core/src/domain/brief.ts` | Mirrors the digest section into the `typed-questions` surface and projects the ranked `blocker-questions` anchor. |
-| `packages/core/src/contracts/error-table.ts` | The `blockers` domain kind and its four documented rows. |
+| `packages/core/src/contracts/error-table.ts` | The `blockers` domain kind and its four documented rows; the `change` kind and its eight rows carry the change arm's refusals. |
 
 ### Data flow
 
@@ -277,6 +299,12 @@ The v0 production composition supplies no adapter capability fact, so a real pub
 4. `answer` guards the supplied free text, reads once, resolves the question, guards the stored content and identifiers, resolves the answering audience, consults the delegation map, validates the channel, projects `laneResume`, and appends one answer record under one fence with post-append coverage.
 5. The CLI edge renders the human form when `--json` is absent or the standard envelope when present, redacts registered values, and projects the exit code.
 6. A `status` or `brief` invocation reads the blocker ledger once through the status runtime; the digest derives the ninth section and the brief derives the mirrored surface and ranked anchor from the same bytes.
+
+### Data flow (change arm)
+
+1. The edge composes one change arm runtime over the change-folder store, the host-local lock, the delivered capsule producer port, the injected register-grammar value and the delivered commit primitive.
+2. `list` reads the store once and returns the three lists, the revision and the ranked projection; an absent file is read as the verified-empty document.
+3. `add`, `clear`, `publish` and `answer` run the one write transaction: read, transform, validate the whole file, write canonical bytes atomically, append the optional `change.classified` event, stage the one file and commit ([Change Write Transaction](feature-change-write-transaction.md)).
 
 ### API and interface contracts
 
@@ -347,6 +375,7 @@ Both record kinds are additive inside `delivery.state.v1`. No existing record ki
 | Behaviour — quality attributes | Bounds and truncation, determinism, read cost, performance, privacy, non-regression of board/status/brief/queue/verify surfaces | `tests/behaviour/blockers-bounds.test.ts`, `blockers-determinism.test.ts`, `blockers-read-cost.test.ts`, `blockers-performance.test.ts`, `blockers-privacy.test.ts`, `blockers-nonregression.test.ts` |
 | Corpus and golden | A committed 15-category corpus with a completeness meta-check, and byte-identical list and answer machine/human goldens | `tests/behaviour/blockers-corpus.test.ts` with `tests/fixtures/blockers/corpus/cases.ts`; `tests/golden/blockers.test.ts` with `tests/fixtures/blockers/golden/**` |
 | Contract checks | Error-table sync, secret-read boundary, forbidden literals, exit-code literals, ambient globals, package boundaries, workspace entrypoints | `tests/checks/*.test.ts` and `scripts/checks/*.ts` in the aggregate gate |
+| Behaviour — change arm | The five change verbs and the store's schema, ranking, gate shape and arm identity; the lane arm's byte parity | `tests/behaviour/blockers-change-arm.test.ts`, `blockers-owner-gate.test.ts`, `decisions-change-arm.test.ts`, `blockers-nonregression.test.ts`, `open-items-store.test.ts`, `open-items-write-validation.test.ts`, `open-items-hand-edit.test.ts`, `state-repair.test.ts` |
 | Aggregate | The whole workspace | `pnpm check` |
 
 Every blockers suite runs in process through one injected harness: the command definition is built with the brand, clock, id and fence factories, state store, secrets, caller-audience fact, capability fact, delegation policy, and output streams supplied as data, and `runCli` renders the envelope. The fixed fixture clock is `2026-11-06T12:00:00Z`, and ages are deltas from it. State stores live under per-test temporary roots through the shared state harness; the live tree, the real state directory, the network, the ambient clock, and the ambient environment are never read. The golden fixtures are read-only at test time and are regenerated only by explicit scripts; mutation controls prove that a changed mode, rank, audience, or `applied` value breaks the pinned bytes. Credential refusals assert the exact identity, zero appended bytes, and the secret's absence from streams and records together, each paired with a clean control. The performance suite records its environment and keeps the declared 50 ms bound.
@@ -384,6 +413,8 @@ One `blockers list`, `status`, or `brief` invocation performs one verified block
 - **Depends on** the branding seam ([feature-branding-seam.md](feature-branding-seam.md)) for the injected binary name and the environment-prefix naming discipline.
 - **Depends on** lane contracts ([feature-watchdog-lane-contracts.md](feature-watchdog-lane-contracts.md)) for the lane vocabulary behind `--lane`; lane-registry existence is not verified here.
 - **Feeds** the resident dispatch daemon (M1-S18) and coordinator supervision (M1-S23), which consume the recorded intents and projections; the dispatch resume path accepts operator-supplied guidance at invocation; the lifecycle prompts (GH-242) publish with `blockers publish` and answer with `blockers answer`, and the pm-notes `blockers:` collection stays schema-allowed but is not an agent write target.
+- **Feeds** the change arm's consumers: the PM prompt records and closes open blockers, questions, owner gates and decisions through the change arm and the `decisions` family over the tool-written open-items store ([Typed Open-Items Store](feature-open-items-store.md)), so the pm-notes `blockers:`, `open_questions:` and `decisions:` collections stay opaque content rather than a working state.
+- **Depends on** the write transaction ([Change Write Transaction](feature-change-write-transaction.md)) for the change arm's lock, revision, generation, idempotency, validation and commit order, and on the delivered commit primitive for the only commit path.
 - **Feeds** session-lifecycle economics (M1-S15), which raises typed questions through this channel on budget exhaustion, and status collector expansion (M1-S10), which builds around the ninth section.
 - **Risk — the ranking is forked per surface:** mitigated by one shared pure ranking consumed by the list, the digest section, and the brief anchor, with an equality test over identical facts.
 - **Risk — an unregistered credential value transits the channel:** accepted residual under TDR-0012, bounded by content caps, the local-first posture, layer 2 on the highest-temptation type, and the named revisit triggers; no channel-local pattern layer exists.
@@ -412,8 +443,12 @@ One `blockers list`, `status`, or `brief` invocation performs one verified block
 | Pickup predicate | The payload-determinable signal that a rank-1 open question is addressed to the coordinator. |
 | Collection cycle | The interval between ranked-surface reads: per invocation in v0, later a daemon interval that preserves the same surfacing bound. |
 | Resolved group | The answered questions rendered after all open questions on the list, in age then id order. |
+| Change arm | The `blockers` form that reads and writes the change-folder open-items store; selected by a resolved change ref with no `--lane`. |
+| Lane arm | The `blockers` form that reads and writes the state-ledger question channel; selected by `--lane`. |
+| Owner gate | A change-arm question record with no default and no expiry, closed only by the owner signature. |
+| Open item | A blocker, question, owner gate or decision in the change-folder store; closing an item removes it. |
 
-See also: [Status Digest](feature-status-digest.md), [Brief](feature-brief.md), [Board](feature-board.md), [State Layer](feature-state-layer.md), [Result Contract and Error Table](feature-result-contract.md), [Owner-Gate SLA](feature-owner-gate-sla.md), [Watchdog and Lane Contracts](feature-watchdog-lane-contracts.md), [Branding Seam and Working Name](feature-branding-seam.md), [TDR-0012](../../decisions/TDR-0012-blockers-credential-guard-pattern-deferral.md), [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md), the [command registry](../../planning/oss-tooling/cli-command-registry.md), and the [repository glossary](../../overview/glossary.md).
+See also: [Typed Open-Items Store](feature-open-items-store.md), [Change Write Transaction](feature-change-write-transaction.md), [Status Digest](feature-status-digest.md), [Brief](feature-brief.md), [Board](feature-board.md), [State Layer](feature-state-layer.md), [Result Contract and Error Table](feature-result-contract.md), [Owner-Gate SLA](feature-owner-gate-sla.md), [Watchdog and Lane Contracts](feature-watchdog-lane-contracts.md), [Branding Seam and Working Name](feature-branding-seam.md), [TDR-0012](../../decisions/TDR-0012-blockers-credential-guard-pattern-deferral.md), [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md), the [command registry](../../planning/oss-tooling/cli-command-registry.md), and the [repository glossary](../../overview/glossary.md).
 
 **Change record:** `doc/changes/2026-11/2026-11-06--GH-230--typed-blockers/`.
 

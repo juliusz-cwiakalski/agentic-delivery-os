@@ -523,8 +523,14 @@ import {
 import { resolveAppErrorCode } from "./classify.js";
 import {
   type BlockersCommandRuntime,
+  type ChangeArmRuntime,
   createBlockersCommandDefinition,
 } from "./commands/blockers.js";
+import {
+  createDecisionsCommandDefinition,
+  type DecisionsCommandRuntime,
+} from "./commands/decisions.js";
+import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import {
   type BoardCommandRuntime,
   type BoardRepositoryLoad,
@@ -4407,6 +4413,8 @@ export type BlockersComposition = {
   readonly newFenceToken: () => string;
   readonly capability?: BlockerCapabilityFact;
   readonly delegationPolicy?: BlockerDelegationPolicy;
+  /** The change-folder arm, composed from the typed write transaction. */
+  readonly change?: ChangeArmRuntime;
 };
 
 /** Compose the blockers runtime over the real state ledger. */
@@ -4437,6 +4445,7 @@ export const createBlockersCommandRuntime = (
   capability: composition.capability,
   delegationPolicy: composition.delegationPolicy ?? BLOCKER_DELEGATION_POLICY,
   secrets,
+  ...(composition.change === undefined ? {} : { change: composition.change }),
 });
 
 /**
@@ -4646,6 +4655,8 @@ export type ConfigProgramOptions = {
   readonly watchdog?: WatchdogComposition;
   readonly board?: BoardComposition;
   readonly blockers?: BlockersComposition;
+  readonly decisions?: DecisionsCommandRuntime;
+  readonly state?: StateCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6053,6 +6064,12 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
       createBlockersCommandRuntime(options.blockers, brand, secrets.values(), options.environment),
     );
   }
+  if (options.decisions !== undefined) {
+    commands.decisions = createDecisionsCommandDefinition(options.decisions);
+  }
+  if (options.state !== undefined) {
+    commands.state = createStateCommandDefinition(options.state);
+  }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);
   }
@@ -6583,6 +6600,14 @@ export const createTelemetryIngestSink = (
 export type SpendCompositionOptions = {
   readonly store: StateStorePort;
   readonly localContext: { readonly path: string; readonly fs: FileSystemFacts };
+  /**
+   * The `spend change` read (GH-434 F-8): the delivered report plus the runId
+   * join, over the committed change folder and the state ledger with no
+   * worktree. Absent means the subcommand refuses as not composed.
+   */
+  readonly change?: (
+    selection: import("@delivery-os/core/contracts").SpendChangeSelection,
+  ) => import("@delivery-os/core/contracts").SpendChangeRead;
 };
 
 /** Compose the spend command runtime from the injected read-only seams. */
@@ -6621,6 +6646,7 @@ export const createSpendCommandRuntime = (
       ...(folded.truncation === undefined ? {} : { truncation: folded.truncation }),
     };
   },
+  ...(options.change === undefined ? {} : { change: options.change }),
   windowEvidence: (request) => {
     // The telemetry v2 storage identity read: the only source the window-
     // scoped reading consumes (no harness-store query of its own, GH-291).

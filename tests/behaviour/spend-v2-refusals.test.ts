@@ -10,7 +10,7 @@ import {
   recordingStore,
   runSpendCli,
   spendRuntimeOver,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 import {
   foldTelemetryStore,
   makeStepRecord,

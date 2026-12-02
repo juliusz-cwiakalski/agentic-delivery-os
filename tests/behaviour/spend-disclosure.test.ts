@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { SPEND_DISCLOSURES } from "../../packages/core/src/contracts/index";
 import { renderSpendHuman } from "../../packages/core/src/domain/index";
 import { A01, A02, type AmplificationCase } from "../fixtures/spend/cases";
-import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/harness";
+import { foldSeed, removeRoot, SYNTHETIC_BRAND } from "../fixtures/spend/join-fixtures";
 
 const REQUIRED_OBLIGATIONS = [
   "run duplication",

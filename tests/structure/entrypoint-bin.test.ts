@@ -574,13 +574,14 @@ describe("TC-BIN-067 the family list and the delivered error rows", () => {
       "loop",
       "provider",
       "push",
+      "state",
+      "decisions",
       "sync",
     ]);
     const help = renderRootHelp(brand);
     expect(help).not.toContain("--print-install-path");
-    expect(help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line)).length).toBe(
-      32,
-    );
+    const families = help.split("\n").filter((line) => /^ {2}[a-z][a-z0-9-]* {2}/u.test(line));
+    expect(families).toHaveLength(34);
   });
 
   test("family-and-error-table: no error-table row and no error code for the notice", () => {

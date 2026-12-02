@@ -12,7 +12,7 @@ import {
   makeSessionRecord,
   removeRoot,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const reverse = <T>(items: readonly T[]): readonly T[] => [...items].reverse();
 

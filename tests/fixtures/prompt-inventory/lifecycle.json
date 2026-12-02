@@ -8,15 +8,24 @@
         "phase complete",
         "commit",
         "blockers publish",
+        "decisions add",
+        "state repair",
         "phase list",
         "push <workItemRef>",
         "sync <workItemRef>"
-      ]
+      ],
+      "forbidden": ["Record decisions as they happen", "open_questions: []"]
     },
     {
       "path": ".opencode/agent/coder.md",
       "kind": "lifecycle",
-      "required": ["commit", "phase complete", "blockers publish", "pm-notes"]
+      "required": [
+        "commit",
+        "phase complete",
+        "blockers publish",
+        "blockers publish <workItemRef>",
+        "pm-notes"
+      ]
     },
     {
       "path": ".opencode/agent/committer.md",
@@ -32,7 +41,13 @@
     {
       "path": ".opencode/command/run-plan.md",
       "kind": "lifecycle",
-      "required": ["commit", "phase complete", "pm-notes"],
+      "required": [
+        "commit",
+        "phase complete",
+        "blockers publish",
+        "blockers publish <workItemRef>",
+        "pm-notes"
+      ],
       "forbidden": ["commit per task"]
     }
   ],

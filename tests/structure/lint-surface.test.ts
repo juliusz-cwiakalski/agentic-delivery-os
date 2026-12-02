@@ -124,7 +124,7 @@ describe("TC-F5-007 no repair surface exists", () => {
     }
   });
 
-  test("the lint command has no --fix flag or write mode", async () => {
+  test("the lint command has no --fix flag or write mode and the open-items target is read-only", async () => {
     const runtime: LintCommandRuntime = {
       readPmNotes: () => ({ ok: false, reason: "missing" }),
       readRegistry: () => ({
@@ -136,7 +136,7 @@ describe("TC-F5-007 no repair surface exists", () => {
       }),
     };
     const definition = createLintCommandDefinition(runtime);
-    expect(definition.flags).toEqual(["--pm-notes", "--registry"]);
+    expect(definition.flags).toEqual(["--pm-notes", "--registry", "--open-items"]);
     const run = await runLintArgs(runtime, ["GH-349", "--fix"]);
     expect(run.exitCode).toBe(1);
     expect((run.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(

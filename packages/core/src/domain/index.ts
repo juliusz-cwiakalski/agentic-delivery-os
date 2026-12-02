@@ -39,6 +39,14 @@ export {
 } from "./blockers.js";
 export { projectBrief, renderBriefHuman } from "./brief.js";
 export {
+  capsuleFoldInputNames,
+  type CapsuleFoldInputState,
+  type CapsuleFoldRead,
+  foldInputOfKind,
+  foldKindOf,
+  readCapsuleFoldInputs,
+} from "./capsule-fold.js";
+export {
   type CapsuleReviewIngestion,
   canonicalCapsuleJson,
   capsuleCapBreach,
@@ -68,6 +76,63 @@ export {
   normalizeCandidateStatement,
   validateCandidate,
 } from "./capsule-candidates.js";
+export { computeChangeGeneration, generationMoved } from "./change-generation.js";
+export {
+  acquireChangeLock,
+  type ChangeLockAcquisition,
+  type ChangeLockInput,
+  changeLockPath,
+  releaseChangeLock,
+} from "./change-lock.js";
+export {
+  addOpenItem,
+  CHANGE_DATE_PATTERN,
+  CHANGE_OPEN_ITEMS_REQUIRED_HEADER_KEYS,
+  CHANGE_REF_PATTERN,
+  CHANGE_SECRET_PATTERNS,
+  CHANGE_TIMESTAMP_PATTERN,
+  type ChangeIssue,
+  type ChangeOpenItemsContext,
+  type ChangeOpenItemsParseResult,
+  type ChangeRegisterGrammarValue,
+  type ChangeScannedString,
+  canonicalOpenItemsBytes,
+  deriveChangeIdempotencyKey,
+  emptyOpenItemsDocument,
+  hasOpenItems,
+  highestRef,
+  identifierViolations,
+  isGenerationToken,
+  nextRevision,
+  openItemsByteLength,
+  parseOpenItemsValue,
+  type RankedOpenItem,
+  rankedOpenItems,
+  referenceViolations,
+  removeOpenItem,
+  scannedStrings,
+  secretScanViolations,
+  utf8Length,
+  validateOpenItemsDocument,
+  withReceipt,
+} from "./change-open-items.js";
+export {
+  type ChangeRepairDecision,
+  type ChangeRepairInput,
+  type ChangeRepairOutcome,
+  decideChangeRepair,
+  isCanonicalBytes,
+} from "./change-repair.js";
+export {
+  type ChangeCapsulePort,
+  type ChangeGenerationFacts,
+  type ChangeStateEvent,
+  type ChangeTransactionOutcome,
+  type ChangeTransactionRefusal,
+  type ChangeTransactionRuntime,
+  type ChangeWriteRequest,
+  runChangeWrite,
+} from "./change-write-transaction.js";
 export {
   boundCloseoutData,
   branchConvention,
@@ -86,6 +151,7 @@ export {
   evaluateBranchSafety,
   foldCloseoutOutcomes,
   isProtectedRef,
+  planCloseoutMeasurement,
   renderCloseoutHuman,
   resolveCloseoutBaseRef,
   runCloseout,
@@ -128,9 +194,12 @@ export {
 } from "./commit-bundle.js";
 export { classifyCommitDelta } from "./commit-converge.js";
 export {
+  appendTrailerLines,
   type CommitMessageValidation,
   type CommitMessageValidationInput,
+  hasIntactRepairTrailers,
   renderCommitMessage,
+  repairTrailerLines,
   sanitizeCommitMessage,
   stripInventedRefs,
   templateCommitMessage,
@@ -791,6 +860,42 @@ export {
   selectPruneCandidates,
 } from "./session-admin.js";
 export { sha256Hex } from "./sha256.js";
+export {
+  appendMeasurementRow,
+  buildMeasurementCostBlock,
+  buildMeasurementRow,
+  deriveChangeFolder,
+  type MeasurementAppendResult,
+  type MeasurementCostFacts,
+  measurementAggregates,
+  measurementFigureIds,
+  measurementMissingSource,
+  measurementRowKey,
+  measurementSeats,
+  measurementStatus,
+} from "./measurement-row.js";
+export {
+  migrateMeasurementDocument,
+  type MeasurementMigrationResult,
+} from "./measurement-migration.js";
+export {
+  joinFigures,
+  joinSpendByRunId,
+  type SpendJoinEvent,
+  type SpendJoinGateEvent,
+  type SpendJoinInput,
+  type SpendJoinPhaseEvent,
+  type SpendJoinRecord,
+  type SpendJoinReportPhase,
+} from "./spend-join.js";
+export {
+  isSpendChangeBreakdown,
+  buildSpendChangeReport,
+  type SpendChangeInput,
+  spendChangeFigureIds,
+  spendChangeTokens,
+} from "./spend-change.js";
+export { renderSpendChangeHuman } from "./spend-change-text.js";
 export {
   computeSpendReport,
   type SpendAbsence,

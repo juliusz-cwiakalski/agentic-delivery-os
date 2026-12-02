@@ -41,7 +41,7 @@ claude:
 <item>If remediation tasks were added after review, execute them first and re-validate affected acceptance criteria.</item>
 <item>Validate acceptance criteria with evidence.</item>
 <item>Commit via the `commit` primitive after completing each plan phase (one commit per phase); at the lifecycle boundary run `phase complete <workItemRef> delivery`.</item>
-<item>Publish typed blockers with `blockers publish` instead of prose; never write the pm-notes `blockers:` collection.</item>
+<item>Publish a typed blocker on the change arm with `blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>` (a resolved ref, no `--lane`) instead of prose; never write the pm-notes `blockers:` collection.</item>
 <item>Stop only when all phases are complete or blocked.</item>
 </core_responsibilities>
 
@@ -146,7 +146,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
 <error_handling>
 <rule>On step failure: capture output, attempt limited retry, document in plan.</rule>
 <rule>On ambiguous plan: draft clarification, surface to user before proceeding.</rule>
-<rule>On an external dependency: publish a typed blocker with `blockers publish` and stop.</rule>
+<rule>On an external dependency: publish a typed blocker on the change arm (`blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`) and stop.</rule>
 <rule>On restart: resolve change folder, read plan, detect current phase, resume idempotently.</rule>
 </error_handling>
 

@@ -6,11 +6,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -133,14 +135,43 @@ export const stateConsumerFiles = (root: string): string[] => {
   return found.sort();
 };
 
+/**
+ * The DECLARED state-command surface (GH-434 AC-F5-1: the `state repair`
+ * surface). A state-family file or registration outside this set is a failure, so
+ * the pin still catches a second, undeclared state command.
+ */
+export const STATE_COMMAND_SURFACE = {
+  implementation: "state.ts",
+  registryKey: "state",
+  reason: "AC-F5-1: the `state repair` surface over the change-folder store",
+} as const;
+
 export const cliStateCommandViolations = (root: string): string[] => {
   const failures: string[] = [];
   const commands = readFileSync(join(root, "packages/cli/src/commands/index.ts"), "utf8");
-  if (/["']state["']\s*:/.test(commands) || commands.includes("createStateCommandDefinition")) {
-    failures.push("packages/cli/src/commands/index.ts: state command registered");
+  const registeredStateNames = [...commands.matchAll(/["']([a-z][a-z0-9-]*)["']\s*:/gu)].map(
+    (match) => match[1],
+  );
+  const stateRegistrations = registeredStateNames.filter((name) => /state/iu.test(name ?? ""));
+  for (const name of stateRegistrations) {
+    if (name !== STATE_COMMAND_SURFACE.registryKey) {
+      failures.push(
+        `packages/cli/src/commands/index.ts: undeclared state command "${String(name)}" registered`,
+      );
+    }
   }
-  if (readdirSync(join(root, "packages/cli/src/commands")).includes("state.ts")) {
-    failures.push("packages/cli/src/commands/state.ts: state command implemented");
+  const stateFiles = readdirSync(join(root, "packages/cli/src/commands")).filter((name) =>
+    /state/iu.test(name),
+  );
+  for (const file of stateFiles) {
+    if (file !== STATE_COMMAND_SURFACE.implementation) {
+      failures.push(`packages/cli/src/commands/${file}: undeclared state command implemented`);
+    }
+  }
+  if (!stateFiles.includes(STATE_COMMAND_SURFACE.implementation)) {
+    failures.push(
+      `packages/cli/src/commands/${STATE_COMMAND_SURFACE.implementation}: the declared state surface is missing`,
+    );
   }
   return failures;
 };
@@ -157,8 +188,34 @@ const seedStateTier = (): string => {
 };
 
 describe("TC-STATE-023 foundation scope", () => {
-  test("no state CLI command is registered or implemented", () => {
+  test("the state CLI command is admitted as the declared surface only", () => {
     expect(cliStateCommandViolations(ROOT)).toEqual([]);
+    expect(STATE_COMMAND_SURFACE.reason).toContain("AC-F5-1");
+  });
+
+  test("a planted second, undeclared state command fails by name", () => {
+    const root = mkdtempSync(join(tmpdir(), "scope-state-command-"));
+    try {
+      mkdirSync(join(root, "packages/cli/src/commands"), { recursive: true });
+      copyFileSync(
+        join(ROOT, "packages/cli/src/commands/index.ts"),
+        join(root, "packages/cli/src/commands/index.ts"),
+      );
+      copyFileSync(
+        join(ROOT, "packages/cli/src/commands/state.ts"),
+        join(root, "packages/cli/src/commands/state.ts"),
+      );
+      writeFileSync(
+        join(root, "packages/cli/src/commands/state-secret.ts"),
+        "export const x = 1;\n",
+      );
+      const failures = cliStateCommandViolations(root);
+      expect(failures.join("\n")).toContain(
+        "state-secret.ts: undeclared state command implemented",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("the state tier has no configuration or branding import", () => {
@@ -237,8 +294,14 @@ describe("TC-STATE-023 foundation scope", () => {
         'export const commands = { "state": { handler: () => null } };\n',
       );
       writeFileSync(join(cliRoot, "packages/cli/src/commands/state.ts"), "export const x = 1;\n");
+      writeFileSync(
+        join(cliRoot, "packages/cli/src/commands/state-secret.ts"),
+        "export const y = 1;\n",
+      );
       const violations = cliStateCommandViolations(cliRoot);
-      expect(violations.length).toBe(2);
+      expect(violations).toEqual([
+        "packages/cli/src/commands/state-secret.ts: undeclared state command implemented",
+      ]);
     } finally {
       removeRoot(cliRoot);
     }

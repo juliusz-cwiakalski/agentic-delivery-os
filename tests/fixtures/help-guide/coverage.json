@@ -38,7 +38,9 @@
     "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
     "doc/planning/oss-tooling/milestones/m4/commands/push.md",
     "doc/planning/oss-tooling/milestones/m4/commands/products.md",
-    "doc/planning/oss-tooling/milestones/m4/commands/sync.md"
+    "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/state.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/decisions.md"
   ],
   "commands": [
     "status",
@@ -72,6 +74,8 @@
     "loop",
     "provider",
     "push",
+    "state",
+    "decisions",
     "sync"
   ]
 }

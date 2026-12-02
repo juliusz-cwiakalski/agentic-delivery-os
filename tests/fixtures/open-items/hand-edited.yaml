@@ -1,0 +1,30 @@
+# A formatting-only hand edit of healthy.yaml: key order, quoting and
+# indentation changed; every parsed value is identical.
+changeRef: GH-434
+schemaVersion: change.open-items.v1
+generatedBy: "blockers add@0.1.0"
+revision: 2
+receipt:
+  outcome: applied
+  key: idem-0123456789abcdef0123456789abcdef
+decisions:
+  - cites: [AC-03, DEC-02, VFACT-01]
+    due: PH-05
+    raisedAt: 2026-12-01T09:10:00Z
+    owner: pm
+    text: Confirm the repair path commits through the primitive.
+    ref: 3
+questions:
+  - default: Yes; report the gap and add no telemetry field.
+    expires: "2026-12-08"
+    askedAt: 2026-12-01T09:05:00Z
+    oq: OQ-01
+    owner: pm
+    text: Does the cost join answer from the delivered runId?
+    ref: 2
+blockers:
+  - ref: 1
+    text: Bind the write transaction to the delivered commit primitive.
+    owner: coder
+    due: PH-03-S01
+    raisedAt: 2026-12-01T09:00:00Z

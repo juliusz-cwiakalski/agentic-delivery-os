@@ -137,6 +137,7 @@ describe("TC-BUD-016 exactly one measurement path, no counter, no new record kin
     walk(join(ROOT, "packages"));
     expect(owners.sort()).toEqual([
       "packages/cli/src/edge.ts",
+      "packages/cli/src/production.ts",
       "packages/core/src/domain/index.ts",
       "packages/core/src/domain/spend.ts",
       "packages/core/src/index.ts",

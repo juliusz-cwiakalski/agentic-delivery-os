@@ -6,7 +6,7 @@
  * together; the retired `--migrate` flag stays in the parser grammar so the
  * remedy `install migrate` is reachable and is retired from the documented set.
  * TC-MIGRATE-012: the family page carries the verb and the prompt-required
- * inventory stays 32.
+ * inventory stays 34.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -134,8 +134,8 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
 });
 
 describe("TC-MIGRATE-012 the family surface and the prompt-required inventory", () => {
-  test("the prompt-required inventory stays 32 with install in place", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(32);
+  test("the prompt-required inventory stays 34 with install in place", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(34);
     expect(PROMPT_REQUIRED_COMMANDS).toContain("install");
   });
 

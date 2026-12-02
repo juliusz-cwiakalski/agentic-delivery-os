@@ -14,7 +14,7 @@ import {
   SYNTHETIC_BRAND,
   tokens,
   warning,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const session = (cost: number | null) =>
   makeSessionRecord({

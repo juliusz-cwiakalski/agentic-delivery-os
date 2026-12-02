@@ -260,3 +260,35 @@ describe("TC-MSG-010 body requirement follows the multi-area criterion", () => {
     );
   });
 });
+
+describe("GH-434 the repair trailers ride intact in the body", () => {
+  test("sanitization, validation and rendering keep both trailer lines", async () => {
+    const message = await import("../../packages/core/src/domain/commit-message");
+    const draft = {
+      subject: "fix(GH-434): repair the open-items file",
+      body: message.appendTrailerLines(
+        "The file re-emitted its canonical bytes.",
+        message.repairTrailerLines({
+          repairedBy: "pm",
+          repairedFile: "chg-GH-434-open-items.yaml",
+        }),
+      ),
+      breaking: false,
+    };
+    expect(message.hasIntactRepairTrailers(draft.body)).toBe(true);
+    expect(message.renderCommitMessage(draft)).toContain("Repaired-By: pm");
+    expect(message.renderCommitMessage(draft)).toContain(
+      "Repaired-File: chg-GH-434-open-items.yaml",
+    );
+  });
+
+  test("a body without the trailers is detected, and an empty value is not invented", async () => {
+    const message = await import("../../packages/core/src/domain/commit-message");
+    expect(message.hasIntactRepairTrailers("no trailers here")).toBe(false);
+    const lines = message.repairTrailerLines({ repairedBy: "  ", repairedFile: " f " });
+    expect(lines).toEqual(["Repaired-By: ", "Repaired-File: f"]);
+    expect(message.hasIntactRepairTrailers(lines.join("\n"))).toBe(false);
+    expect(message.appendTrailerLines(undefined, ["A: b"])).toBe("A: b");
+    expect(message.appendTrailerLines("body", ["A: b"])).toBe("body\n\nA: b");
+  });
+});

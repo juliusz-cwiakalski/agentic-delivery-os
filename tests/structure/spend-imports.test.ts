@@ -127,3 +127,25 @@ describe("TC-SPEND-002 tier and purity confinement", () => {
     expect(Object.keys(manifest.dependencies ?? {})).toEqual(["ajv"]);
   });
 });
+
+describe("GH-434 the join tier and the subcommand grammar", () => {
+  test("the three join modules import no runtime API and no adapter", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const file of ["spend-join.ts", "spend-change.ts", "spend-change-text.ts"]) {
+      const text = readFileSync(join(process.cwd(), "packages/core/src/domain", file), "utf8");
+      expect(text.includes("node:"), file).toBe(false);
+      expect(text.includes("@delivery-os/adapters"), file).toBe(false);
+      expect(text.includes("process."), file).toBe(false);
+    }
+  });
+
+  test("the CLI spend command keeps the delivered flags array and owns the subcommand grammar", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const text = readFileSync(join(process.cwd(), "packages/cli/src/commands/spend.ts"), "utf8");
+    expect(text).toContain("flags: [...SPEND_FLAGS]");
+    expect(text).toContain("SPEND_CHANGE_FLAGS");
+    expect(text).toContain("acceptsAnyFlag: true");
+  });
+});

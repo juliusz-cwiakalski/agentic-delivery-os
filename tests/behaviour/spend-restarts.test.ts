@@ -13,7 +13,7 @@ import {
   type SpendSeed,
   SYNTHETIC_BRAND,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const run = (runId: string, sessionSuffix = "") =>
   makeSessionRecord({

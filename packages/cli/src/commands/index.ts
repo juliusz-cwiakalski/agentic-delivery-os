@@ -18,8 +18,18 @@ export type {
   LoopTerminateOutcome,
 } from "@delivery-os/core";
 export { createLoopSupervisor } from "@delivery-os/core";
-export type { BlockerSessionPort, BlockersCommandRuntime } from "./blockers.js";
+export type {
+  BlockerSessionPort,
+  BlockersCommandRuntime,
+  ChangeArmRead,
+  ChangeArmRuntime,
+  ChangeArmWrite,
+} from "./blockers.js";
 export { createBlockersCommandDefinition } from "./blockers.js";
+export type { DecisionsCommandRuntime } from "./decisions.js";
+export { createDecisionsCommandDefinition } from "./decisions.js";
+export type { StateCommandRuntime } from "./state.js";
+export { createStateCommandDefinition } from "./state.js";
 export type {
   BoardCommandRuntime,
   BoardRepositoryLoad,
@@ -79,6 +89,7 @@ export type { LanesCommandRuntime, LanesRuntimeRead } from "./lanes.js";
 export { createLanesCommandDefinition } from "./lanes.js";
 export type {
   LintCommandRuntime,
+  LintOpenItemsRead,
   LintPmNotesRead,
   LintRegistryRead,
 } from "./lint.js";

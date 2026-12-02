@@ -8,6 +8,13 @@
  */
 
 import {
+  addOpenItem,
+  type ChangeTransactionOutcome,
+  deriveChangeIdempotencyKey,
+  highestRef,
+  type RankedOpenItem,
+  rankedOpenItems,
+  removeOpenItem,
   buildBlockerAnswerData,
   buildBlockerListData,
   buildBlockerPublishData,
@@ -32,11 +39,40 @@ import {
   type BlockerPublishData,
   type BlockerQuestionRecord,
   type BrandIdentity,
+  type ChangeOpenItemsDocument,
   FALLBACK_INVOCATION_CODE,
   type StateResult,
 } from "@delivery-os/core/contracts";
 import type { BlockerLedgerRead, BlockerRecordAppendOutcome } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
+
+/** The change-arm read: the tool-written document or a classified refusal. */
+export type ChangeArmRead =
+  | { readonly ok: true; readonly document: ChangeOpenItemsDocument }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/** One change-arm write the command asks the transaction for. */
+export type ChangeArmWrite = {
+  readonly changeRef: string;
+  readonly role: "pm" | "owner" | "coder";
+  readonly idempotencyKey: string;
+  readonly generatedBy: string;
+  readonly expectedRevision?: number;
+  readonly mutate: (current: ChangeOpenItemsDocument) => ChangeOpenItemsDocument;
+  readonly message: { readonly subject: string; readonly body?: string };
+  readonly stateEvent?: {
+    readonly kind: "change.classified";
+    readonly eventKey: string;
+    readonly payload: Readonly<Record<string, unknown>>;
+  };
+};
+
+/** The change-folder arm behind the `blockers` family (AC-F2-1..AC-F2-3). */
+export type ChangeArmRuntime = {
+  readonly clockIso: () => string;
+  readonly read: (changeRef: string) => ChangeArmRead;
+  readonly apply: (request: ChangeArmWrite) => Promise<ChangeTransactionOutcome>;
+};
 
 /** The optional session port: recorded only, never called by this change (v0). */
 export type BlockerSessionPort = {
@@ -66,10 +102,12 @@ export type BlockersCommandRuntime = {
   readonly delegationPolicy: BlockerDelegationPolicy;
   readonly secrets: readonly string[];
   readonly session?: BlockerSessionPort;
+  /** The change-folder arm; absent means the family composes the lane arm only. */
+  readonly change?: ChangeArmRuntime;
 };
 
 type BlockerSuccess = {
-  readonly data: BlockerPublishData | BlockerAnswerData | BlockerListData;
+  readonly data: BlockerPublishData | BlockerAnswerData | BlockerListData | Record<string, unknown>;
 };
 type BlockerFailure = {
   readonly error: {
@@ -251,6 +289,15 @@ const answerHandler = (
 
 const humanText = (data: unknown, brand: BrandIdentity): string | undefined => {
   if (!isRecord(data)) return undefined;
+  if (data.arm === "change") {
+    if (typeof data.revision === "number") {
+      return `${brand.binaryName} blockers (change arm) ${String(data.ref)} revision ${String(data.revision)}`;
+    }
+    if (Array.isArray(data.ranked)) {
+      return `${brand.binaryName} blockers (change arm) ${String(data.ref)}: ${String(data.ranked.length)} open`;
+    }
+    return `${brand.binaryName} blockers (change arm) ${String(data.ref)}`;
+  }
   if (Array.isArray(data.questions)) return renderBlockersHuman(data as BlockerListData, brand);
   if (typeof data.answered === "string")
     return renderBlockerAnswerHuman(data as BlockerAnswerData, brand);
@@ -262,16 +309,292 @@ const humanText = (data: unknown, brand: BrandIdentity): string | undefined => {
 export const createBlockersCommandDefinition = (
   runtime: BlockersCommandRuntime,
 ): CommandDefinition => ({
-  flags: ["--open"],
-  requiresValue: ["--lane", "--options", "--audience", "--choice", "--text"],
-  positionals: { max: 3 },
+  flags: ["--open", "--no-default"],
+  requiresValue: [
+    "--lane",
+    "--options",
+    "--audience",
+    "--choice",
+    "--text",
+    "--owner",
+    "--due",
+    "--expires",
+    "--default",
+    "--flag",
+  ],
+  positionals: { max: 4 },
   humanText,
   handler: async (invocation) => {
     const positionals = invocation.positionals;
+    const flags = invocation.flags;
     const subcommand = positionals[0];
-    if (subcommand === "list") return listHandler(runtime, invocation.flags, positionals);
-    if (subcommand === "answer") return answerHandler(runtime, invocation.flags, positionals);
-    if (subcommand === "publish") return publishHandler(runtime, invocation.flags, positionals);
-    return invocationFailure("blockers requires one of: list, answer, publish");
+    // The change arm is selected by a resolved change ref with no `--lane`
+    // (AC-F2-1, DEC-2); the lane arm keeps its delivered grammar untouched.
+    const laneSelected = typeof flags["--lane"] === "string";
+    if (!laneSelected && runtime.change !== undefined) {
+      if (subcommand === "add") return changeAddHandler(runtime, flags, positionals);
+      if (subcommand === "clear") return changeClearHandler(runtime, positionals);
+      if (subcommand === "list" && positionals.length === 2 && isChangeRef(positionals[1])) {
+        return changeListHandler(runtime, positionals[1] as string);
+      }
+      if (subcommand === "publish" && isChangeRef(positionals[2])) {
+        return changePublishHandler(runtime, flags, positionals);
+      }
+      if (subcommand === "answer" && positionals.length === 3 && isChangeRef(positionals[1])) {
+        return changeAnswerHandler(runtime, flags, positionals);
+      }
+    }
+    if (subcommand === "list") return listHandler(runtime, flags, positionals);
+    if (subcommand === "answer") return answerHandler(runtime, flags, positionals);
+    if (subcommand === "publish") return publishHandler(runtime, flags, positionals);
+    return invocationFailure(
+      "blockers requires one of: list, answer, publish (lane) or add, clear, list, publish, answer (change)",
+    );
   },
 });
+
+/** The canonical tracker ref grammar that selects the change arm (AC-F2-1). */
+const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const isChangeRef = (value: string | undefined): value is string =>
+  value !== undefined && CHANGE_REF.test(value);
+
+const changeFailure = (code: string, summary: string): BlockerFailure => ({
+  error: { kind: "change", code, summary },
+});
+
+const changeRead = (
+  runtime: BlockersCommandRuntime,
+  ref: string,
+):
+  | { readonly ok: true; readonly document: ChangeOpenItemsDocument }
+  | { readonly ok: false; readonly failure: BlockerFailure } => {
+  const arm = runtime.change;
+  if (arm === undefined) {
+    return { ok: false, failure: invocationFailure("the change arm is not composed") };
+  }
+  const read = arm.read(ref);
+  return read.ok
+    ? { ok: true, document: read.document }
+    : { ok: false, failure: changeFailure(read.code, read.detail) };
+};
+
+const changeItemRef = (value: string | undefined): number | undefined => {
+  if (value === undefined || !/^[0-9]+$/u.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const changeMutation = async (
+  runtime: BlockersCommandRuntime,
+  ref: string,
+  verb: string,
+  mutate: (current: ChangeOpenItemsDocument) => ChangeOpenItemsDocument,
+  extras: {
+    readonly role: "pm" | "owner" | "coder";
+    readonly expectedRevision?: number;
+    readonly stateEvent?: ChangeArmWrite["stateEvent"];
+    readonly keyParts: readonly (string | number)[];
+  },
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const outcome = await arm.apply({
+    changeRef: ref,
+    role: extras.role,
+    idempotencyKey: deriveChangeIdempotencyKey([verb, ref, ...extras.keyParts]),
+    generatedBy: `blockers ${verb}@0.1.0`,
+    ...(extras.expectedRevision === undefined ? {} : { expectedRevision: extras.expectedRevision }),
+    mutate: (current) => {
+      const next = mutate(current);
+      return {
+        ...next,
+        receipt: {
+          key: deriveChangeIdempotencyKey([verb, ref, ...extras.keyParts]),
+          outcome: "applied",
+        },
+      };
+    },
+    message: { subject: `feat(${ref}): blockers ${verb}` },
+    ...(extras.stateEvent === undefined ? {} : { stateEvent: extras.stateEvent }),
+  });
+  if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "change",
+      ref,
+      revision: outcome.report.revisionAfter,
+      generation: outcome.report.generationAfter,
+      replayed: outcome.report.replayed,
+    },
+  };
+};
+
+const changeAddHandler = async (
+  runtime: BlockersCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const ref = positionals[1];
+  const text = positionals[2];
+  if (!isChangeRef(ref) || text === undefined) {
+    return invocationFailure(
+      'blockers add requires: add <ref> "<text>" --owner <owner> --due <PH-id>',
+    );
+  }
+  const owner = stringFlag(flags, "--owner");
+  const due = stringFlag(flags, "--due");
+  if (owner === undefined || due === undefined) {
+    return invocationFailure("blockers add requires --owner and --due");
+  }
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const read = arm.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const itemRef = highestRef(read.document) + 1;
+  return changeMutation(
+    runtime,
+    ref,
+    "add",
+    (current) =>
+      addOpenItem({ ...current, generatedBy: "blockers add@0.1.0" }, "blockers", {
+        ref: itemRef,
+        text,
+        owner,
+        due,
+        raisedAt: arm.clockIso(),
+      }),
+    { role: "pm", keyParts: [text, owner, due] },
+  );
+};
+
+const changeListHandler = (
+  runtime: BlockersCommandRuntime,
+  ref: string,
+): BlockerSuccess | BlockerFailure => {
+  const read = changeRead(runtime, ref);
+  if (!read.ok) return read.failure;
+  const ranked = rankedOpenItems(read.document);
+  return {
+    data: {
+      arm: "change",
+      ref,
+      revision: read.document.revision,
+      blockers: read.document.blockers,
+      questions: read.document.questions,
+      decisions: read.document.decisions,
+      ranked: ranked.map((entry: RankedOpenItem) => ({
+        list: entry.list,
+        ref: entry.item.ref,
+      })),
+    },
+  };
+};
+
+const changeClearHandler = async (
+  runtime: BlockersCommandRuntime,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const ref = positionals[1];
+  const itemRef = changeItemRef(positionals[2]);
+  if (!isChangeRef(ref) || itemRef === undefined) {
+    return invocationFailure("blockers clear requires: clear <ref> <item-ref>");
+  }
+  return changeMutation(
+    runtime,
+    ref,
+    "clear",
+    (current) => removeOpenItem(current, "blockers", itemRef),
+    { role: "pm", keyParts: [itemRef] },
+  );
+};
+
+const changePublishHandler = async (
+  runtime: BlockersCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const type = positionals[1] as string | undefined;
+  const ref = positionals[2];
+  const text = positionals[3];
+  if ((type !== "question" && type !== "owner-gate") || !isChangeRef(ref) || text === undefined) {
+    return invocationFailure(
+      'blockers publish requires: publish <question|owner-gate> <ref> "<text>" --owner <owner>',
+    );
+  }
+  const owner = stringFlag(flags, "--owner");
+  if (owner === undefined) return invocationFailure("blockers publish requires --owner");
+  const expiry = stringFlag(flags, "--expires");
+  const fallback = stringFlag(flags, "--default");
+  if (type === "question" && (fallback === undefined || expiry === undefined)) {
+    return invocationFailure("a question requires --default and --expires");
+  }
+  if (type === "owner-gate" && (fallback !== undefined || expiry !== undefined)) {
+    return invocationFailure("an owner gate carries --no-default and cannot expire");
+  }
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const read = arm.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const itemRef = highestRef(read.document) + 1;
+  return changeMutation(
+    runtime,
+    ref,
+    "publish",
+    (current) =>
+      addOpenItem({ ...current, generatedBy: "blockers publish@0.1.0" }, "questions", {
+        ref: itemRef,
+        text,
+        owner,
+        askedAt: arm.clockIso(),
+        ...(fallback === undefined ? {} : { default: fallback }),
+        ...(expiry === undefined ? {} : { expires: expiry }),
+      }),
+    { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""] },
+  );
+};
+
+const changeAnswerHandler = async (
+  runtime: BlockersCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const ref = positionals[1];
+  const itemRef = changeItemRef(positionals[2]);
+  if (!isChangeRef(ref) || itemRef === undefined) {
+    return invocationFailure("blockers answer requires: answer <ref> <item-ref> [--text <answer>]");
+  }
+  const answer = stringFlag(flags, "--text");
+  const flag = stringFlag(flags, "--flag");
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const read = arm.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const item = read.document.questions.find((candidate) => candidate.ref === itemRef);
+  if (item === undefined) {
+    return changeFailure("blockers.unknown-id", `question ${String(itemRef)} is not open`);
+  }
+  return changeMutation(
+    runtime,
+    ref,
+    "answer",
+    (current) => removeOpenItem(current, "questions", itemRef),
+    {
+      role: "owner",
+      keyParts: [itemRef, answer ?? "signature"],
+      ...(flag === undefined
+        ? {}
+        : {
+            stateEvent: {
+              kind: "change.classified",
+              eventKey: `change.classified:${ref}:${flag}`,
+              payload: {
+                flag,
+                reason: answer ?? "signed by the owner",
+                changeRef: ref,
+              },
+            },
+          }),
+    },
+  );
+};

@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-DELIVERY-LIFECYCLE
 status: Current
 created: 2026-06-28
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
-summary: "The deterministic 11-phase spec→plan→deliver→review→PR change delivery workflow with PM-led orchestration, Definition of Ready / Definition of Done gating, phase reopening, the per-change artifact set, variant-aware read-only ledger verification at finalization, phase-7 documentation reconciliation that closes documentation gaps in-change across current-truth docs (including feature-spec first-authoring when needed), and the one-lifecycle cross-repository change: one spec, plan, test plan, and shared definition of done over a declared member set with a branch and pull request per member and one review flow."
+summary: "The deterministic 11-phase spec→plan→deliver→review→PR change delivery workflow with PM-led orchestration, Definition of Ready / Definition of Done gating, phase reopening, the per-change artifact set, variant-aware read-only ledger verification at finalization, the typed change-folder working state with its one write transaction, phase-7 documentation reconciliation that closes documentation gaps in-change across current-truth docs (including feature-spec first-authoring when needed) with a registration step for a new page, and the one-lifecycle cross-repository change: one spec, plan, test plan, and shared definition of done over a declared member set with a branch and pull request per member and one review flow."
 links:
-  related_changes: ["GH-79", "GH-108", "GH-151", "GH-177", "GH-178", "GH-226", "GH-225", "GH-242", "GH-313", "GH-310", "GH-347", "GH-404", "GH-412", "GH-416"]
+  related_changes: ["GH-79", "GH-108", "GH-151", "GH-177", "GH-178", "GH-226", "GH-225", "GH-242", "GH-313", "GH-310", "GH-347", "GH-404", "GH-412", "GH-416", "GH-434"]
   guides:
     - "doc/guides/change-lifecycle.md"
     - "doc/guides/definition-of-ready.md"
@@ -52,11 +52,13 @@ ADOS turns a single tracker ticket (`workItemRef`) into a reviewed, tested PR/MR
 - **Phase reopening (F-5):** Phases are **not strictly linear**. When a gap is discovered in a later phase, `@pm` reopens the relevant earlier phase and re-delegates. Critically, a DoR `NOT_READY` reopens an **artifact-creation phase** (`specification`, `test_planning`, or `delivery_planning`) — **never `delivery`**. Review remediation, quality-gate fixes, and DoD gaps reopen `delivery` (or the relevant phase). Every reopening triggers a `retro` note in `chg-<ref>-pm-notes.yaml`.
   - **Strictly sequential artifact authoring:** Phases 2–4 (`specification` → `test_planning` → `delivery_planning`) are **strictly sequential** — each must complete before the next begins, and each consumes the completed previous artifact(s). This prevents cross-artifact drift (TC IDs, file names, AC coverage, canonical values diverging). If a downstream author discovers a gap in an upstream artifact mid-chain (e.g., `@test-plan-writer` finds an untestable AC), the workflow **reopens the owning artifact-creation phase**, corrects it, then resumes the chain. A lightweight **pre-DoR cross-check** (AC↔TC coverage, file inventory, shared values) catches residual drift before the formal gate. See the "Canonical DoR Trap" anti-pattern in [change-lifecycle.md](../../guides/change-lifecycle.md).
 - **Artifact set (F-6):** Each change lives under `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/` and carries four mandatory artifacts plus optional ones. The folder/branch/naming convention is defined authoritatively in [doc/guides/unified-change-convention-tracker-agnostic-specification.md](../../guides/unified-change-convention-tracker-agnostic-specification.md); this spec does not restate it.
+- **Typed working state (F-9):** The PM's open blockers, questions, owner gates and decisions live in the tool-written `chg-<workItemRef>-open-items.yaml` store, written only through the `blockers` change arm, the `decisions` family and `state repair` under one write transaction. The PM prompt and the lifecycle prompts use those typed commands and do not hand-edit the pm-notes typed collections; the free-form `notes` stay prose. The store, its schema and the transaction are specified in [Typed Open-Items Store](feature-open-items-store.md) and [Change Write Transaction](feature-change-write-transaction.md), and the detection and repair path in the `lint --open-items` target ([pm-notes lint and phase transitions](feature-pm-notes-lint-and-phase-transitions.md)).
 - **Phase-7 documentation reconciliation and gap closure (F-7):** At `system_spec_update` (phase 7), `@doc-syncer` reconciles all affected current-truth docs, including `doc/00-index.md`, `doc/guides/**`, `doc/overview/**`, `doc/spec/**`, `doc/contracts/**`, `doc/domain/**`, `doc/quality/**`, `doc/ops/**`, `doc/diagrams/**`, and `doc/decisions/**`.
   - Missing/stale/incomplete documentation is resolved in-change (reconcile existing docs or create missing docs when the change introduces/exposes enduring behavior or concepts).
   - Feature specs are one gap type: if a modified feature area warrants `doc/spec/features/feature-<slug>.md` and none exists, `@doc-syncer` authors the missing first spec in-change; existing specs are reconciled, not re-authored.
   - Documentation gap closure is implemented as doc artifacts in the same change and reviewed at the PR gate; no tracker ticket is created for documentation coverage handoff.
   - A repo-internal visibility aid (`scripts/spec-coverage-snapshot.sh`) makes the feature-specs-present vs changes-touching-feature-areas ratio computable to detect silent coverage erosion without manual audits.
+  - **Registration ordering for a new page.** A new current-truth page authored in this phase is written into the working tree and is not committed alone: the post-doc-sync registration step adds its forbidden-literal registration entry and its `doc/00-index.md` row, and the commit that carries the page carries those entries and rows, landing before `phase complete <ref> system_spec_update`. No committed tree therefore exists with a new page unregistered or with a registration entry for an absent page, and the registration step writes no page body. An existing document present at the corpus baseline takes no registration entry; it gains an index row only.
   (Authoritative behavior: `.opencode/agent/doc-syncer.md`; mirrored in [doc/guides/change-lifecycle.md](../../guides/change-lifecycle.md) phase 7.)
 - **Git-operations responsibility model (F-8):** A single source of truth governs git operations across the agent/command team: the **orchestrator of a phase owns the commit trigger** for that phase's output, and **lifecycle commits route through the `commit` primitive (standalone or the atomic phase completion)** (`/commit` invokes the same primitive). The PM ensures the change branch before its first delegation and invokes `commit` after each delegated lifecycle phase returns (autonomous mode); manual commands keep their branch-ensure step and invoke `/commit` after the agent returns; `@coder` commits per delivery plan phase through the primitive (the delivery exception). The delegated artifact agents (`@spec-writer`, `@test-plan-writer`, `@plan-writer`, `@doc-syncer`, `@reviewer` local mode, `@decision-advisor`, `@readiness-reviewer`) are **pure writers** — zero git operations. `@committer` is a thin executor that invokes `commit`; it performs no staging, no direct `git commit`, no re-stage/amend loop, and no independent message composition. Phase state is written only through the `phase` family. The full responsibility model (branch owner per mode, commit-trigger owner per phase, primitive routing) is documented in [doc/guides/change-lifecycle.md](../../guides/change-lifecycle.md) ("Branch and Commit Responsibility Model").
 
@@ -108,7 +110,8 @@ no per-member change folder.
 | `chg-<ref>-test-plan.md` | Test strategy + traceability to AC | Yes |
 | `chg-<ref>-plan.yaml` | Machine-readable phased implementation plan validated by `plan validate` | Yes |
 | `chg-<ref>-plan.md` | Legacy markdown plan, readable during the transition and classified `plan.format.legacy-markdown` | Only for in-flight legacy changes |
-| `chg-<ref>-pm-notes.yaml` | PM phase tracking, decisions, open questions, blockers, and retro notes (git-committed) | Yes |
+| `chg-<ref>-pm-notes.yaml` | PM phase tracking and retro notes; its `blockers`, `open_questions` and `decisions` collections are admitted but are not a write target (git-committed) | Yes |
+| `chg-<ref>-open-items.yaml` | The typed working state: open blockers, questions, owner gates and decisions, written only through the typed commands; an absent file is verified-empty | Created by the first typed write |
 | `doc/decisions/<TYPE>-<zeroPad4>-<slug>.md` | Decision record for a major/precedent-setting decision | Optional |
 
 ### Two Gated Acceptance Checks (DoR / DoD)
@@ -184,6 +187,8 @@ The shell entry points remain the documented fallback and stay executable. Their
 | Manual | Lifecycle walk-through | Deliver a change via autopilot and via manual commands; verify all phases run and gate |
 | Structural | Artifact presence | Each change folder contains the 4 mandatory artifacts |
 | Grep | Phase count | The lifecycle is described as **eleven** phases; `system_spec_update` = phase 7 (no stale shorter-phase phrasing) |
+| Structural | Typed working state | The artifact set names the open-items store and its typed writers; no prompt-facing text instructs a hand edit of the pm-notes typed collections |
+| Structural | Registration ordering | A new current-truth page is registered and indexed in the commit that carries it, before the phase completion |
 | Grep | Documentation gap closure | Phase 7 wording states reconciliation + in-change gap closure across current-truth docs; no language that allows unresolved documentation gaps to pass silently |
 
 ## Dependencies & Risks
@@ -205,6 +210,7 @@ The shell entry points remain the documented fallback and stay executable. Their
 - **Cross-repository surfaces:** [feature-plan-schema.md](feature-plan-schema.md) (the member declaration), [feature-scheduling-engine.md](feature-scheduling-engine.md) (per-member entries and ordering), [feature-verify-gates.md](feature-verify-gates.md) (the shared definition of done and review flow), and [feature-closeout.md](feature-closeout.md) (the per-member report).
 - **Execution lanes:** [feature-dispatch-engine.md](feature-dispatch-engine.md) (the typed lane that runs one session and its parity proof boundary) and [feature-harness-adapters.md](feature-harness-adapters.md) (the session port and the terminate operation).
 - **Finalization verification:** [feature-verify-change-and-exit-taxonomy.md](feature-verify-change-and-exit-taxonomy.md) — the read-only ledger verdict and delivery-result exit taxonomy used at `dod_check`.
+- **Typed working state:** [feature-open-items-store.md](feature-open-items-store.md), [feature-change-write-transaction.md](feature-change-write-transaction.md), and [feature-commit-primitive.md](feature-commit-primitive.md) — the open-items file, the one write transaction its writers and `state repair` run, and the commit path every typed write uses.
 
 ## Merge-gate stage
 

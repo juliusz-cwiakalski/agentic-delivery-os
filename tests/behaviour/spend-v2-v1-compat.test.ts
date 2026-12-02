@@ -13,7 +13,7 @@ import {
   type SpendReport,
 } from "../../packages/core/src/contracts/index";
 import { createSpendCommandDefinition } from "../../packages/cli/src/commands/spend";
-import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/harness";
+import { runSpendCli, spendRuntimeOver } from "../fixtures/spend/join-fixtures";
 import {
   foldTelemetryStore,
   makeStepRecord,

@@ -1,0 +1,148 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-424
+branch: feat/GH-424/gate-battery-durations
+status: PASS
+summary: >
+  The delivered gate tooling meets spec v1.4, test plan v1.4.2 and plan v1.3.
+  All 15 acceptance criteria have delivered evidence; the aggregate `check` string
+  is byte-unchanged; `pretest` is unchanged; the four `scripts.test` re-pins keep
+  every original property with no assertion deleted; the six new suites (108 tests)
+  and the eight re-pinned/aggregate/pretest suites (87 tests) pass; `script-surface`,
+  `new-code-naming`, `forbidden-literals` and `privacy-literals` are green; and a
+  live render and affected run behave as specified. No critical or high defect was
+  found. The findings are hardening/cleanup items plus one medium-confidence latent
+  risk (the selective run entry point carries no build step and was never executed).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 5
+  info: 4
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: tests/gate/affected-map-consistency.test.ts:24-60
+    message: >
+      The map/rule consistency test uses a hand-copied `EXPECTED_AREAS` and
+      `RULE_TOKENS` instead of deriving the expected area set from the rule text,
+      contrary to the plan's stated design ("derives BOTH sides from their files,
+      never from a third hand-copied list"). AC-F2-5 holds for the current tree and
+      the test is non-vacuous today, but a future rule-table row added without a map
+      entry would not be caught, weakening the RSK-6 drift guard.
+    suggestion: >
+      Derive the expected area set by parsing the rule's §Module-to-test rows, or add
+      an assertion that the rule-row count equals the map-entry count.
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: security
+    location: scripts/gate/battery-durations.ts:827-834
+    message: >
+      `loadMap` validates `suites` entries only as non-empty strings; they are later
+      passed verbatim as positional argv to `bun test` in `runAffected` step 2. A
+      suite value beginning with `-` (e.g. `--passWithNoTests`) would be injected as a
+      bypass flag rather than a path filter, contradicting spec §21. The gate path
+      (`run`) never reads suites and the map is committed/reviewed, so impact is low.
+    suggestion: >
+      Reject a suite entry that starts with `-` (or contains whitespace/control chars)
+      in `loadMap`, or pass `--` before positional suites to the child.
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: security
+    location: scripts/gate/battery-durations.ts:919-926
+    message: >
+      `evaluateDeclaration` interpolates the user-supplied `--base` into
+      `git diff --name-only ${base}...HEAD` without a leading-dash guard, so a crafted
+      base such as `--output=/some/path` is parsed by git as an option. Local,
+      developer-controlled tool and read-only in the normal path, so low severity.
+    suggestion: >
+      Reject a `base` beginning with `-` (or validate it against a ref-name pattern)
+      before the git read.
+    suppressed: false
+  - id: F-4
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/gate/battery-durations.ts:474-480
+    message: >
+      `run` refuses the timing flags and `--passWithNoTests`/`--filter`/`--bail` but
+      forwards `--changed`, so a direct `pnpm test --changed=<ref>` narrows the
+      "whole tree" run. The aggregate `check` uses a bare `pnpm test`, so the gate is
+      safe; only a deliberate direct invocation is affected.
+    suggestion: >
+      Add `--changed` to the refused-flag list in `run` (narrowing belongs to
+      `run-affected`), or document the intentional exception.
+    suppressed: false
+  - id: F-5
+    severity: low
+    confidence: medium
+    category: correctness
+    location: package.json:16
+    message: >
+      `test:affected:run` has no build step; only `pretest` (applied to `test`)
+      builds. Workspace packages resolve `@delivery-os/*` through exports to
+      `./dist/...`, so on a fresh worktree without `dist` the documented selective run
+      would fail to resolve packages. The selective run was never executed end-to-end
+      (INC-6), so this is a medium-confidence latent risk, not a confirmed failure.
+    suggestion: >
+      Add `pretest:affected:run: "pnpm build"`, have `run-affected` build first, or
+      document the build prerequisite; confirm with one clean-worktree
+      `pnpm test:affected:run --base <ref>`.
+    suppressed: false
+  - id: F-6
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/fixtures/gate/timings/empty-files.json
+    message: >
+      Three committed fixtures (empty-files.json, child-records-args.ts, child-silent.ts)
+      are referenced by no test; the empty-`files` render path is unexercised.
+    suggestion: >
+      Add the intended cases (e.g. an empty-files render case) or remove the fixtures.
+    suppressed: false
+  - id: F-7
+    severity: info
+    confidence: high
+    category: correctness
+    location: scripts/gate/battery-durations.ts:845-859
+    message: >
+      The equal-length-ambiguous refusal branch is unreachable (the duplicate-prefix
+      check runs first), and the `equalLengthAmbiguous` fixture uses different-length
+      prefixes and is unused. Defensive only; no behavioural effect.
+    suggestion: >
+      Drop the dead branch and fixture, or add a true trigger and exercise it.
+    suppressed: false
+  - id: F-8
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/gate/battery-durations-run.test.ts:220
+    message: >
+      TC-RUN-004 (red child) is implemented but appears only inside the combined
+      "TC-RUN-003/004" label, so a grep-based traceability check reports 37/38.
+    suggestion: >
+      Split the describe into TC-RUN-003 and TC-RUN-004, or add the explicit token.
+    suppressed: false
+  - id: F-9
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/gate/battery-durations-render.test.ts:316-320
+    message: >
+      "the renderer holds no child-runner seam and calls nothing" asserts a local
+      `recorder.calls` that nothing mutates — a vacuous assertion; the import/child
+      surface scans in gate-wiring-invariants already cover this.
+    suggestion: >
+      Remove the case or assert a real property (e.g. byte-identical repeat render).
+    suppressed: false
+reviewed_at: 2026-12-01T00:00:00Z
+next_step: PROCEED

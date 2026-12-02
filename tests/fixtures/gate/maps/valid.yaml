@@ -1,0 +1,33 @@
+version: 1
+budgetMs: 300000
+entries:
+  - prefix: "doc/"
+    suites: []
+  - prefix: "tools/"
+    suites: []
+  - prefix: "scripts/"
+    suites: []
+  - prefix: "scripts/checks/"
+    suites: ["tests/checks"]
+  - prefix: "scripts/gate/"
+    suites: ["tests/gate"]
+  - prefix: "packages/"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "packages/testkit/src/conformance/"
+    suites: ["tests/conformance", "tests/structure/conformance-coverage.test.ts"]
+  - prefix: "tests/conformance/"
+    suites: ["tests/conformance", "tests/checks/conformance-workflow.test.ts"]
+  - prefix: ".github/workflows/"
+    suites: ["tests/checks"]
+  - prefix: ".dependency-cruiser.cjs"
+    suites: ["tests/boundaries"]
+  - prefix: "package.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "tsconfig.base.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "biome.json"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]
+  - prefix: "bunfig.toml"
+    suites: ["tests/structure", "tests/behaviour", "tests/boundaries"]

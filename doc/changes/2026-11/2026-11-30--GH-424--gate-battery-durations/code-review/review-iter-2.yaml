@@ -1,0 +1,195 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-424
+branch: feat/GH-424/gate-battery-durations
+status: PASS
+summary: >
+  Re-review after the optional pre-gate pass (commit e71b9fce) on F-2, F-3,
+  F-4, F-5 and the F-7 cleanup. All five target findings are resolved with
+  case-level and live evidence: a flag-like `suites` entry is refused by a named
+  `map.shape` error before any argv is built (F-2); a leading-dash `--base` is
+  refused with exit 2 before any git read or child (F-3); `run` now owns and
+  refuses `--changed`/`--changed=`, so a narrowing flag cannot reach the child
+  while positional path forwarding is unchanged (F-4); `pretest:affected:run =
+  pnpm build` makes the selective run build first, with `test`, `pretest` and the
+  aggregate `check` byte-unchanged and the four `scripts.test` re-pins plus the
+  aggregate pins green (F-5); the dead equal-length-ambiguous branch and its
+  misnamed fixture are gone, replaced by a reachable `flagSuite` refusal with no
+  coverage lost (F-7). No regression: the 15 ACs keep their delivered evidence,
+  every file the fix touched maps to a declared plan-phase scope, no undeclared
+  file changed, and the commit-range lint passes (28 commits). One new
+  non-blocking low finding: the `loadMap` doc comment still names the retired
+  "equal-length ambiguous pair" refusal and omits the new flag-like-suite
+  refusal. F-1 remains a recorded maintainability follow-up and is not blocking.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: tests/gate/affected-map-consistency.test.ts:24-60
+    message: >
+      RESOLVED-IN-PRIOR-ITERATION / ACCEPTED FOLLOW-UP (not re-counted). The
+      map/rule consistency test still uses hand-copied `EXPECTED_AREAS` and
+      `RULE_TOKENS` rather than deriving both sides from the rule text. Recorded
+      as a maintainability follow-up, explicitly non-blocking per the review
+      brief. AC-F2-5 still holds for the current tree.
+    suggestion: >
+      Derive the expected area set from the rule's §Module-to-test rows, or add a
+      rule-row-count == map-entry-count assertion.
+    suppressed: true
+  - id: F-2
+    severity: low
+    confidence: high
+    category: security
+    location: scripts/gate/battery-durations.ts:842-851
+    message: >
+      RESOLVED. `loadMap` now filters string suites and refuses any suite that
+      starts with "-" via a named `map.shape` refusal ("...carries the flag-like
+      suite \"-rf\"; a suite filter may not start with \"-\""). Because the whole
+      map fails to load, a flag-like suite can never reach the `bun test` child
+      argv. A case asserts it: `affected-map-consistency.test.ts` step 7 adds
+      `["flagSuite", "flag-like suite"]` against the new `flagSuite` fixture
+      (`suites: ["-rf", "tests/checks"]`). Verified green.
+    suggestion: >
+      No action required.
+    suppressed: true
+  - id: F-3
+    severity: low
+    confidence: high
+    category: security
+    location: scripts/gate/battery-durations.ts:1044-1049,1142-1147,1288-1290
+    message: >
+      RESOLVED. A leading-dash `--base` is refused in `parseBaseArguments` (the
+      CLI entry), and again in `declareAffected` and `runAffected` before
+      `evaluateDeclaration` (the git read) or any child spawn, each with exit 2
+      and the diagnostic "--base value \"<v>\" is not a usable base reference".
+      Cases assert it: declaration test shows exit 2 with zero git-reader calls;
+      select test shows exit 2 with zero child invocations. Live `affected
+      --base -x` and `run-affected --base -x` both exit 2. Verified.
+    suggestion: >
+      No action required.
+    suppressed: true
+  - id: F-4
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/gate/battery-durations.ts:465-477,548-553
+    message: >
+      RESOLVED. `ownedFlagOf` (renamed from `ownedTimingFlagOf`) now also matches
+      `--changed` and `--changed=`, so `run` refuses a caller-supplied narrowing
+      flag with exit 2, a named diagnostic and zero children before the spawn.
+      The refusal case loop adds `--changed=refs/heads/example-base` and asserts
+      zero child calls, non-zero exit and the flag token in the diagnostic.
+      Positional forwarding still works (TC-RUN-002 forwards a path filter); the
+      bare `pnpm test` gate forwards no arguments so it is unaffected. Live
+      `run --changed=HEAD` exits 2. Verified.
+    suggestion: >
+      No action required.
+    suppressed: true
+  - id: F-5
+    severity: low
+    confidence: medium
+    category: correctness
+    location: package.json:17
+    message: >
+      RESOLVED. `pretest:affected:run = "pnpm build"` was added so
+      `pnpm test:affected:run` builds workspace `dist` first, mirroring the
+      existing `pretest`. The fix commit adds only that line: `test`, `pretest`
+      and the aggregate `check` are byte-unchanged, and it touches no declared
+      pin. The new `gate-wiring-invariants` case asserts the hook, that
+      `test:affected:run` equals `AFFECTED_RUN`, `pretest`/`test` are unchanged,
+      `check` does not reference the hook, and `validateScriptSurface` is empty.
+      The four re-pin suites, `build-artifact-entry`, and the aggregate
+      (`ci-checks`, `license-ci-binding`, `capsule-ci-parity`) suites are green
+      (81 pass). Verified structurally; the fresh-worktree end-to-end run remains
+      a delivery-evidence item (INC-6), not a review gap.
+    suggestion: >
+      No action required. (Optional: still execute one clean-worktree
+      `pnpm test:affected:run --base <ref>` as delivery evidence.)
+    suppressed: true
+  - id: F-6
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/fixtures/gate/timings/empty-files.json
+    message: >
+      ACCEPTED (unchanged from iteration 1). Three committed fixtures
+      (`empty-files.json`, `child-records-args.ts`, `child-silent.ts`) are
+      referenced by no test; the empty-`files` render path is unexercised.
+      Harmless. Left as recorded info.
+    suggestion: >
+      Add the intended cases or remove the fixtures in a cleanup pass.
+    suppressed: true
+  - id: F-7
+    severity: info
+    confidence: high
+    category: correctness
+    location: scripts/gate/battery-durations.ts:854-863
+    message: >
+      RESOLVED. The dead equal-length-ambiguous refusal branch is removed and the
+      misnamed, unused `equalLengthAmbiguous` fixture is replaced by the reachable
+      `flagSuite` fixture that drives the F-2 refusal. No coverage was lost: the
+      old fixture was referenced by no case. The retired arm was proven
+      unreachable (two distinct equal-length prefixes cannot both match one
+      path; the duplicate-prefix check already refuses the only constructible
+      case), consistent with test-plan v1.4.2 F7 and plan v1.3 F7.
+    suggestion: >
+      No action required.
+    suppressed: true
+  - id: F-8
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/gate/battery-durations-run.test.ts
+    message: >
+      ACCEPTED (unchanged from iteration 1). TC-RUN-004 appears only inside the
+      combined "TC-RUN-003/004" label, so a grep-based traceability check reads
+      37/38. Functionally covered. Left as recorded info.
+    suggestion: >
+      Split the describe or add the explicit TC-RUN-004 token in a cleanup pass.
+    suppressed: true
+  - id: F-9
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/gate/battery-durations-render.test.ts
+    message: >
+      ACCEPTED (unchanged from iteration 1). "the renderer holds no child-runner
+      seam and calls nothing" asserts a local `recorder.calls` that nothing
+      mutates, a vacuous sub-assertion; the import/child-surface scans already
+      cover this. No AC weakened. Left as recorded info.
+    suggestion: >
+      Remove the case or assert a real property in a cleanup pass.
+    suppressed: true
+  - id: F-10
+    severity: low
+    confidence: high
+    category: documentation
+    location: scripts/gate/battery-durations.ts:749-756
+    message: >
+      NEW (non-blocking). The `loadMap` doc comment still lists "an equal-length
+      ambiguous pair" among the "distinct named refusals", but the F-7 cleanup
+      removed that branch, and the comment omits the newly added flag-like-suite
+      refusal. A comment that describes a refusal the code no longer implements
+      (and misses one it now does) is misleading on the next read. No behavioural
+      effect; the spec DM-3 text likewise still names the equal-length refusal,
+      which is harmless because that situation is unreachable and its only
+      constructible form (duplicate prefix) is still refused.
+    suggestion: >
+      Drop "or an equal-length ambiguous pair" from the comment and add "or a
+      flag-like suite value" to the shape-violation list. A doc-sync can align the
+      spec DM-3 wording.
+    suppressed: false
+reviewed_at: 2026-12-01T01:30:00Z
+next_step: >
+  PROCEED. Optional: update the `loadMap` doc comment (F-10); keep F-1 as the
+  maintainability follow-up. All target findings resolved and no blocking defect.

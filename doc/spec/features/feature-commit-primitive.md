@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMIT-PRIMITIVE
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-08
+last_updated: 2026-12-01
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), default-on atomic record-plus-commit inside `phase complete` with per-call and per-repository opt-outs, the completion staging set of mapped plan-phase scope union the change folder with the pm-notes transition written before the commit act and restored on failure, total four-state re-run convergence over durable commit-intent evidence, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, and the five `commit.*` error identities."
+summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), default-on atomic record-plus-commit inside `phase complete` with per-call and per-repository opt-outs, the completion staging set of mapped plan-phase scope union the change folder with the pm-notes transition written before the commit act and restored on failure, total four-state re-run convergence over durable commit-intent evidence, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, and the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines."
 links:
-  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242"]
+  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-434"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0005", "TDR-0013", "TDR-0014"]
   contracts:
     - "packages/core/src/contracts/commit.ts"
@@ -72,6 +72,12 @@ The skeleton is computed, never generated: the resolved ref, the ref source (`ar
 Exactly one constrained model call carries the bundle. Its output is schema-constrained to `{subject, body, breaking}` with temperature `0.1`, an output cap of 512 tokens, subject cap 72 characters, and body cap 1200 characters. The model may omit the body; a body is required when the staging set spans more than one top-level area (more than one distinct first path segment), because a multi-area change is auditor-relevant.
 
 Validation is deterministic plus the repository's own rules. It checks that the subject parses as a conventional header, that the type is in the allowlist and equals the computed candidate, that the scope equals the resolved ref, that the breaking marker matches the message flag, that the subject and body stay inside their caps, and that no tracker reference other than the resolved ref survives — fabricated references are stripped mechanically before validation. When the repository configures commitlint, its verdict is consulted and its errors count as validation errors; absent configuration degrades to the deterministic checks only. A failed attempt is retried exactly once with the validation errors fed back into the next call. A second failure falls back to the deterministic template `<type>(<ref>): <plan-phase summary, first staged path, or "update the change workspace">`, capped at the subject limit. A template that still violates the repository's commitlint configuration aborts the commit with `commit.commitlint-failed`; nothing is staged or committed.
+
+### Caller-rendered messages and repair trailers
+
+The act also admits a caller-rendered **draft** — a subject and an optional body supplied as data instead of generated. A typed change-folder write and a canonical repair hand the primitive the message they computed: the primitive sanitizes and validates the draft exactly as it validates a generated one (conventional header, the declared type, the scope equal to the resolved ref, the caps, the body criterion, and the repository's commitlint verdict when configured), selects no transport, makes no model call and spends no tokens, and reports `messageSource: template` with `transport: none`. A draft that fails validation aborts with `commit.commitlint-failed`, and nothing is staged or committed.
+
+The declared trailer keys are `Repaired-By` and `Repaired-File`. They ride as `Key: value` lines in the message **body** — the part the message contract already provides beside `subject` — appended after the prose, each line intact and LF-framed, and the caller that repaired the file supplies both values; neither is invented and an empty value is a contract failure rather than a fabricated trailer. The rendered lines are checked for presence with a non-empty value before the message is used. No second commit path, no hook, and no amend exists.
 
 ### Inference transports and the template fallback
 
@@ -152,15 +158,15 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 
 | Path | Responsibility |
 |---|---|
-| `packages/core/src/contracts/commit.ts` | The runtime-neutral vocabulary: commit intents and bases, message sources, transports, the telemetry kind and schema id, the five error codes, conventional types, the phase/type table, constrained-output caps, diff-budget and noise/forbidden data, exclusion and safety classes, skeleton/bundle/staging/message/safety/transport/envelope/telemetry types, and the git, safety, commitlint, transport, and session-fact ports. Types and `as const` data only. |
+| `packages/core/src/contracts/commit.ts` | The runtime-neutral vocabulary: commit intents and bases, message sources, transports, the telemetry kind and schema id, the five error codes, conventional types, the phase/type table, constrained-output caps, diff-budget and noise/forbidden data, exclusion and safety classes, the two repair trailer keys and their facts, skeleton/bundle/staging/message/safety/transport/envelope/telemetry types, and the git, safety, commitlint, transport, and session-fact ports. Types and `as const` data only. |
 | `packages/core/src/domain/commit-skeleton.ts` | Pure skeleton computation: phase→type candidate, scope = ref, breaking default, documented default type. |
 | `packages/core/src/domain/commit-staging.ts` | Pure staging-set computation and disclosures: tracked-with-drift, declared-scope untracked, strays, forbidden paths, oversized binaries, scope source. |
 | `packages/core/src/domain/commit-bundle.ts` | Deterministic model bundle: noise stripping, per-file cap, top-N full diffs, total input budget, normalized and sorted paths. |
 | `packages/core/src/domain/commit-safety.ts` | Safety verdict classification: secret suspicion STOPs; a scanner failure is fail-closed; finding classes never carry material. |
-| `packages/core/src/domain/commit-message.ts` | Sanitization, invented-ref stripping, deterministic validation (header, type, scope, caps, body criterion, commitlint), message rendering, and the deterministic template. |
+| `packages/core/src/domain/commit-message.ts` | Sanitization, invented-ref stripping, deterministic validation (header, type, scope, caps, body criterion, commitlint), message rendering, the deterministic template, and the repair-trailer rendering and presence check. |
 | `packages/core/src/domain/commit-transport.ts` | Ordered selection and classified failover over injected availability facts and transport ports; zero calls when the template is selected. |
 | `packages/core/src/domain/commit-converge.ts` | Total four-state delta classification over durable evidence. |
-| `packages/core/src/domain/commit-act.ts` | The single shared act: staging, safety, bundle, transport, validation, staging execution, commit object, transition append, abort reset, and telemetry emission over injected ports. |
+| `packages/core/src/domain/commit-act.ts` | The single shared act: staging, safety, bundle, the draft or generated message, transport selection, validation, staging execution, commit object, transition append, abort reset, and telemetry emission over injected ports. |
 | `packages/core/src/state/commit-telemetry.ts` | The `commit.telemetry` ledger: store-scoped key, fenced append, verified history read, payload validation; no runtime API and no projection. |
 | `packages/core/src/state/registry.ts` | The delivery registry: intent-carrying `phase.transition` append (one append), presence-tolerant verified reads, pure fold, atomic projection replace. |
 | `packages/adapters/src/git/commit.ts` | The git commit seam: fixed-argv, no-shell, local-only child processes with bounded timeouts; tree facts with an 8000-byte binary probe, batched tracked-file diffs, budget-capped hunks, pathspec staging, commit-object creation, head read, and mixed reset for abort. |
@@ -191,7 +197,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 
 | Concern | Current guarantee |
 |---|---|
-| Model-call economy | Exactly one constrained call per generation attempt (a failed attempt is retried once with the validation errors); zero calls when the staging set is empty or fully excluded, and zero when the template is selected. |
+| Model-call economy | Exactly one constrained call per generation attempt (a failed attempt is retried once with the validation errors); zero calls when the staging set is empty or fully excluded, zero when the template is selected, and zero when the caller supplies a draft. |
 | Constrained output | Subject ≤ 72 characters, body ≤ 1200 characters, breaking flag required; decoding at temperature `0.1` with a 512-token output cap. |
 | Latency | Dry-run p95 under 2 s and template-fallback p95 under 5 s on the reference environment; a model-transport commit is bounded by the provider call. |
 | Determinism | Identical tree state, context, and injected dependencies yield identical dry-run output; paths are normalized and sorted, and rendering reads no clock, environment, or locale. |
@@ -201,6 +207,7 @@ The commit surface runs inside a delivery session: `commit`, `commit --dry-run`,
 ## Related
 
 - [PM-Notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md) — the phase command family, the nine-row idempotency matrix, and the transition record the atomic completion extends.
+- [Change Write Transaction](feature-change-write-transaction.md) — the typed write and the canonical repair that hand the primitive a rendered draft with the repair trailers.
 - [Result Contract and Error Table](feature-result-contract.md) — the envelope, the five `commit` rows, the classification chain, and the binding sync check.
 - [Machine-Readable Delivery Plan Schema](feature-plan-schema.md) — per-phase declared scope and summaries, the skeleton and staging scope input.
 - [State Layer](feature-state-layer.md) — the ledger substrate, verified reads, fences, and the additive record-kind contract behind `commit.telemetry`.

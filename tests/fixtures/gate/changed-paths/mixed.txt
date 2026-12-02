@@ -1,0 +1,5 @@
+packages/core/src/example.ts
+scripts/checks/example.ts
+scripts/gate/example.ts
+doc/example.md
+tests/checks/example-wt.test.ts

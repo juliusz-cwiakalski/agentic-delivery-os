@@ -19,7 +19,7 @@ import {
   spendRuntimeOver,
   threeGroupRun,
   tokens,
-} from "../fixtures/spend/harness";
+} from "../fixtures/spend/join-fixtures";
 
 const EXPECTED_TOKENS = tokens({
   input: 123,
