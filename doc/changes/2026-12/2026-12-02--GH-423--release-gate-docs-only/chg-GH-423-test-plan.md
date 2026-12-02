@@ -85,9 +85,9 @@ blocked by a spec gap; §8.3 records each resolution so the DoR gate can verify 
 | `tests/checks/privacy-support.ts` | The hermetic-repo precedent: `mkdtemp` + `git init` + synthetic commits, `snapshotTree`, `gitStatus`, `makeMutantCheck`, `mutateArrowFunction`. |
 | `tests/gate/battery-durations-run.test.ts` | The runner's injectable `ChildRunner` seam and its recording pattern (`calls`), plus the "no case spawns a real test run" discipline. |
 | `tests/gate/gate-wiring-invariants.test.ts` | Aggregate pin: 16 steps, `steps.slice(0, NAMED_CHECKS.length)` equals the named checks, aggregate must not contain `scripts/gate/`. |
-| `tests/checks/privacy-ci-wiring.test.ts` | `AGGREGATE` literal (line 30) and the `TEST_SCRIPT` pin (line 34). |
+| `tests/checks/privacy-ci-wiring.test.ts` | `AGGREGATE` literal (line 29) and the `TEST_SCRIPT` pin (line 34). |
 | `tests/checks/ci-checks.test.ts` | `PINNED` aggregate literal at line ~706; step-position assertions for other chain members. |
-| `tests/checks/license-ci-binding.test.ts` | `PINNED_CHECK` literal (line 25). |
+| `tests/checks/license-ci-binding.test.ts` | `PINNED_CHECK` literal (line 21). |
 | `tests/checks/id-prefix-register-binding.test.ts` | Order-only aggregate assertion (named checks in order) — must stay satisfied by the new step. |
 | `scripts/checks/script-surface.ts` | Five named checks in order; rejects alternate aggregates and bypass constructs. |
 | `scripts/checks/changesets-group.ts` | The delivered fixed-group authority (`FIXED_GROUP`, testkit exclusion, private-package flags). |
@@ -186,8 +186,15 @@ the code.
   `scripts/checks/` already maps to `tests/checks`, the entry belongs under
   `scripts/checks/` (`scripts/checks/changeset-precheck.ts` by this plan's declaration;
   renaming it is a one-constant edit per suite plus the aggregate literal).
-  Declared invocation form: `bun run scripts/checks/changeset-precheck.ts --base REF`
-  (`REF` is the configured base branch, `main-tools` by default).
+  Declared invocation form: `bun run scripts/checks/changeset-precheck.ts --base REF`.
+  **Default `REF`:** when `--base` is omitted the entry resolves the configured base **as CI
+  and lanes resolve it, `origin/main-tools`** — the delivered release suite's anchor
+  (`BASE` in `tests/checks/privacy-release.test.ts`) and the ref both CI jobs fetch
+  (`git fetch --no-tags origin main-tools`, pinned by TC-CHGSET-058). A default of the
+  local branch name alone (`main-tools`) would answer `cannot-classify` in CI, where only
+  the remote-tracking ref exists; the default must therefore be the remote-tracking form.
+  Fixtures that do not model a remote pass `--base main` (or their own baseline ref)
+  explicitly. The declaration matches the implementation plan's placement reading N4.
 - **TR-4 — case table as data.** The boundary case table must be a data structure
   (`{path, expected, class}` rows) exported for tests, so the mutation probes can evaluate
   the same table against a mutant module copy. Mutation plumbing reuses
@@ -249,7 +256,7 @@ the code.
 | TC-CHGSET-058 | No CI job changes and both pre-check jobs still fetch the base | Regression | Integration | Important | AC-F3-2 |
 | TC-CHGSET-060 | The four `.opencode` surfaces carry the ordering rule | Happy Path | Documentation | Critical | AC-F4-1 |
 | TC-CHGSET-061 | The generated Claude plugin carries the same instruction | Integration | Documentation | Critical | AC-F4-1 |
-| TC-CHGSET-062 | The human lifecycle guide's delivery phase states the order | Happy Path | Documentation | Critical | AC-F4-1 |
+| TC-CHGSET-062 | The human lifecycle guide's `**Delivery mode**` block states the order | Happy Path | Documentation | Critical | AC-F4-1 |
 | TC-CHGSET-063 | The conformance tables are re-pinned without weakening existing pins | Regression | Documentation | Important | AC-F4-1 |
 | TC-CHGSET-064 | Removing the phrase from a temp copy is caught | Negative | Documentation | Important | AC-F4-1 |
 | TC-CHGSET-070 | This delivery's changeset is exactly one, five packages, minor, with a body | Regression | Manual | Critical | AC-F2-2 |
@@ -811,12 +818,14 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 **Preconditions**:
 
 - A fixture repo with no ref named `does-not-exist`; and a second arm that deletes
-  `refs/remotes/origin/main` after cloning.
+  `refs/remotes/origin/main-tools` after cloning, so the **production default anchor** no
+  longer resolves.
 
 **Steps**:
 
 1. Run with `--base does-not-exist`; assert exit `2`.
-2. Run with the configured base removed; assert exit `2`.
+2. Run with **no `--base`** after removing the default anchor; assert exit `2` — this is the
+   arm that proves the default is the configured base rather than a hard-coded local branch.
 3. Assert the message names the unresolvable ref and one remedy (a fetch or a resolvable
    base), and contains neither `satisfied` nor `documentation-only`.
 4. Assert exit `2 !== 0` explicitly, so "cannot evaluate" is never read as a pass.
@@ -1363,12 +1372,18 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
   would create if it ever ran (never named `*.test.ts` for fixtures is respected: this is a
   fixture *inside* the temp repo, deliberately a test file in the fixture's own tree, not in
   this repository).
+- The fixture's baseline commit is tagged by **both** a local `main` ref and a
+  `refs/remotes/origin/main-tools` ref, because step 1 spawns the entry with **no `--base`**
+  and the production default anchor is `origin/main-tools` (TR-3, placement reading N2). A
+  fixture carrying only a `main` baseline would exercise the wrong default and would make
+  the case pass for the wrong reason.
 
 **Steps**:
 
-1. Spawn the real entry, with `cwd = fixture`:
+1. Spawn the real entry, with `cwd = fixture` and **no `--base` argument**:
    `bun run ABS_ROOT/scripts/gate/battery-durations.ts run` (Bun started by
-   `process.execPath`; the fixture's `PATH` unchanged).
+   `process.execPath`; the fixture's `PATH` unchanged). The entry resolves the production
+   default anchor, `origin/main-tools`, which the fixture provides at its baseline commit.
 2. Assert exit `1` and stderr carrying the missing-changeset message.
 3. Assert `sentinel-ran.txt` does not exist ⇒ the test process never spawned.
 4. Assert `FIXTURE_ROOT/tmp/tmpdir/gate-battery-timings.json` does not exist ⇒ the pre-check
@@ -1381,10 +1396,12 @@ revision 1.1); it is no longer an attributed proof of `F-1`'s prose alone.
 **Expected Outcome**:
 
 - On a missing changeset: zero spawns observed by two independent signals (sentinel absent,
-  scratch file absent) and the pre-check's code and message.
+  scratch file absent) and the pre-check's code and message, with the anchor resolved from
+  the production default rather than a fixture-specific `--base`.
 - On a satisfied pre-check: exactly one spawn (one sentinel line) and the child's verdict.
 - This case also proves the production wiring lives on the `run` command path (TR-5), not
-  only in the injected seam.
+  only in the injected seam, and that the default anchor resolves in a CI-shaped fixture
+  (N2).
 
 **Notes**: A `PATH` stub for `bun` would not distinguish the runner from the child — both
 are the same binary — so the observation is a child side effect plus the pre-spawn scratch
@@ -1432,21 +1449,36 @@ file rather than a stubbed executable.
 **Target Layer / Location**: `tests/gate/changeset-precheck-wiring.test.ts`
 **Tags**: @backend, @gate
 
+**Preconditions**:
+
+- The missing-changeset fixture (TC-CHGSET-020 shape).
+- A temp `PATH` directory holding a **recording `pnpm` stub** that appends its argv to a
+  recorder file and exits `0`. It stands in for the three prefix steps
+  (`pnpm lint && pnpm format:check && pnpm typecheck`), which cannot succeed in a bare
+  fixture. Only `pnpm` is stubbed: the pre-check step is a `bun run …` invocation, so the
+  real entry runs and produces its real verdict, exit code and message (placement reading
+  N3).
+
 **Steps**:
 
 1. Take the real step list and the index of the test step.
-2. Execute, via `sh -c`, the steps from the chain start through the pre-check step, joined
-   by ` && `, followed by `&& SENTINEL` where SENTINEL is a marker-writing command —
-   with `cwd` = the missing-changeset fixture.
-3. Assert the process exits `1`, the pre-check's message appears in the combined output,
-   and the sentinel marker file was **not** created (the `&&` chain stopped).
-4. Assert the failing step's exit code equals the pre-check's declared code (not `1` by
+2. Build the executed prefix as the steps from the chain start through the pre-check step,
+   joined by ` && `, followed by `&& SENTINEL` where SENTINEL is a marker-writing command.
+3. Execute that prefix via `sh -c` with `cwd` = the missing-changeset fixture and `PATH`
+   = the stub directory followed by the real `PATH`.
+4. Assert the process exits `1` and the pre-check's message appears in the combined output.
+5. Assert the recorder shows exactly the three prefix invocations (`lint`, `format:check`,
+   `typecheck`) and **no invocation after the pre-check step**, and that the sentinel marker
+   file was not created — together these prove the `&&` chain stopped at the pre-check.
+6. Assert the failing step's exit code equals the pre-check's declared code (not `1` by
    coincidence — compare with the code observed in TC-CHGSET-020).
 
 **Expected Outcome**:
 
-- The chain stops at the pre-check step with its exit code and message; a later step
-  (standing in for the test step) is not reached.
+- The `&&` chain stops at the pre-check step with the pre-check's own exit code and message;
+  a later step (standing in for the test step) is not reached and the sentinel is absent.
+- The prefix steps are satisfied by the stub, so the case observes the pre-check's behaviour
+  rather than a `lint`/`typecheck` failure that would mask it.
 
 **Notes**: The real `pnpm test` step is deliberately replaced by a sentinel: executing it
 would run the full battery. Position is covered by TC-CHGSET-055, stop semantics here, and
@@ -1470,9 +1502,9 @@ the runner's own no-spawn behaviour by TC-CHGSET-050/054.
 - The four places that pin the aggregate literal today:
   `tests/gate/gate-wiring-invariants.test.ts` (16 steps at line 117, `steps.slice(0,
   NAMED_CHECKS.length)` at line 118, `not.toContain("scripts/gate/")` at line 119),
-  `tests/checks/privacy-ci-wiring.test.ts` (`AGGREGATE`, line 30),
+  `tests/checks/privacy-ci-wiring.test.ts` (`AGGREGATE`, line 29),
   `tests/checks/ci-checks.test.ts` (line ~706), `tests/checks/license-ci-binding.test.ts`
-  (`PINNED_CHECK`, line 25).
+  (`PINNED_CHECK`, line 21).
 
 **Steps**:
 
@@ -1528,11 +1560,13 @@ the runner's own no-spawn behaviour by TC-CHGSET-050/054.
 
 **Group E — lifecycle guidance**
 
-Declared phrase contract (P1) for every case in this group: the literal
+Declared phrase contract (P1) for every case in this group — the **same stable phrase the two
+conformance pins use**, not a second wording: the literal
 `changeset before the first gate run`, matched case-insensitively as a substring. The
 implementation lands a sentence that contains it, e.g. "Add the delivery's changeset before
-the first gate run." The same literal is the pin in both conformance data tables
-(TC-CHGSET-063), so a reworded phrase fails in three independent places rather than one.
+the first gate run." The same literal is the pin in `DOC_REQUIREMENTS` (doc-conformance) and
+in `tests/fixtures/prompt-inventory/lifecycle.json` (prompt-conformance), so a reworded
+phrase fails in three independent places rather than one (TC-CHGSET-063).
 
 #### TC-CHGSET-060 - The four `.opencode` surfaces carry the ordering rule
 
@@ -1591,7 +1625,7 @@ the first gate run." The same literal is the pin in both conformance data tables
 
 ---
 
-#### TC-CHGSET-062 - The human lifecycle guide's delivery phase states the order
+#### TC-CHGSET-062 - The human lifecycle guide's `**Delivery mode**` block states the order
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1602,19 +1636,34 @@ the first gate run." The same literal is the pin in both conformance data tables
 **Target Layer / Location**: `tests/checks/changeset-lifecycle-guidance.test.ts` (asserts against `doc/guides/change-lifecycle.md`)
 **Tags**: @docs
 
+**Preconditions**:
+
+- Phrase contract P1 (group E): the literal `changeset before the first gate run`, matched
+  case-insensitively as a substring — the same literal the two conformance pins use.
+- The window this case asserts is the block introduced by the literal `**Delivery mode**` in
+  `doc/guides/change-lifecycle.md`: from that marker to the next `### ` heading. It is not
+  the `### 6) delivery` phase section, and that section carries **no** second copy of the
+  sentence (placement reading N1).
+
 **Steps**:
 
 1. Read `doc/guides/change-lifecycle.md`.
-2. Assert P1 appears inside the delivery-phase region — operationalise it as: the last
-   occurrence of P1 has an index greater than the index of the `**Delivery mode**` marker
-   and less than the index of the next `### ` heading after it, so the phrase cannot be
-   satisfied by an unrelated mention elsewhere in the file.
-3. Assert the phrase is not present only in a "stale" context: assert the sentence
+2. Locate the `**Delivery mode**` marker and the next `### ` heading after it; slice that
+   window.
+3. Find the **last** occurrence of P1 in the file and assert its index falls inside the
+   window, so the phrase cannot be satisfied by an unrelated mention elsewhere in the file.
+4. Assert the count of P1 occurrences inside the window is exactly `1` and the count inside
+   the `### 6) delivery` section is `0`, so the sentence lands once and is not duplicated in
+   the phase section.
+5. Assert the phrase is not present only in a negated context: assert the sentence
    containing it does not also contain `do not add` / `never add`.
 
 **Expected Outcome**:
 
-- The mirror a human reads states the same order as the prompts, in the delivery phase.
+- The mirror a human reads states the same order as the prompts, inside the `**Delivery
+  mode**` block, exactly once.
+- `### 6) delivery` carries no second copy, so a future edit of the phase section is not
+  mistaken for the guidance home.
 
 ---
 
@@ -1819,7 +1868,8 @@ read-only, named below).
 `*.test.ts`), modelled on `tests/checks/privacy-support.ts`:
 
 ```text
-createReleaseRepo({ committed, branchChanges, changesets, working, untracked, advanceBase })
+createReleaseRepo({ committed, branchChanges, changesets, working, untracked, advanceBase,
+                    remoteBase })
   → { root, write, git, runPrecheck(args, env), cleanup }
 ```
 
@@ -1828,6 +1878,11 @@ baseline on `main`, creates the branch commits, optionally advances `main` after
 cut (TC-CHGSET-031), and writes `.gitignore` (`tmp/`, `node_modules/`, `.ai/local/`). It never
 copies this repository's `.git` and never reads this repository's branch state for a
 classification case.
+
+The same helper takes an option that also points `refs/remotes/origin/main-tools` at the
+baseline commit, for the one case that exercises the **production default anchor** with no
+`--base` argument (TC-CHGSET-054, placement reading N2). Every other fixture passes `--base`
+explicitly (`main` or its own baseline ref), so the default is exercised in exactly one place.
 
 **Live-tree reads** (read-only, no writes, no state assumption):
 
@@ -1863,9 +1918,9 @@ fresh fixture rather than a shared one, so a failure in one cannot perturb the o
 | 042 (source pin) | `tests/checks/privacy-release.test.ts` | Existing – Update | Adopt the pure verdict (TR-2) in the TC-RELEASE-001 escape; keep the five guarantees and the `changesets-group` case. |
 | 052–053 (seam) | `scripts/gate/battery-durations.ts` | Existing – Update | Add the optional `preCheck` seam (TR-5); wire the real pre-check in `runRunCommand`, not in `runBattery`'s defaults, so `TC-RUN-001…008` stay green. |
 | 055–057 | `tests/gate/gate-wiring-invariants.test.ts` | Existing – Update | Step count 16 → 17; replace `steps.slice(0, NAMED_CHECKS.length)` equality with an order assertion plus the pre-check's position relative to `pnpm test`; keep `not.toContain("scripts/gate/")`. |
-| 057 | `tests/checks/privacy-ci-wiring.test.ts` | Existing – Update | Re-pin `AGGREGATE` (line 30). |
+| 057 | `tests/checks/privacy-ci-wiring.test.ts` | Existing – Update | Re-pin `AGGREGATE` (line 29). |
 | 057 | `tests/checks/ci-checks.test.ts` | Existing – Update | Re-pin the literal at line ~706. |
-| 057 | `tests/checks/license-ci-binding.test.ts` | Existing – Update | Re-pin `PINNED_CHECK` (line 25). |
+| 057 | `tests/checks/license-ci-binding.test.ts` | Existing – Update | Re-pin `PINNED_CHECK` (line 21). |
 | 070, 072 | §10 execution log | Manual / delivery-time | Run the delivered suite at the gate; record evidence. |
 
 **Execution commands**
@@ -1955,6 +2010,7 @@ aggregate step, no new CI job, and no re-balancing of the battery.
 |---|---|---|---|
 | 1.0 | 2026-12-02 | `@test-plan-writer` | Initial test plan for GH-423: 50 cases across classification, pre-check contract, release-suite adoption, wiring, lifecycle guidance and own release metadata; the five declared testability requirements (pure classification, pure verdict, one declared entry, case table as data, runner seam + production wiring in the command path); the hermetic-fixture strategy; the latency measurement contract; the four-literal re-pin; four recorded gaps (rename semantics, the order-independence clause without an AC, the Appendix A path error, and the pm-notes AC count discrepancy). |
 | 1.1 | 2026-12-02 | `@test-plan-writer` | Aligned to spec revision 1.1 without changing case ids, the case count, the latency contract, the fixture strategy, the four aggregate literals or the AC coverage matrix. TC-CHGSET-008 now asserts the spec's deletion contract (one changed path at the deleted path, classified like any other); TC-CHGSET-009 asserts the spec's rename contract (both endpoints, or a deletion plus an addition, so a cross-boundary rename is release-affecting) and adds a `doc → scripts` pair; TC-CHGSET-013 cites AC-F5-1's path-order clause as the criterion it proves; TA-4 restates the rename contract as the spec's; OQ-1 and OQ-2 marked Resolved, OQ-3 and OQ-6 marked Closed, OQ-4 and OQ-5 unchanged; §1.2 records that no spec gap remains blocking. |
+| 1.2 | 2026-12-02 | `@test-plan-writer` | Reconciled with the implementation plan's placement readings N1–N4 (the plan's placement-note set is N1–N5; N5 is DEC-6 wording and is out of scope here). TR-3 now states the resolved default anchor precisely: `origin/main-tools`, the delivered suite's anchor and the ref both CI jobs fetch, because a local-branch-only default would answer `cannot-classify` in CI, with fixtures passing `--base` explicitly (N4). TC-CHGSET-054 now requires a `refs/remotes/origin/main-tools` ref at the fixture baseline and spawns the entry with no `--base`, so it exercises the production default (N2). TC-CHGSET-056 now states its real method: a recording `pnpm` stub (exit 0) satisfies the three prefix steps while the pre-check step runs the real entry, and the recorder plus the absent sentinel prove the `&&` stop with the pre-check's own code and message (N3). TC-CHGSET-062 now names the `**Delivery mode**` block as the asserted window, asserts the LAST occurrence of P1, and asserts exactly one occurrence there and none in `### 6) delivery`; the group-E phrase contract now names the two conformance pins it shares (N1). §2 line anchors corrected: `AGGREGATE` at line 29, `PINNED_CHECK` at line 21. Case ids, the 50-case count, the AC coverage matrix, the latency contract and the fixture strategy are unchanged. |
 
 ## 10. Test Execution Log
 
