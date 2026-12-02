@@ -1,0 +1,548 @@
+# ---------------------------------------------------------------------------
+# GH-423: M4-S52: the release gate distinguishes a docs-only delivery from a
+# missing changeset, and a fast pre-check names the missing changeset
+#
+# Plan revision v1.0 (2026-12-02). Derived from chg-GH-423-spec.md revision
+# 1.1 (F-1..F-6, AC-F1-1..AC-F5-1 (14 criteria), NFR-1..NFR-10, DM-1..DM-4,
+# DEC-1..DEC-6, RSK-1..RSK-9, A-1..A-8, section 18 order, Appendices A and B),
+# chg-GH-423-test-plan.md revision 1.1 (50 cases TC-CHGSET-001..080, the
+# testability requirements TR-1..TR-5, the section 7 case-to-file map, the
+# section 10 delivery-time obligations), the pm-notes doc-risk register and
+# delivery constraints, doc/spec/features/feature-plan-schema.md,
+# .ai/rules/testing-strategy.md and .ai/rules/typescript.md. Eight phases, ids
+# 1 to 8, every phase `kind: delivery`; the tier is `full`.
+#
+# PHASE ORDER follows spec section 18 with one declared deviation. The change's
+# own changeset and the durable boundary record land first (F-6, RSK-9, DEC-6),
+# then the classification core (F-1), the pre-check entry (F-2), the release
+# suite's adoption (F-5), the two wiring points (F-3: the runner seam, then
+# the aggregate step), the lifecycle guidance with the plugin regeneration
+# (F-4), and the verification phase that declares the spec-reconciliation
+# scope. Section 18 lists the wiring before the suite adoption; this plan lands
+# the adoption first so the shared verdict vocabulary (TC-CHGSET-046) exists
+# before the wiring cases observe the pre-check's message, and so the two
+# `tests/checks` adoption phases and the two wiring phases stay adjacent. The
+# dependency order is unchanged: nothing is wired before what it calls exists.
+#
+# OWNERSHIP LEDGER (14 ACs, 50 TCs; every TC is authored by the phase that
+# lands its file, two delivery-time cases are executed by phase 8):
+#   phase 1  F-6 (the change's own changeset), DEC-6 (the record); authors no TC
+#   phase 2  AC-F1-2, AC-F1-3, AC-F1-5 (unit halves), AC-F5-1 order clause
+#            TC-CHGSET-001..013 (13)
+#   phase 3  AC-F1-1, AC-F1-2, AC-F1-3, AC-F1-4, AC-F2-4, AC-F5-1 (contract halves)
+#            TC-CHGSET-020..031 (12) and the TC-CHGSET-080 import scan
+#   phase 4  AC-F2-1, AC-F2-2, AC-F2-3      TC-CHGSET-040..046, 071 (8)
+#   phase 5  AC-F3-1, AC-F3-3               TC-CHGSET-050..054 (5), TC-080 manifest half
+#   phase 6  AC-F3-2                        TC-CHGSET-055..058 (4)
+#   phase 7  AC-F4-1                        TC-CHGSET-060..064 (5)
+#   phase 8  executes TC-CHGSET-070 and TC-CHGSET-072 (the own-metadata half of
+#            AC-F2-2); authors no case
+#   total    AC 14 (each named by the phase that proves it; the classification
+#            ACs are proved in a unit and a contract half, as the test plan's
+#            coverage table assigns)   TC 50
+#
+# DOC-UPDATE DECLARATION (the DoR facet plan_doc_update_coverage). Every
+# documentation page this change touches, by the phase that lands it:
+#   phase 1, landed with the record:
+#     - doc/decisions/TDR-0083-*.md: the durable record of DEC-1 and DEC-6
+#     - doc/decisions/00-index.md: its row and binding-design prose
+#     - doc/decisions/00-register.md: a topic row for the boundary, only if the
+#       record's author places one (otherwise untouched; GH-422 precedent)
+#   phase 7, landed with the guidance:
+#     - doc/guides/change-lifecycle.md: the `**Delivery mode**` block
+#   phase 8, declared for the lifecycle system_spec_update reconciliation by
+#   `@doc-syncer` (phase 8 records the input list; it authors no page body):
+#     - doc/spec/features/feature-privacy-guard.md: the release-suite row and
+#       the NFR-8 wording for the docs-only/missing-changeset distinction and
+#       the five documentation-only classes
+#     - doc/spec/features/feature-quality-gates-and-pr.md: the pre-check before
+#       the battery on both wired surfaces; the 17-step aggregate chain
+#     - doc/spec/features/feature-delivery-lifecycle.md: the delivery-phase
+#       contract gains the changeset-before-first-gate-run step
+#     - doc/spec/features/feature-agents-and-commands.md: the `@coder`,
+#       `/run-plan`, `/check`, `/check-fix` behaviour (`@runner` unchanged)
+#     - doc/overview/glossary.md: new terms (documentation-only delivery,
+#       release-affecting path, changeset pre-check, base anchor)
+#   not declared: doc/00-index.md (no new page); an escalation trigger covers a
+#   row the reconciliation turns out to need.
+#
+# DECLARATION DISCIPLINE (the commit primitive stages a NEW file only under a
+# declared scope and discloses an undeclared tracked edit as drift):
+#   - every file this change creates or modifies is declared by the phase that
+#     lands it. Two files are declared twice because their cases land in two
+#     phases, and each declaration names its arm:
+#     `tests/checks/changeset-classification.test.ts` (phase 2: TC-CHGSET-001
+#     ..013; phase 3: the TC-CHGSET-080 import scan over both modules) and
+#     `tests/gate/changeset-precheck-wiring.test.ts` (phase 5: TC-CHGSET-050
+#     ..054 and the TC-CHGSET-080 manifest half; phase 6: TC-CHGSET-055..058);
+#   - `tests/checks/changeset-support.ts` is created in phase 2 (`createReleaseRepo`,
+#     `runPrecheck`, the hermetic git fixture plumbing) and its fixture arms
+#     grow in phases 3, 5 and 6 under that one declaration;
+#   - the change-folder artifacts (spec, test plan including its section 10 log,
+#     pm-notes, this plan, readiness-review records) are NOT declared: the
+#     phase-completion commit adds the change folder itself;
+#   - read, never edited, and therefore not declared: `.github/workflows/**`
+#     (TC-CHGSET-058), `.changeset/config.json` and every pre-existing
+#     changeset, `pnpm-lock.yaml`, `scripts/checks/script-surface.ts` (it
+#     asserts the five named checks in RELATIVE order, so a step inserted before
+#     `pnpm test` keeps it green), `scripts/gate/affected-tests.yaml`
+#     (`scripts/checks/` is already placed to `tests/checks`), the delivered
+#     `tests/gate/battery-durations-*.test.ts` and `affected-*.test.ts` suites
+#     (TC-RUN-001..008), `tests/checks/id-prefix-register-binding.test.ts` and
+#     the other readers of `scripts.check` (membership and post-`test` order
+#     assertions only), `.opencode/agent/runner.md`, `.opencode/README.md`,
+#     `scripts/install.sh`.
+#
+# PLACEMENT NOTES the coder needs (each is a test-plan reading, not a change):
+#   - N1 (TC-CHGSET-062): the guide's delivery-phase window is the
+#     `**Delivery mode**` block (`doc/guides/change-lifecycle.md`, from that
+#     marker to the next `### ` heading) and the case asserts the LAST
+#     occurrence of the phrase: the sentence lands once, inside that block, and
+#     `### 6) delivery` carries no second copy.
+#   - N2 (TC-CHGSET-054): the real `run` entry is spawned with no `--base`, so
+#     it resolves the production default anchor; that fixture carries a
+#     resolvable default base (a `refs/remotes/origin/main-tools` ref at its
+#     baseline commit), not the `main` baseline the section 6 helper text reads.
+#   - N3 (TC-CHGSET-056): the chain prefix `pnpm lint && pnpm format:check &&
+#     pnpm typecheck` cannot execute in a bare fixture; a recording `pnpm` stub
+#     (exit 0) satisfies the prefix while the pre-check step runs the real
+#     entry, and the sentinel proves the `&&` stop with the pre-check's own code.
+#   - N4 (TR-3 wording): the default `--base` is the configured base in the
+#     form CI and lanes resolve, `origin/main-tools`, the suite's delivered
+#     anchor, which both jobs fetch (TC-CHGSET-058); a local-branch-only default
+#     would answer `cannot-classify` in CI. Fixtures pass `--base main`.
+#   - N5 (DEC-6 wording): the spec places the record's authoring in the
+#     delivery-planning lifecycle phase; this plan lands or verifies it in plan
+#     phase 1 (the GH-424 R5 precedent): when `@decision-advisor` has already
+#     committed it, phase 1 verifies the tracked file and its index row and
+#     re-lands nothing.
+#
+# GATE CONVENTION: narrow `bun test` over the changed suites, `pnpm typecheck`,
+# `pnpm lint` and the named static checks while working and at every phase
+# boundary; every
+# `bun test` line runs with `TMPDIR=$PWD/tmp/tmpdir` (the pm-notes constraint;
+# fixtures live under `tmp/tmpdir/gate-423-*`). `pnpm test` is the ~28-minute
+# battery and `pnpm check` contains it: neither runs inside a plan phase;
+# `pnpm check` runs once, at lifecycle phase 9 (quality_gates). `pnpm typecheck`
+# covers the six package projects and `tests/types` only, so biome lint is the
+# static check that sees the new `scripts/checks/**` and `tests/**` files. The
+# last delivery phase leaves the tree gate-ready. The stop-and-report list is
+# `tier.escalationTriggers` below.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-423
+tier:
+  name: full
+  phases: [1, 2, 3, 4, 5, 6, 7, 8]
+  escalationTriggers:
+    - "A dependency, devDependency, workspace manifest entry, or lockfile byte changes (NFR-8, NG-5, TC-CHGSET-080): stop and report. The core and the pre-check import `node:*` and relative modules only: no `@delivery-os/` import and no `dist/` read, because a build-coupled import breaks the no-build latency measurement."
+    - "A CI job is added, removed, renamed or reordered, or any file under `.github/workflows/**` is edited (NG-4, TC-CHGSET-058): stop and report. The pre-check rides the existing `ts-test` and `ts-aggregate` invocations of the aggregate."
+    - "Any pre-existing changeset is edited, `.changeset/install-lifecycle-minor.md` or `.changeset/gh-424-gate-battery-durations-minor.md` is not byte-identical to the base, or a second changeset is added (NG-2, NG-3, NFR-10): stop and report."
+    - "A delivered assertion is deleted, loosened, skipped or made conditional instead of re-pinned; the step-count assertion in `tests/gate/gate-wiring-invariants.test.ts` is removed rather than replaced; or a re-pin touches a suite outside the four declared aggregate pins (AC-F2-2, TC-CHGSET-042 step 4, TC-CHGSET-057): stop and report. Regenerating or deleting a pin to go green is never the remedy."
+    - "A file this change creates or edits is declared by no phase's scope, or a phase writes outside its declared scope (the declaration discipline above): stop and declare it through `@pm` before committing, never after."
+    - "`pnpm test`, `pnpm check`, or any whole-battery run is started inside a plan phase, or a case spawns the real battery (gate convention; test plan section 1.2): stop. The aggregate runs once, at lifecycle phase 9."
+    - "A commit is made by hand (`git add`, `git commit`) instead of through the `commit` primitive, or `.ai/local/**`, `tmp/**` or a scratch artifact is staged: stop and report."
+    - "The next free record identifier read from `doc/decisions/00-index.md` at authoring time is not `TDR-0083` (a merge brought a newer record), the record is authored under a guessed id or by the coder rather than `@decision-advisor`, it lands without its index row in the same commit, or its status leaves `Proposed` (DEC-6, OQ-1): stop and report; `@pm` amends the phase-1 declaration before the record is staged."
+    - "The pre-check entry is placed under `scripts/gate/` (the aggregate is pinned against it), a skip or bypass flag (`--skip`, `--force`, `--no-verify`) is added, `cannot-classify` is rendered as satisfied or exit `0`, or the classification core is placed under `packages/**` instead of `scripts/checks/` (TR-1, TR-3, DEC-3, spec section 21): stop and report."
+    - "The real pre-check is defaulted inside `runBattery` instead of wired on the `run` command path (`runRunCommand`), or a delivered `TC-RUN-001..008` case needs an edit to stay green (TR-5, TA-7): stop and report."
+    - "An `.opencode/**` file is edited outside the `@toolsmith` route, `.ados-claude/**` is edited by hand or committed stale, or `@runner` (`.opencode/agent/runner.md`) gains the ordering rule (DEC-5, RSK-4, TC-CHGSET-060 step 3): stop and report."
+    - "The latency case fails (RSK-1, NFR-1): record the three samples and the median as the test plan requires, escalate the host, and never widen the bound, retry, or take the minimum: stop and report."
+    - "The documentation reconciliation needs a page outside the declared doc-update list (`doc/00-index.md` included), or a doc-sync edit would restate a spec or test-plan section instead of current truth: stop and declare the path first."
+    - "A CI-run static invariant outside this change's declared scope fails, or fixing it would edit or allowlist another owner's artifact or weaken a check: stop and hand it to `@pm`."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Release intent and the boundary decision record"
+    kind: delivery
+    summary: "add the changeset and land the boundary record"
+    # F-6, RSK-9, NFR-10, DEC-6, OQ-1. The changeset is added FIRST, before any
+    # gate or suite run (F-6): `.changeset/gh-423-release-gate-docs-only-minor.md`
+    # lists exactly the five fixed-group packages at `minor` and carries a
+    # body naming the docs-only/missing-changeset distinction and the pre-check.
+    # The record is `@decision-advisor`'s (never the coder's), authored from
+    # spec DEC-1 and DEC-6 under the identifier re-read from
+    # `doc/decisions/00-index.md` at authoring time (highest record on
+    # 2026-12-02: TDR-0082), with status `Proposed`; its index row and its
+    # binding-design prose land in the same commit (N5 covers the case where the
+    # record is already tracked). The `packages` key is the schema's glob key
+    # (`*` inside one segment, compiled against any repository path): it
+    # declares the record under the expected identifier and leaves the slug to
+    # the author; a different identifier at authoring time is an escalation
+    # trigger, never a guess. No pre-check exists yet, so this phase runs none.
+    # Commit intent: `chore(GH-423): add the changeset and land the boundary record`.
+    scope:
+      files:
+        - .changeset/gh-423-release-gate-docs-only-minor.md
+        - doc/decisions/00-index.md
+        - doc/decisions/00-register.md
+      packages:
+        - doc/decisions/TDR-0083-*.md
+    verify:
+      # The delivered exactly-one / five-package-minor / body / byte-identity
+      # rule over the live diff: early evidence that F-6 holds.
+      - 'bun test tests/checks/privacy-release.test.ts -t "TC-RELEASE-001"'
+      - 'git diff --exit-code origin/main-tools -- .changeset/install-lifecycle-minor.md .changeset/gh-424-gate-battery-durations-minor.md .changeset/config.json'
+      # Expected: exactly one line, `?? .changeset/gh-423-release-gate-docs-only-minor.md`.
+      - 'git status --porcelain -- .changeset'
+      - 'bun run scripts/checks/changesets-group.ts'
+      # The record exists and the index carries its row, and both satisfy the
+      # delivered decision-record and doc-conformance invariants.
+      - 'ls doc/decisions/TDR-0083-*.md && grep -c "TDR-0083" doc/decisions/00-index.md'
+      - 'bun test tests/checks/decision-record.test.ts tests/checks/doc-conformance.test.ts'
+      - 'git diff --check'
+    exitCriteria:
+      - "exactly one changeset is added, `.changeset/gh-423-release-gate-docs-only-minor.md`, listing the five fixed-group packages (`@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp`, `@delivery-os/opencode`) at `minor` with a non-empty body naming the docs-only/missing-changeset distinction and the pre-check, and the delivered TC-RELEASE-001 cases pass over the live diff (F-6, NFR-10)"
+      - "every pre-existing changeset is byte-identical to the base and `.changeset/config.json` is untouched; the fixed-group check is green (NG-1, NG-2, NFR-8)"
+      - "the record exists at the declared path under the identifier re-read from `doc/decisions/00-index.md` at authoring time (expected `TDR-0083`), status `Proposed`, authored by `@decision-advisor`, and the index carries its row and binding-design prose; `decision-record` and `doc-conformance` are green (DEC-6)"
+      - "no gate ran: neither `pnpm test` nor `pnpm check` was started in this phase, and nothing outside this phase's scope changed"
+
+  - id: 2
+    title: "Classification core"
+    kind: delivery
+    summary: "land the pure classification core and its suite"
+    # F-1, G-1, G-5; DM-1, DM-2; TR-1, TR-4. AC: the unit halves of AC-F1-2,
+    # AC-F1-3, AC-F1-5 and the order-independence clause of AC-F5-1. TC:
+    # TC-CHGSET-001..013. `scripts/checks/changeset-classification.ts` (NEW) is
+    # the one shared core both surfaces import: the DOC-1..DOC-5 table as
+    # exported data (TR-4), `classifyChangedPaths` (TR-1: explicit changed-path
+    # list and added-changeset list in, classification, release-affecting
+    # subset and changesets-added count out; no git read, spawn or write at
+    # import or call, default `release-affecting` for any unmatched path), the
+    # bounded missing-changeset message renderer (at most ten paths, `+N more`,
+    # at most 2 KiB, the remedy), the shared base-anchor export (DM-4; the one
+    # symbol the pre-check entry and the release suite both import, TC-046),
+    # and the changed-path reader (committed diff against the merge base,
+    # working-tree diff, untracked-but-not-ignored; both endpoints of a rename,
+    # one path per deletion; bounded local git reads only). `node:*` and
+    # relative imports only (TC-080). `.ai/rules/typescript.md`: explicit
+    # return types on exports, no `any`, no `!`.
+    # `tests/checks/changeset-support.ts` (NEW) is the hermetic helper modelled
+    # on `tests/checks/privacy-support.ts` (`createReleaseRepo`, `runPrecheck`,
+    # cleanup under `tmp/tmpdir/gate-423-*`; `mkdtemp` + `git init` + synthetic
+    # commits; never this repository's branch state).
+    # `tests/checks/changeset-classification.test.ts` (NEW) holds group A: the
+    # boundary table over every class, the unknown-path case, deletion and
+    # rename, order and duplicate independence, and the three mutation probes
+    # over a temp copy of the module (`makeMutantCheck` pattern, never an
+    # in-place edit), each with a non-vacuity guard on the live module.
+    # Commit intent: `feat(scripts): land the pure classification core and its suite`.
+    scope:
+      files:
+        - scripts/checks/changeset-classification.ts
+        - tests/checks/changeset-classification.test.ts
+        - tests/checks/changeset-support.ts
+    interactions:
+      - kind: contract-file
+        target: scripts/checks/changeset-classification.ts
+        role: producer
+    verify:
+      - 'bun test tests/checks/changeset-classification.test.ts'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'bun run scripts/checks/new-code-naming.ts'
+      - 'bun run scripts/checks/namespace-tree.ts'
+      - 'bun run scripts/checks/script-surface.ts'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-CHGSET-001..013 are green: every DOC-1..DOC-5 path is documentation-only, testkit-only is documentation-only, every named release-affecting area and every unknown path (including prefix lookalikes such as `docx/`, `packages/testkit-notes.md`, `.ai/memoryx/`) is release-affecting, a deletion is one changed path classified like any other, a cross-boundary rename is release-affecting through both endpoints, and the inverted-default, widened-testkit, widened-doc and removed-class mutants are each caught by name while the live module passes the same table (AC-F1-2, AC-F1-3, AC-F1-5, NFR-4, NFR-5)"
+      - "`classifyChangedPaths` and the case table are exported as TR-1 and TR-4 declare, and the classification string, the sorted release-affecting subset and the changesets-added count are deep-equal across a mixed set, its reverse, a sorted copy and a duplicated copy (the order clause of AC-F5-1)"
+      - "the base-anchor export, the changed-path reader and the bounded message renderer are exported from the core module, so phases 3 and 4 import them without editing it (DM-3, DM-4, DEC-2)"
+      - "the core imports only `node:*` and relative modules: no `@delivery-os/` specifier, no `dist/` path, no network module, no `fetch(` (NFR-8, TC-CHGSET-080 import floor)"
+
+  - id: 3
+    title: "The fast pre-check CLI"
+    kind: delivery
+    summary: "land the three-way changeset pre-check entry"
+    # F-2, G-2, G-3; DM-3, DM-4; TR-3. AC: the contract halves of AC-F1-1,
+    # AC-F1-2, AC-F1-3, AC-F1-4 and AC-F5-1, and AC-F2-4. TC: TC-CHGSET-020
+    # ..031 in `tests/checks/changeset-precheck.test.ts` (NEW), plus the
+    # TC-CHGSET-080 import scan added to the phase-2 suite over both modules.
+    # `scripts/checks/changeset-precheck.ts` (NEW) is the one declared entry
+    # (TR-3: `bun run scripts/checks/changeset-precheck.ts`, `--base REF`
+    # defaulting to the shared anchor per N4): it reads the changed-path set
+    # through the core's reader, classifies through `classifyChangedPaths`, and
+    # exits 0 `satisfied` / 1 `missing-changeset` / 2 `cannot-classify`. The
+    # missing-changeset message names, in order, the missing changeset, the
+    # count, at most ten paths then `+N more`, and the remedy (one changeset
+    # under `.changeset/` listing the five fixed-group packages at `minor`;
+    # documentation-only deliveries need none); it never prints an absolute
+    # path, a clock value or an environment value, and never exceeds 2 KiB.
+    # `cannot-classify` names the one remedy (fetch or name a resolvable base)
+    # and is never a pass. No build, no test-runner spawn, no network, no
+    # write; no shape validation (the suite's rule); no bypass flag. The
+    # latency case is one known-good warm-up then three sequential timed
+    # invocations of the same missing-changeset fixture, every sample and the
+    # median under 1 000 ms, all three values in the failure message, no
+    # retry, no widened bound (RSK-1, TA-1).
+    # Commit intent: `feat(scripts): land the three-way changeset pre-check entry`.
+    scope:
+      files:
+        - scripts/checks/changeset-precheck.ts
+        - tests/checks/changeset-precheck.test.ts
+        - tests/checks/changeset-classification.test.ts
+    interactions:
+      - kind: contract-file
+        target: scripts/checks/changeset-precheck.ts
+        role: producer
+    verify:
+      - 'bun test tests/checks/changeset-precheck.test.ts tests/checks/changeset-classification.test.ts'
+      # Live smoke on this branch (the phase-1 changeset exists): `satisfied`, exit 0, no flag, no write.
+      - 'bun run scripts/checks/changeset-precheck.ts'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'bun run scripts/checks/new-code-naming.ts'
+      - 'bun run scripts/checks/namespace-tree.ts'
+      - 'bun run scripts/checks/script-surface.ts'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-CHGSET-020..031 are green: exit 1 with the ordered message on a release-affecting delivery with no changeset; exit 0 `documentation-only` for DOC-1..DOC-4-only and testkit-only deliveries; exit 0 `satisfied` with one changeset, whatever its shape; exit 2 on an unresolvable base, a non-repository and every malformed invocation, never `satisfied`, and `--skip`, `--force`, `--no-verify` all rejected (AC-F1-1..AC-F1-4, AC-F2-4, NFR-3)"
+      - "the message prints exactly ten paths and `+15 more` for 25, ten and `+0 more` never for exactly ten, ten plus `+1 more` for eleven, stays at most 2 048 bytes, and carries no absolute path, no fixture root, no `~`, no `://`, no timestamp and no environment value (NFR-3, TC-CHGSET-024)"
+      - "the latency case passes with the median and every one of the three samples under 1 000 ms after one warm-up, the three values recorded; two runs are byte-identical with the same exit code, leave the fixture snapshot and `git status` unchanged, spawn only the bounded local git reads, and the module graph carries no network module and no non-builtin import beyond what the workspace already pins (AC-F1-1, AC-F5-1, NFR-1, NFR-2)"
+      - "untracked-but-not-ignored paths are classified, ignored paths are absent from the set, a working-tree modification is classified, and a base that advanced after the branch cut neither hides the missing changeset nor counts the base's later changeset (DM-4, RSK-7)"
+      - "the live smoke on this branch answers `satisfied` with exit 0 and writes nothing"
+
+  - id: 4
+    title: "Release-suite adoption"
+    kind: delivery
+    summary: "adopt the shared classification in the release suite"
+    # F-5, G-1, G-5; TR-2; A-5, A-8. AC: AC-F2-1, AC-F2-2, AC-F2-3. TC:
+    # TC-CHGSET-040..046 and 071 in `tests/checks/changeset-release-verdict.test.ts`
+    # (NEW). `tests/checks/privacy-release.test.ts` (EXISTING) keeps its
+    # delivered base-relative role and its exports (`parseChangeset`,
+    # `validateChangeset`, `preExistingViolations`), and gains the pure release
+    # verdict of TR-2 (the same two inputs as the core; satisfied, or a failure
+    # whose message is the shared missing-changeset verdict), with its live
+    # git reads adapted into that function and its base resolved through the
+    # shared anchor. The escape at lines 136-147 no longer infers docs-only
+    # from absence: it classifies. Nothing else in the suite is relaxed: the
+    # exactly-one rule, the no-modification and no-deletion rule, the
+    # five-package minor shape, the non-empty body, the byte-identity of every
+    # pre-existing changeset and the `changesets-group` case stay as delivered.
+    # Commit intent: `test(checks): adopt the shared classification in the release suite`.
+    scope:
+      files:
+        - tests/checks/privacy-release.test.ts
+        - tests/checks/changeset-release-verdict.test.ts
+    interactions:
+      - kind: contract-file
+        target: tests/checks/privacy-release.test.ts
+        role: consumer
+    verify:
+      - 'bun test tests/checks/changeset-release-verdict.test.ts tests/checks/privacy-release.test.ts'
+      - 'pnpm lint'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-CHGSET-040..046 and 071 are green: a release-affecting delivery with no changeset fails by the missing-changeset verdict (cause, count, bounded paths, remedy; at most 2 KiB; no absolute path) and not by the bare path list; a docs-only and a testkit-only delivery pass every arm including the shape arm (AC-F2-1, AC-F2-3)"
+      - "the suite source still asserts `toHaveLength(1)`, the `[MD]\t` no-modification rule, `validateChangeset(`, `body.length` and `preExistingViolations(`; two changesets, each of the four wrong shapes, and a modified or deleted pre-existing changeset fail the suite by reason while the pre-check stays satisfied (AC-F2-2, NFR-10)"
+      - "the suite and the pre-check entry both resolve the base through the one shared anchor export and render the same classification words; no second hard-coded base ref exists (TC-CHGSET-046, DEC-2)"
+      - "`.changeset/install-lifecycle-minor.md` reads as a valid five-package minor changeset, equals its bytes at the merge base, and is neither added nor modified in this tree (TC-CHGSET-071); no delivered assertion was weakened"
+
+  - id: 5
+    title: "Runner wiring"
+    kind: delivery
+    summary: "wire the pre-check into the battery run path"
+    # F-3 (first wiring surface), G-3; TR-5; A-2, RSK-6. AC: AC-F3-1, AC-F3-3.
+    # TC: TC-CHGSET-050..054 and the TC-CHGSET-080 manifest half in
+    # `tests/gate/changeset-precheck-wiring.test.ts` (NEW; phase 6 adds its
+    # aggregate arms). `scripts/gate/battery-durations.ts` (EXISTING) gains an
+    # optional `preCheck` seam in `RunOptions`, the same shape as `loadMap`,
+    # `ensureDirectory` and `childRunner`: a `missing-changeset` or
+    # `cannot-classify` answer stops the run before the setup path with the
+    # pre-check's own exit code and message, no table, no timing file, no
+    # child; a `satisfied` answer proceeds to the single unchanged test spawn
+    # and the battery's own verdict and exit code. The REAL pre-check is wired
+    # in `runRunCommand`, never as a default inside `runBattery`, so the
+    # delivered TC-RUN-001..008 cases (non-git scratch roots) stay green
+    # without edits. TC-CHGSET-054 spawns the real `run` entry in a fixture
+    # (N2) and proves zero spawns by two independent signals (the sentinel
+    # file and the scratch timing file absent), then exactly one on the
+    # satisfied arm.
+    # Commit intent: `feat(gate): wire the pre-check into the battery run path`.
+    scope:
+      files:
+        - scripts/gate/battery-durations.ts
+        - tests/gate/changeset-precheck-wiring.test.ts
+    interactions:
+      - kind: contract-file
+        target: scripts/gate/battery-durations.ts
+        role: consumer
+    verify:
+      - 'bun test tests/gate/changeset-precheck-wiring.test.ts'
+      # The delivered gate suites, unedited: TC-RUN-001..008 stay green.
+      - 'bun test tests/gate/battery-durations-run.test.ts tests/gate/battery-durations-render.test.ts tests/gate/affected-declaration.test.ts tests/gate/affected-select.test.ts'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-CHGSET-050..054 are green: on `missing-changeset` and on `cannot-classify` the runner records zero child calls, exits with the pre-check's code (1 and 2, never coerced to 0) carrying its message verbatim, prints no table and writes no timing file; on `satisfied` it spawns exactly one child with the unchanged `test --timings=REL_PATH --update-timings` arguments, keeps a green child green and a red child red (exit 1 and exit 2), and still prints the table on red (AC-F3-1, AC-F3-3, NFR-6, NFR-7)"
+      - "the process-level case passes against the real `run` entry: on a missing changeset the sentinel is absent and the scratch timing file is absent; on the satisfied arm the sentinel appears exactly once with the child's declared code (TC-CHGSET-054)"
+      - "every delivered TC-RUN-001..008 case is green with no edit to its file: the production wiring lives in `runRunCommand` and `runBattery` takes the seam only as an option (TR-5, TA-7)"
+      - "`package.json` `devDependencies` are exactly the delivered set, `dependencies` is undefined, and the lockfile importer set is unchanged (TC-CHGSET-080 manifest half, NFR-8)"
+
+  - id: 6
+    title: "Aggregate wiring and the four re-pins"
+    kind: delivery
+    summary: "add the pre-check step and re-pin the four literals"
+    # F-3 (second wiring surface), G-3; DEC-4; RSK-6. AC: AC-F3-2. TC:
+    # TC-CHGSET-055..058, added to `tests/gate/changeset-precheck-wiring.test.ts`.
+    # `package.json` gains ONE step in `scripts.check`, immediately before
+    # `pnpm test`: `bun run scripts/checks/changeset-precheck.ts` (no flag, the
+    # shared default anchor; under `scripts/checks/`, never `scripts/gate/`,
+    # because the aggregate is pinned against it). The chain becomes 17 steps;
+    # `pretest` stays `pnpm build`; no devDependency moves. The four delivered
+    # aggregate pins are re-pinned as data with intent preserved, and nothing
+    # else in them moves: `tests/gate/gate-wiring-invariants.test.ts` (16 to 17;
+    # `steps.slice(0, NAMED_CHECKS.length)` equality becomes an order assertion
+    # plus the pre-check's position relative to `pnpm test`; the
+    # `not.toContain("scripts/gate/")` assertion stays), `tests/checks/privacy-ci-wiring.test.ts`
+    # (`AGGREGATE`), `tests/checks/ci-checks.test.ts` (the pinned literal near
+    # line 706), `tests/checks/license-ci-binding.test.ts` (`PINNED_CHECK`).
+    # The no-bypass and exports-parity-tail assertions stay; the count
+    # assertion is replaced, never deleted (N3 covers TC-056's chain prefix).
+    # Commit intent: `feat(gate): add the pre-check step and re-pin the four literals`.
+    scope:
+      files:
+        - package.json
+        - tests/gate/gate-wiring-invariants.test.ts
+        - tests/checks/privacy-ci-wiring.test.ts
+        - tests/checks/ci-checks.test.ts
+        - tests/checks/license-ci-binding.test.ts
+        - tests/gate/changeset-precheck-wiring.test.ts
+    interactions:
+      - kind: contract-file
+        target: package.json
+        role: consumer
+    verify:
+      - 'bun test tests/gate/changeset-precheck-wiring.test.ts tests/gate/gate-wiring-invariants.test.ts'
+      # The four re-pins plus every other delivered reader of `scripts.check`, green untouched.
+      - 'bun test tests/checks/privacy-ci-wiring.test.ts tests/checks/ci-checks.test.ts tests/checks/license-ci-binding.test.ts tests/checks/id-prefix-register-binding.test.ts tests/checks/capsule-ci-parity.test.ts tests/checks/ci-wiring.test.ts tests/checks/harness-ci-parity.test.ts tests/checks/namespace-gate-binding.test.ts'
+      - 'bun run scripts/checks/script-surface.ts'
+      # The new aggregate step's own command, live: `satisfied`, exit 0.
+      - 'bun run scripts/checks/changeset-precheck.ts'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'git diff --exit-code -- pnpm-lock.yaml'
+      - 'git diff --check'
+    exitCriteria:
+      - "`scripts.check` is 17 ` && `-separated steps with exactly one step equal to `bun run scripts/checks/changeset-precheck.ts`, sitting immediately before `pnpm test`; the five named checks keep their order; the aggregate contains no `scripts/gate/` substring and no bypass token; the exports-parity tail and every pre-existing invariant step are present by name; `script-surface` reports `OK` (TC-CHGSET-055, AC-F3-2)"
+      - "the four literals are identical to each other and to the manifest, the gate-wiring source still asserts a step count and the no-`scripts/gate/` property, and a mutation that removes the step or moves it after `pnpm test` fails the order assertion by name (TC-CHGSET-057)"
+      - "the chain-prefix execution stops at the failing pre-check step with the pre-check's declared code and message and never reaches the sentinel (TC-CHGSET-056)"
+      - "the job set is exactly the delivered one, `ts-aggregate` still runs `pnpm check`, `ts-test` and `ts-aggregate` still fetch `origin main-tools`, neither carries `continue-on-error` or `|| true`, and no workflow file changed (TC-CHGSET-058, NG-4)"
+
+  - id: 7
+    title: "Lifecycle guidance and the generated plugin"
+    kind: delivery
+    summary: "add the changeset-first rule and regenerate the plugin"
+    # F-4, G-4; DEC-5; NFR-9, RSK-4, RSK-5. AC: AC-F4-1. TC: TC-CHGSET-060
+    # ..064 in `tests/checks/changeset-lifecycle-guidance.test.ts` (NEW; holds
+    # the single phrase constant). The declared phrase is `changeset before
+    # the first gate run` (case-insensitive substring), landed as one sentence
+    # in each surface's own register: `.opencode/agent/coder.md` (the edit
+    # adds; it replaces no existing obligation: `commit`, `phase complete`,
+    # `blockers publish`, `pm-notes` stay), `.opencode/command/run-plan.md`,
+    # `.opencode/command/check.md` and `.opencode/command/check-fix.md` (the
+    # failure guidance: add the changeset and re-run, do not investigate a
+    # test failure), and `doc/guides/change-lifecycle.md` (inside the
+    # `**Delivery mode**` block only, per N1). `.opencode/**` edits go through
+    # `@toolsmith`; `.opencode/agent/runner.md` is not a guidance home and is
+    # not edited. `.ados-claude/**` is regenerated with
+    # `scripts/build-claude-plugin.sh` and committed with the source, never
+    # hand-edited. The two conformance tables gain the pin and keep every
+    # pre-existing entry: `tests/checks/doc-conformance.test.ts` (the
+    # `change-lifecycle.md` row gains the phrase beside its nine delivered
+    # phrases) and `tests/fixtures/prompt-inventory/lifecycle.json` (the four
+    # sources' `required` entries; `check.md` and `check-fix.md` gain
+    # inventory entries). Prompts state current behaviour only.
+    # Commit intent: `docs(lifecycle): add the changeset-first rule and regenerate the plugin`.
+    scope:
+      files:
+        - .opencode/agent/coder.md
+        - .opencode/command/run-plan.md
+        - .opencode/command/check.md
+        - .opencode/command/check-fix.md
+        - doc/guides/change-lifecycle.md
+        - tests/checks/changeset-lifecycle-guidance.test.ts
+        - tests/checks/doc-conformance.test.ts
+        - tests/fixtures/prompt-inventory/lifecycle.json
+      folders:
+        - .ados-claude
+    interactions:
+      - kind: generated-code
+        target: .ados-claude/agents/coder.md
+        role: producer
+    verify:
+      - 'bun test tests/checks/changeset-lifecycle-guidance.test.ts tests/checks/doc-conformance.test.ts'
+      - 'bun run scripts/checks/prompt-conformance.ts'
+      - 'bun run scripts/checks/help-guide-coverage.ts'
+      - 'pnpm check:vocabulary-prose'
+      # Plugin currency: a second regeneration changes no byte, and every
+      # listed path is a generated counterpart of an edited source.
+      - './scripts/build-claude-plugin.sh && h=$(find .ados-claude -type f -exec sha256sum {} + | sort | sha256sum) && ./scripts/build-claude-plugin.sh && [ "$h" = "$(find .ados-claude -type f -exec sha256sum {} + | sort | sha256sum)" ] && git status --porcelain -- .ados-claude'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-CHGSET-060..064 are green: the four `.opencode` sources carry the phrase, `.opencode/agent/runner.md` does not, and the delivery-phase prompt keeps every existing required phrase (AC-F4-1, DEC-5)"
+      - "the four generated counterparts (`.ados-claude/agents/coder.md`, `.ados-claude/skills/run-plan/SKILL.md`, `.ados-claude/skills/check/SKILL.md`, `.ados-claude/skills/check-fix/SKILL.md`) carry the phrase and their generated-file headers naming the source; the regeneration is idempotent and the `verify-claude-build` job stays wired (NFR-9, TC-CHGSET-061)"
+      - "`doc/guides/change-lifecycle.md` carries the phrase exactly once, inside the `**Delivery mode**` window, in a sentence that does not also read `do not add` or `never add` (TC-CHGSET-062, N1)"
+      - "both conformance tables gain the pin and lose no pre-existing phrase, entry or page; `prompt-conformance`, `help-guide-coverage`, the vocabulary scan and the doc-conformance suite are green (TC-CHGSET-063, RSK-5)"
+
+  - id: 8
+    title: "Verification, spec-reconciliation scope, and handover"
+    kind: delivery
+    summary: "verify the delivery and declare the spec sync scope"
+    # The final phase. It declares, as scope, the spec-reconciliation
+    # obligations the lifecycle system_spec_update (phase 7) discharges through
+    # `@doc-syncer`: the four current-truth pages and the glossary named in
+    # the doc-update declaration above. Phase 8 authors no page body; it
+    # records the doc-sync input list as a pm-notes `notes:` entry and executes
+    # the test plan's section 10 delivery-time evidence: TC-CHGSET-070 (the
+    # delivered TC-RELEASE-001 run with the added changeset's path) and
+    # TC-CHGSET-072 (the gh-424 changeset is pre-existing on the base). It runs
+    # every new and changed suite together with the static gates and the two
+    # plan gates, and leaves the tree gate-ready for the single
+    # `TMPDIR=$PWD/tmp/tmpdir pnpm check` at lifecycle phase 9.
+    scope:
+      files:
+        - doc/spec/features/feature-privacy-guard.md
+        - doc/spec/features/feature-quality-gates-and-pr.md
+        - doc/spec/features/feature-delivery-lifecycle.md
+        - doc/spec/features/feature-agents-and-commands.md
+        - doc/overview/glossary.md
+    verify:
+      # Every new suite, together.
+      - 'bun test tests/checks/changeset-classification.test.ts tests/checks/changeset-precheck.test.ts tests/checks/changeset-release-verdict.test.ts tests/checks/changeset-lifecycle-guidance.test.ts tests/gate/changeset-precheck-wiring.test.ts'
+      # Every changed suite.
+      - 'bun test tests/checks/privacy-release.test.ts tests/checks/doc-conformance.test.ts tests/gate/gate-wiring-invariants.test.ts tests/checks/privacy-ci-wiring.test.ts tests/checks/ci-checks.test.ts tests/checks/license-ci-binding.test.ts'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'pnpm format:check'
+      - 'pnpm check:boundaries'
+      - 'bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts'
+      # Plugin currency, as in phase 7.
+      - './scripts/build-claude-plugin.sh && h=$(find .ados-claude -type f -exec sha256sum {} + | sort | sha256sum) && ./scripts/build-claude-plugin.sh && [ "$h" = "$(find .ados-claude -type f -exec sha256sum {} + | sort | sha256sum)" ]'
+      # The static invariants that see the new prose and the new files.
+      - 'pnpm check:forbidden-literals && pnpm check:vocabulary-prose && bun run scripts/checks/new-code-naming.ts && pnpm check:namespace-tree && bun run scripts/checks/script-surface.ts'
+      # The delivered rule answers for its own delivery: `satisfied`, exit 0.
+      - 'bun run scripts/checks/changeset-precheck.ts'
+      # TC-CHGSET-070: the delivered TC-RELEASE-001 run (record with the added changeset's path).
+      - 'bun test tests/checks/privacy-release.test.ts -t "TC-RELEASE-001"'
+      # TC-CHGSET-072: the gh-424 changeset is pre-existing on the base tip.
+      - 'git log --oneline -- .changeset/gh-424-gate-battery-durations-minor.md && git ls-tree origin/main-tools -- .changeset/ | grep -c gh-424'
+      - 'git diff --exit-code origin/main-tools -- .changeset/install-lifecycle-minor.md .changeset/gh-424-gate-battery-durations-minor.md .changeset/config.json && git diff --exit-code -- pnpm-lock.yaml'
+      # The plan gates: schema-valid (above), and a worktree-safe scope audit:
+      # every path this listing prints (the branch diff outside the change
+      # folder) must be declared by some phase's scope. `jaiship plan diff` is
+      # the mechanical form of the same audit where its diff read resolves; it
+      # answered `input.value.rejected` in the GH-422 worktree lane (F-18), so
+      # it is not a verify line here.
+      - 'pnpm exec jaiship plan validate GH-423'
+      - 'git diff --name-only origin/main-tools...HEAD | grep -vF "doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/"'
+      - 'git diff --check'
+    exitCriteria:
+      - "every new and changed suite is green together; `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`, `prompt-conformance`, `help-guide-coverage`, the forbidden-literals, vocabulary, naming, namespace and script-surface checks, and the plugin-currency re-run are green; no `pnpm test` or `pnpm check` ran inside any plan phase"
+      - "the live pre-check answers `satisfied` with exit 0 for this delivery, and the delivered TC-RELEASE-001 cases pass with exactly one added changeset (`.changeset/gh-423-release-gate-docs-only-minor.md`) whose five packages are `minor`; every pre-existing changeset is byte-identical (TC-CHGSET-070, NFR-10)"
+      - "the gh-424 changeset's introducing commit is an ancestor of the merge base and the file is present in the base tree, so it is pre-existing and not re-delivered (TC-CHGSET-072, NG-3)"
+      - "TC-CHGSET-070 and TC-CHGSET-072 are recorded in the test plan's section 10 log with the command, the result and the added changeset's path, and the local `scripts/build-claude-plugin.sh` run TC-CHGSET-061 depends on is recorded there too; the post-merge CI verdict for `ts-test` and `ts-aggregate` is recorded as a review-time obligation"
+      - "the doc-sync input list is recorded as a pm-notes `notes:` entry naming `doc/spec/features/feature-privacy-guard.md`, `doc/spec/features/feature-quality-gates-and-pr.md`, `doc/spec/features/feature-delivery-lifecycle.md`, `doc/spec/features/feature-agents-and-commands.md` and `doc/overview/glossary.md`, with `doc/guides/change-lifecycle.md` and the decision record marked as already landed"
+      - "`plan validate GH-423` returns `valid` with `readyForDevelopment: true`, and every path in the scope listing (the branch diff outside the change folder) is declared by some phase's scope, with no undeclared path; the tree is gate-ready for lifecycle phase 9"

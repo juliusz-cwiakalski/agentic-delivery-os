@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
   specification: { started: null, completed: 2026-12-02T19:24:23.571Z }
   test_planning: { started: null, completed: 2026-12-02T19:42:39.836Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-02T19:51:35.064Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -191,4 +191,62 @@ notes:
       representation. The parking/restore step kept the phase commit clean and
       is worth reusing whenever a later phase's artifact is authored early.
     type: retro
+    date: "2026-12-02"
+  - text: >-
+      Phase 4 (delivery planning) COMPLETE. chg-GH-423-plan.yaml authored and
+      validated: delivery.plan.v1, verdict valid, readyForDevelopment true, tier
+      full, 8 delivery phases, 14 escalation triggers, 34 declared scope entries
+      (32 distinct). Phase order: (1) this change's own five-package minor
+      changeset FIRST plus the boundary decision record; (2) pure classification
+      core and its mutation suite; (3) the three-way pre-check CLI with the
+      latency contract; (4) release-suite adoption; (5) runner seam with the
+      REAL pre-check wired on the run command path, never as a runBattery
+      default, so the delivered TC-RUN-001..008 cases stay green; (6) aggregate
+      step before pnpm test plus the four aggregate literals re-pinned as data
+      with intent preserved (17 steps); (7) lifecycle guidance on coder,
+      /run-plan, /check, /check-fix and the human guide's Delivery mode block,
+      with .ados-claude regenerated in the same phase through @toolsmith and
+      script-surface staying green; (8) verification and the spec-reconciliation
+      input list. Declared doc-update coverage: feature-privacy-guard,
+      feature-quality-gates-and-pr, feature-delivery-lifecycle,
+      feature-agents-and-commands, glossary (phase 7), plus change-lifecycle and
+      the record (already landed). The plan records one declared deviation from
+      spec section 18: suite adoption lands before the wiring so the shared
+      verdict vocabulary exists first.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Test-plan alignment re-completed (799c8743d). The plan's placement
+      readings N1-N4 were reconciled into chg-GH-423-test-plan.md revision 1.2:
+      the pre-check's default base is origin/main-tools (the delivered suite's
+      anchor and the ref both CI jobs fetch); TC-CHGSET-054's fixture carries
+      refs/remotes/origin/main-tools and spawns the entry with no --base;
+      TC-CHGSET-056 uses a recording pnpm stub for the chain prefix while the
+      real pre-check runs, with the sentinel proving the && stop;
+      TC-CHGSET-062's window is the Delivery mode block of
+      doc/guides/change-lifecycle.md (not the delivery phase section), asserting
+      the last occurrence; two section-2 line anchors corrected. 50 cases and 14
+      ACs are unchanged. The plan was parked under tmp/ across the test_planning
+      re-completion so its bytes did not land in the wrong phase commit.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DEC-6 discharged: TDR-0083 authored by @decision-advisor at
+      doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md,
+      R2, status Proposed (decision_date null; the owner accepts at the GH-423
+      pull-request review, AI does not). The identifier was re-read from
+      doc/decisions/00-index.md at authoring time (highest TDR-0082) and matched
+      the plan's expectation. doc/decisions/00-index.md carries the row directly
+      after TDR-0082 and the binding-design prose paragraph at the end of the
+      register block; doc/decisions/00-register.md gains a "Documentation-only
+      boundary (changeset requirement)" topic row after "Release model" (the
+      register's own rule also updated last_updated, related_changes, decisions
+      and the status mirror; TDR-0081 set no row, so the register hunk is a
+      disclosed choice, not a requirement). decision-record.test.ts and
+      doc-conformance.test.ts were run by the author: 83 pass, 0 fail. TDR-0081,
+      TDR-0082 and every other record are untouched. The record's DC-1 states
+      the declared boundary consequence for the owner's eye: LICENSE,
+      SECURITY.md, CONTRIBUTING.md and .gitignore require a changeset by
+      default.
+    type: info
     date: "2026-12-02"
