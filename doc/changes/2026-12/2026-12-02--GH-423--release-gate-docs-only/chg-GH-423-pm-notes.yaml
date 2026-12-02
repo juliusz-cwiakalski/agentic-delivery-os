@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
   specification: { started: null, completed: 2026-12-02T20:09:45.912Z }
   test_planning: { started: null, completed: 2026-12-02T20:10:04.469Z }
-  delivery_planning: { started: null, completed: 2026-12-02T19:53:13.302Z }
+  delivery_planning: { started: null, completed: 2026-12-02T20:19:46.544Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -348,4 +348,19 @@ notes:
       and the plan each chose a different place; name docs by their literal
       heading.
     type: retro
+    date: "2026-12-02"
+  - text: >-
+      DoR remediation state: the specification was re-completed at 365d6350f
+      (spec revision 1.2 plus the iteration-1 verdict record, which now lives in
+      readiness-review/readiness-iter-1.md) and test_planning at e0f538e73 (test
+      plan revision 1.3). Delivery planning is being revised to v1.2 next. A
+      landing defect was introduced and is disclosed: the test plan was a
+      TRACKED file, and parking it with `mv` across the specification completion
+      staged its deletion in 365d6350f, then re-added it in e0f538e73. HEAD
+      content is correct (revision 1.3 present) but the intermediate commit
+      removes the test-plan path; do not repeat this: never park a tracked
+      artifact across a phase commit (the earlier parkings were of untracked
+      artifacts and were safe). The same completion commit also carried the
+      untracked readiness verdict, which is the intended landing.
+    type: risk
     date: "2026-12-02"
