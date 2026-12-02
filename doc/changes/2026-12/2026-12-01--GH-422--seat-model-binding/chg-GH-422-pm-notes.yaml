@@ -16,7 +16,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-01T15:38:10.912Z }
   dor_check: { started: null, completed: 2026-12-01T19:33:45.740Z }
   delivery: { started: null, completed: 2026-12-01T22:05:20.456Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-02T18:00:31.899Z }
   review_fix: { started: null, completed: 2026-12-01T23:53:28.955Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -1339,31 +1339,32 @@ notes:
     type: info
     date: "2026-12-02"
   - text: >-
-      `system_spec_update` reopened (2026-12-02T17:52:14.455Z) and re-run for the
-      gap the iteration-3 review found, then completed again. Reason recorded on
-      the transition: the current-truth pages lagged specification v1.10 — the
-      record field table, the harness-adapters boundary count, the
+      `system_spec_update` reopened (2026-12-02T17:52:14.455Z) and re-run for
+      the gap the iteration-3 review found, then completed again. Reason
+      recorded on the transition: the current-truth pages lagged specification
+      v1.10 — the record field table, the harness-adapters boundary count, the
       scheduling-engine and command-page `seatBounds` wording and the declared
-      1024-session walk bound were unreconciled. The re-run closed them on eleven
-      pages: `doc/spec/features/feature-dispatch-engine.md` (the whole-pass
-      `counts`, the `{cap, omitted}` truncation present when either the 64-entry
-      bound or the payload's 16 KiB byte bound binds, a new `walkTruncation` row,
-      the append-on-change key including `entryCount` and `counts` with its
-      residual, the `dispatch status` shape carrying `walkTruncation`, the bounds
-      table and the two honest counting limits), `feature-harness-adapters.md`
-      (three boundaries to four, the walk bound as the fourth, disclosed rather
-      than crossed), `feature-scheduling-engine.md` (`entriesOmitted`, `diverged`
-      as the kept entries' fold), `m1/commands/lanes.md` and
-      `m1/commands/dispatch.md` (the summary member, the rendering suffix, the
-      `seatVerification` truncation and `walkTruncation` lines, and the constant
-      named), `feature-state-layer.md`,
+      1024-session walk bound were unreconciled. The re-run closed them on
+      eleven pages: `doc/spec/features/feature-dispatch-engine.md` (the
+      whole-pass `counts`, the `{cap, omitted}` truncation present when either
+      the 64-entry bound or the payload's 16 KiB byte bound binds, a new
+      `walkTruncation` row, the append-on-change key including `entryCount` and
+      `counts` with its residual, the `dispatch status` shape carrying
+      `walkTruncation`, the bounds table and the two honest counting limits),
+      `feature-harness-adapters.md` (three boundaries to four, the walk bound as
+      the fourth, disclosed rather than crossed), `feature-scheduling-engine.md`
+      (`entriesOmitted`, `diverged` as the kept entries' fold),
+      `m1/commands/lanes.md` and `m1/commands/dispatch.md` (the summary member,
+      the rendering suffix, the `seatVerification` truncation and
+      `walkTruncation` lines, and the constant named), `feature-state-layer.md`,
       `doc/guides/engine-first-operations.md` (whole-pass counts, the
       `entriesOmitted` and `seatWalkTruncation` lines, and an "eight limits"
       off-by-one corrected to seven), and both test specs. Verify: `bun test
       tests/checks/doc-conformance.test.ts` 66 pass, 0 fail; `bun test
-      tests/structure/content-inventory.test.ts tests/checks/vocabulary-prose.test.ts`
-      33 pass, 0 fail; the six-phrase grep returns zero "three boundaries" and
-      every seat-context `64`/`1024` hit naming the delivered bound.
+      tests/structure/content-inventory.test.ts
+      tests/checks/vocabulary-prose.test.ts` 33 pass, 0 fail; the six-phrase
+      grep returns zero "three boundaries" and every seat-context `64`/`1024`
+      hit naming the delivered bound.
     type: info
     date: "2026-12-02"
   - text: >-
@@ -1373,32 +1374,32 @@ notes:
       complete and its truncation trigger is the delivered one: the counted
       `walkTruncation` `{bound, read, omitted}` joins the closed payload, and
       `truncation` is `{cap, omitted}` present when either the 64-entry bound or
-      the payload's 16 KiB byte bound binds, `cap` staying 64 on a byte-bound cut
-      — the earlier wording named the entry bound alone, which the delivered
+      the payload's 16 KiB byte bound binds, `cap` staying 64 on a byte-bound
+      cut — the earlier wording named the entry bound alone, which the delivered
       `fitPayload` is not (the reviewer's low F-2). (2) §5.1 F-6 now agrees with
       DM-9: `seatBounds` carries the optional `entriesOmitted`, so `diverged` is
       a lower bound beside `counts`, and the sentence that said the summary
       carries no truncation member is corrected. (3) §7.1's declared pins are
-      eight: `tests/gate/gate-wiring-invariants.test.ts`, whose aggregate-step pin
-      the base merge moved 15 -> 16, is named there and declared in plan phase
-      11's `scope.files` (plan v1.14) — it was the one path outside every declared
-      scope (the reviewer's low F-3). Verify: `jaiship plan validate GH-422`
-      valid, `jaiship lint plan GH-422` valid, `bun test
+      eight: `tests/gate/gate-wiring-invariants.test.ts`, whose aggregate-step
+      pin the base merge moved 15 -> 16, is named there and declared in plan
+      phase 11's `scope.files` (plan v1.14) — it was the one path outside every
+      declared scope (the reviewer's low F-3). Verify: `jaiship plan validate
+      GH-422` valid, `jaiship lint plan GH-422` valid, `bun test
       tests/checks/doc-conformance.test.ts` 66 pass, 0 fail.
     type: info
     date: "2026-12-02"
   - text: >-
       Recorded residual, deliberately not fixed here. TDR-0082's C-4 and C-5
       restatements describe the entry-bound `truncation` as present when the
-      64-entry bound is reached, while the delivered payload also cuts at its
-      16 KiB byte bound; the specification (the authority for behaviour, now
-      v1.12) states both bounds, and the record already carries the walk bound and
+      64-entry bound is reached, while the delivered payload also cuts at its 16
+      KiB byte bound; the specification (the authority for behaviour, now v1.12)
+      states both bounds, and the record already carries the walk bound and
       `walkTruncation`. The record's normative clauses do not change — it is a
       gloss in two restatement sentences, not a decision — and the record is
       `Proposed` with the owner's acceptance at this pull request, so it is left
-      for the owner's review rather than amended inside a remediation pass. If the
-      owner wants it exact, the change is one clause in C-4, its verification in
-      C-5 and one dated revision entry, and it is the owner's or the
-      `@decision-advisor`'s to make.
+      for the owner's review rather than amended inside a remediation pass. If
+      the owner wants it exact, the change is one clause in C-4, its
+      verification in C-5 and one dated revision entry, and it is the owner's or
+      the `@decision-advisor`'s to make.
     type: info
     date: "2026-12-02"
