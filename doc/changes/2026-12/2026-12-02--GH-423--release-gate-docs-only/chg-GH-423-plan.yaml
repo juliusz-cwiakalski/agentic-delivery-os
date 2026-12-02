@@ -2,6 +2,16 @@
 # GH-423: M4-S52: the release gate distinguishes a docs-only delivery from a
 # missing changeset, and a fast pre-check names the missing changeset
 #
+# Plan revision v1.1 (2026-12-02): scope correction, no design change. Phase 1
+# declared the boundary record under `packages` (`doc/decisions/TDR-0083-*.md`).
+# The delivery_planning completion commit staged the two register edits but left
+# the record untracked (`excluded.untrackedNotStaged`), because an untracked file
+# is staged only when a declared `files` entry names it exactly; the `packages`
+# matcher did not cover it. Phase 1 now declares the record's exact path under
+# `files`, and the record lands in its own commit before the DoR gate. No phase
+# id, order, kind, summary, verify line, exit criterion, ownership row or other
+# scope entry moves.
+#
 # Plan revision v1.0 (2026-12-02). Derived from chg-GH-423-spec.md revision
 # 1.1 (F-1..F-6, AC-F1-1..AC-F5-1 (14 criteria), NFR-1..NFR-10, DM-1..DM-4,
 # DEC-1..DEC-6, RSK-1..RSK-9, A-1..A-8, section 18 order, Appendices A and B),
@@ -166,19 +176,20 @@ phases:
     # `doc/decisions/00-index.md` at authoring time (highest record on
     # 2026-12-02: TDR-0082), with status `Proposed`; its index row and its
     # binding-design prose land in the same commit (N5 covers the case where the
-    # record is already tracked). The `packages` key is the schema's glob key
-    # (`*` inside one segment, compiled against any repository path): it
-    # declares the record under the expected identifier and leaves the slug to
-    # the author; a different identifier at authoring time is an escalation
-    # trigger, never a guess. No pre-check exists yet, so this phase runs none.
-    # Commit intent: `chore(GH-423): add the changeset and land the boundary record`.
+    # record is already tracked). The record's exact path is declared under
+    # `files` (plan revision v1.1): an untracked file is staged only when a
+    # declared `files` entry names it exactly, which the earlier `packages`
+    # glob did not achieve. If the record is already tracked at the commit, this
+    # phase verifies it and re-lands nothing. No pre-check exists yet, so this
+    # phase runs none.
+    # Commit intent: `chore(GH-423): add the changeset`, with the record already
+    # landed by the delivery-planning commit.
     scope:
       files:
         - .changeset/gh-423-release-gate-docs-only-minor.md
         - doc/decisions/00-index.md
         - doc/decisions/00-register.md
-      packages:
-        - doc/decisions/TDR-0083-*.md
+        - doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
     verify:
       # The delivered exactly-one / five-package-minor / body / byte-identity
       # rule over the live diff: early evidence that F-6 holds.
