@@ -1,0 +1,174 @@
+# pm-notes for GH-418 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-418
+title: "M4-S47: Agent and command definitions move to the harness's current file
+  format (proposal) (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-418/harness-current-file-format
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-02T22:51:25.820Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed: the worktree lane for this ref is a
+      detached checkout at ece89cdad (the commit PR #456 merged into
+      main-tools), clean working tree; the delivery registry holds zero phase
+      transitions for GH-418 (verified read, phases {}); no feat/GH-418 branch
+      exists locally or on the remote; no change folder existed; no pull request
+      names the ref among the 30 most recent (all merged, base main-tools).
+      Ticket open, milestone "M4: Jaiship-native delivery" attached, label
+      `change`. Exactly one prior delivery session exists for this ref is not
+      claimed: no capsule, no change folder, no ledger record.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Resume sync: base main-tools was fetched and the detached checkout sits at
+      its tip before the branch is created. The pre-intake `sync GH-418` cannot
+      resolve a lane before a branch and a change record exist, the same
+      pre-intake failure GH-422 recorded; the branch is created from the fetched
+      base tip and the lifecycle sync runs again at the pull-request tail.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Owner comments read on the ticket (all authored by the repository owner).
+      (1) 2026-11-29 scope note: this change lands before T2 (#435) so the
+      prompts #435 edits are already in the harness's current format; it is B4,
+      after #408. (2) 2026-12-02 surface check: no line-A ticket is in flight;
+      A5 #435 must not start until this lands; it runs after B3 #423 because
+      both edit lifecycle core. `ceo-assistant.md` did not exist when the ticket
+      was written (#430 added it) and carries V1 frontmatter, so the migration
+      must include it and its deny-list semantics (webfetch, websearch, question
+      denied; subagent limited to external-researcher) must survive. Landing
+      constraint: the migration moves `.opencode/agent/ceo.md` and
+      `.opencode/agent/ceo-assistant.md` to `.opencode/agents/`, and the
+      repository's merge bar protects those paths; the merge path is settled
+      before the PR is ready. (3) 2026-12-02 owner authorization: the owner
+      authorized the CEO to merge the format-only V1-to-V2 migration of those
+      two files after a hand review of the exact diff (CEO-D-171), scope no
+      change to authority, permissions, tools, model or instructions. Merge
+      authority in this delivery stays with the human owner; the PR is left open
+      for review and the owner authorization is recorded on the PR.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Prerequisites verified from the tracker and the tree: #408 is closed and
+      merged (c243ab90f); #415 is still open, so the `install status` revision
+      clause the ticket names as coming from #415 is not delivered by this
+      change.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Current-truth cross-check for phase 1. The system spec already states the
+      V1 layout and the two-layer model-configuration mechanism
+      (doc/spec/features/feature-agents-and-commands.md, last_updated
+      2026-12-02), the generation contract
+      (feature-claude-plugin-generation.md), and the install lifecycle
+      (feature-install-lifecycle.md). The harness is opencode v2.3.2 on the
+      reference host, inside the pinned 2.3/2.2 window
+      (HARNESS_SUPPORTED_VERSION_WINDOW). `opencode debug agents` resolved the
+      repository's 25 agents through the harness's own loader: 22 `mode: all`, 3
+      `mode: subagent` (ceo-assistant, committer, runner), no `hidden`; V1
+      fields are translated today and the resolved object carries `request.body`
+      (e.g. reviewer temperature 0.2, reasoningEffort high, textVerbosity low)
+      and permission rules derived from `tools`/`permission`. `opencode debug
+      config` lists the global, workspace and checkout configuration documents,
+      so the fixture must isolate the checkout from the global set rather than
+      trusting an ambient run.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Ruling C1 (ticket acceptance criterion 3, the installer). The clause "the
+      global install writes to the current layout" is delivered in-change: the
+      documented install path today is `scripts/install.sh --global` (the owner
+      rule holds until #415 lands), so its agent/command source and destination
+      directories, its ADOS-repository detection probes and its help text follow
+      the new layout, copying by name and deleting nothing. The clause "`install
+      status` reports the revision of the definitions" is #415's and is RECORDED
+      AS OUTSTANDING, claimed nowhere: #415 is open, and this change does not
+      implement the binary's definitions install or its revision report. The
+      same split is carried into the spec, the test plan and the plan.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Ruling C2 (the ticket's "sampling fields move to a model variant"). Under
+      the supported harness (v2.3.2) the V1 sampling fields are translated into
+      the agent's `request.body`, and the harness preserves but does NOT send
+      `request.body` with model requests; active sampling lives on a model
+      variant only. The repository binds each agent's model at runtime from the
+      committed configuration's per-agent variable reference (#422), so a
+      variant cannot be appended to that reference without changing the binding
+      mechanism and risking an unknown-variant resolution on an adopter's model.
+      The behaviour-preserving conversion therefore DROPS `temperature`,
+      `reasoningEffort`, `textVerbosity`, `effort` and their commented siblings,
+      and states the equivalence: they are inert today, so dropping them changes
+      no model request. Restoring sampling as a model variant would be a
+      behaviour change and is out of scope. `steps` stays (a current field).
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Ruling C3 (ticket required behaviour 2 / acceptance criterion 2, "a review
+      agent cannot write ... deny edit and shell as the file intends"). The
+      literal wording contradicts the delivered definitions: `reviewer`,
+      `readiness-reviewer` and `review-feedback-applier` declare `write: true`,
+      `edit: true` and `bash: true` in their V1 `tools` maps, and their prompts
+      need file writes (review/readiness artifacts, applied feedback) and shell
+      (read-only git inspection, `plan validate`, `verify change`). The harness
+      resolved `edit *` and `shell *` as allow for all three. The criterion is
+      therefore restated to the intent it serves — no declared restriction is
+      silently lost — as two checks: (a) the fixture resolves every repository
+      agent through the harness's own loader in an isolated project (the
+      checkout's definitions, a scratch global configuration) and asserts the
+      resolved effect for every tool the file declares equals that declaration
+      (`false` resolves deny, `true` resolves allow), so a file read as V2 that
+      drops its V1 `tools` fails by name; (b) a static, CI-visible test asserts
+      the same declaration surface from the files themselves, so CI still fails
+      when a declaration is removed even though CI carries no harness binary.
+      The live harness fixture is executed on the reference host and its output
+      is recorded as the acceptance evidence; the residual (CI cannot prove
+      harness loading without the binary) is stated in the change artifacts. No
+      agent's permissions, authority or instructions change in this migration.
+    type: decision
+    date: "2026-12-02"
+  - text: >-
+      Doc-risk register for phase 7 (all resolved in-change, none deferred to a
+      ticket): doc/spec/features/feature-agents-and-commands.md (the V1 layout,
+      the frontmatter field list, the migration and the inert-sampling rule, the
+      new invariant and the fixture); feature-claude-plugin-generation.md (the
+      source paths and regenerated headers); feature-install-lifecycle.md (the
+      shell installer destinations and the #415 split);
+      feature-local-code-review.md, feature-remote-code-review.md,
+      feature-decision-making.md, feature-delivery-lifecycle.md,
+      feature-external-researcher.md and feature-cli-entrypoint.md (path
+      references only); the guides that name the old directories
+      (doc/guides/adding-tool-support.md, opencode-model-configuration.md,
+      onboarding-existing-project.md, definition-of-ready.md,
+      definition-of-done.md, change-lifecycle.md,
+      decision-records-management.md, copywriting.md,
+      external-researcher-setup.md); doc/documentation-handbook.md,
+      doc/00-index.md, doc/overview/glossary.md, .opencode/README.md and
+      AGENTS.md; and the M4/M1 command reference pages only where a path is
+      stated. Historical decision records (TDR-0082 and the older change
+      folders) are not rewritten; they record what was true when written.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Changeset obligation: the change edits release-affecting surfaces
+      (`.opencode/**`, `scripts/checks/**`, `scripts/install.sh`, package
+      sources, tests), so the changeset pre-check requires at least one added
+      changeset before the first gate run; the plan declares it.
+    type: info
+    date: "2026-12-02"
