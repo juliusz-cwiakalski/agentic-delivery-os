@@ -227,9 +227,11 @@ export const liveReleaseVerdict = (root: string, base: string): ReleaseVerdict =
 };
 
 /**
- * The shape arm's outcome: a documentation-only delivery needs no changeset, so
- * the shape arm reports that and validates nothing; any other delivery is
- * validated by the suite's five shape guarantees.
+ * The shape arm's outcome: it validates only when this delivery added a
+ * changeset, because the five shape guarantees describe the delivery's own
+ * changeset. Zero added changesets means the shape arm has nothing to validate
+ * and reports that; it performs no classification, so the release-metadata arm
+ * that decides a documentation-only delivery runs independently.
  */
 export type ShapeArmOutcome =
   | { readonly kind: "skipped"; readonly message: string }
@@ -237,7 +239,7 @@ export type ShapeArmOutcome =
 
 export const shapeArmOutcome = (addedChangesets: readonly string[]): ShapeArmOutcome =>
   addedChangesets.length === 0
-    ? { kind: "skipped", message: "no changeset required for a documentation-only delivery" }
+    ? { kind: "skipped", message: "no changeset required for this delivery's shape arm" }
     : { kind: "validate" };
 
 describe("TC-RELEASE-001 exactly one new five-package minor changeset", () => {

@@ -690,3 +690,63 @@ notes:
       must still be declared and must keep its own provenance.
     type: retro
     date: "2026-12-02"
+  - text: >-
+      Plan phase 9 (Code Review Remediation, Iteration 1) COMPLETE, commit
+      2c48aca64; this evidence note and the F-10e shapeArmOutcome trim land in the
+      follow-up commit. Review artifact: code-review/review-iter-1.yaml (tracked
+      with this phase). Scope extension recorded as plan revision v1.5: phase 9
+      gains tests/checks/changeset-classification.test.ts, the change's test plan,
+      doc/spec/features/feature-identifier-register.md and the review artifact;
+      nothing else moved and plan validate stays valid. FINDINGS: F-1 (medium)
+      FIXED by wiring, not by correcting the record - the live no-added-changeset
+      arm now calls the exported liveReleaseVerdict, which reads the changed paths
+      through the shared core, compares every pre-existing changeset against the
+      merge base and passes preExistingViolations into releaseVerdict; a new
+      live-path case drives a fixture that modifies, then deletes, a pre-existing
+      changeset with no added one and observes the failure, with a satisfied
+      control arm. The added-changeset arm's five guarantees are untouched.
+      F-2 FIXED - phase 8 already declared feature-identifier-register.md in plan
+      v1.4; GH-423 leaves related_changes while the stale-statement correction
+      stays, and the attribution edit is declared in phase 9. F-3 FIXED - both
+      changed-path reads run `git -c core.quotePath=false`; TC-CHGSET-030 gains a
+      non-ASCII doc arm and a non-ASCII-named added-changeset arm. F-4 FIXED -
+      TC-CHGSET-054 step 6 parses the satisfied arm's timing file and asserts a
+      numeric version, a non-null files object and a non-empty entry set. F-5
+      FIXED - test plan revision 1.5 removes "no arguments" from TC-CHGSET-027
+      and points the default-anchor arm at TC-CHGSET-025 arm 2; the delivered
+      test already treated a bare invocation as valid. F-6 FIXED - the runBattery
+      docstring states the pre-check arm and the declared pre-spawn code.
+      F-7 FIXED - spawnPreCheck returns a named cannot-classify answer on
+      result.error and on an empty child diagnostic, and a satisfied pre-check's
+      message is forwarded through writeDiagnostic so the runner path records the
+      verdict. F-8 FIXED - the cannot-classify remedy is chosen per cause
+      (repository-root for not-a-repository, fetch for unresolvable-base), a
+      path-like --base or positional token prints as <ref>, and every refusal
+      message is bounded by the core's new boundMessage helper. F-9 FIXED - the
+      privacy-guard page names committed and working-tree changes plus
+      untracked-but-not-ignored files, and states that byte identity holds on
+      both arms. F-14 FIXED - TC-029 and TC-056 remove their stub directories in
+      a finally; a run of both suites leaves no gate-423-stubs-* or
+      gate-423-pnpmstub-* directory. F-10 (a) the TC-010 mutant is a swap, (b)
+      TC-057 asserts the milestone tripwire and memoryIndex expressions, (c)
+      TC-080 asserts the root importer's devDependency set, (d) the dead
+      GH423_RECORDER is removed, (e) shapeArmOutcome is documented as "no added
+      changeset" and its message names no classification. F-13 FIXED as a
+      declared residual - the privacy-guard page states that an untracked
+      .changeset/*.md counts as added, and TC-030 arm E proves the local verdict.
+      F-11 DEFERRED, recorded with a reason: the TDR anchor and contributor
+      citations are carried on a new owner-acceptance correction list in
+      TDR-0083 (the delivery rule places record corrections in the acceptance
+      pass); F-12 DEFERRED, recorded with a reason: the per-phase commit-intent
+      subjects are unused because the commit primitive derives the message, which
+      is a primitive follow-up and no part of this change. TESTS: the five
+      changed suites together -> 56 pass / 0 fail; the nine pin, gate, CI,
+      decision and doc suites -> 221 pass / 0 fail; pnpm lint exit 0; biome
+      format:check clean; prompt-conformance, script-surface and ci-topology
+      green; forbidden-literals, vocabulary-prose, new-code-naming and
+      namespace-tree green; the live pre-check answers satisfied with 1 added
+      changeset and 47 changed paths; plan validate valid; the stub-directory
+      count is unchanged across a run of both leaking suites. No pnpm test and no
+      pnpm check ran in this phase.
+    type: info
+    date: "2026-12-02"
