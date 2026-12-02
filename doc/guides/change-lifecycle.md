@@ -312,6 +312,7 @@ flowchart TD
   - `@decision-advisor` for decisions (any type)
   - the `commit` primitive (or thin `@committer`) for checkpointing progress
   - `@runner` for heavy command execution (full builds, full test suites)
+- Add the delivery's changeset before the first gate run, so the pre-check passes and the battery is not spent on a missing changeset.
 
 **Outcome**: All implementation phases in the plan are complete with code changes committed.
 

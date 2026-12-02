@@ -2,14 +2,14 @@
 id: SPEC-PRIVACY-GUARD
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-06
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
-summary: "The two-part privacy and no-cloud guard: a binding working-tree invariant with seven generic secret/private-shape rules and a schema-versioned hashed-literal registry, plus a required injected pure content policy at the envelope codec's single serialization point; content-free reporting, a stdin-only CI-refusing authoring mode, fixed caps, and explicit accepted residuals."
+summary: "The two-part privacy and no-cloud guard: a binding working-tree invariant with seven generic secret/private-shape rules and a schema-versioned hashed-literal registry, plus a required injected pure content policy at the envelope codec's single serialization point; content-free reporting, a stdin-only CI-refusing authoring mode, fixed caps, and explicit accepted residuals; and the release-integrity suite over the shared changed-path classification, which exempts an exhaustive five-class documentation-only allowlist and requires a changeset for every other path."
 links:
-  related_changes: ["GH-184", "GH-251"]
-  related_decisions: ["ADR-0003", "TDR-0006"]
+  related_changes: ["GH-184", "GH-251", "GH-423"]
+  related_decisions: ["ADR-0003", "TDR-0006", "TDR-0083"]
   contracts:
     - "packages/core/src/contracts/envelope.ts"
 ---
@@ -146,6 +146,24 @@ The guard is binding and additive.
 - The guard's mutation, registry, scope, reporting, authoring, performance, CI-wiring, release, and import-purity suites run under the binding `ts-test` job through the workspace test command.
 - `ci-topology`, `ci-bindingness`, `ci-supply-chain`, `script-surface`, and the CI-check assertions remain green; the guard adds no job and no bash change.
 
+### Release-integrity rule
+
+`tests/checks/privacy-release.test.ts` is the repository's release-integrity suite. It classifies the delivery's changed paths through the shared classification core (`scripts/checks/changeset/classification.ts`), the same module the fast changeset pre-check reads (`scripts/checks/changeset-precheck.ts`), over one base anchor: `origin/main-tools`, resolved to its merge base with `HEAD`. Both surfaces therefore answer "which deliveries owe a changeset" from one class table and one diff.
+
+The boundary is an exhaustive allowlist of five documentation-only classes; a path is documentation-only only when it matches one of them, and every other path — including any path the table does not recognise — requires a changeset:
+
+| Class | Paths | Why it is documentation-only |
+|-------|-------|------------------------------|
+| DOC-1 | `doc/**` | Documentation describes the product; it does not change what the product executes. |
+| DOC-2 | `README.md`, `AGENTS.md`, `CLAUDE.md` | Repository-level prose, not package content and not delivered executable guidance. |
+| DOC-3 | `.ai/memory/**` | Committed agent memory is advisory data that never overrides rules or code. |
+| DOC-4 | `.changeset/**` | A delivery that only authors or corrects release metadata is not itself a release of new surface. |
+| DOC-5 | `packages/testkit/**` | `@delivery-os/testkit` is private and dev-only, excluded from the fixed group, versioning, and every published dependency graph. |
+
+Prefix matching is segment-exact, so `docx/`, `doc-other`, `.ai/memoryx/`, `.changesetx/`, and `packages/testkit-notes.md` match no class and require a changeset. A deletion is one changed path at the deleted path; a rename contributes both endpoints (or a deletion plus an addition when rename detection is disabled), so neither side can hide. The changed-path set is the committed and working-tree changes against the merge base plus untracked-but-not-ignored files, read with `core.quotePath` disabled so a non-ASCII path classifies by its class. An untracked `.changeset/*.md` counts as an added changeset, so the pre-check answers from the working tree while CI answers from the committed state.
+
+The suite runs two arms. With one added changeset, the delivered release-metadata rules are unchanged: exactly one changeset, no pre-existing changeset modified or deleted, every pre-existing changeset byte-identical, exactly the five fixed-group packages at `minor`, no testkit entry, and a non-empty body. With no added changeset, the suite classifies the changed paths: a documentation-only delivery passes, and a release-affecting delivery fails with the shared missing-changeset message — the cause, the count, at most ten paths with a `+N more` tail, and the remedy — rather than a raw path list. Pre-existing byte-identity holds on both arms, so a delivery that only edits or deletes an existing changeset fails here even though the pre-check answers `satisfied` for it. The suite validates shape; the pre-check validates presence only, so the two surfaces never duplicate one contract. The boundary and its rationale are recorded in [TDR-0083](../../decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md), and the gate wiring and the pre-check's exit contract are specified in [Quality Gates and PR/MR Workflow](feature-quality-gates-and-pr.md).
+
 ### Emitter content-policy contract
 
 `packages/core/src/contracts/envelope.ts` declares two contract types:
@@ -191,6 +209,8 @@ The policy builder `buildEnvelopeContentPolicy({ hash, entries })` combines the 
 | `packages/core/src/contracts/index.ts` | The `core ./contracts` export surface for the two policy types. |
 | `scripts/checks/privacy-literals.ts` | Registry validation, working-tree enumeration and scan, content-free reporting, and authoring mode. |
 | `scripts/checks/privacy-literals.registry.json` | The scan authority: scope, rule ids, classes, entries, allowlist, exclusions. |
+| `scripts/checks/changeset/classification.ts` | The shared release-boundary classification core: the five-class documentation-only allowlist, the default-requires rule, the base anchor, the changed-path read, and the bounded missing-changeset message. |
+| `scripts/checks/changeset-precheck.ts` | The fast pre-check entry: three verdicts (`satisfied` 0, `missing-changeset` 1, `cannot-classify` 2), presence only, no file write and no network. |
 | `tests/checks/privacy-*.test.ts` | Mutation and behaviour suites for detection, registry validation, scope, reporting, authoring, performance, CI wiring, and release integrity. |
 | `tests/checks/privacy-support.ts` | Shared synthetic harness for the privacy suites. |
 | `tests/behaviour/envelope-content-policy.test.ts` | Emitter policy denial, ordering, carrier coverage, purity, and shared-rule parity. |
@@ -233,7 +253,7 @@ The policy builder `buildEnvelopeContentPolicy({ hash, entries })` combines the 
 | NFR-5 | Scan performance and linearity | Full working-tree scan within 60 s on the CI reference runner for a text corpus up to 50 MiB; window hashing linear per distinct registered length with at most 32 lengths; line attribution linear over match-dense input through a precomputed offset index; emitter policy within 10 ms per 2048-byte envelope; no superlinear backtracking pattern. |
 | NFR-6 | Codec purity and compatibility | 0 `node:*`/`bun:*` imports in the codec; 0 ambient environment, clock, randomness, filesystem, or network accesses; all existing envelope behaviour suites green; every serialization call site supplies a policy. |
 | NFR-7 | CI bindingness | The guard is invoked by name in `ts-invariants`; no bypass construct; the binding test job runs the new suites; topology, bindingness, supply-chain, script-surface, and CI-check assertions stay green. |
-| NFR-8 | Release and dependency integrity | 0 new dependencies; unchanged lockfile; one deliberate fixed-group minor release for the contract/codec surface. |
+| NFR-8 | Release and dependency integrity | 0 new dependencies; unchanged lockfile; one deliberate fixed-group minor release for the contract/codec surface. A delivery needs a changeset unless every changed path is inside one of the five declared documentation-only classes; the release suite and the pre-check reach that verdict through one classification core and one base anchor. |
 | NFR-9 | Registry bounds | The caps in “Constants and caps” are enforced; every exceeded bound fails closed naming the bound. |
 
 ## Quality Assurance Strategy
@@ -247,7 +267,7 @@ The policy builder `buildEnvelopeContentPolicy({ hash, entries })` combines the 
 | Authoring | Record shape, no echo, no writes, CI refusal, no argv or environment input channel, content-free unexpected-positional rejection | `tests/checks/privacy-authoring.test.ts` |
 | Performance | Corpus timing, N/2N scaling, pattern-shape lint, emitter budget | `tests/checks/privacy-performance.test.ts` |
 | CI wiring | Invocation by name, additions-only wiring (workflow removals confined to the documented `bash-tests` execution-block allowance), local command, binding test execution | `tests/checks/privacy-ci-wiring.test.ts` |
-| Release | Changeset shape, package set, lockfile, dependency integrity | `tests/checks/privacy-release.test.ts` |
+| Release | Changed-path classification through the shared core (documentation-only versus release-affecting over the five classes and the unknown-path default), exactly one added changeset, five-package minor shape, byte-identity of every pre-existing changeset, lockfile and dependency integrity | `tests/checks/privacy-release.test.ts`, `tests/checks/changeset-classification.test.ts`, `tests/checks/changeset-release-verdict.test.ts` |
 | Emitter policy | Field × carrier denial, validation order, totality, clean round-trip, shared-rule parity, human-content exclusion, construction-time input validation, and the single-serialization audit over `packages/`, `scripts/`, and `tools/` | `tests/behaviour/envelope-content-policy.test.ts`, `tests/types/envelope-policy.type-test.ts`, `tests/structure/envelope-contract.test.ts` |
 | Rule-module purity | Shared definition set, zero-import module, inventory registration | `tests/structure/privacy-imports.test.ts`, `tests/structure/content-inventory.test.ts` |
 | Existing envelope regression | Parse, strip, carriers, degradation, and write path unchanged | `tests/behaviour/envelope-roundtrip.test.ts`, `envelope-degradation.test.ts`, `envelope-write-path.test.ts` |
@@ -272,12 +292,14 @@ Maintainers own four guarded surfaces: the generic rule set (code and corpus tun
 - **Depends on** the monorepo scaffold for check conventions, `ts-invariants`, `ts-test`, and the topology, bindingness, supply-chain, and script-surface invariants.
 - **Depends on** the envelope contract and codec for the single serialization point that gains the required policy.
 - **Depends on** the branding seam for the registry-as-authority and CI-binding precedent.
+- **Depends on** a locally resolvable delivery base at gate time: the release suite and the pre-check both read the merge base of `origin/main-tools` and `HEAD`, and a host without that ref fails the release arm rather than passing it.
 - **Constrains** every future metadata emitter: serialization requires a policy, and no bypass path exists.
 - **Risk — digest guessability:** unsalted digests are offline-verifiable for low-entropy guesses. Accepted and documented; true secrets must never be listed.
 - **Risk — empty classes:** the production classes are vacuous until the owner supplies digests. Mitigation: explicit empty reasons, class-level vacuity reporting, and synthetic activation proofs.
 - **Risk — unlisted shapes:** a novel secret shape that matches no rule and is not hashed can pass; binary, archive, and encoded content are not inspected.
 - **Risk — allowlist erosion:** a broad suppression could hide a real value. Mitigation: exact paths, rule-scoped entries, written reasons, a single directory entry, and fail-closed "matches nothing" validation.
 - **Risk — registry weakening:** scope and enabled rules are exact-match validated, caps are fixed in code, and any change is a reviewed data edit.
+- **Risk — an unknown area read as documentation-only:** the class table is an allowlist with the default reversed, so an unlisted path requires a changeset; a new top-level area is placed by a reviewed edit of the table with a positive fixture, never by widening a class until it swallows the area.
 
 ## Known Limitations
 
@@ -306,6 +328,7 @@ Maintainers own four guarded surfaces: the generic rule set (code and corpus tun
 | Content policy | The injected pure predicate that scans the exact serialized envelope representation and returns allow or a denial id. |
 | `content-policy-violation` | The fail-closed codec-local serialization failure produced when the content policy denies a payload. |
 | Vacuous class | A declared hashed-entry class with no production entries, carrying an explicit reason and proven activatable by a synthetic test. |
+| Documentation-only class | One of the five declared path classes (`DOC-1` to `DOC-5`) whose paths exempt a delivery from a changeset; a path outside every class is release-affecting. |
 | Working-tree scan | A scan of tracked plus untracked-but-not-ignored files at the current tip, with no history replay. |
 
 See also: [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md), [Branding Seam and Working Name](feature-branding-seam.md), [Monorepo Scaffold and Toolchain](feature-monorepo-scaffold-toolchain.md), [Result Contract and Error Table](feature-result-contract.md), the [repository glossary](../../overview/glossary.md), [TDR-0006](../../decisions/TDR-0006-privacy-and-no-cloud-guard-mechanics.md), and [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md).

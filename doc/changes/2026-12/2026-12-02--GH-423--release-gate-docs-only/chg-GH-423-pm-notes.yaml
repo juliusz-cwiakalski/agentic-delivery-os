@@ -1,0 +1,833 @@
+# pm-notes for GH-423 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-423
+title: "M4-S52: the release gate distinguishes a docs-only delivery from a
+  missing changeset, and a fast pre-check names the missing changeset"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-423/release-gate-docs-only
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
+  specification: { started: null, completed: 2026-12-02T20:09:45.912Z }
+  test_planning: { started: null, completed: 2026-12-02T20:38:25.893Z }
+  delivery_planning: { started: null, completed: 2026-12-02T20:38:01.751Z }
+  dor_check: { started: null, completed: 2026-12-02T20:48:43.636Z }
+  delivery: { started: null, completed: 2026-12-02T21:08:00.348Z }
+  system_spec_update: { started: null, completed: 2026-12-02T21:13:56.587Z }
+  review_fix: { started: null, completed: 2026-12-02T21:49:40.729Z }
+  quality_gates: { started: null, completed: 2026-12-02T22:14:28.612Z }
+  dod_check: { started: null, completed: 2026-12-02T22:15:10.308Z }
+  pr_creation: { started: null, completed: 2026-12-02T22:17:47.291Z }
+
+decisions: []
+open_questions: []
+blockers: []
+
+notes:
+  - text: >-
+      Intake state observed, not assumed (2026-12-02). The worktree lane for
+      this ref provisioned detached at db6529f74, identical to main-tools and
+      origin/main-tools; `phase list GH-423` returned phases={} over a
+      checksum-verified registry; no local or remote branch matched *GH-423*;
+      `gh pr list --head *GH-423*` returned []; no change folder existed. Ticket
+      GH-423 "M4-S52: TC-RELEASE-001 fails a change that edits packages/ before
+      its changeset exists (M4)" is open, label `change`, milestone "M4:
+      Jaiship-native delivery" attached, status Backlog. A fresh lifecycle
+      starts; no prior session existed to continue.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Scope cross-check against current truth (phase 1). The failing escape
+      lives at tests/checks/privacy-release.test.ts:136-147: an empty
+      added-changeset set is read as "docs-only", and the only proof required is
+      that no packages/ path differs — so a branch that edited publishable
+      packages and has not yet committed its changeset is indistinguishable from
+      a docs-only branch. The changesets authority is .changeset/config.json
+      (one fixed group of the five publishables, baseBranch main-tools) and
+      scripts/checks/changesets-group.ts validates the fixed group; neither
+      carries a pre-flight that names a missing changeset. The release suite is
+      specced as the "Release" row of doc/spec/features/feature-privacy-guard.md
+      (line 250) and its NFR-8 (line 236); the gate battery and /check surface
+      are specced in doc/spec/features/feature-quality-gates-and-pr.md; the
+      lifecycle itself is doc/spec/features/feature-delivery-lifecycle.md. No
+      covered path states the intended distinction yet, so the change refines
+      current truth rather than contradicting it. No human question is required:
+      the ticket states the three required behaviours and two acceptance
+      criteria.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Doc-risk register for phase 7, all to be resolved in-change (never
+      deferred to a ticket): doc/spec/features/feature-privacy-guard.md (release
+      suite row and NFR-8 wording for the docs-only/missing-changeset
+      distinction and the fast pre-check);
+      doc/spec/features/feature-quality-gates-and-pr.md (where the pre-check
+      runs before the battery and how a lane is told to add its changeset
+      first); doc/spec/features/feature-delivery-lifecycle.md if the
+      delivery-phase contract gains the changeset-first step;
+      doc/spec/features/feature-agents-and-commands.md if @coder/@runner prompt
+      behaviour changes; doc/guides/change-lifecycle.md if the human-readable
+      mirror changes; doc/00-index.md or doc/overview/glossary.md only if a new
+      term is introduced. Any .opencode/** edit also requires regenerating
+      .ados-claude via scripts/build-claude-plugin.sh in the same change.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Delivery constraints from the ticket: full lifecycle; commits via the
+      commit primitive; gate evidence uses TMPDIR=$PWD/tmp/tmpdir; PR targets
+      main-tools. Acceptance criteria to satisfy: (1) publishable edits with no
+      changeset fail in under a second, naming the missing changeset; (2) a
+      docs-only branch still passes. Related sibling filed with this item:
+      M4-S53 (GH-424 gate-battery durations), already present on the base tip as
+      .changeset/gh-424-gate-battery-durations-minor.md — this change must not
+      re-deliver it.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Phase 2 (specification) COMPLETE. chg-GH-423-spec.md authored in the
+      change folder. 14 acceptance criteria across five capability groups:
+      AC-F1-1..5 (classification and fast failure), AC-F2-1..4 (release-suite
+      adoption and the cannot-classify refusal), AC-F3-1..3 (wiring ahead of the
+      battery on both surfaces), AC-F4-1 (lifecycle guidance on @coder,
+      /run-plan, /check, /check-fix, and the human lifecycle guide, with the
+      generated plugin in step), AC-F5-1 (determinism and hermeticity). DEC-1
+      resolves the docs-only boundary as an exhaustive allowlist of five
+      documentation-only classes (doc/**; top-level README/AGENTS/CLAUDE;
+      .ai/memory/**; .changeset/**; packages/testkit/**) with every unlisted
+      path requiring a changeset. DEC-6 requests a durable TDR at
+      delivery-planning; the register's highest record is TDR-0082 (read
+      2026-12-02), so the next free identifier is expected to be TDR-0083 and
+      the plan must re-read doc/decisions/00-index.md at authoring time. PM
+      validation finding: the first draft let a single invocation take up to 3
+      000 ms while AC-F1-1 said "under one second"; the spec was returned for
+      correction and now binds one contract everywhere — one warm-up then three
+      timed invocations, median and every sample under 1 000 ms, all three
+      values recorded, no per-run tolerance.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      TOOL DEFECT, PRE-EXISTING, OUT OF SCOPE (recorded, not fixed here): the
+      typed open-items write path refuses every write on this repository.
+      `delivery-os decisions add GH-423 ... --owner pm --due PH-02` exits 2 with
+      `fallback.internal` / "the primitive refused", reproducible with a short
+      text and a valid --due, while `blockers list GH-423` reads the same store
+      successfully. Isolation evidence: the typed write's commit act stages an
+      absolute scope path (the change folder resolved under ${cwd}) while the
+      git seam reports repository-relative paths, so the just-written open-items
+      file is classified `stray` and the staging set is empty —
+      `commit.staging-blocked-untracked`, then masked to `fallback.internal`
+      because the code's domain kind (`commit`) does not match the `change`
+      wrapper. No `*open-items*.yaml` exists anywhere in the repository, so the
+      typed store has never landed here. Consequence for this change: the typed
+      decisions store is unavailable, so the docs-only boundary decision is
+      recorded durably in the spec as DEC-1 (and requested as a TDR in DEC-6)
+      instead of the typed store; the pm-notes typed collections are left
+      untouched and empty. Not fixed in this change: it is unrelated to the
+      release gate and would broaden scope. Recommended follow-up (not minted;
+      PM does not create tickets autonomously): one change fixing the scope-path
+      source and the cross-kind error projection.
+    type: risk
+    date: "2026-12-02"
+  - text: >-
+      Retro (phase 2): the typed decisions write failed three times before the
+      cause was isolated (argument validation checks pass; the refusal is the
+      commit staging path), costing one diagnostic cycle; the read arm works, so
+      a store read cannot be used to confirm a write landed — confirm by
+      listing. Also, the first spec draft introduced a latency contradiction
+      between the ticket AC and an anti-flake tolerance; PM validation caught it
+      before the phase commit, which is cheaper than a DoR round. Improvement:
+      when a ticket states a hard numeric bound, the spec's KPI, NFR, AC and
+      risk rows should be cross-checked against it before the phase closes.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Phase 3 (test planning) COMPLETE. chg-GH-423-test-plan.md authored: 50
+      cases (TC-CHGSET-001..080, gapped by group), all 14 acceptance criteria
+      covered, zero orphans, zero TODO rows. Groups: classification core (pure,
+      in-process, mutation probes over a data-driven boundary table), pre-check
+      CLI contract (hermetic mkdtemp+git fixture repos, three-way exit contract,
+      bounded message, latency case, determinism), release-suite adoption
+      (shared classification; division of responsibility proved — two changesets
+      or a wrong-shaped changeset pass the pre-check and fail the suite), wiring
+      (runner seam plus production wiring on the run command path so the eight
+      delivered TC-RUN cases stay green; aggregate step position and stop
+      semantics; four aggregate literals re-pinned with intent preserved; 17
+      steps), lifecycle guidance (declared phrase contract in the existing
+      doc-conformance and lifecycle inventory tables, plus source↔generated
+      plugin parity), and this delivery's own release metadata. Two cases are
+      delivery-time manual (the suite run and the gh-424 pre-existing check) and
+      the post-merge CI verdict is recorded as a review-time obligation.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Spec reopen closed. Test-plan authoring found three specification gaps:
+      rename/deletion semantics were undefined in the changed-path set, Appendix
+      A named a nonexistent scripts/checks/privacy-release.test.ts, and
+      path-order independence had no acceptance criterion. `phase reopen GH-423
+      specification` was run (reason recorded in the registry), the spec was
+      corrected to revision 1.1 (rename contributes both endpoints or a deletion
+      plus an addition; a deletion is one changed path at the deleted path;
+      AC-F5-1 now states order independence; the appendix names
+      tests/checks/privacy-release.test.ts; AC count stays 14), and `phase
+      complete GH-423 specification` landed 5e7ded596. The test plan was then
+      aligned: OQ-1/OQ-2 resolved, OQ-3/OQ-6 closed, OQ-4 (latency measurement
+      isolation) and OQ-5 (AC-F3-2 decomposition) remain non-blocking and are
+      owned by the plan and the readiness gate. The test-plan artifact was
+      parked under tmp/ across the specification re-completion so its bytes did
+      not land in the wrong phase commit, then restored; git status confirmed
+      the phase commit staged only pm-notes and the spec.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Retro (phase 3): the specification's changed-path contract was
+      underspecified for renames and deletions, which only the test plan's
+      boundary table exposed; that cost one reopen + one re-completion cycle
+      (2c7697980 → 5e7ded596). Improvement: when a spec defines a diff-derived
+      set, it should state the representation of deletions, renames, and
+      untracked paths up front, because a test plan derives one case per
+      representation. The parking/restore step kept the phase commit clean and
+      is worth reusing whenever a later phase's artifact is authored early.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Phase 4 (delivery planning) COMPLETE. chg-GH-423-plan.yaml authored and
+      validated: delivery.plan.v1, verdict valid, readyForDevelopment true, tier
+      full, 8 delivery phases, 14 escalation triggers, 34 declared scope entries
+      (32 distinct). Phase order: (1) this change's own five-package minor
+      changeset FIRST plus the boundary decision record; (2) pure classification
+      core and its mutation suite; (3) the three-way pre-check CLI with the
+      latency contract; (4) release-suite adoption; (5) runner seam with the
+      REAL pre-check wired on the run command path, never as a runBattery
+      default, so the delivered TC-RUN-001..008 cases stay green; (6) aggregate
+      step before pnpm test plus the four aggregate literals re-pinned as data
+      with intent preserved (17 steps); (7) lifecycle guidance on coder,
+      /run-plan, /check, /check-fix and the human guide's Delivery mode block,
+      with .ados-claude regenerated in the same phase through @toolsmith and
+      script-surface staying green; (8) verification and the spec-reconciliation
+      input list. Declared doc-update coverage: feature-privacy-guard,
+      feature-quality-gates-and-pr, feature-delivery-lifecycle,
+      feature-agents-and-commands, glossary (phase 7), plus change-lifecycle and
+      the record (already landed). The plan records one declared deviation from
+      spec section 18: suite adoption lands before the wiring so the shared
+      verdict vocabulary exists first.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Test-plan alignment re-completed (799c8743d). The plan's placement
+      readings N1-N4 were reconciled into chg-GH-423-test-plan.md revision 1.2:
+      the pre-check's default base is origin/main-tools (the delivered suite's
+      anchor and the ref both CI jobs fetch); TC-CHGSET-054's fixture carries
+      refs/remotes/origin/main-tools and spawns the entry with no --base;
+      TC-CHGSET-056 uses a recording pnpm stub for the chain prefix while the
+      real pre-check runs, with the sentinel proving the && stop;
+      TC-CHGSET-062's window is the Delivery mode block of
+      doc/guides/change-lifecycle.md (not the delivery phase section), asserting
+      the last occurrence; two section-2 line anchors corrected. 50 cases and 14
+      ACs are unchanged. The plan was parked under tmp/ across the test_planning
+      re-completion so its bytes did not land in the wrong phase commit.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DEC-6 discharged: TDR-0083 authored by @decision-advisor at
+      doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md,
+      R2, status Proposed (decision_date null; the owner accepts at the GH-423
+      pull-request review, AI does not). The identifier was re-read from
+      doc/decisions/00-index.md at authoring time (highest TDR-0082) and matched
+      the plan's expectation. doc/decisions/00-index.md carries the row directly
+      after TDR-0082 and the binding-design prose paragraph at the end of the
+      register block; doc/decisions/00-register.md gains a "Documentation-only
+      boundary (changeset requirement)" topic row after "Release model" (the
+      register's own rule also updated last_updated, related_changes, decisions
+      and the status mirror; TDR-0081 set no row, so the register hunk is a
+      disclosed choice, not a requirement). decision-record.test.ts and
+      doc-conformance.test.ts were run by the author: 83 pass, 0 fail. TDR-0081,
+      TDR-0082 and every other record are untouched. The record's DC-1 states
+      the declared boundary consequence for the owner's eye: LICENSE,
+      SECURITY.md, CONTRIBUTING.md and .gitignore require a changeset by
+      default.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Landing correction after the delivery_planning completion. Two phase
+      completions (9bb606d3f and 34a297487) staged the plan and the two register
+      files but excluded the untracked boundary record
+      (excluded.untrackedNotStaged): a phase-completion commit's staging scope
+      is the change folder and the plan document, not the plan's phase scopes,
+      so an untracked product artifact declared only inside a plan phase is not
+      captured. A standalone `commit GH-423` with a plan present DOES stage the
+      plan-union scope and did select the record, but refused with
+      `commit.commitlint-failed` / "invented tracker references are not allowed:
+      TDR-0083": the template subject is derived from the TOP staged path, and
+      when the record file is the only pending path its filename supplies the
+      subject, whose TDR-0083 token the invented-reference rule rejects. Fix
+      applied: the change's own changeset (phase 1's first artifact) was
+      authored and committed together with the record; `.changeset/...` sorts
+      before `doc/decisions/...`, so the subject is `docs(GH-423): update
+      .changeset/gh-423-release-gate-docs-only-minor.md` and both files landed
+      as 30fe4483c with an empty exclusion set. The index row and the record are
+      now in the same branch history and the record is tracked (git ls-files
+      confirms both). F-6 is satisfied early: the changeset exists before any
+      gate run. Delivery plan phase 1 now verifies the already-present changeset
+      and record and re-lands nothing (the N5 pattern); its `git status
+      --porcelain -- .changeset` expectation becomes a tracked-file check.
+    type: risk
+    date: "2026-12-02"
+  - text: >-
+      Retro (phase 4 landing): two runs were lost to a staging/commit-message
+      mechanism rather than to the change itself. (a) A plan-phase artifact
+      cannot be landed by a lifecycle phase completion; it needs the standalone
+      commit path whose scope is the plan union. (b) That path's template
+      subject is the top staged path, so a filename carrying a register token
+      (TDR-0083) trips the invented-tracker-reference rule; pairing it with a
+      lexicographically-earlier, plan-declared path fixes it. Improvement: when
+      a lifecycle phase must land an artifact declared only inside a plan phase,
+      land it with the artifact that sorts first (here the changeset), and never
+      rely on the phase completion to sweep it.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Phase-1 early evidence on the landed changeset (30fe4483c, before any
+      delivery phase): TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/privacy-release.test.ts -t "TC-RELEASE-001" -> 4 pass, 3
+      filtered out, 0 fail; scripts/checks/changesets-group.ts -> OK (one fixed
+      group of five, testkit excluded); git diff --name-status
+      origin/main-tools...HEAD -- .changeset/ -> exactly one A line,
+      .changeset/gh-423-release-gate-docs-only-minor.md; install-lifecycle, the
+      gh-424 changeset and config.json are byte-identical to the base. The
+      branch diff now lists only the change folder (spec, plan, test plan,
+      pm-notes), the two decision registers, the new TDR-0083 and the changeset.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DoR iteration 1 NOT_READY (2026-12-02). Verdict record:
+      readiness-review/readiness-iter-1.md. Facets: 8 PASS, 2 FAIL
+      (cross_artifact_consistency, plan_code_area_coverage). Counts: 1 critical,
+      2 major, 5 minor, 2 nit. Blocking: (1) critical — the aggregate is pinned
+      by SIX assertions in FIVE suites, not four literals in four suites;
+      tests/checks/milestone-gate.test.ts pins first-five named checks, parts[5]
+      tripwire, memoryIndex 6 and parts.length 16, and the ci-checks GH-422
+      block pins an exact 15-step list, none of which any phase declared or
+      verified (simulated against the real manifest: first-five
+      [true,true,true,false,false], memoryIndex 7, length 17); (2) major — spec
+      F-4/AC-F4-1/section 16/Flow 5 and TDR DC-5 say the guide's delivery phase,
+      which is ### 6) delivery (line 301), while the plan N1 and TC-062 targeted
+      the Delivery mode block AND asserted ### 6) delivery carries zero
+      occurrences, so the case forbade the AC's own reading; (3) major — plan
+      phase 1's verify expects an untracked changeset line, but the changeset is
+      tracked since 30fe4483c and the command prints nothing, leaving a
+      delivery-kind phase with nothing to deliver. Non-blocking: pre-check must
+      be spawned, never imported (TC-GWIRE-005 pins the runner's only
+      non-builtin import to yaml) with a module-relative path because TC-054
+      runs with cwd=fixture; .ai/rules/testing-strategy.md missing from the
+      doc-update declaration though its exit-code and moving-base sentences go
+      stale; TC-071 step 3 is a new moving-base assertion in a permanent suite;
+      the runner exit-code semantics (exit 1 now also means no test ran) missing
+      from section 8.5 and the runner docstring; reference host undefined and
+      OQ-4's concurrency premise wrong (bunfig sets none); nit: spec section 18
+      order, TDR cites plan v1.0 (correct at owner acceptance), and the
+      lane-clock build residual. Remediation routed: specification (2, 7, 9,
+      11), test_planning (2, 6, 8), delivery_planning (1, 3, 4, 5, 10). The
+      specification phase was reopened (20:05:35Z) and the spec fixes are in
+      flight; test_planning and delivery_planning reopen next in dependency
+      order. No human input required and no pause flag.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Retro (DoR iteration 1): the aggregate-pin count was wrong in both the
+      plan and the test plan because the pin population was enumerated from
+      memory of four suites, not by grepping every reader of scripts.check. The
+      gate caught what would otherwise have surfaced at phase 9 as a 28-minute
+      red battery. Improvement: before declaring a pinned literal's re-pin set,
+      grep every reference to the pinned key, list each assertion site, and
+      declare the whole population; a count in prose is a claim that needs the
+      same evidence as a test. Second lesson: the guide-window ambiguity came
+      from naming a surface ("delivery phase") without its heading, so the spec
+      and the plan each chose a different place; name docs by their literal
+      heading.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      DoR remediation state: the specification was re-completed at 365d6350f
+      (spec revision 1.2 plus the iteration-1 verdict record, which now lives in
+      readiness-review/readiness-iter-1.md) and test_planning at e0f538e73 (test
+      plan revision 1.3). Delivery planning is being revised to v1.2 next. A
+      landing defect was introduced and is disclosed: the test plan was a
+      TRACKED file, and parking it with `mv` across the specification completion
+      staged its deletion in 365d6350f, then re-added it in e0f538e73. HEAD
+      content is correct (revision 1.3 present) but the intermediate commit
+      removes the test-plan path; do not repeat this: never park a tracked
+      artifact across a phase commit (the earlier parkings were of untracked
+      artifacts and were safe). The same completion commit also carried the
+      untracked readiness verdict, which is the intended landing.
+    type: risk
+    date: "2026-12-02"
+  - text: >-
+      Doc-risk register extended (DoR iteration 2, finding 16 and nit 14):
+      .ai/rules/testing-strategy.md must carry the two pre-spawn exit classes
+      (exit 1 missing-changeset, exit 2 cannot-classify, no child) and record
+      the release suite's gate-time exception to its moving-base prohibition
+      (spec A-5); doc/spec/features/feature-monorepo-scaffold-toolchain.md
+      enumerates the aggregate chain (line 169) and goes stale at 17 steps; and
+      scripts/checks/ci-topology.ts is a READ-ONLY delivered invariant whose
+      top-level-only scripts/checks scan constrains where new check modules may
+      live (a subdirectory, as scripts/checks/id-prefix/ does; the invoked entry
+      is the top-level pre-check). The plan now declares the first two as
+      doc-update obligations.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DoR iteration 2 NOT_READY (2026-12-02), record
+      readiness-review/readiness-iter-2.md: 1 critical, 0 major, 2 minor, 4 nit;
+      9 facets PASS, plan_code_area_coverage FAIL. All iteration-1 findings 1-11
+      are closed; the critical is NEW: scripts/checks/ci-topology.ts scans only
+      top-level scripts/checks/*.ts and fails any basename absent from the
+      aggregate or a workflow, so the classification core at a top-level path
+      would fail four topology suites at phase 6 after phases 2-5 landed. Fix:
+      the core moves to scripts/checks/changeset/classification.ts (the
+      id-prefix/ precedent; directories are skipped) and the pre-check stays
+      top-level, invoked by the aggregate in phase 6; phase 2 gains a
+      ci-topology verify line. Minor: TDR-0083 still said "four suites"/"four
+      re-pins" (corrected by its author with a dated revision entry), and
+      feature-monorepo-scaffold-toolchain.md was undeclared (now declared).
+      Nits: milestone-gate has six memoryIndex + n assertions not five; N1
+      overclaims what TC-062 catches; TC-054 lacked a non-vacuity guard on the
+      timing-file signal. This is iteration 2 of the 3-iteration cap; a
+      persisting finding 12 at iteration 3 escalates to the human.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DoR iteration 3 READY (2026-12-02), record
+      readiness-review/readiness-iter-3.md: 10/10 facets PASS, 0 critical, 0
+      major, 0 minor, 8 nit; no pause flag; the cap closes and delivery may
+      start. All iteration-2 findings 12, 14, 15, 16, 17 and 18 are closed; 13
+      is partially closed with its residual listed below. The gate verified
+      rather than trusted: the ci-topology rule (non-recursive readdir over
+      top-level scripts/checks/*.ts) and that the subdirectory core is skipped,
+      the pre-check is invoked at phase 6, phases 3-5 run no topology suite and
+      the transient never reaches CI (branch unpushed, primitive does not run
+      checks); the new path is consistent across plan, test plan and pm-notes;
+      the TDR's live sentences all claim six; the phase 2/3/6 topology timing is
+      coherent; the six assertion groups and six memoryIndex members agree with
+      the delivered files; spec 1.2 unchanged; 14 ACs, 50 cases and the latency
+      bound untouched; the ticket's three behaviours and two acceptance criteria
+      remain fully covered and nothing was invented.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DELIVERY GUIDANCE from the DoR iteration-3 nits (non-blocking; PM
+      resolutions so the coder does not rediscover them): (19) TC-CHGSET-057's
+      phrases "twelve individual assertions" and "read 17" are stale wording;
+      the binding requirement is the six assertion groups, and the
+      milestone-gate length assertion must be EDITED to 17, not merely re-read.
+      (20) Phase 2 DOES run `bun run scripts/checks/ci-topology.ts` (it passes:
+      the core is in a subdirectory and the pre-check is not added until phase
+      3); phases 3-5 run no topology suite; phase 6 runs it again after adding
+      the aggregate step. Phase 8's static-invariants verify line runs it too
+      and its exit criterion must include it. (21) Phase 6 must EDIT the
+      milestone-gate `parts.length` formula to 17 along with the tripwire and
+      memoryIndex shifts; "evaluates to 17" means after that edit. (22)
+      TRSK-7/TRSK-1 wording is stale: `ci-topology` IS in the phase 2/6/8 verify
+      lines, and TC-071 is shape plus a tree-local status check, not bytes. (23)
+      The core MUST live at `scripts/checks/changeset/classification.ts`; the
+      test plan's section 7 phrase tolerating `packages/**` is superseded by
+      plan trigger 9, which forbids it. (24) No delivery action: the TDR
+      corrections are complete; any anchor-precision note rides the
+      owner-acceptance pass. (25) In phase 8 the toolchain page's chain
+      enumeration must be reconciled to the 17-step chain (it is four members
+      stale, not one). (26) Phase 7 must verify the guide carries the phrase
+      exactly once across the WHOLE guide (in addition to exactly one in `### 6)
+      delivery` and zero in `**Delivery mode**`), and phase 8 repeats it.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 1 (planning, verify-only) COMPLETE; no commit. Verified the
+      already-landed release intent and boundary record: `.changeset/` differs
+      from origin/main-tools by exactly one A line
+      (`.changeset/gh-423-release-gate-docs-only-minor.md`); the changeset and
+      `doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md`
+      are tracked; the record is status Proposed and its rows are in
+      doc/decisions/00-index.md and 00-register.md; the four TC-RELEASE-001
+      cases are green (TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/privacy-release.test.ts -t "TC-RELEASE-001" -> 4 pass, 3
+      filtered out, 0 fail); every pre-existing changeset and
+      .changeset/config.json are byte-identical to origin/main-tools;
+      changesets-group -> OK; decision-record + doc-conformance -> 83 pass, 0
+      fail; git diff --check clean. Nothing authored, staged or committed.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 2 (classification core) COMPLETE, commit 91618c3ae. Landed
+      scripts/checks/changeset/classification.ts (a subdirectory library, so
+      ci-topology does not scan it),
+      tests/checks/changeset-classification.test.ts (TC-CHGSET-001..013) and
+      tests/checks/changeset-support.ts (hermetic createReleaseRepo,
+      runPrecheck, makeClassificationMutant). Verified: TMPDIR=$PWD/tmp/tmpdir
+      bun test tests/checks/changeset-classification.test.ts -> 13 pass, 0 fail;
+      pnpm typecheck green; pnpm lint exit 0; new-code-naming OK; namespace-tree
+      OK; script-surface OK; ci-topology OK (the core is in a subdirectory and
+      the top-level entry lands in phase 3); git diff --check clean. The core
+      exports the DOC-1..DOC-5 table and BOUNDARY_CASES as data,
+      classifyChangedPaths (sorted, deduplicated release-affecting subset),
+      renderMissingChangesetMessage (10-path bound, +N more, 2 KiB), BASE_ANCHOR
+      = origin/main-tools and readChangedPaths (--no-renames so a rename yields
+      both endpoints; one path per deletion; untracked via ls-files --others
+      --exclude-standard).
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 3 (fast pre-check CLI) COMPLETE, commit d6f495a2f. Landed
+      scripts/checks/changeset-precheck.ts (--base <ref> defaulting to
+      origin/main-tools; exit 0 satisfied / 1 missing-changeset / 2
+      cannot-classify; no bypass flag; no shape validation) and
+      tests/checks/changeset-precheck.test.ts (TC-CHGSET-020..031), and added
+      the TC-CHGSET-080 import scan to changeset-classification.test.ts over
+      both modules. Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-classification + changeset-precheck -> 27 pass, 0 fail; live
+      smoke `bun run scripts/checks/changeset-precheck.ts` -> "satisfied: 1
+      changeset(s) added against origin/main-tools"; pnpm typecheck green; pnpm
+      lint exit 0; new-code-naming OK; namespace-tree OK; script-surface OK; git
+      diff --check clean. Latency case: one warm-up, three sequential samples,
+      each and the median under 1 000 ms. No ci-topology run in this phase
+      (declared transient: the top-level entry is not aggregate-invoked until
+      phase 6).
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 4 (release-suite adoption) COMPLETE, commit 7ec191542. The
+      release suite's docs-only escape now classifies through the shared core
+      (the `expect(publishable).toEqual([])` payload is gone, A-8) and exports
+      the pure `releaseVerdict` (TR-2) and `shapeArmOutcome`; its base is the
+      shared BASE_ANCHOR, so no second hard-coded base ref exists. Added
+      tests/checks/changeset-release-verdict.test.ts (TC-CHGSET-040..046, 071).
+      Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-release-verdict.test.ts privacy-release.test.ts -> 15 pass, 0
+      fail (8 verdict cases + 7 delivered release cases, deduplicated across the
+      two entries); pnpm lint exit 0; git diff --check clean.
+      install-lifecycle-minor.md is a valid five-package minor changeset and git
+      status --porcelain shows no edit to it (TC-071).
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 5 (runner wiring) COMPLETE, commit 309446765. Added the
+      optional `preCheck` seam (PreCheckAnswer) to RunOptions and the pre-spawn
+      gate in runBattery, and wired the REAL pre-check in runRunCommand by
+      SPAWNING scripts/checks/changeset-precheck.ts at a module-relative path
+      with cwd = root (never imported; no second hard-coded base or cwd-relative
+      path). The PRE_SPAWN_FAILURE_EXIT_CODE comment and the runBattery
+      docstring state the pre-check arm: exit 1 also means a gate precondition
+      failed and no test ran, while 2 keeps its meaning for cannot-classify and
+      the existing pre-spawn refusals. Added
+      tests/gate/changeset-precheck-wiring.test.ts (TC-CHGSET-050..054 and the
+      TC-CHGSET-080 manifest half). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-precheck-wiring -> 6 pass, 0 fail; the five delivered gate
+      suites (battery-durations-run/-render, affected-declaration/-select,
+      gate-wiring-invariants) -> 96 pass, 0 fail, so TC-RUN-001..008 and
+      TC-GWIRE-005's ["yaml"] import pin are untouched and green; pnpm typecheck
+      green; pnpm lint exit 0; git diff --check clean. TC-CHGSET-054 proved the
+      process-level wiring: the real `run` entry against a fixture with
+      refs/remotes/origin/main-tools signals nothing on a missing changeset
+      (sentinel absent, timing file absent) and exactly one spawn when satisfied
+      (sentinel once, timing file written).
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 6 (aggregate wiring and re-pins) COMPLETE, commit dfc3c5666.
+      package.json `scripts.check` gains ONE step, `bun run
+      scripts/checks/changeset-precheck.ts`, at index 3 (immediately before
+      `pnpm test`): 17 steps, pretest unchanged, no devDependency moved.
+      Re-pinned the six assertion groups in five suites: gate-wiring-invariants
+      TC-GWIRE-002 (count 16 -> 17; first-five slice replaced by an order
+      assertion plus the pre-check position; the no-`scripts/gate/` property
+      kept) with TC-GWIRE-005's ["yaml"] import pin untouched; privacy-ci-wiring
+      AGGREGATE; ci-checks main literal plus the GH-422 `without` list (16
+      entries, pre-check at index 3); license-ci-binding PINNED_CHECK;
+      milestone-gate TC-GATE-001 (first-five slice replaced; tripwire ->
+      parts[NAMED_CHECKS.length + 1]; memoryIndex -> NAMED_CHECKS.length + 2;
+      the six relative memoryIndex+n member assertions unchanged; the
+      parts.length formula EDITED to NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3
+      = 17). Added TC-CHGSET-055..058 to changeset-precheck-wiring.test.ts.
+      Verified: TMPDIR=$PWD/tmp/tmpdir bun test changeset-precheck-wiring +
+      gate-wiring-invariants + milestone-gate -> 39 pass, 0 fail; the nine
+      delivered aggregate readers -> 91 pass, 0 fail; script-surface OK;
+      ci-topology OK (the aggregate step now invokes the entry, so it is
+      topology-clean); live pre-check `satisfied` exit 0; pnpm typecheck green;
+      pnpm lint exit 0; pnpm format:check exit 0; pnpm-lock.yaml unchanged; git
+      diff --check clean. The aggregate is 17 steps and no workflow file
+      changed.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 7 (lifecycle guidance and generated plugin) COMPLETE, commit
+      f70e5430f. Added the phrase `changeset before the first gate run` exactly
+      once to each of .opencode/agent/coder.md, .opencode/command/run-plan.md,
+      .opencode/command/check.md and .opencode/command/check-fix.md (all four
+      edits routed through @toolsmith), and regenerated .ados-claude with
+      scripts/build-claude-plugin.sh (the four counterparts
+      .ados-claude/agents/coder.md, skills/run-plan/SKILL.md,
+      skills/check/SKILL.md and skills/check-fix/SKILL.md carry the phrase and
+      their GENERATED FILE headers; the second regeneration is byte-identical).
+      The guide's `### 6) delivery` section carries exactly one sentence, the
+      `**Delivery mode**` block carries zero, and the whole guide carries
+      exactly once. .ai/rules/testing-strategy.md now states the two pre-spawn
+      exit classes (exit 1 missing-changeset, exit 2 cannot-classify, no child)
+      and the release suite's gate-time exception to the moving-base
+      prohibition. Both conformance tables gained the pin: doc-conformance's
+      change-lifecycle row and lifecycle.json (coder/run-plan required plus new
+      check.md/check-fix.md entries). Added
+      tests/checks/changeset-lifecycle-guidance.test.ts (TC-CHGSET-060..062,
+      064). Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-lifecycle-guidance + doc-conformance -> 71 pass, 0 fail;
+      prompt-conformance -> 7 prompt(s) clean; help-guide-coverage -> all
+      commands covered; pnpm check:vocabulary-prose -> OK; plugin currency
+      idempotent; git diff --check clean.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      DOC-SYNC INPUT LIST for the lifecycle system_spec_update phase (plan phase
+      8 records it; it authors no page body). Reconcile these current-truth
+      pages through `@doc-syncer`: (1)
+      doc/spec/features/feature-privacy-guard.md — the release-suite row and the
+      NFR-8 wording for the docs-only/missing-changeset distinction and the five
+      documentation-only classes; (2)
+      doc/spec/features/feature-quality-gates-and-pr.md — the pre-check before
+      the battery on both wired surfaces and the 17-step aggregate chain; (3)
+      doc/spec/features/feature-delivery-lifecycle.md — the delivery-phase
+      contract gains the changeset-before-first-gate-run step; (4)
+      doc/spec/features/feature-agents-and-commands.md — the `@coder`,
+      `/run-plan`, `/check`, `/check-fix` behaviour (`@runner` unchanged); (5)
+      doc/spec/features/feature-monorepo-scaffold-toolchain.md — its line 169
+      enumeration becomes the 17-step chain with the pre-check before `pnpm
+      test` (it was four members stale); (6) doc/overview/glossary.md — new
+      terms (documentation-only delivery, release-affecting path, changeset
+      pre-check, base anchor). Already landed in this delivery and NOT to be
+      re-authored: doc/guides/change-lifecycle.md (phase 7),
+      .ai/rules/testing-strategy.md (phase 7) and
+      doc/decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md
+      (landed before the gate, verified by phase 1). doc/00-index.md needs no
+      row; an escalation trigger covers a row the reconciliation turns out to
+      need.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 8 (verification, spec-reconciliation scope, handover) COMPLETE,
+      commit 5bc6d6c99. Verify battery: the five new suites together -> 60 pass,
+      0 fail (classification 14, precheck 13, verdict+release 15, lifecycle
+      guidance+doc-conformance 71 when run as the phase-7 pair; the wiring suite
+      13); the seven changed suites together -> 165 pass, 0 fail; pnpm typecheck
+      green; pnpm lint exit 0; pnpm format:check exit 0; pnpm check:boundaries
+      green (depcruise 562 modules, ambient-globals, workspace-entrypoints,
+      secret-read-boundary); prompt-conformance 7 prompts clean and
+      help-guide-coverage all commands covered; plugin currency idempotent;
+      forbidden-literals, vocabulary-prose, new-code-naming, namespace-tree,
+      script-surface and ci-topology all OK; the live pre-check `satisfied` exit
+      0 for this delivery. TC-CHGSET-070 (delivered TC-RELEASE-001 run) and
+      TC-CHGSET-072 (gh-424 pre-existing, introducing commit 685815437 is an
+      ancestor of origin/main-tools) plus the local build-claude-plugin run and
+      the post-merge CI obligation are recorded in the test plan's section 10.
+      Byte identity: install-lifecycle-minor, gh-424 and config.json unchanged
+      against origin/main-tools; pnpm-lock.yaml unchanged. `jaiship plan
+      validate GH-423` -> verdict=valid, readyForDevelopment=true. The branch
+      diff outside the change folder lists 32 paths, every one declared by a
+      phase's scope (phase 1: changeset + three decision files; phase 2:
+      classification.ts; phase 3: changeset-precheck.ts; phase 5:
+      battery-durations.ts; phase 6: package.json + five re-pinned suites; phase
+      7: four .opencode sources, four .ados-claude counterparts,
+      change-lifecycle.md, testing-strategy.md, doc-conformance.test.ts,
+      lifecycle.json, the guidance suite; and the remaining test files by phases
+      2/3/4/5/6); no undeclared path; git diff --check clean. The tree is
+      gate-ready for the single TMPDIR=$PWD/tmp/tmpdir pnpm check at lifecycle
+      quality_gates; this delivery did not run pnpm test or pnpm check.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Review iteration 1 FAIL (2026-12-02). Record: the review artifact the
+      reviewer wrote under the change folder (iteration 1). Evidence it ran
+      green: 330 targeted tests across the 5 new and 11 changed suites,
+      ci-topology, script-surface, prompt-conformance, help-guide-coverage,
+      new-code-naming, changesets-group, vocabulary-prose, forbidden-literals,
+      biome, strict tsc on the three production modules, plan validate valid,
+      branch-range commitlint PASS (24 commits), plugin regeneration
+      byte-identical, and an strace of one pre-check invocation showing 1 bun +
+      exactly 4 git execs in 30-53 ms. Findings: 0 critical, 0 high, 1 medium, 8
+      low, 5 info. F-1 (medium): the live no-added-changeset branch never passes
+      preExistingViolations into releaseVerdict, so a delivery that only edits
+      or deletes a pre-existing changeset passes TC-RELEASE-001, while TDR-0083
+      DC-6/C-5, test plan TC-045/TA-6 and plan phase-4 exit criterion 2 claim
+      the suite catches it - wire the check (preferred) or correct the record
+      and plan, never both silent. F-2 (low): feature-identifier-register.md was
+      edited by doc-syncer although undeclared in plan phase 8 (content
+      legitimate, process scope creep; declare it in plan v1.4 and fix the
+      GH-423 attribution). F-3: git core.quotePath C-quotes non-ASCII paths ->
+      false missing-changeset. F-4: TC-054 step 6 asserts existence only, not
+      the JSON shape. F-5: test plan TC-027 calls "no arguments" malformed while
+      the design treats it as valid. F-6: the runner docstring still says the
+      exit code is always the child's. F-7: spawnPreCheck ignores result.error
+      and swallows the satisfied line. F-8: one fixed remedy appended to every
+      cannot-classify cause and an absolute --base echoed. F-14: TC-056/TC-029
+      stub directories leak. Info: privacy-guard page omits working-tree changes
+      from the changed-path set; TC-010 mutant not default-isolating; TC-057
+      skips the milestone index pins; dead GH423_RECORDER; shapeArmOutcome
+      over-documented; TDR anchors stale (owner-acceptance pass); unused
+      commit-intent subjects; untracked changeset satisfies locally but not in
+      CI (unspecified). Remediation phase 9 (Code Review Remediation, Iteration
+      1) was appended to the plan by the reviewer; @coder executes it next, then
+      the reviewer re-runs.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Retro (review iteration 1): the medium finding is the interesting one - a
+      delivered invariant's documentation, a decision record and a test plan all
+      claimed a guarantee the suite did not execute on the live branch. The
+      suite's pure verdict was proven by a unit case while the live wiring was
+      not, so the claim outran the code. Improvement: whenever a guarantee is
+      asserted in three places (record, plan, test plan), require one live-path
+      case that exercises the production call, not only a pure-function case.
+      Second: doc-syncer corrected a genuinely stale adjacent page but left it
+      undeclared and re-attributed a GH-422 omission to GH-423; an adjacent fix
+      must still be declared and must keep its own provenance.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Plan phase 9 (Code Review Remediation, Iteration 1) COMPLETE, commit
+      2c48aca64; this evidence note and the F-10e shapeArmOutcome trim land in
+      the follow-up commit. Review artifact: code-review/review-iter-1.yaml
+      (tracked with this phase). Scope extension recorded as plan revision v1.5:
+      phase 9 gains tests/checks/changeset-classification.test.ts, the change's
+      test plan, doc/spec/features/feature-identifier-register.md and the review
+      artifact; nothing else moved and plan validate stays valid. FINDINGS: F-1
+      (medium) FIXED by wiring, not by correcting the record - the live
+      no-added-changeset arm now calls the exported liveReleaseVerdict, which
+      reads the changed paths through the shared core, compares every
+      pre-existing changeset against the merge base and passes
+      preExistingViolations into releaseVerdict; a new live-path case drives a
+      fixture that modifies, then deletes, a pre-existing changeset with no
+      added one and observes the failure, with a satisfied control arm. The
+      added-changeset arm's five guarantees are untouched. F-2 FIXED - phase 8
+      already declared feature-identifier-register.md in plan v1.4; GH-423
+      leaves related_changes while the stale-statement correction stays, and the
+      attribution edit is declared in phase 9. F-3 FIXED - both changed-path
+      reads run `git -c core.quotePath=false`; TC-CHGSET-030 gains a non-ASCII
+      doc arm and a non-ASCII-named added-changeset arm. F-4 FIXED -
+      TC-CHGSET-054 step 6 parses the satisfied arm's timing file and asserts a
+      numeric version, a non-null files object and a non-empty entry set. F-5
+      FIXED - test plan revision 1.5 removes "no arguments" from TC-CHGSET-027
+      and points the default-anchor arm at TC-CHGSET-025 arm 2; the delivered
+      test already treated a bare invocation as valid. F-6 FIXED - the
+      runBattery docstring states the pre-check arm and the declared pre-spawn
+      code. F-7 FIXED - spawnPreCheck returns a named cannot-classify answer on
+      result.error and on an empty child diagnostic, and a satisfied pre-check's
+      message is forwarded through writeDiagnostic so the runner path records
+      the verdict. F-8 FIXED - the cannot-classify remedy is chosen per cause
+      (repository-root for not-a-repository, fetch for unresolvable-base), a
+      path-like --base or positional token prints as <ref>, and every refusal
+      message is bounded by the core's new boundMessage helper. F-9 FIXED - the
+      privacy-guard page names committed and working-tree changes plus
+      untracked-but-not-ignored files, and states that byte identity holds on
+      both arms. F-14 FIXED - TC-029 and TC-056 remove their stub directories in
+      a finally; a run of both suites leaves no gate-423-stubs-* or
+      gate-423-pnpmstub-* directory. F-10 (a) the TC-010 mutant is a swap, (b)
+      TC-057 asserts the milestone tripwire and memoryIndex expressions, (c)
+      TC-080 asserts the root importer's devDependency set, (d) the dead
+      GH423_RECORDER is removed, (e) shapeArmOutcome is documented as "no added
+      changeset" and its message names no classification. F-13 FIXED as a
+      declared residual - the privacy-guard page states that an untracked
+      .changeset/*.md counts as added, and TC-030 arm E proves the local
+      verdict. F-11 DEFERRED, recorded with a reason: the TDR anchor and
+      contributor citations are carried on a new owner-acceptance correction
+      list in TDR-0083 (the delivery rule places record corrections in the
+      acceptance pass); F-12 DEFERRED, recorded with a reason: the per-phase
+      commit-intent subjects are unused because the commit primitive derives the
+      message, which is a primitive follow-up and no part of this change. TESTS:
+      the five changed suites together -> 56 pass / 0 fail; the nine pin, gate,
+      CI, decision and doc suites -> 221 pass / 0 fail; pnpm lint exit 0; biome
+      format:check clean; prompt-conformance, script-surface and ci-topology
+      green; forbidden-literals, vocabulary-prose, new-code-naming and
+      namespace-tree green; the live pre-check answers satisfied with 1 added
+      changeset and 47 changed paths; plan validate valid; the stub-directory
+      count is unchanged across a run of both leaking suites. No pnpm test and
+      no pnpm check ran in this phase.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Review iteration 2 PASS (2026-12-02), record
+      code-review/review-iter-2.yaml. Every iteration-1 finding is closed in the
+      tree or an accepted, recorded deferral (F-11 TDR anchors on the
+      owner-acceptance list; F-12 commit-intent subjects, a primitive
+      follow-up). The reviewer verified the F-1 fix directly: liveReleaseVerdict
+      feeds preExistingViolations into releaseVerdict, the live branch calls it,
+      the new live-path case fails on modify and on delete (non-vacuous against
+      its own iteration-1 probe) and the satisfied control passes; the
+      added-changeset arm is textually unchanged and TC-042's five source pins
+      still resolve. Plan status: ALL_TASKS_DONE, phases 1-9 each evidenced,
+      zero open phases, zero scope deviations, all 39 branch paths declared.
+      Evidence on the tree: 364 targeted tests across 23 suites, 0 fail; lint,
+      format, prompt/help conformance, script-surface, ci-topology, naming,
+      namespace, forbidden-literals, vocabulary-prose, boundaries and
+      changesets-group green; strict tsc clean; plan validate valid; live
+      pre-check satisfied (1 changeset, 47 changed paths); plugin
+      byte-idempotent; 17-step aggregate with six pin groups intact and
+      TC-GWIRE-005 still ["yaml"]; phrase once in the four sources, their four
+      generated counterparts and the guide's ### 6) delivery window, zero in
+      Delivery mode and runner.md; no dependency, lockfile, workflow or
+      pre-existing-changeset drift. CARRIED RESIDUALS from the seven new
+      non-blocking findings (disclosed, not fixed): F-15 the empty-diagnostic
+      fallback applies to all statuses, so a silent exit-0 child would print a
+      cannot-classify line while exiting 0 (unreachable with the real entry);
+      F-16 displayValue misses the --base=/abs spelling, echoing an absolute
+      path on exit 2 (NFR-3 spelling gap); F-17 the release suite's own
+      added-changeset read inherits core.quotePath, so a non-ASCII changeset
+      passes the pre-check and fails the suite at existsSync (contrived,
+      safe-direction); F-18 the satisfied-line forwarding and the
+      spawn-failure/empty-diagnostic arms are proven by the reviewer's probes
+      but unasserted in the suite; F-19 spec/plan still say "the one remedy";
+      F-20 boundMessage truncates one code unit per iteration (bounded output,
+      ~1.25 s on a 120 KB malformed argument); F-21 the two failed-read
+      unresolvable-base variants still get the fetch remedy. These ride the PR
+      body as declared residuals.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      QUALITY GATES PASS (2026-12-02). `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit
+      0 after 1 192 s (19m52s): battery 14 223 pass / 4 skip / 0 fail across 14
+      227 tests in 1 685 files, and every aggregate step green (lint,
+      format:check, typecheck for the six workspaces plus the tests TS project,
+      build, test, check:boundaries 562 modules / 1 843 dependencies, memory
+      records=3 areas=8 errors=0, forbidden-literals 0, vocabulary-prose 0,
+      namespace-tree, id-prefix-register, harness-seat-binding,
+      prompt-conformance 7 prompts, help-guide-coverage, exports-parity 5
+      publishables). The aggregate's own pre-check step answered "satisfied: 1
+      changeset(s) added against origin/main-tools, 48 changed path(s)". Four
+      tests were skipped; the default reporter does not name them (disclosed,
+      not investigated further; the same count appears on the base branch's
+      battery). Informational only: 14 files exceeded the 0.1-minute per-file
+      report target (report-only by TDR-0081). BRANCH-RANGE COMMIT-MESSAGE GATE:
+      `./scripts/lint-commit-range.sh --base origin/main-tools` exit 0 — VERDICT
+      PASS, 27 commits in range, 0 offending commits, 0 distinct rules hit, mode
+      none (no remediation), base resolved explicitly (merge-base db6529f74),
+      binary node_modules/.bin/commitlint, origin repository-local. No
+      environment refusal in either gate. Logs:
+      tmp/run-logs-runner/2026-12-02/gh423-quality-gates-pnpm-check.log and
+      gh423-quality-gates-range-lint.log.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      PR_creation: pull request #456 created against main-tools (head
+      feat/GH-423/release-gate-docs-only, 29 commits, OPEN, not merged):
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/456. Title
+      "feat(GH-423): distinguish docs-only from a missing changeset (M4-S52)".
+      The body carries the what/why, the delivered surfaces, the ticket's two
+      acceptance criteria and the 14 spec ACs (linked to the test plan), the
+      gate evidence (14 223 pass / 4 skip / 0 fail across 14 227 tests in 1 685
+      files; commitlint PASS 27 commits; review PASS iteration 2; plan valid;
+      live pre-check satisfied), TDR-0083 Proposed with owner acceptance at this
+      review, the F-11..F-21 declared residuals, and single-revert rollback. The
+      PR was created through the gh CLI because the MCP create_pull_request call
+      returned an authentication error; MCP reads worked. Merge authority stays
+      with the owner. Pre-PR sync answered up-to-date / behind false / consumed
+      false, so the post-sync range gate, synced-head push and CI read did not
+      fire; the branch was pushed by the PR creation.
+    type: info
+    date: "2026-12-02"

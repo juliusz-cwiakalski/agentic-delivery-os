@@ -31,16 +31,24 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
   test("the five named checks, the tripwire and memory members, the three scan members, and the three trailing scans stay ordered", () => {
     const check = manifest().scripts?.check ?? "";
     const parts = check.split("&&").map((part) => part.trim());
-    expect(
-      parts
-        .slice(0, NAMED_CHECKS.length)
-        .map((part, index) => part.includes(NAMED_CHECKS[index] ?? "")),
-    ).toEqual(NAMED_CHECKS.map(() => true));
-    // Re-pinned (GH-394 review iter-2 F-7): the allowlist tripwire is a
-    // deliberate chain member between check:boundaries and check:memory.
-    expect(parts[NAMED_CHECKS.length]).toContain("scripts/checks/allowlist-tripwire.ts");
+    // Superseded by an order assertion: the pre-check step sits between typecheck
+    // and the test step and is not one of the five named checks, so a positional
+    // first-five slice cannot survive.
+    const PRECHECK_STEP = "bun run scripts/checks/changeset-precheck.ts";
+    expect(parts.filter((part) => part === PRECHECK_STEP)).toHaveLength(1);
+    expect(parts.indexOf(PRECHECK_STEP)).toBeLessThan(parts.indexOf("pnpm test"));
+    let cursor = -1;
+    for (const name of NAMED_CHECKS) {
+      const index = parts.findIndex((part, at) => at > cursor && part.includes(name));
+      expect(index, name).toBeGreaterThan(cursor);
+      cursor = index;
+    }
+    // Re-pinned (GH-394 review iter-2 F-7; GH-423 plan phase 6): the allowlist
+    // tripwire is a deliberate chain member between check:boundaries and
+    // check:memory, shifted by one by the inserted pre-check step.
+    expect(parts[NAMED_CHECKS.length + 1]).toContain("scripts/checks/allowlist-tripwire.ts");
     const memoryIndex = parts.indexOf("pnpm check:memory");
-    expect(memoryIndex).toBe(NAMED_CHECKS.length + 1);
+    expect(memoryIndex).toBe(NAMED_CHECKS.length + 2);
     expect(parts[memoryIndex + 1]).toContain("pnpm check:forbidden-literals");
     // Re-pinned (GH-406 phase 1; GH-408 plan phase 4): the new-code naming
     // rule and the prose vocabulary scan are the token-scan members between
@@ -63,7 +71,9 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     ]) {
       expect(parts.some((part) => part.includes(scan))).toBe(true);
     }
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 5 + 1 + 3);
+    // GH-423 plan phase 6: the extra +1 term is the inserted pre-check step
+    // between typecheck and the test step.
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3);
   });
 
   test("the chain contains no milestone token and no network command", () => {

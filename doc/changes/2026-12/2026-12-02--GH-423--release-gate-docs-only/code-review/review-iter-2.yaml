@@ -1,0 +1,334 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-423
+branch: feat/GH-423/release-gate-docs-only
+status: PASS
+summary: >
+  Re-review after plan phase 9 (remediation commits 2c48aca64 and aac815596).
+  Every iteration-1 finding is closed in the tree or deferred with a recorded
+  reason: F-1 is closed by wiring (the live no-added-changeset branch calls the
+  exported liveReleaseVerdict, which computes preExistingViolations over the
+  merge base and the working tree; a new live-path case drives modify and
+  delete arms to failure beside a satisfied control; the changeset arm is
+  textually unchanged and TC-CHGSET-042's five source pins still hold), and
+  F-2 to F-6, F-9, F-10 (a to e) and F-14 are closed as the plan's exit
+  criteria require; F-11 and F-12 are accepted deferrals carried on
+  TDR-0083's owner-acceptance list and as a commit-primitive follow-up; F-13
+  is a declared residual with a fixture arm. The highest-risk surfaces were
+  re-checked with production-shaped probes: the core stays pure with exactly
+  the bounded local git reads and now reads both changed-path lists with
+  core.quotePath disabled; the pre-check keeps 0/1/2 with every message at or
+  under 2 KiB; the runner seam answers a named cannot-classify on a spawn
+  failure (exit 2, no table) and records the satisfied verdict on its own
+  path; the aggregate is 17 steps with the pre-check at index 3 and all six
+  pin groups intact; the guidance surfaces and the generated plugin are in
+  step (regeneration is byte-idempotent); no dependency, lockfile, workflow or
+  pre-existing changeset moved and every one of the 39 branch paths outside
+  the change folder is declared by a phase's scope. Evidence: 364 targeted
+  tests across 23 suites, 0 fail (56 in the five remediated suites and 221 in
+  the nine pin, gate, CI, decision and doc suites, matching the phase-9 note
+  exactly); lint, format, prompt-conformance, help-guide-coverage,
+  script-surface, ci-topology, new-code-naming, namespace-tree,
+  forbidden-literals, vocabulary-prose, boundaries, changesets-group,
+  decision-record and doc-conformance green; strict tsc on the two production
+  modules clean; plan validate valid; the live pre-check answers satisfied;
+  the branch-range commit lint passes 26 commits; the stub-directory count is
+  unchanged across a run of the two formerly leaking suites. Four low findings
+  and three informational notes remain, none reachable in normal operation and
+  none weakening a delivered guarantee: a satisfied verdict that can carry a
+  cannot-classify-prefixed fallback message on an exit-0-without-diagnostic
+  child, the --base=<value> spelling bypassing the path redaction, the release
+  suite's own added-changeset read still inheriting core.quotePath, and the
+  two new runner behaviours having no assertion. They are recorded as
+  non-blocking follow-ups; no remediation phase is required and the plan is
+  complete.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 4
+  info: 3
+spec_compliance: PASS
+plan_compliance: PASS
+prior_findings:
+  - id: F-1
+    disposition: closed
+    evidence: >-
+      tests/checks/privacy-release.test.ts:214-227 exports liveReleaseVerdict,
+      which reads the changed paths through the shared core and passes
+      preExistingViolations(preExistingContentsOf(root, mergeBase, added),
+      currentContentsOf(root, added)) into releaseVerdict; the live
+      no-added-changeset branch calls it at line 256. New live-path case
+      TC-CHGSET-045 (changeset-release-verdict.test.ts:226-268): an untouched
+      pre-existing changeset on a documentation-only branch is satisfied
+      (control); a modified one fails "pre-existing changeset modified" naming
+      the path; a deleted one fails "pre-existing changeset deleted". The
+      iteration-1 probe answered satisfied on the modify arm, so the new
+      assertions are non-vacuous. The added-changeset arm (lines 260-278) is
+      textually unchanged from the base and TC-CHGSET-042's source pins still
+      resolve (toHaveLength(1) line 260, [MD]\t line 264, validateChangeset(
+      line 283, body.length line 285, preExistingViolations( lines 273 and
+      323-328). TDR-0083 DC-6 (line 505) and C-5's verification clause (line
+      148) now hold as written; the record's owner-acceptance list (line 606)
+      states no wording correction is owed. Choice (a) of the phase-9 exit
+      criterion, recorded in the pm-notes phase-9 note.
+  - id: F-2
+    disposition: closed
+    evidence: >-
+      feature-identifier-register.md is declared in phase 8's scope.files
+      (plan v1.4) and in phase 9's (plan v1.5); the branch diff of the page is
+      a last_updated bump plus one corrected chain row (id-prefix-register,
+      then harness seat-binding, then prompt-conformance: accurate against
+      package.json) and related_changes no longer lists GH-423.
+  - id: F-3
+    disposition: closed
+    evidence: >-
+      scripts/checks/changeset/classification.ts:306-313 and 321-327 run both
+      reads as git -c core.quotePath=false; TC-CHGSET-030 arm D
+      (changeset-precheck.test.ts:459-485) proves doc/café-guide.md answers
+      documentation-only and .changeset/café-minor.md counts as the added
+      changeset. A review probe confirmed the ls-files read returns untracked
+      non-ASCII paths unquoted (doc, release-affecting and changeset arms).
+      Residual on the release suite's own read: finding F-15 below.
+  - id: F-4
+    disposition: closed
+    evidence: >-
+      tests/gate/changeset-precheck-wiring.test.ts:219-230 parse the satisfied
+      arm's timing file and assert a numeric version, a non-null files object
+      and a non-empty entry set.
+  - id: F-5
+    disposition: closed
+    evidence: >-
+      Test plan revision 1.5: TC-CHGSET-027 step 1 drops "no arguments", states
+      that a bare invocation resolves the production default anchor and points
+      its cannot-classify arm at TC-CHGSET-025 arm 2; the revision row names
+      F-5.
+  - id: F-6
+    disposition: closed
+    evidence: >-
+      scripts/gate/battery-durations.ts:565-572: once a child has been spawned
+      the exit code is the child's; a pre-spawn stop prints no table and exits
+      with the pre-check's own code on the pre-check arm and the declared
+      pre-spawn code otherwise.
+  - id: F-7
+    disposition: closed
+    evidence: >-
+      battery-durations.ts:1434-1440 return a named cannot-classify on
+      result.error (probe with a PATH lacking bun: exit 2, stderr
+      "cannot-classify: the changeset pre-check could not be spawned (Executable
+      not found in $PATH: "bun"); ensure bun is on PATH and run from the
+      repository root", no table); 1443-1446 name the empty-diagnostic case;
+      599-601 forward a satisfied message through writeDiagnostic (probe on
+      the real run entry: stderr carries "satisfied: 1 changeset(s) added
+      against origin/main-tools, 2 changed path(s)"). Residuals: findings
+      F-15 and F-18 below.
+  - id: F-8
+    disposition: closed
+    evidence: >-
+      scripts/checks/changeset-precheck.ts:111-121 choose the remedy per
+      precondition (not-a-repository: run from the repository root, no fetch;
+      unresolvable-base: fetch the supplied base or name a resolvable base);
+      displayValue (45-46) redacts a value that starts with "/" or "~";
+      cannotClassify and the malformed-invocation line are bounded through
+      boundMessage (96, 150). TC-025 step 5, TC-026 and TC-027 assert the new
+      wording and the redaction. Residual: finding F-16 below.
+  - id: F-9
+    disposition: closed
+    evidence: >-
+      doc/spec/features/feature-privacy-guard.md:163 names the set as the
+      committed and working-tree changes against the merge base plus
+      untracked-but-not-ignored files.
+  - id: F-10
+    disposition: closed
+    evidence: >-
+      (a) TC-CHGSET-010's mutant is a swap and the case asserts both the
+      release-affecting and the documentation rows mismatch
+      (changeset-classification.test.ts:204-222); (b) TC-057 asserts the
+      milestone tripwire and memory index expressions and the tripwire member
+      (changeset-precheck-wiring.test.ts:405-409); (c) TC-080 asserts the root
+      importer's devDependency set (285-290); (d) GH423_RECORDER is removed
+      (changeset-precheck.test.ts:375-378); (e) shapeArmOutcome is documented
+      as validating only when a changeset was added and names no
+      classification (privacy-release.test.ts:229-243, commit aac815596).
+  - id: F-11
+    disposition: accepted-deferral
+    evidence: >-
+      TDR-0083 carries an "owner-acceptance correction list" section (lines
+      599-607) naming the stale line anchors and revision citations, with the
+      rule that record corrections happen at acceptance; its stated anchors
+      were re-read and match (AGGREGATE line 29, PINNED_CHECK line 21, the
+      milestone group from line 30). The record stays Proposed with a null
+      decision_date. Nit recorded as finding F-19 below.
+  - id: F-12
+    disposition: accepted-deferral
+    evidence: >-
+      The pm-notes phase-9 note records F-12 as deferred with its reason (the
+      commit primitive derives the subject from the staged path; a primitive
+      follow-up, no part of this change). The two remediation commits carry the
+      same path-derived subject and pass the branch-range lint (26 commits,
+      0 offending).
+  - id: F-13
+    disposition: closed
+    evidence: >-
+      Declared residual: feature-privacy-guard.md:163 states that an untracked
+      .changeset/*.md counts as added changeset and that CI answers from the
+      committed state; TC-CHGSET-030 arm E (changeset-precheck.test.ts:487-502)
+      proves the local verdict (exit 0, "1 changeset").
+  - id: F-14
+    disposition: closed
+    evidence: >-
+      TC-CHGSET-029 removes its stub directory in a finally
+      (changeset-precheck.test.ts:359-417) and TC-CHGSET-056 likewise
+      (changeset-precheck-wiring.test.ts:346-377). A run of both suites left
+      the gate-423-stubs / gate-423-pnpmstub count unchanged (11 before, 11
+      after: the stale directories of earlier runs), and no new gate-423
+      fixture directory remained.
+findings:
+  - id: F-15
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/gate/battery-durations.ts:1443
+    message: >-
+      The empty-diagnostic fallback is applied to every child status, but only
+      statuses 1 and 2 carry a cannot-classify verdict: a child that exits 0
+      without printing yields the answer {verdict: satisfied, exitCode: 0,
+      message: "cannot-classify: the changeset pre-check exited without a
+      diagnostic; ..."}. Reproduced on the real run entry with a PATH shim
+      whose bun exits 0 silently: stderr prints the cannot-classify line, the
+      exit code is 0 and the battery runs. Unreachable with the delivered entry
+      (it always prints), but the gate log then says cannot-classify on a
+      passing run, which DEC-3 forbids in the text a lane reads. Introduced by
+      the phase-9 fallback.
+    suggestion: >-
+      Choose the fallback per status: a satisfied-worded line for status 0 (or
+      fail closed as cannot-classify if a silent child is to be refused), the
+      cannot-classify wording otherwise; assert all three arms (see F-18).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-16
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/changeset-precheck.ts:45
+    message: >-
+      displayValue redacts only a value that itself starts with "/" or "~", so
+      the --base=<value> spelling is checked as one token and echoed verbatim:
+      `--base=/tmp/not-a-ref` prints `unrecognised argument
+      "--base=/tmp/not-a-ref"; only --base <ref> is accepted` (reproduced; the
+      same holds for `--base=~/x` and for `--base --/abs/path`). The exit code
+      is 2 and the space-separated spelling is redacted, so phase 9's exit
+      criterion holds for the tested form only; NFR-3 ("no absolute path in the
+      output") is missed for this one.
+    suggestion: >-
+      In parseArguments, split a token on its first "=" (or accept
+      --base=<ref> as the flag) and apply displayValue to the value part; add
+      the `--base=/tmp/x` form to TC-CHGSET-025 step 5.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-17
+    severity: low
+    confidence: high
+    category: correctness
+    location: tests/checks/privacy-release.test.ts:25
+    message: >-
+      The release suite's own added-changeset read (addedChangesetPathsIn: git
+      diff --name-status and git ls-files --others) still inherits
+      core.quotePath, so a non-ASCII-named added changeset is returned
+      C-quoted (probe: `".changeset/caf\303\251-minor.md"` while the core
+      returns the real path). The delivery TC-CHGSET-030 arm D now proves
+      satisfied at the pre-check therefore fails TC-RELEASE-001's changeset arm
+      at existsSync (line 265) after the battery: the two surfaces disagree
+      (G-5) on the one input F-3 fixed for the core. Pre-existing in the suite,
+      surfaced by the remediation; contrived input (changeset names are ASCII
+      by convention) and the suite still blocks, so the failure is in the safe
+      direction.
+    suggestion: >-
+      Run the suite's two reads (and ls-tree) with -c core.quotePath=false and
+      add one non-ASCII-named added-changeset arm to TC-CHGSET-045 or
+      TC-CHGSET-071; an untracked non-ASCII arm in TC-CHGSET-030 would also
+      cover the ls-files read, which arm D leaves untested.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-18
+    severity: low
+    confidence: high
+    category: testing
+    location: tests/gate/changeset-precheck-wiring.test.ts:121
+    message: >-
+      The two runner behaviours phase 9 added have no assertion: TC-CHGSET-052
+      and -053 pass a writeDiagnostic that discards every line, so the
+      forwarding of the satisfied message is unproven, and no case drives the
+      spawn-failure or empty-diagnostic arm of spawnPreCheck (this review
+      verified both only by probes). A regression there would be silent.
+    suggestion: >-
+      Capture writeDiagnostic in TC-052 and assert the satisfied message is
+      written once; in TC-054's process-level harness run the real run entry
+      once with a PATH that lacks bun (expect exit 2, "could not be spawned",
+      no table, no timing file) and once with a bun shim that exits silently.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-19
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-02--GH-423--release-gate-docs-only/chg-GH-423-spec.md:134
+    message: >-
+      Record wording left behind by the cause-specific remedy: spec F-2 (line
+      134) and the plan's phase-3 comment (line 486) still say the
+      cannot-classify message "names the one remedy (fetch or name a
+      resolvable base)", while the delivered not-a-repository message names the
+      repository root and no fetch (test plan 1.5 and the current-truth pages
+      already match the code). Also TDR-0083's correction list, item 2, cites
+      "the current revisions at review iteration 1" as test plan v1.5 and plan
+      v1.4, which are the remediation-time revisions (iteration 1 saw 1.4 and
+      v1.3; the plan is v1.5 now); harmless, since the list defers to the
+      revisions current at acceptance.
+    suggestion: >-
+      Optional one-clause alignment at the next touch of the spec or plan; fix
+      the list's wording in the same owner-acceptance pass it schedules.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-20
+    severity: info
+    confidence: high
+    category: performance
+    location: scripts/checks/changeset/classification.ts:217
+    message: >-
+      boundMessage shortens the message by one UTF-16 unit per iteration, so a
+      long refusal costs quadratic time: one 120 000-byte malformed argument
+      took about 1.25 s per invocation (about 40 ms normally). The output stays
+      at the 2 048-byte budget and the exit code is 2; NFR-1 binds the
+      missing-changeset case, so no contract is breached.
+    suggestion: >-
+      Optional: cut by byte budget (measure the prefix once, or bisect) instead
+      of one unit per iteration.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-21
+    severity: info
+    confidence: high
+    category: correctness
+    location: scripts/checks/changeset-precheck.ts:116
+    message: >-
+      Two unresolvable-base variants that are not about the base ("the diff
+      against X could not be read", "the untracked file list could not be
+      read") still receive the fetch remedy ("fetch it (git fetch ...)"), which
+      cannot remedy a failed git diff or ls-files. Pre-existing mapping
+      outside the three declared preconditions of F-8; not reachable in normal
+      operation.
+    suggestion: >-
+      Optional: a third remedy kind for a failed read ("re-run from the
+      repository root; if it persists, inspect the repository with git status").
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-02T21:48:14Z
+next_step: PROCEED

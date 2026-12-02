@@ -12,6 +12,7 @@ claude:
 
 <purpose>
 Run the IMPLEMENTATION PLAN phase-by-phase for a tracked change. Record each plan phase's evidence as a pm-notes `notes:` entry and commit through the `commit` primitive after every finished phase; at the lifecycle boundary run `phase complete <workItemRef> delivery`. Automatically resumes from the first phase without recorded evidence on subsequent invocations.
+Add the delivery's changeset before the first gate run, so a plan phase that edits release-affecting surface is not failed by a missing changeset after a battery run.
 </purpose>
 
 <command>

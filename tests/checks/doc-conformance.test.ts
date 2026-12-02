@@ -158,6 +158,7 @@ const DOC_REQUIREMENTS: readonly {
       "open-items.yaml",
       "deliver-ticket.sh",
       "ceo-loop.sh",
+      "changeset before the first gate run",
     ],
     stale: [
       "all commits route through `@committer`",

@@ -53,6 +53,7 @@ Determine which quality gates command to run:
 - If quality gates fail, prominently surface:
   - which gate(s) failed
   - pointers mentioned by `quality-gates.sh` (e.g., `tmp/playwright-report`, `tmp/playwright-report/ai-failures.jsonl`)
+- If the changeset pre-check fails, add the delivery's changeset before the first gate run and re-run; do not investigate it as a test failure.
 </behavior>
 
 <notes>

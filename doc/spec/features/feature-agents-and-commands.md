@@ -6,12 +6,13 @@ ados_distribution: internal
 id: SPEC-AGENTS-AND-COMMANDS
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 owners: ["engineering"]
 service: delivery-os
-summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions, a precise two-layer model-configuration mechanism, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow, and the deterministic prompt, help/guide, and document conformance scans that enforce them."
+summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions, a precise two-layer model-configuration mechanism, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow (including the changeset-before-the-first-gate-run order the delivery and gate surfaces state, with the neutral runner carrying no guidance rule), and the deterministic prompt, help/guide, and document conformance scans that enforce them."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-422", "GH-434"]
+  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-422", "GH-434", "GH-423"]
+  related_decisions: ["TDR-0083"]
   guides:
     - "doc/guides/opencode-model-configuration.md"
 ---
@@ -90,6 +91,7 @@ The lifecycle prompts are product code and follow these invariants. They are mac
 - **Lane-side push.** The `pm` definition's `pr_creation` step orders pull request → pm-notes URL note → `phase complete <ref> pr_creation` → `push <workItemRef>` → `sync <workItemRef> --check` → the final message → stop, and the built lifecycle prompt carries one sentence stating the same rule. The push follows the phase completion so the commit pushed is the lane's actual last commit; the final message names the pull request URL, the push outcome, the sync outcome, and the CI decision label, names the cause on a refusal, and never claims the branch is on the remote; the lane never retries, forces, authors a commit, or reopens a phase. Both surfaces are asserted separately by the repository's own check, and the command's grammar, resolution, and answer contract are the [push reference page](../../planning/oss-tooling/milestones/m4/commands/push.md).
 - **Sync-first tail.** The same `pr_creation` step runs `sync <workItemRef>` before the pull request, and the built lifecycle prompt carries the same rule. The step keys the evidence sequence on the answer's `consumed` member — never on `iteration` — so when the lane's `dispatch.lane-sync` family records a consumed iteration (this invocation completed a merge, or an earlier one did) and no pull request exists yet, the lane re-runs the post-sync commit-range gate over the current range, pushes the synced head with `push <workItemRef>`, and reads CI through `verify gates <workItemRef> --head <sha>` within `lane.ci-wait`, in that order, before the pull request. A never-synced lane whose answer is `up-to-date` with `consumed: false` runs none of the three and keeps the delivered tail. A gate `FAIL` or unresolved `ERROR`, a refused push, and a red, pending, or unknown CI each stop with no pull request; a CI read that reaches its bound names the `lane.ci-wait` remedy (raise it and re-run the tail; the lane is not re-synced). The command's grammar, refusals, and answer contract are the [sync reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md).
 - **Self-description.** Every prompt-required command has a `--help` surface and a reference page; see [CLI Entrypoint and Self-Description](feature-cli-entrypoint.md).
+- **Changeset before the first gate run.** The delivery surfaces state one order: a delivery adds its changeset before its first gate run, so a plan phase that edits release-affecting surface is not failed by a missing changeset after a battery run. `@coder` carries it as a delivery obligation, `/run-plan` as the per-plan-phase instruction, and `/check` and `/check-fix` as the response to a failed changeset pre-check — add the changeset and re-run rather than investigate it as a test failure. The four surfaces state the same rule in their own register, the generated Claude Code counterparts carry the same instruction as their sources, and the human lifecycle guide states it in exactly one sentence inside its `### 6) delivery` section. `@runner` stays a neutral executor and carries no guidance rule: it runs what it is told, and the pre-check's own message names the cause and the remedy. The boundary, the pre-check's three exits, and the presence-versus-shape split are specified in [Quality Gates and PR/MR Workflow](feature-quality-gates-and-pr.md); the durable decision is [TDR-0083](../../decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md).
 
 ### Prompt and document conformance (F-9)
 
@@ -157,6 +159,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 | CI | Prompt invariants | `bun run scripts/checks/prompt-conformance.ts` fails on a rule match, a missing required phrase, or a retired literal; `pnpm check` also runs it |
 | CI | Help/guide coverage | `bun run scripts/checks/help-guide-coverage.ts` fails on a missing page or a page without `--help`/`--version` |
 | CI | Current-truth phrases | `tests/checks/doc-conformance.test.ts` fails on a stale or missing phrase-table phrase |
+| CI | Changeset-before-the-gate guidance | `tests/checks/changeset-lifecycle-guidance.test.ts` pins the phrase on the four sources and the four generated counterparts, and pins exactly one occurrence inside the guide's `### 6) delivery` section with none in its `**Delivery mode**` block; removing a phrase from a copy fails by name |
 | CI | Committed binding block | `scripts/checks/harness-seat-binding.ts` (through `pnpm check` and the `ts-invariants` job) fails on a model literal, a legacy seat-family name, a missing roster entry, a mistyped name, a second discovered configuration, or an agent definition no profile binds |
 | Manual | Model-config understanding | Read `.opencode/opencode.jsonc` + `opencode-model-configuration.md` |
 

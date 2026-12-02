@@ -12,17 +12,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
+  ALTERNATE_AGGREGATES,
+  NAMED_CHECKS,
+  validate as validateScriptSurface,
+} from "../../scripts/checks/script-surface";
+import {
   DATA_FILE_RELATIVE,
   declareAffected,
   renderTable,
   TIMING_FLAGS,
   TIMING_PATH_RELATIVE,
 } from "../../scripts/gate/battery-durations";
-import {
-  ALTERNATE_AGGREGATES,
-  NAMED_CHECKS,
-  validate as validateScriptSurface,
-} from "../../scripts/checks/script-surface";
 
 const ROOT = process.cwd();
 const TOOL_PATH = "scripts/gate/battery-durations.ts";
@@ -111,11 +111,20 @@ describe("TC-GWIRE-002 the aggregate check keeps its pins and script-surface is 
     expect(aggregate).toContain("pnpm test");
     expect(aggregate).toContain("pnpm check:boundaries");
     const steps = aggregate.split(" && ");
-    // The sixteen-step aggregate is the repository's; `id-prefix-register` and
-    // `harness-seat-binding` are its two invariant steps between the namespace
-    // tree and the prompt-conformance scan.
-    expect(steps.length).toBe(16);
-    expect(steps.slice(0, NAMED_CHECKS.length)).toEqual(NAMED_CHECKS.map((name) => `pnpm ${name}`));
+    // The seventeen-step aggregate is the repository's; the pre-check step sits
+    // between typecheck and the test step. The first-five slice is superseded by
+    // an order assertion because the pre-check step is not one of the five named
+    // checks and would break a positional slice.
+    expect(steps.length).toBe(17);
+    const PRECHECK_STEP = "bun run scripts/checks/changeset-precheck.ts";
+    expect(steps.filter((step) => step === PRECHECK_STEP)).toHaveLength(1);
+    expect(steps.indexOf(PRECHECK_STEP)).toBeLessThan(steps.indexOf("pnpm test"));
+    let cursor = -1;
+    for (const name of NAMED_CHECKS) {
+      const index = steps.findIndex((step, at) => at > cursor && step.includes(name));
+      expect(index, name).toBeGreaterThan(cursor);
+      cursor = index;
+    }
     expect(aggregate).not.toContain("scripts/gate/");
   });
 
