@@ -12,7 +12,7 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-02T19:11:22.692Z }
   specification: { started: null, completed: 2026-12-02T19:24:23.571Z }
-  test_planning: { started: null, completed: null }
+  test_planning: { started: null, completed: 2026-12-02T19:26:32.411Z }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -141,5 +141,54 @@ notes:
       before the phase commit, which is cheaper than a DoR round. Improvement:
       when a ticket states a hard numeric bound, the spec's KPI, NFR, AC and
       risk rows should be cross-checked against it before the phase closes.
+    type: retro
+    date: "2026-12-02"
+  - text: >-
+      Phase 3 (test planning) COMPLETE. chg-GH-423-test-plan.md authored: 50
+      cases (TC-CHGSET-001..080, gapped by group), all 14 acceptance criteria
+      covered, zero orphans, zero TODO rows. Groups: classification core (pure,
+      in-process, mutation probes over a data-driven boundary table), pre-check
+      CLI contract (hermetic mkdtemp+git fixture repos, three-way exit contract,
+      bounded message, latency case, determinism), release-suite adoption
+      (shared classification; division of responsibility proved — two changesets
+      or a wrong-shaped changeset pass the pre-check and fail the suite), wiring
+      (runner seam plus production wiring on the run command path so the eight
+      delivered TC-RUN cases stay green; aggregate step position and stop
+      semantics; four aggregate literals re-pinned with intent preserved; 17
+      steps), lifecycle guidance (declared phrase contract in the existing
+      doc-conformance and lifecycle inventory tables, plus source↔generated
+      plugin parity), and this delivery's own release metadata. Two cases are
+      delivery-time manual (the suite run and the gh-424 pre-existing check) and
+      the post-merge CI verdict is recorded as a review-time obligation.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Spec reopen closed. Test-plan authoring found three specification gaps:
+      rename/deletion semantics were undefined in the changed-path set, Appendix
+      A named a nonexistent scripts/checks/privacy-release.test.ts, and
+      path-order independence had no acceptance criterion. `phase reopen GH-423
+      specification` was run (reason recorded in the registry), the spec was
+      corrected to revision 1.1 (rename contributes both endpoints or a deletion
+      plus an addition; a deletion is one changed path at the deleted path;
+      AC-F5-1 now states order independence; the appendix names
+      tests/checks/privacy-release.test.ts; AC count stays 14), and `phase
+      complete GH-423 specification` landed 5e7ded596. The test plan was then
+      aligned: OQ-1/OQ-2 resolved, OQ-3/OQ-6 closed, OQ-4 (latency measurement
+      isolation) and OQ-5 (AC-F3-2 decomposition) remain non-blocking and are
+      owned by the plan and the readiness gate. The test-plan artifact was
+      parked under tmp/ across the specification re-completion so its bytes did
+      not land in the wrong phase commit, then restored; git status confirmed
+      the phase commit staged only pm-notes and the spec.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      Retro (phase 3): the specification's changed-path contract was
+      underspecified for renames and deletions, which only the test plan's
+      boundary table exposed; that cost one reopen + one re-completion cycle
+      (2c7697980 → 5e7ded596). Improvement: when a spec defines a diff-derived
+      set, it should state the representation of deletions, renames, and
+      untracked paths up front, because a test plan derives one case per
+      representation. The parking/restore step kept the phase commit clean and
+      is worth reusing whenever a later phase's artifact is authored early.
     type: retro
     date: "2026-12-02"
