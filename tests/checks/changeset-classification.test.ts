@@ -8,11 +8,16 @@
  * reads a temp fixture repository, never this repository's branch state.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   CLASSIFICATION_MODULE,
+  CLASSIFICATION_MODULE_PATH,
   type ClassificationModule,
   createReleaseRepo,
   makeClassificationMutant,
+  PRECHECK_PATH,
+  ROOT,
   tableMismatches,
 } from "./changeset-support";
 
@@ -311,5 +316,25 @@ describe("TC-CHGSET-013 classification is independent of path order and duplicat
     }
     // Duplicates do not inflate the count the message prints.
     expect(first.releaseAffecting).toHaveLength(3);
+  });
+});
+
+describe("TC-CHGSET-080 the dependency and import floor", () => {
+  test("the core and the entry import only node builtins and relative modules", () => {
+    const specifiers: string[] = [];
+    for (const relative of [CLASSIFICATION_MODULE_PATH, PRECHECK_PATH]) {
+      const source = readFileSync(join(ROOT, relative), "utf8");
+      for (const match of source.matchAll(/(?:from|import)\s+"([^"]+)"/g)) {
+        specifiers.push(match[1] ?? "");
+      }
+    }
+    expect(specifiers.length).toBeGreaterThan(0);
+    for (const specifier of specifiers) {
+      const allowed =
+        specifier.startsWith("node:") || specifier.startsWith("./") || specifier.startsWith("../");
+      expect(allowed, specifier).toBe(true);
+      expect(specifier).not.toContain("dist/");
+      expect(specifier).not.toContain("@delivery-os/");
+    }
   });
 });

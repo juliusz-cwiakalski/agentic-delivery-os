@@ -458,3 +458,22 @@ notes:
       fail; git diff --check clean. Nothing authored, staged or committed.
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 2 (classification core) COMPLETE, commit 91618c3ae. Landed
+      scripts/checks/changeset/classification.ts (a subdirectory library, so
+      ci-topology does not scan it), tests/checks/changeset-classification.test.ts
+      (TC-CHGSET-001..013) and tests/checks/changeset-support.ts (hermetic
+      createReleaseRepo, runPrecheck, makeClassificationMutant). Verified:
+      TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/changeset-classification.test.ts -> 13 pass, 0 fail;
+      pnpm typecheck green; pnpm lint exit 0; new-code-naming OK;
+      namespace-tree OK; script-surface OK; ci-topology OK (the core is in a
+      subdirectory and the top-level entry lands in phase 3); git diff --check
+      clean. The core exports the DOC-1..DOC-5 table and BOUNDARY_CASES as
+      data, classifyChangedPaths (sorted, deduplicated release-affecting
+      subset), renderMissingChangesetMessage (10-path bound, +N more, 2 KiB),
+      BASE_ANCHOR = origin/main-tools and readChangedPaths (--no-renames so a
+      rename yields both endpoints; one path per deletion; untracked via
+      ls-files --others --exclude-standard).
+    type: info
+    date: "2026-12-02"
