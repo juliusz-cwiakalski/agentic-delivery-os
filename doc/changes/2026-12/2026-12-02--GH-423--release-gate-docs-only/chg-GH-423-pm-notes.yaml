@@ -18,7 +18,7 @@ phases:
   delivery: { started: null, completed: 2026-12-02T21:08:00.348Z }
   system_spec_update: { started: null, completed: 2026-12-02T21:13:56.587Z }
   review_fix: { started: null, completed: 2026-12-02T21:49:40.729Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-02T22:14:28.612Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 
@@ -787,5 +787,29 @@ notes:
       ~1.25 s on a 120 KB malformed argument); F-21 the two failed-read
       unresolvable-base variants still get the fetch remedy. These ride the PR
       body as declared residuals.
+    type: info
+    date: "2026-12-02"
+  - text: >-
+      QUALITY GATES PASS (2026-12-02). `TMPDIR=$PWD/tmp/tmpdir pnpm check` exit
+      0 after 1 192 s (19m52s): battery 14 223 pass / 4 skip / 0 fail across 14
+      227 tests in 1 685 files, and every aggregate step green (lint,
+      format:check, typecheck for the six workspaces plus the tests TS project,
+      build, test, check:boundaries 562 modules / 1 843 dependencies, memory
+      records=3 areas=8 errors=0, forbidden-literals 0, vocabulary-prose 0,
+      namespace-tree, id-prefix-register, harness-seat-binding,
+      prompt-conformance 7 prompts, help-guide-coverage, exports-parity 5
+      publishables). The aggregate's own pre-check step answered "satisfied: 1
+      changeset(s) added against origin/main-tools, 48 changed path(s)". Four
+      tests were skipped; the default reporter does not name them (disclosed,
+      not investigated further; the same count appears on the base branch's
+      battery). Informational only: 14 files exceeded the 0.1-minute per-file
+      report target (report-only by TDR-0081). BRANCH-RANGE COMMIT-MESSAGE GATE:
+      `./scripts/lint-commit-range.sh --base origin/main-tools` exit 0 — VERDICT
+      PASS, 27 commits in range, 0 offending commits, 0 distinct rules hit, mode
+      none (no remediation), base resolved explicitly (merge-base db6529f74),
+      binary node_modules/.bin/commitlint, origin repository-local. No
+      environment refusal in either gate. Logs:
+      tmp/run-logs-runner/2026-12-02/gh423-quality-gates-pnpm-check.log and
+      gh423-quality-gates-range-lint.log.
     type: info
     date: "2026-12-02"
