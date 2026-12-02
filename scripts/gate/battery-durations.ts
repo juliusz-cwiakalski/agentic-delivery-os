@@ -16,6 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
 /** The scratch timing file, repository-relative (under the git-ignored `tmp/`). */
@@ -44,7 +45,13 @@ export const EMPTY_TIMING_DOCUMENT = '{"version":1,"files":{}}';
 /** The timing-document version this tool understands. */
 export const SUPPORTED_TIMING_VERSION = 1;
 
-/** The exit code a documented pre-spawn failure exits with. */
+/**
+ * The exit code a documented pre-spawn failure exits with.
+ *
+ * On the pre-check arm a `cannot-classify` answer propagates as this code, and
+ * a `missing-changeset` answer exits with the pre-check's own code (1), which on
+ * that arm also means a gate precondition failed and no test ran.
+ */
 export const PRE_SPAWN_FAILURE_EXIT_CODE = 2;
 
 /** The field the target budget is read from. */
@@ -397,12 +404,26 @@ export type ChildRunResult = { readonly code: number };
 
 export type ChildRunner = (input: ChildRunInput) => ChildRunResult | Promise<ChildRunResult>;
 
+/** The pre-check's verdict vocabulary. */
+export type PreCheckVerdict = "satisfied" | "missing-changeset" | "cannot-classify";
+
+/** One pre-check answer: the verdict, the code to propagate, and its message. */
+export type PreCheckAnswer = {
+  readonly verdict: PreCheckVerdict;
+  readonly exitCode: 0 | 1 | 2;
+  readonly message: string;
+};
+
+/** The injectable pre-check seam; production spawns the real entry. */
+export type PreCheck = (input: { readonly root: string }) => PreCheckAnswer;
+
 /** The wrapper's injectable seams; production wires the real filesystem and child. */
 export type RunOptions = {
   readonly root?: string;
   readonly arguments?: readonly string[];
   readonly budgetOverrideMs?: number;
   readonly childRunner?: ChildRunner;
+  readonly preCheck?: PreCheck;
   readonly loadMap?: (path: string) => string | undefined;
   readonly ensureDirectory?: (absolutePath: string) => void;
   readonly writeTimingText?: (absolutePath: string, text: string) => void;
@@ -533,6 +554,14 @@ const reportTiming = (input: ReportInput): ReportOutcome => {
 /**
  * Run the battery once through the timing wrapper.
  *
+ * When a `preCheck` seam is supplied it answers before anything is prepared: a
+ * `missing-changeset` or `cannot-classify` answer stops the run with the
+ * pre-check's own exit code and message, spawns no child, prints no table, and
+ * writes no timing file; on that arm exit 1 also means a gate precondition
+ * failed and no test ran, while 2 keeps its meaning for `cannot-classify` and
+ * the existing pre-spawn refusals. A `satisfied` answer proceeds to the single
+ * unchanged test spawn.
+ *
  * The scratch file is truncated to the canonical empty document before the
  * spawn, exactly one `bun test` child runs with the wrapper's timing flags plus
  * any forwarded positionals, the table is rendered on green and on red, and the
@@ -556,6 +585,14 @@ export const runBattery = async (options: RunOptions = {}): Promise<RunOutcome> 
     const diagnostic = `battery-durations: "${forbidden}" would bypass or narrow the child and is refused`;
     writeDiagnostic(diagnostic);
     return { exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, diagnostic, childArguments: [] };
+  }
+
+  if (options.preCheck !== undefined) {
+    const answer = options.preCheck({ root });
+    if (answer.verdict !== "satisfied") {
+      writeDiagnostic(answer.message);
+      return { exitCode: answer.exitCode, diagnostic: answer.message, childArguments: [] };
+    }
   }
 
   const ensureDirectory = options.ensureDirectory ?? defaultEnsureDirectory;
@@ -1374,6 +1411,27 @@ const runRenderCommand = (arguments_: readonly string[]): number => {
   });
 };
 
+/**
+ * The real pre-check seam: spawn the entry as a child process, by a path
+ * resolved relative to this module and with `cwd = root`, so a fixture working
+ * directory still resolves it. It is never imported: this module's only
+ * non-builtin import stays `yaml`.
+ */
+const PRECHECK_ENTRY = fileURLToPath(new URL("../checks/changeset-precheck.ts", import.meta.url));
+
+const spawnPreCheck: PreCheck = (input) => {
+  const result = spawnSync("bun", ["run", PRECHECK_ENTRY], {
+    cwd: input.root,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const status = result.status ?? PRE_SPAWN_FAILURE_EXIT_CODE;
+  const message = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  if (status === 0) return { verdict: "satisfied", exitCode: 0, message };
+  if (status === 1) return { verdict: "missing-changeset", exitCode: 1, message };
+  return { verdict: "cannot-classify", exitCode: PRE_SPAWN_FAILURE_EXIT_CODE, message };
+};
+
 const runRunCommand = async (arguments_: readonly string[]): Promise<number> => {
   const forwarded: string[] = [];
   let budgetOverride: number | undefined;
@@ -1393,6 +1451,7 @@ const runRunCommand = async (arguments_: readonly string[]): Promise<number> => 
   }
   const outcome = await runBattery({
     arguments: forwarded,
+    preCheck: spawnPreCheck,
     ...(budgetOverride === undefined ? {} : { budgetOverrideMs: budgetOverride }),
   });
   return outcome.exitCode;

@@ -495,3 +495,18 @@ notes:
       not aggregate-invoked until phase 6).
     type: info
     date: "2026-12-02"
+  - text: >-
+      Plan phase 4 (release-suite adoption) COMPLETE, commit 7ec191542. The
+      release suite's docs-only escape now classifies through the shared core
+      (the `expect(publishable).toEqual([])` payload is gone, A-8) and exports
+      the pure `releaseVerdict` (TR-2) and `shapeArmOutcome`; its base is the
+      shared BASE_ANCHOR, so no second hard-coded base ref exists. Added
+      tests/checks/changeset-release-verdict.test.ts (TC-CHGSET-040..046, 071).
+      Verified: TMPDIR=$PWD/tmp/tmpdir bun test
+      changeset-release-verdict.test.ts privacy-release.test.ts -> 15 pass, 0
+      fail (8 verdict cases + 7 delivered release cases, deduplicated across
+      the two entries); pnpm lint exit 0; git diff --check clean.
+      install-lifecycle-minor.md is a valid five-package minor changeset and
+      git status --porcelain shows no edit to it (TC-071).
+    type: info
+    date: "2026-12-02"
