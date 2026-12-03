@@ -2,14 +2,57 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.4 (2026-12-03). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.6 (78 ACs: 77 in-change and the post-merge AC-G1-2;
+# Plan revision: v1.5 (2026-12-03). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.8 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
-# `chg-GH-435-test-plan.md` v1.4 as amended against spec v1.6 (82 TCs in 17
+# `chg-GH-435-test-plan.md` v1.6 as amended against spec v1.8 (82 TCs in 17
 # groups, each with its file, case name, command, expected exit and CI job). The
 # spec is the truth where the two differ; this plan declares phases and scope
 # only.
+#
+# WHAT MOVED AT v1.5 (spec v1.8, test plan v1.6; DoR iteration 4,
+# `readiness-review/readiness-iter-4.md`, findings 1, 2, 3, 4 and 6), and
+# nothing else. No phase, no AC and no TC changes owner: the plan still holds 14
+# phases, and the ledger still names 78 ACs and 82 TCs, each exactly once.
+#   - Finding 1 (the disclosure's carrier per surface). Phase 5 names the
+#     carrier each surface declares, exactly as the specification does:
+#     `COMMIT_SCOPE_SOURCES`/`CommitScopeSource` gain `"contract-projection"`, so
+#     `CommitStagingPlan.scopeSource` carries it; `CommitEnvelopeData`'s
+#     `degradedScope` widens from `"plan-absent"` to
+#     `"plan-absent" | "contract-projection"` while the envelope gains no
+#     `scopeSource`; and `PhaseCommitData.commit`
+#     gains an optional `scopeSource`, so `phase complete` discloses the
+#     contract origin through its own field and not only through the commit
+#     envelope it embeds. `lint plan` and the ceremony tier READ the projection
+#     and carry no staging field. The seam returns provenance: `PlanArtifactRead`'s
+#     `ok: true` variant gains `origin`, typed `PlanArtifactOrigin`
+#     (`"plan-artifact" | "contract-projection"`), and a projected read reports
+#     `artifact: {kind: "yaml", path: "chg-<ref>-contract.yaml"}`, which
+#     `readPlanArtifact`, `readPlanContext`, `readPlanPhase`, the commit
+#     primitive and `phase complete` read instead of re-deriving the origin from
+#     `planPresent`. `CommitStagingPlan.scopeDegraded` reads `true` for
+#     `plan-absent` and `contract-projection` and `false` for `plan-phase` and
+#     `plan-union`. Phase 5's scope gains
+#     `packages/core/src/domain/commit-staging.ts`, because `computeStagingPlan`
+#     derives `scopeDegraded` from `scopeSource`; the declared-entry totals
+#     below are re-measured with that entry.
+#   - Finding 2 (the staged set). Phase 5's lifecycle paragraph and exit
+#     criterion state the delivered rule: a completion's declared scope is the
+#     mapped plan-phase scope union the change folder, so `specification`,
+#     `test_planning` and `delivery_planning` stage the change folder (the
+#     contract file and the pm-notes transition that very completion writes),
+#     `delivery` stages the contract's `work` paths union the change folder, and
+#     an untracked path outside both is the delivered `stray`, disclosed in
+#     `untrackedNotStaged` and never staged.
+#   - Finding 3. `feature-ceremony-runner.md`'s tier-source instruction in phase
+#     13 states the contract-wins rule: the projection whenever a contract
+#     exists, the plan document only when no contract exists.
+#   - Finding 4. The provenance above is re-stated against spec v1.8 and test
+#     plan v1.6, the versions this revision is authored from; AC-G1-8's ledger
+#     note cites the spec version that names AC-F7-5.
+#   - Finding 6. The shared-declaration sub-total reads the measured 48 with its
+#     count, and inventory (a)'s 47 stays the count-carrying membership.
 #
 # WHAT MOVED AT v1.4 (spec v1.6; DoR iteration 3,
 # `readiness-review/readiness-iter-3.md`, findings 3, 4, 5, 6, 12, 13, 14, 15
@@ -202,16 +245,22 @@
 # the phase's READ-AND-CLASSIFY block with `access: read`. Prose after the
 # annotation is rationale only.
 #
-# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT (v1.4). 411 declared
-# entries, 303 unique: 393 file entries (287 unique) and 18 folder entries
+# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT (v1.5). 412 declared
+# entries, 304 unique: 394 file entries (288 unique) and 18 folder entries
 # (16 unique). 71 paths are declared by more than one phase, each because two
 # phases edit different pins in the same file or a module gains a hook in a
 # later phase:
-# the 47-carrier prompt-required family (42 shared by phases 4 and 9 alone;
+# the prompt-required family, 48 shared files counted once each (42 files by
+# phases 4 and 9 alone;
 # `scripts/checks/forbidden-literals.registry.json`, `doc/00-index.md`,
 # `feature-cli-entrypoint.md`, `feature-agents-and-commands.md` and
-# `cli-command-registry.md` also by 13, and `tests/checks/doc-conformance.test.ts`
-# by 1, 4, 9 and 13); the three module registration surfaces
+# `cli-command-registry.md` also by 13; and `tests/checks/doc-conformance.test.ts`
+# by 1, 4, 9 and 13 — 42 + 5 + 1 = 48, counted once per file, never once per
+# declaration; the shared measure also counts the two declarer lists
+# `packages/cli/src/commands/index.ts` and `packages/cli/src/output/index.ts`,
+# which carry the family without carrying its count, so it is one more than
+# inventory (a)'s 47 count-carrying files, of which 46 are shared and one is
+# declared by a single phase); the three module registration surfaces
 # `packages/core/src/index.ts`, `tests/structure/inventory.json` and
 # `tests/structure/content-inventory.test.ts` (phases 2 to 9, every phase that
 # adds or widens a core export) and `packages/core/src/domain/index.ts`
@@ -475,7 +524,7 @@
 #   it once. AC-G1-14 is phase 7's by that rule (finding 18): its two
 #   deferral rows are proven by TC-LINT-007's verified-empty map read, which
 #   lands with the lint. AC-G1-8 is phase 5's by the same rule (v1.3, confirmed
-#   at v1.4): spec v1.6 names AC-F7-5 among the write-transaction roll-up's
+#   at v1.4): spec v1.8 names AC-F7-5 among the write-transaction roll-up's
 #   components, so the roll-up follows its last component to the projection
 #   phase, and phase 4's paragraph no longer names it.
 #   Phase 1 still authors TC-LINT-008, the 25-row table's exactness, and that
@@ -1278,28 +1327,61 @@ phases:
     #     both reads the contract and a migrated change's leftover plan is never
     #     its scope source (DEC-22); a folder holding neither stays
     #     `plan-absent`.
-    #   - The four tool consumers read the same projection and disclose its
-    #     origin: the commit primitive
+    #   - The four tool consumers read the same projection: the commit primitive
     #     (`packages/cli/src/commands/commit.ts`, lines 154
-    #     and 388 to 433: `degradedScope` gains the contract origin beside
-    #     `plan-absent`), `phase complete` (`packages/cli/src/commands/phase.ts`),
+    #     and 388 to 433), `phase complete` (`packages/cli/src/commands/phase.ts`),
     #     `lint plan` (`packages/cli/src/commands/lint.ts` and
     #     `packages/core/src/domain/plan-validate.ts`, which answers
     #     `plan.artifact.missing` for a folder without a plan today), and the
     #     ceremony tier (`packages/core/src/domain/ceremony-tier.ts` and its
     #     plan read in `packages/adapters/src/file/ceremony-tier-context.ts`).
-    #     The disclosure shape is declared once in
-    #     `packages/core/src/contracts/commit.ts`: `scopeSource` and
-    #     `degradedScope` read `"contract-projection"`, widening
-    #     `CommitEnvelopeData.degradedScope` and `COMMIT_SCOPE_SOURCES`.
-    #   - The lifecycle mapping (DM-10), stated and proven, not widened:
-    #     `delivery` resolves to the projected work paths, while
-    #     `specification`, `test_planning` and `delivery_planning` stage the
-    #     contract file in the change folder — the first two have no lifecycle
-    #     plan kind and the third maps to a `planning` phase the projection never
-    #     emits, so each stages `plan-absent`, where the changed file is the
-    #     contract file and no work path is admissible. No lifecycle kind is
-    #     added.
+    #     The two staging surfaces disclose the origin through the carriers
+    #     declared next; `lint plan` and the ceremony tier read the projection
+    #     and carry no staging field.
+    #   - THE DISCLOSURE CARRIER PER SURFACE, declared once in
+    #     `packages/core/src/contracts/commit.ts`:
+    #     `COMMIT_SCOPE_SOURCES`/`CommitScopeSource` gain
+    #     `"contract-projection"`, so `CommitStagingPlan.scopeSource` carries it;
+    #     `CommitEnvelopeData`'s `degradedScope` widens from `"plan-absent"` to
+    #     `"plan-absent" | "contract-projection"` and the envelope gains no
+    #     `scopeSource`; and `PhaseCommitData.commit` gains an optional
+    #     `scopeSource` of type `CommitScopeSource`, carrying the source the
+    #     completion passed to the act, so a `phase complete` discloses the
+    #     contract origin through its own field and not only through the commit
+    #     envelope it embeds, and the `plan-phase` and `plan-absent` completions
+    #     disclose on the same field.
+    #   - `packages/core/src/domain/commit-staging.ts`: `computeStagingPlan`
+    #     derives `scopeDegraded` from `scopeSource` (line 77), so the widened
+    #     enum reaches that derivation; `scopeDegraded` must read `true` for
+    #     `plan-absent` and `contract-projection` and `false` for `plan-phase`
+    #     and `plan-union`, never treating the projection as a fully resolved
+    #     scope.
+    #   - THE SEAM RETURNS PROVENANCE, so no consumer re-derives it from
+    #     `planPresent`: `PlanArtifactRead`'s `ok: true` variant in
+    #     `packages/core/src/contracts/plan.ts` gains `origin`, typed
+    #     `PlanArtifactOrigin` — `"plan-artifact"` for a document read from disk
+    #     and `"contract-projection"` for a plan synthesized from the contract —
+    #     and a projected read returns
+    #     `artifact: {kind: "yaml", path: "chg-<ref>-contract.yaml"}` with the
+    #     synthesized plan text, so the artifact path `plan validate` echoes names
+    #     the contract the plan came from; the `absent` and `unreadable` variants
+    #     are unchanged. `packages/adapters/src/file/plan-artifact.ts` returns it;
+    #     `readPlanContext` and `readPlanPhase` in `packages/cli/src/edge.ts` (and
+    #     the extension type in `packages/cli/src/commands/phase.ts`) carry
+    #     `origin` beside `planPresent` and the phases; and the commit primitive
+    #     and `phase complete` derive `scopeSource` from it. Without that signal
+    #     both would disclose `plan-phase` or `plan-absent` and never
+    #     `contract-projection`.
+    #   - The lifecycle mapping, stated and proven, not widened: a completion's
+    #     declared scope is the mapped plan-phase scope UNION the change folder,
+    #     and the projection contributes no plan phase for the non-delivery
+    #     lifecycles. `specification`, `test_planning` and `delivery_planning`
+    #     therefore stage the change folder, where the contract file and the
+    #     pm-notes transition this very completion writes are the changed
+    #     artifacts; `delivery` stages the contract's `work` paths union the
+    #     change folder; and an untracked path outside both is the delivered
+    #     `stray`, disclosed in `untrackedNotStaged` and never staged. No
+    #     lifecycle kind is added.
     #   - `packages/cli/src/edge.ts` composes the scope source
     #     (`readPlanArtifact` at lines 921 and 3758); `packages/core/src/index.ts`
     #     re-exports the projection and the disclosure type.
@@ -1325,6 +1407,7 @@ phases:
         - packages/core/src/contracts/commit.ts  # access: write, edit: modify (the scope-source enum and the `degradedScope` disclosure live here, not in the plan contract)
         - packages/adapters/src/file/ceremony-tier-context.ts  # access: write, edit: modify (the ceremony tier's plan read)
         - packages/core/src/domain/plan-validate.ts  # access: write, edit: modify
+        - packages/core/src/domain/commit-staging.ts  # access: write, edit: modify (the widened scope-source enum reaches the `scopeDegraded` derivation at line 77)
         - packages/core/src/domain/ceremony-tier.ts  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
         - packages/core/src/index.ts  # access: write, edit: modify
@@ -1362,10 +1445,11 @@ phases:
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
       - "every verify line exits 0, including the three touched layers run whole"
-      - "the scope source reads the contract's work paths with their edit values as the declared scope of a contract-only change and discloses the origin as contract rather than a plan (TC-WRITE-006 step 1)"
-      - "a file inside a declared path is staged by the delivered commit primitive and committed; in the temporary repository the four lifecycle phases resolve their scope explicitly — `specification`, `test_planning` and `delivery_planning` stage the contract file in the change folder, and `delivery` stages a file inside the contract's work paths (steps 2 and 3)"
-      - "a file outside every declared path is refused with the delivered scope refusal, with zero staged bytes outside the scope and no commit (step 4)"
-      - "lint plan, the plan verdicts and the ceremony tier read the same projection with `scopeSource` and `degradedScope` `\"contract-projection\"`, no plan artifact is created, and no phase claims the withdrawn scheduler or queue as a reader (step 5)"
+      - "the scope source reads the contract's work paths with their edit values as the declared scope of a contract-only change: `PlanArtifactRead`'s `ok: true` read reports `origin: \"contract-projection\"` and `artifact: {kind: \"yaml\", path: \"chg-<ref>-contract.yaml\"}`, so the commit primitive and `phase complete` name the projection and never fall back to `plan-phase` or `plan-absent` (TC-WRITE-006 step 1)"
+      - "a file inside a declared path is staged by the delivered commit primitive and committed; in the temporary repository the four lifecycle phases resolve their scope explicitly — `specification`, `test_planning` and `delivery_planning` stage the change folder (the projection adds no plan phase for them, so the contract file and the pm-notes transition that completion writes are the changed artifacts) and `delivery` stages the contract's `work` paths union the change folder (steps 2 and 3)"
+      - "an untracked file outside both the contract's `work` paths and the change folder is excluded as `stray` and disclosed in `untrackedNotStaged`, with zero staged bytes outside the scope and no commit, and a completion left with nothing stageable is `commit.staging-blocked-untracked` (step 4)"
+      - "`lint plan` and the ceremony tier read the same projection — a contract-only folder resolves a valid plan instead of `plan.artifact.missing`, `plan validate` names the artifact path the synthesized plan reports, and the tier reads the projected `tier` — with no staging field added to either verdict; the staging surfaces that carry `scopeSource` and `degradedScope` `\"contract-projection\"` are the commit envelope and `phase complete`'s own `commit` block; no plan artifact is created, and no phase claims the withdrawn scheduler or queue as a reader (step 5)"
+      - "`phase complete` discloses the source through its own field: `PhaseCommitData.commit.scopeSource` reads `\"contract-projection\"` for a contract-only change, and the `plan-phase` and `plan-absent` completions disclose on the same field, asserted on the `phase complete` envelope itself and not only on the embedded commit envelope"
       - "the live working tree, the live state root and the live index are unchanged (step 6)"
       - "a change with a plan artifact keeps byte-identical commit, phase, lint and tier behaviour, and a folder holding neither artifact still reads plan-absent"
 
@@ -2356,11 +2440,12 @@ phases:
     #     `plan-artifact` seam.
     #     `doc/spec/features/feature-ceremony-runner.md` §3.8 says the tier
     #     input is `delivery.plan.v1`'s required `tier`. It must say the tier
-    #     input is the plan source: a plan document where one exists, and
-    #     otherwise — whenever a contract exists — the DM-10 projection, whose
-    #     `tier.name` is the change's own pm-notes `variant` (absent or invalid
-    #     reads `full`) and whose `tier.phases` are canonical 1..11 indices,
-    #     never `PH-<nn>` work ordinals. It keeps exactly two delivered sources
+    #     input is the plan source: the DM-10 projection whenever a contract
+    #     exists, and the plan document only when no contract exists (a leftover
+    #     plan beside a contract never wins); that source's `tier.name` is the
+    #     change's own pm-notes `variant` (absent or invalid reads `full`) and
+    #     its `tier.phases` are canonical 1..11 indices, never `PH-<nn>` work
+    #     ordinals. It keeps exactly two delivered sources
     #     (the plan source and the recorded variant), the variant governs, and
     #     no `tier-mismatch` arises from a projected tier because the
     #     projection derives its name from the same variant.
