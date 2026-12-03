@@ -19,7 +19,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-03T11:26:42.423Z }
   review_fix: { started: null, completed: 2026-12-03T14:08:03.568Z }
   quality_gates: { started: null, completed: 2026-12-03T14:40:02.730Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-03T14:42:19.826Z }
   pr_creation: { started: null, completed: null }
 
 notes:
@@ -1035,5 +1035,28 @@ notes:
       The full log is `tmp/tmpdir/opencode/gh418-pnpm-check.log`; the runner's
       ANSI-stripped log is
       `tmp/run-logs-runner/2026-12-03/150922-pnpm-check.log`.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      DEFINITION OF DONE (phase 10) — verified before the gate. (1) All nine
+      prior lifecycle phases are complete (`phase list` through `quality_gates`;
+      `quality_gates` completed 2026-12-03T14:40:02.730Z at `fb3189ac7`). (2)
+      Every declared plan phase has its completion evidence: phases 1-7 (commits
+      `e0a2481f6`, `c3865cd84`, `74c834161`, `250d65a6b`, `9bf9682aa`,
+      `4f3e13b9f`/`4c92b6e76`, phase-7 boundary) and phases 8-10 (`029d1c256`,
+      `a7715cbb1`, `17aebdea5`), each named in a pm-notes `notes:` entry with
+      its verify results; the plan is revision 1.7 and `plan validate` reads
+      `valid`. (3) All 24 ACs are covered: every test-plan §3 coverage row now
+      reads Pass and every §10 log row is recorded (AC-15 and AC-20 name their
+      CI half as post-merge evidence; TC-GH418-029 is the one Skip and
+      TC-GH418-040 now records the green aggregate). (4) Current-truth
+      documentation is complete: the phase-7 doc-sync reported no residual gap,
+      and the phase-8/9/10 corrections removed the brand literal and corrected
+      the detection-scope, installer and copied-body sentences;
+      `forbidden-literals` (7/7) and `doc-conformance` (66/66) are green. Record
+      hygiene closed at DoD: the stale TC-GH418-035 "doc-sync half handed over"
+      row, the unreferenced review-remediation arms, and the §3 matrix's
+      pre-delivery `Pending` statuses are corrected in the test plan. No phase
+      is reopened: no gap was found in a completed phase.
     type: info
     date: "2026-12-03"

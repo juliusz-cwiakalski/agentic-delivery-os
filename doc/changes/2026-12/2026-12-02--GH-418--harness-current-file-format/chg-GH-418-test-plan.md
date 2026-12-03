@@ -142,30 +142,30 @@ The migration's oracles are only meaningful if captured in the right order. Each
 
 | AC | Verifying TC(s) | Layer | Status |
 |---|---|---|---|
-| AC-1 | TC-GH418-001 | structure | Pending |
-| AC-2 | TC-GH418-002 | structure | Pending |
-| AC-3 | TC-GH418-003 | structure | Pending |
-| AC-4 | TC-GH418-005, TC-GH418-008 | structure, unit | Pending |
-| AC-5 | TC-GH418-006 | structure | Pending |
-| AC-6 | TC-GH418-007 | structure | Pending |
-| AC-7 | TC-GH418-004 | structure | Pending |
-| AC-8 | TC-GH418-010, TC-GH418-011, TC-GH418-012, TC-GH418-013 | structure, unit | Pending |
-| AC-9 | TC-GH418-014, TC-GH418-015, TC-GH418-041, TC-GH418-042 | structure, integration | Pending |
-| AC-10 | TC-GH418-017 | reference host | Pending |
-| AC-11 | TC-GH418-018 | reference host | Pending |
-| AC-12 | TC-GH418-005, TC-GH418-009 | structure | Pending |
-| AC-13 | TC-GH418-023, TC-GH418-024, TC-GH418-025, TC-GH418-026 | bash | Pending |
-| AC-14 | TC-GH418-027 | inspection | Pending |
-| AC-15 | TC-GH418-028, TC-GH418-029 | bash, integration | Pending |
-| AC-16 | TC-GH418-030, TC-GH418-031, TC-GH418-032, TC-GH418-033, TC-GH418-034 | structure, inspection | Pending |
-| AC-17 | TC-GH418-035 | inspection | Pending |
-| AC-18 | TC-GH418-038 | structure, inspection | Pending |
-| AC-19 | TC-GH418-036 | structure | Pending |
-| AC-20 | TC-GH418-039, TC-GH418-040 | integration | Pending |
-| AC-21 | TC-GH418-037 | inspection | Pending |
-| AC-22 | TC-GH418-019, TC-GH418-020, TC-GH418-021, TC-GH418-022 | unit, structure | Pending |
-| AC-23 | TC-GH418-016 | inspection | Pending |
-| AC-24 | TC-GH418-043 | bash | Pending |
+| AC-1 | TC-GH418-001 | structure | Pass |
+| AC-2 | TC-GH418-002 | structure | Pass |
+| AC-3 | TC-GH418-003 | structure | Pass |
+| AC-4 | TC-GH418-005, TC-GH418-008 | structure, unit | Pass |
+| AC-5 | TC-GH418-006 | structure | Pass |
+| AC-6 | TC-GH418-007 | structure | Pass |
+| AC-7 | TC-GH418-004 | structure | Pass |
+| AC-8 | TC-GH418-010, TC-GH418-011, TC-GH418-012, TC-GH418-013 | structure, unit | Pass |
+| AC-9 | TC-GH418-014, TC-GH418-015, TC-GH418-041, TC-GH418-042 | structure, integration | Pass |
+| AC-10 | TC-GH418-017 | reference host | Pass |
+| AC-11 | TC-GH418-018 | reference host | Pass |
+| AC-12 | TC-GH418-005, TC-GH418-009 | structure | Pass |
+| AC-13 | TC-GH418-023, TC-GH418-024, TC-GH418-025, TC-GH418-026 | bash | Pass |
+| AC-14 | TC-GH418-027 | inspection | Pass |
+| AC-15 | TC-GH418-028, TC-GH418-029 | bash, integration | Pass (local half; CI freshness is post-merge evidence) |
+| AC-16 | TC-GH418-030, TC-GH418-031, TC-GH418-032, TC-GH418-033, TC-GH418-034 | structure, inspection | Pass |
+| AC-17 | TC-GH418-035 | inspection | Pass |
+| AC-18 | TC-GH418-038 | structure, inspection | Pass |
+| AC-19 | TC-GH418-036 | structure | Pass |
+| AC-20 | TC-GH418-039, TC-GH418-040 | integration | Pass (aggregate; CI run is post-merge evidence) |
+| AC-21 | TC-GH418-037 | inspection | Pass |
+| AC-22 | TC-GH418-019, TC-GH418-020, TC-GH418-021, TC-GH418-022 | unit, structure | Pass |
+| AC-23 | TC-GH418-016 | inspection | Pass |
+| AC-24 | TC-GH418-043 | bash | Pass |
 
 A change is acceptable only when every row reads `Pass`, or a row is explicitly waived with its follow-up recorded (testing-strategy §Fallback rules).
 
@@ -1667,16 +1667,16 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 | TC-GH418-010 | 2026-12-03 | Pass | `bun run scripts/checks/v1-frontmatter.ts` — 45 files, 0 violations, two runs identical, < 5 s |
 | TC-GH418-011 | 2026-12-03 | Pass | same suite — two injected keys, message shape, `v1-frontmatter: 2 violation(s)`, exit 1 |
 | TC-GH418-012 | 2026-12-03 | Pass | same suite — six layout arms |
-| TC-GH418-013 | 2026-12-03 | Pass | same suite — 14 closed keys, 7 negative controls, quoted bare/double/single spellings and a flow mapping detected, an unparseable block is a layout finding |
+| TC-GH418-013 | 2026-12-03 | Pass | same suite — 14 closed keys, 7 negative controls, quoted bare/double/single spellings, a flow mapping, YAML merge-key (`<<`) spellings of a V1 key and of a V2 `permissions` list detected exactly as the harness expands them, an untouched control clean, an unparseable block is a layout finding |
 | TC-GH418-014 | 2026-12-03 | Pass | `bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/gate/*` — 18 steps, index 15, CI step, nil delta |
 | TC-GH418-015 | 2026-12-03 | Pass | `bun test tests/structure/ci-topology-pin.test.ts`; `workflow-topology.json` byte-identical to `ece89cdad` |
 | TC-GH418-016 | 2026-12-03 | Pass | `git diff --exit-code ece89cdad -- packages/core/src/contracts/error-table.ts`; labels only in the check and its test |
 | TC-GH418-017 | 2026-12-03 | Pass | `TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts` — exit 0, harness v2.3.2, 2.4 s, 33 resolved / 25 golden / 8 declaring |
-| TC-GH418-018 | 2026-12-03 | Pass | reference host — 3 (both refusals), 0, 1 (mutation), 3 (non-matching), 1 (3a), 1 (3b), 2, 0 (`--allow-skip`), 3 (malformed and empty golden, one line, no stack), `--mutate` stops at the first flag, a duplicated id is named |
+| TC-GH418-018 | 2026-12-03 | Pass | reference host — 3 (both refusals), 0, 1 (mutation), 3 (non-matching), 1 (3a), 1 (3b), 2, 0 (`--allow-skip`), 3 (malformed and empty golden, one line, no stack), 3 (a captured roster with one malformed element appended, naming the element), `--mutate` stops at the first flag, a duplicated id is named |
 | TC-GH418-019 | 2026-12-03 | Pass | `bun test tests/checks/agent-resolution-fixture.test.ts` — arm 1 removed rule, arm 3 dropped file |
 | TC-GH418-020 | 2026-12-03 | Pass | same suite — arm 2 V1-fields-ignored, arm 4 ambient id |
 | TC-GH418-021 | 2026-12-03 | Pass | same suite — arm 5 changed mode |
-| TC-GH418-022 | 2026-12-03 | Pass | same suite — arm 6 changed body, a missing copied body is a finding, the `N = 0` corner carries a system and a body, the import allow-list is empty, and the subdirectory stays outside the gates |
+| TC-GH418-022 | 2026-12-03 | Pass | same suite — arm 6 changed body, a missing copied body is a finding, the `N = 0` corner carries a system and a body, the import allow-list is empty, the extraction sees `export … from`, `export * from`, bare/indented `import` and `import(...)` in four arms, and the subdirectory stays outside the gates |
 | TC-GH418-023 | 2026-12-03 | Pass | `bash scripts/.tests/test-install.sh` — 64/64; plural destinations, copy by name |
 | TC-GH418-024 | 2026-12-03 | Pass | same suite — both detections resolve plural; the singular-only layout refused with exit 3 |
 | TC-GH418-025 | 2026-12-03 | Pass | same suite — the two plural global destination strings, no local destination row, no singular one |
@@ -1689,12 +1689,14 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 | TC-GH418-032 | 2026-12-03 | Pass | `bun run scripts/checks/harness-seat-binding.ts` + suites — 25 roster, absent/empty root is `nothing-examined` |
 | TC-GH418-033 | 2026-12-03 | Pass | `packages/cli/src/production.ts` composes `.opencode/agents`; roster 25; empty-source arm kept |
 | TC-GH418-034 | 2026-12-03 | Pass | widened sweep over `packages scripts tests .github .ai` — no match outside the three carve-out classes |
-| TC-GH418-035 | 2026-12-03 | Pass | delivery-edited layout statements carry no stale phrase (the doc-sync half is handed over) |
+| TC-GH418-035 | 2026-12-03 | Pass | both halves delivered: the phase-7 doc-sync reconciliation and the phase-8/9/10 corrections (`feature-install-lifecycle.md` brand-literal removal and global-destination wording, `feature-agents-and-commands.md` detection scope and copied-body comparison) leave no stale phrase and every required phrase present; `doc-conformance` 66/66 and `forbidden-literals` 7/7 classes green |
 | TC-GH418-036 | 2026-12-03 | Pass | `tests/checks/agent-declaration-surface.test.ts` — toolsmith body arms |
 | TC-GH418-037 | 2026-12-03 | Pass | phase-2 body one-off against `pre-migration-body-hashes.json` — 42/45 identical, the three exceptions exact |
 | TC-GH418-038 | 2026-12-03 | Pass | `.opencode/opencode.jsonc`, `harness.ts`, `workflow-topology.json`, `.changeset/config.json`, `pnpm-lock.yaml` byte-identical; 25 `{env:...}`; no variant |
 | TC-GH418-039 | 2026-12-03 | Pass | `bun run scripts/checks/changeset-precheck.ts` `satisfied`; additivity and pre-check suites |
-| TC-GH418-040 | 2026-12-03 | Not run | the aggregate and its CI run belong to lifecycle phase 9 (`quality_gates`) |
+| TC-GH418-040 | 2026-12-03 | Pass | lifecycle `quality_gates` at `514a66c7d`: `pnpm check` exit 0 in 26m40s — `14277 pass, 4 skip, 0 fail` across 1681 files, plus lint/format/typecheck and all 18 static members green; the CI job set is post-merge evidence |
 | TC-GH418-041 | 2026-12-03 | Pass | `tests/gate/*` and `tests/checks/ci-checks.test.ts` — the count and `without` pins moved by the exact delta |
 | TC-GH418-042 | 2026-12-03 | Pass | `tests/checks/milestone-gate.test.ts` — formula gains one term; the control arm fails on a synthetic insertion |
 | TC-GH418-043 | 2026-12-03 | Pass | `bash scripts/.tests/test-uninstall.sh` — 37/37, both layouts, a non-product file survives in every directory |
+
+Review-remediation arms added to existing cases (plan phases 8–10; no new case ids): TC-013 gains the quote-tolerant parsed-key path, the YAML merge-key (`<<`) spellings and the unparseable-block arms; TC-005 gains the golden-against-its-own-V1-maps equality and the orphan-file and command-binding arms; TC-018 gains the malformed/empty-golden exit-3 arms and the fail-closed roster/rule parsers; TC-022 gains the import-specifier extraction arms and the missing-body arm; TC-010's wall-clock bound is measured by the battery duration table. Each arm is the single red test when its fix is removed on a copied tree.
