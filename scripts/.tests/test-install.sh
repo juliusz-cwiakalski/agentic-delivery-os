@@ -1827,6 +1827,26 @@ test_global_seed_deletes_nothing() {
   assert_contains "${output}" "Commit:             ${STUB_HEAD}"
 }
 
+
+# The documented one-liners and the selector statement (GH-415 SHELL-004 steps 2
+# and 3). The README arm is green at this commit because README.md moved with
+# this suite; the onboarding-guide arm completes at the lifecycle's
+# documentation reconciliation.
+test_global_documented_one_liners_fetch_the_declared_default() {
+  local -r readme="${SCRIPT_DIR}/../README.md"
+  local -r onboarding="${SCRIPT_DIR}/../doc/guides/onboarding-existing-project.md"
+  local branch segment
+  while IFS= read -r line; do
+    [[ -n "${line}" ]] || continue
+    segment="$(printf '%s' "${line}" | sed -n 's#.*raw.githubusercontent.com[^ ]*\/\([A-Za-z0-9._-]*\)\/scripts\/install.sh.*#\1#p')"
+    [[ -n "${segment}" ]] || continue
+    branch="${segment}"
+    assert_eq "main-tools" "${branch}" "every documented raw URL fetches the declared default"
+  done < <(grep -h 'raw.githubusercontent.com' "${readme}" "${onboarding}" 2>/dev/null || true)
+  assert_contains "$(cat "${readme}")" "--branch main" "the README states the public-baseline selector"
+  assert_contains "$(cat "${onboarding}")" "--branch main" "the onboarding guide states the public-baseline selector"
+}
+
 # ============================================================================
 # RUN TESTS
 # ============================================================================
@@ -1932,6 +1952,7 @@ main() {
   run_test "foreign content at the install path withholds the seed, untouched" test_global_foreign_content_at_the_install_path_is_untouched
   run_test "only the selected harness's directory is written" test_global_writes_only_the_selected_harness
   run_test "the seed copies by name and deletes nothing" test_global_seed_deletes_nothing
+  run_test "both documented one-liners fetch the declared default" test_global_documented_one_liners_fetch_the_declared_default
 
   # Managed-artifact guard (GH-346 F-14)
   run_test "launcher guard refuses foreign content without a record" test_launcher_guard_refuses_foreign_content_without_a_record

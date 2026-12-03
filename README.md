@@ -102,12 +102,38 @@ Agentic Delivery OS codifies a predictable pipeline where quality and traceabili
 **For OpenCode users:**
 
 ```bash
-# Global (all projects)
-curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
+# Global (all projects) — the declared default branch is main-tools
+curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools/scripts/install.sh | bash -s -- --global
+
+# The public baseline stays one flag away
+curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools/scripts/install.sh | bash -s -- --global --branch main
 
 # Local (current project)
 ~/.ados/repo/scripts/install.sh --local
 ```
+
+The global install follows the declared default branch `main-tools` and reports
+the branch and commit it used; `--branch main` selects the public baseline.
+
+**One command installs the product and its definitions.** When the checkout
+carries a compiled artifact whose build token identifies its commit, the global
+install runs that artifact's `install`, which installs the binary and the
+OpenCode agent and command definitions from one verified revision. Build the
+artifact and run its install from the checkout:
+
+```bash
+bun run build:binary
+./dist/jaiship install
+jaiship install status
+```
+
+`install status` reports the definitions condition (`current`, `stale`,
+`modified`, `unknown`, or `absent`) and names the command that updates them. The
+definitions are copied by name — each product file is compared with its
+same-named entry and only differing content is written — and nothing is ever
+deleted, so a file the product does not ship is never changed or removed. The
+global install seeds the definitions only before an install exists; once the
+product is there, the shell installer hands the artifact classes to it.
 
 Then in your AI coding agent:
 

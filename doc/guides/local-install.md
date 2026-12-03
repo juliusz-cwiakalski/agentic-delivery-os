@@ -30,7 +30,22 @@ This guide describes the operator cadence the tool exists to make possible — *
 
 3. **Deliver.** Every delivery command runs through the installed binary (`jaiship …`). It is a copy of bytes and reads no source file, so delivery is unaffected by edits, branches, or worktrees in any checkout.
 
-4. **Decide, then re-install.** When you want a new build, build it and run *its* `install`. Going back one step is `jaiship install rollback`.
+4. **Decide, then re-install.** When you want a new build, pull the checkout,
+   build it (`bun run build:binary`), and run *that artifact's* `install` — one
+   command installs both the binary and the OpenCode agent and command
+   definitions from one verified revision. `jaiship install status` reports the
+   definitions condition (`current`, `stale`, `modified`, `unknown`, or
+   `absent`) and names the command that updates them (`jaiship install` from the
+   build at the running revision). The definitions destination is
+   `OPENCODE_GLOBAL_DIR` when set, otherwise `<home>/.config/opencode`, with
+   `agents/` and `commands/`. The step copies **by name and deletes nothing**:
+   each product file is compared with its same-named entry, only differing
+   content is written (staged and renamed), and a file the build does not ship is
+   never changed or removed. The source is accepted only when it is the
+   running build's commit and clean against it — a checkout that still carries
+   definition edits reports `source-dirty` and installs no definition, so build
+   and install from a clean checkout. Going back one step is
+   `jaiship install rollback`.
 
 ## Admissible installation origins
 
@@ -98,8 +113,13 @@ The installed artifact declares one **accepted state format** and compares it wi
 One owner per artifact class:
 
 - **The lifecycle family owns the binary.** `install`, `install status`, `install rollback`, `install uninstall`, and `install purge` own the artifact, the rollback slot, the install record, and the managed `PATH` block; `install migrate` owns the byte-preserving move of the three prior-identity roots.
-- **The shell installers own repository artifacts.** `scripts/install.sh` copies the redistributable guides, delivery scripts, delivery tools, templates, the OpenCode/Claude plugin projection with its MCP surface untouched, and keeps its launcher step for the legacy launcher when nothing else sits at the install path. With anything else at that path — the installed artifact, the slot, or any other content, with or without a record — the launcher step refuses, classified, names `install` as the update path, and writes nothing. Detection is by what is at the path, never by the record.
+- **The lifecycle family owns the installed definitions.** `install` installs the OpenCode agent and command definitions from the running build's verified, clean checkout and records the set in the install record; `install status` reports its condition and the repair command. The shell installer seeds them only before an install exists: `scripts/install.sh` copies the redistributable guides, delivery scripts, delivery tools, templates, the OpenCode/Claude plugin projection with its MCP surface untouched, and keeps its launcher step for the legacy launcher when nothing else sits at the install path. With anything else at that path — the installed artifact, the slot, or any other content, with or without a record — the launcher step refuses, classified, names `install` as the update path, and writes nothing. Detection is by what is at the path, never by the record.
 - **`scripts/uninstall.sh` removes repository artifacts only.** It removes no binary, slot, record, or Jaiship root; it reports a managed install and names `install uninstall` as the owning removal command. When no product binary is reachable it reports no managed install without an error and guesses no path.
+
+The shell installer's global mode follows the declared default branch
+`main-tools` and reports the branch and commit it used; `--branch main`
+selects the public baseline (the installer's environment override selects the
+same way; `scripts/install.sh --help` names it).
 
 The compatibility alias (`delivery-os`) keeps its delivered behaviour with one declared divergence: it composes the `install` family for parity and refuses every lifecycle entry point with `install.identity.not-owning` — the alias does not own installation; run the lifecycle through the installed product binary.
 

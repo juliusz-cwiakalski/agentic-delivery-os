@@ -406,3 +406,29 @@ notes:
       --print-install-path, never composed.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 6 complete (commit fe598c0e9b2ec8db22af30d39c9a78e0114bb7fb):
+      the cross-surface proof — the three-root destination equality suite
+      (with the override unset and set, and no XDG read), the real artifact in
+      one run (both artifact classes installed, both status groups current), the
+      removal boundary (`install uninstall` removes no definition; the shell
+      uninstaller's by-name removal is not durable and the next install
+      re-creates and records the set), and the unchanged surface re-run (34
+      families, 10 install identities, six help entries). Tests: pnpm typecheck
+      exit 0; bun test install-destination-equality + install-lifecycle-removal
+      12 pass/0 fail; bun test install-lifecycle-e2e 2 pass/0 fail (the one real
+      bundle/build); the unchanged-surface set (install-conformance +
+      install-error-domain + install-migrate + install-migration-retirement +
+      install-conformance-mutants) 55 pass/0 fail; every new suite once (six
+      files) 75 pass/0 fail; bash test-install 78/78 and test-uninstall 39/39;
+      scripts/checks/new-code-naming.ts exit 0; pnpm lint exit 0; pnpm
+      format:check exit 0; git diff --check exit 0. Scope audit: `jaiship plan
+      diff GH-415 --against aaf901ca6` refused the lane worktree read
+      (input.value.rejected: repository diff could not be read), so the declared
+      mechanical fallback was used: `git diff --name-only aaf901ca6` plus the
+      untracked list was compared by eye against every phase's declared scope —
+      every product, test, fixture, script and doc path is declared, with the one
+      already-recorded phase-1 deviation (packages/core/src/contracts/index.ts,
+      the contracts barrel).
+    type: info
+    date: "2026-12-03"

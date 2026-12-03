@@ -2189,12 +2189,12 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 
 | TC ID | Run Date | Result | Notes |
 |---|---|---|---|
-| TC-GH415-DEF-001..014 | | Not run | |
-| TC-GH415-SRC-001..006 | | Not run | |
-| TC-GH415-STA-001..006 | | Not run | |
-| TC-GH415-DEST-001..007 | | Not run | |
-| TC-GH415-SHELL-001..011 | | Not run | |
-| TC-GH415-LIFE-001..006 | | Not run | |
-| TC-GH415-CON-001..007 | | Not run | |
-| TC-GH415-DOC-001..004 | | Not run | |
-| TC-GH415-GATE-001..003 | | Not run | |
+| TC-GH415-DEF-001..014 | 2026-12-03 | Pass | `bun test tests/behaviour/install-definitions.test.ts` — 16 cases over the step, the record group, the refusal arms, the failed write, the retained stale name, the boundary, the agreement repair/adoption, and the eight-disposition table; 16 pass / 0 fail. |
+| TC-GH415-SRC-001..006 | 2026-12-03 | Pass | `bun test tests/behaviour/install-definitions-source.test.ts` — the moved checkout, the two `unavailable` causes, the real dirty-source and seven-form arms, the revert and commit arms, the recorded fallback with read counts, DEF-014, and CON-007's disposition arms; 19 pass / 0 fail. |
+| TC-GH415-STA-001..006 | 2026-12-03 | Pass | `bun test tests/behaviour/install-status-definitions.test.ts` — the five conditions, both revisions and the remedy, the additive payload, the byte-identical pair, the read-only posture, DEF-011's status step, and the post-`source-dirty` truth; 12 pass / 0 fail. |
+| TC-GH415-DEST-001..007 | 2026-12-03 | Pass | `bun test tests/behaviour/install-definitions-destination.test.ts tests/checks/install-destination-equality.test.ts` — the sentinels, the operation log, the blocked names, the Claude tree, the write confinement, and the three-root equality with and without the override; 9 pass / 0 fail. |
+| TC-GH415-SHELL-001..011 | 2026-12-03 | Pass (script arms) | `bash scripts/.tests/test-install.sh` — the branch default/reporting/selector, the single declaration, the help statements, the five delegation arms, the seed arms, the unresolvable probe, the foreign content, the harness scope, and the no-delete seed; 79 cases, 78 pass and 1 fail: the only red arm is TC-GH415-SHELL-004's onboarding-guide document arm, the declared transient until the lifecycle's documentation reconciliation. |
+| TC-GH415-LIFE-001..006 | 2026-12-03 | Pass | `bun test tests/checks/install-lifecycle-dryrun.test.ts tests/checks/install-lifecycle-e2e.test.ts tests/checks/install-lifecycle-removal.test.ts tests/behaviour/install-replace.test.ts` — the definitions dry-run arms, the real artifact installing both classes, the removal boundary and the re-creation arm, and the rollback arm; all pass (the e2e real build ran once, 2.9 s bundle). |
+| TC-GH415-CON-001..007 | 2026-12-03 | Pass | `bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts tests/structure/install-composition-absence.test.ts tests/behaviour/install-compatibility.test.ts tests/behaviour/install-record.test.ts` — 34 families, 10 identities, the sibling scan, the additive payloads, the record pair and the rollup digest, and the eight-arm advancement table; all pass. |
+| TC-GH415-DOC-001..004 | 2026-12-03 | Partial (declared) | `bun test tests/checks/install-lifecycle-docs.test.ts` — the local-install arm is green; TC-GH415-DOC-001's onboarding arm is the declared transient (red until the reconciliation). DOC-002 is the manual per-row inspection at the gate; DOC-003 and DOC-004 are green in the structure suites. |
+| TC-GH415-GATE-001..003 | 2026-12-03 | Partially run | TC-GH415-GATE-001 green (`scripts/checks/changeset-precheck.ts` satisfied; additivity suite green). TC-GH415-GATE-002 and GATE-003 run at lifecycle phase 9 and 11, to no plan phase. |
