@@ -17,6 +17,8 @@ import { join } from "node:path";
 import {
   BASELINE_PATH,
   type BaselineEntry,
+  GOVERNED_MARKDOWN_ROOTS,
+  governedRootCoverage,
   listGovernedFiles,
   maskShell,
   type ProseSource,
@@ -100,19 +102,38 @@ describe("TC-PROSCAN-001 the scan holds over the governed set", () => {
 
   test("a planted violation in a temp mirror fails by name", () => {
     const root = makeTempRoot();
-    mkdirSync(join(root, ".opencode/agent"), { recursive: true });
-    writeFileSync(join(root, ".opencode/agent/rogue.md"), "Run a project migration here.\n");
+    mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+    writeFileSync(join(root, ".opencode/agents/rogue.md"), "Run a project migration here.\n");
     const options: ScanRootOptions = { registry: EMPTY_REGISTRY, baseline: EMPTY_BASELINE };
     const outcome = scanRoot(root, options);
     expect(outcome.occurrences).toEqual([
-      { path: ".opencode/agent/rogue.md", line: 1, kind: "retired-noun", match: "project" },
+      { path: ".opencode/agents/rogue.md", line: 1, kind: "retired-noun", match: "project" },
     ]);
+  });
+
+  test("the governed roots are the plural definition roots, and a removed root fails", () => {
+    expect([...GOVERNED_MARKDOWN_ROOTS]).toEqual([
+      ".opencode/agents",
+      ".opencode/commands",
+      ".ai/rules",
+      "doc/guides",
+    ]);
+    expect(governedRootCoverage(ROOT)).toEqual([]);
+
+    const root = makeTempRoot();
+    mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+    writeFileSync(join(root, ".opencode/agents/present.md"), "A clone migration.\n");
+    const removed = governedRootCoverage(root);
+    expect(removed).toContain("governed root is absent or empty: .opencode/commands");
+    expect(removed).toContain("governed root is absent or empty: .ai/rules");
+    expect(removed).toContain("governed root is absent or empty: doc/guides");
+    expect(removed).not.toContain("governed root is absent or empty: .opencode/agents");
   });
 
   test("a clean temp mirror passes", () => {
     const root = makeTempRoot();
-    mkdirSync(join(root, ".opencode/agent"), { recursive: true });
-    writeFileSync(join(root, ".opencode/agent/clean.md"), "Run a clone migration here.\n");
+    mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+    writeFileSync(join(root, ".opencode/agents/clean.md"), "Run a clone migration here.\n");
     const outcome = scanRoot(root, { registry: EMPTY_REGISTRY, baseline: EMPTY_BASELINE });
     expect(outcome).toEqual({ failures: [], occurrences: [], scanned: 1 });
   });

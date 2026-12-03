@@ -175,7 +175,7 @@ describe("TC-IDENTITY-004 the reconciled page set", () => {
   });
 
   test("the prompt names the current configuration path and the projection equals its source", () => {
-    const source = read(".opencode/agent/toolsmith.md");
+    const source = read(".opencode/agents/toolsmith.md");
     const projection = read(".ados-claude/agents/toolsmith.md");
     const routing = /<routing_authority>[\s\S]*?<\/routing_authority>/u;
     const sourceLine = source.match(routing)?.[0];

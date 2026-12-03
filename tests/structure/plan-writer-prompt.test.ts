@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const prompt = readFileSync(join(ROOT, ".opencode/agent/plan-writer.md"), "utf8");
+const prompt = readFileSync(join(ROOT, ".opencode/agents/plan-writer.md"), "utf8");
 
 describe("TC-PLANSUM-004 plan-writer prompt", () => {
   test("it names the schema, summary, and the commit-path consumer", () => {

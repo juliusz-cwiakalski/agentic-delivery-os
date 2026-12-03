@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const ceo = readFileSync(join(ROOT, ".opencode/agent/ceo.md"), "utf8");
+const ceo = readFileSync(join(ROOT, ".opencode/agents/ceo.md"), "utf8");
 const retained = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/prompt-inventory/retained-retired.json"), "utf8"),
 ) as {

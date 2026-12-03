@@ -146,10 +146,10 @@ source "${BUILD_SCRIPT}"
 # Create a minimal .opencode structure for testing
 create_minimal_opencode_source() {
   local -r base="$1"
-  mkdir -p "${base}/.opencode/agent" "${base}/.opencode/command"
+  mkdir -p "${base}/.opencode/agents" "${base}/.opencode/commands"
 
   # Agent without claude: frontmatter (should get default model)
-  cat > "${base}/.opencode/agent/test-agent-no-claude.md" <<'EOF'
+  cat > "${base}/.opencode/agents/test-agent-no-claude.md" <<'EOF'
 ---
 description: Agent without claude model
 mode: all
@@ -160,7 +160,7 @@ This agent has no claude model specified.
 EOF
 
   # Agent with claude.model specified
-  cat > "${base}/.opencode/agent/test-agent-with-claude.md" <<'EOF'
+  cat > "${base}/.opencode/agents/test-agent-with-claude.md" <<'EOF'
 ---
 description: Agent with claude model
 mode: all
@@ -173,7 +173,7 @@ This agent has claude.model set to opus.
 EOF
 
   # Command without claude: frontmatter
-  cat > "${base}/.opencode/command/test-command-no-claude.md" <<'EOF'
+  cat > "${base}/.opencode/commands/test-command-no-claude.md" <<'EOF'
 ---
 description: Command without claude model
 ---
@@ -183,7 +183,7 @@ This command has no claude model specified.
 EOF
 
   # Command with claude.model specified
-  cat > "${base}/.opencode/command/test-command-with-claude.md" <<'EOF'
+  cat > "${base}/.opencode/commands/test-command-with-claude.md" <<'EOF'
 ---
 description: Command with claude model
 claude:
@@ -207,7 +207,7 @@ test_default_model_assignment() {
 
   # Extract frontmatter and check default model assignment
   local frontmatter
-  frontmatter="$(extract_frontmatter "${source_dir}/.opencode/agent/test-agent-no-claude.md")"
+  frontmatter="$(extract_frontmatter "${source_dir}/.opencode/agents/test-agent-no-claude.md")"
   
   local model
   model="$(get_yaml_value "$frontmatter" "claude.model")"
@@ -217,7 +217,7 @@ test_default_model_assignment() {
 
   # Transform and check default is applied
   local transformed
-  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agent/test-agent-no-claude.md")"
+  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agents/test-agent-no-claude.md")"
   
   assert_contains "${transformed}" "model: sonnet" "Should assign default model sonnet"
 }
@@ -227,7 +227,7 @@ test_frontmatter_transformation_strips_opencode_fields() {
   create_minimal_opencode_source "${source_dir}"
 
   local transformed
-  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agent/test-agent-no-claude.md")"
+  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agents/test-agent-no-claude.md")"
   
   # Should NOT contain OpenCode-specific fields
   assert_not_contains "${transformed}" "mode:" "Should strip 'mode:' field"
@@ -244,7 +244,7 @@ test_frontmatter_transformation_preserves_claude_model() {
   create_minimal_opencode_source "${source_dir}"
 
   local transformed
-  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agent/test-agent-with-claude.md")"
+  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agents/test-agent-with-claude.md")"
   
   # Should preserve the explicitly set claude.model value
   assert_contains "${transformed}" "model: opus" "Should preserve claude.model=opus"
@@ -255,7 +255,7 @@ test_command_to_skill_transformation() {
   create_minimal_opencode_source "${source_dir}"
 
   local transformed
-  transformed="$(transform_command_to_skill "${source_dir}/.opencode/command/test-command-with-claude.md")"
+  transformed="$(transform_command_to_skill "${source_dir}/.opencode/commands/test-command-with-claude.md")"
   
   # Should have skill frontmatter
   assert_contains "${transformed}" "name:" "Should have 'name:' field"
@@ -267,7 +267,7 @@ test_license_header_applied() {
   create_minimal_opencode_source "${source_dir}"
 
   local transformed
-  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agent/test-agent-no-claude.md")"
+  transformed="$(transform_agent_frontmatter "${source_dir}/.opencode/agents/test-agent-no-claude.md")"
   
   # Should include license header
   assert_contains "${transformed}" "Copyright (c) 2025-2026" "Should have copyright"
@@ -280,15 +280,15 @@ test_generated_warning_applied() {
   create_minimal_opencode_source "${source_dir}"
 
   local transformed_agent transformed_skill
-  transformed_agent="$(transform_agent_frontmatter "${source_dir}/.opencode/agent/test-agent-no-claude.md")"
-  transformed_skill="$(transform_command_to_skill "${source_dir}/.opencode/command/test-command-no-claude.md")"
+  transformed_agent="$(transform_agent_frontmatter "${source_dir}/.opencode/agents/test-agent-no-claude.md")"
+  transformed_skill="$(transform_command_to_skill "${source_dir}/.opencode/commands/test-command-no-claude.md")"
 
   assert_contains "${transformed_agent}" "GENERATED FILE — DO NOT EDIT DIRECTLY" "Agent should warn that it is generated"
-  assert_contains "${transformed_agent}" "Source of truth: .opencode/agent/test-agent-no-claude.md" "Agent should identify source file"
+  assert_contains "${transformed_agent}" "Source of truth: .opencode/agents/test-agent-no-claude.md" "Agent should identify source file"
   assert_contains "${transformed_agent}" "Regenerate with: scripts/build-claude-plugin.sh" "Agent should identify regeneration command"
 
   assert_contains "${transformed_skill}" "GENERATED FILE — DO NOT EDIT DIRECTLY" "Skill should warn that it is generated"
-  assert_contains "${transformed_skill}" "Source of truth: .opencode/command/test-command-no-claude.md" "Skill should identify source file"
+  assert_contains "${transformed_skill}" "Source of truth: .opencode/commands/test-command-no-claude.md" "Skill should identify source file"
   assert_contains "${transformed_skill}" "Regenerate with: scripts/build-claude-plugin.sh" "Skill should identify regeneration command"
 }
 

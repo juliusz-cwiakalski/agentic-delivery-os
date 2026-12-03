@@ -20,7 +20,7 @@ const ROOT = process.cwd();
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 
 const stepTen = (): string => {
-  const text = read(".opencode/agent/pm.md");
+  const text = read(".opencode/agents/pm.md");
   const start = text.indexOf('<step id="10">');
   const end = text.indexOf("</step>", start);
   return start < 0 || end < 0 ? "" : text.slice(start, end);
@@ -98,7 +98,7 @@ describe("GH-416 TC-LMSG-001 the agent surface carries the tail and the message 
   });
 
   test("the phase-definition item 11 states the same tail", () => {
-    const text = read(".opencode/agent/pm.md");
+    const text = read(".opencode/agents/pm.md");
     const item = text.split("\n").find((line) => line.startsWith("11. **pr_creation**"));
     expect(item).toBeDefined();
     expect(item).toContain("push <workItemRef>");
@@ -158,7 +158,7 @@ describe("GH-416 TC-LMSG-002 the feature pages state the same order and refusal 
     const inventory = JSON.parse(read("tests/fixtures/prompt-inventory/lifecycle.json")) as {
       readonly prompts: readonly { readonly path: string; readonly required: readonly string[] }[];
     };
-    const pm = inventory.prompts.find((entry) => entry.path === ".opencode/agent/pm.md");
+    const pm = inventory.prompts.find((entry) => entry.path === ".opencode/agents/pm.md");
     expect(pm?.required).toContain("push <workItemRef>");
   });
 });

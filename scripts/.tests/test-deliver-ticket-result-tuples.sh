@@ -46,7 +46,7 @@ readonly CANONICAL_SCRIPT SCAN_ROOT
 readonly RESULT_ENUM_QUORUM=4
 
 readonly DOCS=(
-  ".opencode/agent/ceo.md"
+  ".opencode/agents/ceo.md"
   "doc/guides/delivery-modes.md"
   "doc/spec/features/feature-autonomous-delivery.md"
 )

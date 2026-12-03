@@ -44,7 +44,7 @@ const roster = (): readonly string[] => {
 };
 
 const checkoutAgents = (root: string): readonly string[] => {
-  const directory = join(root, ".opencode/agent");
+  const directory = join(root, ".opencode/agents");
   return [...new Bun.Glob("*.md").scanSync({ cwd: directory })]
     .map((entry) => entry.slice(0, -3))
     .sort();

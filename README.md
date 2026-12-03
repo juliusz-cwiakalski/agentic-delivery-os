@@ -52,7 +52,7 @@ This repo is a practical reference implementation of a spec-driven workflow usin
 - The workflow is tracker-agnostic: the tracker owns status, Git stores the delivery artifacts.
 - The repo maintains a continuously updated "current system spec" under `doc/spec/**` (created if missing; reconciled after each accepted change).
 
-> Note: `doc/spec/**` may not exist in a fresh repo; it's created/updated by the workflow (see [/sync-docs](.opencode/command/sync-docs.md)).
+> Note: `doc/spec/**` may not exist in a fresh repo; it's created/updated by the workflow (see [/sync-docs](.opencode/commands/sync-docs.md)).
 
 <!-- TOC -->
 * [Agentic Delivery OS (ADOS)](#agentic-delivery-os-ados)
@@ -90,10 +90,10 @@ Agentic Delivery OS codifies a predictable pipeline where quality and traceabili
 
 - A team of role-specialized agents aligned to SDLC roles (PM, spec writer, planner, coder, reviewer, bootstrapper, …).
 - A standard artifact set (spec, plan, test plan) stored under `doc/changes/` using stable, tracker-linked names.
-- A versioned, human-readable system spec under `doc/spec/**` — the baseline for planning the next change, kept current via [`/sync-docs`](.opencode/command/sync-docs.md).
+- A versioned, human-readable system spec under `doc/spec/**` — the baseline for planning the next change, kept current via [`/sync-docs`](.opencode/commands/sync-docs.md).
 - Commands that compose those agents into repeatable workflows (manual or autopilot).
-- Gated quality: [/review](.opencode/command/review.md) iterates to PASS and [/check](.opencode/command/check.md) is green before a [/pr](.opencode/command/pr.md) reaches you.
-- Less noise: in autopilot, the tracker is the interface — [@pm](.opencode/agent/pm.md) pings you only for decisions, clarifications, and reviews.
+- Gated quality: [/review](.opencode/commands/review.md) iterates to PASS and [/check](.opencode/commands/check.md) is green before a [/pr](.opencode/commands/pr.md) reaches you.
+- Less noise: in autopilot, the tracker is the interface — [@pm](.opencode/agents/pm.md) pings you only for decisions, clarifications, and reviews.
 
 ## Installation
 
@@ -215,7 +215,7 @@ See [doc/guides/adding-tool-support.md](doc/guides/adding-tool-support.md) for t
 
 ## Autopilot (PM-driven)
 
-Autopilot mode is a high-level handoff: you provide a ticket reference (or URL) and the [@pm](.opencode/agent/pm.md) agent orchestrates the full delivery loop (including [/review](.opencode/command/review.md), [/sync-docs](.opencode/command/sync-docs.md), and [/check](.opencode/command/check.md)), then creates/updates a PR/MR via [/pr](.opencode/command/pr.md) only when it's ready for human review.
+Autopilot mode is a high-level handoff: you provide a ticket reference (or URL) and the [@pm](.opencode/agents/pm.md) agent orchestrates the full delivery loop (including [/review](.opencode/commands/review.md), [/sync-docs](.opencode/commands/sync-docs.md), and [/check](.opencode/commands/check.md)), then creates/updates a PR/MR via [/pr](.opencode/commands/pr.md) only when it's ready for human review.
 
 Example prompt:
 
@@ -262,7 +262,7 @@ For the detailed walkthrough, see [doc/guides/opencode-agents-and-commands-guide
 /pr
 ```
 
-Tool definitions: [/plan-change](.opencode/command/plan-change.md), [/write-spec](.opencode/command/write-spec.md), [/write-plan](.opencode/command/write-plan.md), [/write-test-plan](.opencode/command/write-test-plan.md), [/run-plan](.opencode/command/run-plan.md), [/review](.opencode/command/review.md), [/sync-docs](.opencode/command/sync-docs.md), [/check](.opencode/command/check.md), [/pr](.opencode/command/pr.md)
+Tool definitions: [/plan-change](.opencode/commands/plan-change.md), [/write-spec](.opencode/commands/write-spec.md), [/write-plan](.opencode/commands/write-plan.md), [/write-test-plan](.opencode/commands/write-test-plan.md), [/run-plan](.opencode/commands/run-plan.md), [/review](.opencode/commands/review.md), [/sync-docs](.opencode/commands/sync-docs.md), [/check](.opencode/commands/check.md), [/pr](.opencode/commands/pr.md)
 
 ## Change artifacts (tracker-agnostic)
 
@@ -275,7 +275,7 @@ Changes are identified by `workItemRef` (for example `PDEV-123` for Jira or `GH-
   - `chg-<workItemRef>-test-plan.md`
   - `chg-<workItemRef>-pm-notes.yaml` (progress tracking, decisions, open questions)
 
-After the change is implemented and accepted, the workflow reconciles the "current truth" docs (via [/sync-docs](.opencode/command/sync-docs.md)):
+After the change is implemented and accepted, the workflow reconciles the "current truth" docs (via [/sync-docs](.opencode/commands/sync-docs.md)):
 
 - `doc/spec/**` (system specification)
 - `doc/contracts/**` (interfaces/contracts, when used)

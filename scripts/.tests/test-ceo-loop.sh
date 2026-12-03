@@ -784,13 +784,13 @@ test_stop_file_honored_during_session() {
 }
 
 # ============================================================================
-# TESTS: Static Prompt Assertions for .opencode/agent/ceo.md (AC-4, INV-DM-4)
+# TESTS: Static Prompt Assertions for .opencode/agents/ceo.md (AC-4, INV-DM-4)
 # ============================================================================
 # Grep-based assertions on the canonical CEO prompt source. If the prompt is
 # restructured, update the needle phrases — but the contract each test asserts
 # must remain.
 
-_CEO_PROMPT_PATH="${SCRIPT_DIR}/../.opencode/agent/ceo.md"
+_CEO_PROMPT_PATH="${SCRIPT_DIR}/../.opencode/agents/ceo.md"
 
 _read_ceo_prompt() {
   local p="${_CEO_PROMPT_PATH}"
@@ -871,7 +871,7 @@ test_ceo_prompt_must_must_not_phrasing() {
 # test_pr_manager_description_quality — F-6: PR descriptions usable as squash-commit body.
 test_pr_manager_description_quality() {
   local pm_prompt
-  local pm_path="${SCRIPT_DIR}/../.opencode/agent/pr-manager.md"
+  local pm_path="${SCRIPT_DIR}/../.opencode/agents/pr-manager.md"
   [[ -f "${pm_path}" ]] || { echo "  pr-manager.md not found" >&2; return 1; }
   pm_prompt="$(cat "${pm_path}")"
   assert_contains "${pm_prompt}" "squash" "must reference squash-commit body" || return 1

@@ -13,7 +13,7 @@ Read this section to calibrate decision drivers to what THIS repository cares ab
 
 ### Mission
 
-Agentic Delivery OS (ADOS) is a spec-driven software delivery system: AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow. The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the tool**.
+Agentic Delivery OS (ADOS) is a spec-driven software delivery system: AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow. The agents and their prompt definitions (`.opencode/agents/*.md`, `.opencode/commands/*.md`) **are the tool**.
 
 ### Core priorities (ranked)
 

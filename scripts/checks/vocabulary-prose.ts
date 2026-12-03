@@ -1,8 +1,8 @@
 /**
  * GH-408 F-7 / F-9 / ODR-0007 DC-7 — the prose vocabulary scan.
  *
- * The governed surfaces are the owner's exact set: `.opencode/agent/**`,
- * `.opencode/command/**`, `.ai/rules/**`, `doc/guides/**`, the root `AGENTS.md`
+ * The governed surfaces are the owner's exact set: `.opencode/agents/**`,
+ * `.opencode/commands/**`, `.ai/rules/**`, `doc/guides/**`, the root `AGENTS.md`
  * (with the tracked `CLAUDE.md` symlink deduplicated against it), and
  * `scripts/install.sh`. The scan reports every unlisted retired-noun `project`
  * occurrence and every unlisted tool-meaning "the product" occurrence.
@@ -32,8 +32,8 @@ export const REGISTRY_SCHEMA_VERSION = "vocabulary-prose.registry.v1";
 
 /** The markdown roots of the governed set. */
 export const GOVERNED_MARKDOWN_ROOTS = [
-  ".opencode/agent",
-  ".opencode/command",
+  ".opencode/agents",
+  ".opencode/commands",
   ".ai/rules",
   "doc/guides",
 ] as const;
@@ -399,6 +399,18 @@ const readJson = <T>(root: string, path: string): { value: T } | { failure: stri
   }
 };
 
+/**
+ * A declared governed markdown root that is absent or empty is a finding, never
+ * a silent pass (AC-16): an empty root would otherwise scan zero files and
+ * report success.
+ */
+export const governedRootCoverage = (root: string): string[] => {
+  const listed = listGovernedFiles(root);
+  return GOVERNED_MARKDOWN_ROOTS.filter(
+    (relative) => !listed.some((path) => path === relative || path.startsWith(`${relative}/`)),
+  ).map((relative) => `governed root is absent or empty: ${relative}`);
+};
+
 /** The read-only real-tree scan. */
 export const scanRoot = (root: string, options: ScanRootOptions = {}): ScanRootOutcome => {
   const registryRead = options.registry
@@ -444,13 +456,18 @@ const occurrenceMessage = (occurrence: ProseOccurrence): string =>
 
 if (import.meta.main) {
   const outcome = scanRoot(process.cwd());
-  for (const failure of outcome.failures) {
+  for (const failure of [...governedRootCoverage(process.cwd()), ...outcome.failures]) {
     console.error(`FAIL vocabulary-prose: ${failure}`);
   }
   for (const occurrence of outcome.occurrences) {
     console.error(`FAIL vocabulary-prose: ${occurrenceMessage(occurrence)}`);
   }
-  if (outcome.failures.length > 0 || outcome.occurrences.length > 0) process.exit(1);
+  if (
+    governedRootCoverage(process.cwd()).length > 0 ||
+    outcome.failures.length > 0 ||
+    outcome.occurrences.length > 0
+  )
+    process.exit(1);
   console.log(
     `OK vocabulary-prose: ${outcome.scanned} governed file(s) scanned, 0 unlisted occurrences`,
   );

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const ROOTS = [".opencode/agent", ".opencode/command", "doc/guides", "doc/planning"];
+const ROOTS = [".opencode/agents", ".opencode/commands", "doc/guides", "doc/planning"];
 
 const PATTERNS: readonly { readonly id: string; readonly pattern: RegExp }[] = [
   { id: "github-token", pattern: /ghp_[A-Za-z0-9]{20,}/ },

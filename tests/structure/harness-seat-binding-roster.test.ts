@@ -18,7 +18,7 @@ import { NAME_PREFIX, readProfiles, rosterOf } from "../fixtures/seat-binding/bi
 const ROOT = process.cwd();
 
 const checkoutIdentities = (): readonly string[] =>
-  readdirSync(join(ROOT, ".opencode/agent"))
+  readdirSync(join(ROOT, ".opencode/agents"))
     .filter((entry) => entry.endsWith(".md"))
     .map((entry) => entry.slice(0, -3))
     .sort();
@@ -28,7 +28,7 @@ const canonical = (value: unknown): string => JSON.stringify(value);
 describe("TC-SEATB-BIND-003 the three-source roster", () => {
   test("the injected list is the checkout's own definition set", () => {
     const injected = checkoutIdentities();
-    const fromDirectory = readdirSync(join(ROOT, ".opencode/agent"))
+    const fromDirectory = readdirSync(join(ROOT, ".opencode/agents"))
       .filter((entry) => entry.endsWith(".md"))
       .map((entry) => entry.slice(0, -3));
     expect([...injected].sort()).toEqual([...fromDirectory].sort());

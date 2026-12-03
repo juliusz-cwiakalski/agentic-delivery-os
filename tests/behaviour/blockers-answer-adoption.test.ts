@@ -11,9 +11,9 @@ import { makeQuestion } from "../fixtures/blockers/records";
 
 const ROOT = process.cwd();
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
-const pm = read(".opencode/agent/pm.md");
-const ceo = read(".opencode/agent/ceo.md");
-const coder = read(".opencode/agent/coder.md");
+const pm = read(".opencode/agents/pm.md");
+const ceo = read(".opencode/agents/ceo.md");
+const coder = read(".opencode/agents/coder.md");
 
 const NEGATIONS = [/\bnever\b/i, /\bdo not\b/i, /\bdon't\b/i, /\bmust not\b/i];
 

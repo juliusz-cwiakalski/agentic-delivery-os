@@ -452,7 +452,7 @@ export const DECLARED_CREDENTIAL_SCAN_SET = [
   "doc/guides/opencode-model-configuration.md",
   "doc/guides/zai-peak-hours-hook.md",
   "doc/spec/features/feature-provider-profiles.md",
-  ".opencode/agent/toolsmith.md",
+  ".opencode/agents/toolsmith.md",
   ".ados-claude/agents/toolsmith.md",
   `${CHANGE_FOLDER}/migration-output.md`,
   `${CHANGE_FOLDER}/chg-GH-374-plan.yaml`,

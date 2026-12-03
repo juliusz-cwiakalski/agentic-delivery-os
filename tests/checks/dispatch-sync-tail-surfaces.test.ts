@@ -10,7 +10,7 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 
 const stepTen = (): string => {
-  const text = readFileSync(join(ROOT, ".opencode/agent/pm.md"), "utf8");
+  const text = readFileSync(join(ROOT, ".opencode/agents/pm.md"), "utf8");
   const start = text.indexOf('<step id="10">');
   const end = text.indexOf("</step>", start);
   return start < 0 || end < 0 ? "" : text.slice(start, end);

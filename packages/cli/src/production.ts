@@ -1776,7 +1776,7 @@ export const laneSeatSessionIds = (input: {
 };
 
 /**
- * The checkout's agent identities under one `.opencode/agent/` directory (GH-422
+ * The checkout's agent identities under one `.opencode/agents/` directory (GH-422
  * F-1, DM-10, DEC-17): the roster's third source, read once at the composition
  * edge. A missing directory states an empty source; an unreadable directory is
  * a refusal, never a silent empty roster. The directory reader is
@@ -4868,7 +4868,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * The binding-coverage gate (GH-422 F-4, DEC-5, DEC-14, DEC-17, DM-10).
      *
      * The composed dispatch path always supplies it. The roster's third source is
-     * `.opencode/agent/` of the checkout the lane runs in, read here at the
+     * `.opencode/agents/` of the checkout the lane runs in, read here at the
      * launch checkout because the lane's worktree does not exist at admission.
      * The decision itself is composed module-scope so its refusals are driven
      * behaviourally; this site supplies the real sources and records the one set.
@@ -4877,7 +4877,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       {
         namePrefix: brand.environmentPrefix,
         loadProfiles: loadSeatBindingProfiles,
-        readCheckoutAgents: () => readCheckoutSeatAgents(join(cwd, ".opencode/agent")),
+        readCheckoutAgents: () => readCheckoutSeatAgents(join(cwd, ".opencode/agents")),
         readSeatModels: selectedSeatModels,
         onResolved: (set, values) => {
           dispatchSeatBindingSet = set;
@@ -4897,7 +4897,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const resolveCurrentSeatBindingSet = (profileName: string): SeatBindingSet | undefined => {
       const loaded = loadSeatBindingProfiles();
       if (!loaded.ok) return undefined;
-      const checkout = readCheckoutSeatAgents(join(cwd, ".opencode/agent"));
+      const checkout = readCheckoutSeatAgents(join(cwd, ".opencode/agents"));
       if (!checkout.ok) return undefined;
       const seatModels = selectedSeatModels(profileName);
       return resolveSeatBindingSet({

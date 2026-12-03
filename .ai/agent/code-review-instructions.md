@@ -14,7 +14,7 @@ Repository-specific review guidance for the `reviewer` agent when reviewing ADOS
 
 ## Repository Context
 
-- This repo has two stacks. (1) Agent prompts and commands (`.opencode/agent/*.md`, `.opencode/command/*.md`): a degraded prompt degrades everything downstream, treat prompt changes with the same rigor as production code. (2) The typed delivery tooling monorepo (`packages/**`, ADR-0003): pnpm + Bun, strict TypeScript, enforced boundaries.
+- This repo has two stacks. (1) Agent prompts and commands (`.opencode/agents/*.md`, `.opencode/commands/*.md`): a degraded prompt degrades everything downstream, treat prompt changes with the same rigor as production code. (2) The typed delivery tooling monorepo (`packages/**`, ADR-0003): pnpm + Bun, strict TypeScript, enforced boundaries.
 - XML structure is preferred for Claude models; Markdown for GPT models; JSON for DeepSeek models.
 - Every Markdown file must carry a three-line YAML frontmatter: copyright, Apache-2.0 license reference, and canonical URL.
 - Bash scripts carry the same three lines as comments after the shebang.

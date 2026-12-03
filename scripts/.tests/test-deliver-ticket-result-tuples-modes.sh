@@ -41,8 +41,8 @@ mktree() {
 # build_tree <root>: copy the three real configured docs into the synthetic root.
 build_tree() {
   local -r root="$1"
-  mkdir -p "${root}/.opencode/agent" "${root}/doc/guides" "${root}/doc/spec/features"
-  cp "${REPO_ROOT}/.opencode/agent/ceo.md" "${root}/.opencode/agent/ceo.md"
+  mkdir -p "${root}/.opencode/agents" "${root}/doc/guides" "${root}/doc/spec/features"
+  cp "${REPO_ROOT}/.opencode/agents/ceo.md" "${root}/.opencode/agents/ceo.md"
   cp "${REPO_ROOT}/doc/guides/delivery-modes.md" "${root}/doc/guides/delivery-modes.md"
   cp "${REPO_ROOT}/doc/spec/features/feature-autonomous-delivery.md" "${root}/doc/spec/features/feature-autonomous-delivery.md"
 }

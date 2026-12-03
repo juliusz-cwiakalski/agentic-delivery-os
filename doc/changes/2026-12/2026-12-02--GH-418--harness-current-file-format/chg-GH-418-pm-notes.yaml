@@ -375,3 +375,50 @@ notes:
       paths.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 2 complete (commit c3865cd84): the move to the plural roots
+      plus the wholly-V2 conversion, authored by `@toolsmith` (the repository
+      rule for `.opencode/**`). The phase-2 verify ran 7/7 lines green: the
+      frontmatter one-off (`agents=25 commands=20 modes=25 claude=25
+      subagent=13/12/1 steps150=1 problems=0`: zero V1 keys, no
+      `request`/`system`/`disabled`, every `source:` plural, no singular path
+      text), the permissions comparison (`agents=25 declaring=8 rules=114
+      problems=0`: every agent's `permissions` equals the golden's
+      `expectedRules` element by element, `image-generator` one `edit`/`deny`,
+      the `ceo-assistant` five tool denies first then `subagent *` deny before
+      the `external-researcher` allow), the body comparison (45 files, 42
+      identical, exactly `agents/ceo.md`, `agents/toolsmith.md` and
+      `commands/bootstrap.md` different), `.opencode/opencode.jsonc` and
+      `packages/core/src/contracts/harness.ts` byte-identical, 25 + 20 files
+      with the singular directories absent, the README statement converted, and
+      `git diff --check`. The commit staged the 90 declared move paths plus
+      `.opencode/README.md` (45 deletions, 45 additions) and the pm-notes
+      disclosure, nothing else.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Hand-review input for the owner, recorded at delivery and NOT performed
+      in this lane (RSK-4, CEO-D-171; merge authority stays with the owner).
+      Phase-2 commit `c3865cd84`. Review command: `git show c3865cd84 --
+      .opencode/agent/ceo.md .opencode/agent/ceo-assistant.md
+      .opencode/agents/ceo.md .opencode/agents/ceo-assistant.md`. The only
+      `ceo.md` body change is line 363, the two protected-path literals:
+      before "- the PR does not modify `.opencode/agent/ceo.md` or
+      `.opencode/agent/ceo-assistant.md`, permission/config files, merge
+      policy, decision policy, or security-sensitive automation." and after
+      "- the PR does not modify `.opencode/agents/ceo.md` or
+      `.opencode/agents/ceo-assistant.md`, permission/config files, merge
+      policy, decision policy, or security-sensitive automation.".
+      `ceo-assistant.md` differs by its frontmatter conversion alone: its body
+      sha256 equals the base body hash in
+      `pre-migration-body-hashes.json` (`agents/ceo-assistant.md`), proven by
+      the phase-2 body one-off. The `toolsmith.md` body changed 50 lines
+      (removed) / 78 (added), all of them the declared authoring surface: the
+      plural `.opencode/commands/*` path, the `agents_dir`/`commands_dir`
+      tags, the "prefer `subagent: true`" rule, the "subagent usage" step
+      phrase, the three agent template examples' sampling/`tools:`/`maxSteps`
+      removal and `permissions:` replacement, the commented V2
+      `permissions:` example, and the two command templates' `subagent:` line;
+      the generic "subagents/subtasks" context rule stays verbatim.
+    type: info
+    date: "2026-12-03"

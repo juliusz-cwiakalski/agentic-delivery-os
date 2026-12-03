@@ -22,17 +22,17 @@ const containsPhrase = (text: string): boolean => text.toLowerCase().includes(P1
 const countPhrase = (text: string): number => text.toLowerCase().split(P1.toLowerCase()).length - 1;
 
 const SOURCES = [
-  ".opencode/agent/coder.md",
-  ".opencode/command/run-plan.md",
-  ".opencode/command/check.md",
-  ".opencode/command/check-fix.md",
+  ".opencode/agents/coder.md",
+  ".opencode/commands/run-plan.md",
+  ".opencode/commands/check.md",
+  ".opencode/commands/check-fix.md",
 ] as const;
 
 const GENERATED: readonly { readonly path: string; readonly source: string }[] = [
-  { path: ".ados-claude/agents/coder.md", source: ".opencode/agent/coder.md" },
-  { path: ".ados-claude/skills/run-plan/SKILL.md", source: ".opencode/command/run-plan.md" },
-  { path: ".ados-claude/skills/check/SKILL.md", source: ".opencode/command/check.md" },
-  { path: ".ados-claude/skills/check-fix/SKILL.md", source: ".opencode/command/check-fix.md" },
+  { path: ".ados-claude/agents/coder.md", source: ".opencode/agents/coder.md" },
+  { path: ".ados-claude/skills/run-plan/SKILL.md", source: ".opencode/commands/run-plan.md" },
+  { path: ".ados-claude/skills/check/SKILL.md", source: ".opencode/commands/check.md" },
+  { path: ".ados-claude/skills/check-fix/SKILL.md", source: ".opencode/commands/check-fix.md" },
 ];
 
 /** Window A: the `### 6) delivery` section, heading to the next `### ` heading. */
@@ -76,8 +76,8 @@ describe("TC-CHGSET-060 the four .opencode surfaces carry the ordering rule", ()
       expect(containsPhrase(text), relative).toBe(true);
       expect(countPhrase(text), relative).toBe(1);
     }
-    expect(containsPhrase(read(".opencode/agent/runner.md"))).toBe(false);
-    const coder = read(".opencode/agent/coder.md");
+    expect(containsPhrase(read(".opencode/agents/runner.md"))).toBe(false);
+    const coder = read(".opencode/agents/coder.md");
     for (const required of ["commit", "phase complete", "blockers publish", "pm-notes"]) {
       expect(coder, required).toContain(required);
     }

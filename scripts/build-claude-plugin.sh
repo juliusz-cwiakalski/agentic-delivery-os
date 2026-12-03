@@ -284,7 +284,7 @@ transform_agent_frontmatter() {
     # The user can override this in Claude Code settings
     cat <<EOF
 ---
-$(generate_generated_header ".opencode/agent/${agent_name}.md")
+$(generate_generated_header ".opencode/agents/${agent_name}.md")
 name: ${agent_name}
 description: ${description}
 model: ${model}
@@ -325,7 +325,7 @@ transform_command_to_skill() {
     # Skills typically need read/analysis tools
     cat <<EOF
 ---
-$(generate_generated_header ".opencode/command/${skill_name}.md")
+$(generate_generated_header ".opencode/commands/${skill_name}.md")
 name: ${skill_name}
 description: ${description}
 model: ${model}
@@ -390,12 +390,12 @@ build_plugin() {
     # Transform agents
     log "Transforming agents..."
     local agent_count=0
-    for agent_file in "${source_dir}/agent"/*.md; do
+    for agent_file in "${source_dir}/agents"/*.md; do
         [[ -f "$agent_file" ]] || continue
         # Only skip git-ignored sources inside the canonical repo source dir.
         # Temp test sources outside it (or under a git-ignored tmp/) must still
         # build, so the harness stays hermetic.
-        if [[ "${agent_file}" == "${REPO_ROOT}/.opencode/agent/"* ]] && git -C "${REPO_ROOT}" check-ignore -q "$agent_file" 2>/dev/null; then
+        if [[ "${agent_file}" == "${REPO_ROOT}/.opencode/agents/"* ]] && git -C "${REPO_ROOT}" check-ignore -q "$agent_file" 2>/dev/null; then
             log "Skipping ignored agent: ${agent_file}"
             continue
         fi
@@ -423,9 +423,9 @@ build_plugin() {
     # Transform commands to skills
     log "Transforming commands to skills..."
     local skill_count=0
-    for command_file in "${source_dir}/command"/*.md; do
+    for command_file in "${source_dir}/commands"/*.md; do
         [[ -f "$command_file" ]] || continue
-        if [[ "${command_file}" == "${REPO_ROOT}/.opencode/command/"* ]] && git -C "${REPO_ROOT}" check-ignore -q "$command_file" 2>/dev/null; then
+        if [[ "${command_file}" == "${REPO_ROOT}/.opencode/commands/"* ]] && git -C "${REPO_ROOT}" check-ignore -q "$command_file" 2>/dev/null; then
             log "Skipping ignored command: ${command_file}"
             continue
         fi
@@ -512,12 +512,12 @@ EOF
         error "Source directory not found: ${SOURCE_DIR}"
     fi
 
-    if [[ ! -d "${SOURCE_DIR}/agent" ]]; then
-        error "Agent directory not found: ${SOURCE_DIR}/agent"
+    if [[ ! -d "${SOURCE_DIR}/agents" ]]; then
+        error "Agent directory not found: ${SOURCE_DIR}/agents"
     fi
 
-    if [[ ! -d "${SOURCE_DIR}/command" ]]; then
-        error "Command directory not found: ${SOURCE_DIR}/command"
+    if [[ ! -d "${SOURCE_DIR}/commands" ]]; then
+        error "Command directory not found: ${SOURCE_DIR}/commands"
     fi
 
     # Dry run mode
@@ -525,8 +525,8 @@ EOF
         echo "DRY RUN - would build ${TOOL} plugin:"
         echo "  Source: ${SOURCE_DIR}"
         echo "  Output: ${OUTPUT_DIR}"
-        echo "  Agents: $(ls -1 "${SOURCE_DIR}/agent"/*.md 2>/dev/null | wc -l) files"
-        echo "  Skills: $(ls -1 "${SOURCE_DIR}/command"/*.md 2>/dev/null | wc -l) files"
+        echo "  Agents: $(ls -1 "${SOURCE_DIR}/agents"/*.md 2>/dev/null | wc -l) files"
+        echo "  Skills: $(ls -1 "${SOURCE_DIR}/commands"/*.md 2>/dev/null | wc -l) files"
         exit 0
     fi
 

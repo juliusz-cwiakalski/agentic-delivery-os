@@ -29,7 +29,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const ROOT = process.cwd();
-const PROMPT = ".opencode/agent/bootstrapper.md";
+const PROMPT = ".opencode/agents/bootstrapper.md";
 const GUIDE = "doc/guides/project-inception.md";
 const CONCEPT = "doc/planning/concepts/memory-practices.md";
 const PDR = "doc/decisions/PDR-0004-memory-practices-concept-repo-internal.md";

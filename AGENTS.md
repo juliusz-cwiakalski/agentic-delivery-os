@@ -11,7 +11,7 @@ Quick-reference for AI coding agents and human contributors working in this repo
 
 Agentic Delivery OS is a spec-driven software delivery system: a team of AI agents and commands that turn a ticket into a reviewed, tested PR through a deterministic 11-phase workflow.
 
-The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the tool**. A degraded prompt degrades everything downstream — treat them with the same rigor as production code. The delivery process is used to deliver improvements to itself.
+The agents and their prompt definitions (`.opencode/agents/*.md`, `.opencode/commands/*.md`) **are the tool**. A degraded prompt degrades everything downstream — treat them with the same rigor as production code. The delivery process is used to deliver improvements to itself.
 
 > **New to ADOS?** See [doc/guides/onboarding-existing-project.md](doc/guides/onboarding-existing-project.md) or run `/bootstrap` to get started.
 
@@ -94,7 +94,7 @@ Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 - `image-reviewer` — analyze images, screenshots, and visual artifacts
 - `toolsmith` — create and tune agents, commands, and skills
 
-Full definitions: `.opencode/agent/*.md` | Inventory: [.opencode/README.md](.opencode/README.md)
+Full definitions: `.opencode/agents/*.md` | Inventory: [.opencode/README.md](.opencode/README.md)
 
 ## Commands
 
@@ -121,7 +121,7 @@ Full definitions: `.opencode/agent/*.md` | Inventory: [.opencode/README.md](.ope
 | `/review-decision` | Independent decision challenge (delegates to `@decision-critic`) |
 | `/design` | Generate/update visual design assets |
 
-Full definitions: `.opencode/command/*.md`
+Full definitions: `.opencode/commands/*.md`
 
 ## Using the system
 
@@ -168,7 +168,7 @@ When adding or modifying agents, commands, or skills:
 - **Write current-state prompts** — Agent, command, and skill prompts describe only current required behavior, inputs, outputs, and constraints. Do not include prompt/tool evolution history, old filenames, change-specific ticket/PR references used to narrate prompt/tool evolution or rationale, migration rationale, or wording such as "formerly", "now", "previously", "no longer", "preserve the existing exception", or "was replaced". Runtime tracker/PR contracts and generic examples are allowed. Put rationale and history in tickets, comments, change artifacts, commit/PR descriptions, or decision records. A tool whose runtime responsibility includes migration, compatibility input, historical record maintenance, or prior/current comparison may state only the source and target states needed to execute that responsibility; phrase accepted aliases and inputs as current contracts where possible.
 - **Model configuration is separate** — models are assigned in `opencode*.jsonc` config files, not in agent definitions. Agent files describe behavior; config files define which model runs them.
 - **Register delivery infrastructure** — when adding scripts to `scripts/` or tools to `tools/` that are part of the delivery infrastructure, add them to the `ADOS_DELIVERY_SCRIPTS` or `ADOS_DELIVERY_TOOLS` arrays in [scripts/install.sh](scripts/install.sh) so they install into user projects. The supplementary pre-PR range gate `scripts/lint-commit-range.sh` ships in `ADOS_DELIVERY_SCRIPTS`, so adopters receive it alongside the other lifecycle scripts.
-- **Keep the conformance scans green** — `pnpm check:prompt` rejects plan progress, hand-edited phase state, raw git writes, and retired platform merge/PR-list literals in `.opencode/**`; `pnpm check:help` requires `--help`/`--version` and a reference page for every prompt-required command. Both run inside `pnpm check`, and `tests/checks/doc-conformance.test.ts` enforces the current-truth phrase table.
+- **Keep the conformance scans green** — `pnpm check:prompt` rejects plan progress, hand-edited phase state, raw git writes, and retired platform merge/PR-list literals in `.opencode/**`; `pnpm check:help` requires `--help`/`--version` and a reference page for every prompt-required command; the V1-frontmatter invariant (`bun run scripts/checks/v1-frontmatter.ts`) rejects a definition file that still carries a V1 frontmatter key or a legacy singular definition directory. All three run inside `pnpm check`, and `tests/checks/doc-conformance.test.ts` enforces the current-truth phrase table.
 
 ## Change artifacts
 
@@ -288,8 +288,8 @@ TypeScript workspace tests live under `tests/**/*.test.ts` and run with `bun tes
 ### Where headers are required
 
 The script adds headers only to files that are installed when users onboard ADOS:
-- `.opencode/agent/` — agent definitions
-- `.opencode/command/` — command definitions
+- `.opencode/agents/` — agent definitions
+- `.opencode/commands/` — command definitions
 - `doc/guides/` — reusable guides
 - `doc/documentation-handbook.md` — documentation handbook
 - `doc/planning/concepts/` — concept documents
@@ -317,7 +317,7 @@ ADOS maintains a **single source of truth** for all agent/command definitions:
 
 If you need to change an agent, command, model assignment, tool access, or Claude Code plugin behavior:
 
-1. Edit the source in `.opencode/agent/*.md` or `.opencode/command/*.md`
+1. Edit the source in `.opencode/agents/*.md` or `.opencode/commands/*.md`
 2. Update `scripts/build-claude-plugin.sh` only if the transformation itself must change
 3. Run `scripts/build-claude-plugin.sh`
 4. Commit the `.opencode/` source change and regenerated `.ados-claude/` output together
@@ -326,7 +326,7 @@ Generated `.ados-claude/**/*.md` files include comments naming their source file
 
 ### When modifying agents or commands
 
-1. Edit only `.opencode/agent/*.md` and `.opencode/command/*.md`
+1. Edit only `.opencode/agents/*.md` and `.opencode/commands/*.md`
 2. Run `scripts/build-claude-plugin.sh` to regenerate the Claude Code plugin
 3. Commit both source and generated files together
 4. CI verifies the generated plugin is current (fails if stale)
@@ -355,7 +355,7 @@ See [doc/guides/adding-tool-support.md](doc/guides/adding-tool-support.md) for t
 Run the script on configured paths:
 
 ```bash
-scripts/add-header-location.sh .opencode/agent
+scripts/add-header-location.sh .opencode/agents
 scripts/add-header-location.sh doc/guides
 ```
 
