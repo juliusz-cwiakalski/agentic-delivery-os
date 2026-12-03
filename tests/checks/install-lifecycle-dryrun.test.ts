@@ -18,7 +18,10 @@ import {
   removeFixtureArtifact,
 } from "../fixtures/install/artifact";
 import { createRecordingDaemon } from "../fixtures/install/daemon";
-import { plantDirectoryAtProductName } from "../fixtures/install/definitions/destination";
+import {
+  plantDirectoryAtProductName,
+  seedDestination,
+} from "../fixtures/install/definitions/destination";
 import { createFakeGitPort, resolvedCheckout } from "../fixtures/install/definitions/git";
 import { createDefinitionsSource } from "../fixtures/install/definitions/source";
 import {
@@ -363,6 +366,39 @@ describe("GH-415 two dry-run plans over one state are byte-compared equal", () =
       expect(JSON.stringify(dataOf(second).definitions)).toBe(
         JSON.stringify(dataOf(first).definitions),
       );
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("GH-415 the definitions dry-run plans the adopted would-be disposition", () => {
+  test("a destination already holding the source's set and no record group plans adopted", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-adopted" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      seedDestination({ destinationRoot: join(target.home, ".config", "opencode"), source });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(snapshotTree(target.base)).toEqual(before);
+      expect(existsSync(target.recordPath)).toBe(false);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("definitions disposition: adopted");
     } finally {
       source.dispose();
       target.dispose();

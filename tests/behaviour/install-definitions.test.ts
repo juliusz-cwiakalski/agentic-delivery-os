@@ -10,7 +10,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
@@ -19,6 +19,7 @@ import {
   type FixtureArtifact,
   removeFixtureArtifact,
 } from "../fixtures/install/artifact";
+import { createRecordingDaemon } from "../fixtures/install/daemon";
 import {
   definitionsDirectoriesOf,
   destinationNamesOf,
@@ -577,6 +578,240 @@ describe("TC-GH415-CON-006 the record group advances only for a complete clean s
       } finally {
         target.dispose();
       }
+    }
+  });
+});
+
+describe("TC-GH415-DEF-002 the machine outcome member carries every declared field", () => {
+  test("the definitions member carries the set shape for an installed run", async () => {
+    const target = harness("def002");
+    try {
+      const outcome = await invoke(runtimeFor(target));
+      const definitions = dataOf(outcome).definitions as Record<string, unknown>;
+      expect(Object.keys(definitions).sort()).toEqual([
+        "agents",
+        "agentsDirectory",
+        "commands",
+        "commandsDirectory",
+        "destination",
+        "disposition",
+        "sourceRevision",
+      ]);
+      expect(definitions.disposition).toBe("installed");
+      expect((definitions.sourceRevision as { readonly commit?: string }).commit).toBe(
+        IDENTITY.commit,
+      );
+      expect(definitions.destination).toBe(`${target.scratch.home}/.config/opencode`);
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("a non-serviceable member also carries its cause and remedy", async () => {
+    const target = harness("def002-unavailable");
+    try {
+      const outcome = await invoke(
+        createInstallRuntime({
+          scratch: target.scratch,
+          runningArtifactPath: running.path,
+          identity: IDENTITY,
+          environment: { HOME: target.scratch.home },
+        }),
+      );
+      const definitions = dataOf(outcome).definitions as Record<string, unknown>;
+      expect(definitions.disposition).toBe("unavailable");
+      expect(definitions.cause).toBe("no-source");
+      expect(typeof definitions.remedy).toBe("string");
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-DEF-004 a seeded set with no record group is adopted without a destination write", () => {
+  test("zero destination writes, the set recorded in place, adopted, the next status current", async () => {
+    const target = harness("def004");
+    try {
+      await invoke(runtimeFor(target));
+      // Drop the group: the shell-seeded shape.
+      const record = JSON.parse(readRecordText(target.scratch) ?? "{}") as Record<string, unknown>;
+      delete record.definitions;
+      writeFileSync(target.scratch.recordPath, `${JSON.stringify(record, null, 2)}\n`);
+      const destinationBefore = snapshotTree(target.destinationRoot);
+      const recordBefore = readRecordText(target.scratch);
+      const spy = createSpyFilePort();
+      const outcome = await invoke(runtimeFor(target, { fs: spy }));
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "adopted",
+      );
+      expect(snapshotTree(target.destinationRoot)).toEqual(destinationBefore);
+      expect(
+        spy
+          .operationsUnder(target.destinationRoot)
+          .filter((operation) => operation.op !== "mkdirp"),
+      ).toEqual([]);
+      expect(readRecordText(target.scratch)).not.toBe(recordBefore);
+      const status = await invoke(runtimeFor(target), ["status"]);
+      expect((dataOf(status).definitions as { readonly condition?: string }).condition).toBe(
+        "current",
+      );
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-DEF-005 the agreement run repairs differing definitions in place", () => {
+  test("no artifact rename or slot swap, the differing names copied, the record reconciled", async () => {
+    const target = harness("def005");
+    const older = createDefinitionsSource({ label: "def005-older", revision: "w".repeat(40) });
+    try {
+      await invoke(runtimeFor(target));
+      // The definitions destination and the group fall back to W; the artifact still agrees.
+      seedDestination({ destinationRoot: target.destinationRoot, source: older });
+      writeDefinitionsRecord({
+        path: target.scratch.recordPath,
+        identity: IDENTITY,
+        definitions: definitionsGroupFor({
+          commit: OTHER.commit,
+          agents: older.agents,
+          commands: older.commands,
+          digest: "6".repeat(64),
+        }),
+      });
+      const spy = createSpyFilePort();
+      const daemon = createRecordingDaemon({ running: false });
+      const runtime = createInstallRuntime({
+        scratch: target.scratch,
+        runningArtifactPath: running.path,
+        identity: IDENTITY,
+        git: resolvedCheckout(target.source.checkout),
+        commitRead: () => ({ kind: "read", commit: IDENTITY.commit }),
+        statusRead: () => ({ kind: "read", clean: true, paths: [] }),
+        fs: spy.port,
+        daemon: daemon.port,
+        environment: { HOME: target.scratch.home },
+      });
+      const outcome = await invoke(runtime);
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "installed",
+      );
+      // No artifact operation: no staged copy into the install directory, no
+      // rename of the artifact destination, no slot swap, no daemon action.
+      const artifactOperations = spy
+        .operations()
+        .filter((operation) => operation.path === target.scratch.destinationPath)
+        .filter((operation) => operation.op !== "writeStaged")
+        .filter(
+          (operation) =>
+            operation.op === "remove" || operation.op === "rename" || operation.op === "copyStaged",
+        );
+      expect(artifactOperations).toEqual([]);
+      expect(daemon.log().filter((line) => line.startsWith("stop"))).toEqual([]);
+      // The differing product files were copied and the group reconciled to X.
+      expect(
+        readFileSync(join(target.destinationRoot, "agents", target.source.agents[0] ?? ""), "utf8"),
+      ).toBe(target.source.read("agents", target.source.agents[0] ?? ""));
+      const group = recordOf(target).definitions as {
+        readonly revision?: { readonly commit?: string };
+      };
+      expect(group.revision?.commit).toBe(IDENTITY.commit);
+      expect(dataOf(outcome).reconciliation).toBeDefined();
+    } finally {
+      older.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-DEF-006 an agreement run over a current recorded set writes nothing at all", () => {
+  test("the record stays byte-identical including its mtime", async () => {
+    const target = harness("def006");
+    try {
+      await invoke(runtimeFor(target));
+      const recordBefore = readRecordText(target.scratch);
+      const statBefore = statSync(target.scratch.recordPath, { bigint: true });
+      const destinationBefore = snapshotTree(target.destinationRoot);
+      const outcome = await invoke(runtimeFor(target));
+      expect(readRecordText(target.scratch)).toBe(recordBefore);
+      const statAfter = statSync(target.scratch.recordPath, { bigint: true });
+      expect(String(statAfter.mtimeNs)).toBe(String(statBefore.mtimeNs));
+      expect(snapshotTree(target.destinationRoot)).toEqual(destinationBefore);
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "unchanged",
+      );
+      expect(outcome.error).toBeUndefined();
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-DEF-009 the identical second install writes zero bytes and zero records", () => {
+  test("zero destination writes, zero record writes, unchanged", async () => {
+    const target = harness("def009");
+    try {
+      await invoke(runtimeFor(target));
+      const destinationBefore = snapshotTree(target.destinationRoot);
+      const recordBefore = readRecordText(target.scratch);
+      const spy = createSpyFilePort();
+      const outcome = await invoke(runtimeFor(target, { fs: spy }));
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "unchanged",
+      );
+      expect(snapshotTree(target.destinationRoot)).toEqual(destinationBefore);
+      expect(readRecordText(target.scratch)).toBe(recordBefore);
+      expect(
+        spy
+          .operationsUnder(target.destinationRoot)
+          .filter((operation) => operation.op !== "mkdirp"),
+      ).toEqual([]);
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-006 a pre-change host gains recorded definitions on its next install", () => {
+  test("arm (a): an identical unattributed set is adopted", async () => {
+    const target = harness("life006a");
+    try {
+      await invoke(runtimeFor(target));
+      const record = JSON.parse(readRecordText(target.scratch) ?? "{}") as Record<string, unknown>;
+      delete record.definitions;
+      writeFileSync(target.scratch.recordPath, `${JSON.stringify(record, null, 2)}\n`);
+      const outcome = await invoke(runtimeFor(target));
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "adopted",
+      );
+      expect(recordOf(target).definitions).toBeDefined();
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("arm (b): an older unattributed set gains X's files, records X, retains old names", async () => {
+    const target = harness("life006b");
+    const older = createDefinitionsSource({ label: "life006b-older", revision: "w".repeat(40) });
+    try {
+      seedDestination({ destinationRoot: target.destinationRoot, source: older });
+      const retired = plantRetiredName(target.destinationRoot);
+      const outcome = await invoke(runtimeFor(target));
+      expect((dataOf(outcome).definitions as { readonly disposition?: string }).disposition).toBe(
+        "installed",
+      );
+      expect(existsSync(retired)).toBe(true);
+      const group = recordOf(target).definitions as {
+        readonly revision?: { readonly commit?: string };
+      };
+      expect(group.revision?.commit).toBe(IDENTITY.commit);
+      const status = await invoke(runtimeFor(target), ["status"]);
+      expect((dataOf(status).definitions as { readonly condition?: string }).condition).toBe(
+        "current",
+      );
+    } finally {
+      older.dispose();
+      target.dispose();
     }
   });
 });

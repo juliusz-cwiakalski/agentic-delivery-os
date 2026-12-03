@@ -342,3 +342,25 @@ notes:
       four delivered refusals plus the grammar refusal, matching the test plan.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 3 complete (commit c08d6ca7664574cacf458b6766dc49c4dc6282d4):
+      the `install status` definitions group (the five conditions in the declared
+      order judged from the record and the destination only, the recorded and
+      running revisions, the declared destination, one remedy line), the status
+      help entry, the rollback group-preservation fix, the new status suite, and
+      the compatibility/help/dry-run suite updates. Tests: pnpm typecheck exit 0;
+      bun test install-status-definitions + install-definitions + install-replace
+      + install-compatibility 43 pass/0 fail; install-family-surface +
+      install-conformance + help-guide-coverage + install-lifecycle-dryrun 50
+      pass/0 fail (phase-3 second line); pnpm check:help exit 0; pnpm lint exit 0;
+      pnpm format:check exit 0; git diff --check exit 0. Deviations declared:
+      (a) TC-GH415-DEF-011's status step and TC-GH415-SRC-003's status-truth arm
+      are proven in tests/behaviour/install-status-definitions.test.ts, not in
+      the source suite (that suite stays a read-only control, as phase 3
+      declares); (b) the rollback arm needed one product edit outside the
+      sentence's literal reading: `rollbackRecordOf` carries no definitions
+      group, so the handler now preserves the readable record's group with the
+      same `withDefinitionsGroup` helper — AC-17's "the record's group is
+      preserved" would otherwise be false.
+    type: info
+    date: "2026-12-03"
