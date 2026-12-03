@@ -422,3 +422,50 @@ notes:
       the generic "subagents/subtasks" context rule stays verbatim.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 3 complete (commit 74c834161): the consumer sweep, the
+      installer, the uninstaller and the four non-vacuity guards, committed with
+      58 in-scope paths and no path outside the declared scope (pm-notes
+      excepted). Verify results: the prompt-conformance guard and its suite
+      (the counted walk sees 25 + 20 = 45 definition files; an absent or empty
+      declared root is `root.empty`), the vocabulary guard and its suite (the
+      governed roots are `.opencode/agents`, `.opencode/commands`, `.ai/rules`,
+      `doc/guides`; a removed root is a failure), the seat-binding guard and its
+      suites (an absent or empty `.opencode/agents` is `nothing-examined`;
+      25-identity roster), `test-install.sh` 64/64, `test-uninstall.sh` 37/37,
+      `test-add-header-location.sh` 24/24, the ceo-loop/deliver-ticket/
+      inception-doc/hook-regression suites, the widened code sweep (no match
+      once the three carve-out classes are excluded by basename), the layout
+      statements, the installer help text, `pnpm typecheck`, `pnpm lint`,
+      `pnpm format:check` and `git diff --check`. The uninstaller removes the
+      product's 25 + 20 files by name from `agents/`/`commands/` and from the
+      prior singular `agent/`/`command/` when present (both lists completed from
+      24/17), never by glob and never a non-product file; the removal-loop
+      check answers `references=6 agent-targets=1 command-targets=1
+      problems=0`; the suite proves both layouts, the plural-only layout, the
+      prior-singular-only layout, the byte-identical survival of an adopter file
+      in every directory, and that the lists equal the delivered basenames.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 3 deviation, recorded rather than waived: verify line 3.11
+      (`bun test` over the 24 path-updated suites) answers 281 pass / 3 fail,
+      and all three failures are the DECLARED `.ados-claude` transient
+      (phase 2 -> phase 5) read by suites the line includes: TC-PLUGIN-001
+      "each changed prompt has a generated counterpart with its provenance
+      header", TC-PLUGIN-001 "a second build is a no-op, so freshness holds on
+      a clean tree", and TC-POL-SCAN-006 "a second generator run changes
+      nothing and touches no other prompt". The generated plugin is stale by
+      design until phase 5 regenerates and commits it, and every arm compares
+      the committed `.ados-claude/` with the converted `.opencode/agents|
+      commands`. The tree was restored to the committed `.ados-claude` before
+      this commit (`git checkout -- .ados-claude`; the generator mutates it as a
+      side effect of the freshness arms). The compensating runs are phase 5
+      (the full `scripts/.tests/test-build-claude-plugin.sh`, including
+      `test_committed_plugin_matches_fresh_build`, on the regenerated tree) and
+      phase 7 (the same suite in the "every changed bun suite" batch, on a
+      committed tree where all three arms pass). No gate was removed, loosened
+      or skipped; the three names are the residual, and the line is re-run in
+      full at both boundaries.
+    type: info
+    date: "2026-12-03"

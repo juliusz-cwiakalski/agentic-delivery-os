@@ -66,6 +66,7 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
       "bun run scripts/checks/id-prefix-register.ts",
       "bun run scripts/checks/harness-seat-binding.ts",
       "scripts/checks/prompt-conformance.ts",
+      "scripts/checks/v1-frontmatter.ts",
       "scripts/checks/help-guide-coverage.ts",
       "scripts/checks/exports-parity.ts",
     ]) {
@@ -73,7 +74,22 @@ describe("TC-GATE-001 aggregate chain unchanged and ordered", () => {
     }
     // GH-423 plan phase 6: the extra +1 term is the inserted pre-check step
     // between typecheck and the test step.
-    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 3);
+    expect(parts.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 4);
+  });
+
+  test("the count and index pins are load-bearing: a synthetic insertion before check:memory fails them", () => {
+    const check = manifest().scripts?.check ?? "";
+    const parts = check.split("&&").map((part) => part.trim());
+    const memoryIndex = parts.indexOf("pnpm check:memory");
+    expect(memoryIndex).toBe(NAMED_CHECKS.length + 2);
+    const inserted = [
+      ...parts.slice(0, memoryIndex),
+      "bun run scripts/checks/synthetic.ts",
+      ...parts.slice(memoryIndex),
+    ];
+    expect(inserted.length).toBe(parts.length + 1);
+    expect(inserted.length).toBe(NAMED_CHECKS.length + 1 + 1 + 1 + 5 + 1 + 5);
+    expect(inserted.indexOf("pnpm check:memory")).not.toBe(NAMED_CHECKS.length + 2);
   });
 
   test("the chain contains no milestone token and no network command", () => {

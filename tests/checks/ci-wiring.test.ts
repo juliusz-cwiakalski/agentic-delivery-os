@@ -79,3 +79,21 @@ describe("GH-422 seat-binding invariant wiring", () => {
     }
   });
 });
+
+describe("GH-418 V1-frontmatter invariant wiring", () => {
+  const COMMAND = "bun run scripts/checks/v1-frontmatter.ts";
+
+  test("the check rides the aggregate gate and the ts-invariants job as its own step", () => {
+    expect(manifest.scripts.check).toContain(COMMAND);
+    expect(ci).toContain(COMMAND);
+    expect(ci).toContain("name: Verify definition files are wholly V2");
+    expect(existsSync(join(ROOT, "scripts/checks/v1-frontmatter.ts"))).toBe(true);
+    for (const file of [
+      "tests/checks/v1-frontmatter.test.ts",
+      "tests/checks/agent-declaration-surface.test.ts",
+      "tests/checks/agent-resolution-fixture.test.ts",
+    ]) {
+      expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+  });
+});
