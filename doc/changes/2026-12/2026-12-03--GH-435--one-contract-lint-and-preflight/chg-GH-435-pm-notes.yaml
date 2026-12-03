@@ -504,6 +504,46 @@ notes:
       through the toolsmith."
     type: decision
     date: "2026-12-03"
+  - text: "BLOCKER (prose because the typed channel is itself broken, see the next
+      note). The DoR gate cannot run on 2026-12-03: the readiness-reviewer seat is
+      bound to zai-coding-plan and that provider's weekly/monthly limit is
+      exhausted until 2026-12-08T02:35:10Z, so every invocation of
+      @readiness-reviewer returns immediately with 'Weekly/Monthly Limit
+      Exhausted'. The same provider serves @reviewer (the lifecycle review gate)
+      and @toolsmith (plan phase 11's agent-definition change), so the license is
+      not limited to one agent: the Definition of Ready, the independent review
+      and the agent-definition phase all depend on that provider. @coder,
+      @doc-syncer, @runner, @pr-manager and @pm resolve to other providers and are
+      available. Decision needed from the owner: raise the zai quota, move the
+      readiness-reviewer, reviewer and toolsmith seats to an available provider in
+      the owner's seat configuration, wait for the reset on 2026-12-08, or
+      authorize this one gate to run on an available seat. Delivery cannot start
+      before the gate passes and no gate may be skipped. Nothing is lost: the
+      branch is at fd2816b0d with clarify_scope, specification, test_planning and
+      delivery_planning complete, spec v1.5, test plan v1.4, plan v1.3 (14
+      phases), and plan validate valid/readyForDevelopment with lint plan valid."
+    type: blocker
+    date: "2026-12-03"
+  - text: "PRODUCT DEFECT found while trying to record that blocker through the typed
+      channel: jaiship blockers publish (and blockers add) fails deterministically
+      on the first write of chg-<ref>-open-items.yaml in a change folder. The
+      open-items file is untracked, packages/cli/src/production.ts:2626 builds
+      changesDirectory as an absolute ${cwd}/doc/changes, runChangeWrite passes
+      that absolute path as the commit scope, and computeStagingPlan compares it
+      with git's relative working-tree paths, so the new file is treated as a
+      stray and the plan is empty; the primitive then returns
+      commit.staging-blocked-untracked, which the change classifier cannot resolve
+      and masks as fallback.internal ('the primitive refused'). The write rolls
+      back, the store stays at revision 0, and no flag changes the outcome.
+      Evidence: tmp/run-logs-runner/2026-12-03/200224-blockers-publish-owner-gate-GH-435.log,
+      200224-blockers-publish-verbose.log and 200224-root-cause-probes.log. This
+      affects every new change, not only this one, and it is outside T2's scope.
+      Proposed follow-up: an open-source work item against the change-arm
+      composition (absolute scope versus relative git paths). The PM does not
+      create tickets autonomously; the proposal is put to the owner with this
+      note."
+    type: risk
+    date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
