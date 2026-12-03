@@ -315,3 +315,30 @@ notes:
       primitive reported it as scopeDrift (a scope omission, not a new area).
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 2 complete (commit fd89fdbd8a41d44dc1f8fe22d95c3ae005898d27):
+      the definitions step on a replacing install (source resolution with the one
+      declared fall-through, running-commit verification, the total cleanliness
+      rule, the two-rung destination, the by-name staged copy, the record group,
+      the outcome member and its text, and the dry-run plan), the pure rules in
+      packages/core/src/domain/install-definitions.ts, the three new behaviour
+      suites and their fixtures, the dry-run definitions arm, and the extended
+      composition-absence scan. Tests: pnpm typecheck exit 0; bun test
+      install-definitions + install-definitions-source +
+      install-definitions-destination + checks/install-lifecycle-dryrun +
+      install-composition-absence 45 pass/0 fail; the eight read-only controls
+      (install-admission, install-replace, install-crash-matrix,
+      install-family-surface, install-record, install-conformance,
+      install-error-domain, install-ownership-split) 68 pass/0 fail;
+      pnpm check:help exit 0; vocabulary-conformance 17 pass/0 fail;
+      pnpm check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0;
+      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0.
+      Deviations declared: (a) the record write on a replacing install is the
+      delivered step 7 and still occurs on a definitions-condition run (the
+      definitions GROUP is preserved, which is the NFR-10/AC-22 claim); (b) the
+      post-source-dirty status-truth arm (TC-GH415-SRC-003 step 5) is proven in
+      the phase-3 status suite, because `install status` gains its definitions
+      group there; (c) the refused-install arm set in TC-GH415-DEF-007 uses the
+      four delivered refusals plus the grammar refusal, matching the test plan.
+    type: info
+    date: "2026-12-03"

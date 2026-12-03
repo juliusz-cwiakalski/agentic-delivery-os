@@ -1199,7 +1199,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   ),
   m4PageEntry("install")(
     ["install", "status"],
-    "Report the running identity, the installed record, the record condition, the slot, the target stability, the state-format verdict, and the managed block",
+    "Report the running identity, the installed record, the record condition, the slot, the target stability, the state-format verdict, the managed block, and the definitions condition (current, stale, modified, unknown, or absent) with its recorded and running revisions and the command that updates the definitions; the report is read-only",
     ["<binary> install status [--json]"],
     [],
     ["<binary> install status", "<binary> install status --json"],

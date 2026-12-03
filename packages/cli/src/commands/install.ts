@@ -26,12 +26,14 @@ import {
   compatibilityAdvisories as advisoriesOf,
   applyMigrationPlan,
   buildMigrationPlan,
+  definitionsConditionOf,
   definitionsDestinationOf,
   definitionsDispositionOf,
   definitionsGroupMatches,
   definitionsGroupOf,
   definitionsRemedyOf,
   evaluateInstallAdmission,
+  type InstallDefinitionsDestinationRead,
   type InstallRecordRead,
   incompatibleRoots,
   installTargetStability,
@@ -1023,6 +1025,51 @@ const runInstall = async (
 };
 
 /** `install status` — read-only, deterministic, never repairing (DM-4). */
+/** The destination facts the status conditions read, never writing (GH-415 DM-4). */
+const definitionsDestinationReadOf = (
+  runtime: InstallRuntime,
+  record: InstallRecordRead,
+): InstallDefinitionsDestinationRead => {
+  const destination = definitionsDestinationOf({
+    homeDirectory: runtime.homeDirectory,
+    environment: runtime.environment,
+  });
+  const recorded = recordedDefinitionsOf(record.kind === "record" ? record.record : undefined);
+  const listedAgents = runtime.fs
+    .list(destination.agentsDirectory)
+    .filter((name) => name.endsWith(".md"));
+  const listedCommands = runtime.fs
+    .list(destination.commandsDirectory)
+    .filter((name) => name.endsWith(".md"));
+  const names =
+    recorded === undefined
+      ? [
+          ...listedAgents.map((name) => `agents/${name}`),
+          ...listedCommands.map((name) => `commands/${name}`),
+        ]
+      : [
+          ...recorded.agents.map((name) => `agents/${name}`),
+          ...recorded.commands.map((name) => `commands/${name}`),
+        ];
+  const digests: Record<string, string | undefined> = {};
+  const kinds: Record<string, "file" | "symlink" | "directory" | "other"> = {};
+  for (const name of names) {
+    const path = `${destination.root}/${name}`;
+    const stats = runtime.fs.stat(path);
+    digests[name] = stats === undefined ? undefined : runtime.fs.digest(path);
+    kinds[name] = stats?.kind ?? "other";
+  }
+  return {
+    destination: destination.root,
+    agentsDirectory: destination.agentsDirectory,
+    commandsDirectory: destination.commandsDirectory,
+    listedAgents,
+    listedCommands,
+    digests,
+    kinds,
+  };
+};
+
 const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
   const verdict = stateFormatVerdict(runtime);
   const record = readRecord(runtime);
@@ -1037,6 +1084,12 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
           channel: record.record.channel,
         }
       : null;
+  const definitions = definitionsConditionOf({
+    record: record.kind === "record" ? record.record : undefined,
+    running: runningOf(runtime),
+    destination: definitionsDestinationReadOf(runtime, record),
+    invokedIdentity: runtime.invokedIdentity,
+  });
   const payload = {
     schemaVersion: "install.status.v1",
     running: runningOf(runtime),
@@ -1047,6 +1100,7 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
     targetStability: installTargetStability(runtime.git.readCheckout(artifactDirectoryOf(runtime))),
     stateFormat: verdict,
     pathBlock: record.kind === "record" ? (record.record.pathBlock ?? null) : null,
+    definitions,
   };
   const incompatible = incompatibleRoots(verdict);
   if (incompatible.length === 0) return { data: payload };
@@ -1174,7 +1228,7 @@ const runRollback = async (
       "the record write was injected to fail; both artifacts are valid and install status reports record-stale",
     );
   }
-  const written = writeRecord(runtime, recordToWrite);
+  const written = writeRecord(runtime, withDefinitionsGroup(recordToWrite, undefined, record));
   return {
     data: {
       outcome: "rolled-back",

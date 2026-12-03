@@ -335,3 +335,37 @@ describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () =
     }
   });
 });
+
+describe("GH-415 two dry-run plans over one state are byte-compared equal", () => {
+  test("the definitions plan and the whole plan are deterministic across two runs", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-deterministic" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const first = await invoke(runtime, [], { "--dry-run": true });
+      const second = await invoke(runtime, [], { "--dry-run": true });
+      expect((dataOf(second).plan as readonly string[]).join("\n")).toBe(
+        (dataOf(first).plan as readonly string[]).join("\n"),
+      );
+      expect(JSON.stringify(dataOf(second).definitions)).toBe(
+        JSON.stringify(dataOf(first).definitions),
+      );
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});

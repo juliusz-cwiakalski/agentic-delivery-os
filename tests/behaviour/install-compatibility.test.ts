@@ -93,10 +93,14 @@ describe("TC-INST-043 the compatibility advisory never blocks an install or a ro
       expect(outcome.error).toBeUndefined();
       expect(outcome.data?.outcome).toBe("installed");
       const advisories = (dataOf(outcome).advisories as readonly string[]) ?? [];
-      expect(advisories).toHaveLength(1);
-      expect(advisories[0]).toContain(incompatibleRoot);
-      expect(advisories[0]).toContain("delivery.state.v99");
-      expect(advisories[0]).toContain("delivery.state.v1");
+      // GH-415 adds the definitions condition as its own advisory line; the
+      // compatibility advisory stays exactly one line, at index 0.
+      const compatibility = advisories.filter((line) => line.includes(incompatibleRoot));
+      expect(compatibility).toHaveLength(1);
+      expect(compatibility[0]).toContain(incompatibleRoot);
+      expect(compatibility[0]).toContain("delivery.state.v99");
+      expect(compatibility[0]).toContain("delivery.state.v1");
+      expect(advisories.filter((line) => line.startsWith("definitions "))).toHaveLength(1);
       // A rollback with the same advisory also completes.
       await invoke(runtimeFor(target, roots, { artifact: other.path, identity: identityB }));
       const rolled = await invoke(
@@ -298,6 +302,7 @@ describe("TC-INST-046 install status is deterministic across repeated runs", () 
         "targetStability",
         "stateFormat",
         "pathBlock",
+        "definitions",
       ]);
     } finally {
       target.dispose();
