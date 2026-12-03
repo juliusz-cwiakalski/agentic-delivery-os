@@ -765,3 +765,189 @@ describe("GH-346 TC-INST-091 the installer refuses when anything but the deliver
     }
   });
 });
+
+/**
+ * GH-415 TC-GH415-DEST-004 (shell half) and the global mode's delegation and
+ * seed branches: a scratch HOME with a stub `git` and `bun` on PATH, a mock
+ * checkout the stub clone materialises, and no network.
+ */
+type GlobalFixture = {
+  readonly root: string;
+  readonly home: string;
+  readonly bin: string;
+  readonly mock: string;
+  readonly log: string;
+  readonly dispose: () => void;
+};
+
+const globalFixture = (label: string, head: string): GlobalFixture => {
+  mkdirSync(BASE, { recursive: true, mode: 0o700 });
+  const root = mkdtempSync(join(BASE, `gh415-global-${label}-`));
+  const home = join(root, "home");
+  const bin = join(root, "bin");
+  const mock = join(root, "mock");
+  const log = join(root, "git.log");
+  for (const directory of [
+    home,
+    bin,
+    join(mock, ".opencode/agents"),
+    join(mock, ".opencode/commands"),
+  ]) {
+    mkdirSync(directory, { recursive: true });
+  }
+  writeFileSync(join(mock, ".opencode/agents/pm.md"), "# pm agent\n");
+  writeFileSync(join(mock, ".opencode/commands/commit.md"), "# commit command\n");
+  mkdirSync(join(mock, "packages/cli/bin"), { recursive: true });
+  writeFileSync(join(mock, "packages/cli/bin/jaiship.ts"), "#!/usr/bin/env bun\n");
+  writeFileSync(
+    join(bin, "bun"),
+    [
+      "#!/usr/bin/env bash",
+      'if [[ "${STUB_BUN_BROKEN:-}" == "1" ]]; then exit 1; fi',
+      'if [[ "$*" == *"--print-install-path"* ]]; then',
+      '  printf "%s\\n" "~/.fake-product/bin/fake-product"',
+      "  exit 0",
+      "fi",
+      "exit 0",
+    ].join("\n"),
+  );
+  writeFileSync(
+    join(bin, "git"),
+    [
+      "#!/usr/bin/env bash",
+      `printf '%s\\n' "$*" >> ${JSON.stringify(log)}`,
+      'if [[ "${1:-}" == "clone" ]]; then',
+      '  dest="" ; branch="main" ; prev=""',
+      '  for arg in "$@"; do',
+      '    if [[ "${prev}" == "--branch" ]]; then branch="${arg}"; fi',
+      '    prev="${arg}" ; dest="${arg}"',
+      "  done",
+      '  mkdir -p "${dest}/.git"',
+      `  cp -R ${JSON.stringify(mock)}/. "\${dest}/"`,
+      '  printf "%s" "${branch}" > "${dest}/.git/STUB_BRANCH"',
+      `  printf "%s\\n" ${JSON.stringify(head)} > "\${dest}/.git/STUB_HEAD"`,
+      "  exit 0",
+      "fi",
+      'dir="."',
+      'if [[ "${1:-}" == "-C" ]]; then dir="$2"; shift 2; fi',
+      'case "${1:-}" in',
+      "  rev-parse)",
+      '    case "${2:-}" in',
+      '      --abbrev-ref) cat "${dir}/.git/STUB_BRANCH" 2>/dev/null || printf "main-tools\\n" ;;',
+      `      --short) printf '123456789\\n' ;;`,
+      `      *) printf '%s\\n' ${JSON.stringify(head)} ;;`,
+      "    esac",
+      "    exit 0",
+      "    ;;",
+      "  fetch|checkout|pull) exit 0 ;;",
+      "esac",
+      "exit 0",
+    ].join("\n"),
+  );
+  for (const name of ["bun", "git"]) chmodSync(join(bin, name), 0o755);
+  return {
+    root,
+    home,
+    bin,
+    mock,
+    log,
+    dispose: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+const HEAD = "4bc7b61a2c3d4e5f60718293a4b5c6d7e8f90123";
+
+const runGlobalInstaller = (
+  fixture: GlobalFixture,
+  options: {
+    readonly args?: readonly string[];
+    readonly environment?: Readonly<Record<string, string>>;
+    readonly path?: string;
+  } = {},
+): RunResult => {
+  const result = spawnSync("bash", [INSTALLER, ...(options.args ?? ["--global"])], {
+    cwd: fixture.root,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    env: {
+      PATH: options.path ?? `${fixture.bin}:/usr/bin:/bin`,
+      HOME: fixture.home,
+      ADOS_HOME: join(fixture.root, "ados"),
+      ADOS_REPO_DIR: join(fixture.root, "ados/repo"),
+      ADOS_REPO_URL: "https://example.invalid/ados.git",
+      OPENCODE_GLOBAL_DIR: join(fixture.home, ".config/opencode"),
+      CLAUDE_GLOBAL_DIR: join(fixture.home, ".claude"),
+      STUB_CHECKOUT: fixture.mock,
+      STUB_GIT_LOG: fixture.log,
+      ...options.environment,
+    },
+  });
+  return {
+    status: result.status ?? -1,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
+};
+
+describe("GH-415 the global mode writes only the selected harness", () => {
+  test("a default seeded run writes the OpenCode directory and nothing under .claude", () => {
+    const fixture = globalFixture("harness", HEAD);
+    try {
+      const run = runGlobalInstaller(fixture);
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".config/opencode/agents/pm.md"))).toBe(true);
+      expect(existsSync(join(fixture.home, ".claude"))).toBe(false);
+      expect(run.stdout).toContain("Branch:             main-tools");
+      expect(run.stdout).toContain(`Commit:             ${HEAD}`);
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+describe("GH-415 the global mode delegates to an equal artifact and withholds a managed seed", () => {
+  test("a matching artifact's own install runs and no seed follows", () => {
+    const fixture = globalFixture("delegate", HEAD);
+    try {
+      const marker = join(fixture.root, "delegated.marker");
+      mkdirSync(join(fixture.mock, "dist"), { recursive: true });
+      writeFileSync(
+        join(fixture.mock, "dist/fake-product"),
+        [
+          "#!/usr/bin/env bash",
+          'if [[ "${1:-}" == "--version" ]]; then',
+          `  printf 'fake-product 0.0.0 (build ${HEAD.slice(0, 7)})\\n'`,
+          "  exit 0",
+          "fi",
+          `printf 'delegated\\n' > ${JSON.stringify(marker)}`,
+          "exit 0",
+        ].join("\n"),
+      );
+      chmodSync(join(fixture.mock, "dist/fake-product"), 0o755);
+      const run = runGlobalInstaller(fixture);
+      expect(run.status).toBe(0);
+      expect(existsSync(marker)).toBe(true);
+      expect(run.stdout).toContain("Delegating to the checkout's compiled artifact");
+      expect(existsSync(join(fixture.home, ".config/opencode/agents/pm.md"))).toBe(false);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("a managed install withholds the seed and names the one command", () => {
+    const fixture = globalFixture("managed", HEAD);
+    try {
+      const installPath = join(fixture.home, ".fake-product/bin/fake-product");
+      mkdirSync(dirname(installPath), { recursive: true });
+      writeFileSync(installPath, Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x20, 0x61]));
+      chmodSync(installPath, 0o755);
+      const run = runGlobalInstaller(fixture);
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".config/opencode"))).toBe(false);
+      expect(run.stdout).toContain("a managed install is present");
+      expect(run.stdout).toContain("install");
+    } finally {
+      fixture.dispose();
+    }
+  });
+});

@@ -32,15 +32,17 @@
 #                       diff and prompt whether to overwrite or keep the local version.
 #
 # Branch selection:
-#   --branch (-b) <name>  Install from a specific branch (default: main).
-#                         Useful for testing pre-merge changes.
+#   --branch (-b) <name>  Install from a specific branch (default: main-tools,
+#                         the declared default below; `main` selects the public
+#                         baseline). Useful for testing pre-merge changes.
 #
 # Auto-fetch:
 #   By default, --local pulls the latest ADOS source before copying files.
 #   --no-fetch disables auto-fetch (useful for offline or pinned-version installs).
 #
 # One-liner install:
-#   curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
+#   The one-liner derives from the declared default branch and is printed by
+#   --help; the raw URL is never written a second time in this file.
 #
 # Environment:
 #   ADOS_REPO_URL          - Override ADOS git clone URL
@@ -178,8 +180,12 @@ readonly ADOS_LOCAL_DIRS=(
 # ============================================================================
 # CONFIGURABLE VIA ENVIRONMENT
 # ============================================================================
+# The one declared default branch (DEC-7). The clone/update and the raw URL the
+# documented one-liner fetches both derive from it; `--branch <name>` and
+# ADOS_BRANCH select another, and `main` selects the public baseline.
+readonly ADOS_DEFAULT_BRANCH="main-tools"
 readonly ADOS_REPO_URL="${ADOS_REPO_URL:-https://github.com/juliusz-cwiakalski/agentic-delivery-os.git}"
-readonly ADOS_RAW_URL="${ADOS_RAW_URL:-https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main}"
+readonly ADOS_RAW_URL="${ADOS_RAW_URL:-https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/${ADOS_DEFAULT_BRANCH}}"
 readonly ADOS_HOME="${ADOS_HOME:-${HOME}/.ados}"
 readonly ADOS_REPO_DIR="${ADOS_REPO_DIR:-${ADOS_HOME}/repo}"
 readonly OPENCODE_GLOBAL_DIR="${OPENCODE_GLOBAL_DIR:-${HOME}/.config/opencode}"
@@ -189,7 +195,7 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 INTERACTIVE="${INTERACTIVE:-false}"
 NO_FETCH="${NO_FETCH:-false}"
-ADOS_BRANCH="${ADOS_BRANCH:-main}"
+ADOS_BRANCH="${ADOS_BRANCH:-${ADOS_DEFAULT_BRANCH}}"
 ALLOW_NON_ROOT="${ALLOW_NON_ROOT:-false}"
 
 # Install mode: "global" or "local"
@@ -570,6 +576,157 @@ install_global_files() {
   fi
 }
 
+# The checkout's full HEAD commit, or empty when it cannot be read.
+checkout_head_commit() {
+  local -r repo="$1"
+  _git -C "${repo}" rev-parse HEAD 2>/dev/null || true
+}
+
+# The candidate compiled artifact of one checkout: `dist/<binary-name>`, where
+# the name is the basename of the path the executable itself answers. The path is
+# never composed here beyond the declared `dist/` layout.
+candidate_artifact_path() {
+  local -r repo="$1"
+  local -r install_path="$2"
+  printf '%s/dist/%s' "${repo}" "$(basename "${install_path}")"
+}
+
+# One executable's `--version` build token, or empty when it answers none.
+artifact_build_token() {
+  local -r artifact="$1"
+  [[ -f "${artifact}" ]] || return 0
+  local line
+  line="$("${artifact}" --version 2>/dev/null || true)"
+  printf '%s' "${line}" | sed -n 's/.*(build \([^)]*\)).*/\1/p'
+}
+
+# Whether one artifact's build token identifies the checkout's commit (DEC-9).
+#
+# The token carries the build's short commit (a fixed seven characters) with an
+# optional `-dirty` suffix; the installer's `rev-parse --short` length is
+# host-configured and may differ, so the comparison strips `-dirty`, takes the
+# token's leading seven characters, and asks whether the checkout's FULL `HEAD`
+# begins with them. A string equality against a `--short` value is never used.
+artifact_matches_checkout() {
+  local -r artifact="$1"
+  local -r head="$2"
+  [[ -n "${head}" ]] || return 1
+  local token stripped
+  token="$(artifact_build_token "${artifact}")"
+  [[ -n "${token}" ]] || return 1
+  stripped="${token%-dirty}"
+  [[ "${#stripped}" -ge 7 ]] || return 1
+  local -r prefix="${stripped:0:7}"
+  [[ "${head}" == "${prefix}"* ]]
+}
+
+# The managed-install state at the brand install path (TDR-0044 C-6: what is at
+# the path, never the install record).
+#
+#   unresolvable  the probe cannot resolve (no build runtime, or no CLI entry)
+#   absent        nothing at the path
+#   launcher      the delivered launcher this installer wrote
+#   managed       a compiled artifact or any other content this installer does not own
+install_path_state() {
+  local -r repo="$1"
+  local -r entry="${repo}/${CLI_ENTRY_RELATIVE}"
+  if [[ ! -f "${entry}" ]] || ! command -v bun >/dev/null 2>&1; then
+    printf 'unresolvable'
+    return 0
+  fi
+  local install_path
+  if ! install_path="$(resolve_launcher_path "${repo}")"; then
+    printf 'unresolvable'
+    return 0
+  fi
+  if [[ -L "${install_path}" ]]; then
+    printf 'managed'
+    return 0
+  fi
+  if [[ -d "${install_path}" ]]; then
+    printf 'managed'
+    return 0
+  fi
+  if [[ ! -e "${install_path}" ]]; then
+    printf 'absent'
+    return 0
+  fi
+  # The same bounded probe window the launcher step uses, read with `dd` so the
+  # predicate is one declared byte count and no whole-file read.
+  local head_bytes
+  head_bytes="$(
+    dd if="${install_path}" bs=1 count="${LAUNCHER_PROBE_BYTES}" 2>/dev/null | LC_ALL=C tr -d '\000' || true
+  )"
+  if [[ "${head_bytes}" == *"${LAUNCHER_CONTENT_MARKER}"* && "${head_bytes}" == *"${LAUNCHER_TARGET_MARKER}"* ]]; then
+    printf 'launcher'
+    return 0
+  fi
+  printf 'managed'
+}
+
+# Name the two commands that produce a compiled artifact (DEC-9).
+name_build_and_install_commands() {
+  local -r repo="$1"
+  log_info "To build and install the artifact and the definitions: (cd ${repo} && bun run build:binary), then run the built artifact's own \`install\` from its dist/ directory"
+}
+
+# The ownership split (GH-415 DEC-11, TDR-0084): the lifecycle owns the installed
+# definitions; the shell installer seeds them only before a product exists, and
+# names the lifecycle's `install` as the update path once one does.
+#
+# Report that no compiled artifact was delegated to, and why, then seed or not.
+do_global_definitions() {
+  local -r repo="$1"
+  local -r head="$2"
+  if [[ "${DRY_RUN}" == "true" ]]; then
+    log_info "[DRY-RUN] Would delegate to an equal artifact or seed the definitions from ${ADOS_BRANCH}"
+    reset_counters
+    install_global_files
+    return 0
+  fi
+  local state="unresolvable"
+  state="$(install_path_state "${repo}")"
+  local install_path=""
+  if [[ "${state}" != "unresolvable" ]]; then
+    install_path="$(resolve_launcher_path "${repo}")"
+  fi
+
+  # 1) Delegate to the checkout's own artifact when its token identifies HEAD.
+  local artifact=""
+  if [[ -n "${install_path}" ]]; then
+    artifact="$(candidate_artifact_path "${repo}" "${install_path}")"
+  fi
+  if [[ -n "${artifact}" ]] && artifact_matches_checkout "${artifact}" "${head}"; then
+    log_info "Delegating to the checkout's compiled artifact: ${artifact}"
+    if ! "${artifact}" install; then
+      log_fatal "the equal artifact's \`install\` failed"
+    fi
+    log_info "The lifecycle installed the artifact and the definitions from ${ADOS_BRANCH} (${head})"
+    return 0
+  fi
+
+  # 2) No equal artifact: seed only where no managed install exists.
+  case "${state}" in
+    absent|launcher)
+      reset_counters
+      install_global_files
+      name_build_and_install_commands "${repo}"
+      log_info "Bootstrap state: no managed install was detected; the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      ;;
+    unresolvable)
+      reset_counters
+      install_global_files
+      name_build_and_install_commands "${repo}"
+      log_info "Bootstrap state: the managed-install state could not be determined (no Bun runtime or no CLI entry in the checkout); the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      ;;
+    *)
+      reset_counters
+      log_info "Bootstrap state: a managed install is present at ${install_path}; the definitions are not seeded here"
+      log_info "Update the product with its own \`install\` (the one command): it installs the artifact and the definitions from one revision"
+      ;;
+  esac
+}
+
 do_global_install() {
   require_cmd git
   validate_paths
@@ -584,17 +741,18 @@ do_global_install() {
   if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
     log_info "CLAUDE_GLOBAL_DIR:  ${CLAUDE_GLOBAL_DIR}"
   fi
-  [[ "${ADOS_BRANCH}" != "main" ]] && log_info "Branch:             ${ADOS_BRANCH}"
+  log_info "Branch:             ${ADOS_BRANCH}"
 
   clone_or_update_repo
-  reset_counters
-  install_global_files
+  local head
+  head="$(checkout_head_commit "${ADOS_REPO_DIR}")"
+  log_info "Commit:             ${head:-unknown}"
+
+  do_global_definitions "${ADOS_REPO_DIR}" "${head}"
 
   printf '\n'
   log_info "Done — ${_added} added, ${_updated} updated, ${_unchanged} unchanged"
-  log_info "ADOS agents and commands are now available globally"
   printf '\n'
-  log_info "To update: re-run this same command (idempotent — only changed files are updated)"
   log_info "To set up a repository: run '${ADOS_REPO_DIR}/scripts/install.sh --local' in a repository root"
 }
 
@@ -1149,9 +1307,12 @@ Install or update Agentic Delivery OS (ADOS) globally or into a local repository
 Re-running is safe and idempotent — only changed files are updated.
 
 Modes:
-  -g, --global       Clone/update ADOS repo at ~/.ados/ and install agent/command
-                     definitions to ~/.config/opencode/ (available everywhere).
-                     Re-running pulls latest changes and updates all definitions.
+  -g, --global       Clone/update ADOS repo at ~/.ados/ and hand the artifact
+                     classes to their owners: when the checkout carries a compiled
+                     artifact whose build token identifies its HEAD, that
+                     artifact's own install runs (one command installs the
+                     product and the definitions); otherwise the definitions are
+                     seeded by name only where no managed install exists.
   -l, --local        Copy ADOS artifacts into the current repository (default).
                      Re-running content-syncs (overwrites) redistributable guides,
                      templates, and handbook to the latest ADOS version while
@@ -1180,7 +1341,8 @@ Tool Selection:
 Options:
   -h, --help             Show this help message
   -V, --version          Show version
-  -b, --branch <name>    Install from a specific branch (default: main)
+  -b, --branch <name>    Install from a specific branch (default: main-tools,
+                         the declared default; main selects the public baseline)
   -n, --dry-run          Show what would be done without doing it
   -v, --verbose          Enable debug output
   -f, --force            Overwrite ALL existing files (including repository-specific)
@@ -1196,6 +1358,21 @@ File handling (--local mode):
   review diffs before overwriting, or --force to overwrite everything.
   Repository-specific files (pm-instructions.md) are never overwritten.
 
+Definitions (--global):
+  The lifecycle's install command owns the installed definitions: one command
+  installs the artifact and the OpenCode agent and command definitions from one
+  verified revision. The install status report names the definitions condition
+  and the update command.
+  Destination root: OPENCODE_GLOBAL_DIR when set, otherwise
+  <home>/.config/opencode, with agents/ and commands/.
+  Copy rule: by name only — each product file is compared with its same-named
+  entry and only differing content is written; nothing is ever deleted, so a
+  file the installer does not ship is never changed or removed.
+  The global install seeds those definitions only before a product exists (no
+  managed install at the brand install path); only the selected harness's
+  directory is written, and --tool claude/--tool all remain the only writers of
+  the Claude Code directory.
+
 Installation targets:
   OpenCode (default):
     --global: ~/.config/opencode/agents/ and ~/.config/opencode/commands/
@@ -1206,7 +1383,7 @@ Installation targets:
       /plugin install ados@ados
     For local development: claude --plugin-dir .ados-claude
 
-One-liner global install:
+One-liner global install (the raw URL derives from the declared default branch):
   curl -fsSL ${ADOS_RAW_URL}/scripts/install.sh | bash -s -- --global
 
 Install from a specific branch (for testing pre-merge changes):
@@ -1220,7 +1397,8 @@ Local repository install (after global install):
 
 Environment:
   ADOS_REPO_URL          Override git clone URL
-  ADOS_BRANCH            Override branch (default: main; same as --branch)
+  ADOS_BRANCH            Override branch (default: main-tools, the declared
+                         default; main selects the public baseline; same as --branch)
   ADOS_HOME              Override ~/.ados directory
   ADOS_REPO_DIR          Override ~/.ados/repo directory
   OPENCODE_GLOBAL_DIR    Override ~/.config/opencode directory

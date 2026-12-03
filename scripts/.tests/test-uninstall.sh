@@ -865,6 +865,51 @@ test_uninstaller_reports_no_managed_install_without_a_reachable_binary() {
   assert_not_contains "${output}" "[ERROR]" "no error line is emitted"
 }
 
+
+# ============================================================================
+# THE BY-NAME REMOVAL IS NOT DURABLE ON A MANAGED HOST (GH-415 AC-18, RSK-14)
+# ============================================================================
+
+test_global_uninstall_by_name_on_a_managed_host() {
+  local -r mock="$(create_mock_global_install "${_test_tmpdir}/gh415-managed")"
+  local -r agents_dir="${mock}/opencode/agents"
+  local -r commands_dir="${mock}/opencode/commands"
+  local -r custom_agent_hash="$(sha256sum "${agents_dir}/custom-agent.md")"
+  local -r custom_command_hash="$(sha256sum "${commands_dir}/custom-command.md")"
+  local exit_code=0
+  run_global_uninstall "${mock}" >/dev/null 2>&1 || exit_code=$?
+  assert_exit_code 0 "${exit_code}" "the global uninstall succeeds"
+  # Exactly the product's names are gone.
+  local delivered_agents delivered_commands
+  delivered_agents="$(find "${REPO_ROOT}/.opencode/agents" -maxdepth 1 -name '*.md' -printf '%f\n')"
+  delivered_commands="$(find "${REPO_ROOT}/.opencode/commands" -maxdepth 1 -name '*.md' -printf '%f\n')"
+  local name
+  for name in ${delivered_agents}; do
+    [[ ! -e "${agents_dir}/${name}" ]] || {
+      printf '  the product agent %s should be gone\n' "${name}" >&2
+      _current_test_failed=1
+      return 1
+    }
+  done
+  for name in ${delivered_commands}; do
+    [[ ! -e "${commands_dir}/${name}" ]] || {
+      printf '  the product command %s should be gone\n' "${name}" >&2
+      _current_test_failed=1
+      return 1
+    }
+  done
+  # The non-product entry per directory survives byte-identical.
+  assert_eq "${custom_agent_hash}" "$(sha256sum "${agents_dir}/custom-agent.md")" "the adopter's agent note survives"
+  assert_eq "${custom_command_hash}" "$(sha256sum "${commands_dir}/custom-command.md")" "the adopter's command note survives"
+}
+
+test_uninstall_help_states_the_non_durable_removal() {
+  local help_text
+  help_text="$(bash "${SCRIPT_DIR}/uninstall.sh" --help 2>&1)"
+  assert_contains "${help_text}" "re-creates this removal on its next install" "the non-durability is stated"
+  assert_contains "${help_text}" "uninstall verb first" "the durable removal order is named"
+}
+
 # ============================================================================
 # RUN TESTS
 # ============================================================================
@@ -897,6 +942,8 @@ main() {
   run_test "global uninstall on the prior singular-only layout" test_global_uninstall_prior_singular_only_layout
   run_test "the by-name lists equal the delivered basenames" test_global_uninstall_lists_equal_delivered_basenames
   run_test "global uninstall removes ADOS home" test_global_uninstall_removes_ados_home
+  run_test "the by-name removal leaves every non-product file (GH-415)" test_global_uninstall_by_name_on_a_managed_host
+  run_test "the uninstall help states the non-durable removal (GH-415)" test_uninstall_help_states_the_non_durable_removal
 
   # Local uninstall tests
   run_test "local uninstall removes ADOS files" test_local_uninstall_removes_files

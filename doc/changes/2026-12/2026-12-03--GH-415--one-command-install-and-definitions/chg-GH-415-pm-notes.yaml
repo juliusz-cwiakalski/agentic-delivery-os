@@ -364,3 +364,20 @@ notes:
       preserved" would otherwise be false.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 4 complete (commit 568ec61673f2f2bf831f52b5badaa5dff664e64d):
+      the artifact-agreement run's one added write class — repair of differing
+      definitions, adoption of an unrecorded set, and the nothing-written arm
+      when the group already names the destination — plus the completed outcome
+      member and its dry-run adopted arm. Tests: pnpm typecheck exit 0; bun test
+      install-definitions + install-replace + install-lifecycle-dryrun 42
+      pass/0 fail; the read-only controls install-crash-matrix +
+      install-status-definitions + install-compatibility 27 pass/0 fail;
+      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0. The
+      phase landed as tests over the agreement seam wired in phase 2; the only
+      product change it needed was already carried there. One deviation: the
+      daemon assertion checks "no stop action" rather than an empty port log,
+      because the delivered guard always performs one status read before any
+      write.
+    type: info
+    date: "2026-12-03"

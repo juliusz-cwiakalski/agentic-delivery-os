@@ -1483,6 +1483,351 @@ test_launcher_guard_allows_the_absent_path_and_the_delivered_launcher() {
 }
 
 # ============================================================================
+# GLOBAL MODE: BRANCH, DELEGATION, AND THE SEED GATE (GH-415 F-9, F-10)
+# ============================================================================
+
+# A scratch global fixture: a stub `git`, a stub `bun`, a mock checkout the stub
+# clone copies, a scratch HOME, and the stub state the arms need.
+create_global_fixture() {
+  local -r base="$1"
+  mkdir -p "${base}/bin" "${base}/home" "${base}/mock" "${base}/logs"
+  mkdir -p "${base}/mock/.opencode/agents" "${base}/mock/.opencode/commands"
+  mkdir -p "${base}/mock/packages/cli/bin" "${base}/mock/.ados-claude/agents"
+  printf '#!/usr/bin/env bun\n' > "${base}/mock/packages/cli/bin/jaiship.ts"
+  printf '# pm agent\n' > "${base}/mock/.opencode/agents/pm.md"
+  printf '# coder agent\n' > "${base}/mock/.opencode/agents/coder.md"
+  printf '# commit command\n' > "${base}/mock/.opencode/commands/commit.md"
+  printf '# a claude-only agent\n' > "${base}/mock/.ados-claude/agents/claude-only.md"
+
+  cat > "${base}/bin/bun" <<'FAKE_BUN'
+#!/usr/bin/env bash
+if [[ "${STUB_BUN_BROKEN:-}" == "1" ]]; then
+  exit 1
+fi
+if [[ "$*" == *"--print-install-path"* ]]; then
+  printf '%s\n' "~/.fake-product/bin/fake-product"
+  exit 0
+fi
+exit 0
+FAKE_BUN
+  chmod +x "${base}/bin/bun"
+
+  cat > "${base}/bin/git" <<'FAKE_GIT'
+#!/usr/bin/env bash
+set -u
+printf '%s\n' "$*" >> "${STUB_GIT_LOG:?}"
+if [[ "${1:-}" == "clone" ]]; then
+  dest=""
+  branch="main"
+  prev=""
+  for arg in "$@"; do
+    if [[ "${prev}" == "--branch" ]]; then branch="${arg}"; fi
+    prev="${arg}"
+    dest="${arg}"
+  done
+  mkdir -p "${dest}/.git"
+  cp -R "${STUB_CHECKOUT}/." "${dest}/"
+  printf '%s' "${branch}" > "${dest}/.git/STUB_BRANCH"
+  printf '%s\n' "${STUB_HEAD}" > "${dest}/.git/STUB_HEAD"
+  exit 0
+fi
+dir="."
+if [[ "${1:-}" == "-C" ]]; then
+  dir="$2"
+  shift 2
+fi
+case "${1:-}" in
+  rev-parse)
+    case "${2:-}" in
+      --abbrev-ref) cat "${dir}/.git/STUB_BRANCH" 2>/dev/null || printf 'main-tools\n' ;;
+      --short) printf '123456789\n' ;;
+      *) cat "${dir}/.git/STUB_HEAD" 2>/dev/null || printf '%s\n' "${STUB_HEAD}" ;;
+    esac
+    exit 0
+    ;;
+  fetch|checkout|pull) exit 0 ;;
+esac
+exit 0
+FAKE_GIT
+  chmod +x "${base}/bin/git"
+}
+
+STUB_HEAD="4bc7b61a2c3d4e5f60718293a4b5c6d7e8f90123"
+
+# Run the real global install in a fresh shell over the fixture, with the stub
+# tools first on PATH; answer its output (stderr merged).
+run_global() {
+  local -r base="$1"
+  shift
+  env HOME="${base}/home" \
+      PATH="${base}/bin:${PATH}" \
+      ADOS_HOME="${base}/ados" \
+      ADOS_REPO_DIR="${base}/ados/repo" \
+      ADOS_REPO_URL="https://example.invalid/ados.git" \
+      OPENCODE_GLOBAL_DIR="${base}/home/.config/opencode" \
+      CLAUDE_GLOBAL_DIR="${base}/home/.claude" \
+      STUB_GIT_LOG="${base}/logs/git.log" \
+      STUB_CHECKOUT="${base}/mock" \
+      STUB_HEAD="${STUB_HEAD}" \
+      bash -c 'source "$1/install.sh"; shift; main --global "$@"' _ "${SCRIPT_DIR}" "$@" 2>&1
+}
+
+# Place an executable artifact stub at the checkout's dist path, answering a
+# build token and writing a marker on `install`.
+place_artifact_stub() {
+  local -r base="$1" token="$2"
+  mkdir -p "${base}/mock/dist"
+  cat > "${base}/mock/dist/fake-product" <<ARTIFACT
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+  printf 'fake-product 0.0.0 (build ${token})\n'
+  exit 0
+fi
+if [[ "\${1:-}" == "install" ]]; then
+  printf 'delegated\n' > "${base}/logs/delegated.marker"
+  exit 0
+fi
+exit 0
+ARTIFACT
+  chmod +x "${base}/mock/dist/fake-product"
+}
+
+# Place content at the brand install path (what the probe resolves).
+place_install_path_content() {
+  local -r base="$1" content="$2" mode="${3:-755}"
+  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  mkdir -p "$(dirname "${install_path}")"
+  printf '%s' "${content}" > "${install_path}"
+  chmod "${mode}" "${install_path}"
+}
+
+test_global_default_branch_is_main_tools_and_reported() {
+  local -r base="${_test_tmpdir}/global-branch-default"
+  create_global_fixture "${base}"
+  local output
+  output="$(run_global "${base}")"
+  assert_contains "${output}" "Branch:             main-tools" "the default branch is reported"
+  assert_contains "${output}" "Commit:             ${STUB_HEAD}" "the resulting commit is reported"
+  assert_contains "$(cat "${base}/logs/git.log")" "--branch main-tools" "the clone names main-tools"
+  assert_contains "${output}" "Bootstrap state" "the bootstrap state is reported"
+}
+
+test_global_branch_main_selects_the_public_baseline() {
+  local -r base="${_test_tmpdir}/global-branch-main"
+  create_global_fixture "${base}"
+  local output
+  output="$(run_global "${base}" --branch main)"
+  assert_contains "${output}" "Branch:             main"
+  assert_contains "$(cat "${base}/logs/git.log")" "--branch main"
+  # The short spelling behaves the same on a fresh fixture.
+  local -r base2="${_test_tmpdir}/global-branch-main-short"
+  create_global_fixture "${base2}"
+  local output2
+  output2="$(run_global "${base2}" -b main)"
+  assert_contains "${output2}" "Branch:             main"
+  assert_contains "$(cat "${base2}/logs/git.log")" "--branch main"
+}
+
+test_global_ados_branch_env_selects() {
+  local -r base="${_test_tmpdir}/global-branch-env"
+  create_global_fixture "${base}"
+  local output
+  output="$(env ADOS_BRANCH=main bash -c "
+    HOME='${base}/home' PATH='${base}/bin:${PATH}' ADOS_HOME='${base}/ados' \\
+    ADOS_REPO_DIR='${base}/ados/repo' ADOS_REPO_URL='https://example.invalid/ados.git' \\
+    OPENCODE_GLOBAL_DIR='${base}/home/.config/opencode' CLAUDE_GLOBAL_DIR='${base}/home/.claude' \\
+    STUB_GIT_LOG='${base}/logs/git.log' STUB_CHECKOUT='${base}/mock' STUB_HEAD='${STUB_HEAD}' \\
+    bash -c 'source \"\$1/install.sh\"; do_global_install' _ '${SCRIPT_DIR}' 2>&1")"
+  assert_contains "${output}" "Branch:             main"
+  assert_contains "$(cat "${base}/logs/git.log")" "--branch main"
+}
+
+test_global_one_declared_default_branch() {
+  local declarations
+  declarations="$(grep -c '^readonly ADOS_DEFAULT_BRANCH="main-tools"$' "${SCRIPT_DIR}/install.sh" || true)"
+  assert_eq "1" "${declarations}" "exactly one default-branch declaration"
+  # Every raw URL in the script derives from that constant.
+  local raw_urls
+  raw_urls="$(grep -n 'raw.githubusercontent.com' "${SCRIPT_DIR}/install.sh" || true)"
+  assert_contains "${raw_urls}" '${ADOS_DEFAULT_BRANCH}' "the raw URL derives from the declared default"
+  assert_not_contains "${raw_urls}" '/main/' "no raw URL keeps a second literal"
+  # The help's own one-liner fetches the declared default and keeps the override.
+  local -r help_text="$(bash "${SCRIPT_DIR}/install.sh" --help 2>&1)"
+  assert_contains "${help_text}" "raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools/scripts/install.sh"
+  assert_contains "${help_text}" "-b feat/my-branch" "a branch override example is documented"
+}
+
+test_global_help_states_the_declared_facts() {
+  local -r help_text="$(bash "${SCRIPT_DIR}/install.sh" --help 2>&1)"
+  assert_contains "${help_text}" "default: main-tools" "the default branch is stated"
+  assert_contains "${help_text}" "main selects the public baseline" "the public baseline is stated"
+  assert_contains "${help_text}" "ADOS_BRANCH" "the selector is stated"
+  assert_contains "${help_text}" "OPENCODE_GLOBAL_DIR when set, otherwise" "the destination root is stated"
+  assert_contains "${help_text}" "<home>/.config/opencode" "the home default is stated"
+  assert_contains "${help_text}" "by name only" "the copy rule is stated"
+  assert_contains "${help_text}" "nothing is ever deleted" "the no-delete rule is stated"
+  assert_contains "${help_text}" "only the selected harness's" "the selected-harness rule is stated"
+  assert_not_contains "${help_text}" "(default: main)" "no stale default string survives"
+}
+
+test_global_delegates_to_an_equal_artifact() {
+  local -r base="${_test_tmpdir}/global-delegate"
+  create_global_fixture "${base}"
+  place_artifact_stub "${base}" "${STUB_HEAD:0:7}"
+  local output
+  output="$(run_global "${base}")"
+  assert_file_exists "${base}/logs/delegated.marker" "the equal artifact's install ran"
+  assert_contains "${output}" "Delegating to the checkout's compiled artifact"
+  assert_not_contains "${output}" "Bootstrap state" "no seed follows a delegation"
+  assert_contains "${output}" "installed the artifact and the definitions"
+}
+
+test_global_delegates_on_a_dirty_token() {
+  local -r base="${_test_tmpdir}/global-delegate-dirty"
+  create_global_fixture "${base}"
+  place_artifact_stub "${base}" "${STUB_HEAD:0:7}-dirty"
+  run_global "${base}" >/dev/null
+  assert_file_exists "${base}/logs/delegated.marker" "-dirty is the same revision"
+}
+
+test_global_does_not_delegate_a_stale_artifact() {
+  local -r base="${_test_tmpdir}/global-delegate-stale"
+  create_global_fixture "${base}"
+  place_artifact_stub "${base}" "fffffff"
+  local output
+  output="$(run_global "${base}")"
+  [[ ! -f "${base}/logs/delegated.marker" ]] || {
+    printf '  a stale artifact must not install\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  assert_contains "${output}" "bun run build:binary" "the rebuild is named"
+  # The nine-character --short is present but irrelevant: delegation is a prefix
+  # test over the full HEAD, never a --short string equality.
+  assert_contains "${output}" "Bootstrap state"
+}
+
+test_global_seeds_when_no_artifact_and_no_managed_install() {
+  local -r base="${_test_tmpdir}/global-seed"
+  create_global_fixture "${base}"
+  printf '# my own agent\n' > "${base}/mock/.opencode/agents/my-own.md"
+  local output
+  output="$(run_global "${base}")"
+  local -r dest="${base}/home/.config/opencode"
+  assert_file_exists "${dest}/agents/pm.md" "the agent set is seeded by name"
+  assert_file_exists "${dest}/commands/commit.md" "the command set is seeded by name"
+  assert_file_exists "${dest}/agents/my-own.md" "a non-product name is retained"
+  assert_contains "${output}" "bun run build:binary" "the build command is named"
+  assert_contains "${output}" "no managed install was detected"
+  assert_contains "${output}" "Branch:             main-tools"
+  assert_contains "${output}" "Commit:             ${STUB_HEAD}"
+  # A second run changes no byte.
+  local -r before="$(find "${dest}" -type f -exec sha256sum {} + | sort | sha256sum)"
+  run_global "${base}" >/dev/null
+  local -r after="$(find "${dest}" -type f -exec sha256sum {} + | sort | sha256sum)"
+  assert_eq "${before}" "${after}" "a second seed run changes no byte"
+}
+
+test_global_withholds_the_seed_behind_a_managed_install() {
+  local -r base="${_test_tmpdir}/global-managed"
+  create_global_fixture "${base}"
+  place_install_path_content "${base}" "$(printf '\177ELF a compiled artifact')"
+  local -r artifact_before="$(sha256sum "${base}/home/.fake-product/bin/fake-product")"
+  # A record that names a managed install changes nothing: the predicate is what
+  # is at the path.
+  mkdir -p "${base}/home/.fake-product"
+  printf '{"schemaVersion":"install.record.v1"}\n' > "${base}/home/.fake-product/install.json"
+  local output
+  output="$(run_global "${base}")"
+  assert_not_contains "${output}" "definitions were seeded" "no seed behind a managed install"
+  assert_contains "${output}" "a managed install is present"
+  assert_contains "${output}" "install" "the update command is named"
+  [[ ! -d "${base}/home/.config/opencode" ]] || {
+    printf '  no definition may be seeded behind a managed install\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  assert_eq "${artifact_before}" "$(sha256sum "${base}/home/.fake-product/bin/fake-product")" "the artifact is byte-untouched"
+}
+
+test_global_unresolvable_probe_seeds_and_reports() {
+  # Arm A: no Bun on PATH.
+  local -r basea="${_test_tmpdir}/global-unresolvable-bun"
+  create_global_fixture "${basea}"
+  local outputa
+  outputa="$(STUB_BUN_BROKEN=1 run_global "${basea}")"
+  assert_file_exists "${basea}/home/.config/opencode/agents/pm.md" "the definitions are seeded"
+  assert_contains "${outputa}" "could not be determined"
+  assert_not_contains "${outputa}" "no managed install was detected"
+  # Arm B: Bun present, no CLI entry in the checkout.
+  local -r baseb="${_test_tmpdir}/global-unresolvable-entry"
+  create_global_fixture "${baseb}"
+  rm -f "${baseb}/mock/packages/cli/bin/jaiship.ts"
+  local outputb
+  outputb="$(run_global "${baseb}")"
+  assert_file_exists "${baseb}/home/.config/opencode/agents/pm.md" "the definitions are seeded"
+  assert_contains "${outputb}" "could not be determined"
+  assert_not_contains "${outputb}" "no managed install was detected"
+}
+
+test_global_foreign_content_at_the_install_path_is_untouched() {
+  local -r base="${_test_tmpdir}/global-foreign"
+  create_global_fixture "${base}"
+  place_install_path_content "${base}" '#!/usr/bin/env bash
+printf "a script this installer did not write\n"
+'
+  local -r before="$(sha256sum "${base}/home/.fake-product/bin/fake-product")"
+  local output
+  output="$(run_global "${base}")"
+  assert_contains "${output}" "a managed install is present"
+  assert_eq "${before}" "$(sha256sum "${base}/home/.fake-product/bin/fake-product")" "the foreign content is byte-untouched"
+  [[ ! -d "${base}/home/.config/opencode" ]] || {
+    printf '  no definition may be seeded behind foreign content\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+}
+
+test_global_writes_only_the_selected_harness() {
+  local -r base="${_test_tmpdir}/global-tool"
+  create_global_fixture "${base}"
+  run_global "${base}" >/dev/null
+  assert_file_exists "${base}/home/.config/opencode/agents/pm.md" "the default writes the OpenCode set"
+  [[ ! -e "${base}/home/.claude/agents/claude-only.md" ]] || {
+    printf '  the default run must not write the Claude directory\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  local -r base2="${_test_tmpdir}/global-tool-claude"
+  create_global_fixture "${base2}"
+  run_global "${base2}" --tool claude >/dev/null
+  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "an explicit --tool claude writes it"
+  [[ ! -e "${base2}/home/.config/opencode/agents/pm.md" ]] || {
+    printf '  --tool claude must not write the OpenCode directory\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+}
+
+test_global_seed_deletes_nothing() {
+  local -r base="${_test_tmpdir}/global-no-delete"
+  create_global_fixture "${base}"
+  local -r dest="${base}/home/.config/opencode"
+  mkdir -p "${dest}/agents" "${dest}/agent"
+  printf '# my own agent\n' > "${dest}/agents/my-notes.md"
+  printf '# a prior-layout entry\n' > "${dest}/agent/pm.md"
+  local -r own_hash="$(sha256sum "${dest}/agents/my-notes.md")"
+  local -r prior_hash="$(sha256sum "${dest}/agent/pm.md")"
+  local output
+  output="$(run_global "${base}")"
+  assert_eq "${own_hash}" "$(sha256sum "${dest}/agents/my-notes.md")" "the adopter's own entry survives"
+  assert_eq "${prior_hash}" "$(sha256sum "${dest}/agent/pm.md")" "the prior-layout entry survives"
+  assert_not_contains "${output}" "remove " "the seed removes nothing"
+  assert_contains "${output}" "Branch:             main-tools"
+  assert_contains "${output}" "Commit:             ${STUB_HEAD}"
+}
+
+# ============================================================================
 # RUN TESTS
 # ============================================================================
 main() {
@@ -1571,6 +1916,22 @@ main() {
   run_test "--tool claude sets TOOL variable" test_tool_claude_flag
   run_test "--tool all sets TOOL variable" test_tool_all_flag
   run_test "invalid --tool value shows error" test_tool_invalid_flag
+
+  # Global mode: branch, delegation, and the seed gate (GH-415 F-9, F-10)
+  run_test "global default branch is main-tools, and branch and commit are reported" test_global_default_branch_is_main_tools_and_reported
+  run_test "--branch main selects the public baseline, in both spellings" test_global_branch_main_selects_the_public_baseline
+  run_test "ADOS_BRANCH selects the branch" test_global_ados_branch_env_selects
+  run_test "the raw URL and the clone share one declared default branch" test_global_one_declared_default_branch
+  run_test "the global help states the default, selector, destination and copy rule" test_global_help_states_the_declared_facts
+  run_test "the global mode delegates to an equal artifact" test_global_delegates_to_an_equal_artifact
+  run_test "a -dirty token is the same revision and still delegates" test_global_delegates_on_a_dirty_token
+  run_test "a stale artifact is never delegated to" test_global_does_not_delegate_a_stale_artifact
+  run_test "no artifact and no managed install seeds the bootstrap set" test_global_seeds_when_no_artifact_and_no_managed_install
+  run_test "a managed install withholds the seed and names install" test_global_withholds_the_seed_behind_a_managed_install
+  run_test "an unresolvable probe seeds and reports could-not-determine" test_global_unresolvable_probe_seeds_and_reports
+  run_test "foreign content at the install path withholds the seed, untouched" test_global_foreign_content_at_the_install_path_is_untouched
+  run_test "only the selected harness's directory is written" test_global_writes_only_the_selected_harness
+  run_test "the seed copies by name and deletes nothing" test_global_seed_deletes_nothing
 
   # Managed-artifact guard (GH-346 F-14)
   run_test "launcher guard refuses foreign content without a record" test_launcher_guard_refuses_foreign_content_without_a_record

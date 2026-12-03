@@ -252,3 +252,50 @@ describe("GH-346 TC-INST-090/091 the managed-artifact guard is live", () => {
     );
   });
 });
+
+/** Structural violations for the global seed's harness scope (GH-415 DEST-004). */
+export const harnessScopeViolations = (source: string): string[] => {
+  const failures: string[] = [];
+  const body = functionBody(source, "install_global_files");
+  if (body === undefined) {
+    failures.push("the global seed step has no function body");
+    return failures;
+  }
+  const opencodeStart = body.indexOf('if [[ "${TOOL}" == "opencode"');
+  const claudeStart = body.indexOf('if [[ "${TOOL}" == "claude"');
+  if (opencodeStart < 0 || claudeStart < 0) {
+    failures.push("the global seed does not gate both harness branches on --tool");
+    return failures;
+  }
+  const opencodeBranch = body.slice(opencodeStart, claudeStart);
+  const claudeBranch = body.slice(claudeStart);
+  if (!opencodeBranch.includes("OPENCODE_GLOBAL_DIR")) {
+    failures.push("the OpenCode branch does not write OPENCODE_GLOBAL_DIR");
+  }
+  if (opencodeBranch.includes("CLAUDE_GLOBAL_DIR")) {
+    failures.push("the OpenCode branch writes the Claude directory");
+  }
+  if (!claudeBranch.includes("CLAUDE_GLOBAL_DIR")) {
+    failures.push("the Claude branch does not write CLAUDE_GLOBAL_DIR");
+  }
+  if (claudeBranch.includes("OPENCODE_GLOBAL_DIR")) {
+    failures.push("the Claude branch writes the OpenCode directory");
+  }
+  return failures;
+};
+
+describe("TC-GH415-DEST-004 the global seed writes only the selected harness", () => {
+  test("each harness branch is gated and writes only its own root", () => {
+    expect(harnessScopeViolations(installScript)).toEqual([]);
+  });
+
+  test("a branch that writes the other harness's root fails by name", () => {
+    const planted = installScript.replace(
+      'ensure_dir "${agent_dest}" "~/.config/opencode/agents"',
+      'ensure_dir "${CLAUDE_GLOBAL_DIR}/agents" "planted"',
+    );
+    expect(harnessScopeViolations(planted).join("\n")).toContain(
+      "the OpenCode branch writes the Claude directory",
+    );
+  });
+});

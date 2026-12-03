@@ -12,6 +12,11 @@
 #                  ~/.config/opencode/agents/ and ~/.config/opencode/commands/,
 #                  from the prior singular ~/.config/opencode/agent/ and
 #                  ~/.config/opencode/command/ when present, and delete ~/.ados/
+#                  The product's install command owns the installed definitions,
+#                  so the next install re-creates this removal; run
+#                  `install uninstall` first when the definitions must be gone
+#                  for good. This by-name removal is not durable on a managed
+#                  host.
 #   --local  (-l)  Remove ADOS artifacts from the current repository (with confirmation)
 #
 # Environment:
@@ -551,6 +556,10 @@ Modes:
                   ~/.config/opencode/agents/ and ~/.config/opencode/commands/
                   (and from the prior singular ~/.config/opencode/agent/ and
                   ~/.config/opencode/command/ when present), then delete ~/.ados/
+                  The product's install command owns the installed definitions,
+                  so a managed host re-creates this removal on its next install;
+                  run the product's own uninstall verb first when the
+                  definitions must be gone for good.
   -l, --local     Remove ADOS artifacts from the current repository
 
 Options:
