@@ -1620,59 +1620,73 @@ phases:
     summary: "run the isolated harness-resolution fixture on the reference host and record its evidence"
     # F-7; DEC-3, DEC-5, DEC-11; G-4; NFR-6; RSK-2; A-1. AC: AC-10, AC-11 of
     # the 24. TC: TC-GH418-017, TC-GH418-018 of the 43, the full case (the
-    # phase-4 smoke run was evidence for four of its arms). No code is
-    # authored here. The runner of N8 resolves `opencode --standalone debug
-    # agents` in an isolated scratch project (copies of `.opencode/agents`,
-    # the synthetic `control.md`, scratch `HOME`, the four `XDG_*` roots and
-    # `OPENCODE_DB`, all under the SYSTEM temp dir) against the committed
-    # golden, which stays read-only. Seven runs, none with the repository
-    # temp root as `TMPDIR`:
+    # phase-4 smoke run was evidence for every arm). No code is authored
+    # here. The runner of N8 resolves `opencode --standalone debug agents`
+    # in an isolated scratch project under the SCRATCH ROOT (`--scratch`,
+    # default `/tmp`; this lane exports `TMPDIR` inside the checkout, so
+    # every fixture line sets `TMPDIR=/tmp` and creates its scratch with
+    # `mktemp -d -p /tmp`, and the runner rejects a root inside the
+    # repository or under an ancestor `.opencode` with exit 3) against the
+    # committed golden, which stays read-only. The project holds copies of
+    # `.opencode/agents`, the synthetic `control.md` and, as the
+    # comparator's fourth input, the definition bodies; `HOME`, the four
+    # `XDG_*` roots and `OPENCODE_DB` are scratch directories under the same
+    # root. The runs:
     #   1. the acceptance run, no flag: exit 0. The control resolves exactly
     #      the 4-rule default prefix and the 2-rule harness-fixed tail; all
     #      25 golden ids resolve and the resolved id set is a subset of those
     #      25, `control` and the 7 built-ins; for every declaring agent the
     #      prefix and tail equal the control's and the declared block equals
     #      the golden's `expectedRules` after `~` normalization; for the other
-    #      17 the whole array equals the control's; `mode`, `hidden`, `steps`
-    #      and the trimmed `system` match;
+    #      17 the whole array equals the control's; `mode` equals the golden,
+    #      `hidden` equals the golden value or is absent (which is `false`),
+    #      `steps` and the trimmed `system` match the golden and the COPIED
+    #      body; no process under a scratch root survives;
     #   2. the golden-anchored mutation, `--mutate reviewer webfetch '*' deny`:
     #      the runner removes exactly that rule from its scratch copy, the
     #      committed golden is unchanged, and the run exits 1 naming
     #      `reviewer` and the rule;
-    #   3. the dropped-file arm through `--project`: a scratch project (under
-    #      the system temp dir) whose copied `reviewer.md` carries the
-    #      singular `permission:` key holding the array, the one mixed-format
-    #      form the reference host VERIFIED to be dropped (exit 0 and only a
-    #      log WARN); the runner exits 1 naming the missing roster agent
-    #      BEFORE any permission comparison, never 0. A file that keeps V1
-    #      `tools` beside a V2 key is not dropped on this harness; it is read
-    #      as V2 with the V1 fields ignored, which is the silent loss the
-    #      invariant and the static test catch, and at this fixture it fails
-    #      on the declared block, not on the roster;
+    #   3. the two mixed-format arms through `--project`, each on a scratch
+    #      project under `/tmp` (revision 1.3, finding 2), because the
+    #      harness treats the two forms differently:
+    #      3a. the copied `reviewer.md` carries the singular `permission:`
+    #      key holding the array: the harness DROPS the whole file (exit 0,
+    #      only a log WARN) and the runner exits 1 naming the missing roster
+    #      agent BEFORE any permission comparison;
+    #      3b. the copied `reviewer.md` is the base V1 file plus one V2 key
+    #      (`request: {}`): the harness READS IT AS V2 and ignores `tools`,
+    #      the agent resolves with the 6-rule skeleton, and the runner exits
+    #      1 on the declared block naming `reviewer` and the first golden
+    #      rule it did not load (`read|*|allow`); this is the silent loss the
+    #      change exists to prevent, and only a declaration-anchored oracle
+    #      can catch it;
     #   4. the missing-binary arm, `PATH` reduced to a directory holding only
     #      `bun`: exit 2 with `agent-resolution: harness binary not found`;
     #   5. the same with `--allow-skip`: exit 0 with a printed skip reason;
     #   6. the infrastructure arm, a stub `opencode` first on `PATH` that
     #      exits non-zero without JSON: exit 3, and exit 3 again with
     #      `--allow-skip` (never skippable, never a mismatch).
+    # The scratch-root rule is exercised as well: `--scratch` naming a
+    # directory inside the checkout, and `--project` naming the checkout
+    # itself, are each rejected with exit 3 before anything is written.
     # The runner writes its artifact pair under `tmp/tmpdir/agent-resolution/`
-    # (N8). IMMEDIATELY after the acceptance run, before any other invocation,
-    # the pair is preserved under `tmp/tmpdir/gh418-acceptance/` and copied
-    # from there into the change folder as `reference-host-resolution.json`
-    # and `reference-host-resolution.md` (both NEW and untracked, hence
-    # declared by exact path), carrying the harness version, the run date,
-    # the invocation (`opencode --standalone debug agents`), the isolated
-    # roots, the control block and the 25 agents' declared blocks. The
-    # negative arms run only after that copy: arms 2, 3 and 6 write under
-    # their own scratch or stub roots, while arms 4 and 5 run from the
-    # repository root and may replace `tmp/tmpdir/agent-resolution/`; the
-    # change folder is not written again, and the closing `cmp` proves the
-    # committed pair still equals the preserved acceptance-run pair.
+    # (N8). IMMEDIATELY after the acceptance run and its process check,
+    # before any other invocation, the pair is preserved under
+    # `tmp/tmpdir/gh418-acceptance/` and copied from there into the change
+    # folder as `reference-host-resolution.json` and
+    # `reference-host-resolution.md` (both NEW and untracked, hence declared
+    # by exact path), carrying the harness version, the run date, the
+    # invocation (`opencode --standalone debug agents`), the scratch roots,
+    # the control block and the 25 agents' declared blocks. The negative
+    # arms run only after that copy; the change folder is not written again,
+    # and the closing `cmp` proves the committed pair still equals the
+    # preserved acceptance-run pair.
     # The artifact is evidence for this change, not current truth, and no gate
     # reads it. The duration is recorded, not asserted (at most 120 s).
-    # STOP (the harness and skeleton triggers) when the binary is absent, its
-    # version is outside the window, the harness departs from the verified
-    # skeleton, or the isolation cannot exclude ambient definitions.
+    # STOP (the harness, skeleton and scratch-root triggers) when the binary
+    # is absent, its version is outside the window, the harness departs from
+    # the verified skeleton, the isolation cannot exclude ambient definitions,
+    # or a root inside the repository is accepted.
     # Commit intent: `test(GH-418): record the reference-host harness-resolution evidence`.
     dependsOn: [4]
     scope:
@@ -1684,8 +1698,17 @@ phases:
       - 'v=$(opencode --version 2>&1 | head -n 1) && echo "$v" && echo "$v" | grep -q -E "v?2\.(3|2)\.[0-9]+"'
       # The committed golden is untouched before the arms run: it is the declaration source and stays read-only.
       - 'git diff --exit-code -- tests/fixtures/agent-permissions/roster.json'
+      # The scratch-root rule: a root inside the repository, and a project
+      # that is the checkout itself, are rejected with exit 3 before anything
+      # is written (no control.md appears in the checkout).
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --scratch "$PWD/tmp/tmpdir" >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ] && ! test -e .opencode/agents/control.md; s=$?; rm -rf "$p"; exit $s'
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$PWD" >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ] && ! test -e .opencode/agents/control.md; s=$?; rm -rf "$p"; exit $s'
       # 1. The acceptance run, no flag: the control-block oracle against the golden.
-      - 'bun run scripts/checks/agent-resolution/fixture.ts'
+      - 'TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts'
+      # No process under the acceptance run's scratch roots survives it; the
+      # roots come from the artifact the runner just wrote.
+      - >-
+        r=$(TMPDIR=/tmp bun -e 'const j=JSON.parse(require("node:fs").readFileSync("tmp/tmpdir/agent-resolution/reference-host-resolution.json","utf8"));process.stdout.write((j.roots??[]).join("\n"))'); [ -n "$r" ] || { echo "no scratch roots recorded"; exit 1; }; bad=0; for x in $r; do find /proc/[0-9]* -maxdepth 1 -name cwd -lname "$x*" 2>/dev/null | grep -q . && bad=1; pgrep -f -- "$x" | grep -q . && bad=1; done; echo "scratch roots: $(printf "%s\n" $r | wc -l), survivors: $bad"; [ "$bad" = 0 ]
       # The acceptance-run pair, taken before any other invocation can touch
       # the temp output: preserved under the temp root, then copied from the
       # preserved pair into the change folder. The phase commits exactly this pair.
@@ -1705,31 +1728,36 @@ phases:
         ok(md.includes(String(j.harnessVersion))&&md.includes(String(j.runDate))&&md.includes("opencode --standalone debug agents")&&md.includes("control"),"markdown note");
         console.log("artifact: agents="+ids.length+" control="+ctl.length+" builtins="+bi.length+" declaring="+(j.agents??[]).filter(a=>(a.declared??[]).length>0).length+" harnessVersion="+j.harnessVersion+" problems="+bad.length);for(const b of bad)console.log("  - "+b);process.exit(bad.length?1:0);'
       # 2. The golden-anchored mutation: exit 1 naming the agent and the rule; the golden is unchanged.
-      - 'p=$(mktemp -d) && bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer webfetch "*" deny >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "reviewer" "$p/out" && grep -q "webfetch" "$p/out" && [ "$r" = 1 ] && git diff --exit-code -- tests/fixtures/agent-permissions/roster.json; s=$?; rm -rf "$p"; exit $s'
-      # 3. The dropped-file arm through --project: the copied reviewer.md carries the singular permission: array; the runner fails on the missing roster agent first.
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer webfetch "*" deny >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "reviewer" "$p/out" && grep -q "webfetch" "$p/out" && [ "$r" = 1 ] && git diff --exit-code -- tests/fixtures/agent-permissions/roster.json; s=$?; rm -rf "$p"; exit $s'
+      # A non-matching --mutate target: exit 3, an invocation failure, never skippable.
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer question allow >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ]; s=$?; rm -rf "$p"; exit $s'
+      # 3a. The dropped-file arm through --project (scratch under /tmp): the copied reviewer.md carries the singular permission: array; the harness drops the file and the runner exits 1 on the missing roster agent first.
       - >-
-        s=$(mktemp -d) && mkdir -p "$s/.opencode" && cp -r .opencode/agents "$s/.opencode/agents" && F="$s/.opencode/agents/reviewer.md" bun -e 'const fs=require("node:fs");const Y=require("yaml");const f=process.env.F;const t=fs.readFileSync(f,"utf8");const o=t.indexOf("\n");const c=t.indexOf("\n---\n",o+1);const fm=Y.parse(t.slice(o+1,c));if(!("permissions" in fm))throw new Error("expected a V2 permissions key");fm.permission=fm.permissions;delete fm.permissions;fs.writeFileSync(f,"---\n"+Y.stringify(fm)+"---\n"+t.slice(c+5));' && bun run scripts/checks/agent-resolution/fixture.ts --project "$s" >"$s/out" 2>&1; r=$?; cat "$s/out"; grep -q "reviewer" "$s/out" && [ "$r" = 1 ]; s2=$?; rm -rf "$s"; exit $s2
+        s=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$s/.opencode" && cp -r .opencode/agents "$s/.opencode/agents" && F="$s/.opencode/agents/reviewer.md" TMPDIR=/tmp bun -e 'const fs=require("node:fs");const Y=require("yaml");const f=process.env.F;const t=fs.readFileSync(f,"utf8");const o=t.indexOf("\n");const c=t.indexOf("\n---\n",o+1);const fm=Y.parse(t.slice(o+1,c));if(!("permissions" in fm))throw new Error("expected a V2 permissions key");fm.permission=fm.permissions;delete fm.permissions;fs.writeFileSync(f,"---\n"+Y.stringify(fm)+"---\n"+t.slice(c+5));' && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$s" >"$s/out" 2>&1; r=$?; cat "$s/out"; grep -q "reviewer" "$s/out" && [ "$r" = 1 ]; s2=$?; rm -rf "$s"; exit $s2
+      # 3b. The V1-fields-ignored arm through --project (scratch under /tmp): the base V1 reviewer.md plus one V2 key is read as V2, its tools ignored; the agent resolves and the runner exits 1 on the declared block naming reviewer and the first golden rule it did not load.
+      - >-
+        s=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$s/.opencode" && cp -r .opencode/agents "$s/.opencode/agents" && F="$s/.opencode/agents/reviewer.md" TMPDIR=/tmp bun -e 'const fs=require("node:fs");const {execFileSync}=require("node:child_process");const L=execFileSync("git",["show","ece89cdad:.opencode/agent/reviewer.md"],{encoding:"utf8"}).split("\n");let n=0,c=-1;for(let i=0;i<L.length;i++){if(L[i]==="---"){n++;if(n===2){c=i;break}}}if(c<0)throw new Error("no closing frontmatter in the base reviewer.md");L.splice(c,0,"request: {}");fs.writeFileSync(process.env.F,L.join("\n"));' && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$s" >"$s/out" 2>&1; r=$?; cat "$s/out"; grep -q "reviewer" "$s/out" && grep -qF "read|*|allow" "$s/out" && [ "$r" = 1 ]; s2=$?; rm -rf "$s"; exit $s2
       # 4. The missing-binary arm: PATH holds only bun, no flag: exit 2 with the named reason.
       - >-
-        p=$(mktemp -d) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "agent-resolution: harness binary not found" "$p/out" && [ "$r" = 2 ]; s=$?; rm -rf "$p"; exit $s
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "agent-resolution: harness binary not found" "$p/out" && [ "$r" = 2 ]; s=$?; rm -rf "$p"; exit $s
       # 5. The same with --allow-skip: exit 0 and a printed skip reason.
       - >-
-        p=$(mktemp -d) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -qi "skip" "$p/out" && [ "$r" = 0 ]; s=$?; rm -rf "$p"; exit $s
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -qi "skip" "$p/out" && [ "$r" = 0 ]; s=$?; rm -rf "$p"; exit $s
       # 6. The infrastructure arm: a stub harness that fails without JSON gives exit 3, and exit 3 again under --allow-skip.
       - >-
-        p=$(mktemp -d) && printf '#!/bin/sh\nexit 1\n' > "$p/opencode" && chmod +x "$p/opencode" && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ]; s=$?; PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out2" 2>&1; r2=$?; cat "$p/out2"; [ "$r2" = 3 ]; s2=$?; rm -rf "$p"; [ "$s" = 0 ] && [ "$s2" = 0 ]
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && printf '#!/bin/sh\nexit 1\n' > "$p/opencode" && chmod +x "$p/opencode" && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ]; s=$?; PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out2" 2>&1; r2=$?; cat "$p/out2"; [ "$r2" = 3 ]; s2=$?; rm -rf "$p"; [ "$s" = 0 ] && [ "$s2" = 0 ]
       # The committed pair is the acceptance run's output: byte-identical to
       # the pair preserved before the negative arms (never to the temp output,
       # which arms 4 and 5 may have replaced).
       - 'cmp doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.json tmp/tmpdir/gh418-acceptance/reference-host-resolution.json && cmp doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.md tmp/tmpdir/gh418-acceptance/reference-host-resolution.md'
-      # Nothing tracked outside the two evidence files changed in this phase, the golden included.
-      - 'git diff --exit-code -- .opencode .ados-claude scripts tests packages .github package.json'
+      # Nothing tracked outside the two evidence files changed in this phase, the golden included, and the checkout never received a control.md.
+      - 'git diff --exit-code -- .opencode .ados-claude scripts tests packages .github package.json && ! test -e .opencode/agents/control.md'
       - 'git diff --check'
     exitCriteria:
-      - "the acceptance run exits 0 without `--allow-skip` on a harness inside the pinned `2.3` plus `2.2` window, under the control-block oracle (AC-10 of the 24): the synthetic `control` resolves exactly the 4-rule default prefix and the 2-rule harness-fixed tail (`browser`, `skill browser`); all 25 golden ids resolve and the resolved id set is a subset of those 25, `control` and the 7 named built-ins; for each of the 8 declaration-bearing agents `resolved.slice(0,4)` and `resolved.slice(4+N)` equal the control's prefix and tail and `resolved.slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization; for the other 17 the whole array equals the control's; `mode`, `hidden` and `steps` equal the golden and the trimmed `system` equals the body; no process survives the run (TC-GH418-017, RSK-2)"
-      - "the golden-anchored mutation `--mutate reviewer webfetch '*' deny` exits 1 naming `reviewer` and the rule with the committed golden byte-identical; the dropped-file arm (the singular `permission:` array) exits 1 naming the missing roster agent before any permission comparison; the missing-binary arm exits 2 with `agent-resolution: harness binary not found`; with `--allow-skip` it exits 0 and prints a skip reason; the infrastructure arm exits 3, and exits 3 again under `--allow-skip`; no mismatch arm exits 0 and no infrastructure arm is reported as a mismatch (AC-11 of the 24, TC-GH418-018, NFR-6)"
-      - "`reference-host-resolution.json` and `reference-host-resolution.md` are committed in the change folder and are exactly the acceptance run's output: the pair was preserved under `tmp/tmpdir/gh418-acceptance/` and copied from it immediately after the acceptance run, before the five negative arms ran, and the closing `cmp` finds the committed pair byte-identical to that preserved copy; no other invocation's output is committed; the pair carries the harness version, the run date, the invocation (`opencode --standalone debug agents`), the isolated roots and the control block, its `builtins` are within the 7 named ids, and every recorded declared block equals the golden; the 25 ids equal the `.opencode/agents` basenames; the duration is recorded in a pm-notes `notes:` entry (DM-5)"
-      - "no tracked file outside the two evidence files changed in this phase and the golden is untouched; no fixture code was edited here (a defect found by the run is a phase-4 reopen through `@pm`, never a phase-6 patch); no `pnpm test` or `pnpm check` ran"
+      - "the acceptance run exits 0 without `--allow-skip` on a harness inside the pinned `2.3` plus `2.2` window, with every scratch root under `/tmp` (no scratch is created under the checkout: this lane exports `TMPDIR` there), and the scratch-root rule holds: a `--scratch` root inside the repository and a `--project` that is the checkout are each rejected with exit 3 before anything is written, so no project ever has the checkout's `.opencode` as an ancestor; under the control-block oracle (AC-10 of the 24) the synthetic `control` resolves exactly the 4-rule default prefix and the 2-rule harness-fixed tail (`browser`, `skill browser`); all 25 golden ids resolve and the resolved id set is a subset of those 25, `control` and the 7 named built-ins; for each of the 8 declaration-bearing agents `resolved.slice(0,4)` and `resolved.slice(4+N)` equal the control's prefix and tail and `resolved.slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization; for the other 17 the whole array equals the control's; `mode` equals the golden, `hidden` equals the golden value or is absent and so `false`, `steps` equals the golden, and the trimmed `system` equals the trimmed body of the definition copied into the scratch project; no process with its working directory or command line under a scratch root survives the run (TC-GH418-017, RSK-2)"
+      - "the golden-anchored mutation `--mutate reviewer webfetch '*' deny` exits 1 naming `reviewer` and the rule with the committed golden byte-identical; a non-matching `--mutate` target exits 3; arm 3a (the singular `permission:` array) exits 1 naming the missing roster agent before any permission comparison, and arm 3b (the base V1 file with `tools` beside the V2 key `request`) exits 1 on the declared block naming `reviewer` and `read|*|allow`, because the harness read that file as V2 and ignored `tools`; the missing-binary arm exits 2 with `agent-resolution: harness binary not found`; with `--allow-skip` it exits 0 and prints a skip reason; the infrastructure arm exits 3, and exits 3 again under `--allow-skip`; no mismatch arm exits 0 and no infrastructure arm is reported as a mismatch (AC-11 of the 24, TC-GH418-018, NFR-6)"
+      - "`reference-host-resolution.json` and `reference-host-resolution.md` are committed in the change folder and are exactly the acceptance run's output: the pair was preserved under `tmp/tmpdir/gh418-acceptance/` and copied from it immediately after the acceptance run and its process check, before the negative arms ran, and the closing `cmp` finds the committed pair byte-identical to that preserved copy; no other invocation's output is committed; the pair carries the harness version, the run date, the invocation (`opencode --standalone debug agents`), the scratch roots and the control block, its `builtins` are within the 7 named ids, and every recorded declared block equals the golden; the 25 ids equal the `.opencode/agents` basenames; the duration is recorded in a pm-notes `notes:` entry (DM-5)"
+      - "no tracked file outside the two evidence files changed in this phase, the golden is untouched and the checkout never received a `control.md`; no fixture code was edited here (a defect found by the run is a phase-4 reopen through `@pm`, never a phase-6 patch); no `pnpm test` or `pnpm check` ran"
   - id: 7
     title: "Final verification, spec-reconciliation scope, and handover"
     kind: delivery
@@ -1844,8 +1872,12 @@ phases:
         const claims=/\breports\b|\bdelivers\b|\bimplements\b|\bis delivered\b/i;const negates=/\bnot\b|\bnever\b|\bno\b|\bwithout\b|\bcannot\b|outstanding|#415/i;
         for(const f of files){const t=fs.readFileSync(f,"utf8");if(!/#415|outstanding/i.test(t))bad.push(f+": mentions install status without #415 or outstanding");t.split("\n").forEach((l,i)=>{if(!/install status/i.test(l))return;if(claims.test(l)&&!negates.test(l))bad.push(f+":"+(i+1)+": asserts delivery without a negation: "+l.trim().slice(0,120))})}
         console.log("install-status claims: files="+files.length+" problems="+bad.length);for(const b of bad)console.log("  - "+b);process.exit(bad.length?1:0);'
-      # TC-GH418-034: zero singular-root readers in code, tests, fixtures and workflows with the WIDENED pattern (the invariant and its own test, the detectors, excluded by basename), and none in the pages delivery edited.
-      - '! grep -rnE --exclude=v1-frontmatter.ts --exclude=v1-frontmatter.test.ts --include="*.ts" --include="*.sh" --include="*.json" --include="*.jsonc" --include="*.yml" -e "opencode/(agent|command)([^a-zA-Z]|$)" -e "DIR}/(agent|command)([^a-zA-Z]|$)" packages scripts tests .github .ai'
+      # TC-GH418-034: no tracked or untracked-not-ignored file under the code
+      # roots READS a singular destination in any form, with the WIDENED
+      # pattern; excluded by basename, the carve-out (the two detectors and
+      # the uninstaller pair, whose singular references are removal targets,
+      # proven by the phase-3 check); and none in the pages delivery edited.
+      - 'git grep --untracked -nE -e "opencode/(agent|command)([^a-zA-Z]|$)" -e "DIR}/(agent|command)([^a-zA-Z]|$)" -- packages scripts tests .github .ai ":(exclude)**/*.md" ":(exclude)**/v1-frontmatter.ts" ":(exclude)**/v1-frontmatter.test.ts" ":(exclude)**/uninstall.sh" ":(exclude)**/test-uninstall.sh"; r=$?; [ "$r" = 1 ]'
       - '! grep -rn -e "\.opencode/agent/" -e "\.opencode/command/" -e "subtask: true" -e "subtask: false" -e "uses singular folders" AGENTS.md README.md .opencode/README.md doc/documentation-handbook.md .ai/agent'
       # TC-GH418-038: the configuration carrier, the window and the topology pin are byte-identical.
       - 'git diff --exit-code ece89cdad -- .opencode/opencode.jsonc packages/core/src/contracts/harness.ts tests/fixtures/pins/workflow-topology.json .changeset/config.json pnpm-lock.yaml'
@@ -1872,10 +1904,9 @@ phases:
         const outside=paths.filter(x=>!x.startsWith(CF)&&!covers(x));
         console.log("fallback audit (plan diff could not read the repository diff in this lane): paths="+paths.length+" declared-files="+files.size+" outside-declared="+outside.length);for(const x of outside)console.log("  - outside-declared: "+x);process.exit(outside.length?1:0);'
       - 'git diff --check'
-      - 'git diff --check'
     exitCriteria:
-      - "every new and changed suite is green together: the three new suites, the 38 path-updated and guard bun suites, the pin and topology suites, and the nine bash suites (the uninstaller suite included); `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`, the invariant, `prompt-conformance`, `help-guide-coverage`, the seat-binding check, the forbidden-literals, vocabulary, naming, namespace, script-surface, topology and bindingness checks, and the plugin-currency re-run are green; no `pnpm test` or `pnpm check` ran inside any plan phase"
-      - "the inspection cases are recorded with their command outputs: TC-GH418-016 (the error table byte-identical; the two labels only in the check and its test), TC-GH418-027 (oracle, claim level over the change folder and the changeset: at least one file mentions `install status`; every file that mentions it contains `#415` or `outstanding`; and no line that mentions it asserts delivery with `reports`, `delivers`, `implements` or `is delivered` unless the same line carries a negation or qualifier, `not`, `never`, `no`, `without`, `cannot`, `outstanding` or `#415`; a mention is classified, never counted per line, so the spec's own \"is not delivered. It belongs to #415\" passes while \"this change implements the `install status` report\" fails by file and line), TC-GH418-034 (zero singular-root readers across code, tests, fixtures, workflows and the pages delivery edited), TC-GH418-038 (the configuration carrier, the window, the topology pin and the fixed-group config byte-identical; 25 `{env:...}` references; 25 `claude.model` hints; no variant), and the phase-7 half of TC-GH418-035 is handed over"
+      - "every new and changed suite is green together: the three new suites, the 38 path-updated and guard bun suites, the pin and topology suites, and the nine bash suites (the uninstaller suite included; it is NFR-11's named case, TC-GH418-043); `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`, the invariant, `prompt-conformance`, `help-guide-coverage`, the seat-binding check, the forbidden-literals, vocabulary, naming, namespace, script-surface, topology and bindingness checks, and the plugin-currency re-run are green; no `pnpm test` or `pnpm check` ran inside any plan phase"
+      - "the inspection cases are recorded with their command outputs: TC-GH418-016 (the error table byte-identical; the two labels only in the check and its test), TC-GH418-027 (oracle, claim level over the change folder and the changeset: at least one file mentions `install status`; every file that mentions it contains `#415` or `outstanding`; and no line that mentions it asserts delivery with `reports`, `delivers`, `implements` or `is delivered` unless the same line carries a negation or qualifier, `not`, `never`, `no`, `without`, `cannot`, `outstanding` or `#415`; a mention is classified, never counted per line, so the spec's own \"is not delivered. It belongs to #415\" passes while \"this change implements the `install status` report\" fails by file and line), TC-GH418-034 (no tracked or untracked-not-ignored file under the code roots reads a singular destination in any form with the widened pattern, the carve-out files excluded by basename: the two detectors and the uninstaller pair, whose singular references are removal targets proven by the phase-3 check; and none in the pages delivery edited), TC-GH418-043 with its before/after listings (NFR-11's named case: the uninstaller removes the product's 25 and 20 files by name from both layouts and never a non-product file), TC-GH418-038 (the configuration carrier, the window, the topology pin and the fixed-group config byte-identical; 25 `{env:...}` references; 25 `claude.model` hints; no variant), and the phase-7 half of TC-GH418-035 is handed over"
       - "the test plan's section 10 log carries one row per case (43 rows) with the command and the result; the reference-host rows name the harness version and the duration; the PR-BODY obligations are recorded as a pm-notes `notes:` entry for lifecycle phase 11: the owner's hand review of the exact `ceo.md` and `ceo-assistant.md` diff that phase 2 recorded as the review input (CEO-D-171, RSK-4), named in the PR body with merge authority left to the owner; the reference-host cleanup after the merge, the removal by hand of `~/.config/opencode/agent` and `command`, because that host upgrades from `main-tools` immediately and its live harness double-loads the global singular and plural copies until they are gone; and the post-merge CI verdicts of `ts-invariants`, `verify-claude-build` and the aggregate"
       - "the doc-sync input list is recorded as a pm-notes `notes:` entry (AC-14, AC-17, AC-24, spec section 16.1.1) naming the pages declared in this phase, with the layout statements `AGENTS.md`, `README.md`, `.opencode/README.md`, `doc/documentation-handbook.md` and `.ai/agent/*.md` marked as already landed in phases 2 and 3, the required phrase for each row, the `subtask` to `subagent` renames, the eighteen-step aggregate with the invariant after the prompt scan and its own `ts-invariants` step, the inert-sampling sentence, the verified harness skeleton on `feature-agents-and-commands.md` (the 4-rule default prefix and the 2-rule harness-fixed tail), the installer's copy-by-name and deletes-nothing rule, and on `feature-install-lifecycle.md` the uninstaller's by-name removal from the plural and the prior singular destinations with the required phrase \"duplicate-directory condition\", and the `install status` definitions-revision report as outstanding under #415 and claimed nowhere"
       - "`plan validate GH-418` returns `valid` with `readyForDevelopment: true`, and the scope audit reports zero `outside-declared` findings: `pnpm exec jaiship plan diff GH-418 --against origin/main-tools` answers `within` with no path outside every declared scope, or, where the tool answers `input.value.rejected` in this worktree lane, the fallback audit over the branch diff outside the change folder finds every path covered by some phase's `files`, `folders` or `packages` entry and names any that is not (`undeclared-missing` is observational and expected for the nil-delta suite); the tree is gate-ready for lifecycle phase 9"
