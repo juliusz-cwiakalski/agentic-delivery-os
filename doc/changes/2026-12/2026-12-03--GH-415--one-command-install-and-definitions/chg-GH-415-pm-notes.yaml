@@ -15,7 +15,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-03T18:12:38.716Z }
   delivery_planning: { started: null, completed: 2026-12-03T17:59:01.383Z }
   dor_check: { started: null, completed: 2026-12-03T18:13:57.877Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-03T19:33:47.390Z }
   system_spec_update: { started: null, completed: 2026-12-03T19:08:22.283Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -572,4 +572,29 @@ notes:
       function, add a regression test for every call that was previously
       unconditional, on the branch that now skips it.
     type: retro
+    date: "2026-12-03"
+  - text: >-
+      Review iteration 1 remediation executed (plan phase 9, commit e73024b91):
+      F-1 restored the Claude projection on both the managed and delegated arms
+      of do_global_definitions (install_global_files now scopes opencode|claude|
+      all; the Claude projection runs before both returns; only the OpenCode
+      seed is gated on the managed state; a delegated artifact install runs only
+      when OpenCode is selected; a `--tool claude` run writes only the Claude
+      directory). F-5 help corrected. F-2 the revision-mismatch outcome carries
+      sourceRevision and the dry-run prints "at <actual>, running <expected>".
+      F-3 the additive outsideHome member is surfaced as "(destination outside
+      home)" on the install and status lines. F-4 the status destination read
+      uses the recorded names when a group exists, with no full directory
+      listing. Tests: test-install 82/82; test-uninstall 39/39; launcher 25/25 +
+      11/11; dryrun 11/11; definitions 17/17; status-definitions 14/14; source
+      19/19; destination 6/6; equality 3/3; identity-docs 13/13; conformance
+      9/9; error-domain 6/6; composition-absence 4/4; reference-page-parity 5/5;
+      help-guide 5/5; vocabulary 17/17; doc-conformance 66/66; lifecycle-docs
+      10/10; typecheck/lint/format/check:help/vocabulary-prose/diff-check and
+      plan validate/lint green. Docs updated in the same commit (install
+      reference page, local-install). Deviations: the test plan got only the §10
+      execution rows (the six case-definition rows stay with the writer/PM); the
+      install-definitions.ts change is a doc comment only (outsideHome already
+      existed and is consumed in install.ts). No spec/plan gap found.
+    type: info
     date: "2026-12-03"
