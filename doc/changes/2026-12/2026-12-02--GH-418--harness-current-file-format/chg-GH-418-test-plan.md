@@ -1653,46 +1653,46 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 
 | TC ID | Run Date | Result | Notes |
 |---|---|---|---|
-| TC-GH418-001 | — | Not run | — |
-| TC-GH418-002 | — | Not run | — |
-| TC-GH418-003 | — | Not run | — |
-| TC-GH418-004 | — | Not run | — |
-| TC-GH418-005 | — | Not run | — |
-| TC-GH418-006 | — | Not run | — |
-| TC-GH418-007 | — | Not run | — |
-| TC-GH418-008 | — | Not run | — |
-| TC-GH418-009 | — | Not run | — |
-| TC-GH418-010 | — | Not run | — |
-| TC-GH418-011 | — | Not run | — |
-| TC-GH418-012 | — | Not run | — |
-| TC-GH418-013 | — | Not run | — |
-| TC-GH418-014 | — | Not run | — |
-| TC-GH418-015 | — | Not run | — |
-| TC-GH418-016 | — | Not run | — |
-| TC-GH418-017 | — | Not run | reference host |
-| TC-GH418-018 | — | Not run | reference host |
-| TC-GH418-019 | — | Not run | — |
-| TC-GH418-020 | — | Not run | — |
-| TC-GH418-021 | — | Not run | — |
-| TC-GH418-022 | — | Not run | — |
-| TC-GH418-023 | — | Not run | — |
-| TC-GH418-024 | — | Not run | — |
-| TC-GH418-025 | — | Not run | — |
-| TC-GH418-026 | — | Not run | — |
-| TC-GH418-027 | — | Not run | inspection |
-| TC-GH418-028 | — | Not run | — |
-| TC-GH418-029 | — | Not run | CI |
-| TC-GH418-030 | — | Not run | — |
-| TC-GH418-031 | — | Not run | — |
-| TC-GH418-032 | — | Not run | — |
-| TC-GH418-033 | — | Not run | — |
-| TC-GH418-034 | — | Not run | inspection |
-| TC-GH418-035 | — | Not run | inspection, phase 7 |
-| TC-GH418-036 | — | Not run | — |
-| TC-GH418-037 | — | Not run | inspection, one-time |
-| TC-GH418-038 | — | Not run | — |
-| TC-GH418-039 | — | Not run | — |
-| TC-GH418-040 | — | Not run | aggregate |
-| TC-GH418-041 | — | Not run | — |
-| TC-GH418-042 | — | Not run | — |
-| TC-GH418-043 | — | Not run | — |
+| TC-GH418-001 | 2026-12-03 | Pass | `bun test tests/checks/v1-frontmatter.test.ts` — 25 agent and 20 command basenames, singular dirs absent |
+| TC-GH418-002 | 2026-12-03 | Pass | same suite — 13 `subagent` (12 true, `bootstrap` false), 19 `agent` |
+| TC-GH418-003 | 2026-12-03 | Pass | same suite — no file sets `name` |
+| TC-GH418-004 | 2026-12-03 | Pass | `bun test tests/checks/agent-declaration-surface.test.ts` — no sampling key, no commented sibling, no `request`, `steps: 150` once |
+| TC-GH418-005 | 2026-12-03 | Pass | phase-1 golden-field line + same suite — `capturedFrom: ece89cdad`, 8 declaring, 114 rules; every file equals the golden |
+| TC-GH418-006 | 2026-12-03 | Pass | same suite — `bash`→`shell`, `task`→`subagent`, write/patch collapse, first position/last effect |
+| TC-GH418-007 | 2026-12-03 | Pass | same suite — `image-generator` one `edit deny`; `ceo-assistant` order; no deny reads allow |
+| TC-GH418-008 | 2026-12-03 | Pass | same suite — a removed rule fails by agent and rule on a copied tree |
+| TC-GH418-009 | 2026-12-03 | Pass | same suite — removed/extra golden entry and each of the eight sentinels fail by name |
+| TC-GH418-010 | 2026-12-03 | Pass | `bun run scripts/checks/v1-frontmatter.ts` — 45 files, 0 violations, two runs identical, < 5 s |
+| TC-GH418-011 | 2026-12-03 | Pass | same suite — two injected keys, message shape, `v1-frontmatter: 2 violation(s)`, exit 1 |
+| TC-GH418-012 | 2026-12-03 | Pass | same suite — six layout arms |
+| TC-GH418-013 | 2026-12-03 | Pass | same suite — 14 closed keys, 7 negative controls |
+| TC-GH418-014 | 2026-12-03 | Pass | `bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/gate/*` — 18 steps, index 15, CI step, nil delta |
+| TC-GH418-015 | 2026-12-03 | Pass | `bun test tests/structure/ci-topology-pin.test.ts`; `workflow-topology.json` byte-identical to `ece89cdad` |
+| TC-GH418-016 | 2026-12-03 | Pass | `git diff --exit-code ece89cdad -- packages/core/src/contracts/error-table.ts`; labels only in the check and its test |
+| TC-GH418-017 | 2026-12-03 | Pass | `TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts` — exit 0, harness v2.3.2, 2.4 s, 33 resolved / 25 golden / 8 declaring |
+| TC-GH418-018 | 2026-12-03 | Pass | reference host — 3 (both refusals), 0, 1 (mutation), 3 (non-matching), 1 (3a), 1 (3b), 2, 0 (`--allow-skip`), 3 (stub ×2) |
+| TC-GH418-019 | 2026-12-03 | Pass | `bun test tests/checks/agent-resolution-fixture.test.ts` — arm 1 removed rule, arm 3 dropped file |
+| TC-GH418-020 | 2026-12-03 | Pass | same suite — arm 2 V1-fields-ignored, arm 4 ambient id |
+| TC-GH418-021 | 2026-12-03 | Pass | same suite — arm 5 changed mode |
+| TC-GH418-022 | 2026-12-03 | Pass | same suite — arm 6 changed body, the `N = 0` corner, purity and the subdirectory outside the gates |
+| TC-GH418-023 | 2026-12-03 | Pass | `bash scripts/.tests/test-install.sh` — 64/64; plural destinations, copy by name |
+| TC-GH418-024 | 2026-12-03 | Pass | same suite — both detections resolve plural; the singular-only layout refused with exit 3 |
+| TC-GH418-025 | 2026-12-03 | Pass | same suite — the four plural destination strings, no singular one |
+| TC-GH418-026 | 2026-12-03 | Pass | same suite — unrelated `agents/` and prior singular `agent/` entries survive byte-identical |
+| TC-GH418-027 | 2026-12-03 | Pass | install-status claim oracle over the change folder and the changeset — `files=4 problems=0` |
+| TC-GH418-028 | 2026-12-03 | Pass | `bash scripts/.tests/test-build-claude-plugin.sh` — green in full, including `test_committed_plugin_matches_fresh_build` |
+| TC-GH418-029 | 2026-12-03 | Skip | local half Pass (46 files, byte-identical second build); the `verify-claude-build` CI verdict is post-merge evidence |
+| TC-GH418-030 | 2026-12-03 | Pass | `bun run scripts/checks/prompt-conformance.ts` + suite — 25 + 20 visited, absent/empty root is `root.empty` |
+| TC-GH418-031 | 2026-12-03 | Pass | `bun run scripts/checks/vocabulary-prose.ts` + suite — plural governed roots, removed root fails |
+| TC-GH418-032 | 2026-12-03 | Pass | `bun run scripts/checks/harness-seat-binding.ts` + suites — 25 roster, absent/empty root is `nothing-examined` |
+| TC-GH418-033 | 2026-12-03 | Pass | `packages/cli/src/production.ts` composes `.opencode/agents`; roster 25; empty-source arm kept |
+| TC-GH418-034 | 2026-12-03 | Pass | widened sweep over `packages scripts tests .github .ai` — no match outside the three carve-out classes |
+| TC-GH418-035 | 2026-12-03 | Pass | delivery-edited layout statements carry no stale phrase (the doc-sync half is handed over) |
+| TC-GH418-036 | 2026-12-03 | Pass | `tests/checks/agent-declaration-surface.test.ts` — toolsmith body arms |
+| TC-GH418-037 | 2026-12-03 | Pass | phase-2 body one-off against `pre-migration-body-hashes.json` — 42/45 identical, the three exceptions exact |
+| TC-GH418-038 | 2026-12-03 | Pass | `.opencode/opencode.jsonc`, `harness.ts`, `workflow-topology.json`, `.changeset/config.json`, `pnpm-lock.yaml` byte-identical; 25 `{env:...}`; no variant |
+| TC-GH418-039 | 2026-12-03 | Pass | `bun run scripts/checks/changeset-precheck.ts` `satisfied`; additivity and pre-check suites |
+| TC-GH418-040 | 2026-12-03 | Not run | the aggregate and its CI run belong to lifecycle phase 9 (`quality_gates`) |
+| TC-GH418-041 | 2026-12-03 | Pass | `tests/gate/*` and `tests/checks/ci-checks.test.ts` — the count and `without` pins moved by the exact delta |
+| TC-GH418-042 | 2026-12-03 | Pass | `tests/checks/milestone-gate.test.ts` — formula gains one term; the control arm fails on a synthetic insertion |
+| TC-GH418-043 | 2026-12-03 | Pass | `bash scripts/.tests/test-uninstall.sh` — 37/37, both layouts, a non-product file survives in every directory |

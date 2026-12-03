@@ -508,7 +508,7 @@ notes:
       `tests/checks/privacy-ci-wiring.test.ts` in verify line 4.3) was ALREADY
       red at the phase-1 base: `readiness-review/readiness-iter-2.md:118`
       recorded an absolute lane path
-      (`/home/juliusz/git/jaiship/jaiship-GH-418/tmp/tmpdir`) as evidence. The
+      (`<checkout>/tmp/tmpdir`) as evidence. The
       one line was de-identified to `<checkout>/tmp/tmpdir` (same meaning,
       reproducible) so the gate can be green; the file is this change's own
       review record, not a current-truth page, decision record or old change
@@ -542,5 +542,158 @@ notes:
       "each changed prompt has a generated counterpart", TC-PLUGIN-001 "a
       second build is a no-op", TC-POL-SCAN-006 "a second generator run changes
       nothing") now pass, and phase 3's line reads 20/20.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 6 complete (commits 4f3e13b9f and 4c92b6e76): the reference-host
+      evidence run. The phase-6 verify ran 18/18 lines green on harness
+      `v2.3.2`, every scratch under `/tmp`: the version and window check; the
+      committed golden unchanged; both scratch-root refusals (a `--scratch`
+      inside the checkout and a `--project` that is the checkout) exit 3 naming
+      the ancestor with the harness masked off the `PATH`; the acceptance run
+      exits 0 in 2.4 s (control resolves exactly the 4-rule prefix and the
+      2-rule tail, all 25 golden ids resolve, the id set is closed, 8 declaring
+      blocks equal the golden after `~` normalization, the other 17 equal the
+      control, no process under a scratch root survived); the pair was preserved
+      under `tmp/tmpdir/gh418-acceptance/` and copied into the change folder
+      BEFORE the negative arms; the recorded artifact reads 25 agents, 6 control
+      rules, 7 builtins, 8 declaring, 0 problems; the golden-anchored mutation
+      exits 1 naming `reviewer` and `webfetch`; a non-matching `--mutate` exits
+      3; arm 3a exits 1 on the missing roster agent; arm 3b exits 1 on the
+      declared block naming `reviewer` and `read|*|allow`; the missing-binary
+      arm exits 2; `--allow-skip` exits 0 with a skip reason; the stub harness
+      exits 3 with and without `--allow-skip`; the closing `cmp` finds the
+      committed pair byte-identical to the preserved acceptance-run copy; no
+      tracked file outside the two evidence files changed and the checkout never
+      received a `control.md`.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase-4 amendment during phase 6, recorded rather than patched
+      silently (commit 4f3e13b9f): the acceptance artifact writer recorded the
+      resolved declared block WITHOUT the `~` normalization the artifact
+      contract states, so the first phase-6 artifact check failed on
+      `ceo-assistant` while the acceptance run itself (the comparator) exited 0.
+      The fix is the artifact writer only, inside
+      `scripts/checks/agent-resolution/fixture.ts`: the recorded declared block
+      and the control rules normalize the scratch home to `~` before writing.
+      The comparator, the oracle and the golden were NOT touched; the acceptance
+      verdict was already green, so this was an evidence-presentation defect,
+      not a retry-until-green. Phase 6 was then re-run in full (18/18) and the
+      refreshed pair committed (4c92b6e76).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 7 complete (commit recorded by the phase-completion commit): the
+      final verification, the 43-row test-plan execution log (section 10, one row
+      per case with its command and result; TC-029 is `Skip` locally with the CI
+      verdict post-merge, TC-040 is `Not run` because the aggregate belongs to
+      lifecycle phase 9) and the doc-sync declaration. The phase-7 verify ran
+      21/21 lines green: the three new suites; the 43 changed bun suites (498
+      tests, 0 fail); the nine bash suites (1.5 s to 2 min each); `pnpm
+      typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`; the
+      invariant, `prompt-conformance`, `help-guide-coverage` and the
+      seat-binding check; forbidden-literals, vocabulary, naming, namespace,
+      script-surface, topology and bindingness; plugin currency; the changeset
+      pre-check `satisfied` with the additivity suites; the error table
+      byte-identical and the two labels only in the check and its test; the
+      install-status claim oracle `files=4 problems=0`; the widened code sweep and
+      the layout statements; the configuration carrier, window, topology pin,
+      changeset config and lockfile byte-identical with 25 `{env:...}` references,
+      25 `claude.model` hints and no `#variant`; `plan validate GH-418` = `valid`
+      with `readyForDevelopment: true`; and the scope audit — `plan diff` answered
+      `input.value.rejected` in this worktree lane, so the declared mechanical
+      fallback audit ran over `git diff --name-only origin/main-tools...HEAD` and
+      reported every path inside the change folder or covered by a phase's
+      declared `files`/`folders`, zero `outside-declared`. The tree is
+      gate-ready for the single `TMPDIR="$PWD/tmp/tmpdir" pnpm check` at
+      lifecycle phase 9.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      DOC-SYNC INPUT LIST for the lifecycle `system_spec_update` phase
+      (`@doc-syncer`). Layout statements ALREADY LANDED by delivery, do not
+      re-edit: `AGENTS.md` (plural definition paths, the `V1-frontmatter
+      invariant` phrase), `README.md` (21 links), `.opencode/README.md` (plural
+      inventory, `subagent: true`), `doc/documentation-handbook.md` (8
+      references) and `.ai/agent/{code-review,decision,pm}-instructions.md` (one
+      path statement each). PAGES DECLARED FOR THE RECONCILIATION, with the
+      required phrase or fact per row:
+      (a) `doc/spec/features/feature-agents-and-commands.md` — the plural layout
+      (`.opencode/agents/*.md`, `.opencode/commands/*.md`, 25 + 20), V2
+      frontmatter, the migration rule, the inert-sampling rule ("the V1 sampling
+      fields are inert today, so dropping them changes no model request"),
+      `subtask` renamed to `subagent` (12 `true`, `bootstrap` `false`), the
+      V1-frontmatter invariant (its two labels described, never quoted), the
+      fixture, "no declared restriction can be silently lost", and the VERIFIED
+      HARNESS SKELETON (spec §5.1.7, a harness fact, not a precedent): a 4-rule
+      default prefix (`*|*|allow`, `read|*.env|ask`, `read|*.env.*|ask`,
+      `read|*.env.example|allow`) and a 2-rule harness-fixed tail (`browser|*|
+      deny`, `skill|browser|deny`) frame every custom agent's declared rules, the
+      harness expands `~`, and 7 built-ins always resolve. BOTH MIXED-FORMAT
+      BEHAVIOURS belong here: a file with V1 `tools` beside a V2 key is read as
+      V2 with the V1 fields ignored, and a singular `permission:` key holding an
+      array drops the whole file.
+      (b) `doc/spec/features/feature-claude-plugin-generation.md` — the plural
+      source paths and the regenerated source headers (46 files).
+      (c) `doc/spec/features/feature-install-lifecycle.md` §3.13 — the plural
+      destinations, copy by name, deletes nothing, the required phrase
+      "duplicate-directory condition" (an adopter who reinstalls without removing
+      the prior `agent`/`command` directories carries both copies and the harness
+      double-loads them), and the uninstaller: it removes the product's 25 agent
+      and 20 command files by name from `agents/`/`commands/` and from the prior
+      singular `agent/`/`command/` when present, and never a non-product file.
+      (d) `feature-local-code-review.md`, `feature-remote-code-review.md`,
+      `feature-bootstrapper.md`, `feature-decision-making.md`,
+      `feature-delivery-lifecycle.md`, `feature-external-researcher.md`,
+      `feature-cli-entrypoint.md` — path references and the two field renames
+      (`subtask: true` to `subagent: true`; `subtask: false` to `subagent:
+      false`).
+      (e) `feature-quality-gates-and-pr.md` — the aggregate chain is EIGHTEEN
+      steps with the invariant immediately after the prompt-conformance scan, and
+      the `ts-invariants` job carries its own `Verify definition files are wholly
+      V2` step.
+      (f) `feature-vocabulary-conformance.md` — the governed roots are
+      `.opencode/agents`, `.opencode/commands`, `.ai/rules`, `doc/guides`.
+      (g) `feature-monorepo-scaffold-toolchain.md` (its line 169 enumerates the
+      chain and says seventeen steps) and `doc/overview/glossary.md` (the
+      aggregate row says seventeen) — both become eighteen.
+      (h) `doc/quality/test-specs/test-spec-autonomous-delivery.md` (line 115
+      states a singular definition path).
+      (i) `feature-milestone-governance.md`, `feature-decision-records.md`,
+      `feature-autonomous-delivery.md`, `feature-documentation-profiles.md` —
+      reconcile only if still stale.
+      (j) `doc/guides/adding-tool-support.md` (plural paths, header examples,
+      `subagent: true`), `opencode-model-configuration.md`,
+      `onboarding-existing-project.md`, `definition-of-ready.md`,
+      `definition-of-done.md`, `change-lifecycle.md`,
+      `decision-records-management.md`, `copywriting.md`,
+      `external-researcher-setup.md`; `doc/00-index.md`.
+      TWO REPOSITORY-CHECK LABELS STAY OFF EVERY `doc/spec/**` PAGE,
+      `feature-agents-and-commands.md` included: `definition.frontmatter.v1-key`
+      and `definition.layout` exist only in `scripts/checks/v1-frontmatter.ts`
+      and `tests/checks/v1-frontmatter.test.ts`; the page names the
+      V1-frontmatter invariant and describes its findings without quoting either
+      string, or TC-GH418-016 fails at review. The `install status`
+      definitions-revision report is OUTSTANDING under #415 and is claimed
+      nowhere in any page, note or release text. Not declared, on purpose:
+      `doc/decisions/**`, older change folders, and the inception/planning-concept
+      pages that carry a singular path — a hit there is reported, never fixed.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      PR-BODY OBLIGATIONS for lifecycle phase 11 (recorded here, discharged
+      there). (1) The OWNER'S HAND REVIEW of the exact `ceo.md` and
+      `ceo-assistant.md` diff that phase 2 recorded as the review input (commit
+      `c3865cd84`; review command
+      `git show c3865cd84 -- .opencode/agent/ceo.md .opencode/agent/ceo-assistant.md .opencode/agents/ceo.md .opencode/agents/ceo-assistant.md`),
+      with merge authority left to the owner (CEO-D-171, RSK-4); no hand review
+      was performed or claimed in this lane. (2) The REFERENCE-HOST CLEANUP after
+      the merge: the owner removes `~/.config/opencode/agent` and
+      `~/.config/opencode/command` by hand on the reference host, because that
+      host upgrades from `main-tools` immediately and its live harness
+      double-loads the global singular and plural copies until they are gone.
+      (3) The post-merge CI verdicts of `ts-invariants`, `verify-claude-build` and
+      the aggregate are recorded with them.
     type: info
     date: "2026-12-03"
