@@ -784,3 +784,32 @@ notes:
       contains the brand literal.
     type: info
     date: "2026-12-03"
+  - text: >-
+      PLAN PHASE 8 COMPLETE (Code Review Remediation, Iteration 1) — commit
+      029d1c256, one commit through the `commit` primitive, message subject
+      composed by the primitive ("docs(GH-418): update
+      .ados-claude/agents/toolsmith.md"; the known template-subject behaviour
+      F-18 records). The commit also carries plan revision 1.5, which the
+      primitive staged and reported as scopeDrift (designated for the
+      phase-completion commit; it is the plan that declares this phase).
+      VERIFY RESULTS, all 24 lines run on this tree: the harness is opencode
+      v2.3.2 inside the pinned window; the invariant is green at 45 files and
+      the quoted-key probe exits 1 naming coder.md and tools; the three new
+      suites are 43/43; the changed suite batch is 41/41; test-install.sh is
+      64/64; test-uninstall.sh is 37/37; the help line, the changeset line,
+      the toolsmith single-list line, changesets-group, the additivity and
+      pre-check suites, forbidden-literals (plain and pnpm), privacy-literals,
+      prompt-conformance, harness-seat-binding, ci-topology, ci-bindingness,
+      script-surface, `pnpm typecheck`, `pnpm lint` and `pnpm format:check` are
+      green; the plugin rebuild is 46 files, byte-identical on a second build,
+      with a clean status and the `.opencode/agents/toolsmith.md` counterpart
+      named; the fixture acceptance arm exits 0 with the `/tmp` session count
+      unchanged (30 -> 30); the malformed and the empty golden exit 3 with one
+      line and no stack; `plan validate GH-418` is `valid` with
+      `readyForDevelopment: true`; `git diff --check` is clean. No `pnpm test`
+      or `pnpm check` ran inside this phase. The F-1 and F-3 probes are
+      recorded in the probe note above. The lifecycle `review_fix` phase
+      completion and the review iteration-2 verdict are the PM's and were not
+      run here; the tree is handed to review iteration 2.
+    type: info
+    date: "2026-12-03"
