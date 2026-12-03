@@ -6,7 +6,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
-  specification: { started: null, completed: 2026-12-03T15:47:59.707Z }
+  specification: { started: null, completed: 2026-12-03T16:03:28.311Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -249,6 +249,18 @@ notes:
       tracker and the code, never restatements of the pack; a row marked
       delivered must be grepped in error-table.ts."
     type: retro
+    date: "2026-12-03"
+  - text: "Plan constraint recorded at intake: the agent and command definitions
+      (.opencode/agents/*.md, .opencode/commands/*.md) are authored by
+      @toolsmith and never hand-edited, per AGENTS.md; the plan must name that
+      ownership for the agent-change phase and the PM must delegate that phase
+      to @toolsmith rather than expect @coder to author a prompt. The generated
+      .ados-claude/ tree is regenerated from the source and is never
+      hand-edited. A second constraint from T1's own retrospectives: the plan's
+      discovery inventories must be built by grepping each literal across tests,
+      doc/spec, doc/quality and scripts, and each carrier must be verified by
+      its content, not its file name."
+    type: info
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
