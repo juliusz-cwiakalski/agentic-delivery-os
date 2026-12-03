@@ -22,7 +22,7 @@ This plan protects one property: **no declared restriction is silently lost** wh
 
 The regression risk is concentrated where a whole-file format switch is quiet: an allowlist that stops restricting with only a log line (spec §2.2), a permission collapse (`image-generator`'s `write: true` + `edit: false`), an ordered deny-then-allow flattening (`ceo-assistant`), and a path consumer that silently scans an empty directory and passes. The installer is the adopter-facing edge and must delete nothing (NG-7).
 
-**Delivery counts this plan asserts exactly**: 25 agents, 20 commands, 8 declaration-bearing agents, 13 commands carrying the background-delegation boolean (12 `true`, `bootstrap` `false`), 45 definition files scanned, 46 generated plugin files (25 agents + 20 skills + `.claude-plugin/plugin.json`), 25 `{env:...}` configuration references, 25 `claude.model` hints (11 `opus`, 12 `sonnet`, 2 `haiku`), 22 `mode: all` + 3 `mode: subagent` agents, the 5 packages in the changeset fixed group, the **`minor`** bump the delivered additivity invariant requires (spec v1.1), and the uninstaller's 25 + 20 product files removed by name (AC-24). Coverage is 24 ACs across 43 cases (spec v1.3).
+**Delivery counts this plan asserts exactly**: 25 agents, 20 commands, 8 declaration-bearing agents, 13 commands carrying the background-delegation boolean (12 `true`, `bootstrap` `false`), 45 definition files scanned, 46 generated plugin files (25 agents + 20 skills + `.claude-plugin/plugin.json`), 25 `{env:...}` configuration references, 25 `claude.model` hints (11 `opus`, 12 `sonnet`, 2 `haiku`), 22 `mode: all` + 3 `mode: subagent` agents, the 5 packages in the changeset fixed group, the **`minor`** bump the delivered additivity invariant requires (spec v1.1), and the uninstaller's 25 + 20 product files removed by name (AC-24). Coverage is 24 ACs across 43 cases (spec v1.5).
 
 ### 1.1 In Scope
 
@@ -81,7 +81,7 @@ The regression risk is concentrated where a whole-file format switch is quiet: a
 | AC-13 | Installer plural sources/destinations, copy by name, plural detection, plural help, no removal outside copied names | TC-GH418-023, TC-GH418-024, TC-GH418-025, TC-GH418-026 | Covered (bash suite) |
 | AC-14 | No `install status` revision behaviour claimed; outstanding clause recorded with #415 | TC-GH418-027 | Covered (inspection) |
 | AC-15 | Plugin regenerates 46 files (25 agents + 20 skills + manifest) with new source headers; second build byte-identical; freshness green; 1:1 holds | TC-GH418-028, TC-GH418-029 | Covered (bash + CI) |
-| AC-16 | No consumer **reads** a singular root; the only permitted carriers are the invariant and its test (detectors) and the uninstaller pair (by-name removal targets of product files); prompt conformance visits all 45 definition files; vocabulary plural; seat binding 25; CLI roster plural with its empty-source behaviour kept; absent/empty scan root fails | TC-GH418-030, TC-GH418-031, TC-GH418-032, TC-GH418-033, TC-GH418-034 | Covered (CI + inspection) |
+| AC-16 | No consumer **reads** a singular root; the only permitted carriers are the invariant and its test (detectors), the uninstaller pair (by-name removal targets of product files), and `scripts/.tests/test-install.sh` (singular-layout fixtures: the mock source the detection refuses and the prior singular destination entry that survives); prompt conformance visits all 45 definition files; vocabulary plural; seat binding 25; CLI roster plural with its empty-source behaviour kept; absent/empty scan root fails | TC-GH418-030, TC-GH418-031, TC-GH418-032, TC-GH418-033, TC-GH418-034 | Covered (CI + inspection) |
 | AC-17 | Every §16.1.1 page has no stale phrase and its required phrases; layout, invariant, fixture, sampling, installer split, #415 stated | TC-GH418-035 | Covered (inspection) |
 | AC-18 | `opencode.jsonc` byte-identical, 25 env refs, 25 claude hints, no variant, window unchanged | TC-GH418-038 | Covered (structure + inspection) |
 | AC-19 | `toolsmith` examples use `permissions`, `subagent`, plural paths, no sampling/`maxSteps`; no body text names the `subtask` field | TC-GH418-036 | Covered (CI) |
@@ -706,7 +706,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 5. Assert roster presence **first**: every golden id resolves. Then assert the resolved id set is a subset of the 25 golden ids plus the 7 built-ins (`build`, `compaction`, `explore`, `general`, `plan`, `summary`, `title`); the `control` id is allowed and excluded from the roster. No host-specific ambient id is named anywhere. Presence-first means a dropped file can never pass as a silent N = 0.
 6. Assert `mode` matches the **golden**; `hidden` equals the golden value, or `false` when the golden does not declare it (an absent resolved `hidden` counts as `false`); `steps` equals the golden's declared value (`ceo-assistant` → 150) or is `null`/undefined when the golden declares none; the trimmed resolved `system` equals the body of the definition file copied into the scratch project — the comparator's fourth input — because the golden carries no body (DM-3).
 7. Ancestor arm: point `--scratch` at a directory inside the checkout (or under any ancestor `.opencode`); assert exit 3, naming the offending ancestor, and no harness invocation.
-8. Post-run process check: after the acceptance run and after the exit-3 arm, assert no `opencode` process whose working directory or `HOME` sits under the scratch root survives (for example `pgrep -af opencode` filtered by the scratch path is empty).
+8. Post-run process check: after the acceptance run and after the exit-3 arm, assert no `opencode` process whose working directory or `HOME` sits under the scratch root survives (`pgrep -af opencode` filtered by the scratch path is empty), **excluding the runner's own process tree** — its own command line carries the `--scratch`/`--project` path, so an unfiltered scan would report the runner itself.
 
 **Expected Outcome**:
 - 25/25 custom agents resolve; the prefix and tail equal the control on every one; the declared block equals the golden after `~` normalization; the id set is a subset of roster plus built-ins.
@@ -729,11 +729,12 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Preconditions**:
 - A scratch copy of `.opencode/agents` the runner may mutate; the committed golden stays read-only.
+- The base V1 definitions at `ece89cdad` are reachable: arm 2(a) needs the pre-migration `reviewer.md` (V1 `tools`, no `permissions`). The post-migration file cannot stand in — it carries `permissions` and no `tools`, so adding a V2 key would make it a valid V2 file that resolves.
 
 **Steps**:
 1. Run `--mutate <agent> <action> [resource] [effect]`: the runner copies the repository definitions to a scratch project, removes exactly that rule from the named file, runs, and must exit 1 naming the agent and the rule (for example `--mutate reviewer webfetch '*' deny`, a rule `reviewer` actually declares). The committed golden is unchanged, so the comparison is declaration-anchored, not file-anchored.
 2. Two mixed-format sub-arms, because the harness treats the two forms differently:
-   - **(a) V1 `tools` beside a V2 key.** Copy `reviewer.md` and add one V2 key (for example `request: {}`). The harness reads the file as V2, ignores the V1 `tools`, and the agent still resolves — with only the 6-rule skeleton. Assert the fixture exits 1 on the **declared block**, naming `reviewer` and the first golden rule that was not loaded (the first expected rule, since none loaded).
+   - **(a) V1 `tools` beside a V2 key.** Take the base V1 `reviewer.md` from `ece89cdad`, add one V2 key (for example `request: {}`), and place it in the scratch project. The harness reads the file as V2, ignores the V1 `tools`, and the agent still resolves — with only the 6-rule skeleton. Assert the fixture exits 1 on the **declared block**, naming `reviewer` and the first golden rule that was not loaded (the first expected rule, since none loaded).
    - **(b) singular `permission:` array.** A copied file whose `permission` key holds an array is dropped by the harness with exit 0 and only a log WARN. Assert the fixture exits 1 on the **missing roster agent**, before any permission comparison.
 3. Mask the binary from `PATH`; assert exit 2 and `agent-resolution: harness binary not found`.
 4. Repeat with `--allow-skip`; assert exit 0 and a printed skip reason.
@@ -761,7 +762,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Tags**: @backend, @unit, @negative
 
 **Preconditions**:
-- `compare.ts` exports a pure comparator that takes the resolved JSON, the committed golden, and the scratch home (for `~` normalization).
+- `compare.ts` exports a pure comparator with **four inputs**: the resolved JSON, the committed golden, the scratch home (for `~` normalization), and the definition bodies copied into the scratch project (the body oracle and the changed-body arm).
 
 **Steps**:
 1. Six **distinct** failing arms, each asserting a finding naming the agent and the delta:
@@ -1164,15 +1165,21 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
    `grep -rnE --include='*.ts' --include='*.sh' --include='*.json' --include='*.jsonc' --include='*.yml' -e '\.opencode/(agent|command)([^a-zA-Z]|$)' -e 'opencode/(agent|command)([^a-zA-Z]|$)' packages scripts tests .github .ai scripts/.tests`
 
 2. Sweep the layout statements: `grep -rnE -e '\.opencode/(agent|command)([^a-zA-Z]|$)' AGENTS.md README.md .opencode/README.md doc/documentation-handbook.md doc/00-index.md doc/overview/glossary.md doc/guides`.
-3. Classify every hit: a hit is acceptable only inside `doc/changes/**`, `doc/decisions/**` (historical), the migration's own evidence artifacts, or the reported-not-declared planning pages of §8.3 (TQ-8). Everything else is a finding.
+3. Classify every hit against the §5.1.11 carve-out. A hit is acceptable only as one of:
+   - **historical or reported pages** — `doc/changes/**`, `doc/decisions/**`, the migration's own evidence artifacts, and the reported-not-declared planning pages of §8.3 (TQ-8);
+   - **(a) detectors** — `scripts/checks/v1-frontmatter.ts` and `tests/checks/v1-frontmatter.test.ts`, which carry the legacy layout literals by design (§5.1.6 non-vacuity);
+   - **(b) the uninstaller pair** — `scripts/uninstall.sh` and `scripts/.tests/test-uninstall.sh`, where every singular reference is a by-name removal target (step 4);
+   - **(c) singular-layout test fixtures** — `scripts/.tests/test-install.sh`, whose singular-only mock source is the layout the detection must refuse and whose prior singular destination entry is the file the installer must leave untouched (NG-7, NFR-9).
+
+   Everything outside those classes is a finding.
 4. Assert the uninstaller's **removal-target shape**, not a plural-only string: every singular `agent`/`command` reference in `scripts/uninstall.sh` is a by-name removal target — a `…_dir="${OPENCODE_GLOBAL_DIR}/agent"` (or `/command`) binding used only inside `remove_global_agents`/`remove_global_commands` while looping `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES` — and never a source read. Assert each singular hit lies inside those two functions and inside their loop. The suite's prior-singular fixture (`scripts/.tests/test-uninstall.sh`, the `"${base}/opencode/agent"` form) is allowed as the removal-target fixture.
 5. Run `bash scripts/.tests/test-add-header-location.sh`; assert the default-path assertion expects `.opencode/agents` and `.opencode/commands` (not the singular roots) and that the help text shows the plural example.
 
 **Expected Outcome**:
-- Zero hits in code, tests, fixtures, workflows, guides, and root layout statements — including the installed-directory form that a `.opencode/`-only pattern cannot see.
+- **Zero hits outside the carve-out carriers** — code, tests, fixtures, workflows, guides, and root layout statements, including the installed-directory form that a `.opencode/`-only pattern cannot see. Hits in classes (a) to (c) are admitted, and the uninstaller's shape is checked at step 4 while the install-suite fixtures are the same arms TC-GH418-024 and TC-GH418-026 already assert.
 - Every singular reference in `scripts/uninstall.sh` is a by-name removal target over `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES` from the prior singular directories, never a source read; the test suite's prior-singular fixture is allowed. A singular reference used as an input path is a finding.
 
-**Oracle**: The two grep result sets classified by path, plus the removal-target shape of every singular reference in `uninstall.sh`.
+**Oracle**: The two grep result sets classified by path against the four carve-out classes, plus the removal-target shape of every singular reference in `uninstall.sh`.
 **Evidence**: Both outputs, the accepted-hit list, and the per-hit classification of the uninstaller references (function + loop).
 
 #### TC-GH418-035 - Every §16.1.1 page is free of stale phrases and carries its required ones
@@ -1190,11 +1197,13 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 - Phase 7 docs are written.
 
 **Steps**:
-1. For each page in the §16.1.1 table, run the stale check, e.g.:
+1. For each page in the §16.1.1 table **except `feature-install-lifecycle.md`** (its installed-global sentence needs a sentence scope, step 1b), run the stale check, e.g.:
 
-   `for p in doc/spec/features/feature-agents-and-commands.md doc/spec/features/feature-claude-plugin-generation.md doc/spec/features/feature-install-lifecycle.md doc/spec/features/feature-local-code-review.md doc/spec/features/feature-remote-code-review.md doc/spec/features/feature-bootstrapper.md doc/spec/features/feature-decision-making.md doc/spec/features/feature-delivery-lifecycle.md doc/spec/features/feature-external-researcher.md doc/spec/features/feature-cli-entrypoint.md doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md doc/quality/test-specs/test-spec-autonomous-delivery.md AGENTS.md README.md .opencode/README.md doc/guides/adding-tool-support.md doc/documentation-handbook.md doc/00-index.md doc/overview/glossary.md; do grep -Hn -e '\.opencode/agent/' -e '\.opencode/command/' -e 'subtask: true' -e 'subtask: false' -e 'uses singular folders' -e 'V1 frontmatter' -e 'deprecated translation' -e '~/.config/opencode/agent/' -e '~/.config/opencode/command/' -e 'seventeen steps' "$p"; done`
+   `for p in doc/spec/features/feature-agents-and-commands.md doc/spec/features/feature-claude-plugin-generation.md doc/spec/features/feature-local-code-review.md doc/spec/features/feature-remote-code-review.md doc/spec/features/feature-bootstrapper.md doc/spec/features/feature-decision-making.md doc/spec/features/feature-delivery-lifecycle.md doc/spec/features/feature-external-researcher.md doc/spec/features/feature-cli-entrypoint.md doc/spec/features/feature-monorepo-scaffold-toolchain.md doc/spec/features/feature-quality-gates-and-pr.md doc/quality/test-specs/test-spec-autonomous-delivery.md AGENTS.md README.md .opencode/README.md doc/guides/adding-tool-support.md doc/documentation-handbook.md doc/00-index.md doc/overview/glossary.md; do grep -Hn -e '\.opencode/agent/' -e '\.opencode/command/' -e 'subtask: true' -e 'subtask: false' -e 'uses singular folders' -e 'V1 frontmatter' -e 'deprecated translation' -e 'seventeen steps' "$p"; done`
 
    and require zero hits.
+
+1b. Scope `feature-install-lifecycle.md` to the §16.1.1 row's own scope — the **installer destination sentence**: `grep -nE 'opencode/(agent|command)([^a-zA-Z]|$)' doc/spec/features/feature-install-lifecycle.md`. Every hit must sit in a sentence that names removal (`remove`, `uninstall`, `prior`, `stale`, or `duplicate`), which admits the uninstaller's prior-directory removal targets; the installer-destination sentence must contain no singular destination and must name `~/.config/opencode/agents` and `~/.config/opencode/commands`.
 
 2. Verify required phrases per row, e.g. `grep -n '\.opencode/agents/' doc/spec/features/feature-agents-and-commands.md`, `grep -n 'V1-frontmatter invariant' doc/spec/features/feature-agents-and-commands.md AGENTS.md`, `grep -n 'harness-resolution fixture\|no declared restriction can be silently lost' doc/spec/features/feature-agents-and-commands.md`, `grep -n '#415' doc/spec/features/feature-install-lifecycle.md`, `grep -n 'subagent: false' doc/spec/features/feature-bootstrapper.md`.
    - `grep -n 'duplicate-directory condition' doc/spec/features/feature-install-lifecycle.md` — present, stated as the **adopter-facing condition** (an adopter who reinstalls keeps both copies until the prior singular directories are removed), which is what AC-17 requires. The one-time reference-host cleanup is a PR-body obligation in the plan's phase 7, not a current-truth statement, so this case does not require it on the page;
@@ -1207,7 +1216,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 5. Confirm the sampling-equivalence sentence and the fixture paragraph exist on `feature-agents-and-commands.md`.
 
 **Expected Outcome**:
-- Zero stale hits; every required phrase present on the page that states that surface.
+- Zero stale hits outside the installer-destination sentence's permitted uninstaller mention; every required phrase present on the page that states that surface.
 - The three aggregate-enumerating pages read `eighteen steps` with the new member in position, and the current-truth test spec names the plural path.
 - `feature-install-lifecycle.md` carries the `duplicate-directory condition` phrase as the adopter-facing condition, and `feature-agents-and-commands.md` states the harness prefix, the declared block, and the fixed tail the reference-host oracle uses. No host-specific one-time cleanup is required on a current-truth page.
 - A page deleted from a row during phase 7 has the reason recorded on the change (spec §16.1.1 note).
@@ -1434,13 +1443,13 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Preconditions**:
 - A scratch `OPENCODE_GLOBAL_DIR` with `agents/` holding the product's 25 agent files plus one non-product file (`my-notes.md`), and `commands/` holding the product's 20 command files plus one non-product file.
-- Optionally the prior singular `agent/` and `command/` directories, each holding a copy of one product file and one non-product file.
+- Also the prior singular `agent/` and `command/` directories when present, each holding a copy of one product file and one non-product file: AC-24 requires both layouts, so this arm is not optional when those directories exist.
 
 **Steps**:
 1. Run the global uninstall against the scratch directory.
 2. Assert exactly the product's 25 agent files are gone from `agents/` and the product's 20 command files from `commands/`, matched **by name** against the delivered definition list — never by a `*.md` glob.
 3. Assert `agents/my-notes.md` and `commands/my-notes.md` survive byte-identical.
-4. Where the prior singular `agent/` and `command/` directories exist, assert the product's same-named files are removed there too (DEC-12) and every non-product file in them survives.
+4. Assert that, when the prior singular `agent/` and `command/` directories are present, the product's same-named files are removed there too (DEC-12) and every non-product file in them survives. The suite must exercise both layouts, not only the plural one.
 5. Assert nothing outside those names is removed, and that no `install status` or definitions-revision report is exercised or claimed by the script or its help text.
 6. Run `bash scripts/.tests/test-uninstall.sh`; assert its fixtures point at `agents/` and `commands/` and the suite is green.
 
@@ -1464,7 +1473,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 ### 6.2 Scratch Space and Isolation
 
 - TypeScript cases create temp roots with `mkdtempSync(join(tmpdir(), "gh418-"))` and remove them in `finally`; Bash cases use `mktemp -d` with an `EXIT` trap.
-- The live fixture creates a scratch project, a scratch `HOME`, and a scratch configuration root under `$TMPDIR`, and asserts no ancestor `.opencode` is reachable and no ambient agent id appears. It must not read the developer's global configuration or the checkout's own configuration (RSK-2).
+- The live fixture creates its scratch project, scratch `HOME`, and scratch configuration root under the `--scratch` root (fixed POSIX default `/tmp`, independent of `TMPDIR`), never under the checkout. It asserts no ancestor `.opencode` is reachable and no ambient agent id appears, and it must not read the developer's global configuration or the checkout's own configuration (RSK-2).
 - No network, no credentials, no customer data. The fixture's artifact contains only ids, modes, steps, the prefix/tail skeleton, and the declared block — never a secret pattern value beyond the rule text already committed.
 - `tmp/tmpdir/` is the repository's approved temp root for gate artifacts; test scratch stays under the system temp dir unless a case needs the battery's timing file.
 
@@ -1564,10 +1573,11 @@ Every new gate has a control that fails by name, not by count:
 | `scripts/checks/v1-frontmatter.ts` | TC-GH418-011 (one agent key + one command key), TC-GH418-012 (absent/empty root, legacy dir), TC-GH418-013 (per-key table) | `definition.frontmatter.v1-key: PATH:LINE: KEY is a V1 frontmatter key; convert the file wholly to V2` / `definition.layout` / `v1-frontmatter: N violation(s)` |
 | `tests/checks/agent-declaration-surface.test.ts` | TC-GH418-009 (removed rule; removed golden entry; extra golden entry; six sentinels removed one at a time) | names the agent and the missing/extra rule or entry |
 | `scripts/checks/agent-resolution/compare.ts` | TC-GH418-019 (six distinct: removed rule, V1-fields-ignored skeleton, dropped file, **ambient id**, changed mode, changed body), TC-GH418-020 (N=0 equals the control — the passing corner), TC-GH418-021 (the removed-rule arm, detailed) | names the agent and the delta, using `effect` vocabulary; an id outside the closed set is reported as an isolation leak |
-| `scripts/checks/agent-resolution/fixture.ts` | TC-GH418-018 (`--mutate` removed rule; mixed-format dropped agent; missing binary; `--allow-skip`; forced infrastructure failure) | agent + rule at exit 1; `agent-resolution: harness binary not found` at exit 2; a named infrastructure message at exit 3 |
+| `scripts/checks/agent-resolution/fixture.ts` | TC-GH418-018 (`--mutate` removed rule; mixed-format arm (a) V1 `tools` + V2 key resolves and fails on the declared block; mixed-format arm (b) singular `permission:` array is dropped and fails on the roster; missing binary; `--allow-skip`; forced infrastructure failure; non-matching `--mutate` target) | agent + rule at exit 1 on the declared block; missing roster agent at exit 1; `agent-resolution: harness binary not found` at exit 2; a named infrastructure message at exit 3, including a `--mutate` target that matches no rule |
 | `scripts/install.sh` | TC-GH418-026 (prior singular entry and unrelated plural entry survive) | non-empty destination diff |
 | `scripts/uninstall.sh` | TC-GH418-043 (25 + 20 product files removed by name; non-product files survive in both layouts), TC-GH418-034 (every singular reference is a removal target inside the two removal loops, never a source read) | a non-product file missing or a product file surviving fails by name; a singular reference outside a removal loop, or used as an input path, fails by line |
 | Aggregate chain count/index pins | TC-GH418-041 (one-sided `steps.length` edit, or a `without` length left at 16), TC-GH418-042 (one-sided formula or index edit, plus a synthetic insertion before `check:memory`) | the sibling suite's source assertion names the file and the literal; `steps.length`, `without` length (16 vs 17), `parts.length`, and `memoryIndex` mismatch by name |
+| Path sweep | TC-GH418-034 steps 3-4: the four carve-out classes (historical/reported, detectors, uninstaller removal targets, install-suite fixtures) and the removal-target shape | a hit outside the classes, or a singular reference used as an input path, fails by line |
 | Prompt / vocabulary / seat binding | TC-GH418-030..032 (absent or empty root) | the scan's own root finding / `nothing-examined` |
 
 ### 7.2 Ordering Evidence in the Change Folder
@@ -1610,7 +1620,7 @@ The CI-visible half of the permission proof is TC-GH418-005/009 (static) and TC-
 - `bun test` with a path argument and `bash` on a `scripts/.tests/test-*.sh` file are the accepted runners; no new runner is introduced.
 - On the reference host, `opencode --standalone debug agents` exits 0 with no stderr and no surviving process when `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, and `OPENCODE_DB` point into the scratch root and the project sits under the system temp dir (verified 2026-12-03, `v2.3.2`).
 - The harness resolves a native-V2 agent as 4 default prefix rules, the agent's declared rules in order, then 2 fixed tail rules; a declaration-free agent resolves exactly the 6 prefix+tail rules (verified 2026-12-03).
-- A `permission:` singular key holding an array drops the whole file with exit 0 and only a log WARN — the failure the mixed-format arm in TC-GH418-018 reproduces instead of trusting the log.
+- The two mixed-format behaviours are distinct: a file that keeps V1 `tools` beside a V2 key is read as V2, its V1 fields are ignored, and the agent still resolves with the 6-rule skeleton (so the fixture fails on the declared block); a singular `permission:` key holding an array drops the whole file with exit 0 and only a log WARN (so the fixture fails on the roster). TC-GH418-018 reproduces both, together with exit 3 for a `--mutate` target that matches no rule, instead of trusting the log.
 
 ### 8.3 Open Questions and Spec Observations
 
@@ -1635,6 +1645,7 @@ The CI-visible half of the permission proof is TC-GH418-005/009 (static) and TC-
 | 1.2 | 2026-12-03 | test-plan-writer | Aligned to the delivery plan's findings: AC-21's third body exception (`ceo.md`'s two protected-path literals) makes 42/45 bodies identical; `harness-seat-binding-config.test.ts` is an update (its `checkoutAgents` helper literal), not a no-change; TC-041 gains the live `without` length pin (16→17); TC-014 records `id-prefix-register-binding` as a declared nil delta and the topology pin as no edit; TC-035 covers the four plan-declared count/path pages; §8.3 records the reported-not-declared inception/planning pages |
 | 1.3 | 2026-12-03 | test-plan-writer | DoR iteration-1 findings closed against spec v1.3 (24 ACs): TC-017 rewritten to the control-block oracle (4-rule prefix, declared block, 2-rule fixed tail, `~` normalization, subset of roster + 7 built-ins); TC-018 golden-anchored `--mutate` plus exit 3; TC-019/020/021 restated as six failures + one passing corner with `effect` vocabulary; TC-005 gates the golden's `expectedRules`; TC-014's nil delta is an executable `git diff --exit-code ece89cdad` line; TC-034 sweeps the installed `opencode/agent` and `opencode/command` form and the uninstaller pair; TC-035 adds the `duplicate-directory condition` phrase and the reference-host cleanup; TC-043 (AC-24) adds the uninstaller case |
 | 1.4 | 2026-12-03 | test-plan-writer | DoR iteration-2 corrections: TC-034 asserts the uninstaller's removal-target shape (by-name loops over the two file lists, suite fixture allowed) under the AC-16 carve-out; TC-018 splits the mixed-format arm into V1-fields-ignored (declared block, exit 1) and dropped-file (roster, exit 1) and adds exit 3 for a non-matching `--mutate` target; TC-017 uses `--scratch`/fixed `/tmp`, rejects an in-repository or ancestor-`.opencode` root with exit 3, unsets `TMPDIR`, adds the post-run process check and the definition-body oracle; TC-019/020/021 restated as six distinct arms plus the N=0 corner, the ambient-id arm added, the implementation-shape assertion dropped; NFR-11 traced to TC-043; TC-035 reduced to the `duplicate-directory condition` adopter-facing phrase; the §2 AC range, the `without` line number, `hidden`-absent-as-false, `control.md` ownership, and the `permission tail` wording corrected |
+| 1.5 | 2026-12-03 | test-plan-writer | DoR iteration-3 corrections: TC-034 step 3 admits the four carve-out classes (historical/reported, detector pair, uninstaller removal targets, `test-install.sh` singular-layout fixtures) and the Expected Outcome reads "zero hits outside the carve-out carriers"; TC-018 arm (a) builds from the base V1 `reviewer.md` at `ece89cdad`; §6.2 places the live fixture under `--scratch`, never `TMPDIR`; TC-019 names all four comparator inputs; the §7.1 fixture row and §8.2 name both mixed-format arms and the non-matching `--mutate` exit 3; §1 tracks the current spec revision; TC-035 scopes the installed-global grep to the installer destination sentence; TC-043 requires both uninstall layouts; TC-017's process check excludes the runner's own tree |
 
 ## 10. Test Execution Log
 
