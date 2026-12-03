@@ -1,8 +1,8 @@
 ---
 id: chg-GH-435-test-plan
-status: Proposed
+status: Updated
 created: "2026-12-03T00:00:00Z"
-last_updated: "2026-12-03T00:00:00Z"
+last_updated: "2026-12-03T12:00:00Z"
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 labels: [structured-change-artifacts, contract, lint, preflight, command-policy, identifier-allocation, migration, M6]
@@ -48,11 +48,10 @@ This plan verifies that one change has one tool-written contract, that the contr
 - The eventual CI verdicts themselves: the plan verifies the predicates the jobs run and records the job verdict in the execution log.
 - The content reconciliation of `doc/spec/**` is the doc-sync/review gate's; the registration and `doc/00-index.md` rows are automated by TC-DOCS-002 in plan phase 10.
 - A `fix` with `docs: none` "only when the documents were not wrong" is a human judgment the lint cannot decide; TC-CONTRACT-005 asserts the enforceable half and §8.3 records the not-proven clause.
-- The contract schema does not name a field for a changed literal; TC-PREFLIGHT-004 asserts the preflight's injected literal search (DEC-9) and §8.3 records the gap.
 
 ## 2. References
 
-- Change specification: [`chg-GH-435-spec.md`](./chg-GH-435-spec.md) (v1.1), especially §5.1 (F-1..F-12), §6 (four flows), §7 (scope, out of scope and deferred), §8 (EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED, EVT-GATE-RUN, DM-1..DM-9 and backward compatibility), §9 (NFR-1..NFR-16), §11 (RSK-1..RSK-12), §14 (OQ-1 closed by DEC-5; OQ-2..OQ-6 with defaults), §15 (DEC-1..DEC-20), §17 (76 acceptance criteria), §19, §24 Appendices A-H, and the §25 document history that fixes the schema scope, OQ-1 and the 9 → 25 error-row arithmetic.
+- Change specification: [`chg-GH-435-spec.md`](./chg-GH-435-spec.md) (v1.2), especially §5.1 (F-1..F-12), §6 (four flows), §7 (scope, out of scope and deferred), §8 (EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED, EVT-GATE-RUN, DM-1..DM-9 and backward compatibility), §9 (NFR-1..NFR-16), §11 (RSK-1..RSK-12), §14 (OQ-1 closed by DEC-5; OQ-2..OQ-6 with defaults; the v1.2 closures), §15 (DEC-1..DEC-20), §17 (76 acceptance criteria), §19, §24 Appendices A-H, and the §25 document history that fixes the schema scope, OQ-1 and the 9 → 25 error-row arithmetic. The §25 v1.2 history note resolves three recorded limits: AC-F9-1 names the old acceptance file absent under its old name because it is renamed to `acceptance-author.md` and the roster is `25 − 3 + 2 = 24`; AC-F5-4 names the changed-literal set as an injected preflight input derived from the declared paths and the diff, never a contract field; and AC-F5-7 scopes a preflight pass to no artifact byte, with exactly one non-gating `gate.run` appended by the gate runtime and its refusal disclosed beside the unchanged verdict. AC-F5-2 and DM-5 name the version source as an injected version resolver.
 - Implementation plan: [`chg-GH-435-plan.yaml`](./chg-GH-435-plan.yaml) (authored in lifecycle phase 4; the spec remains the truth where the two differ).
 - Repository testing strategy: [`.ai/rules/testing-strategy.md`](../../../../.ai/rules/testing-strategy.md); TypeScript authoring rules: [`.ai/rules/typescript.md`](../../../../.ai/rules/typescript.md); Bash rules: [`.ai/rules/bash.md`](../../../../.ai/rules/bash.md).
 - Design pack: [`16-testing-in-a-change.md`](../../../planning/concepts/structured-change-artifacts/16-testing-in-a-change.md) (the three layers, the base and candidate legs, red kinds and mutation), [`03-schemas.md`](../../../planning/concepts/structured-change-artifacts/03-schemas.md) (the contract schema, canonical emission, the nine lint steps and the code table, the finding record and the event kinds), [`04-cli.md`](../../../planning/concepts/structured-change-artifacts/04-cli.md) (the contract family, the write transaction, the command policy and the error model), [`15-classification-and-rounds.md`](../../../planning/concepts/structured-change-artifacts/15-classification-and-rounds.md) (the preflight, identifiers and rounds), and [`08-migration.md`](../../../planning/concepts/structured-change-artifacts/08-migration.md) (compatibility and migration).
@@ -100,10 +99,10 @@ This plan verifies that one change has one tool-written contract, that the contr
 | AC-F5-1 | Every cited `VFACT-` path exists and every anchor resolves; a missing path or anchor is a miss, mints a mechanical `RFIND-` and exits 1 | TC-PREFLIGHT-001 | Covered |
 | AC-F5-2 | A cited version resolves and a version that does not exist is a miss with exit 1 | TC-PREFLIGHT-002 | Covered |
 | AC-F5-3 | A cited command runs once under the policy and its expected exit and output are checked; an off-allowlist vector is `change.command.not-allowed`, nothing runs and the preflight reports a miss | TC-PREFLIGHT-003 | Covered |
-| AC-F5-4 | A changed literal is searched across the repository, its tests, its CI and its documentation, and every occurrence is reported with its path | TC-PREFLIGHT-004 | Covered — the literal set is the preflight's injected input; the missing field is recorded in §8.3 |
+| AC-F5-4 | Given the preflight's injected changed-literal set, derived by the tool from the change's declared paths and the diff and never a contract field, each literal is searched across the repository, its tests, its CI and its documentation; every occurrence is reported with its path and an unexpected surface is reported | TC-PREFLIGHT-004 | Covered |
 | AC-F5-5 | A named gate in a proof or a verify command is confirmed in the CI configuration and a missing gate is a miss | TC-PREFLIGHT-005 | Covered |
 | AC-F5-6 | Every criterion has at least one `proofs` entry; an unpinned criterion mints a mechanical `RFIND-` of category `coverage` and exits 1 | TC-PREFLIGHT-006 | Covered |
-| AC-F5-7 | A preflight pass writes nothing; any miss exits 1; no run makes a model, provider or network call | TC-PREFLIGHT-007 | Covered — the `gate.run` event is recorded by the gate runtime; the pass/no-write reading is recorded in §8.3 |
+| AC-F5-7 | A preflight pass writes no artifact byte — no contract, open-items or finding file — and the gate runtime appends exactly one non-gating `gate.run` whose refusal is disclosed beside the unchanged verdict; any miss exits 1 and mints the finding; no run makes a model, provider or network call | TC-PREFLIGHT-007, TC-EVT-003 | Covered |
 | AC-F5-8 | Admission re-runs the same checks on the current base; a moved base is re-checked, not assumed | TC-PREFLIGHT-008 | Covered |
 | AC-F6-1 | A cited command matches a merge-base allowlist prefix, runs without a shell, with `cwd` inside the worktree, a minimal credential-free environment, egress denied, no raw API, a payload cap, an origin, and a tracker hint naming a known gate or an existing test path | TC-POLICY-001, TC-POLICY-002 | Covered |
 | AC-F6-2 | A command that fails the policy is refused `change.command.not-allowed`, nothing runs, and the denial is an event carrying the policy decision id | TC-POLICY-003 | Covered |
@@ -115,7 +114,7 @@ This plan verifies that one change has one tool-written contract, that the contr
 | AC-F8-1 | `contract show` renders all seven sections and `--since-revision` adds the sections and classifications recorded since that revision | TC-SHOW-001 | Covered |
 | AC-F8-2 | `.gitattributes` marks the tool-written files `-diff` and `linguist-generated`, so a pull-request diff collapses them | TC-SHOW-002 | Covered |
 | AC-F8-3 | The render makes a path's default access and edit, a step's inherited paths and a cited command's definition explicit and changes no stored byte | TC-SHOW-003 | Covered |
-| AC-F9-1 | The contract author and acceptance author exist, the specification writer and plan-writer are absent, the test-plan author becomes the acceptance author with no test-plan artifact, and the memory map gains both rows | TC-INV-001 | Covered — the one-file reading is asserted; the AC's two-file wording is recorded in §8.3 |
+| AC-F9-1 | `contract-author.md` and `acceptance-author.md` are present, `spec-writer.md` and `plan-writer.md` are absent, and `test-plan-writer.md` is absent under its old name because it is renamed to `acceptance-author.md`, which carries the acceptance-author prompt and ships no test-plan artifact; the roster is `25 − 3 + 2 = 24` and the memory map gains both new rows | TC-INV-001 | Covered |
 | AC-F9-2 | Both profiles lose the three retired seat rows and gain `contract-author` and `acceptance-author`, each complete at 24, with the declared inheritance | TC-INV-002 | Covered |
 | AC-F9-3 | Every named roster pin moves from 25 to 24, no agent definition carries a model literal, and the binding stays `.opencode/opencode.jsonc` plus the profile seat | TC-INV-003 | Covered |
 | AC-F9-4 | `contract` (34th) and `preflight` (35th) join the prompt-required set with `sync` 36th and last; the count, tail, alias baseline and mutant controls move; each family has an M6 page with `--help` and `--version` and is in the inventory | TC-INV-004 | Covered |
@@ -146,7 +145,7 @@ This plan verifies that one change has one tool-written contract, that the contr
 | AC-G1-13 | AC-F1-6 through AC-F1-10 pass: the four compact rules are schema rules the lint enforces, both examples are re-emitted with every identifier preserved, and their line counts are measured figures | TC-CONTRACT-006, TC-CONTRACT-007, TC-CONTRACT-008, TC-CONTRACT-009, TC-EXAMPLES-001, TC-EXAMPLES-002, TC-EXAMPLES-003 | Covered |
 | AC-G1-14 | The `change` kind holds the nine delivered rows plus the sixteen new rows, twenty-five total; every new row names its producer or the declared T4 deferral with the map read verified-empty; `change.role.forbidden`, `change.file.legacy` and `change.migrate.loss` are new rows with a producer | TC-LINT-008, TC-LINT-007 | Covered |
 
-All 76 acceptance criteria are named by at least one scenario. The 75 criteria with an in-change mechanical state are covered by automated cases; AC-G1-2's numeric target is a spec-declared post-merge and DoD observation whose in-change mechanics are covered by TC-EXAMPLES-003 and TC-DOD-001, and AC-F1-5, AC-F5-4, AC-F5-7, AC-F9-1 and AC-F12-1 each have one clause whose unenforceable half is recorded in §8.3 rather than weakened. No criterion is left unowned and no scenario is a placeholder.
+All 76 acceptance criteria are named by at least one scenario. The 75 criteria with an in-change mechanical state are covered by automated cases; AC-G1-2's numeric target is a spec-declared post-merge and DoD observation whose in-change mechanics are covered by TC-EXAMPLES-003 and TC-DOD-001, and AC-F1-5 and AC-F12-1 each have one clause whose unenforceable half is recorded in §8.3 rather than weakened. Spec v1.2 closed the former AC-F5-4, AC-F5-7 and AC-F9-1 readings, so those rows are plain `Covered`; no criterion is left unowned and no scenario is a placeholder.
 
 ### 3.2 Interface Coverage (API-#, EVT-#, DM-#)
 
@@ -177,7 +176,7 @@ All 76 acceptance criteria are named by at least one scenario. The 75 criteria w
 | NFR-4 | No model call: `lint change`, `preflight` and every contract write make 0 model, provider or network calls | TC-NFR-004 | Covered |
 | NFR-5 | Offline: the lint, the preflight and the writes complete with no network; a command needing egress is refused rather than attempted | TC-NFR-004, TC-PREFLIGHT-007 | Covered |
 | NFR-6 | Bounded output: `contract show` human output ≤ 200 lines and ≤ 32 768 UTF-8 bytes; machine output ≤ 65 536 bytes; lint and preflight reports have declared bounds and never change a verdict on truncation | TC-NFR-005 | Covered |
-| NFR-7 | Performance: `lint change` p95 ≤ 1 s, `preflight` p95 ≤ 60 s excluding cited commands, and a contract write p95 ≤ 500 ms | TC-NFR-006 | Covered — the wall-clock bound is measured; the structural halves are exact assertions (§8.3 OQ-3) |
+| NFR-7 | Performance: `lint change` p95 ≤ 1 s, `preflight` p95 ≤ 60 s excluding cited commands, and a contract write p95 ≤ 500 ms | TC-NFR-006 | Covered — the wall-clock bound is measured; the structural halves are exact assertions (§8.3 OQ-6) |
 | NFR-8 | Byte caps: the contract 256 KiB refused and never truncated; the open-items cap stays 128 KiB; the handover cap is T3's | TC-CONTRACT-003, TC-WRITE-005 | Covered |
 | NFR-9 | Register seam: 100% of prefix rules, widths, scope values and exemptions load through the register loader; 0 catalog constants; `scan.contracts` names every contract file; 0 identifier-lint findings | TC-ID-005, TC-DOCS-003 | Covered |
 | NFR-10 | Command policy: 100% of cited commands run under the policy; 0 shells, 0 credential-bearing environments, 0 undeclared egress, 0 commands without an origin, 0 unseen by the reviewer | TC-POLICY-001, TC-POLICY-002, TC-POLICY-003, TC-POLICY-004 | Covered |
@@ -246,7 +245,7 @@ All 76 acceptance criteria are named by at least one scenario. The 75 criteria w
 | TC-PREFLIGHT-004 | A changed literal is searched across repository, tests, CI and documentation | Happy Path | Integration | High | AC-F5-4 |
 | TC-PREFLIGHT-005 | A named gate is confirmed in the CI configuration | Negative | Integration | Critical | AC-F5-5, AC-G1-3 |
 | TC-PREFLIGHT-006 | A criterion without a proof mints a mechanical `RFIND-` of category coverage | Negative | Integration | Critical | AC-F5-6, AC-G1-3 |
-| TC-PREFLIGHT-007 | A pass writes nothing and every miss exits 1 without a model call | Edge Case | Integration | Critical | AC-F5-7, NFR-4, NFR-5 |
+| TC-PREFLIGHT-007 | A pass writes no artifact byte, the gate runtime appends one non-gating `gate.run`, and every miss exits 1 | Edge Case | Integration | Critical | AC-F5-7, NFR-4, NFR-5 |
 | TC-PREFLIGHT-008 | Admission re-runs the same checks on the current base | Edge Case | Integration | Critical | AC-F5-8, AC-G1-7 |
 | TC-PREFLIGHT-009 | Every check in a ticket's typed block requires an obligation | Negative | Integration | High | AC-F11-2 |
 | TC-POLICY-001 | The allowlist is read from the merge base and a change cannot widen it | Happy Path | Integration | Critical | AC-F6-1, NFR-10 |
@@ -278,7 +277,7 @@ All 76 acceptance criteria are named by at least one scenario. The 75 criteria w
 | TC-DOCS-003 | `scan.contracts` names every contract file and the identifier lint is clean | Happy Path | Check | Critical | AC-F12-3, AC-F3-5, NFR-9 |
 | TC-EVT-001 | Every contract write appends exactly one `contract.written` with the declared payload | Happy Path | Contract | Critical | EVT-CONTRACT-WRITTEN, AC-F7-4 |
 | TC-EVT-002 | `change.classified` has one kind, one writer and two producers and raises no content revision | Happy Path | Contract | Critical | EVT-CHANGE-CLASSIFIED, AC-F2-4, RSK-9 |
-| TC-EVT-003 | `lint change` and `preflight` record `gate.run` with the declared fields and no new kind | Happy Path | Contract | High | EVT-GATE-RUN, AC-F4-6 |
+| TC-EVT-003 | `lint change` and `preflight` record `gate.run` with the declared fields and no new kind | Happy Path | Contract | High | EVT-GATE-RUN, AC-F4-6, AC-F5-7 |
 | TC-NFR-001 | A refused contract write leaves no partial file and no event | Non-functional | Check | Critical | NFR-1, AC-F7-2 |
 | TC-NFR-002 | Twenty identical replay writes produce one revision, one event and identical bytes | Non-functional | Check | Critical | NFR-2, AC-F7-3 |
 | TC-NFR-003 | Twenty identical runs produce byte-identical contract, lint and preflight output | Non-functional | Check | Critical | NFR-3 |
@@ -1415,11 +1414,13 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 2. Assert the nonexistent version is a miss with the version and the field named.
 3. Assert the miss mints a mechanical `RFIND-` and exits 1.
 4. Assert the resolver is the only version source and no network lookup occurs.
+5. Assert DM-5 names the injected version resolver as the version source and that the case reads the declared value, not a hard-coded manifest path.
 
 **Expected Outcome**:
 
 - A version citation is verified against a declared local source.
 - A missing version is a miss, never skipped.
+- DM-5 names the injected version resolver as the source.
 
 #### TC-PREFLIGHT-003 - A cited command runs once under the policy and meets its expectation
 
@@ -1472,24 +1473,27 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Preconditions**:
 
 - A literal fixture present in the repository source, in `tests/`, in `.github/workflows/ci.yml` and in `doc/`, plus a literal present only in the source.
-- The preflight literal search is injected (DEC-9).
+- The preflight's changed-literal set is injected; the tool derives it from the change's declared paths and the diff (DEC-9). A control contract carrying a `changedLiterals` field is prepared.
 
 **Steps**:
 
-1. Supply the literal set to the preflight and assert every occurrence is reported with its path and surface class.
-2. Assert the literal present in all four surfaces is reported four times with the surface names.
-3. Assert a literal found in an unexpected surface is reported, not suppressed.
-4. Assert the search is offline and reads only the temporary worktree.
-5. Assert a pass writes nothing.
+1. Assert the literal set is derived from the declared paths and the diff and is not read from a contract field.
+2. Supply the set to the preflight and assert every occurrence is reported with its path and surface class.
+3. Assert the literal present in all four surfaces is reported four times with the surface names.
+4. Assert a literal found in an unexpected surface is reported, not suppressed.
+5. Assert a contract carrying a `changedLiterals` field is refused as an undeclared field by the closed schema.
+6. Assert the search is offline and reads only the temporary worktree.
+7. Assert a pass writes no artifact byte.
 
 **Expected Outcome**:
 
 - Every changed literal is searched across the four declared surfaces.
 - Reported occurrences are complete and path-qualified.
+- The literal set has no contract-field home; a contract carrying such a field is refused.
 
 **Notes / Clarifications**:
 
-- The contract schema names no field for a changed literal; the preflight receives the literal set as an injected input (DEC-9). §8.3 records this as a spec gap.
+- AC-F5-4 at spec v1.2 closes the former gap: the literal set is the preflight's injected input derived from the declared paths and the diff, and a contract field is an undeclared field. §8.3 records the closure as OQ-3.
 
 #### TC-PREFLIGHT-005 - A named gate is confirmed in the CI configuration
 
@@ -1556,7 +1560,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 - Every criterion is joined to at least one proof.
 - An unpinned criterion is a mechanical coverage finding.
 
-#### TC-PREFLIGHT-007 - A pass writes nothing and every miss exits 1 without a model call
+#### TC-PREFLIGHT-007 - A pass writes no artifact byte, the gate runtime appends one non-gating `gate.run`, and every miss exits 1
 
 **Scenario Type**: Edge Case
 **Impact Level**: Critical
@@ -1566,7 +1570,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Automation Level**: Automated
 **Layer**: CLI behaviour
 **Test file**: `tests/behaviour/preflight-pass.test.ts`
-**Case**: `"a pass writes nothing and every miss exits 1 without a model call"`
+**Case**: `"a pass writes no artifact byte, the gate runtime appends one non-gating gate.run, and every miss exits 1"`
 **Command**: `bun test tests/behaviour/preflight-pass.test.ts` → exit 0
 **CI job**: `ts-test`
 **Tags**: @backend, @api
@@ -1575,23 +1579,26 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 
 - A clean contract and a missing-path contract.
 - A recording gateway that fails on any model, provider or network call.
+- A capsule fixture whose append the gate runtime owns, including a refusal variant.
 
 **Steps**:
 
-1. Snapshot every change-folder file and the capsule tail.
-2. Run the clean preflight and assert exit 0, every bytes-level hash unchanged and no finding appended by the preflight command itself.
-3. Run the missing-path preflight and assert exit 1 and exactly the expected mechanical finding.
-4. Assert the gateway recorded zero model, provider and network calls on both runs.
-5. Record that the `gate.run` event for the pass is appended by the gate runtime (TC-EVT-003), not by the preflight command's artifact write.
+1. Snapshot the contract, open-items and finding files and the capsule tail.
+2. Run the clean preflight and assert exit 0 and no artifact byte changed: no contract, open-items or finding file.
+3. Assert the gate runtime appended exactly one `gate.run` for the preflight subject and that the append is non-gating.
+4. Force a capsule refusal and assert the refusal is disclosed beside the unchanged verdict and no artifact byte changed.
+5. Run the missing-path preflight and assert exit 1 and exactly the expected mechanical finding.
+6. Assert the gateway recorded zero model, provider and network calls on every run.
 
 **Expected Outcome**:
 
-- A pass writes no contract, finding or open-items byte.
-- Every miss exits 1; no model, provider or network path is reached.
+- A pass writes no artifact byte; the gate runtime appends exactly one non-gating `gate.run`.
+- A capsule refusal is disclosed and does not change the verdict.
+- Every miss exits 1 and mints the finding; no model, provider or network path is reached.
 
 **Notes / Clarifications**:
 
-- §8.3 records the spec's pass/no-write and `gate.run` wording as a reconciliation point; the case asserts the narrow reading and keeps the gate event assertion in TC-EVT-003.
+- AC-F5-7 at spec v1.2 closes the former reconciliation: the pass writes no artifact byte, while the gate runtime's single non-gating `gate.run` is disclosed. TC-EVT-003 owns the event payload and the non-gating disclosure.
 
 #### TC-PREFLIGHT-008 - Admission re-runs the same checks on the current base
 
@@ -2072,19 +2079,21 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Steps**:
 
 1. Assert `contract-author.md` and `acceptance-author.md` exist.
-2. Assert `spec-writer.md` and `plan-writer.md` are absent and `test-plan-writer.md` is absent after the rename to `acceptance-author.md`.
-3. Assert the acceptance author declares no test-plan artifact and is invoked only by `security` and `data`.
-4. Assert the memory map gains a row for both new roles.
-5. Assert no alias agent or alias command was added.
+2. Assert `spec-writer.md` and `plan-writer.md` are absent and `test-plan-writer.md` is absent under its old name because it is renamed to `acceptance-author.md`.
+3. Assert exactly one acceptance agent exists: the acceptance file count is 1 and no second acceptance definition is present.
+4. Assert the acceptance author carries the acceptance-author prompt, declares no test-plan artifact and is invoked only by `security` and `data`.
+5. Assert the roster arithmetic `25 − 3 + 2 = 24`: 24 agent files and 24 seat rows per profile.
+6. Assert the memory map gains a row for both new roles and no alias agent or alias command was added.
 
 **Expected Outcome**:
 
 - The one-author inventory is present with two new roles and two retired roles.
+- The old acceptance name is absent and exactly one acceptance agent exists, so the roster is 24.
 - The memory map names both new roles.
 
 **Notes / Clarifications**:
 
-- AC-F9-1's wording names both `acceptance-author.md` and a rewritten `test-plan-writer.md`; the 24-seat arithmetic forces one acceptance file, so the case asserts the rename reading. §8.3 records the conflict.
+- AC-F9-1 at spec v1.2 resolves the former two-file reading: the old name is absent because it was renamed, exactly one acceptance agent exists, and `25 − 3 + 2 = 24`. §8.3 records the closure as OQ-1.
 
 #### TC-INV-002 - Both profiles hold 24 complete seats with the declared inheritance
 
@@ -2615,7 +2624,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
 **Priority**: High
-**Related IDs**: F-4, F-5, EVT-GATE-RUN, AC-F4-6
+**Related IDs**: F-4, F-5, EVT-GATE-RUN, AC-F4-6, AC-F5-7
 **Test Type(s)**: Contract
 **Automation Level**: Automated
 **Layer**: Contract / integration
@@ -2634,13 +2643,15 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 
 1. Run the lint and assert one `gate.run` with subject, leg, tree, command, status, counts, duration and environment.
 2. Run the preflight through the gate runtime and assert the same fields for the preflight subject.
-3. Assert a preflight miss records the miss and the minted `RFIND-` reference.
-4. Assert the event adds no kind and no alias.
-5. Assert the preflight command's own artifact write stays empty on a pass (TC-PREFLIGHT-007).
+3. Assert the preflight's `gate.run` append is non-gating and that a capsule refusal is disclosed beside the unchanged verdict.
+4. Assert a preflight miss records the miss and the minted `RFIND-` reference.
+5. Assert the event adds no kind and no alias.
+6. Assert the preflight command's own artifact write stays empty on a pass (TC-PREFLIGHT-007).
 
 **Expected Outcome**:
 
 - Both runs are recorded under the delivered `gate.run` kind.
+- The preflight's gate event is non-gating and a refusal is disclosed beside the unchanged verdict.
 - No new capsule kind or alias is introduced.
 
 #### TC-NFR-001 - A refused contract write leaves no partial file and no event
@@ -2842,7 +2853,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 
 **Notes / Clarifications**:
 
-- The wall-clock half is environment-sensitive and is recorded with its fingerprint; §8.3 OQ-3 records the limit. The structural half is exact and must pass regardless of the host.
+- The wall-clock half is environment-sensitive and is recorded with its fingerprint; §8.3 OQ-6 records the limit. The structural half is exact and must pass regardless of the host.
 
 #### TC-NFR-007 - No contract, finding or event carries a host path or a secret value
 
@@ -3004,12 +3015,12 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 | TC-LINT-007 | `tests/checks/contract-lint-path-map.test.ts` | `bun test tests/checks/contract-lint-path-map.test.ts` | Declared paths, diff fixture, empty map read | To Implement | `ts-invariants` |
 | TC-LINT-008 | `tests/checks/contract-error-table.test.ts` | `bun test tests/checks/contract-error-table.test.ts && bun run scripts/checks/error-table-sync.ts` | 25-row exactness; both-direction drift controls | Existing – Update | `ts-invariants` |
 | TC-PREFLIGHT-001 | `tests/behaviour/preflight-citations.test.ts` | `bun test tests/behaviour/preflight-citations.test.ts` | Path/anchor lookup over a temporary worktree | To Implement | `ts-test` |
-| TC-PREFLIGHT-002 | `tests/behaviour/preflight-citations.test.ts` | same | Injected version resolver | To Implement | `ts-test` |
+| TC-PREFLIGHT-002 | `tests/behaviour/preflight-citations.test.ts` | same | Injected version resolver named by DM-5; only source; no network | To Implement | `ts-test` |
 | TC-PREFLIGHT-003 | `tests/behaviour/preflight-commands.test.ts` | `bun test tests/behaviour/preflight-commands.test.ts` | Recording policy runner; off-allowlist control | To Implement | `ts-test` |
-| TC-PREFLIGHT-004 | `tests/behaviour/preflight-literals.test.ts` | `bun test tests/behaviour/preflight-literals.test.ts` | Injected literal search over the four surfaces | To Implement | `ts-test` |
+| TC-PREFLIGHT-004 | `tests/behaviour/preflight-literals.test.ts` | `bun test tests/behaviour/preflight-literals.test.ts` | Literal set derived from declared paths and diff; no contract field; undeclared-field control | To Implement | `ts-test` |
 | TC-PREFLIGHT-005 | `tests/behaviour/preflight-gates.test.ts` | `bun test tests/behaviour/preflight-gates.test.ts` | `.github/workflows/ci.yml` gate set | To Implement | `ts-test` |
 | TC-PREFLIGHT-006 | `tests/behaviour/preflight-obligations.test.ts` | `bun test tests/behaviour/preflight-obligations.test.ts` | Unpinned criterion; clean control | To Implement | `ts-test` |
-| TC-PREFLIGHT-007 | `tests/behaviour/preflight-pass.test.ts` | `bun test tests/behaviour/preflight-pass.test.ts` | Gateway recorder; pass/no-write; gate runtime note | To Implement | `ts-test` |
+| TC-PREFLIGHT-007 | `tests/behaviour/preflight-pass.test.ts` | `bun test tests/behaviour/preflight-pass.test.ts` | No artifact byte; one non-gating `gate.run` by the gate runtime; capsule-refusal disclosure | To Implement | `ts-test` |
 | TC-PREFLIGHT-008 | `tests/behaviour/preflight-admission.test.ts` | `bun test tests/behaviour/preflight-admission.test.ts` | Base A and moved base B | To Implement | `ts-test` |
 | TC-PREFLIGHT-009 | `tests/behaviour/preflight-typed-block.test.ts` | `bun test tests/behaviour/preflight-typed-block.test.ts` | Typed-block three checks; no-block control | To Implement | `ts-test` |
 | TC-POLICY-001 | `tests/behaviour/command-policy.test.ts` | `bun test tests/behaviour/command-policy.test.ts` | Merge-base allowlist; widening attempt; prefix boundary | To Implement | `ts-test` |
@@ -3024,7 +3035,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 | TC-SHOW-001 | `tests/behaviour/contract-show.test.ts` | `bun test tests/behaviour/contract-show.test.ts` | Seven-section render and delta | To Implement | `ts-test` |
 | TC-SHOW-002 | `tests/structure/contract-gitattributes.test.ts` | `bun test tests/structure/contract-gitattributes.test.ts` | `git check-attr`; non-tool control | To Implement | `ts-test` / `ts-exports` |
 | TC-SHOW-003 | `tests/behaviour/contract-show-defaults.test.ts` | `bun test tests/behaviour/contract-show-defaults.test.ts` | Byte-preservation compare; two-run stability | To Implement | `ts-test` |
-| TC-INV-001 | `tests/checks/contract-agent-inventory.test.ts` | `bun test tests/checks/contract-agent-inventory.test.ts` | Agent files and memory map; no alias | To Implement | `ts-invariants` |
+| TC-INV-001 | `tests/checks/contract-agent-inventory.test.ts` | `bun test tests/checks/contract-agent-inventory.test.ts` | Old name absent; one acceptance agent; roster `25 − 3 + 2 = 24`; memory map; no alias | To Implement | `ts-invariants` |
 | TC-INV-002 | `tests/structure/contract-seat-inheritance.test.ts` | `bun test tests/structure/contract-seat-inheritance.test.ts` | 24/24 maps; inheritance from the base | To Implement | `ts-test` / `ts-exports` |
 | TC-INV-003 | `tests/checks/contract-roster-pins.test.ts` | `bun test tests/checks/contract-roster-pins.test.ts && bun run scripts/checks/harness-seat-binding.ts` | Eight named pins; no-literal scan | To Implement | `ts-invariants` |
 | TC-INV-004 | `tests/checks/contract-prompt-inventory.test.ts` | `bun test tests/checks/contract-prompt-inventory.test.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/help-guide-coverage.ts` | 36 families; 34/35/36 tail; M6 pages and inventory | To Implement | `ts-aggregate` + `ts-test` |
@@ -3041,7 +3052,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 | TC-DOCS-003 | `tests/checks/contract-register-seam.test.ts` | `bun test tests/checks/contract-register-seam.test.ts && bun run scripts/checks/id-prefix-register.ts` | Populated `scan.contracts`; missing-contract finding | To Implement | `ts-invariants` |
 | TC-EVT-001 | `tests/behaviour/contract-events.test.ts` | `bun test tests/behaviour/contract-events.test.ts` | Three write verbs; one event each | To Implement | `ts-test` |
 | TC-EVT-002 | `tests/behaviour/contract-events.test.ts` | same | Two producer fixtures; generation move; invalid-payload refusal | To Implement | `ts-test` |
-| TC-EVT-003 | `tests/behaviour/contract-events.test.ts` | same | Lint and preflight gate-run payloads; no new kind | To Implement | `ts-test` |
+| TC-EVT-003 | `tests/behaviour/contract-events.test.ts` | same | Lint and preflight `gate.run` payloads; non-gating disclosure; no new kind or alias | To Implement | `ts-test` |
 | TC-NFR-001 | `tests/checks/contract-atomicity.test.ts` | `bun test tests/checks/contract-atomicity.test.ts` | Refusal matrix; hashes and temporary siblings | To Implement | `ts-test` |
 | TC-NFR-002 | `tests/checks/contract-idempotency.test.ts` | `bun test tests/checks/contract-idempotency.test.ts` | 20 replays; fresh-key control | To Implement | `ts-test` |
 | TC-NFR-003 | `tests/checks/contract-determinism.test.ts` | `bun test tests/checks/contract-determinism.test.ts` | Injected clock/run id; 20 temporary roots | To Implement | `ts-test` |
@@ -3105,22 +3116,23 @@ Each spec risk has a guard case; the residual risks are named rather than hidden
 
 | ID | Question | Status | Resolution / impact on this plan | Owner / phase |
 |----|----------|--------|----------------------------------|----------------|
-| OQ-1 | AC-F9-1 says `acceptance-author.md` exists **and** `test-plan-writer.md` is rewritten as the acceptance author, which reads as two files. | Open — spec inconsistency | Reading A (asserted): the file is **renamed** `test-plan-writer.md` → `acceptance-author.md`; `test-plan-writer.md` is absent and exactly one acceptance agent exists. Reading B (not testable under the 24-seat arithmetic): both files exist, which yields 25 agents against a 24-seat map and contradicts AC-F9-2's `25 - 3 + 2 = 24`. TC-INV-001 asserts Reading A and fails on Reading B. The fix belongs to the specification (phase 2); the delivery plan (phase 4) must not name two acceptance files. | `@spec-writer` / phase 2 |
+| OQ-1 | AC-F9-1's acceptance-file naming. | **Closed by spec v1.2 (AC-F9-1)** | The old name `test-plan-writer.md` is absent because it is renamed to `acceptance-author.md`, which carries the acceptance-author prompt and ships no test-plan artifact; the roster is `25 − 3 + 2 = 24` and the memory map gains both rows. TC-INV-001 asserts the rename, the single acceptance agent and the roster arithmetic. No two-file reading remains. | Closed by `@spec-writer`; no action for this plan. |
 | OQ-2 | AC-F1-5 says `docs: none` is accepted for a `fix` "only when the documents were not wrong". | Open — not machine-decidable | The lint enforces the enforceable half: a `behavior-change` with `docs: none` fails and a `fix` may declare `none`; whether the documents were wrong is the author's and the readiness/review readers' judgment. TC-CONTRACT-005 asserts the enforceable half; §10 records the reader verdict. No tool rule is invented. | `@readiness-reviewer` / `@reviewer`; no spec change required if the readers keep the judgment |
-| OQ-3 | AC-F5-4 says "a changed literal in the contract", but the contract schema and DM-2 declare no changed-literal field. | Open — spec/schema gap | Reading A (asserted): the literal set is a preflight input injected at the CLI edge (DEC-9), and TC-PREFLIGHT-004 asserts the search over the four surfaces, not a contract field. Reading B (not testable): the contract carries a `changedLiterals` field, which the closed schema would refuse as an undeclared field. A field would require a spec and schema change; the plan does not invent one. | `@spec-writer` / phase 2, then `@plan-writer` / phase 4 |
-| OQ-4 | AC-F5-7 says a preflight **pass writes nothing**, while EVT-GATE-RUN says the preflight run is recorded as a `gate.run` event. | Open — spec reconciliation | Reading A (asserted): "writes nothing" scopes the preflight command's artifact/finding/open-items writes; the `gate.run` is appended by the delivered gate runtime outside that write (TC-EVT-003), and TC-PREFLIGHT-007 asserts the pass leaves the change folder byte-identical. Reading B (not testable as written): the preflight command appends `gate.run` itself, which is a write on a pass. The spec should state which component appends the gate event. | `@spec-writer` / phase 2 |
-| OQ-5 | AC-F5-2's "a cited version exists" does not name the version source. | Open — recorded limit | The version resolver is an injected CLI-edge fact over the package manifests; TC-PREFLIGHT-002 asserts the check and the miss, not a specific source. A future spec may name the source; the case remains valid. | `@plan-writer` / phase 4 |
+| OQ-3 | AC-F5-4's changed-literal source. | **Closed by spec v1.2 (AC-F5-4)** | The changed-literal set is the preflight's injected input, derived by the tool from the change's declared paths and the diff, never a contract field; a contract carrying such a field is refused as undeclared. TC-PREFLIGHT-004 asserts the derivation, the four-surface search and the undeclared-field refusal. | Closed by `@spec-writer`; no action for this plan. |
+| OQ-4 | AC-F5-7's pass/no-write and EVT-GATE-RUN reconciliation. | **Closed by spec v1.2 (AC-F5-7)** | A pass writes no artifact byte — no contract, open-items or finding file — and the gate runtime appends exactly one non-gating `gate.run` whose refusal is disclosed beside the unchanged verdict. TC-PREFLIGHT-007 asserts the artifact bytes, the single append, the non-gating disclosure and the refusal; TC-EVT-003 asserts the event payload. | Closed by `@spec-writer`; no action for this plan. |
+| OQ-5 | AC-F5-2's version source. | **Closed by spec v1.2 (AC-F5-2 and DM-5)** | The version source is the injected version resolver named by DM-5. TC-PREFLIGHT-002 asserts the resolver is the only source, the check and the miss, and that no network lookup occurs. | Closed by `@spec-writer`; no action for this plan. |
 | OQ-6 | NFR-7's p95 bounds are wall-clock targets on the reference tree. | Open — recorded limit, no relaxation | TC-NFR-006 asserts the exact structural halves (9 steps, 30+30+30+30+10+30 checks and 120 literals) and records the observed p95 with the environment fingerprint. A host slower than the reference tree names its observed value; the case is never skipped and the budget is never silently relaxed. | `@runner` / `@reviewer` |
 | OQ-7 | The artifact-line target (AC-G1-2) is 461 → ≤ 230 and 3,470 → ≤ 1,735. | Closed by the spec | It is a post-merge and DoD observation, not an in-change assertion. TC-EXAMPLES-003 and TC-DOD-001 prove the in-change mechanics; §10 records the pilot observation. | `@pm` at DoD |
 | OQ-8 | The `prompt-required-commands.ts` comments call `sync` "the thirty-second and last" while the array holds 34 entries and the spec calls the base 34 with `sync` last. | Open — stale comment, not a behaviour conflict | The case asserts the array and the spec count, not the comment; the change should update the comment in the same edit. TC-INV-004 fails if the tail or count is wrong. | `@coder` / delivery |
 
-No open question blocks the plan's assertions. OQ-1, OQ-3 and OQ-4 are spec wording or schema gaps with a declared owner and phase; OQ-2 and OQ-5 are recorded judgment/input limits; OQ-6 is a recorded performance limit; OQ-7 is closed; OQ-8 is a comment-only cleanup. The plan states both readings and does not invent a resolution.
+No open question blocks the plan's assertions. OQ-1, OQ-3, OQ-4 and OQ-5 are closed by spec v1.2; OQ-2 remains a recorded judgment the lint cannot decide; OQ-6 is a recorded performance limit; OQ-7 is closed; OQ-8 is a comment-only cleanup. The plan records the v1.2 closures and keeps the one judgment that v1.2 does not resolve.
 
 ## 9. Plan Revision Log
 
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-12-03 | @test-plan-writer | Initial test plan derived from spec v1.1: 76 acceptance criteria, 16 NFRs, DM-1..DM-9, EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED and EVT-GATE-RUN, and RSK-1..RSK-12. 80 scenarios in seventeen groups: 9 `TC-CONTRACT-*` (the artifact, schema, cap, malformed shapes, docs rule and the four compact rules), 3 `TC-EXAMPLES-*` (the two re-emitted examples and the measured line counts), 7 `TC-CLI-*` (the contract family), 5 `TC-ID-*` (allocation, alias, replay, widths and the register seam), 8 `TC-LINT-*` (the nine steps, the codes, the path/map deferral and the 25-row error table), 9 `TC-PREFLIGHT-*` (every check, the pass, admission and the typed block), 4 `TC-POLICY-*` (the merge-base allowlist, the eight policy facts, the refusal and the reviewer bundle), 5 `TC-WRITE-*` (the transaction, refusals, replay, events and the cap), 3 `TC-SHOW-*` (render, `.gitattributes` and defaults), 6 `TC-INV-*` (agents, seats, pins, prompt set, plugin and prompt conformance), 5 `TC-MIGRATE-*` (projection, in-flight, migrate, removal and this folder), 1 `TC-CARD-*` (the light card), 3 `TC-DOCS-*` (goal docs, registration and `scan.contracts`), 3 `TC-EVT-*` (the three events), 7 `TC-NFR-*` (atomicity, idempotency, determinism, no model/offline, bounds, performance and privacy), 1 `TC-DOD-*` and 1 `TC-LIFE-*`. Every AC is named by at least one case; AC-G1-2's numeric target is a DoD observation and five clauses with an unenforceable half are recorded in §8.3, not weakened. |
+| 1.1 | 2026-12-03 | @test-plan-writer | Alignment to spec v1.2; totals unchanged at 80 scenarios, 76 ACs, 16 NFRs, 9 DMs, 3 EVTs and 12 risks. Closed OQ-1, OQ-3, OQ-4 and OQ-5; kept OQ-2 as a recorded judgment; OQ-6 and OQ-8 unchanged. Removed the changed-literal gap bullet and the plain-`Covered` caveats on AC-F9-1, AC-F5-4 and AC-F5-7. Tightened five cases: **TC-INV-001** (old acceptance name absent, exactly one acceptance agent, `25 − 3 + 2 = 24`), **TC-PREFLIGHT-004** (literal set derived from declared paths and the diff, no contract field, undeclared-field refusal), **TC-PREFLIGHT-007** (no artifact byte, one non-gating `gate.run` appended by the gate runtime, capsule-refusal disclosure beside the unchanged verdict), **TC-EVT-003** (non-gating `gate.run` disclosure, no new kind or alias) and **TC-PREFLIGHT-002** (injected version resolver named by DM-5). |
 
 ## 10. Test Execution Log
 
