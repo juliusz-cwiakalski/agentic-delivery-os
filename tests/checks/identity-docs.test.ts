@@ -66,8 +66,9 @@ const INSTALLER_IDENTIFIERS = [
   "ADOS_RAW_URL",
   "ADOS_REPO_URL",
 ] as const;
+/** The installer's declared default branch raw URL (GH-415: `main-tools`). */
 const RAW_URL_DEFAULT =
-  "https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main";
+  "https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main-tools";
 
 /** The scope files the delivered registry declares, so a scratch scan validates. */
 const SCAN_SCOPE_FILES = [

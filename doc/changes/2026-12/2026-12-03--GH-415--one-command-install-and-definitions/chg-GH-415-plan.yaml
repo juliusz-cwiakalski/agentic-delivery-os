@@ -1715,6 +1715,7 @@ phases:
         - scripts/.tests/test-uninstall.sh
         - scripts/install.sh
         - scripts/uninstall.sh
+        - tests/checks/identity-docs.test.ts
         - tests/checks/install-launcher-installer.test.ts
         - tests/structure/install-launcher.test.ts
         - tests/structure/install-ownership-split.test.ts
