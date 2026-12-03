@@ -965,3 +965,39 @@ notes:
       gate-ready for it.
     type: decision
     date: "2026-12-03"
+  - text: >-
+      PLAN PHASE 10 COMPLETE (Provider-Surface Digest Re-Pin, iteration-2 F-25)
+      — commit `17aebdea5c8cf589bc61915f68b27f011f93c8a1`, one commit through
+      the `commit` primitive, message subject composed by the primitive
+      ("docs(GH-418): update
+      doc/changes/2026-12/2026-12-02--GH-418--harness-cu…", the known
+      template-subject behaviour F-18 records). The commit carries the
+      provider-surface suite, this pm-notes file, and plan revision 1.7, which
+      appends phase 10; the primitive reported the plan as scopeDrift (it is
+      the plan that declares this phase). No other path changed. VERIFY
+      RESULTS, all 4 lines run on this tree: (1)
+      `bun test tests/structure/provider-surface.test.ts` is 6 pass, 0 fail,
+      12 expect() calls — before this phase it was 5 pass, 1 fail on
+      TC-PROFILE-033 (expected `ca99df7e...`, received `a2211428...`) — so
+      "the legacy hook and its regression suite are byte-unchanged" is
+      green; (2) the digest check passes as one shell assertion: both pins
+      equal the delivered bytes (`a22114281a02...` for `scripts/ceo-loop.sh`,
+      `a5f10f717a6b...` for `scripts/.tests/test-hook-regression.sh`), the
+      file holds exactly two distinct 64-hex digests, the non-comment content
+      with digests masked is identical to the base `ece89cdad`, and neither
+      script carries `.opencode/agent/` (both name `.opencode/agents/ceo.md`,
+      so AC-16's path edits are kept); (3) `plan validate GH-418` is
+      `valid` with `readyForDevelopment: true`; (4) `git diff --check` is
+      clean. The delivered digests were confirmed as path-only edits against
+      the base (`git diff ece89cdad` on the two scripts: 3 insertions, 3
+      deletions, exactly the three `.opencode/agent/ceo.md` to
+      `.opencode/agents/ceo.md` tokens). `forbidden-literals` was also run
+      and exits 0 at 7/7 scope classes, 0 violations, so the exception
+      comment's singular path phrase trips no gate. No `pnpm test` or
+      `pnpm check` ran inside this phase; the single aggregate runs at
+      lifecycle phase 9 (quality_gates), where TC-PROFILE-033 and
+      TC-GH418-040 run together; no gate is bypassed, skipped, loosened or
+      allowlisted, and no workflow file or pin other than the two named
+      digests changed.
+    type: info
+    date: "2026-12-03"
