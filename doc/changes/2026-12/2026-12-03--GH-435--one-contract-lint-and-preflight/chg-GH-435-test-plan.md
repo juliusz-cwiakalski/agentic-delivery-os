@@ -2,7 +2,7 @@
 id: chg-GH-435-test-plan
 status: Updated
 created: "2026-12-03T00:00:00Z"
-last_updated: "2026-12-03T23:00:00Z"
+last_updated: "2026-12-03T23:30:00Z"
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 labels: [structured-change-artifacts, contract, lint, preflight, command-policy, identifier-allocation, migration, M6]
@@ -29,7 +29,7 @@ This plan verifies that one change has one tool-written contract, that the contr
 - `preflight`: cited paths and anchors, versions, commands, changed literals, named gates, the proof join, the ticket's typed block, the pass that writes no artifact byte, the exit-1-on-miss rule, the mechanical `RFIND-` returned in the command envelope, the non-gating `gate.outcome`, and the re-run at admission on a moved base.
 - The command policy: the merge-base allowlist, no shell, confined `cwd`, a credential-free environment, egress denied by default, no raw API, the payload cap, the tracker hint rule, an origin on every command, and every command with its result in the reviewer's bundle.
 - Contract writes under T1's ordered transaction: one write path, zero bytes on a refusal, stale revision and generation reporting the observed value, idempotent replay, `change.file.legacy`, the gating `contract.written` and `change.classified` appends, and `change.budget.exceeded`.
-- The contract-as-scope bridge: a contract-only change resolves the contract's declared `work` paths, each with its `edit`, as the declared scope through the DEC-22 projection; once a contract exists it wins over a leftover plan; the commit primitive stages a new file inside them, the four lifecycle phases complete, an outside path is refused, `lint plan`, the ceremony tier and the scheduler/queue reads use the same projection with the contract-origin disclosure, and the five prompt surfaces read it through `TC-INV-005`.
+- The contract-as-scope bridge: a contract-only change resolves its plan through the DEC-22 field table; once a contract exists it wins over a leftover plan. `specification`, `test_planning` and `delivery_planning` resolve to the change folder, where the contract write is their artifact and a `plan-absent` staging stages the contract file only; `delivery` resolves to the contract's `work` paths, stages a file inside them, refuses a path outside them, and completes on that staging. `lint plan` and the ceremony tier read the same projection with `scopeSource`/`degradedScope` `"contract-projection"`; the five prompt surfaces read it through `TC-INV-005`. The scheduler and queue are not consumers in this change: a contract-only change queues as `plan-absent` until a later ticket wires the seam.
 - `state migrate`: one commit after a backup commit, no value changed, `change.migrate.loss`, idempotency and `--dry-run`.
 - Migration and compatibility: the earlier-shape folder read through the projection, the earlier file never rewritten, a change in flight finishing, and the reader removed only on the zero-open-legacy report.
 - The inventory: the agent files and the memory map, both profile seat maps at 24 with the inheritance, every roster pin 25 → 24, the prompt-required set moving 34 → 35 when `contract` is composed and 35 → 36 when `preflight` is, with `sync` last, the M6 reference pages with `--help` and `--version`, the help inventory, the generated `.ados-claude/` plugin, `AGENTS.md` and `.opencode/README.md`, the command inventory (`write-spec`, `write-test-plan` and `write-plan` retired, `/write-contract` delegating to the contract author, no command binding a retired agent), the milestone carrier in `contract-author.md`, and the prompt-conformance stale/forbidden sets.
@@ -49,12 +49,12 @@ This plan verifies that one change has one tool-written contract, that the contr
 - Removing the retired definitions from an installed host (spec NG-11). The installer copies by name and deletes nothing, so an installed host keeps the retired definitions; this change does not remove them, the shipped inventory is authoritative, and the removal is proposed to the owner as a follow-up work item rather than created autonomously.
 - The post-merge artifact-line pilot target (AC-G1-2), which the spec declares a post-merge and DoD observation. This plan verifies the in-change mechanics (TC-EXAMPLES-001..003, TC-DOD-001) and records the observation separately in §10.
 - The eventual CI verdicts themselves: the plan verifies the predicates the jobs run and records the job verdict in the execution log.
-- The content reconciliation of `doc/spec/**` is the doc-sync/review gate's; the registration and `doc/00-index.md` rows are automated by TC-DOCS-002 in plan phase 13.
+- The content reconciliation of `doc/spec/**` is the doc-sync/review gate's; the current-truth registration and `doc/00-index.md` rows are automated by TC-DOCS-002 in plan phase 13, and the M6 reference-page registration is a tree invariant covering phases 4, 9 and 13.
 - A `fix` with `docs: none` "only when the documents were not wrong" is a human judgment the lint cannot decide; TC-CONTRACT-005 asserts the enforceable half and §8.3 records the not-proven clause.
 
 ## 2. References
 
-- Change specification: [`chg-GH-435-spec.md`](./chg-GH-435-spec.md) (v1.5), especially §5.1 (F-1..F-12), §6 (four flows), §7 (scope, out of scope and deferred), §8 (EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED, EVT-GATE-OUTCOME, DM-1..DM-10 and backward compatibility), §9 (NFR-1..NFR-16), §11 (RSK-1..RSK-12), §14 (the spec's OQ-1 closed by DEC-5; OQ-2..OQ-6 with defaults), §15 (DEC-1..DEC-22), §17 (78 acceptance criteria), §19, §24 Appendices A-H, and the §25 document history that fixes the schema scope, OQ-1 and the 9 → 25 error-row arithmetic. The §25 v1.2 history note resolves the acceptance-file, changed-literal and gate-record limits; the §25 v1.3 note adds the command inventory, the phase-by-phase prompt-required move, the milestone carrier and NG-11. The §25 v1.4 note is the DoR iteration-1 remediation this plan follows. The §25 v1.5 note is the DoR iteration-2 remediation this plan follows: the contract projection is the plan source at the delivered `plan-artifact` seam with the contract-wins rule (DEC-22, DM-10, AC-F7-5); the five prompt surfaces that read the plan by name read the contract through the projection and are edited through `@toolsmith` in phase 11; the recorded role is the commit `Role:` trailer, not the closed `contract.written` payload; the mechanical `RFIND-` derivation and collision rule are stated; the current-truth and M6 reference page registration obligations are split (AC-F12-2); and AC-G1-13 is a traceability roll-up. DEC-22 is the projection the plan builds: the delivered `plan-artifact` seam synthesizes the read model from the contract's `work` section plus declared defaults, and once a contract exists it wins over a leftover plan.
+- Change specification: [`chg-GH-435-spec.md`](./chg-GH-435-spec.md) (v1.6), especially §5.1 (F-1..F-12), §6 (four flows), §7 (scope, out of scope and deferred), §8 (EVT-CONTRACT-WRITTEN, EVT-CHANGE-CLASSIFIED, EVT-GATE-OUTCOME, DM-1..DM-10 and backward compatibility), §9 (NFR-1..NFR-16), §11 (RSK-1..RSK-12), §14 (the spec's OQ-1 closed by DEC-5; OQ-2..OQ-6 with defaults), §15 (DEC-1..DEC-22), §17 (78 acceptance criteria), §19, §24 Appendices A-H, and the §25 document history that fixes the schema scope, OQ-1 and the 9 → 25 error-row arithmetic. The §25 v1.2 history note resolves the acceptance-file, changed-literal and gate-record limits; the §25 v1.3 note adds the command inventory, the phase-by-phase prompt-required move, the milestone carrier and NG-11. The §25 v1.4 note is the DoR iteration-1 remediation this plan follows. The §25 v1.5 note is the DoR iteration-2 remediation this plan follows. The §25 v1.6 note is the DoR iteration-3 remediation this plan follows: the DM-10 field table makes the projection implementable (`schemaVersion`, `workItemRef`, variant-derived `tier.name`, canonical 1..11 `tier.phases`, phase `id`/`title`/`kind`/`leaseClass`/`scope`, pass-through `leases`/`weightClass`/`doneArtifacts`, and `scopeSource`/`degradedScope` `"contract-projection"`); the four lifecycle phases have an explicit scope mapping; the scheduler and queue are withdrawn as consumers and a contract-only change queues as `plan-absent`; and the unsourced producer count is replaced by the delivered append points `phase` (`phase.transition`), `commit` (`commit.landed`) and `verify gates` (`gate.outcome`), beside the typed transaction's `change.classified`/`contract.written`. DEC-22 is the projection the plan builds: the delivered `plan-artifact` seam synthesizes the field table from the contract's `work` section plus declared defaults, and once a contract exists it wins over a leftover plan.
 - Implementation plan: [`chg-GH-435-plan.yaml`](./chg-GH-435-plan.yaml) (authored in lifecycle phase 4; the spec remains the truth where the two differ).
 - Repository testing strategy: [`.ai/rules/testing-strategy.md`](../../../../.ai/rules/testing-strategy.md); TypeScript authoring rules: [`.ai/rules/typescript.md`](../../../../.ai/rules/typescript.md); Bash rules: [`.ai/rules/bash.md`](../../../../.ai/rules/bash.md).
 - Design pack: [`16-testing-in-a-change.md`](../../../planning/concepts/structured-change-artifacts/16-testing-in-a-change.md) (the three layers, the base and candidate legs, red kinds and mutation), [`03-schemas.md`](../../../planning/concepts/structured-change-artifacts/03-schemas.md) (the contract schema, canonical emission, the nine lint steps and the code table, the finding record and the event kinds), [`04-cli.md`](../../../planning/concepts/structured-change-artifacts/04-cli.md) (the contract family, the write transaction, the command policy and the error model), [`15-classification-and-rounds.md`](../../../planning/concepts/structured-change-artifacts/15-classification-and-rounds.md) (the preflight, identifiers and rounds), and [`08-migration.md`](../../../planning/concepts/structured-change-artifacts/08-migration.md) (compatibility and migration).
@@ -115,7 +115,7 @@ This plan verifies that one change has one tool-written contract, that the contr
 | AC-F7-2 | A refused write leaves zero bytes, no event and an unchanged tree; a stale revision or generation reports the observed value, the existing identifiers and the next allowed command | TC-WRITE-002 | Covered |
 | AC-F7-3 | A replay with the same idempotency key returns the recorded result, appends no second revision or event, and is byte-identical | TC-WRITE-003 | Covered |
 | AC-F7-4 | A write to an earlier file is refused `change.file.legacy`; a contract write appends one `contract.written` and a capsule refusal refuses the whole write with zero bytes | TC-WRITE-004 | Covered |
-| AC-F7-5 | A change with a contract and no plan artifact: the delivered `plan-artifact` seam resolves the plan from the contract's `work` section plus the DEC-22 declared defaults, and once a contract exists it wins — a leftover plan is never the scope source; a new file inside the declared work paths is staged by the commit primitive and the four lifecycle phases `specification`, `test_planning`, `delivery_planning` and `delivery` complete; a path outside them is refused with the delivered scope refusal; `lint plan` and the ceremony tier read the same projection with the contract-origin disclosure; the five prompt surfaces `pm.md` (DoD step 9), `coder.md`, `run-plan.md`, `reviewer.md` and `doc-syncer.md` read the contract through the same projection, are edited in phase 11 through `@toolsmith`, and are asserted by one test case per prompt rule; the bridge is proven end to end in a temporary repository by a synthetic contract-only change that adds a file | TC-WRITE-006, TC-INV-005 | Covered |
+| AC-F7-5 | A change with a contract and no plan artifact: the delivered `plan-artifact` seam resolves the plan from the contract's `work` section plus the DM-10 table's declared model, and once a contract exists it wins — a leftover plan is never the scope source; `specification`, `test_planning` and `delivery_planning` resolve to the change folder, where the contract write is their artifact and a `plan-absent` staging stages the contract file only; `delivery` resolves to the contract's `work` paths and stages a file inside them; a path outside them is refused with the delivered scope refusal; the first three complete on the contract write and `delivery` completes on the work-path staging; `lint plan` and the ceremony tier read the same projection with `degradedScope: "contract-projection"`; the five prompt surfaces `pm.md` (DoD step 9), `coder.md`, `run-plan.md`, `reviewer.md` and `doc-syncer.md` read the contract through the same projection, are edited in phase 11 through `@toolsmith`, and are asserted by one test case per prompt rule; the bridge is proven end to end in a temporary repository by a synthetic contract-only change that adds a file | TC-WRITE-006, TC-INV-005 | Covered |
 | AC-F8-1 | `contract show` renders all seven sections and `--since-revision` adds the sections and classifications recorded since that revision | TC-SHOW-001 | Covered |
 | AC-F8-2 | `.gitattributes` marks `-diff` and `linguist-generated` for the contract and the two re-emitted stored contract examples only; it does not mark the capsule event log, the open-items file or the memory candidates; a pull-request diff collapses the marked files and the rendered contract is the review surface | TC-SHOW-002 | Covered |
 | AC-F8-3 | The render makes a path's default access and edit, a step's inherited paths and a cited command's definition explicit and changes no stored byte | TC-SHOW-003 | Covered |
@@ -165,7 +165,7 @@ All 78 acceptance criteria are named by at least one scenario. The 77 in-change 
 | DM-7 | Compatibility read: a read-only projection of an earlier change's specification, test plan, plan and ledger into the contract read model; it never writes and is removed only on evidence | TC-MIGRATE-001, TC-MIGRATE-002, TC-MIGRATE-005 | Covered |
 | DM-8 | Schema and examples: `schemas/contract.schema.json` (draft 2020-12) covering `change.contract.v1`, the compact-form rules, and the two stored examples re-emitted and validated in CI | TC-CONTRACT-002, TC-EXAMPLES-001, TC-EXAMPLES-002, TC-EXAMPLES-003 | Covered |
 | DM-9 | Seat inheritance: `contract-author → plan-writer` and `acceptance-author → test-plan-writer`, with a later retune owned by the owner | TC-INV-002 | Covered |
-| DM-10 | Contract projection as the plan source (DEC-22): when no plan artifact exists the delivered `plan-artifact` seam synthesizes the read model from the contract's `work` section plus declared defaults (numeric phase ordinal, phase kind `delivery`, `tier.name: full`, `weightClass: standard`, no leases, paths with `access`/`edit`, inherited step paths, `access: read` passed through, criteria and verify commands); once a contract exists it wins over a leftover plan; the commit primitive, `lint plan`, the ceremony tier and the scheduler/queue reads use the projection with the contract-origin disclosure, and the five prompts read it through `TC-INV-005` | TC-WRITE-006, TC-INV-005 | Covered |
+| DM-10 | Contract projection as the plan source (DEC-22): the delivered `plan-artifact` seam emits the DM-10 table from the contract's `work` section plus declared defaults — `schemaVersion: delivery.plan.v1`; `workItemRef`; `tier.name` from the pm-notes variant (absent/invalid `full`, a `lite` change reads `lite` with no `tier-mismatch`); `tier.phases` canonical 1..11 indices, never `PH` work ordinals, and more than eleven work phases never enlarge it; `phases[].id`/`title`/`kind: delivery`/`leaseClass: lease-taking`/`scope`; pass-through `leases`/`weightClass`/`doneArtifacts`; omitted optional fields invented nowhere. Lifecycle mapping: `specification`, `test_planning`, `delivery_planning` scope the change folder and stage the contract only; `delivery` scopes the `work` paths, stages inside and refuses outside. Staging carries `scopeSource: "contract-projection"` and `degradedScope: "contract-projection"`. Once a contract exists it wins. The scheduler and queue are not consumers; a contract-only change queues as `plan-absent` until a later ticket wires the seam. The five prompts read it through `TC-INV-005` | TC-WRITE-006, TC-INV-005 | Covered |
 | EVT-CONTRACT-WRITTEN | `contract.written` produced by every contract write, with `revision`, `sections`, `reason` and `throughCommand` under the delivered `contract` writer and one payload key set | TC-EVT-001, TC-WRITE-004 | Covered |
 | EVT-CHANGE-CLASSIFIED | `change.classified` under one kind, writer identity and payload key set, with the T1 owner-signature producer and the T2 `contract classify` producer; it raises no content revision and the generation moves | TC-EVT-002, TC-CLI-004 | Covered |
 | EVT-GATE-OUTCOME | `gate.outcome` records the `lint change` and `preflight` runs under the delivered `verify` writer and the delivered payload keys `gateSet`/`headSha`/`gates`; it adds no kind, bumps no envelope version and adds no alias; its append is non-gating | TC-EVT-003, TC-LINT-006, TC-PREFLIGHT-007 | Covered |
@@ -264,7 +264,7 @@ All 78 acceptance criteria are named by at least one scenario. The 77 in-change 
 | TC-WRITE-003 | A replay returns the recorded result with one revision and one event | Happy Path | Integration | Critical | AC-F7-3, AC-G1-8, NFR-2 |
 | TC-WRITE-004 | A legacy file is refused and a contract write appends one `contract.written` or refuses whole | Negative | Integration | Critical | AC-F7-4, AC-G1-8, EVT-CONTRACT-WRITTEN |
 | TC-WRITE-005 | An over-cap write is refused `change.budget.exceeded` with the size and the cap | Negative | Integration | High | AC-F1-3, NFR-8 |
-| TC-WRITE-006 | A contract-only change stages a new file, completes four lifecycle phases, refuses an outside path and discloses the contract origin | Happy Path | Integration | Critical | AC-F7-5, AC-G1-1, DM-10 |
+| TC-WRITE-006 | A contract-only change resolves the DM-10 plan source, maps the four lifecycle phases explicitly, stages a work-path file, refuses an outside path and discloses the contract origin | Happy Path | Integration | Critical | AC-F7-5, AC-G1-1, DM-10 |
 | TC-SHOW-001 | `contract show` renders every section and `--since-revision` adds the delta | Happy Path | Integration | Critical | AC-F8-1, AC-G1-9, DM-1 |
 | TC-SHOW-002 | The root `.gitattributes` marks the contract and the two stored examples only | Happy Path | Structure | Critical | AC-F8-2, AC-G1-9 |
 | TC-SHOW-003 | The render makes defaults explicit and changes no stored byte | Happy Path | Integration | High | AC-F8-3 |
@@ -281,7 +281,7 @@ All 78 acceptance criteria are named by at least one scenario. The 77 in-change 
 | TC-MIGRATE-005 | This change's own folder reads through the compatibility projection | Regression | Integration | Critical | AC-F10-5, AC-G1-10, NFR-14 |
 | TC-CARD-001 | The light-card rule holds only for a typed block or complete diagnosis in one phase | Edge Case | Unit | High | AC-F11-1 |
 | TC-DOCS-001 | `goal.docs` is none or a list and the preflight only proposes candidates | Happy Path | Unit | High | AC-F12-1 |
-| TC-DOCS-002 | A current-truth page and an M6 reference page are registered in the phase-13 commit that carries each | Happy Path | Check | Critical | AC-F12-2 |
+| TC-DOCS-002 | A current-truth page is registered in the phase-13 commit; an M6 reference page is registered by a tree invariant across phases 4, 9 and 13 | Happy Path | Check | Critical | AC-F12-2 |
 | TC-DOCS-003 | `scan.contracts` names every contract file and the identifier lint is clean | Happy Path | Check | Critical | AC-F12-3, AC-F3-5, NFR-9 |
 | TC-EVT-001 | Every contract write appends exactly one `contract.written` with the declared payload | Happy Path | Contract | Critical | EVT-CONTRACT-WRITTEN, AC-F7-4 |
 | TC-EVT-002 | `change.classified` has one kind, one writer and two producers and raises no content revision | Happy Path | Contract | Critical | EVT-CHANGE-CLASSIFIED, AC-F2-4, RSK-9 |
@@ -2009,7 +2009,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 - The cap is enforced on the write path at the same boundary as the lint.
 - Nothing is truncated.
 
-#### TC-WRITE-006 - A contract-only change stages a new file, completes four lifecycle phases, refuses an outside path and discloses the contract origin
+#### TC-WRITE-006 - A contract-only change resolves the DM-10 plan source, maps the four lifecycle phases explicitly, stages a work-path file, refuses an outside path and discloses the contract origin
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -2019,7 +2019,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Automation Level**: Automated
 **Layer**: Integration / contract-as-scope bridge
 **Test file**: `tests/behaviour/contract-scope-bridge.test.ts`
-**Case**: `"a contract-only change stages a new file, completes four lifecycle phases, refuses an outside path and discloses the contract origin"`
+**Case**: `"a contract-only change resolves the DM-10 plan source, maps the four lifecycle phases explicitly, stages a work-path file, refuses an outside path and discloses the contract origin"`
 **Command**: `bun test tests/behaviour/contract-scope-bridge.test.ts` → exit 0
 **CI job**: `ts-test`
 **Tags**: @backend
@@ -2032,19 +2032,19 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 
 **Steps**:
 
-1. Resolve the delivered `plan-artifact` seam and assert it synthesizes the DEC-22 read model from the contract's `work` section, reads the contract's `work` paths with their `edit` values as the declared scope, and discloses the scope origin as `contract` rather than a plan. With the both-present fixture, assert the contract wins and the leftover plan is not the scope source.
-2. Add the inside file, run the delivered `commit` primitive, and assert the staged set is the new file only and the commit lands through the primitive.
-3. Complete the four lifecycle phases `specification`, `test_planning`, `delivery_planning` and `delivery` in the temporary repository and assert each completes with the contract projection.
-4. Add the outside file and run the commit primitive; assert the delivered scope refusal, zero staged bytes outside the scope and no commit.
-5. Assert `lint plan` and the ceremony tier read the same projection and carry the contract-origin disclosure; assert no new plan artifact was created for the contract-only fixture. The prompt half — `pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md` and `doc-syncer.md` reading the contract through the same projection — is verified by `TC-INV-005`, not by this tool case.
-6. Assert the live working tree, the live state root and the live index are unchanged.
+1. Resolve the delivered `plan-artifact` seam and assert the synthesized plan field by field: `schemaVersion` is `delivery.plan.v1`; `workItemRef` is the change ref; `tier.name` is the pm-notes variant (a `lite` fixture reads `lite` and raises no `tier-mismatch`); `tier.phases` are canonical 1..11 indices, never `PH` work ordinals, and a contract with more than eleven work phases keeps them in `work.phases` without enlarging `tier.phases`; `phases` is non-empty and at most 64 items, and each `phases[]` item has a positive numeric `id`, a `title`, `kind: delivery`, `leaseClass: lease-taking` and a non-empty `scope` classified into files/folders/packages; `leases`, `weightClass` and `doneArtifacts` pass through from `work.phases` unchanged, with an absent weight omitting the field (and resolving `standard` after validation); the omitted optional fields are absent, not invented.
+2. With the both-present fixture, assert the contract wins and the leftover plan is not the scope source.
+3. Assert the explicit lifecycle mapping: `specification`, `test_planning` and `delivery_planning` resolve their scope to the change folder, where the contract write is their artifact, and a `plan-absent` staging there stages the contract file only and no work path; `delivery` resolves to the contract's `work` paths, stages a file inside them, refuses a path outside them with the delivered scope refusal, and completes on that staging. Assert the first three complete on the contract write and `delivery` completes on the work-path staging.
+4. Add the inside file, run the delivered `commit` primitive, and assert the staged set is the new file only and the commit lands through the primitive.
+5. Add the outside file and run the commit primitive; assert the delivered scope refusal, zero staged bytes outside the scope and no commit.
+6. Assert `lint plan` and the ceremony tier read the same projection, that the staging envelope carries exactly `scopeSource: "contract-projection"` and `degradedScope: "contract-projection"`, and that no new plan artifact was created for the contract-only fixture. The prompt half — `pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md` and `doc-syncer.md` reading the contract through the same projection — is verified by `TC-INV-005`, not by this tool case.
+7. Assert the live working tree, the live state root and the live index are unchanged.
 
 **Expected Outcome**:
 
-- The contract-only change's declared scope is the contract's `work` paths with their `edit` values through the DEC-22 projection, with the contract-origin disclosure; when a leftover plan is present, the contract wins and the plan is not the scope source.
-- A file inside the scope is staged and committed, and the four named lifecycle phases complete.
-- A file outside the scope is refused with the delivered scope refusal.
-- `lint plan` and the ceremony tier read the same projection; the prompt half is verified by `TC-INV-005`; the rehearsal is isolated to the temporary repository, state root and index.
+- The synthesized plan matches the DM-10 table field by field: `schemaVersion`, `workItemRef`, variant-derived `tier.name`, canonical 1..11 `tier.phases`, phase `id`/`title`/`kind`/`leaseClass`/`scope`, pass-through `leases`/`weightClass`/`doneArtifacts`, and no invented optional field.
+- The lifecycle mapping is per-phase: `specification`, `test_planning` and `delivery_planning` stage the contract file from the change-folder scope and complete on the contract write; `delivery` stages a file inside the `work` paths, refuses an outside path and completes on the work-path staging.
+- The contract wins over a leftover plan; the staging envelope carries exactly `scopeSource: "contract-projection"` and `degradedScope: "contract-projection"`; the prompt half is verified by `TC-INV-005`; the rehearsal is isolated to the temporary repository, state root and index.
 
 **Notes / Clarifications**:
 
@@ -2326,14 +2326,14 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 7. Assert the milestone rule keeps its delivered meaning: `milestone` is required when the ticket carries one, is the tracker milestone title verbatim, equals the pm-notes value, is `none` only under the existing exemption when the ticket carries none, and is never invented.
 8. Assert PDR-0005 is unchanged and no amendment is routed.
 9. Assert `tests/checks/contract-prompt-surfaces.test.ts` has one case per prompt rule and each reads the contract through the plan-source projection rather than `chg-GH-435-plan.yaml` by name: `"pm.md DoD step 9 reads the contract projection"`, `"coder.md reads the contract projection"`, `"run-plan.md reads the contract projection"`, `"reviewer.md reads the contract projection"` and `"doc-syncer.md reads the contract projection"`.
-10. Assert all five prompt surfaces are declared in plan phase 11 and edited through `@toolsmith`.
+10. Assert all five prompt surfaces are **required** in plan phase 11, not conditional, and are edited through `@toolsmith`; assert the plan's phase-11 scope and verify line name `tests/checks/contract-prompt-surfaces.test.ts`.
 
 **Expected Outcome**:
 
 - The generated plugin is current and CI reports it current; the local check is an unstaged diff, while the CI `verify-claude-build` job keeps its own staged-index form.
 - Both prompt surfaces carry the new roster and not the retired one.
 - The milestone rule keeps its delivered meaning on the new carrier, PDR-0005 is unchanged, and the contract author uses only the ticket's attached milestone.
-- The five prompt surfaces read the contract through the same projection, are declared in phase 11, are edited through `@toolsmith`, and each prompt rule has its own case.
+- The five prompt surfaces read the contract through the same projection, are required in phase 11, are edited through `@toolsmith`, and each prompt rule has its own case named in `tests/checks/contract-prompt-surfaces.test.ts`.
 
 #### TC-INV-006 - The retired writer literals are stale and the lifecycle lists name the new families
 
@@ -2595,7 +2595,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 - `goal.docs` is typed and author-owned.
 - The preflight proposes and never applies.
 
-#### TC-DOCS-002 - A current-truth page and an M6 reference page are registered in the phase-13 commit that carries each
+#### TC-DOCS-002 - A current-truth page is registered in the phase-13 commit; an M6 reference page is registered by a tree invariant across phases 4, 9 and 13
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -2605,7 +2605,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 **Automation Level**: Automated
 **Layer**: Invariant check
 **Test file**: `tests/checks/contract-doc-registration.test.ts` with `bun run scripts/checks/forbidden-literals.ts`
-**Case**: `"a current-truth page and an M6 reference page are registered in the phase-13 commit that carries each"`
+**Case**: `"a current-truth page is registered in the phase-13 commit; an M6 reference page is registered by a tree invariant across phases 4, 9 and 13"`
 **Command**: `bun test tests/checks/contract-doc-registration.test.ts && bun run scripts/checks/forbidden-literals.ts` → exit 0
 **CI job**: `ts-forbidden-literals`
 **Tags**: @backend
@@ -2618,21 +2618,21 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 
 **Steps**:
 
-1. Assert a new or changed current-truth page under `doc/spec/**` has a `registered` entry and a `doc/00-index.md` row in the same commit.
-2. Assert an M6 command reference page has its `registered` entry and its help-coverage inventory row in the commit that carries it, and takes a `doc/00-index.md` row only when it is current truth.
-3. Assert the index row's link resolves to the page and its text names the feature.
+1. Assert a new or changed current-truth page under `doc/spec/**` has a `registered` entry and a `doc/00-index.md` row in the phase-13 commit that carries it.
+2. As a **tree invariant covering phases 4, 9 and 13**, assert each M6 command reference page has its `registered` entry and its help-coverage inventory row, and takes a `doc/00-index.md` row only when it is current truth; the two M6 pages are carried by phases 4 and 9, not phase 13.
+3. Assert the current-truth index row's link resolves to the page and its text names the feature.
 4. Assert the registration step writes no page body.
-5. Assert a missing registry entry, a missing index row, or a missing M6 help-coverage inventory row each fail the check; a duplicate row and an unresolved link fail it.
-6. Assert the registration is present in the commit content of the plan phase-13 registration commit, and assert only that content; do not assert the plan phase order as a behaviour.
+5. Assert a missing registry entry, a missing current-truth index row, or a missing M6 help-coverage inventory row each fail the check; a duplicate row and an unresolved link fail it.
+6. Assert the current-truth registration is present in the phase-13 commit content and assert only that content; the M6 half is the tree invariant that spans phases 4, 9 and 13, not a phase-13 commit assertion.
 
 **Expected Outcome**:
 
 - A current-truth page is never committed unregistered or unindexed; an M6 reference page is never committed unregistered or missing from the help-coverage inventory.
-- The registration is a data edit, not a body write, and its evidence is the phase-13 commit content.
+- The current-truth registration is a data edit evidenced by the phase-13 commit content; the M6 registration is evidenced by the tree invariant across phases 4, 9 and 13.
 
 **Notes / Clarifications**:
 
-- The case executes in plan **phase 13**, the registration step after `@doc-syncer` authors the pages and before `phase complete system_spec_update`; it asserts the commit content only.
+- The current-truth half executes in plan **phase 13**, after `@doc-syncer` authors the pages and before `phase complete system_spec_update`; the M6 half is a tree invariant because those pages are carried by phases 4 and 9.
 
 #### TC-DOCS-003 - `scan.contracts` names every contract file and the identifier lint is clean
 
@@ -3148,7 +3148,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 | TC-WRITE-003 | `tests/behaviour/contract-write-idempotency.test.ts` | `bun test tests/behaviour/contract-write-idempotency.test.ts` | Same-key and fresh-key control | To Implement | `ts-test` |
 | TC-WRITE-004 | `tests/behaviour/contract-write-events.test.ts` | `bun test tests/behaviour/contract-write-events.test.ts` | Legacy file; healthy/refusing capsule tails | To Implement | `ts-test` |
 | TC-WRITE-005 | `tests/behaviour/contract-write-budget.test.ts` | `bun test tests/behaviour/contract-write-budget.test.ts` | At-cap and over-cap writes; no truncation | To Implement | `ts-test` |
-| TC-WRITE-006 | `tests/behaviour/contract-scope-bridge.test.ts` | `bun test tests/behaviour/contract-scope-bridge.test.ts` | Temporary repository, state root and `GIT_INDEX_FILE`; DEC-22 projection and contract-wins; staged set; four phase completions; outside-path refusal; contract-origin disclosure; prompt half in TC-INV-005 | To Implement | `ts-test` |
+| TC-WRITE-006 | `tests/behaviour/contract-scope-bridge.test.ts` | `bun test tests/behaviour/contract-scope-bridge.test.ts` | Temporary repository, state root and `GIT_INDEX_FILE`; DM-10 field-by-field table; contract-wins; per-lifecycle scope mapping; staged set; outside-path refusal; exact `scopeSource`/`degradedScope`; prompt half in TC-INV-005 | To Implement | `ts-test` |
 | TC-SHOW-001 | `tests/behaviour/contract-show.test.ts` | `bun test tests/behaviour/contract-show.test.ts` | Seven-section render and delta | To Implement | `ts-test` |
 | TC-SHOW-002 | `tests/structure/contract-gitattributes.test.ts` | `bun test tests/structure/contract-gitattributes.test.ts` | Contract and two stored examples marked; event log, open-items and memory candidates explicitly not marked | To Implement | `ts-test` / `ts-exports` |
 | TC-SHOW-003 | `tests/behaviour/contract-show-defaults.test.ts` | `bun test tests/behaviour/contract-show-defaults.test.ts` | Byte-preservation compare; two-run stability | To Implement | `ts-test` |
@@ -3165,7 +3165,7 @@ Every case below names its `TC-` identifier, its one-line title, the ACs and NFR
 | TC-MIGRATE-005 | `tests/behaviour/contract-compatibility.test.ts` | same | The live GH-435 folder; no contract retrofit | To Implement | `ts-test` |
 | TC-CARD-001 | `tests/checks/contract-light-card.test.ts` | `bun test tests/checks/contract-light-card.test.ts` | Four ticket fixtures; commit `Role:` trailer `contract-author`; closed `contract.written` payload carries no role; no model call | To Implement | `ts-invariants` |
 | TC-DOCS-001 | `tests/behaviour/contract-goal-docs.test.ts` | `bun test tests/behaviour/contract-goal-docs.test.ts` | `none`, list, undeclared; proposal-only | To Implement | `ts-test` |
-| TC-DOCS-002 | `tests/checks/contract-doc-registration.test.ts` | `bun test tests/checks/contract-doc-registration.test.ts && bun run scripts/checks/forbidden-literals.ts` | Split registration: current-truth page registry + `doc/00-index.md`; M6 page registry + help-coverage inventory row, index row only when current truth; phase-13 commit content only; four mutants | To Implement | `ts-forbidden-literals` |
+| TC-DOCS-002 | `tests/checks/contract-doc-registration.test.ts` | `bun test tests/checks/contract-doc-registration.test.ts && bun run scripts/checks/forbidden-literals.ts` | Current-truth page registry + `doc/00-index.md` in the phase-13 commit; M6 page registry + help-coverage inventory row as a tree invariant across phases 4, 9 and 13, index row only when current truth; four mutants | To Implement | `ts-forbidden-literals` |
 | TC-DOCS-003 | `tests/checks/contract-register-seam.test.ts` | `bun test tests/checks/contract-register-seam.test.ts && bun run scripts/checks/id-prefix-register.ts` | Populated `scan.contracts`; missing-contract finding | To Implement | `ts-invariants` |
 | TC-EVT-001 | `tests/behaviour/contract-events.test.ts` | `bun test tests/behaviour/contract-events.test.ts` | Three write verbs; one event each | To Implement | `ts-test` |
 | TC-EVT-002 | `tests/behaviour/contract-events.test.ts` | same | Two producer fixtures; generation move; invalid-payload refusal | To Implement | `ts-test` |
@@ -3220,7 +3220,7 @@ Each spec risk has a guard case; the residual risks are named rather than hidden
 - The delivered register loader exposes enough row facts for allocation and lint without a second parse; TC-ID-005 fails on a second parse and on a catalog constant.
 - The delivered capsule runtime completes an empty capsule with `capsule.opened` first and appends `contract.written`/`change.classified` under the `contract` writer; TC-EVT-001 and TC-EVT-002 fail if it does not.
 - The delivered capsule runtime declares `gate.outcome` under the `verify` writer with the `gateSet`/`headSha`/`gates` payload, and the append is non-gating; TC-EVT-003 and TC-LINT-006 fail if it does not.
-- The delivered `plan-artifact` seam can synthesize the DEC-22 read model from a contract's `work` section when no plan artifact exists, and once a contract exists it wins over a leftover plan; the commit primitive, `lint plan`, the ceremony tier and the scheduler/queue reads use that projection; the five prompts (`pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md`, `doc-syncer.md`) read it through the same projection and are asserted by TC-INV-005. TC-WRITE-006 fails if the tool projection is absent.
+- The delivered `plan-artifact` seam can emit the DM-10 field table from a contract's `work` section when no plan artifact exists, and once a contract exists it wins over a leftover plan; the commit primitive, `lint plan` and the ceremony tier use that projection; the five prompts (`pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md`, `doc-syncer.md`) read it through the same projection and are asserted by TC-INV-005. The scheduler and queue are not consumers; a contract-only change queues as `plan-absent` until a later ticket wires the seam. TC-WRITE-006 fails if the tool projection is absent.
 - The delivered `commit` primitive carries the declared trailers and refuses to stage a file it did not write; TC-WRITE-001 and TC-NFR-001 fail if it does not.
 - The contract author can be built from the delivered plan-writer and specification-writer prompts without a new model seat; TC-INV-002 asserts the inherited seat and TC-INV-003 asserts no literal.
 - `contract-author` inherits `plan-writer` and `acceptance-author` inherits `test-plan-writer` at this change's merge base; a later retune is the owner's and is recorded as a seat change, not in this change.
@@ -3261,6 +3261,8 @@ No open question blocks the plan's assertions. TQ-1, TQ-3, TQ-4 and TQ-5 are clo
 
 
 | 1.4 | 2026-12-03 | @test-plan-writer | DoR iteration-2 remediation and alignment to spec v1.5; totals unchanged: **78** ACs = 11 + 7 + 5 + 6 + 8 + 3 + 5 + 3 + 6 + 5 + 2 + 3 + 14 (**77** in-change + AC-G1-2); **82** scenarios = 10 + 3 + 7 + 5 + 8 + 9 + 4 + 6 + 3 + 6 + 5 + 1 + 3 + 3 + 7 + 1 + 1; **16** NFRs; **10** DMs; **3** events; **12** risks. Finding 4: the five prompt surfaces (`pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md`, `doc-syncer.md`) are asserted in **TC-INV-005** through `tests/checks/contract-prompt-surfaces.test.ts`, declared in phase 11 through `@toolsmith`, with one case per prompt rule; **TC-WRITE-006** is scoped to the tool projection and names TC-INV-005 for the prompt half. Finding 7: every TC-DOCS-002 citation now reads **phase 13** and asserts commit content only. Finding 12: citations read **DEC-1..DEC-22**, and §2 names **DEC-22** as the plan-source projection. Finding 15: §3.2 DM-2 names **TC-CONTRACT-010** and the API coverage sentence names **TC-WRITE-006** (and TC-MIGRATE-003). Re-traced **AC-F7-5**, **AC-F11-1** (`Role:` trailer), **AC-F12-2** (split current-truth/M6 registration) and **AC-G1-13** (traceability roll-up), with AC-G1-8 updated to AC-F7-5. |
+
+| 1.5 | 2026-12-03 | @test-plan-writer | DoR iteration-3 remediation and alignment to spec v1.6; totals unchanged: **78** ACs = 11 + 7 + 5 + 6 + 8 + 3 + 5 + 3 + 6 + 5 + 2 + 3 + 14 (**77** in-change + AC-G1-2); **82** scenarios = 10 + 3 + 7 + 5 + 8 + 9 + 4 + 6 + 3 + 6 + 5 + 1 + 3 + 3 + 7 + 1 + 1; **16** NFRs; **10** DMs; **3** events; **12** risks. Finding 2: **TC-WRITE-006** now asserts the per-lifecycle scope mapping (`specification`/`test_planning`/`delivery_planning` stage the contract file from the change folder; `delivery` stages the `work` paths), not a uniform four-phase projection. Finding 3: **TC-INV-005** names `tests/checks/contract-prompt-surfaces.test.ts` and its five cases, with all five prompt surfaces required in phase 11 through `@toolsmith`. Finding 9: **TC-WRITE-006** asserts every DM-10 field (`schemaVersion`, `workItemRef`, variant-derived `tier.name`, canonical 1..11 `tier.phases`, `phases[].id`/`title`/`kind`/`leaseClass`/`scope`, pass-through `leases`/`weightClass`/`doneArtifacts`, and the exact `scopeSource`/`degradedScope` keys). Finding 10: **TC-DOCS-002** keeps the phase-13 commit for current-truth pages and asserts the M6 pages by a tree invariant covering phases 4, 9 and 13. Scheduler and queue are withdrawn as consumers and are no longer asserted as consumers; a contract-only change queues as `plan-absent`. |
 
 ## 10. Test Execution Log
 

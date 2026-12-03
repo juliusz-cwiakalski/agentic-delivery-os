@@ -2,12 +2,44 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.3 (2026-12-03). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.5 (78 ACs: 77 in-change and the post-merge AC-G1-2;
-# 16 NFRs, 12 risks, 22 decisions, DM-1..10, three events, the sixteen `change`
-# rows of Appendix F) and `chg-GH-435-test-plan.md` v1.4 (82 TCs in 17 groups,
-# each with its file, case name, command, expected exit and CI job). The spec is
-# the truth where the two differ; this plan declares phases and scope only.
+# Plan revision: v1.4 (2026-12-03). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.6 (78 ACs: 77 in-change and the post-merge AC-G1-2;
+# 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
+# projection table, three events, the sixteen `change` rows of Appendix F) and
+# `chg-GH-435-test-plan.md` v1.4 as amended against spec v1.6 (82 TCs in 17
+# groups, each with its file, case name, command, expected exit and CI job). The
+# spec is the truth where the two differ; this plan declares phases and scope
+# only.
+#
+# WHAT MOVED AT v1.4 (spec v1.6; DoR iteration 3,
+# `readiness-review/readiness-iter-3.md`, findings 3, 4, 5, 6, 12, 13, 14, 15
+# and 17), and nothing else:
+#   - Finding 3: `reviewer.md` and `doc-syncer.md` are REQUIRED phase-11 edits
+#     beside `pm.md`, `coder.md` and `run-plan.md`; none of the five is
+#     conditional. `tests/checks/contract-prompt-surfaces.test.ts` is
+#     declared in phase 11 as an `add`, run in its verify line, and requires one
+#     passing case per surface.
+#   - Finding 4: AC-G1-8 is named by phase 5 alone, whose AC-F7-5 is the
+#     write-transaction roll-up's last named component. Phase 4 therefore reads
+#     14 ACs and phase 5 reads 2; the arithmetic still sums to 78 ACs and 82 TCs.
+#   - Findings 5 and 6: the scheduler and the queue are WITHDRAWN consumers.
+#     The queue reads its injected `plans: {}` facts, so a contract-only change
+#     resolves `plan-absent` (weight `heavy`, code `plan.artifact.missing`,
+#     source `plan-absent`) until a later ticket wires the plan seam, and the
+#     scheduler has no contract input. Neither is declared by any phase and
+#     neither is a reader a phase must move; that limitation is stated, not
+#     solved here. `dod_check` is `pm.md` step 9, a prompt rule, not a tool
+#     projection.
+#   - Finding 6: `doc/spec/features/feature-scheduling-engine.md` joins phase 13
+#     and states the withdrawn queue path. Finding 12:
+#     `doc/spec/features/feature-ceremony-runner.md` also joins phase 13 for
+#     §3.8's tier-source row.
+#   - Finding 15: phase 3's inventory rationale names its own widened grammar
+#     exports, and phase 4 drops the inventory fixture because a widened enum
+#     value adds no export name. Finding 13: the declared-entry totals are
+#     re-measured from this document. Finding 14: the contract-wins annotation
+#     reads "whenever a contract exists". Finding 17: the registration criterion
+#     is split into current-truth pages and M6 reference pages.
 #
 # WHAT MOVED AT v1.3 (spec v1.5, test plan v1.4; DoR iteration 2,
 # `readiness-review/readiness-iter-2.md`, findings 1, 2, 4, 5, 6, 11, 16 and
@@ -23,9 +55,11 @@
 #     seam's consumers. Finding 2: `tests/fixtures/ports/v1-contract-inventory.json`
 #     is declared wherever a contracts module or export is added.
 #   - Finding 4: the five prompt surfaces (`pm.md` DoD step 9, `coder.md`,
-#     `run-plan.md`, `reviewer.md`, `doc-syncer.md`) are required edits in
-#     phase 11 through `@toolsmith`, with `tests/checks/contract-prompt-surfaces.test.ts`.
-#     `dod_check` is that prompt rule, not a tool projection.
+#     `run-plan.md`, `reviewer.md`, `doc-syncer.md`) are REQUIRED edits in
+#     phase 11 through `@toolsmith` — not one of the five is conditional — and
+#     `tests/checks/contract-prompt-surfaces.test.ts`, declared and run in that
+#     phase, holds one case per surface. `dod_check` is that prompt rule, not a
+#     tool projection.
 #   - Finding 6: five pages that state the commit and phase contract join
 #     phase 13. Finding 11: the registration split of AC-F12-2 is stated in
 #     phases 4, 9 and 13. Finding 16: the modify rule is amended. Finding 17:
@@ -168,10 +202,11 @@
 # the phase's READ-AND-CLASSIFY block with `access: read`. Prose after the
 # annotation is rationale only.
 #
-# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT. 399 declared entries,
-# 294 unique: 381 file entries (278 unique) and 18 folder entries (16 unique).
-# 69 paths are declared by more than one phase, each because two phases edit
-# different pins in the same file or a module gains a hook in a later phase:
+# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT (v1.4). 411 declared
+# entries, 303 unique: 393 file entries (287 unique) and 18 folder entries
+# (16 unique). 71 paths are declared by more than one phase, each because two
+# phases edit different pins in the same file or a module gains a hook in a
+# later phase:
 # the 47-carrier prompt-required family (42 shared by phases 4 and 9 alone;
 # `scripts/checks/forbidden-literals.registry.json`, `doc/00-index.md`,
 # `feature-cli-entrypoint.md`, `feature-agents-and-commands.md` and
@@ -194,10 +229,14 @@
 # `tests/behaviour/contract-compatibility.test.ts` (3; 4) and
 # `tests/behaviour/contract-events.test.ts` (4; 9); the fixture folders
 # `tests/fixtures/contract/inventory` (9; 11) and
-# `tests/fixtures/contract/negative` (2; 11); and the statement pages
+# `tests/fixtures/contract/negative` (2; 11); the contract-inventory fixture
+# `tests/fixtures/ports/v1-contract-inventory.json` (2: the new contracts
+# module; 3: the widened grammar exports; 5: the projection's contract
+# exports); and the statement pages
 # `feature-metrics.md` and `feature-install-lifecycle.md` (1: the table total;
-# 4 and 9: the family count) beside `feature-result-contract.md` (1; 13). No
-# path is declared by two phases for the same edit.
+# 4 and 9: the family count) beside `feature-result-contract.md` (1; 13) and
+# `feature-ceremony-runner.md` (1: the error-total phrases; 13: §3.8's
+# tier-source row). No path is declared by two phases for the same edit.
 #
 # THE MEMBERSHIP RULE (why surface (a) moves twice). `renderRootHelp`
 # (`packages/cli/src/help.ts`) renders EVERY top-level help entry, and
@@ -247,10 +286,15 @@
 # phase 10; step 7 is phase 11; step 8 is phase 13.
 #
 # WHY THE PROJECTION IS ITS OWN PHASE. It is a read-side projection at the one
-# seam every consumer already reads, with consumers the write path does not
-# edit except the composition: the commit primitive's scope source, `phase
-# complete`, `lint plan` and the plan verdicts, the ceremony tier, and the
-# scheduler and queue reads (DEC-22). Its proof is an end-to-end rehearsal in
+# seam every consumer already reads, with four tool consumers the write path
+# does not edit except the composition: the commit primitive's scope source,
+# `phase complete`, `lint plan` and the plan verdicts, and the ceremony tier
+# (DEC-22). The scheduler and the queue are NOT consumers in this change: the
+# queue reads its injected `plans: {}` facts, so a contract-only change still
+# resolves `plan-absent` (weight `heavy`, code `plan.artifact.missing`, source
+# `plan-absent`) until a later ticket wires the plan seam, and the scheduler has
+# no contract input; that limitation is stated, not solved, and no phase
+# declares either reader. Its proof is an end-to-end rehearsal in
 # a temporary repository that needs a contract the family has already written.
 # Phase 4 was already the largest phase; folding a second, cross-cutting
 # property into it is the shape that hid red suites in T1's delivery. The
@@ -430,9 +474,10 @@
 #   each once, in the phase where its LAST named component lands, and counts
 #   it once. AC-G1-14 is phase 7's by that rule (finding 18): its two
 #   deferral rows are proven by TC-LINT-007's verified-empty map read, which
-#   lands with the lint. AC-G1-8 is phase 5's by the same rule (v1.3): spec
-#   v1.5 names AC-F7-5 among the write-transaction roll-up's components, so
-#   the roll-up follows its last component to the projection phase.
+#   lands with the lint. AC-G1-8 is phase 5's by the same rule (v1.3, confirmed
+#   at v1.4): spec v1.6 names AC-F7-5 among the write-transaction roll-up's
+#   components, so the roll-up follows its last component to the projection
+#   phase, and phase 4's paragraph no longer names it.
 #   Phase 1 still authors TC-LINT-008, the 25-row table's exactness, and that
 #   case is phase 1's own exit evidence; it stays phase 1's in this ledger.
 #
@@ -531,7 +576,7 @@ tier:
     - "The compatibility reader is removed, given a delete path, or bounded by a date in this change; a change in flight on the earlier files cannot finish; or a migration changes a value or drops content (F-10, NFR-14, RSK-7): stop and report."
     - "A capsule kind, an envelope version or an alias is added, or the lint and preflight runs are recorded under any name but the delivered `gate.outcome` with its delivered gateSet, headSha and gates payload under the `verify` writer (EVT-GATE-OUTCOME): stop and report."
     - "A finding store, a `review.finding` event or any durable finding record is written by the lint, the preflight or a contract write instead of the deterministic mechanical `RFIND-` in the command envelope (NG-12, DM-4): stop and report."
-    - "A contract-only change's declared scope is resolved from anything but the contract projection at the delivered plan-artifact seam, one of the consumers (the commit primitive, `phase complete`, `lint plan` and the plan verdicts, the ceremony tier, the scheduler and queue reads) reads a different projection, the contract-origin disclosure is dropped, the scope-source enum or its disclosure is declared outside `packages/core/src/contracts/commit.ts`, or the plan artifact is read as a scope source while a contract exists, so that a migrated change's leftover plan wins (AC-F7-5, DM-10, DEC-22): stop and report."
+    - "A contract-only change's declared scope is resolved from anything but the contract projection at the delivered plan-artifact seam, one of the four tool consumers (the commit primitive, `phase complete`, `lint plan` and the plan verdicts, the ceremony tier) reads a different projection, the contract-origin disclosure is dropped, the scope-source enum or its disclosure is declared outside `packages/core/src/contracts/commit.ts`, or the plan artifact is read as a scope source while a contract exists, so that a migrated change's leftover plan wins; or the withdrawn scheduler and queue are re-declared as projection consumers or given a contract read this change does not deliver (AC-F7-5, DM-10, DEC-22): stop and report."
     - "A phase-11 prompt surface (`pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md`, `doc-syncer.md`) still locates `chg-<ref>-plan.yaml` by name instead of reading the contract through the plan-source projection, or one of the five is edited outside `@toolsmith` (AC-F7-5): stop and report."
     - "A contracts module or export lands without its `tests/fixtures/ports/v1-contract-inventory.json` entry, so that `tests/structure/port-contract-inventory.test.ts` reports an unexpected module or export: stop and report."
     - "An `executor` value outside `coder`, `doc-syncer` and `acceptance-author` is accepted, the default is stored into a canonical file that omitted it, or a contract write runs without `--role` or with a role outside the writer-role enum (AC-F1-11, AC-F2-6): stop and report."
@@ -895,7 +940,7 @@ phases:
         - tests/behaviour/contract-compatibility.test.ts  # access: write, edit: add
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
-        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the writer-role enum's new exports join the contract inventory)
+        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the widened grammar value's new exports — the scope values, forms and exemptions allocation reads — join the contract inventory)
       folders:
         - tests/fixtures/contract/migrate  # access: write, edit: add
     interactions:
@@ -928,10 +973,12 @@ phases:
     title: "The contract family and its write path under T1's transaction, with contract joining the prompt-required set as the thirty-fourth"
     kind: delivery
     summary: "compose the six contract verbs over the delivered transaction, append contract.written and change.classified through the delivered capsule runtime, refuse a legacy file and a forbidden role, and move the prompt-required set from 34 to 35"
-    # AC ownership (15): AC-F2-1, AC-F2-2, AC-F2-3, AC-F2-4, AC-F2-5, AC-F2-6,
+    # AC ownership (14): AC-F2-1, AC-F2-2, AC-F2-3, AC-F2-4, AC-F2-5, AC-F2-6,
     # AC-F2-7, AC-F7-1, AC-F7-2, AC-F7-3, AC-F7-4, AC-F10-1 (the earlier-file
     # refusal), AC-F10-5 (this change's own folder reads and its earlier files
-    # refuse a write), AC-G1-6 and AC-G1-8.
+    # refuse a write) and AC-G1-6. AC-G1-8 is NOT named here: the write-transaction
+    # roll-up's last named component is AC-F7-5, which lands in phase 5, so the
+    # ledger assigns AC-G1-8 there and phase 5's paragraph names it.
     # TC ownership (18): TC-CLI-001 (`contract-cli-set`), TC-CLI-002
     # (`contract-cli-add`), TC-CLI-003 (`contract-cli-revise`), TC-CLI-004
     # (`contract-cli-classify`), TC-CLI-005 (`contract-cli-show`), TC-CLI-006
@@ -1130,7 +1177,6 @@ phases:
         - doc/quality/test-specs/test-spec-loop-supervision.md  # access: write, edit: modify
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
-        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the contract family's new exports join the contract inventory)
       folders:
         - tests/fixtures/contract/write  # access: write, edit: add
         - tests/fixtures/contract/events  # access: write, edit: add
@@ -1184,48 +1230,76 @@ phases:
   - id: 5
     title: "The contract-as-scope bridge: a contract-only change's work paths are its declared scope"
     kind: delivery
-    summary: "project the contract's declared work paths with their edit values as the change's declared scope for the commit primitive, phase complete, lint plan, the ceremony tier and dod_check, and prove it end to end in a temporary repository"
-    # AC ownership (1): AC-F7-5.
+    summary: "project the contract's declared work paths with their edit values as the change's declared scope for the commit primitive, phase complete, lint plan, the plan verdicts and the ceremony tier, as one live end-to-end rehearsal"
+    # AC ownership (2): AC-F7-5 and AC-G1-8. AC-G1-8 is the write-transaction
+    # roll-up AC-F7-1..AC-F7-5, and its last named component is AC-F7-5, so the
+    # roll-up follows it here and phase 4's paragraph names it no longer. The
+    # ledger and this paragraph agree: phase 4 owns 14 ACs, this phase owns 2.
     # TC ownership (1): TC-WRITE-006 (`tests/behaviour/contract-scope-bridge.test.ts`).
     # DM-10. F-7, F-10. Spec v1.4 added this criterion after DoR finding 2. It
     # sits in the spec's F-7 write-transaction section, directly after the
     # write path it reads, and it is its own phase because it is a read-side
-    # projection with six consumers, none of which phase 4 edits except the
-    # composition, and because its proof is an end-to-end rehearsal that needs
-    # a contract the family has already written.
+    # projection with four tool consumers, none of which phase 4 edits except
+    # the composition, and because its proof is an end-to-end rehearsal that
+    # needs a contract the family has already written.
     #
     # WHY IT EXISTS. The delivered commit primitive stages an untracked file
     # only inside a scope declared by `chg-<ref>-plan.yaml`
     # (`packages/adapters/src/file/plan-artifact.ts` is the scope reader; with
     # no plan the scope is `plan-absent`, the change folder only), and
     # `phase complete` (`packages/cli/src/commands/phase.ts` line 400), `lint
-    # plan`, the ceremony tier and dod_check read the plan artifact. A change
-    # delivered on a contract alone therefore could not commit a new file, and
-    # every change after this one would run degraded.
+    # plan`, the plan verdicts and the ceremony tier read the plan artifact. A
+    # change delivered on a contract alone therefore could not commit a new
+    # file, and every change after this one would run degraded.
+    #
+    # THE WITHDRAWN CONSUMERS (spec v1.6, DM-10, DEC-22; DoR findings 5 and 6).
+    # The scheduler and the queue are NOT consumers of this projection in this
+    # change and no phase declares them: the queue reads its injected
+    # `plans: {}` facts, so a contract-only change still resolves `plan-absent`
+    # (weight `heavy`, code `plan.artifact.missing`, source `plan-absent`) until
+    # a later ticket wires the plan seam, and the scheduler has no contract
+    # input. That is the stated consequence, not a gap this phase closes: the
+    # projection serves the four tool consumers above, and `dod_check` reads it
+    # as `pm.md` step 9 — a prompt rule, whose prompt half is phase 11's.
     #
     # What moves here, and why it must move together:
     #   - `packages/core/src/domain/contract-scope.ts` (new): the pure
     #     projection of a contract's `work` paths, each with its `edit`, into
     #     declared scope entries, and the origin disclosure `contract` as
-    #     against `plan`. It reads no filesystem.
+    #     against `plan`. It reads no filesystem, implements the DM-10 field
+    #     table (schemaVersion; workItemRef; the pm-notes-variant `tier.name`
+    #     with canonical 1..11 `tier.phases`; and each phase's `id`, `title`,
+    #     `kind: delivery`, `leaseClass: lease-taking`, classified `scope`,
+    #     `leases`, `weightClass` and `doneArtifacts`), and invents no omitted
+    #     optional field.
     #   - `packages/adapters/src/file/plan-artifact.ts`: the phase-centric
     #     scope source resolves the contract projection when a change folder
     #     holds a contract; once a contract exists it wins, so a folder holding
     #     both reads the contract and a migrated change's leftover plan is never
     #     its scope source (DEC-22); a folder holding neither stays
     #     `plan-absent`.
-    #   - The consumers read the same projection and disclose its origin: the
-    #     commit primitive (`packages/cli/src/commands/commit.ts`, lines 154
+    #   - The four tool consumers read the same projection and disclose its
+    #     origin: the commit primitive
+    #     (`packages/cli/src/commands/commit.ts`, lines 154
     #     and 388 to 433: `degradedScope` gains the contract origin beside
     #     `plan-absent`), `phase complete` (`packages/cli/src/commands/phase.ts`),
     #     `lint plan` (`packages/cli/src/commands/lint.ts` and
     #     `packages/core/src/domain/plan-validate.ts`, which answers
-    #     `plan.artifact.missing` for a folder without a plan today), the
+    #     `plan.artifact.missing` for a folder without a plan today), and the
     #     ceremony tier (`packages/core/src/domain/ceremony-tier.ts` and its
-    #     plan read in `packages/adapters/src/file/ceremony-tier-context.ts`),
-    #     and dod_check, whose read is the `phase` family's projection. The
-    #     disclosure shape is declared once in
-    #     `packages/core/src/contracts/commit.ts`.
+    #     plan read in `packages/adapters/src/file/ceremony-tier-context.ts`).
+    #     The disclosure shape is declared once in
+    #     `packages/core/src/contracts/commit.ts`: `scopeSource` and
+    #     `degradedScope` read `"contract-projection"`, widening
+    #     `CommitEnvelopeData.degradedScope` and `COMMIT_SCOPE_SOURCES`.
+    #   - The lifecycle mapping (DM-10), stated and proven, not widened:
+    #     `delivery` resolves to the projected work paths, while
+    #     `specification`, `test_planning` and `delivery_planning` stage the
+    #     contract file in the change folder — the first two have no lifecycle
+    #     plan kind and the third maps to a `planning` phase the projection never
+    #     emits, so each stages `plan-absent`, where the changed file is the
+    #     contract file and no work path is admissible. No lifecycle kind is
+    #     added.
     #   - `packages/cli/src/edge.ts` composes the scope source
     #     (`readPlanArtifact` at lines 921 and 3758); `packages/core/src/index.ts`
     #     re-exports the projection and the disclosure type.
@@ -1289,9 +1363,9 @@ phases:
     exitCriteria:
       - "every verify line exits 0, including the three touched layers run whole"
       - "the scope source reads the contract's work paths with their edit values as the declared scope of a contract-only change and discloses the origin as contract rather than a plan (TC-WRITE-006 step 1)"
-      - "a file inside a declared path is staged by the delivered commit primitive and committed, and the four lifecycle phases specification, test_planning, delivery_planning and delivery complete against the projection in the temporary repository (steps 2 and 3)"
+      - "a file inside a declared path is staged by the delivered commit primitive and committed; in the temporary repository the four lifecycle phases resolve their scope explicitly — `specification`, `test_planning` and `delivery_planning` stage the contract file in the change folder, and `delivery` stages a file inside the contract's work paths (steps 2 and 3)"
       - "a file outside every declared path is refused with the delivered scope refusal, with zero staged bytes outside the scope and no commit (step 4)"
-      - "lint plan, the ceremony tier and dod_check read the same projection with the contract-origin disclosure, and no plan artifact is created (step 5)"
+      - "lint plan, the plan verdicts and the ceremony tier read the same projection with `scopeSource` and `degradedScope` `\"contract-projection\"`, no plan artifact is created, and no phase claims the withdrawn scheduler or queue as a reader (step 5)"
       - "the live working tree, the live state root and the live index are unchanged (step 6)"
       - "a change with a plan artifact keeps byte-identical commit, phase, lint and tier behaviour, and a folder holding neither artifact still reads plan-absent"
 
@@ -1853,8 +1927,9 @@ phases:
     # TC ownership (5): TC-INV-001 (`tests/checks/contract-agent-inventory.test.ts`),
     # TC-INV-002 (`tests/structure/contract-seat-inheritance.test.ts`),
     # TC-INV-003 (`tests/checks/contract-roster-pins.test.ts`), TC-INV-005
-    # (`tests/checks/contract-plugin-current.test.ts` and, since test plan
-    # v1.2, `tests/checks/milestone-prompts.test.ts`), TC-INV-006
+    # (`tests/checks/contract-plugin-current.test.ts`,
+    # `tests/checks/milestone-prompts.test.ts` and, since test plan v1.4,
+    # `tests/checks/contract-prompt-surfaces.test.ts`), TC-INV-006
     # (`tests/checks/prompt-conformance.test.ts`, extended).
     # NFR-13 and NFR-16 are guarded here. DM-9, DEC-12, DEC-13, RSK-2,
     # Appendix E.
@@ -1872,10 +1947,24 @@ phases:
     #     `readiness-reviewer.md` (1), `meeting-organizer.md` (1); the lifecycle
     #     prompts whose `required` lists will name the contract family and
     #     `preflight`: `pm.md`, `coder.md` and `.opencode/commands/run-plan.md`
-    #     (admission re-runs the preflight). The remaining definitions that name
-    #     the three earlier documents by file (`reviewer.md`, `doc-syncer.md`,
-    #     `sync-docs.md`, `review.md`, `review-deep.md`, `plan-decision.md`,
-    #     `write-decision.md`) are declared CONDITIONAL:
+    #     (admission re-runs the preflight).
+    #   - THE FIVE PROMPT SURFACES ARE ALL REQUIRED (AC-F7-5; DoR finding 3).
+    #     `pm.md` (DoD step 9), `coder.md`, `.opencode/commands/run-plan.md`,
+    #     `.opencode/agents/reviewer.md` and `.opencode/agents/doc-syncer.md`
+    #     each stop locating `chg-<workItemRef>-plan.yaml` by name and read the
+    #     plan source through the phase-5 projection instead, so each works for
+    #     a plan-only and for a contract-only change. None of the five is
+    #     conditional: deferring a surface to a read-and-classify decision is
+    #     exactly what let two of them stay stale. The new
+    #     `tests/checks/contract-prompt-surfaces.test.ts` holds one case per
+    #     surface — `pm.md DoD step 9 reads the contract projection`,
+    #     `coder.md reads the contract projection`, `run-plan.md reads the
+    #     contract projection`, `reviewer.md reads the contract projection` and
+    #     `doc-syncer.md reads the contract projection` — and no case passes on
+    #     a surface that still names the plan file.
+    #   - The remaining definitions that name the three earlier documents by
+    #     file (`sync-docs.md`, `review.md`, `review-deep.md`,
+    #     `plan-decision.md`, `write-decision.md`) are declared CONDITIONAL:
     #     `@toolsmith` edits one only if it teaches the three-document shape as
     #     the only shape, and records the per-file classification in the exit
     #     evidence; the compatibility reader keeps every reader working on
@@ -2004,13 +2093,13 @@ phases:
         - .opencode/agents/readiness-reviewer.md  # access: write, edit: modify
         - .opencode/agents/meeting-organizer.md  # access: write, edit: modify
         - .opencode/agents/coder.md  # access: write, edit: modify
-        - .opencode/agents/reviewer.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
-        - .opencode/agents/doc-syncer.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
+        - .opencode/agents/reviewer.md  # access: write, edit: modify; required: reads the plan source through the contract projection (AC-F7-5)
+        - .opencode/agents/doc-syncer.md  # access: write, edit: modify; required: reads the plan source through the contract projection (AC-F7-5)
         - .opencode/commands/write-contract.md  # access: write, edit: add
         - .opencode/commands/write-spec.md  # access: write, edit: delete
         - .opencode/commands/write-plan.md  # access: write, edit: delete
         - .opencode/commands/write-test-plan.md  # access: write, edit: delete
-        - .opencode/commands/run-plan.md  # access: write, edit: modify
+        - .opencode/commands/run-plan.md  # access: write, edit: modify; required: reads the plan source through the contract projection (AC-F7-5)
         - .opencode/commands/sync-docs.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/commands/review.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/commands/review-deep.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
@@ -2058,6 +2147,7 @@ phases:
         - tests/structure/contract-seat-inheritance.test.ts  # access: write, edit: add
         - tests/checks/contract-roster-pins.test.ts  # access: write, edit: add
         - tests/checks/contract-plugin-current.test.ts  # access: write, edit: add
+        - tests/checks/contract-prompt-surfaces.test.ts  # access: write, edit: add (one case per prompt surface: pm.md DoD step 9, coder.md, run-plan.md, reviewer.md, doc-syncer.md)
       folders:
         - .ados-claude  # access: write, edit: modify; regenerated by scripts/build-claude-plugin.sh, never hand-edited
         - tests/fixtures/contract/inventory  # access: write, edit: modify
@@ -2087,6 +2177,7 @@ phases:
       - "bun test tests/checks/prompt-conformance.test.ts"
       - "bun run scripts/checks/prompt-conformance.ts"
       - "bun test tests/checks/contract-plugin-current.test.ts"
+      - "bun test tests/checks/contract-prompt-surfaces.test.ts"
       - "./scripts/build-claude-plugin.sh"
       - "bash scripts/.tests/test-build-claude-plugin.sh"
       - "bun run scripts/checks/v1-frontmatter.ts"
@@ -2109,7 +2200,8 @@ phases:
       - "the harness-seat-binding check prints 0 findings over 24 roster agents; every live roster pin reads 24; the memory map index carries a row for both new roles and the memory lint is green"
       - "the retired writer literals are in the retired and forbidden sets, a planted reintroduction of spec-writer fails the scan, the allowed-command and lifecycle lists name contract and preflight, and the agent-file count reads 24 with the command-file count equal to the delivered surface (TC-INV-006)"
       - "AGENTS.md and .opencode/README.md do not list the retired writers and do list the contract author and the acceptance author; no definition under .opencode delegates to a retired agent"
-      - "the per-file classification of the conditional definitions is recorded in the phase's pm-notes evidence, naming each file edited and each left byte-unchanged"
+      - "the per-file classification of the five definitions left conditional (`sync-docs.md`, `review.md`, `review-deep.md`, `plan-decision.md`, `write-decision.md`) is recorded in the phase's pm-notes evidence, naming each file edited and each left byte-unchanged; reviewer.md and doc-syncer.md are not in that set"
+      - "the five prompt surfaces `pm.md` (DoD step 9), `coder.md`, `run-plan.md`, `reviewer.md` and `doc-syncer.md` each read the plan source through the contract projection and none locates `chg-<workItemRef>-plan.yaml` by name, proven by one passing case per surface in tests/checks/contract-prompt-surfaces.test.ts (AC-F7-5, TC-INV-005)"
       - "write-spec, write-test-plan and write-plan are retired, /write-contract delegates to contract-author, no command definition binds a retired agent, and AGENTS.md and .opencode/README.md agree with .opencode/commands/ at 18 definitions (AC-F9-1)"
       - "the milestone prompt check reads contract-author.md, which writes milestone as the tracker milestone title verbatim when the ticket carries one, equal to the pm-notes value, with none only under the existing exemption and never an invented one, and no suite reads a retired definition by path (AC-F9-5)"
 
@@ -2170,7 +2262,7 @@ phases:
       - "this phase's own verify lines exit 0 and no production file is authored by it"
       - "the readiness-review directory is declared and carries every DoR iteration record, so no readiness artifact is undeclared"
       - "no review verdict is needed or recorded here: the review is phase 14's, after the registration commit of lifecycle 7"
-      - "the doc-sync handoff names every page spec section 16 requires, the three new pages, and every new page's registry entry and index row"
+      - "the doc-sync handoff names every page spec section 16 requires and the three new pages, with each new current-truth page's registry entry and its one doc/00-index.md row, and each new M6 reference page's registry entry and help-coverage row"
       - "the declared post-merge observations are recorded as observations, not as passing results"
 
   - id: 13
@@ -2259,6 +2351,30 @@ phases:
     #     is a maintained concept document outside the prompt-conformance scan
     #     roots, not imported design-pack material, so its rows become the two
     #     new roles.
+    #   - THE TWO TIER-SOURCE PAGES (DoR findings 6 and 12). Neither claims a
+    #     third tier vocabulary; both state the plan source at the delivered
+    #     `plan-artifact` seam.
+    #     `doc/spec/features/feature-ceremony-runner.md` §3.8 says the tier
+    #     input is `delivery.plan.v1`'s required `tier`. It must say the tier
+    #     input is the plan source: a plan document where one exists, and
+    #     otherwise — whenever a contract exists — the DM-10 projection, whose
+    #     `tier.name` is the change's own pm-notes `variant` (absent or invalid
+    #     reads `full`) and whose `tier.phases` are canonical 1..11 indices,
+    #     never `PH-<nn>` work ordinals. It keeps exactly two delivered sources
+    #     (the plan source and the recorded variant), the variant governs, and
+    #     no `tier-mismatch` arises from a projected tier because the
+    #     projection derives its name from the same variant.
+    #     `doc/spec/features/feature-scheduling-engine.md` says `tier-known`
+    #     "falls back to the triage-label proxy only when no plan artifact
+    #     exists" and that "an invalid, unreadable, or absent plan resolves to
+    #     `heavy`". It must say instead that the queue's plan facts are injected
+    #     and composed empty (`plans: {}`), so no change resolves a plan fact at
+    #     the delivered seam yet and a contract-only change still resolves
+    #     `plan-absent` (weight `heavy`, code `plan.artifact.missing`, source
+    #     `plan-absent`) until a later ticket wires the plan seam; the scheduler
+    #     has no contract input. The projection serves the ceremony tier, `lint
+    #     plan`, the commit primitive and `phase complete`, not the queue, and
+    #     the page claims no scheduler or queue read of it.
     #   - ORDERING, STATED (spec section 18 "Documentation registration
     #     ordering"). `@doc-syncer` authors the pages in the working tree during
     #     `system_spec_update` and does not commit them alone. ONE standalone
@@ -2302,6 +2418,7 @@ phases:
         - doc/spec/features/feature-autonomous-delivery.md  # access: write, edit: modify
         - doc/spec/features/feature-external-researcher.md  # access: write, edit: modify
         - doc/spec/features/feature-milestone-governance.md  # access: write, edit: modify
+        - doc/spec/features/feature-ceremony-runner.md  # access: write, edit: modify (its §3.8 tier-source row: the tier reads the plan source, projected from the contract whenever a contract exists)
         - doc/guides/change-lifecycle.md  # access: write, edit: modify
         - doc/guides/opencode-agents-and-commands-guide.md  # access: write, edit: modify
         - doc/guides/opencode-model-configuration.md  # access: write, edit: modify
@@ -2326,7 +2443,8 @@ phases:
         - doc/planning/oss-tooling/milestones/m1/commands/commit.md  # access: write, edit: modify (the commit scope source gains the contract projection)
         - doc/planning/oss-tooling/milestones/m1/commands/phase.md  # access: write, edit: modify (the completion's staging scope gains the contract projection)
         - doc/planning/oss-tooling/milestones/m1/man-page.md  # access: write, edit: modify (the top-level description of the scope source)
-        - doc/spec/features/feature-commit-primitive.md  # access: write, edit: modify (the scope source resolves the contract when no plan exists; `plan-absent` keeps its meaning)
+        - doc/spec/features/feature-commit-primitive.md  # access: write, edit: modify (the scope source resolves the contract whenever a contract exists, including beside a leftover plan; `plan-absent` keeps its meaning for a folder holding neither)
+        - doc/spec/features/feature-scheduling-engine.md  # access: write, edit: modify (its tier-known and weight rules: the queue's injected plan facts stay empty, so a contract-only change still queues plan-absent, weight heavy, until a later ticket wires the seam)
         - README.md  # access: write, edit: modify
         - doc/planning/concepts/memory-autonomy-and-visibility.md  # access: write, edit: modify
         - doc/planning/oss-tooling/cli-command-registry.md  # access: write, edit: modify
@@ -2352,10 +2470,11 @@ phases:
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
       - "every verify line exits 0; the identifier lint reports 0 findings over the populated scan.contracts and a missing declared contract is a scan finding (TC-ID-005, TC-DOCS-003)"
-      - "every new page is registered in scripts/checks/forbidden-literals.registry.json and carries exactly one doc/00-index.md row, in the same commit that carries the page, proven with four mutants, and the registration step wrote no page body (TC-DOCS-002)"
+      - "every new current-truth page under `doc/spec/**` gains its `scripts/checks/forbidden-literals.registry.json` entry and exactly one `doc/00-index.md` row in the commit that carries it; every new M6 reference page gains its registry entry and its `tests/fixtures/help-guide/coverage.json` help-coverage row in the phase that adds it, and takes a `doc/00-index.md` row only when it is current truth; the split is proven with four mutants and the registration step wrote no page body (TC-DOCS-002, AC-F12-2)"
       - "one contract shape and one schema are shipped, the contract author exists, the two writers are retired, the acceptance author ships no test-plan artifact, and the lifecycle and prompts require no separate test plan or plan for a change after this one, this change's own folder being the declared exception (TC-DOD-001)"
       - "the eleven phase names and the phase family are byte-identical to the merge base, no document in this change claims a rename, and a planted rename fails the case (TC-LIFE-001)"
       - "exactly three new pages exist under doc/spec/features and every reconciled page states the one-contract process with the eleven phase names kept; the doc distribution guard is green"
+      - "the ceremony runner's §3.8 and the scheduling engine state the tier and weight source per the plan-source projection: the ceremony tier reads the projected tier whenever a contract exists, while the queue's injected plan facts stay empty, so a contract-only change still queues plan-absent with weight heavy; neither page claims a scheduler or queue read of the projection"
       - "the three legacy templates remain in the tree as the reconciled legacy-shape reference and tests/checks/milestone-artifacts.test.ts is green; the root README.md, doc/documentation-handbook.md, the definition-of-ready and definition-of-done guides and the ceremony-runner guide name no retired writer or command and state the contract as the artifact a reader checks"
 
   - id: 14
