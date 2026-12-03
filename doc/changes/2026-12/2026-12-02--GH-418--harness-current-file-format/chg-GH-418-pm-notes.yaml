@@ -17,7 +17,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-03T10:28:26.555Z }
   delivery: { started: null, completed: 2026-12-03T11:15:47.587Z }
   system_spec_update: { started: null, completed: 2026-12-03T11:26:42.423Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-03T14:08:03.568Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -673,11 +673,12 @@ notes:
       `tests/checks/v1-frontmatter.test.ts`, and the brand literal, which
       `forbidden-literals` refuses on every `doc/spec/**` page; the page names
       the V1-frontmatter invariant and describes its findings without quoting
-      either label, or TC-GH418-016 fails at review. The `install status` definitions-revision
-      report is OUTSTANDING under #415 and is claimed nowhere in any page, note
-      or release text. Not declared, on purpose: `doc/decisions/**`, older
-      change folders, and the inception/planning-concept pages that carry a
-      singular path — a hit there is reported, never fixed.
+      either label, or TC-GH418-016 fails at review. The `install status`
+      definitions-revision report is OUTSTANDING under #415 and is claimed
+      nowhere in any page, note or release text. Not declared, on purpose:
+      `doc/decisions/**`, older change folders, and the
+      inception/planning-concept pages that carry a singular path — a hit there
+      is reported, never fixed.
     type: info
     date: "2026-12-03"
   - text: >-
@@ -712,10 +713,10 @@ notes:
       assertion withdrawal of this phase — and the suite keeps the two global
       strings plus a negative row check; the release note (the changeset body)
       states global destinations only and says "prior singular agent/ and
-      command/ directories"; `doc/spec/features/feature-install-lifecycle.md`
-      no longer claims `--local` equivalents; TC-GH418-025 is updated to the
-      global strings and the absence of any local-destination claim. No other
-      AC, TC or delivered assertion moves.
+      command/ directories"; `doc/spec/features/feature-install-lifecycle.md` no
+      longer claims `--local` equivalents; TC-GH418-025 is updated to the global
+      strings and the absence of any local-destination claim. No other AC, TC or
+      delivered assertion moves.
     type: decision
     date: "2026-12-03"
   - text: >-
@@ -772,16 +773,15 @@ notes:
       with the pair `"tools":` / `  webfetch: false` inserted before the closing
       frontmatter of `.opencode/agents/coder.md` makes the invariant exit 1 with
       `definition.frontmatter.v1-key: .opencode/agents/coder.md:10: tools is a
-      V1 frontmatter key; convert the file wholly to V2` and
-      `v1-frontmatter: 1 violation(s)`; before this phase the same probe exited
-      0 with "0 violation(s)". The delivered tree stays green at 45 files, 0
-      violations. F-3 (PROBE-B): widening the golden's reviewer `expectedRules`
-      without its V1 maps and applying the CI test's recompute comparison names
-      `reviewer` — the golden's own `tools`/`permission` maps now gate the
-      field in CI, so a field widened together with the file fails by agent
-      name. F-2: `bun run scripts/checks/forbidden-literals.ts` and
-      `pnpm check:forbidden-literals` both exit 0 and no `doc/spec` page
-      contains the brand literal.
+      V1 frontmatter key; convert the file wholly to V2` and `v1-frontmatter: 1
+      violation(s)`; before this phase the same probe exited 0 with "0
+      violation(s)". The delivered tree stays green at 45 files, 0 violations.
+      F-3 (PROBE-B): widening the golden's reviewer `expectedRules` without its
+      V1 maps and applying the CI test's recompute comparison names `reviewer` —
+      the golden's own `tools`/`permission` maps now gate the field in CI, so a
+      field widened together with the file fails by agent name. F-2: `bun run
+      scripts/checks/forbidden-literals.ts` and `pnpm check:forbidden-literals`
+      both exit 0 and no `doc/spec` page contains the brand literal.
     type: info
     date: "2026-12-03"
   - text: >-
@@ -791,14 +791,14 @@ notes:
       .ados-claude/agents/toolsmith.md"; the known template-subject behaviour
       F-18 records). The commit also carries plan revision 1.5, which the
       primitive staged and reported as scopeDrift (designated for the
-      phase-completion commit; it is the plan that declares this phase).
-      VERIFY RESULTS, all 24 lines run on this tree: the harness is opencode
-      v2.3.2 inside the pinned window; the invariant is green at 45 files and
-      the quoted-key probe exits 1 naming coder.md and tools; the three new
-      suites are 43/43; the changed suite batch is 41/41; test-install.sh is
-      64/64; test-uninstall.sh is 37/37; the help line, the changeset line,
-      the toolsmith single-list line, changesets-group, the additivity and
-      pre-check suites, forbidden-literals (plain and pnpm), privacy-literals,
+      phase-completion commit; it is the plan that declares this phase). VERIFY
+      RESULTS, all 24 lines run on this tree: the harness is opencode v2.3.2
+      inside the pinned window; the invariant is green at 45 files and the
+      quoted-key probe exits 1 naming coder.md and tools; the three new suites
+      are 43/43; the changed suite batch is 41/41; test-install.sh is 64/64;
+      test-uninstall.sh is 37/37; the help line, the changeset line, the
+      toolsmith single-list line, changesets-group, the additivity and pre-check
+      suites, forbidden-literals (plain and pnpm), privacy-literals,
       prompt-conformance, harness-seat-binding, ci-topology, ci-bindingness,
       script-surface, `pnpm typecheck`, `pnpm lint` and `pnpm format:check` are
       green; the plugin rebuild is 46 files, byte-identical on a second build,
@@ -807,10 +807,10 @@ notes:
       unchanged (30 -> 30); the malformed and the empty golden exit 3 with one
       line and no stack; `plan validate GH-418` is `valid` with
       `readyForDevelopment: true`; `git diff --check` is clean. No `pnpm test`
-      or `pnpm check` ran inside this phase. The F-1 and F-3 probes are
-      recorded in the probe note above. The lifecycle `review_fix` phase
-      completion and the review iteration-2 verdict are the PM's and were not
-      run here; the tree is handed to review iteration 2.
+      or `pnpm check` ran inside this phase. The F-1 and F-3 probes are recorded
+      in the probe note above. The lifecycle `review_fix` phase completion and
+      the review iteration-2 verdict are the PM's and were not run here; the
+      tree is handed to review iteration 2.
     type: info
     date: "2026-12-03"
   - text: >-
@@ -833,13 +833,13 @@ notes:
       `parsedTopLevelKeys` in `scripts/checks/v1-frontmatter.ts` and the
       declaration suite's three frontmatter readers (`frontmatterOf` and both
       `validate` sites) now call `parseYaml(..., { merge: true })`, so merge
-      keys are expanded exactly as the harness expands them. The preferable
-      half the review named is also implemented: a `<<` merge key in definition
+      keys are expanded exactly as the harness expands them. The preferable half
+      the review named is also implemented: a `<<` merge key in definition
       frontmatter is reported as a `definition.layout` finding (it only hides a
-      key), and a merged V1 key is reported at its own `<<:` line instead of
-      the block's first line. `tests/checks/v1-frontmatter.test.ts` gains four
-      arms (an agent key merged from a named alias, a directly anchored map and
-      a sequence of aliases; a command key merged from a named alias) plus an
+      key), and a merged V1 key is reported at its own `<<:` line instead of the
+      block's first line. `tests/checks/v1-frontmatter.test.ts` gains four arms
+      (an agent key merged from a named alias, a directly anchored map and a
+      sequence of aliases; a command key merged from a named alias) plus an
       untouched control that copies two delivered definitions and stays at no
       finding; `tests/checks/agent-declaration-surface.test.ts` gains the arm
       where a `permissions` list merged into the non-declaring `coder` fails
@@ -874,37 +874,36 @@ notes:
       exit 3 instead of skipping, and every message names the roster index or
       the agent it belongs to: "the harness roster element <n> is not an
       object", "the harness roster element <n> carries no string id", and "the
-      roster agent <id> carries a malformed rule at index <n>"; a non-array
-      rule list is exit 3 as well. `tests/checks/agent-resolution-fixture.test.ts`
+      roster agent <id> carries a malformed rule at index <n>"; a non-array rule
+      list is exit 3 as well. `tests/checks/agent-resolution-fixture.test.ts`
       gains three stub arms (a non-object roster element, an id-less roster
       element, and a non-object rule element on reviewer) that assert exit 3,
       the naming text, one line and no stack. F-24 (the purity allow-list could
       not see re-exports, dynamic imports or indented imports): the allow-list
       is now an `importSpecifiers` extraction anchored on leading whitespace and
-      both keywords, refusing nothing and matching `export ... from`,
-      `export * from`, bare and indented `import`, and `import(...)`; the suite
-      carries an arm for each of those four spellings. The comparator still
-      imports nothing, so no allow-list entry is needed.
+      both keywords, refusing nothing and matching `export ... from`, `export *
+      from`, bare and indented `import`, and `import(...)`; the suite carries an
+      arm for each of those four spellings. The comparator still imports
+      nothing, so no allow-list entry is needed.
     type: info
     date: "2026-12-03"
   - text: >-
-      PHASE-9 PROBE EVIDENCE (F-20 in both worlds, F-23 in the production
-      roster world), run on this tree. F-20 parser world: a scratch copy of the
-      definitions with `anchors: &a` / `  tools:` / `    webfetch: false` /
-      `<<: *a` inserted into `coder.md` and `anchors: &b` / `  subtask: true` /
-      `<<: *b` into `check.md` makes the invariant exit 1 with
+      PHASE-9 PROBE EVIDENCE (F-20 in both worlds, F-23 in the production roster
+      world), run on this tree. F-20 parser world: a scratch copy of the
+      definitions with `anchors: &a` / `  tools:` / `    webfetch: false` / `<<:
+      *a` inserted into `coder.md` and `anchors: &b` / `  subtask: true` / `<<:
+      *b` into `check.md` makes the invariant exit 1 with
       `definition.frontmatter.v1-key: .opencode/agents/coder.md:13: tools ...`,
-      the same for `commands/check.md:12: subtask`, two
-      `definition.layout: ... carries a YAML merge key (<<) at line ...`
-      findings, and `v1-frontmatter: 4 violation(s)`; before this phase the same
-      probe exited 0. The delivered tree stays green at 45 files, 0 violations.
-      F-20 production resolution world: the runner run with `--project` on the
-      same mutated copy exits 1 naming coder and its seven resolved rules
-      including `webfetch|*|deny`, so the harness applies the merged rule and
-      the invariant now flags it. F-23: the real v2.3.2 roster (33 resolved)
-      replayed faithfully through a stub exits 0; the same roster with a string
-      and an id-less object appended exits 3 with "the harness roster element 33
-      is not an object".
+      the same for `commands/check.md:12: subtask`, two `definition.layout: ...
+      carries a YAML merge key (<<) at line ...` findings, and `v1-frontmatter:
+      4 violation(s)`; before this phase the same probe exited 0. The delivered
+      tree stays green at 45 files, 0 violations. F-20 production resolution
+      world: the runner run with `--project` on the same mutated copy exits 1
+      naming coder and its seven resolved rules including `webfetch|*|deny`, so
+      the harness applies the merged rule and the invariant now flags it. F-23:
+      the real v2.3.2 roster (33 resolved) replayed faithfully through a stub
+      exits 0; the same roster with a string and an id-less object appended
+      exits 3 with "the harness roster element 33 is not an object".
     type: info
     date: "2026-12-03"
   - text: >-
@@ -922,47 +921,45 @@ notes:
       violation(s); (3) the merge-key probe on a scratch copy exits 1 naming
       coder.md, tools, check.md and subtask plus two `definition.layout` merge
       findings, and the runner's `--project` arm on the same copy exits 1 naming
-      coder and `webfetch|*|deny`, so the harness applies the merged rule and the
-      invariant flags it; (4) the three new suites are 48/48 (v1-frontmatter,
-      agent-declaration-surface, agent-resolution-fixture); (5) the captured
-      v2.3.2 roster (33 resolved) replayed faithfully exits 0 and the same
-      roster with a string and an id-less object appended exits 3 naming roster
-      element 33; (6) `forbidden-literals` (plain and `pnpm
+      coder and `webfetch|*|deny`, so the harness applies the merged rule and
+      the invariant flags it; (4) the three new suites are 48/48
+      (v1-frontmatter, agent-declaration-surface, agent-resolution-fixture); (5)
+      the captured v2.3.2 roster (33 resolved) replayed faithfully exits 0 and
+      the same roster with a string and an id-less object appended exits 3
+      naming roster element 33; (6) `forbidden-literals` (plain and `pnpm
       check:forbidden-literals`) and `privacy-literals` exit 0; (7)
       `doc-conformance` is 66/66; (8) the page carries no "added with this
       change" and its V1-frontmatter line states the merge scope; (9) the
       §16.1.1 `feature-delivery-lifecycle.md` row no longer requires
       ".opencode/commands/"; (10) `pnpm typecheck`, (11) `pnpm lint` and (12)
       `pnpm format:check` exit 0 (lint's 149 warnings are pre-existing
-      repository-wide and the five changed files are clean); (13) `plan
-      validate GH-418` is `valid` with `readyForDevelopment: true`; (14) `git
-      diff --check` is clean. `jaiship lint GH-418` answers `conforms`. No
-      `pnpm test` or `pnpm check` ran inside this phase; no gate is bypassed,
-      skipped, loosened or allowlisted, and no workflow file or pin changed. The
-      tree is handed to review iteration 3.
+      repository-wide and the five changed files are clean); (13) `plan validate
+      GH-418` is `valid` with `readyForDevelopment: true`; (14) `git diff
+      --check` is clean. `jaiship lint GH-418` answers `conforms`. No `pnpm
+      test` or `pnpm check` ran inside this phase; no gate is bypassed, skipped,
+      loosened or allowlisted, and no workflow file or pin changed. The tree is
+      handed to review iteration 3.
     type: info
     date: "2026-12-03"
   - text: >-
       PHASE-10 PM RULING, F-25 (the iteration-2 full-suite blocker, gate
-      regression), type decision. The PM RULES that the two phase-3 path
-      edits STAY: `scripts/ceo-loop.sh` and
-      `scripts/.tests/test-hook-regression.sh` keep
-      `.opencode/agents/ceo.md`, as AC-16 requires; they are not reverted.
+      regression), type decision. The PM RULES that the two phase-3 path edits
+      STAY: `scripts/ceo-loop.sh` and `scripts/.tests/test-hook-regression.sh`
+      keep `.opencode/agents/ceo.md`, as AC-16 requires; they are not reverted.
       ONLY the two `LEGACY_HOOK_FILES` digests in
-      `tests/structure/provider-surface.test.ts` (TC-PROFILE-033) are
-      re-pinned, to the delivered bytes: `scripts/ceo-loop.sh`
-      `a22114281a021163aa50938957e83e5d38f07311e0d1717477942d232a44cf22`
-      (was `ca99df7e...`) and `scripts/.tests/test-hook-regression.sh`
-      `a5f10f717a6bd879a82384081de2b9d3eac714770f9683e0f19b68a16e877314`
-      (was `67584d6f...`). No other digest changes and no assertion other
-      than the two pinned values changes; the only other edit is the
-      comment that states the sanctioned exception (the hook and its
-      regression suite stay byte-unchanged for the surface-rewiring work;
-      this change's definition-path move is the one recorded exception).
-      The aggregate is not run inside a plan phase by the plan's
-      convention; `pnpm check` at lifecycle phase 9 is where TC-PROFILE-033
-      and TC-GH418-040 run together, and this phase leaves the tree
-      gate-ready for it.
+      `tests/structure/provider-surface.test.ts` (TC-PROFILE-033) are re-pinned,
+      to the delivered bytes: `scripts/ceo-loop.sh`
+      `a22114281a021163aa50938957e83e5d38f07311e0d1717477942d232a44cf22` (was
+      `ca99df7e...`) and `scripts/.tests/test-hook-regression.sh`
+      `a5f10f717a6bd879a82384081de2b9d3eac714770f9683e0f19b68a16e877314` (was
+      `67584d6f...`). No other digest changes and no assertion other than the
+      two pinned values changes; the only other edit is the comment that states
+      the sanctioned exception (the hook and its regression suite stay
+      byte-unchanged for the surface-rewiring work; this change's
+      definition-path move is the one recorded exception). The aggregate is not
+      run inside a plan phase by the plan's convention; `pnpm check` at
+      lifecycle phase 9 is where TC-PROFILE-033 and TC-GH418-040 run together,
+      and this phase leaves the tree gate-ready for it.
     type: decision
     date: "2026-12-03"
   - text: >-
@@ -973,31 +970,49 @@ notes:
       doc/changes/2026-12/2026-12-02--GH-418--harness-cu…", the known
       template-subject behaviour F-18 records). The commit carries the
       provider-surface suite, this pm-notes file, and plan revision 1.7, which
-      appends phase 10; the primitive reported the plan as scopeDrift (it is
-      the plan that declares this phase). No other path changed. VERIFY
-      RESULTS, all 4 lines run on this tree: (1)
-      `bun test tests/structure/provider-surface.test.ts` is 6 pass, 0 fail,
-      12 expect() calls — before this phase it was 5 pass, 1 fail on
-      TC-PROFILE-033 (expected `ca99df7e...`, received `a2211428...`) — so
-      "the legacy hook and its regression suite are byte-unchanged" is
-      green; (2) the digest check passes as one shell assertion: both pins
-      equal the delivered bytes (`a22114281a02...` for `scripts/ceo-loop.sh`,
-      `a5f10f717a6b...` for `scripts/.tests/test-hook-regression.sh`), the
-      file holds exactly two distinct 64-hex digests, the non-comment content
-      with digests masked is identical to the base `ece89cdad`, and neither
-      script carries `.opencode/agent/` (both name `.opencode/agents/ceo.md`,
-      so AC-16's path edits are kept); (3) `plan validate GH-418` is
-      `valid` with `readyForDevelopment: true`; (4) `git diff --check` is
-      clean. The delivered digests were confirmed as path-only edits against
-      the base (`git diff ece89cdad` on the two scripts: 3 insertions, 3
-      deletions, exactly the three `.opencode/agent/ceo.md` to
-      `.opencode/agents/ceo.md` tokens). `forbidden-literals` was also run
-      and exits 0 at 7/7 scope classes, 0 violations, so the exception
-      comment's singular path phrase trips no gate. No `pnpm test` or
-      `pnpm check` ran inside this phase; the single aggregate runs at
-      lifecycle phase 9 (quality_gates), where TC-PROFILE-033 and
+      appends phase 10; the primitive reported the plan as scopeDrift (it is the
+      plan that declares this phase). No other path changed. VERIFY RESULTS, all
+      4 lines run on this tree: (1) `bun test
+      tests/structure/provider-surface.test.ts` is 6 pass, 0 fail, 12 expect()
+      calls — before this phase it was 5 pass, 1 fail on TC-PROFILE-033
+      (expected `ca99df7e...`, received `a2211428...`) — so "the legacy hook and
+      its regression suite are byte-unchanged" is green; (2) the digest check
+      passes as one shell assertion: both pins equal the delivered bytes
+      (`a22114281a02...` for `scripts/ceo-loop.sh`, `a5f10f717a6b...` for
+      `scripts/.tests/test-hook-regression.sh`), the file holds exactly two
+      distinct 64-hex digests, the non-comment content with digests masked is
+      identical to the base `ece89cdad`, and neither script carries
+      `.opencode/agent/` (both name `.opencode/agents/ceo.md`, so AC-16's path
+      edits are kept); (3) `plan validate GH-418` is `valid` with
+      `readyForDevelopment: true`; (4) `git diff --check` is clean. The
+      delivered digests were confirmed as path-only edits against the base (`git
+      diff ece89cdad` on the two scripts: 3 insertions, 3 deletions, exactly the
+      three `.opencode/agent/ceo.md` to `.opencode/agents/ceo.md` tokens).
+      `forbidden-literals` was also run and exits 0 at 7/7 scope classes, 0
+      violations, so the exception comment's singular path phrase trips no gate.
+      No `pnpm test` or `pnpm check` ran inside this phase; the single aggregate
+      runs at lifecycle phase 9 (quality_gates), where TC-PROFILE-033 and
       TC-GH418-040 run together; no gate is bypassed, skipped, loosened or
-      allowlisted, and no workflow file or pin other than the two named
-      digests changed.
+      allowlisted, and no workflow file or pin other than the two named digests
+      changed.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      CODE REVIEW, iteration 3 (evidence: code-review/review-iter-3.yaml): PASS.
+      No blocking finding, 0 critical, 0 high, 0 medium, 3 low (F-26 multi-line
+      static imports in the F-24 regex; F-27 an explicitly tagged `!!merge <<`
+      gets no layout finding; F-28 test-plan section 10 row hygiene) and 2 info
+      (F-29, F-30). The reviewer verified both iteration-2 blockers: F-20 with
+      seven production-resolution probes and a 26-spelling triage — every case
+      where the harness applies a merged key now makes a gate exit non-zero, and
+      each new arm is the single red test when the fix is removed; F-25 with the
+      provider-surface suite 6/6, both pins equal to the delivered bytes, the
+      file's non-comment content with digests masked identical to the base, the
+      three path edits kept, and `test-hook-regression.sh` 39/39. F-21 to F-24
+      are closed; all 19 iteration-1 findings remain closed. The reviewer ran
+      all 17 non-test `pnpm check` members green, the commit-range gate and
+      `plan validate`, plus tests/checks 1958/0, tests/structure 2148/0 and
+      tests/gate 124/0; the full `pnpm test` is the lifecycle quality-gates
+      step. The low/info findings are non-blocking; F-28 is closeout hygiene.
     type: info
     date: "2026-12-03"
