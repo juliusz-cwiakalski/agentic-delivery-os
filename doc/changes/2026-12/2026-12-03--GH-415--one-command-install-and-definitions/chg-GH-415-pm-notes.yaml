@@ -19,7 +19,7 @@ phases:
   system_spec_update: { started: null, completed: 2026-12-03T19:36:03.124Z }
   review_fix: { started: null, completed: 2026-12-03T19:42:30.205Z }
   quality_gates: { started: null, completed: 2026-12-03T20:59:24.898Z }
-  dod_check: { started: null, completed: null }
+  dod_check: { started: null, completed: 2026-12-03T21:01:18.860Z }
   pr_creation: { started: null, completed: null }
 
 notes:
@@ -678,4 +678,20 @@ notes:
       Non-blocking advisory: 25 duration-target rows over target (no failure).
       Quality gates cleared.
     type: info
+    date: "2026-12-03"
+  - text: >-
+      DoD check: all nine prior phases are completed (clarify_scope,
+      specification, test_planning, delivery_planning, dor_check, delivery,
+      system_spec_update, review_fix, quality_gates). Plan evidence: all 9 plan
+      phases carry a pm-notes entry (phases 1-8 "Plan phase ... complete", phase
+      9 "Review iteration 1 remediation executed (plan phase 9, commit
+      e73024b91)"). All 22 ACs are satisfied and traced by the test plan and the
+      reviewer (22/22, no orphan); the current-truth docs are reconciled with 0
+      remaining gaps (9 pages plus the remediation re-sync of 2); the changeset
+      is present and alone (one minor for the five fixed packages); TDR-0084 is
+      tracked (Proposed; owner acceptance at the PR); the tree is clean.
+      `jaiship verify change GH-415` answers partial only because dod_check and
+      pr_creation are still pending, which is expected at this point. dod_check
+      is cleared.
+    type: decision
     date: "2026-12-03"
