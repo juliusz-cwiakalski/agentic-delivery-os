@@ -16,7 +16,9 @@ const SCAN_FILES = [
   "packages/cli/src/commands/install.ts",
   "packages/cli/src/output/install-text.ts",
   "packages/adapters/src/file/install-destination.ts",
+  "packages/adapters/src/git/install-source.ts",
   "packages/core/src/domain/install-admission.ts",
+  "packages/core/src/domain/install-definitions.ts",
   "packages/core/src/domain/install-status.ts",
   "packages/core/src/contracts/install.ts",
 ] as const;
@@ -57,6 +59,16 @@ describe("TC-INST-014 no HTTP client and no build spawn in the install surface",
       production.indexOf("const installProgram"),
     );
     expect(compositionViolations(block)).toEqual([]);
+  });
+
+  test("the install source sibling takes its runner by injection and names no spawn default", () => {
+    // GH-415 TC-GH415-CON-005: the sibling is the scan target — never the
+    // runner's own module — and its injection point is the only runner source.
+    const source = readFileSync(join(ROOT, "packages/adapters/src/git/install-source.ts"), "utf8");
+    expect(compositionViolations(source)).toEqual([]);
+    expect(source).toContain("readonly runner: InstallSourceRunner");
+    expect(source).not.toContain("execFileSync");
+    expect(source).not.toContain("spawnSync");
   });
 
   test("a planted client and a planted spawn fail by name", () => {

@@ -1,0 +1,2616 @@
+# ---------------------------------------------------------------------------
+# GH-415: M4-S44: One command installs the product and its agent definitions,
+# and the global install follows the integration branch (M4)
+#
+# Plan revision v1.3 (2026-12-03): the review-iteration-1 remediation
+# (code-review/review-iter-1.yaml, FAIL, next_step EXECUTE_REMEDIATION_PHASE).
+# ONE delivery phase is APPENDED, id 9. Phase ids 1 to 8, their order, kinds,
+# scope entries and TC ownership are unchanged, so every id already delivered
+# stays stable. Six new cases take the next free number in their families and
+# the plan reads 9 phases, 22 ACs, 70 TCs (the prior 64 unchanged, six new).
+# Changelog, each row naming the finding it closes:
+#   - F-1 (high): THE CLAUDE PROJECTION IS RESTORED in scripts/install.sh.
+#     `do_global_definitions` runs the Claude projection whenever TOOL is
+#     `claude` or `all` BEFORE it returns on the delegation and managed-install
+#     arms, and only the OpenCode seed is gated on the managed-install state.
+#     On delegation the artifact's `install` runs only when TOOL includes
+#     `opencode` (the alternative the review allows, "the binary is the
+#     product", is not taken), and a TOOL=claude run never writes the OpenCode
+#     destination. Pinned tests: `--tool claude` and `--tool all` against a
+#     managed install and against a delegated equal artifact, asserting the
+#     selected harness's directory is written and the unselected one is not
+#     (TC-GH415-SHELL-012, TC-GH415-SHELL-013); the structural harness-scope
+#     scan gains the delegation and managed arms. The change is declared here
+#     so it is no longer scope drift against spec section 16.1.
+#   - F-5 (info): CLOSED WITH F-1. The help sentence stating that `--tool
+#     claude` and `--tool all` are the only writers of the Claude directory is
+#     corrected to the true contract: the selected harness only, the OpenCode
+#     seed gated on the managed-install state, and the artifact install run
+#     only when OpenCode is selected (TC-GH415-SHELL-014).
+#   - F-2 (medium): THE REVISION-MISMATCH DRY-RUN PLAN NAMES THE RESOLVED
+#     SOURCE. The revision-mismatch outcome carries the resolved candidate's
+#     actual commit, and the plan line reads "at <actual>, running <expected>"
+#     instead of "none resolved", so AC-13's named source revision is true of
+#     the plan that judges it (TC-GH415-LIFE-007).
+#   - F-3 (low): `DefinitionsDestination.outsideHome` IS SURFACED, never
+#     removed. One additive member carries the fact on the install outcome and
+#     the status group, and a "destination outside home" note appears on the
+#     definitions line and in the status group when it is true, as spec
+#     section 5.1.3 and NFR-8 require (TC-GH415-DEF-015).
+#   - F-4 (low): THE STATUS DESTINATION READ IS BOUNDED. With a readable
+#     definitions group the two destination directories are not listed; the
+#     absent/unknown distinction is derived from the recorded names' presence,
+#     so the read stays within NFR-4's recorded-entry bound (TC-GH415-STA-007).
+# Appended phase scope: scripts/install.sh,
+# packages/cli/src/commands/install.ts,
+# packages/core/src/domain/install-definitions.ts,
+# packages/core/src/domain/install-status.ts,
+# packages/core/src/contracts/install.ts (one additive member),
+# packages/cli/src/output/install-text.ts, the touched suites
+# (scripts/.tests/test-install.sh, tests/checks/install-launcher-installer
+# .test.ts, tests/structure/install-launcher.test.ts,
+# tests/checks/install-lifecycle-dryrun.test.ts,
+# tests/behaviour/install-definitions.test.ts,
+# tests/behaviour/install-status-definitions.test.ts,
+# tests/checks/install-destination-equality.test.ts), the test plan's new
+# case rows and section 10 log, and the two pages whose text changes
+# (doc/planning/oss-tooling/milestones/m4/commands/install.md and
+# doc/guides/local-install.md). No schema identifier, closed vocabulary,
+# command family, flag, error identity or exit code moves, and no delivered
+# assertion is rewritten to pass: each finding adds the missing arm.
+# ORDER: the phase is appended after the finalize declaration because the
+# lifecycle's review_fix reopens delivery on the same branch; the append keeps
+# every existing id stable, and the phase's dependsOn names the surfaces it
+# repairs. The lifecycles after it (quality_gates, dod_check, pr_creation) are
+# unchanged.
+#
+# Plan revision v1.2 (2026-12-03): the DoR iteration-2 remediation
+# (readiness-review/readiness-iter-2.md, NOT_READY; the delivery-planning
+# items the PM assigned are applied here, against spec v1.6 and test plan
+# v1.1, both unchanged since revision 1.1). Phase ids, order, kinds, scope
+# entries and the 22/22 AC and 64/64 TC mapping are unchanged. Changelog,
+# each row naming the finding it closes:
+#   - 1 (major, blocking): THE TWO-ARM SOURCE-DIRTY REMEDY LEAVES
+#     `install status`. Revision 1.1 put it into phase 3's remedy bullet
+#     "when the condition was produced by a source-dirty install", which
+#     `install status` cannot know: a `source-dirty` run writes nothing to
+#     the record group, the group carries no disposition or cause member,
+#     and status reads the record and the destination only. The sentence is
+#     deleted; the single-remedy rule (the one command, else the bootstrap
+#     path) and the "never conditions" paragraph stay, and the bullet now
+#     says in one clause why the two arms live on the INSTALL run's line
+#     only. The two arms remain where they belong: phase 2 step 6, N2, N4,
+#     the AC-22 exit criterion, escalation trigger 2, and the documentation
+#     pages that state the remedy (the reference page, the install model,
+#     the local install guide's reconciliation).
+#   - 5 (minor): THE STALE "UNTRACKED TDR-0084" NARRATIVE IS CORRECTED.
+#     The record is tracked: commit `6adf39061` added it to the change
+#     branch before revision 1.1 was authored, and the index carried its
+#     row from `923fbd378`. Every "untracked"/"staged in phase 1 because
+#     untracked" statement is replaced (PHASE ORDER, the declaration
+#     discipline, phase 1's summary, narrative, conditional list and exit
+#     criterion, phase 8's register note and Definition-of-Done line, N1,
+#     escalation trigger 11): the record is committed and Proposed, phase 1
+#     declares it in scope for a later edit only (conditional, like the
+#     index), and the index is tracked and clean. The staging blocker
+#     revision 1.0 existed for is closed; the changeset is now the one
+#     pre-gate obligation phase 1 carries.
+#   - 9 and 11 (nits, the plan halves): THE SITE LIST AND THE RANGE-ONLY ID.
+#     N6 and phase 5's branch bullet name `scripts/install.sh:43`, the
+#     header comment's one-liner at the frozen URL that the
+#     single-declaration scan meets. TC-GH415-STA-003, the one id that
+#     appeared only inside a range, is named in full in phase 3's ownership
+#     block, so every one of the 64 ids now has a full mention and a
+#     per-id grep finds its owner.
+#   - 3 (minor, the citation half only): phase 2's no-fall-through exit
+#     criterion cited TC-GH415-SRC-002 arm B as its proof; that arm proves
+#     the terminal read only. The citation now says so and names the
+#     resolved-candidate arm as TC-GH415-SRC-006's, pending in the test
+#     plan (the PM's route). No scope or mapping changes.
+# Not applied here, by the PM's assignment: finding 4 (landing the
+# onboarding guide's statements in plan phase 7 is optional and the guide
+# stays `@doc-syncer`'s, the declared transient standing as bounded),
+# findings 2, 6, 7 and 10 (specification and decision record), and the
+# test-plan halves of 3, 7, 8 and 9.
+# Counts after this revision: 8 phases, 22 ACs, 64 TCs (owners unchanged:
+# phase 1 two, phase 2 twenty-three, phase 3 eleven, phase 4 six, phase 5
+# twelve, phase 6 five, phase 7 none, phase 8 five).
+#
+# Plan revision v1.1 (2026-12-03): the DoR iteration-1 remediation
+# (readiness-review/readiness-iter-1.md, NOT_READY; its delivery-planning
+# findings 1, 2, 3, 10 and 15 and its advisory finding 7 are closed here, and
+# finding 9 is closed with this plan's finding I-1), aligned to
+# chg-GH-415-spec.md v1.6 and chg-GH-415-test-plan.md v1.1 (64 cases, every
+# id re-prefixed; TC-GH415-SRC-005 in two arms), both read in the working
+# tree at authoring time. Phase ids, order and kinds are unchanged. Changelog,
+# each row naming the finding it closes:
+#   - 1 (major, blocking): EVERY TC ID RE-PREFIXED with the change-scoped
+#     prefix (`TC-GH415-` before the family name, the numeric suffix
+#     unchanged) in the ownership ledger, every per-phase "TC ownership"
+#     block, the exit criteria, the escalation triggers and the placement
+#     notes; no old-prefixed id remains (ten of the old
+#     ids named delivered cases of other suites). The delivered ids this plan
+#     cites as anchors (TC-INST-014, 020, 046, 050, 060, 093 and 101) are not
+#     this change's and keep their names.
+#   - 2 (major, blocking): THE SOURCE-DIRTY REMEDY IS SPLIT BY ARM
+#     (phase 2 step 6, phase 3's remedy bullet, N2 and N4, the AC-22 exit
+#     criterion): revert the named paths so the source is clean at the running
+#     commit X, then re-run the same artifact's `install`, which installs X's
+#     set and advances the group; or commit them as a new commit Y, which
+#     moves HEAD past the running build, so the same artifact reports
+#     `revision-mismatch` naming X and Y and the remedy is to rebuild at Y
+#     (`bun run build:binary`) and run the new build's `install`, which
+#     installs Y's set (spec v1.6 AC-22 and section 5.1.2; TC-GH415-SRC-005).
+#   - 3 (major, blocking): THE ONBOARDING GUIDE IS DECLARED.
+#     doc/guides/onboarding-existing-project.md joins the DOC-UPDATE
+#     DECLARATION and phase 8's phase-7 list (owner phase 7, `@doc-syncer`;
+#     its two frozen-baseline one-liners at `:85` and `:159` and its `:87`
+#     unconditional definitions claim), and AC-8 now names both documented
+#     one-liners. Consequence, sequenced: TC-GH415-SHELL-004's document arms
+#     over README.md and the onboarding guide cannot be green in phase 5
+#     (README.md moves to the declared default in plan phase 7), so they are
+#     added to the shell suite in plan phase 7 and the case's owner is
+#     phase 8 (its script arm is proven in phase 5).
+#   - 7 (minor): THE NO-FALL-THROUGH RULE is stated where the plan describes
+#     source resolution (phase 2 step 1, N3, its exit criteria and the
+#     escalation trigger on the git reads): only a candidate that does not
+#     resolve to a stable checkout falls through; a resolved candidate's
+#     outcome is reported and no later candidate is tried; a read that cannot
+#     be performed is `unavailable` with cause `git-unreadable`, terminal; and
+#     the two reads are issued at most once each per run (exactly once when a
+#     candidate resolves, zero when none does), the NFR-3 wording of spec
+#     v1.6.
+#   - 9 (minor, with finding I-1): THE ADAPTERS SIBLING IS NAMED. The spec
+#     now declares packages/adapters/src/git/install-source.ts (conditional;
+#     the delivered index.ts the fallback) for the two reads, taking the
+#     runner by injection with no spawn or `execFile` token in its own text;
+#     it is declared in phases 1 and 2 (conditional in each) and named as
+#     TC-GH415-CON-005's scan target. I-1 is closed.
+#   - 10 (minor): THE PHASE-7 TRANSIENT, option (a) chosen for
+#     doc/guides/local-install.md: plan phase 7 lands the guide's pinned
+#     cadence lines (the statements TC-GH415-DOC-001 steps 1 to 3 assert)
+#     with their suite, so that page satisfies the GH-413 rule at the phase-7
+#     commit, and `@doc-syncer` keeps the rest of its reconciliation. The
+#     write-root split is not touched: it binds `@doc-syncer`'s roots, never a
+#     delivery phase's (the GH-416 precedent). The onboarding guide's two
+#     assertion arms stay a declared transient, strengthened below: that page
+#     is `@doc-syncer`'s by spec section 16.1 and by finding 3, so its arms
+#     are excluded from the phase-7 verify lines, unobservable by CI (the
+#     first push is lifecycle phase 11) and green at the gate.
+#   - 15 (nit): THE INDEX IS CONDITIONAL in phase 1: doc/decisions/
+#     00-index.md is tracked and clean (its row landed in `923fbd378`) and is
+#     declared only for the case its row needs a correction.
+# Counts after this revision: 8 phases, 22 ACs, 64 TCs (owners: phase 1 two,
+# phase 2 twenty-three, phase 3 eleven, phase 4 six, phase 5 twelve, phase 6
+# five, phase 7 none, phase 8 five).
+#
+# Plan revision v1.0 (2026-12-03). Derived from chg-GH-415-spec.md v1.4 (F-1
+# to F-11 and section 5.1, DM-1 to DM-7, NFR-1 to NFR-11, RSK-1 to RSK-14,
+# DEC-1 to DEC-13, OQ-1 to OQ-4, section 16.1, section 16.1.1, section 16.2,
+# AC-1 to AC-22, section 17.1, section 18, Appendices C, D and E),
+# chg-GH-415-test-plan.md v1.0 (64 cases in nine families under the ids
+# revision 1.1 re-prefixed; the section 3.6
+# delivery-order table; the section 6.3 fixtures F1 to F17; the section 7
+# case-to-file map; TQ-1 to TQ-6), doc/decisions/
+# TDR-0084-definitions-ownership-and-build-boundary.md (Proposed; C-1 to C-8,
+# DC-1 to DC-9, its Implementation Plan steps 1 to 8 and its stop-and-report
+# conditions) and chg-GH-415-pm-notes.yaml (the owner delivery notes and the
+# two staging notes), all read in the working tree at authoring time. Base
+# `aaf901ca6` (the GH-418 merge, the main-tools tip at intake); branch
+# `feat/GH-415/one-command-install-and-definitions`. Eight phases, ids 1 to 8:
+# phases 1 to 7 are `kind: delivery` and phase 8, the finalize declaration,
+# is `kind: planning`. The tier is `full`. Format precedents read for shape:
+# the GH-418 plan (the header fences, `dependsOn`, `verify`, `exitCriteria`)
+# and the GH-416 plan (the ownership ledger, the finalize phase, the
+# decision-record phase).
+#
+# PHASE ORDER is load-bearing.
+#   1 contracts first, additively (TDR-0084 step 1): the optional record
+#     group, the status group, the outcome member, the two closed
+#     vocabularies, the install git port's two declared local reads, the pure
+#     five-condition computation, AND the changeset, which must exist before
+#     any gate runs (step 7). The decision record TDR-0084 (step 8) is
+#     already committed on the change branch (`6adf39061`, beside its index
+#     row), so phase 1 declares it in scope for a later edit only. Every
+#     later phase consumes the contracts; no gate can run before the
+#     changeset exists.
+#   2 the definitions step on a replacing install (step 2): source resolution
+#     in the declared order, accepted only at the running commit AND clean
+#     against it, the two-rung destination, the by-name staged-rename copy
+#     rule with its `blocked` arm, adoption, the record group written after
+#     the artifact's destination is final, the dry-run plan, and the install
+#     text and help lines. The AC-22 dirty-source arm lands here, with the
+#     source resolution it proves: only a non-resolving candidate falls
+#     through (the normative order of spec v1.6 section 5.1.2), and the
+#     `source-dirty` remedy is split by arm (revert and re-run the same
+#     artifact at X; commit, read `revision-mismatch`, rebuild at Y).
+#   3 the status report (step 3): the five conditions in the declared order,
+#     judged from the record and the destination only, the remedy lines, the
+#     read-only posture, and the `install status` help entry.
+#   4 the artifact-agreement run's one added write class (DC-1, DC-3, DC-9):
+#     repair, adoption, the in-place record reconciliation, the write-nothing
+#     arm, and the completed `install` outcome member. The identical second
+#     install (AC-3) is an agreement run, so it is proven here.
+#   5 the shell installer (step 4): the declared default branch, branch and
+#     commit reporting, the length-independent delegation, the seed gate with
+#     its unresolvable-probe and foreign-content arms, the help statements;
+#     the shell uninstaller is declared for documentation only.
+#   6 the cross-surface proof (step 5, the part that needs every surface): the
+#     three-surface destination equality, the real artifact installing both
+#     artifact classes once, the removal boundary and the non-durable shell
+#     uninstall, the unchanged command surface, and one run of every new suite
+#     before the gate.
+#   7 the delivery-owned documentation (step 6, the write-root half that
+#     `@doc-syncer` cannot reach): the reference page, the install model,
+#     README.md and AGENTS.md, plus the test plan's execution log; and, by
+#     option (a) of DoR finding 10, the local install guide's pinned cadence
+#     lines with their suite, and README.md's arm of the shell suite's
+#     documented one-liner check (the onboarding guide's arm is the declared
+#     transient).
+#   8 the finalize declaration: the phase-7 reconciliation input (step 6), the
+#     changeset confirmation, the plan verdict, the Definition of Done and the
+#     release.
+#
+# THE PHASE CUT AGAINST THE SUGGESTED CUT. The suggested eight-phase cut
+# placed "tests and fixtures" in one phase after the code. This plan keeps the
+# eight ids and the order but applies the repository's own rule (GH-413, kept
+# by the GH-416 and GH-418 plans): a pinned surface moves in the same commit
+# as the code it pins, and every test case is authored by the phase that lands
+# the file it proves. So phases 1 to 5 declare and author their own suites and
+# fixtures, and phase 6 owns what cannot exist before every surface has
+# landed: the destination-equality suite (the lifecycle, the installer's seed
+# and the uninstaller's removal), the one real-artifact run, the removal
+# boundary, and the count pins. A code phase that landed without its suites
+# would leave the record, payload and help pins red at its own boundary and
+# green only two phases later; that is the locally-green, later-red commit the
+# declaration discipline below exists to prevent.
+#
+# OWNERSHIP LEDGER (22 ACs, 70 TCs: the prior 64 with their owners unchanged,
+# and six review-remediation cases owned by phase 9; each case is owned by
+# exactly one phase, the phase that completes it, and every AC is named by the
+# phase that proves it):
+#   phase 1  AC-16 (the record reads in both directions), AC-15 (contract
+#            basis: the closed vocabularies and the two reads, no identity),
+#            AC-20 (the changeset half): TC-GH415-CON-003, TC-GH415-GATE-001 (the
+#            changeset half; its gate half is phase 8's)
+#   phase 2  AC-1, AC-2 (the repair half on a replacing install), AC-4, AC-5,
+#            AC-11, AC-12 (no source, or a read that cannot be performed),
+#            AC-13 (the plan), AC-14 (the lifecycle half), AC-15
+#            (the `install --json` half), AC-21 (the lifecycle derivation),
+#            AC-22 (both arms: the revert at X; the commit through
+#            `revision-mismatch` and a rebuild at Y): TC-GH415-DEF-001, 003,
+#            007, 008, 010, 012, 013, 014; TC-GH415-SRC-001 to 006;
+#            TC-GH415-DEST-001, 002, 003, 004, 007; TC-GH415-LIFE-001;
+#            TC-GH415-CON-005, TC-GH415-CON-006, TC-GH415-CON-007
+#   phase 3  AC-2 (the `stale` report), AC-9, AC-15 (the `install status
+#            --json` half), AC-16 (the absent group reads `unknown`), AC-17,
+#            NFR-4, NFR-11: TC-GH415-STA-001 to 006 (TC-GH415-STA-003 named
+#            in full in phase 3's ownership block); TC-GH415-CON-002; TC-GH415-CON-004;
+#            TC-GH415-DEF-011 (its status step completes it); TC-GH415-LIFE-002;
+#            TC-GH415-DOC-003
+#   phase 4  AC-2 (the agreement-run repair), AC-3, AC-10, AC-13 (the
+#            `adopted` plan arm), DM-5: TC-GH415-DEF-002, TC-GH415-DEF-004, TC-GH415-DEF-005,
+#            TC-GH415-DEF-006, TC-GH415-DEF-009, TC-GH415-LIFE-006
+#   phase 5  AC-6 (the shell help), AC-7, AC-8 (the script's own declaration
+#            and one-liner), AC-14 (the
+#            `--tool` half), AC-18 (the shell uninstaller half), AC-19, AC-4
+#            (the seed's no-delete arm), NFR-7: TC-GH415-SHELL-001 to 003,
+#            TC-GH415-SHELL-005 to 011;
+#            TC-GH415-LIFE-004; TC-GH415-DOC-004
+#   phase 6  AC-18 (the re-creation arm), AC-21 (the three-root equality),
+#            AC-1 (the real artifact), AC-15 (the counts): TC-GH415-DEST-005,
+#            TC-GH415-DEST-006; TC-GH415-LIFE-003; TC-GH415-LIFE-005; TC-GH415-CON-001
+#   phase 7  no case is owned; the phase lands the pages and the two suites'
+#            document arms that TC-GH415-DOC-002 step 4, TC-GH415-DOC-001,
+#            TC-GH415-SHELL-004 and TC-GH415-DOC-003's gate half inspect
+#            (README.md's arm is green at this commit; the onboarding guide's
+#            is the declared transient)
+#   phase 8  AC-6 (the local install guide, after the reconciliation), AC-8
+#            (the onboarding guide's one-liners, after the reconciliation),
+#            AC-20 (the phase-7
+#            pages and the gate): TC-GH415-DOC-001 (its prose half, after the
+#            lifecycle's documentation phase), TC-GH415-DOC-002,
+#            TC-GH415-SHELL-004 (its script arm proven in phase 5 and its
+#            README arm green at the phase-7 commit; its onboarding-guide arm
+#            completes at the reconciliation), TC-GH415-GATE-001 (the
+#            gate half), TC-GH415-GATE-002, TC-GH415-GATE-003 (the aggregate and the CI
+#            run belong to lifecycle phases 9 and 11, to no plan phase)
+#   phase 9  the review-iteration-1 remediation: AC-14 (the shell-side
+#            `--tool` arm, which the review found regressed), AC-19 (the
+#            delegation arm), AC-6 (the corrected help), AC-13 (the
+#            revision-mismatch plan's source revision), AC-9 (the status
+#            group's destination), NFR-4, NFR-7, NFR-8: TC-GH415-SHELL-012,
+#            TC-GH415-SHELL-013, TC-GH415-SHELL-014; TC-GH415-LIFE-007;
+#            TC-GH415-DEF-015; TC-GH415-STA-007. No earlier case moves.
+#   total    AC 22 (each named by the phase that proves it)   TC 70
+#   NFR-1 phase 4; NFR-2 phases 2 and 5; NFR-3 phase 2; NFR-4 phases 3 and 9;
+#   NFR-5 phase 2; NFR-6 phases 1 and 3; NFR-7 phases 3, 5, 8 and 9;
+#   NFR-8 phases 2 and 9; NFR-9 phases 1 and 6; NFR-10 phase 2; NFR-11 phase 3.
+#
+# DOC-UPDATE DECLARATION (the DoR facet plan_doc_update_coverage). Every
+# documentation page this change touches, by the phase that lands it.
+#   Delivery-owned, phase 7, edited by `@coder` because `@doc-syncer`'s
+#   safety rule admits only `doc/00-index.md` and
+#   doc/{guides,overview,spec,contracts,domain,quality,ops,diagrams,decisions}
+#   (spec section 16.1, the write-root split):
+#     - doc/planning/oss-tooling/milestones/m4/commands/install.md: the
+#       reference page served by the help-coverage gate; the definitions step,
+#       the status group, the repair command, the no-delete rule, the
+#       destination root, the length-independent token comparison
+#     - doc/planning/oss-tooling/milestones/m4/install-model.md: the
+#       build-and-install flow as the one command from a clean checkout, the
+#       ownership (the lifecycle owns the installed definitions; the shell
+#       installer seeds only before a product exists; the shell uninstaller
+#       removes by name and is not durable on a managed host), the
+#       `source-dirty` limit, the build carrying no definitions
+#     - README.md: the one-liner's raw URL at `main-tools`, `--branch main`
+#       documented as the public-baseline selector (AC-8 names both
+#       documented one-liners; the README arm of TC-GH415-SHELL-004 steps 2
+#       and 3), and the install paragraph (the one command, `install
+#       status`, the declared default)
+#     - AGENTS.md: the branch-model paragraph's install cadence (build the
+#       artifact, run that artifact's `install`; the shell bootstrap follows
+#       `main-tools`, `main` selectable)
+#   Delivery-landed in plan phase 7 because a suite pins it (option (a) of
+#   DoR finding 10; the GH-413 rule and the GH-416 precedent; the write-root
+#   split binds `@doc-syncer`, never a delivery phase):
+#     - doc/guides/local-install.md, its pinned cadence lines only: the one
+#       command, `install status`, the repair command, the copy-by-name and
+#       no-delete rule, the destination root, the pull, build, run cadence,
+#       and no sentence that the shell installer refreshes the definitions
+#       (the statements TC-GH415-DOC-001 steps 1 to 3 assert). `@doc-syncer`
+#       owns the page's remainder (below).
+#   Phase 7 of the lifecycle, declared by plan phase 8 for `@doc-syncer`:
+#     - doc/spec/features/feature-install-lifecycle.md: section 3.4, 3.5, 3.6,
+#       3.7, 3.9, 3.13, 3.14, 4.1, 5, 6, 7 and 8 (the phrase table of spec
+#       section 16.1.1, row by row; the `:180` and `:186` agreement-run
+#       sentences TDR-0084 hands over by line)
+#     - doc/spec/features/feature-agents-and-commands.md
+#     - doc/spec/features/feature-doc-distribution-marker.md (its `:48`
+#       ownership paragraph)
+#     - doc/spec/features/feature-cli-entrypoint.md (the install family
+#       paragraph)
+#     - doc/guides/local-install.md, the remainder beyond the cadence lines
+#       plan phase 7 lands: the upgrade paragraph `:55`, the ownership split
+#       `:100` to `:102`, the shell installer `:118`, the removal order
+#       (`install uninstall` first, then the shell uninstaller), the
+#       clean-checkout requirement and the `source-dirty` remedy's two arms
+#     - doc/guides/onboarding-existing-project.md (DoR finding 3; spec
+#       section 16.1 and its section 16.1.1 row): both documented one-liners
+#       fetch the declared default branch (`:85` and `:159`, today the
+#       frozen public baseline), `--branch main` is documented as the
+#       public-baseline selector, and `:87`'s unconditional "installs all
+#       agent and command definitions globally" becomes the product's
+#       `install`, with the shell seed only before a product exists
+#     - doc/guides/opencode-agents-and-commands-guide.md
+#     - doc/overview/glossary.md ("definitions revision"; the install
+#       lifecycle family row `:262`)
+#     - doc/00-index.md (its `:65` install lifecycle row names the install
+#       surfaces)
+#   Not declared, on purpose: TDR-0048 and every other historical decision
+#   record (NG-9); older doc/changes/**; doc/planning/oss-tooling/milestones/
+#   m4/README.md and backlog.md (reported below, never edited unless `@pm`
+#   declares them); no doc/quality/test-specs/ page exists for the install
+#   lifecycle, so no coverage map is declared (finding I-3).
+#
+# DECLARATION DISCIPLINE (the commit primitive stages a NEW file only under a
+# declared scope and discloses a tracked edit outside scope as drift):
+#   - THE DECISION RECORD AND ITS INDEX (both tracked; DoR iteration-2
+#     finding 5): doc/decisions/
+#     TDR-0084-definitions-ownership-and-build-boundary.md was untracked when
+#     this plan's revision 1.0 was authored, which is why that revision
+#     staged it in phase 1. It is committed on the change branch since
+#     `6adf39061` (2026-12-03), and doc/decisions/00-index.md carried its row
+#     before that (`923fbd378`: the table row and the index paragraph) and is
+#     clean. Phase 1 therefore declares the record CONDITIONALLY, for a later
+#     edit only (the logic of iteration-1 finding 15 applied to the record),
+#     and the index CONDITIONALLY, for the one case its row needs a
+#     correction; an untouched file is an `undeclared-missing` observation,
+#     never a failure. The staging gap revision 1.0 existed to close is
+#     closed.
+#   - THE CHANGESET (TC-GH415-GATE-001): .changeset/
+#     gh-415-one-command-install-and-definitions-minor.md, exactly one new
+#     file, the five fixed-group packages at `minor`, `@delivery-os/testkit`
+#     absent, landed in phase 1 before any gate run.
+#   - every path this change creates or modifies is declared by the phase that
+#     lands it. Twelve files are declared by more than one phase because more
+#     than one phase edits them: packages/adapters/src/git/install-source.ts
+#     (1, 2; conditional in each), packages/cli/src/commands/install.ts (2,
+#     3, 4, 9), packages/cli/src/output/install-text.ts (2, 3, 4, 9),
+#     packages/cli/src/help.ts (2, 3), packages/cli/src/production.ts (1, 2),
+#     packages/core/src/contracts/install.ts (1, 2, 9),
+#     packages/core/src/domain/install-record.ts (1, 2, 4),
+#     packages/core/src/domain/install-status.ts (1, 3, 9),
+#     tests/behaviour/install-definitions.test.ts (2, 3, 4, 9),
+#     tests/checks/install-lifecycle-dryrun.test.ts (2, 3, 4, 9),
+#     scripts/.tests/test-install.sh (5, 7, 9), doc/guides/local-install.md (7,
+#     8, 9); plus the inventories and the two count suites, each conditional
+#     where marked. Phase 9 also re-declares scripts/install.sh (5, 9) and
+#     packages/core/src/domain/install-definitions.ts (2, 9), and adds the
+#     review-remediation suites it authors: tests/checks/
+#     install-launcher-installer.test.ts (5, 9), tests/structure/
+#     install-launcher.test.ts (5, 9), tests/behaviour/
+#     install-status-definitions.test.ts (3, 9), tests/checks/
+#     install-destination-equality.test.ts (6, 9), and the test plan's new
+#     case rows and section 10 log (7, 9).
+#   - every NEW file is declared by exact path, or by its folder when the test
+#     plan names the folder and not the file: tests/fixtures/install/
+#     definitions/ (phases 1, 2 and 3; the five fixtures the test plan's
+#     section 6.3 names land there, and a sibling fixture is in scope).
+#   - a file whose edit is conditional says so beside it. A conditional file
+#     left untouched is an `undeclared-missing` observation in `plan diff`,
+#     never a failure.
+#   - the change folder's own artifacts: the test plan is declared by phase 7
+#     for its section 10 execution log. The pm-notes and this plan are written
+#     by the `phase` and `commit` primitives and the PM and are not declared.
+#   - read, never edited, and therefore not declared: packages/core/src/
+#     domain/install-admission.ts (the delivered `checkoutPath`; finding I-2),
+#     packages/adapters/src/file/install-record.ts (the one staged record
+#     write), scripts/build-binary.ts (the build carries none; TC-GH415-CON-005's
+#     unchanged control), tests/behaviour/install-admission.test.ts (its arms
+#     are reused by TC-GH415-DEF-007), tests/checks/decision-record.test.ts,
+#     tests/checks/doc-conformance.test.ts (no row pins a stale phrase; every
+#     required phrase stays true, placement note N10), tests/checks/
+#     forbidden-literals.test.ts, tests/fixtures/pins/shape.json (no install
+#     pin), tests/golden/** (no install text golden exists),
+#     scripts/run-bash-suites.sh (it discovers scripts/.tests/test-*.sh by
+#     pattern, so the updated shell suites ride the bash job with no edit),
+#     .changeset/config.json and every pre-existing changeset,
+#     .opencode/** and .ados-claude/** (NG-7), doc/decisions/
+#     TDR-0048-upgrade-rollback-uninstall-purge-boundaries.md.
+#
+# THE MEMBER NAMES (test plan TQ-1: the delivery plan fixes them; the token
+# sets are the spec's DM-6, the constant names are the coder's):
+#   - record: one OPTIONAL top-level member `definitions` on
+#     `install.record.v1`: `revision` (the running identity's `commit` and
+#     `dirty` at the writing install), `agents` and `commands` (the sorted
+#     basenames the digest covers), `digest` (one SHA-256 over the sorted name
+#     and per-file SHA-256 pairs, recomputable from the destination alone),
+#     `installedAt` (the injected clock's instant). Absent on an older record
+#     and never invented by a reader; written only for `installed`,
+#     `unchanged` and `adopted`.
+#   - status: one top-level member `definitions` on `install.status.v1`,
+#     ALWAYS present: `condition`, `recorded` (`commit`, `dirty`; absent
+#     without a readable group), `running` (`commit`, `dirty`),
+#     `destination` (`root`, `agents`, `commands`), `counts` (`agents`,
+#     `commands`), `differing` (names), `blocked` (names), `remedy` (present
+#     for every non-`current` condition, absent for `current`).
+#   - outcome: one additive member `definitions` in the `install` outcome:
+#     `disposition`, `source` (`commit`, `dirty`; absent when no source
+#     resolved), `destination`, `counts`, `blocked` (names), `cause`
+#     (present only for `unavailable`: `no-source` or `git-unreadable`, the
+#     two causes of DM-6), `offendingPaths` (the `source-dirty` paths),
+#     `failureReason` (present only for `failed`).
+#   - vocabularies: dispositions `installed | unchanged | adopted |
+#     unavailable | revision-mismatch | source-dirty | blocked | failed`;
+#     conditions `current | stale | modified | unknown | absent`.
+#   - the port: the install git port's runtime gains exactly two local reads,
+#     the checkout's current commit (full `HEAD`) and a path-scoped status
+#     over `.opencode/agents` and `.opencode/commands` with ignored files
+#     included; each is issued at most once per run, exactly once when a
+#     candidate checkout resolves, zero when none does, and never after a
+#     resolved candidate has been judged (NFR-3, DM-7).
+#
+# DECLARED TRANSIENTS (red by design inside a window; never a battery run):
+#   - phase 7 to the lifecycle's documentation phase: THE ONBOARDING GUIDE'S
+#     TWO ASSERTION ARMS, and nothing else. Plan phase 7 extends
+#     tests/checks/install-lifecycle-docs.test.ts with TC-GH415-DOC-001
+#     (steps 1 to 3 over doc/guides/local-install.md, GREEN at the phase-7
+#     commit because that phase lands the guide's pinned cadence lines with
+#     the suite; steps 4 and 5 over doc/guides/onboarding-existing-project.md)
+#     and scripts/.tests/test-install.sh with the document arms of
+#     TC-GH415-SHELL-004 steps 2 and 3 (README.md, GREEN at the phase-7
+#     commit because that phase moves its one-liner; the onboarding guide).
+#     doc/guides/onboarding-existing-project.md is `@doc-syncer`'s page (spec
+#     section 16.1; DoR finding 3), reconciled in lifecycle phase 7, so both
+#     suites' onboarding-guide arms are red from the phase-7 commit until
+#     that reconciliation lands. The transient is bounded and declared: both
+#     suites are EXCLUDED from the phase-7 verify lines (not run there and
+#     never reported as passing); no battery runs inside the window; nothing
+#     observes it in CI, because the first push is lifecycle phase 11; and
+#     both suites are green at the gate (lifecycle phase 9, after the
+#     reconciliation), which phase 8's exit criteria check. Every other
+#     suite is green at its own commit (the GH-413 rule).
+#
+# PLACEMENT NOTES the coder needs (each is a test-plan, spec or tree reading,
+# not a change):
+#   - N1 (the decision record): the record is tracked (committed in
+#     `6adf39061`, its index row in `923fbd378`), `Proposed` with
+#     `decision_date: null`; the delivery does not accept it, and the owner
+#     accepts or rejects it at the pull-request review. It amends TDR-0048's
+#     definitions clause, its section 9 row and its agreement-run write
+#     statements for the installed OpenCode definitions only; TDR-0048 is not
+#     edited and is outside every scope. tests/checks/decision-record.test.ts
+#     is the read-only control (each record has its index row).
+#   - N2 (the changeset body): the release notes of spec section 16.2 (v1.6)
+#     and TDR-0084 step 7, the seven behaviour changes: definitions installed
+#     by `install`; the status report and the repair command; a file the
+#     product does not ship is never removed or changed; a source that still
+#     carries uncommitted definition edits reports `source-dirty` and
+#     installs no definition, repaired by reverting and re-running the same
+#     artifact OR by committing, rebuilding at the new commit and running the
+#     new build (the pre-commit artifact reports `revision-mismatch`); the
+#     shell installer's
+#     global install defaults to `main-tools` with `main` selectable; the
+#     definitions are not removed by `install uninstall`, and the shell
+#     uninstaller's by-name removal is not durable on a managed host; a
+#     global install withholds the seed from a host whose brand install path
+#     holds foreign content. `minor`, never `patch`.
+#   - N3 (the two git reads and where the child lives): the handler, the
+#     renderer and the install composition block hold no spawn token
+#     (tests/structure/install-composition-absence.test.ts `:15` to `:36`,
+#     the planted-control guard TC-INST-014). The path-scoped status cannot
+#     be read from repository metadata, so its child is the adapters git
+#     family's injectable runner (`GitChildRunner`, production default
+#     `execFile`, packages/adapters/src/git/index.ts `:29`, `:193`, `:331`),
+#     literal argv, no shell: `rev-parse HEAD` (the full commit) and
+#     `status --porcelain --ignored -- .opencode/agents .opencode/commands`
+#     (the form TDR-0084 executed on 2026-12-03, empty over this checkout).
+#     THE SIBLING (spec v1.6 section 16, section 16.1 and section 13; DoR
+#     finding 9): both reads live in the new adapters sibling
+#     packages/adapters/src/git/install-source.ts, which takes the delivered
+#     runner BY INJECTION and whose own text carries no spawn and no
+#     `execFile` token (the bare substring `execFile` trips the guard at
+#     `:27`, so the sibling names no `execFile`-shaped default). That is the
+#     one shape in which the module joins the composition-absence scan list;
+#     TC-GH415-CON-005 scans the sibling, never the runner's own
+#     packages/adapters/src/git/index.ts while the sibling exists. The
+#     delivered index.ts is the declared fallback only: its text already
+#     carries the runner's `execFile` token, so it cannot pass that scan, and
+#     the sibling is the expected shape (the fallback is a disclosure, never
+#     a convenience). A new source file joins
+#     tests/structure/inventory.json in the same commit (TC-SCAFFOLD-006).
+#     The install block at packages/cli/src/production.ts `:8254` to
+#     `:8265` maps the sibling's result into the port as it maps the
+#     topology read. THE READ BOUND (NFR-3, v1.6): each read is issued at
+#     most once per run, exactly once when a candidate checkout resolves,
+#     zero when none does, and never after a resolved candidate has been
+#     judged. The scan list gains every NEW install-named module the step
+#     touches and never a module whose text carries the spawn token.
+#   - N4 (the dirty-source fixture, F6 with its two repair arms; spec
+#     Appendix D: Dirty source, Clean-then-rerun (revert arm), Commit arm;
+#     TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005): a real checkout
+#     from the delivered `createFixtureCheckouts`
+#     (tests/fixtures/install/checkouts.ts), which already sets
+#     `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_SYSTEM=/dev/null`; one
+#     modified tracked definition under `.opencode/agents` and one untracked
+#     definition under `.opencode/commands`. The seven mutation arms of
+#     TC-GH415-SRC-004 each run on a fresh copy; arm (g), the ignored file,
+#     needs a `.gitignore` rule already committed at X so only the ignored
+#     file makes the status non-empty; the clean control copy yields
+#     `installed` (non-vacuity). TC-GH415-SRC-005 HAS TWO ARMS, each on a
+#     fresh copy of the dirty fixture (spec v1.6 AC-22). REVERT ARM: revert
+#     the modified file and remove the untracked file so the path-scoped
+#     status is empty and HEAD is still X, then re-run the SAME artifact's
+#     `install`: X's set is installed, the group advances to X, and status
+#     reads `current`. COMMIT ARM: commit the edits as a new commit Y, so
+#     HEAD moves from X to Y; the same artifact's `install` reports
+#     `revision-mismatch` naming X and Y, with zero definition files written
+#     and the group unchanged; then a rebuilt artifact at Y runs its own
+#     `install` and Y's set is installed, the group advances to Y, and status
+#     reads `current`. In the in-process seam the rebuilt artifact is the
+#     same composed handler invoked with the running identity Y (a second
+#     fixture identity, never a real build; the one real build is
+#     TC-GH415-LIFE-005's, phase 6).
+#   - N5 (the token comparison in the shell suite; TC-GH415-SHELL-005, TQ-3): the
+#     stub `git` answers `rev-parse HEAD` with the 40-character commit and
+#     `rev-parse --short HEAD` with NINE characters (this host's abbreviation
+#     length with `core.abbrev` unset), and the stub artifact's `--version`
+#     prints the delivered token format. The installer strips any `-dirty`
+#     suffix, takes the token's leading seven characters, and tests them as a
+#     prefix of the full commit; it never compares against a `--short` value.
+#     Five named arms; the stub artifact's `install` writes a marker file so
+#     delegation is observable without a build.
+#   - N6 (the shell installer sites, as TDR-0084 read them on 2026-12-03):
+#     `:43` the header comment's one-liner at the frozen public-baseline
+#     URL (DoR iteration-2 finding 11: the single-declaration scan of
+#     TC-GH415-SHELL-004 step 1 meets it, so it moves with the help's
+#     one-liner), `:35` and `:192` the `ADOS_BRANCH` default, `:182` the raw
+#     URL default,
+#     `:185` `OPENCODE_GLOBAL_DIR`, `:476` to `:511` `install_global_files`
+#     (sources `:477` to `:478`, destinations `:482` to `:483`, the by-name
+#     copy `:490` to `:511`), `:587` and `:1107` the branch printed only when
+#     it is not `main`, `:966` and `:981` to `:990` `resolve_launcher_path`,
+#     `:1057` and `:1070` the launcher step's predicate, `:1183`, `:1210` and
+#     `:1223` the help and environment statements. ONE declared default-branch
+#     constant feeds the clone and the raw URL (TC-GH415-SHELL-004's script
+#     arm, phase 5, asserts the single declaration, the help's own one-liner
+#     and the override example; its document arms over README.md and the
+#     onboarding guide are added to the shell suite in plan phase 7, when
+#     README.md moves: DECLARED TRANSIENTS). The seed gate reuses the launcher step's own
+#     predicate, what is at the path and never the record (TDR-0044 C-6); its
+#     unresolvable arm seeds as delivered and reports; its foreign-content
+#     arm seeds nothing and names `install`. The new help text is swept by
+#     the vocabulary checks (scripts/checks/vocabulary-prose.ts over
+#     scripts/install.sh; tests/structure/vocabulary-conformance.test.ts over
+#     every command reference page), read-only controls.
+#   - N7 (the dry-run plan; TC-GH415-LIFE-001, TQ-5): the plan names the
+#     destination, the source revision when one resolved (and the reason when
+#     none), the source file count, the would-be disposition over the seven
+#     computable dispositions (`installed`, `unchanged`, `adopted`,
+#     `unavailable`, `revision-mismatch`, `source-dirty`, `blocked`; `failed`
+#     is not a plan disposition), the paths a `source-dirty` decision would
+#     name, and the names that would be blocked; zero directories, zero
+#     files, zero record writes, extending the delivered zero-write contract.
+#   - N8 (the help entries, packages/cli/src/help.ts): text only. The
+#     `install` entry states the definitions step, the destination fact and
+#     the preservation guarantee (TDR-0084 DC-4); the `install status` entry
+#     states the five conditions and the remedy. No new usage line, option or
+#     example flag (TC-GH415-DOC-003, TC-GH415-CON-001 step 4, NFR-7); the family count
+#     stays 34 with `install` twenty-eighth, and the six install entries keep
+#     their shapes.
+#   - N9 (the suite discovery): scripts/run-bash-suites.sh finds every
+#     `.tests/test-*.sh` by pattern, so the extended
+#     scripts/.tests/test-install.sh and scripts/.tests/test-uninstall.sh
+#     ride the bash job with no edit to the runner.
+#   - N10 (the phase-7 pages' required phrases, read-only controls): the
+#     doc-conformance rows require, among others, "declared table total at
+#     186 machine identities", "76 declared identities", "exactly 34", "at
+#     exactly 34 families" and "the twenty-eighth prompt-required family" on
+#     feature-install-lifecycle.md; "thirty-four-family prompt-required set"
+#     and "the twenty-eighth prompt-required `install` family" on
+#     doc/00-index.md; "One owner per artifact class" on
+#     doc/guides/local-install.md. Every one stays true under this change
+#     (no identity, family or row moves), and the reconciliation keeps each.
+#     No row pins a phrase this change makes stale, so no row moves.
+#   - N11 (the test plan's section 10 log): the file is declared by phase 7,
+#     the last delivery phase, for the rows of the cases phases 1 to 6 ran,
+#     one row per family, naming the phase and the command. The manual and
+#     gate rows (TC-GH415-DOC-001, TC-GH415-DOC-002, TC-GH415-GATE-002, TC-GH415-GATE-003) are
+#     recorded by the PM as pm-notes `notes:` entries and filled by the
+#     phase-completion commits, never by a plan phase.
+#
+# GATE CONVENTION: narrow `bun test` over the changed suites, `pnpm typecheck`,
+# `pnpm lint`, `pnpm format:check` and the named static checks while working
+# and at every phase boundary, under `TMPDIR=$PWD/tmp/tmpdir` (the approved
+# temp root, present). `pnpm test` is the whole battery and `pnpm check`
+# contains it: neither runs inside a plan phase. `pnpm check` runs once, at
+# lifecycle phase 9 (quality_gates), and the commit-range gate
+# ./scripts/lint-commit-range.sh --base origin/main-tools at the pull-request
+# boundary. The shell suites run as `bash scripts/.tests/test-install.sh` and
+# `bash scripts/.tests/test-uninstall.sh`. A command that did not run is never
+# reported as passing. Commits go through the `commit` primitive, one per
+# phase. The stop-and-report list is `tier.escalationTriggers`.
+#
+# FINDINGS REPORTED TO THE PM (open unless marked closed; each names its
+# route). They record what this plan found in the tree and how it declared it:
+#   - I-1 (CLOSED by spec v1.5 and v1.6, section 16, section 16.1 and
+#     section 13; DoR finding 9) The adapter module for the two git reads
+#     was absent from spec section 16.1, which named only
+#     packages/cli/src/production.ts (DM-7). The spec now declares
+#     packages/adapters/src/git/install-source.ts (conditional; the
+#     delivered index.ts the fallback), injection-only with no spawn or
+#     `execFile` token in its own text (N3). Declared conditionally in
+#     phases 1 and 2. Route: none; the text stays as the record.
+#   - I-2 packages/core/src/domain/install-admission.ts is named in
+#     TDR-0084's `links.contracts` but not in spec section 16.1. The spec
+#     reads it as the delivered `checkoutPath` the step consumes (section 2.1,
+#     section 13). Declared: read, never edited. An edit there is drift and
+#     is declared through `@pm` before the commit. Route: PM.
+#   - I-3 No doc/quality/test-specs/ page exists for the install lifecycle, so
+#     no test-spec coverage map is declared (the GH-416 plan declared one).
+#     If the reconciliation wants one, it is a phase-7 page to declare through
+#     `@pm`. Route: PM, doc-syncer.
+#   - I-4 doc/planning/oss-tooling/milestones/m4/README.md and backlog.md may
+#     carry an M4-S44 status row. Neither is in spec section 16.1; both are
+#     reported and not edited unless `@pm` declares them. Route: PM.
+#   - I-5 AGENTS.md states no install cadence today (its only `install.sh`
+#     mentions are the delivery-infrastructure and doc-distribution
+#     paragraphs). TC-GH415-DOC-002 step 4 requires it to state the one command and
+#     the declared default branch, so phase 7's edit ADDS the one-command
+#     cadence to the branch-model paragraph rather than replacing a two-command
+#     one. Route: none; recorded so the reviewer does not read the edit as a
+#     stale-phrase fix.
+#   - I-6 Test plan section 7 expects, without owning as a case, updates to
+#     tests/fixtures/pins/** "if a status payload shape is pinned" and to any
+#     tests/golden/ install text golden. Neither exists: tests/fixtures/pins/
+#     shape.json carries no install pin and tests/golden/ holds no install
+#     text golden (only daemon-install.test.ts, which is the daemon's). Both
+#     are therefore undeclared and are named as read-only controls. Route:
+#     test-plan-writer (wording).
+#   - I-7 TDR-0084's register question (a topic row for the install
+#     lifecycle) has the recommended default "no row", owned by `@doc-syncer`
+#     with `@pm` in lifecycle phase 7; this plan declares no register page.
+#     The reference-host observation (the wrapper's switch to the one command,
+#     `install status` reading `current`) is a post-merge pm-notes obligation,
+#     not a delivered-commit claim. Route: PM.
+#   - I-8 OQ-2 (the removal matrix) and OQ-3 (rollback restoration) stay
+#     deferred with their defaults; no phase delivers either, and the
+#     escalation triggers forbid both. Route: none.
+#
+# FENCES binding every phase (spec section 4.2, 5.1, 7.2, 8.5, 9, 18, 21;
+# TDR-0084 C-1 to C-8): no new family, subcommand or flag; no new error
+# identity and no exit-code change; no definitions transport inside the
+# artifact and no download; no removal of any destination entry, a stale
+# product name included; no change to the binary replace, the admission gates,
+# rollback, purge or the migration verb; no lifecycle write to the Claude Code
+# directory; no change to the definitions' content, inventory, frontmatter or
+# the generated plugin; no rewrite of a historical record or an old change
+# folder; the schema identifiers `install.record.v1` and `install.status.v1`
+# do not move; no license headers are added; no `.ai/local/**`, `tmp/**` or
+# scratch artifact is staged; no credential-shaped literal appears; no case
+# touches the operator's real `~/.config/opencode`, `~/.claude`, `~/.jaiship`
+# or `~/.ados`; delivery never searches the file system outside the checkout
+# and the change folder; the pull request targets `main-tools` and stays open.
+#
+# `tier.phases` is deliberately undeclared: the ceremony-tier engine reads
+# that list as canonical LIFECYCLE phase numbers (the eleven of the pm-notes
+# vocabulary), not as this plan's phase ids, and a declared subset narrows the
+# `full` variant's phase set. This plan needs all eleven lifecycle phases (its
+# finalize phase declares the gate at 9 and the release at 11), so the
+# `full` default stands and the free-form triggers below are reported
+# `unevaluated`, which is verdict data and not an error.
+# ---------------------------------------------------------------------------
+schemaVersion: delivery.plan.v1
+workItemRef: GH-415
+tier:
+  name: full
+  escalationTriggers:
+    - "A non-product destination entry (a name the product does not ship, or a stale product name) is opened for writing, renamed, unlinked or removed by any install or by the shell seed (TDR-0084 C-3, NG-4, NG-8, NFR-2, AC-4, TC-GH415-DEST-002, TC-GH415-DEF-012): stop and report."
+    - "A definition file is written from a source whose path-scoped status over the two source directories is not empty (a tracked modification, staging, a deletion, a staged addition or rename, an untracked or an ignored file), or from a checkout whose current commit differs from the running identity's commit, the record's definitions group advances on a blocked, failed, unavailable, revision-mismatch or source-dirty run, or the operator-facing source-dirty remedy tells an operator to re-run the same artifact after committing (the commit moves HEAD past the running build: revert and re-run, or commit, rebuild and run the new build) (TDR-0084 C-1, C-2, DEC-1, DEC-5, NFR-10, AC-11, AC-22, RSK-13, spec v1.6 section 5.1.2, TC-GH415-SRC-003, TC-GH415-SRC-005, TC-GH415-CON-006): stop and report; this is the worst outcome of the change."
+    - "A same-named destination entry that is a symlink or a directory is followed or replaced instead of reported blocked by name, or the rest of the set stops (TDR-0084 C-3, RSK-4, AC-5, TC-GH415-DEST-003): stop and report."
+    - "The definitions step runs before the artifact's destination is final, a refused or failed artifact install performs a definitions write, or a definitions condition turns a completed artifact install into a refusal, a non-zero exit or a new error identity (F-11, TDR-0084 C-7, DEC-4, NG-2, TC-GH415-DEF-007, TC-GH415-CON-007): stop and report."
+    - "A new command family, subcommand, flag, error identity or exit code appears; the prompt-required families leave 34, the install rows leave 10, the two-segment allowlist leaves 76 or the declared table leaves 186; install rollback, install uninstall, install purge or install migrate reads, writes or removes a definition file; a definitions snapshot enters the rollback slot (NG-1, NG-2, NG-4, NG-5, DEC-8, NFR-9, AC-15, AC-17, AC-18, TC-GH415-CON-001, TC-GH415-DEF-013): stop and report."
+    - "The lifecycle writes the Claude Code directory, derives a destination other than OPENCODE_GLOBAL_DIR else the home default on any surface, reads XDG_CONFIG_HOME, writes a second store, or performs a network, build, harness or download call, and the composition-absence guard is widened or relaxed to admit it (NG-3, NG-6, DEC-2, DEC-3, DEC-13, NFR-8, TC-GH415-DEST-004, TC-GH415-CON-005): stop and report."
+    - "The definitions reach the destination by an embedded asset, a build-time sidecar or a download, or scripts/build-binary.ts changes (NG-3, OQ-4 as resolved by TDR-0084 DC-6): stop and report; the build carries none in this change."
+    - "The shell installer delegates to an artifact whose build-token commit part is not a prefix of the checkout's full HEAD commit, compares the token against a rev-parse --short value, seeds behind a managed install or behind foreign content at the brand install path, fails the bootstrap on an unresolvable probe, or claims that no managed install exists when the probe did not resolve (TDR-0084 C-5, DEC-9, RSK-7, RSK-8, AC-19, TC-GH415-SHELL-005 to TC-GH415-SHELL-009): stop and report."
+    - "The shell installer's declared default branch is not main-tools, the raw URL and the clone derive from two literals, main stops being selectable, a global run is silent about the branch it used, or the default moves by a bare constant edit instead of the one declared constant (DEC-7, AC-7, AC-8, TC-GH415-SHELL-002 to TC-GH415-SHELL-004): stop and report."
+    - "scripts/uninstall.sh changes behaviour, removes a name outside its two by-name lists, removes by glob, or the lifecycle's removal matrix gains the definitions (DEC-8, AC-18, RSK-14): stop and report; the shell uninstaller is declared for documentation only."
+    - "TDR-0048 or any other historical decision record is edited, TDR-0084's record and its index row disagree (one committed without the other), TDR-0084 is marked accepted by the delivery, or its substance is edited outside the decision advisor's route through the PM (NG-9, DEC-12, TDR-0084 Implementation Plan step 8): stop and report."
+    - "The full battery (pnpm test, pnpm check) is started before the change's changeset exists or inside a plan phase, a gate is reported green while a check was skipped, disabled or made vacuous, or a pinned shape, help, record or payload suite is bypassed, deleted, loosened or skipped instead of updated (spec section 18, TC-GH415-GATE-001, TC-GH415-GATE-002, RSK-10): stop and report; the changeset lands in phase 1 and the aggregate runs once at lifecycle phase 9."
+    - "The changeset is patch or major, names a package outside the five fixed-group packages, a second changeset is added, or a pre-existing changeset, .changeset/config.json, a package.json version or the lockfile is edited (A-7, spec section 16.2, TC-GH415-GATE-001): stop and report."
+    - "A new suite, fixture, module or page lands outside the declared scope, so a commit is green locally and red on a fresh checkout, or a conditional file is edited without its condition (the staging rule of packages/core/src/domain/commit-staging.ts): stop and declare it through the PM before committing, never after."
+    - "install status writes anything, makes a network, build, harness, source-checkout or daemon call, reports modified for an emptied destination, reports current without a readable group and a matching digest, or invents a timestamp (NFR-4, NFR-11, DEC-3, TC-GH415-STA-004 to TC-GH415-STA-006): stop and report."
+    - "A file under .opencode/**, the generated .ados-claude/** plugin, or a definition's content, inventory or frontmatter changes (NG-7): stop and report; the definitions keep their content and names."
+    - "The reconciliation needs a documentation page outside the declared doc-update set (the phase-7 delivery pages and the phase-8 doc-sync list), or a required doc-conformance phrase on a phase-7 page stops being true (AC-20, TC-GH415-DOC-002): stop and declare the path through the PM first; a phrase row moves with its page in a delivery commit, never by a bypass."
+    - "The path-scoped status read is issued without ignored files included, either git read is issued more than once per run or after a resolved candidate has been judged, a resolved candidate's outcome is replaced by a second candidate's (the recorded sourceCheckout read after the artifact's directory resolved), a read that cannot be performed falls through to another candidate or becomes an error identity instead of unavailable with cause git-unreadable, a read reaches a remote, the two reads land anywhere but the injection-only adapters sibling (which names no execFile-shaped default), or the handler, the renderer or the install composition block gains a spawn token (NFR-3, DM-6, DM-7, DEC-6, spec v1.6 section 5.1.2, TC-GH415-SRC-006, TC-GH415-CON-005): stop and report."
+    - "A record group, status group or outcome member is named other than definitions, a token outside the two closed vocabularies appears, a schema identifier moves, or an older record fails the current reader (DM-3, DM-4, DM-5, DM-6, NFR-6, AC-16, TC-GH415-CON-003): stop and report."
+    - "A hand commit (git add, git commit, git mv, git checkout, git push) is made instead of the commit primitive, or .ai/local/**, tmp/** or a scratch artifact is staged (owner delivery note 4): stop and report."
+    - "Delivery searches the file system outside the checkout and the change folder, or a case touches the operator's real harness, Claude or product directories (owner delivery note 3; test plan section 6.2): stop and report."
+    - "The review-remediation phase writes a harness directory the run did not select, leaves the selected harness unwritten on a managed-install or delegated-equal-artifact host, runs the artifact's install when OpenCode is not selected, changes scripts/uninstall.sh behaviour, or lets the help assert a write that does not happen (NG-6, NFR-8, AC-14, AC-19, AC-6, code-review F-1 and F-5, TC-GH415-SHELL-012, TC-GH415-SHELL-013, TC-GH415-SHELL-014): stop and report; the Claude projection is restored, never re-narrowed."
+    - "A resolved candidate's outcome is reported as none resolved, the status read lists a destination directory while a readable definitions group exists, the outside-home fact is dropped or removed instead of surfaced, or a remediation fix narrows a closed vocabulary, moves a schema identifier or rewrites a delivered assertion instead of adding the missing arm (AC-13, NFR-4, NFR-8, code-review F-2, F-3 and F-4, TC-GH415-LIFE-007, TC-GH415-STA-007, TC-GH415-DEF-015): stop and report."
+    - "A remediation case is declared in this plan but absent from the test plan's case set and section 10 log, or a prior case id (TC-GH415-CON-001 to 007, TC-GH415-DEF-001 to 014, TC-GH415-DEST-001 to 007, TC-GH415-DOC-001 to 004, TC-GH415-GATE-001 to 003, TC-GH415-LIFE-001 to 006, TC-GH415-SHELL-001 to 011, TC-GH415-SRC-001 to 006, TC-GH415-STA-001 to 006) changes owner or number (test plan section 3.1, section 7): stop and report."
+defaultLeases:
+  - "repo:main-tools"
+defaultWeightClass: standard
+phases:
+  - id: 1
+    title: "Contracts, the record group, the two git reads, the decision record, and the changeset"
+    kind: delivery
+    summary: "declare the contracts every later phase consumes, additively: the optional definitions group on the install record with its tolerant read, staged write and rollup digest, the definitions status group with its five-condition computation, the additive outcome member, the two closed vocabularies and the git port's two local reads; add the minor changeset first and keep the already-committed TDR-0084 and its index in scope for a later edit"
+    # AC: AC-16 (the record reads in both directions with and without the
+    # group), AC-15 (contract basis: the closed vocabularies, the unchanged
+    # schema identifiers, no identity), AC-20 (the changeset half).
+    # TC ownership: TC-GH415-CON-003; TC-GH415-GATE-001 (the changeset half; its gate
+    # half, the pre-check satisfied at the gate, is phase 8's).
+    # Scope: spec DM-3, DM-4, DM-5, DM-6, DM-7, DEC-3, DEC-6, DEC-10, DEC-12,
+    # NFR-6, NFR-9, A-6, A-7, section 16.1 (the install contracts, the
+    # install record domain and the production composition rows; the TDR row
+    # and its index row), section 16.2, section 18, Appendix E; TDR-0084
+    # Implementation Plan steps 1, 7 and 8; test plan section 3.2 (DM-3 to
+    # DM-7), TC-GH415-CON-003, TC-GH415-GATE-001.
+    #
+    # THE CHANGESET FIRST, and the decision record's state stated as it is:
+    #   - .changeset/gh-415-one-command-install-and-definitions-minor.md
+    #     (NEW): exactly one new file, `@delivery-os/core`, `@delivery-os/adapters`,
+    #     `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode`
+    #     each at `minor`, `@delivery-os/testkit` absent, the body of N2. It
+    #     exists after this commit, so every later gate run satisfies the
+    #     pre-check (TC-GH415-GATE-001; test plan section 3.6: the pre-check refuses
+    #     a battery run with no changeset). Never `patch`: the additivity
+    #     suite fails it with `changeset.bump.not-minor`.
+    #   - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+    #     is TRACKED: commit `6adf39061` (2026-12-03) added it to the change
+    #     branch, and doc/decisions/00-index.md carried its row before that
+    #     (`923fbd378`: the table row and the index paragraph). The staging
+    #     gap revision 1.0 of this plan existed to close (an untracked record
+    #     beside a committed index row) is closed (DoR iteration-2 finding
+    #     5). Both files stay in this phase's scope CONDITIONALLY, for a later
+    #     edit only: the record if the decision advisor's correction reaches
+    #     it during delivery, the index if its row needs one; an untouched
+    #     file is an `undeclared-missing` observation, never a failure. The
+    #     record is committed exactly as authored: Proposed, decision_date
+    #     null, supersedes empty, TDR-0048 unedited. The delivery edits
+    #     neither the record's substance nor its status, and never marks it
+    #     accepted; a typo fix is the decision advisor's, routed through the
+    #     PM.
+    #
+    # The contracts (packages/core/src/contracts/install.ts), each additive:
+    #   - the optional record group of DM-3 as one type (revision, agents,
+    #     commands, digest, installedAt) carried as an optional member of
+    #     `InstallRecord`; `INSTALL_RECORD_SCHEMA` stays `install.record.v1`;
+    #   - the always-present status group of DM-4 as one type and an optional
+    #     member of `InstallStatusPayload` at the type level, so an unused
+    #     member is byte-identical absence until phase 3 produces it;
+    #     `INSTALL_STATUS_SCHEMA` stays `install.status.v1`;
+    #   - the outcome member of DM-5 as one optional member of the outcome;
+    #   - the two closed vocabularies of DM-6 as `as const` data: the eight
+    #     dispositions (with `unavailable`'s two reported causes, `no-source`
+    #     and `git-unreadable`, as `as const` data beside them) and the five
+    #     conditions, in their declared order;
+    #   - DM-7: the install git port's runtime type gains exactly two reads,
+    #     the checkout's current commit and a path-scoped status over the two
+    #     source directories with ignored files included; the worktree
+    #     topology read is unchanged.
+    # New exports move tests/fixtures/ports/v1-contract-inventory.json (the
+    # exact expected export surface, tests/structure/port-contract-inventory
+    # .test.ts) and, when a barrel re-exports them, packages/core/src/domain/
+    # index.ts and packages/core/src/index.ts with their export allowances in
+    # tests/structure/content-inventory.test.ts: all in this commit.
+    #
+    # The record domain (packages/core/src/domain/install-record.ts): the
+    # tolerant parse reconstructs the optional group when it is present and
+    # well-formed and reports its absence otherwise, never failing the record
+    # (A-6, the reader at `:66` to `:131`); `buildInstallRecord` and
+    # `serializeInstallRecord` carry the group; the rollup digest helper is
+    # pure and takes sorted name and per-file digest pairs, never a source
+    # path (TC-GH415-DEF-008's "no source is supplied to the helper"). The three
+    # record write paths stay three (TDR-0084 DC-9): the parser invents no
+    # group and drops none it can read.
+    #
+    # The status domain (packages/core/src/domain/install-status.ts): the
+    # pure condition computation over the record group, the running identity
+    # and the destination facts (which recorded names exist, their per-file
+    # digests), in the declared order: absent first (none of the recorded
+    # names exist at the destination, or, with no group, no `*.md` at all),
+    # then the revision comparison (stale), then the digest comparison
+    # (modified), with unknown covering every state without a readable group
+    # (spec section 5.1.6). No I/O: the digests and the listing arrive as
+    # values; phase 3 supplies them from the file port. `source-dirty` and
+    # `unavailable` are install-time dispositions and are never conditions
+    # (TDR-0084 DC-5; spec v1.6 AC-12).
+    #
+    # The two reads (packages/cli/src/production.ts; N3): the install
+    # runtime's `git` gains the commit read and the path-scoped status read
+    # beside the delivered `readCheckout`, each mapped from the adapters
+    # sibling packages/adapters/src/git/install-source.ts (spec v1.6
+    # section 16.1 and section 13), which takes the delivered non-shell
+    # runner BY INJECTION and whose own text carries no spawn and no
+    # `execFile` token. The handler, the renderer and the install block hold
+    # no spawn token; the read is `rev-parse HEAD` and `status --porcelain
+    # --ignored` scoped to the two source directories. The sibling is the
+    # expected shape and joins the composition-absence scan list in phase 2;
+    # the delivered packages/adapters/src/git/index.ts is the declared
+    # fallback (a disclosure: its text carries the runner's own `execFile`
+    # token). A new source file joins tests/structure/inventory.json in this
+    # commit.
+    #
+    # Nothing is installed and no status is produced in this phase: the step
+    # is phase 2's, the report phase 3's. An optional member nothing produces
+    # yet is byte-identical absence, so every delivered pin holds at this
+    # boundary (RSK-10).
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md,
+    #     only if the decision advisor's correction reaches the record during
+    #     delivery (it is tracked, committed in `6adf39061`; DoR iteration-2
+    #     finding 5);
+    #   - doc/decisions/00-index.md, only if the record's index row needs a
+    #     correction (it is tracked and clean; DoR finding 15);
+    #   - packages/adapters/src/git/install-source.ts, when the two reads get
+    #     their own adapter module (the expected shape of spec v1.6
+    #     section 16.1: injection-only, no spawn or `execFile` token);
+    #   - packages/adapters/src/git/index.ts, when the reads land in the
+    #     delivered git port (the declared fallback) or the sibling is
+    #     re-exported from it;
+    #   - packages/core/src/domain/index.ts and packages/core/src/index.ts,
+    #     when a new export reaches a barrel;
+    #   - tests/structure/inventory.json, tests/structure/content-inventory
+    #     .test.ts and tests/fixtures/ports/v1-contract-inventory.json, which
+    #     are edited only as far as the new exports and any new file require.
+    # Read-only controls in this phase (never edited):
+    # tests/behaviour/install-compatibility.test.ts,
+    # tests/behaviour/install-replace.test.ts,
+    # tests/structure/install-conformance.test.ts (34 families, the six
+    # install entries, 10 rows),
+    # tests/checks/install-error-domain.test.ts (10 install rows),
+    # tests/structure/install-composition-absence.test.ts (the install block
+    # still holds no spawn token after the reads are composed),
+    # tests/checks/decision-record.test.ts (the record has its index row),
+    # tests/structure/changeset-additivity.test.ts and
+    # tests/checks/changeset-precheck.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-record.test.ts tests/behaviour/install-compatibility.test.ts tests/behaviour/install-replace.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/port-contract-inventory.test.ts tests/structure/content-inventory.test.ts tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts tests/structure/install-composition-absence.test.ts
+    # Verify (the record and its index row): TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/decision-record.test.ts
+    # Verify (the changeset, before any gate): bun run scripts/checks/changeset-precheck.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the decision record remains as committed: git ls-files
+    #     --error-unmatch names
+    #     doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+    #     (tracked since `6adf39061`, beside the index row `923fbd378`
+    #     landed), git status --porcelain -- doc/decisions/ is empty after
+    #     the commit, the record is Proposed with a null decision date, and
+    #     TDR-0048 is byte-unchanged (N1);
+    #   - exactly one changeset is added, five packages, all minor, testkit
+    #     absent, the body of N2, the pre-check satisfied, .changeset/
+    #     config.json and every pre-existing changeset byte-identical, and no
+    #     package.json version or lockfile changed (TC-GH415-GATE-001);
+    #   - a record with the group and a record without it both parse; the
+    #     older field set serializes unchanged with no invented group; the
+    #     rollup digest recomputes from names and per-file digests alone
+    #     (TC-GH415-CON-003);
+    #   - the disposition set is exactly the eight members and the condition
+    #     set exactly the five, the schema identifiers are unchanged, the
+    #     contract inventory and the source inventory match the tree, and the
+    #     prompt-required families read 34 with 10 install rows;
+    #   - the git port exposes exactly the delivered topology read plus the
+    #     two local reads, no remote or network member, and the composition
+    #     guard is green with its planted controls;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - .changeset/gh-415-one-command-install-and-definitions-minor.md
+        - doc/decisions/00-index.md
+        - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+        - packages/adapters/src/git/index.ts
+        - packages/adapters/src/git/install-source.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/contracts/install.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/domain/install-record.ts
+        - packages/core/src/domain/install-status.ts
+        - packages/core/src/index.ts
+        - tests/behaviour/install-record.test.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+      folders:
+        - tests/fixtures/install/definitions
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/install.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-record.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-status.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/production.ts
+        role: consumer
+      - kind: contract-file
+        target: doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+        role: producer
+
+  - id: 2
+    title: "The definitions step on a replacing install: source, destination, copy rule, record write, and the dry-run plan"
+    kind: delivery
+    summary: "add the definitions step to install on a replacing install: resolve the source from the running artifact's checkout, else the recorded source checkout (only a non-resolving candidate falls through), accept it only at the running commit and clean against it, derive the two-rung destination, copy only the product's differing names by staged rename, remove nothing, write the record group after the artifact destination is final, and plan the same in a zero-write dry-run"
+    # AC: AC-1, AC-2 (the repair half on a replacing install), AC-3 (the
+    # step's half; its agreement-run proof is phase 4's), AC-4, AC-5, AC-11,
+    # AC-12 (no source, or a read that cannot be performed), AC-13 (the
+    # plan), AC-14 (the lifecycle half), AC-15 (the
+    # `install --json` half), AC-21 (the lifecycle derivation), AC-22 (both
+    # arms); DM-1, DM-2, DM-7, NFR-1 (the step's half), NFR-2, NFR-3, NFR-5,
+    # NFR-8, NFR-10 (with TC-GH415-DEF-007, the refused-install arm).
+    # TC ownership: TC-GH415-DEF-001, TC-GH415-DEF-003, TC-GH415-DEF-007, TC-GH415-DEF-008,
+    # TC-GH415-DEF-010, TC-GH415-DEF-012, TC-GH415-DEF-013, TC-GH415-DEF-014; TC-GH415-SRC-001 to
+    # TC-GH415-SRC-006; TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEST-003, TC-GH415-DEST-004,
+    # TC-GH415-DEST-007; TC-GH415-LIFE-001; TC-GH415-CON-005, TC-GH415-CON-006, TC-GH415-CON-007.
+    # The review-remediation cases TC-GH415-LIFE-007 (the revision-mismatch
+    # plan's source revision) and TC-GH415-DEF-015 (the outside-home note on
+    # the definitions line) are PHASE 9's; the surfaces they repair land here
+    # first, and the delivered arms stay green.
+    # Scope: spec F-1, F-2, F-3, F-4, F-5, F-7 (the dry-run plan), F-8 (the
+    # install lines), F-11 (the reverse direction), section 5.1.1 to 5.1.5,
+    # 5.1.7 (dry-run), 5.1.9, 5.1.10, section 6 (flows 1 and 4), DEC-1,
+    # DEC-2, DEC-3, DEC-5, DEC-6, DEC-10, DEC-13, RSK-1 to RSK-6, RSK-12,
+    # RSK-13, section 16.1 (the handler, the text renderer, the composition
+    # and the help rows), section 21, Appendix C, Appendix D (F1, F4 to F8,
+    # F10, F15 to F17); TDR-0084 C-1 to C-3, C-6, C-7, C-8, DC-2, DC-4, DC-6;
+    # test plan section 3.6 (source verified before any copy; destination
+    # final before the definitions step; definitions step before the record
+    # write; the group advanced only on a complete set).
+    #
+    # The step, in its declared order, composed into `runInstall` in
+    # packages/cli/src/commands/install.ts. It runs AFTER the artifact's
+    # destination is final (after step 6 of a replacing install) and BEFORE
+    # the record write (step 7), so the record written last describes both
+    # what is at the destination and what is installed as definitions. A
+    # refused install (admission, identity, daemon, grammar) reaches no part
+    # of it (TC-GH415-DEF-007). THE AGREEMENT PATH IS NOT WIRED IN THIS PHASE: an
+    # artifact-agreement run keeps its delivered behaviour until phase 4 adds
+    # the write class; this phase's proofs are made on replacing installs.
+    #
+    # 1. Source resolution (F-2, spec v1.6 section 5.1.2, TDR-0084 C-1 and
+    #    DC-2), one declared order in which ONLY A CANDIDATE THAT DOES NOT
+    #    RESOLVE TO A STABLE CHECKOUT FALLS THROUGH:
+    #    - candidate 1, the running artifact's checkout, when the delivered
+    #      admission read resolves the artifact's directory to a stable
+    #      checkout (the `checkoutPath` of
+    #      packages/core/src/domain/install-admission.ts, read and not
+    #      edited). When it resolves, it is THE ONLY candidate read: accepted
+    #      when its current commit equals the running identity's commit (the
+    #      commit read) AND the path-scoped status over `.opencode/agents`
+    #      and `.opencode/commands` is empty, ignored files included (the
+    #      status read); otherwise its outcome is reported, `revision-mismatch`
+    #      (the commit differs) or `source-dirty` (the same commit with a
+    #      non-empty status), and the recorded `sourceCheckout` is NOT tried;
+    #    - candidate 2, the record's `sourceCheckout`, only when the
+    #      artifact's directory did not resolve to a stable checkout and that
+    #      path does. It is then the only candidate read under the same two
+    #      conditions; its outcome is reported and no further candidate is
+    #      tried;
+    #    - neither resolves, or a source directory holds no `*.md`:
+    #      `unavailable` with cause `no-source`, never a vacuous success
+    #      (TC-GH415-DEF-014).
+    #    THE NO-FALL-THROUGH RULE IS NORMATIVE (DoR finding 7): a resolved
+    #    candidate's outcome is reported and never replaced by a second
+    #    candidate's; there is no cross-candidate precedence; the report
+    #    names the candidate it judged; the handler has no discretion over
+    #    the order; and no candidate is read after a resolved candidate has
+    #    been judged. A READ THAT CANNOT BE PERFORMED (no `git` on the PATH,
+    #    or a command error) is `unavailable` with cause `git-unreadable`:
+    #    terminal, never a fall-through reason, never a new error identity,
+    #    and never followed by another candidate (TC-GH415-SRC-002 arm B). A
+    #    candidate whose topology read succeeds and finds no repository
+    #    simply does not resolve, which is the one case that falls through.
+    #    The cleanliness rule is TOTAL, never a case list: any non-empty
+    #    output is `source-dirty` (N4). Every refusal writes nothing (no
+    #    definition file, no record-group advance) and names its facts: both
+    #    revisions for `revision-mismatch`, the offending paths for
+    #    `source-dirty`, the cause for `unavailable`. The build's `dirty`
+    #    flag is reported and is never the test. THE READ BOUND (NFR-3, v1.6;
+    #    TC-GH415-SRC-006): each of the two reads is issued AT MOST once per
+    #    run, exactly once when a candidate checkout resolves, zero when none
+    #    does, and never after a resolved candidate has been judged; no
+    #    remote, no network.
+    # 2. Destination (F-3, DEC-2, DEC-13, TDR-0084 C-8): derived, never
+    #    passed, by exactly two rungs: `OPENCODE_GLOBAL_DIR` when set,
+    #    otherwise the home directory plus `.config/opencode`; the
+    #    subdirectories `agents` and `commands`, created when absent. The
+    #    runtime supplies the home and the environment through
+    #    packages/cli/src/production.ts (the install block, no network or
+    #    build client); `XDG_CONFIG_HOME` is not read (TC-GH415-DEST-006's scan).
+    #    An explicit override outside the home is admitted and named in the
+    #    output (NFR-8, TC-GH415-DEST-007). No other harness root is derived.
+    # 3. The copy rule (F-4, DEC-5, TDR-0084 C-3 and DC-4): the source set is
+    #    the sorted `*.md` basenames under the two source directories, derived
+    #    from the source and never hardcoded (A-2). Each name is compared with
+    #    the same-named destination entry by digest; identical content is not
+    #    written (NFR-1); differing content goes through the delivered file
+    #    port's `copyStaged` and `rename` so no entry is ever partially
+    #    written (NFR-5). No other entry is opened for writing, renamed,
+    #    unlinked or removed; a stale product name stays (NG-8,
+    #    TC-GH415-DEF-012). A same-named entry that is a symlink or a directory is
+    #    not followed and not replaced: reported `blocked` by name, the rest
+    #    of the set continues, the group is not advanced (TC-GH415-DEST-003). A
+    #    failed write leaves the previous bytes and reports `failed`
+    #    (TC-GH415-DEF-010). The destination is created only when a set will be
+    #    written.
+    # 4. Adoption (F-7; the step's rule, proven on an agreement run in phase
+    #    4): when the destination already holds exactly the source's set and
+    #    the record carries no group, nothing is written to the destination
+    #    and the set is recorded in place with the disposition `adopted`.
+    # 5. The record (F-5, DEC-3, TDR-0084 C-2 and DC-3): the group is written
+    #    at step 7 only for `installed`, `unchanged` and `adopted`; a
+    #    `blocked`, `failed`, `unavailable`, `revision-mismatch` or
+    #    `source-dirty` run leaves the previous claim byte-identical
+    #    (TC-GH415-CON-006's eight-arm table). No second store.
+    # 6. The outcome and the text (F-8, F-11, DM-5): the outcome gains the
+    #    `definitions` member; the run prints one definitions line naming the
+    #    destination, the counts, the short revision with `-dirty` when
+    #    dirty, and the disposition, beside the existing running-identity
+    #    line. Every non-`current` disposition carries its own remedy, and
+    #    the three are distinguishable: `unavailable` names the bootstrap
+    #    path, `revision-mismatch` the rebuild, `source-dirty` the offending
+    #    paths and ITS TWO ARMS (spec v1.6 section 5.1.2 and section 5.1.9;
+    #    DoR finding 2). REVERT the named paths so the source is clean at
+    #    the running commit X, then re-run the SAME artifact's `install`,
+    #    which installs X's set and advances the group. Or COMMIT them as a
+    #    new commit Y, which moves HEAD past the running build: the same
+    #    artifact's next `install` reports `revision-mismatch` naming X and
+    #    Y, so rebuild at Y (`bun run build:binary`) and run the new build's
+    #    `install`, which installs Y's set. A same-artifact re-run after a
+    #    commit is never offered as the repair. A definitions condition is
+    #    reported data: a loud advisory line, carried in the outcome, no new
+    #    identity, the exit code the delivered install outcome
+    #    (TC-GH415-CON-007).
+    # 7. The dry-run plan (F-7, AC-13, N7): `install --dry-run` prints the
+    #    definitions destination, the resolved source revision (or the
+    #    reason none resolved), the source file count, the would-be
+    #    disposition, the paths a `source-dirty` decision would name and the
+    #    names that would be blocked; it creates no directory, writes no
+    #    file, touches no record and evaluates no daemon (the delivered
+    #    zero-write contract, extended).
+    # 8. The other members (DEC-8): rollback, uninstall, purge and migrate
+    #    read, write and remove no definition file (TC-GH415-DEF-013).
+    #
+    # The help (N8): the `install` entry in packages/cli/src/help.ts states
+    # the definitions step, the destination fact and the preservation
+    # guarantee, text only.
+    #
+    # The pure rules may live in a new domain module,
+    # packages/core/src/domain/install-definitions.ts (conditional: they may
+    # stay helpers of the handler and the record domain); a new module joins
+    # the inventories in this commit.
+    #
+    # Fixtures (test plan section 6.3): the new folder
+    # tests/fixtures/install/definitions/ gains source.ts (F16: 25 agent and
+    # 20 command files under a scratch checkout with a controllable commit
+    # and status), destination.ts (F4 the non-product sentinel with a symlink
+    # and a directory at product names; F9 the seeded set; F10 the edited
+    # set), git.ts (the fake git port and the real-checkout arms of F5 to F8)
+    # and spies.ts (F17: an instrumented file port and git read recording
+    # every call, path and target); record.ts (F15) landed in phase 1. The
+    # delivered helpers under tests/fixtures/install/ are extended, never
+    # replaced: checkouts.ts (the real fixture checkout of N4), records.ts,
+    # faults.ts (the Nth staged copy that fails), home.ts, destinations.ts.
+    #
+    # The suites, authored here because they pin this phase's code:
+    #   - tests/behaviour/install-definitions.test.ts (new): TC-GH415-DEF-001, 003,
+    #     007, 008, 010, 012, 013 and TC-GH415-CON-006's eight-arm table;
+    #   - tests/behaviour/install-definitions-source.test.ts (new): TC-GH415-DEF-014
+    #     and TC-GH415-SRC-001 to 006, including the AC-22 dirty-source arm
+    #     and TC-GH415-SRC-005's revert and commit arms over a real checkout
+    #     (N4), the unperformable-read arm of TC-GH415-SRC-002 (cause
+    #     `git-unreadable`, terminal), and TC-GH415-CON-007's disposition
+    #     arms;
+    #   - tests/behaviour/install-definitions-destination.test.ts (new):
+    #     TC-GH415-DEST-001, 002, 003, 004, 007;
+    #   - tests/checks/install-lifecycle-dryrun.test.ts (extend TC-INST-060
+    #     with the definitions arm): TC-GH415-LIFE-001;
+    #   - tests/structure/install-composition-absence.test.ts (extend the
+    #     scan list to every new install-named module, the sibling
+    #     packages/adapters/src/git/install-source.ts first: IT is the scan
+    #     target of TC-GH415-CON-005, never the runner's own
+    #     packages/adapters/src/git/index.ts while the sibling exists, and
+    #     step 4 asserts the sibling takes its runner by injection and names
+    #     no `execFile`-shaped default; the planted controls stay):
+    #     TC-GH415-CON-005.
+    # The 25 and 20 counts are scoped to this commit with a non-vacuity floor;
+    # the names are derived from the source (test plan section 8.1).
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - packages/adapters/src/git/install-source.ts (created by phase 1),
+    #     only if the scan arm of TC-GH415-CON-005 finds a token to remove
+    #     or the sibling's injection point moves when that arm lands;
+    #   - packages/core/src/domain/install-definitions.ts, when the pure
+    #     rules get their own module;
+    #   - packages/core/src/contracts/install.ts, packages/core/src/domain/
+    #     install-record.ts, packages/core/src/domain/index.ts,
+    #     packages/core/src/index.ts, tests/structure/inventory.json,
+    #     tests/structure/content-inventory.test.ts and
+    #     tests/fixtures/ports/v1-contract-inventory.json, when the step
+    #     needs a contract member, a barrel export or an inventory row phase 1
+    #     did not foresee;
+    #   - packages/adapters/src/file/install-destination.ts, only if the
+    #     staged copy or the directory listing needs a variant the delivered
+    #     port lacks; the spec's expectation is reuse with no new I/O seam
+    #     (section 13);
+    #   - tests/checks/install-error-domain.test.ts, when TC-GH415-CON-007's
+    #     ten-row arm is added there.
+    # Read-only controls in this phase (never edited):
+    # tests/behaviour/install-admission.test.ts (its four refusing arms are
+    # reused by TC-GH415-DEF-007), tests/behaviour/install-replace.test.ts,
+    # tests/behaviour/install-crash-matrix.test.ts,
+    # tests/behaviour/install-family-surface.test.ts,
+    # tests/behaviour/install-record.test.ts,
+    # tests/structure/install-conformance.test.ts, tests/structure/
+    # install-ownership-split.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-definitions-source.test.ts tests/behaviour/install-definitions-destination.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-lifecycle-dryrun.test.ts tests/structure/install-composition-absence.test.ts
+    # Verify (read-only controls in this phase; the replace, crash and
+    # admission pins hold with the step composed, and the counts are
+    # unchanged):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-admission.test.ts tests/behaviour/install-replace.test.ts tests/behaviour/install-crash-matrix.test.ts tests/behaviour/install-family-surface.test.ts tests/behaviour/install-record.test.ts tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts tests/structure/install-ownership-split.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:help
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/vocabulary-conformance.test.ts
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - AC-1 on a replacing install: the destination holds exactly the
+    #     source's names under agents and commands with byte-identical
+    #     content, the record group names the running commit and the 45
+    #     names with a digest recomputed from the destination alone, and the
+    #     text names the artifact revision and the definitions revision
+    #     separately (TC-GH415-DEF-001, TC-GH415-DEF-008);
+    #   - the source is accepted only at the running commit and clean against
+    #     it: a checkout at Y writes nothing and reports revision-mismatch
+    #     naming both revisions (TC-GH415-SRC-001); a checkout with one modified
+    #     tracked and one untracked definition writes zero definition files,
+    #     reports source-dirty naming both paths, leaves the group unchanged,
+    #     installs the binary at exit 0, and the next status reports the
+    #     destination's true condition; every one of the seven non-empty
+    #     status forms is source-dirty and the clean control installs
+    #     (TC-GH415-SRC-003, TC-GH415-SRC-004); and the remedy's two arms
+    #     both hold (TC-GH415-SRC-005): the REVERT arm reverts the named
+    #     paths at X and the same artifact's `install` installs X's set and
+    #     advances the group to X; the COMMIT arm commits them as Y, the
+    #     same artifact reports revision-mismatch naming X and Y with zero
+    #     writes, and the rebuilt artifact at Y installs Y's set and
+    #     advances the group to Y (AC-22);
+    #   - the no-fall-through rule holds: a resolved candidate's outcome is
+    #     the one reported and the recorded sourceCheckout is never read
+    #     after the artifact's directory resolved; only a non-resolving
+    #     candidate falls through; a read that cannot be performed is
+    #     unavailable with cause git-unreadable, terminal, with the binary
+    #     installed at the delivered exit code (TC-GH415-SRC-002 arm B proves
+    #     the terminal read; the resolved-candidate arm, a recorded
+    #     sourceCheckout that would have matched and is neither read nor
+    #     tried, is TC-GH415-SRC-006's and is not yet in test plan v1.1: DoR
+    #     iteration-2 finding 3, routed to test_planning);
+    #   - no resolvable source reports unavailable with cause no-source and
+    #     the bootstrap remedy, and the binary still installs
+    #     (TC-GH415-SRC-002 arm A); the recorded sourceCheckout is the
+    #     fallback, the artifact directory wins, and each git read is issued
+    #     at most once per run, exactly once when a candidate resolves, zero
+    #     when none does (TC-GH415-SRC-006); a source
+    #     directory with no markdown file is unavailable, never a vacuous
+    #     success (TC-GH415-DEF-014);
+    #   - a non-product file in each subdirectory is byte-identical before
+    #     and after, no operation targets a name outside the product's set,
+    #     remove is never called inside the destination, and a stale product
+    #     name is retained (TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEF-012) (AC-4);
+    #   - a symlink and a directory at product names are untouched, reported
+    #     blocked by name, the rest continue, and the group is not advanced
+    #     (TC-GH415-DEST-003) (AC-5); a failed write leaves the previous bytes and
+    #     advances nothing (TC-GH415-DEF-010);
+    #   - the group advances for installed, unchanged and adopted only; the
+    #     other five dispositions preserve the previous group byte for byte
+    #     (TC-GH415-CON-006); every definitions condition leaves the artifact
+    #     outcome and exit code as delivered, with no eleventh identity
+    #     (TC-GH415-CON-007) (AC-11, AC-12);
+    #   - a refused install on each of the four arms writes no definition
+    #     file (TC-GH415-DEF-007); rollback, uninstall, purge and migrate touch no
+    #     definition file (TC-GH415-DEF-013);
+    #   - the Claude Code directory is byte-identical and no operation
+    #     targets it (TC-GH415-DEST-004); every mutating path is under the home,
+    #     the config root or the destination, and an explicit override
+    #     outside the home is named (TC-GH415-DEST-007) (AC-14);
+    #   - the dry-run creates no directory, writes no file, touches no
+    #     record, and its plan names the destination, the source revision,
+    #     the file count and the would-be disposition (TC-GH415-LIFE-001) (AC-13);
+    #   - the composition guard is green over every new install-named module
+    #     with the sibling as its scan target and its planted controls, the
+    #     definitions step costs at most
+    #     about one second for 45 files with one list per source directory,
+    #     one digest per compared file and the two reads at most once each
+    #     (recorded, not
+    #     asserted in CI) (TC-GH415-CON-005, NFR-3);
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/adapters/src/file/install-destination.ts
+        - packages/adapters/src/git/install-source.ts
+        - packages/cli/src/commands/install.ts
+        - packages/cli/src/help.ts
+        - packages/cli/src/output/install-text.ts
+        - packages/cli/src/production.ts
+        - packages/core/src/contracts/install.ts
+        - packages/core/src/domain/index.ts
+        - packages/core/src/domain/install-definitions.ts
+        - packages/core/src/domain/install-record.ts
+        - packages/core/src/index.ts
+        - tests/behaviour/install-definitions-destination.test.ts
+        - tests/behaviour/install-definitions-source.test.ts
+        - tests/behaviour/install-definitions.test.ts
+        - tests/checks/install-error-domain.test.ts
+        - tests/checks/install-lifecycle-dryrun.test.ts
+        - tests/fixtures/install/checkouts.ts
+        - tests/fixtures/install/destinations.ts
+        - tests/fixtures/install/faults.ts
+        - tests/fixtures/install/home.ts
+        - tests/fixtures/install/records.ts
+        - tests/fixtures/ports/v1-contract-inventory.json
+        - tests/structure/content-inventory.test.ts
+        - tests/structure/inventory.json
+        - tests/structure/install-composition-absence.test.ts
+      folders:
+        - tests/fixtures/install/definitions
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/commands/install.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/output/install-text.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/help.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/production.ts
+        role: consumer
+      - kind: contract-file
+        target: packages/core/src/contracts/install.ts
+        role: consumer
+    dependsOn: [1]
+
+  - id: 3
+    title: "The install status definitions group: five conditions in their declared order, and the remedy"
+    kind: delivery
+    summary: "add the definitions group to install status: the five conditions in their declared order judged from the record and the destination only, the recorded and running revisions, the declared destination, and one remedy line naming the one command on every non-current condition, with the read-only posture intact and both help entries stating the step and the report"
+    # AC: AC-2 (the stale report: both revisions, exit 0, the repair command),
+    # AC-9, AC-15 (the `install status --json` half), AC-16 (the absent group
+    # reads unknown), AC-17 (status reads stale after a rollback), DM-4,
+    # NFR-4, NFR-11, NFR-7 (the status help).
+    # TC ownership: TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003,
+    # TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006 (each named once
+    # so a per-id grep finds its owner; DoR iteration-2 finding 9);
+    # TC-GH415-CON-002; TC-GH415-CON-004;
+    # TC-GH415-DEF-011 (its status step completes it); TC-GH415-LIFE-002; TC-GH415-DOC-003.
+    # The review-remediation case TC-GH415-STA-007 (the bounded destination
+    # read) and the status half of TC-GH415-DEF-015 (the outside-home note in
+    # the status group) are PHASE 9's; this phase lands the group they repair.
+    # Scope: spec F-6, section 5.1.6, section 6 (flow 2), DEC-3, DEC-4,
+    # DEC-8, DEC-10, NFR-4, NFR-11, RSK-9, RSK-12, section 10, section 16.1
+    # (the handler's runStatus, the renderer and the help rows), section 21;
+    # TDR-0084 C-2, C-4, C-7, DC-5; test plan section 3.3 (NFR-4, NFR-11).
+    #
+    # The group, composed into `runStatus` in packages/cli/src/commands/
+    # install.ts and always present in the payload:
+    #   - it reads the record and at most the recorded destination entries
+    #     through the file port's `list` and `digest`: no network, no build,
+    #     no source checkout, no harness invocation, no daemon action, no
+    #     write (NFR-4, TC-GH415-STA-006's whole-tree snapshot);
+    #   - the five conditions, computed by the phase-1 domain function in the
+    #     declared order: current (the recorded revision equals the running
+    #     commit and the destination digest over the recorded names equals
+    #     the recorded digest), stale (the revision differs while the
+    #     destination still matches its record; both revisions named),
+    #     modified (the revision equals the running commit but the digest
+    #     differs; the differing names or count reported), unknown (no
+    #     readable group, an unreadable record, or a group an older binary
+    #     dropped: the set is unattributed), absent (none of the recorded
+    #     names exist at the destination, or, with no group, no `*.md` at
+    #     all). An emptied destination reports absent, never modified
+    #     (TC-GH415-STA-005);
+    #   - one remedy line on every non-`current` condition naming the command
+    #     that updates the definitions: the invoked identity's `install` from
+    #     the build at the running revision, and, when no definitions source
+    #     is available to the installed binary, the bootstrap path. The
+    #     remedy is text, never an action; the suites assert the named
+    #     command and the remedy class, not a byte-exact sentence (TQ-4).
+    #     It is ONE remedy for every condition: `install status` reads the
+    #     record and the destination only and cannot know which disposition
+    #     produced the state it reports (a `source-dirty` or `unavailable`
+    #     run writes nothing to the record group, and the group carries no
+    #     disposition or cause member), so the two-arm `source-dirty` remedy
+    #     lives on the INSTALL run's line (phase 2 step 6) and never here;
+    #   - the exit code is unchanged: 0 for a judged report, 1 only for the
+    #     delivered `install.state.incompatible` verdict (DEC-4);
+    #   - no timestamp is invented by a status read: the group carries only
+    #     the record's `installedAt` (NFR-11, TQ-6); two reads of one state
+    #     are byte-identical in JSON and in text (TC-GH415-CON-002, TC-GH415-CON-004).
+    # `source-dirty` and `unavailable` are never conditions (spec v1.6 AC-12:
+    # `unavailable` is a disposition with a reported cause, never a sixth
+    # status condition): `install status` cannot see the checkout, so after
+    # a source-dirty or unavailable run it reports the destination's true
+    # condition against the record's unchanged claim (TDR-0084 DC-5).
+    #
+    # The renderer (packages/cli/src/output/install-text.ts): one definitions
+    # line naming the condition, the recorded revision and the destination;
+    # on a mismatch, the recorded and running revisions and the remedy.
+    # Every pre-existing key and line of the payload and the text is
+    # unchanged (additive only, RSK-10).
+    #
+    # The help (N8): the `install status` entry in packages/cli/src/help.ts
+    # states the five conditions and the remedy, text only; TC-GH415-DOC-003
+    # completes here with both entries, and the help-coverage gate stays
+    # green with the M4 reference page resolving (the page itself is
+    # phase 7's).
+    #
+    # The suites, authored here because they pin this phase's code:
+    #   - tests/behaviour/install-status-definitions.test.ts (new): TC-GH415-STA-001
+    #     to 006 over the record pair (F15), the older set (F2) and the
+    #     edited set (F10); TC-GH415-CON-002's four captures;
+    #   - tests/behaviour/install-definitions.test.ts (re-declared): the
+    #     status step of TC-GH415-DEF-011 (a hand edit is reported modified before
+    #     the next install replaces it) and TC-GH415-STA-002's shared repair proof;
+    #   - tests/behaviour/install-replace.test.ts (extend the rollback arm):
+    #     TC-GH415-LIFE-002 (the definitions untouched, the group preserved, status
+    #     stale naming both revisions);
+    #   - tests/behaviour/install-compatibility.test.ts (extend TC-INST-046):
+    #     TC-GH415-CON-004;
+    #   - tests/checks/install-lifecycle-dryrun.test.ts (re-declared): two
+    #     dry-run plans byte-compared;
+    #   - tests/structure/install-conformance.test.ts (TC-INST-101's help
+    #     assertions for both entries): TC-GH415-DOC-003.
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - packages/core/src/domain/install-status.ts, when the wiring of the
+    #     phase-1 computation into `assembleInstallStatus` changes its
+    #     signature;
+    #   - tests/behaviour/install-family-surface.test.ts and
+    #     tests/checks/help-guide-coverage.test.ts, when their help-text pins
+    #     need the documented update for the two reworded entries.
+    # Read-only controls in this phase (never edited):
+    # tests/behaviour/install-definitions-source.test.ts,
+    # tests/behaviour/install-definitions-destination.test.ts,
+    # tests/structure/install-composition-absence.test.ts,
+    # tests/checks/install-error-domain.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-status-definitions.test.ts tests/behaviour/install-definitions.test.ts tests/behaviour/install-replace.test.ts tests/behaviour/install-compatibility.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-family-surface.test.ts tests/structure/install-conformance.test.ts tests/checks/help-guide-coverage.test.ts tests/checks/install-lifecycle-dryrun.test.ts
+    # Verify (read-only controls in this phase):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-definitions-source.test.ts tests/behaviour/install-definitions-destination.test.ts tests/structure/install-composition-absence.test.ts tests/checks/install-error-domain.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:help
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - each of current, stale, modified, unknown and absent is reported
+    #     with the declared destination and, for every non-`current`
+    #     condition, the repair command; the emptied destination reports
+    #     absent and never modified; the missing group is never current
+    #     (TC-GH415-STA-001 to TC-GH415-STA-005) (AC-9);
+    #   - a stale report names both revisions, exits 0, names the repair
+    #     command, and after the repair the next status reads current
+    #     (TC-GH415-STA-002) (AC-2);
+    #   - status writes nothing, calls no daemon, network, build or harness,
+    #     reads the record and at most the recorded destination entries, and
+    #     completes within two seconds on the reference host (recorded)
+    #     (TC-GH415-STA-006) (NFR-4);
+    #   - both machine payloads gain exactly one member, every pre-existing
+    #     key keeps its name, meaning and order, and two reads of one state
+    #     are byte-identical with no status-invented timestamp (TC-GH415-CON-002,
+    #     TC-GH415-CON-004) (AC-15, AC-16, NFR-11);
+    #   - after a rollback the definitions are untouched, the group is
+    #     preserved, and status reports stale naming both revisions and the
+    #     remedy (TC-GH415-LIFE-002) (AC-17);
+    #   - both help entries state the step and the report with no new usage
+    #     line, option or flag, and the help-coverage gate is green
+    #     (TC-GH415-DOC-003) (NFR-7);
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/cli/src/commands/install.ts
+        - packages/cli/src/help.ts
+        - packages/cli/src/output/install-text.ts
+        - packages/core/src/domain/install-status.ts
+        - tests/behaviour/install-compatibility.test.ts
+        - tests/behaviour/install-definitions.test.ts
+        - tests/behaviour/install-family-surface.test.ts
+        - tests/behaviour/install-replace.test.ts
+        - tests/behaviour/install-status-definitions.test.ts
+        - tests/checks/help-guide-coverage.test.ts
+        - tests/checks/install-lifecycle-dryrun.test.ts
+        - tests/structure/install-conformance.test.ts
+      folders:
+        - tests/fixtures/install/definitions
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/commands/install.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/output/install-text.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/help.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-status.ts
+        role: consumer
+    dependsOn: [2]
+
+  - id: 4
+    title: "The artifact-agreement run: one added write class (repair and adoption), and the completed outcome member"
+    kind: delivery
+    summary: "extend the artifact-agreement run with one write class: repair differing definitions, adopt an unrecorded set, reconcile the record's definitions group in place when the step wrote or adopted, write nothing at all when the definitions are current too, and complete the install outcome's definitions member for the agreement arms"
+    # AC: AC-2 (the agreement-run repair), AC-3, AC-10, AC-13 (the adopted
+    # plan arm), DM-3, DM-5, NFR-1.
+    # TC ownership: TC-GH415-DEF-002; TC-GH415-DEF-004, TC-GH415-DEF-005, TC-GH415-DEF-006,
+    # TC-GH415-DEF-009, TC-GH415-LIFE-006.
+    # Scope: spec F-5 (an agreement run may write the group), F-7 (repair and
+    # adoption), section 5.1.1 (the run-shape table), section 5.1.5, section
+    # 5.1.7, section 6 (flow 1), DEC-3, section 8.5 (a host that installed
+    # before this change gains definitions on its next install), RSK-3,
+    # RSK-9, section 19; TDR-0084 C-2, DC-1, DC-3, DC-9 (the amended
+    # agreement-run write statements of TDR-0048: its step-4 row, its
+    # agreement-run bullet, its three reconciliation rows and its
+    # same-artifact re-install sentence); test plan section 3.6 (the group
+    # advanced only on a complete set).
+    #
+    # This is the delivered agreement path extended by ONE write class, not a
+    # new path (spec section 5.1.7). In packages/cli/src/commands/install.ts:
+    #   - the artifact-agreement gate is unchanged: content, never the record.
+    #     After it, the definitions step of phase 2 runs;
+    #   - the delivered daemon guard still precedes any write;
+    #   - REPAIR: when the destination definitions are not `current`, the run
+    #     copies the differing product files through the same by-name,
+    #     staged-rename rule and reconciles the record's definitions group in
+    #     place, even when the record was already `current` for the artifact.
+    #     It performs no staging file, no destination rename, no slot swap
+    #     and no artifact daemon action: the artifact, the slot and the
+    #     staging file stay byte-identical (TC-GH415-DEF-005 fails by operation
+    #     name if any moves);
+    #   - ADOPTION: when the destination already holds exactly the running
+    #     revision's set and the record carries no group (a set seeded by the
+    #     shell installer, the shape of a pre-change host), the run writes
+    #     nothing to the destination and records the set in place, reporting
+    #     `adopted`; the next status reads current (TC-GH415-DEF-004,
+    #     TC-GH415-LIFE-006 arm a);
+    #   - NOTHING: when the destination definitions are `current` and the
+    #     group already names them, the agreement run writes nothing at all,
+    #     the record file byte-identical including its modification time
+    #     (TC-GH415-DEF-006); the delivered sentence "nothing is written" stays
+    #     true for exactly this arm;
+    #   - the identical second install (AC-3) is this run shape: zero bytes
+    #     to the destination, zero record writes, the disposition `unchanged`
+    #     (TC-GH415-DEF-009, NFR-1).
+    # The outcome member (DM-5) is completed for these arms: `adopted`, the
+    # repair, and the text line that reports them
+    # (packages/cli/src/output/install-text.ts). A pre-change host with an
+    # older set and no group gains X's set and the recorded group on the
+    # ordinary install, with no migration command or flag (TC-GH415-LIFE-006 arm b,
+    # section 19).
+    #
+    # The suites, authored here because they pin this phase's code:
+    # tests/behaviour/install-definitions.test.ts (TC-GH415-DEF-002, 004, 005, 006,
+    # 009 and TC-GH415-LIFE-006 over the seeded set F9, the older set F2 and the
+    # idempotent second run F3); tests/behaviour/install-replace.test.ts
+    # (re-declared, when the agreement arm's operation-log assertions are
+    # added there); tests/checks/install-lifecycle-dryrun.test.ts
+    # (re-declared, for the `adopted` would-be disposition of TC-GH415-LIFE-001).
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - packages/core/src/domain/install-record.ts, when the in-place
+    #     reconciliation on a `current` record needs a builder the phase-1
+    #     domain did not carry;
+    #   - tests/behaviour/install-replace.test.ts and
+    #     tests/checks/install-lifecycle-dryrun.test.ts, as above.
+    # Read-only controls in this phase (never edited):
+    # tests/behaviour/install-crash-matrix.test.ts (the seven-step crash
+    # matrix holds with the agreement path extended),
+    # tests/behaviour/install-status-definitions.test.ts,
+    # tests/behaviour/install-compatibility.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-replace.test.ts tests/checks/install-lifecycle-dryrun.test.ts
+    # Verify (read-only controls in this phase; the crash matrix holds):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-crash-matrix.test.ts tests/behaviour/install-status-definitions.test.ts tests/behaviour/install-compatibility.test.ts
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - an agreement run whose definitions differ copies the differing
+    #     product files and reconciles the group in place while no staging
+    #     file, destination rename, slot swap or daemon action occurs
+    #     (TC-GH415-DEF-005) (AC-2);
+    #   - a seeded set with no group is adopted: zero destination writes, the
+    #     set recorded in place, the disposition adopted, the next status
+    #     current (TC-GH415-DEF-004, TC-GH415-LIFE-006) (AC-10);
+    #   - an agreement run over a current recorded set writes nothing at all,
+    #     the record byte-identical (TC-GH415-DEF-006); the identical second
+    #     install writes zero bytes and zero records and reports unchanged
+    #     (TC-GH415-DEF-009) (AC-3, NFR-1);
+    #   - the outcome's definitions member carries every member of the
+    #     member-names block for each arm, absent where not applicable
+    #     (TC-GH415-DEF-002);
+    #   - the dry-run's adopted plan arm names the disposition and still
+    #     writes nothing (TC-GH415-LIFE-001) (AC-13);
+    #   - the seven-step crash matrix is green without edit;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - packages/cli/src/commands/install.ts
+        - packages/cli/src/output/install-text.ts
+        - packages/core/src/domain/install-record.ts
+        - tests/behaviour/install-definitions.test.ts
+        - tests/behaviour/install-replace.test.ts
+        - tests/checks/install-lifecycle-dryrun.test.ts
+    interactions:
+      - kind: contract-file
+        target: packages/cli/src/commands/install.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/output/install-text.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-record.ts
+        role: producer
+    dependsOn: [3]
+
+  - id: 5
+    title: "The shell installer: declared default branch, branch and commit reporting, length-independent delegation, the seed gate's two arms, and the help"
+    kind: delivery
+    summary: "make the shell installer's global mode follow main-tools by default and report the branch and commit on every run, delegate only to an artifact whose build-token commit part is a prefix of the checkout's full HEAD commit, seed only where no managed install is detected with its unresolvable-probe and foreign-content arms, state the default, the selector, the destination root and the no-delete rule in its help, and keep the shell uninstaller's behaviour unchanged"
+    # AC: AC-6 (the shell help), AC-7, AC-8 (the script's own declaration and
+    # one-liner; the documented one-liners in README.md and the onboarding
+    # guide are proven in plan phases 7 and 8), AC-14 (the
+    # `--tool` half), AC-18 (the shell uninstaller half), AC-19, AC-4 (the
+    # seed's no-delete arm), NFR-7, NFR-2 (the shell seed arm).
+    # TC ownership: TC-GH415-SHELL-001 to TC-GH415-SHELL-003, TC-GH415-SHELL-005 to
+    # TC-GH415-SHELL-011; TC-GH415-LIFE-004; TC-GH415-DOC-004.
+    # The review-remediation cases TC-GH415-SHELL-012, TC-GH415-SHELL-013 and
+    # TC-GH415-SHELL-014 (the Claude projection on the managed and delegated
+    # arms, and the corrected help) are PHASE 9's; this phase lands the
+    # installer they repair.
+    # TC-GH415-SHELL-004 is NOT owned here: its script arm (step 1, the
+    # help's own one-liner and step 4) is proven in this phase; its document
+    # arms over README.md and doc/guides/onboarding-existing-project.md
+    # (steps 2 and 3) are added to the shell suite in plan phase 7, when
+    # README.md moves, and the case's owner is phase 8 (the DECLARED
+    # TRANSIENTS entry).
+    # Scope: spec F-9, F-10, section 5.1.8, section 6 (flow 3), DEC-7, DEC-8,
+    # DEC-9, DEC-11, NFR-7, RSK-7, RSK-8, RSK-9, RSK-14, section 16.1 (the
+    # shell installer, the shell uninstaller, the installer suite, the
+    # ownership-split structure test and the launcher suites), section 22;
+    # TDR-0084 C-4, C-5, C-8, DC-7, DC-8.
+    #
+    # scripts/install.sh, in its declared order (sites in N6). This phase
+    # depends on phase 1 only: the installer's delegation runs an artifact's
+    # `install`, and the suite observes it through a stub artifact's marker,
+    # never through a build.
+    #   - ONE declared default-branch constant, `main-tools`, feeding the
+    #     clone and the update AND the raw URL the documented one-liner
+    #     fetches (the header comment's one-liner at `:43` and the help's at
+    #     `:1210` both derive from it, so neither keeps a second literal);
+    #     `--branch` and `ADOS_BRANCH` select another and `main`
+    #     selects the public baseline (DEC-7). No second literal
+    #     (TC-GH415-SHELL-004's script arm, step 1).
+    #   - every global run reports the branch it used and the resulting
+    #     commit, the default included (today the branch prints only when it
+    #     is not `main`);
+    #   - the equal-artifact delegation (DEC-9, TDR-0084 DC-7): the artifact's
+    #     `--version` build token is stripped of any `-dirty` suffix and its
+    #     commit part, the leading seven characters, must be a PREFIX of the
+    #     checkout's full `HEAD` commit (`rev-parse HEAD`). The comparison
+    #     never depends on the host's `--short` length and is never a string
+    #     equality against a `--short` value. A `-dirty` suffix is accepted as
+    #     the same revision; the lifecycle re-verifies the definitions source
+    #     at the install it performs. On a match the global mode runs that
+    #     artifact's `install`, and the lifecycle installs both artifact
+    #     classes and reports both revisions;
+    #   - no equal artifact: the global mode installs no artifact and names
+    #     the two commands that produce one (`bun run build:binary` in the
+    #     checkout, then running the built artifact's own `install` from the
+    #     `dist/` directory), and installs no
+    #     definitions behind the lifecycle's back when a managed install is
+    #     detected;
+    #   - the seed gate, on the delivered predicate (what is at the brand
+    #     install path, never the record; TDR-0044 C-6), resolved through the
+    #     product's read-free self-description: a managed install (an
+    #     artifact or any non-launcher content) seeds nothing and names
+    #     `install` as the update path; nothing or only the delivered
+    #     launcher keeps the delivered seed (the same sources, the same
+    #     by-name copy, the same no-delete rule) and reports the branch and
+    #     the commit it seeded from. Two declared arms: an UNRESOLVABLE probe
+    #     (no build toolchain on the PATH, or no CLI entry in the checkout)
+    #     seeds as delivered, reports that the managed-install state could
+    #     not be determined, never fails the bootstrap and never reports that
+    #     no managed install exists; FOREIGN content at the resolved path (a
+    #     file, a symlink, a directory, an unowned script, neither the
+    #     delivered launcher nor a compiled artifact) is managed content: it
+    #     seeds nothing, names `install`, and leaves the content
+    #     byte-untouched;
+    #   - the help: `--help` states the default branch, the selector
+    #     (`--branch` and `ADOS_BRANCH`, `main` the public baseline), the
+    #     destination root it writes (`OPENCODE_GLOBAL_DIR`, otherwise the
+    #     home directory plus `.config/opencode`, with `agents/` and
+    #     `commands/`), the copy-by-name and no-delete rule, and that only the
+    #     selected harness's directory is written. No stale default-branch
+    #     string survives (TC-GH415-SHELL-001). The new text follows the delivery
+    #     vocabulary (N6's read-only scans);
+    #   - `--tool opencode` stays the default; `--tool claude` and
+    #     `--tool all` remain the only writers of the Claude Code directory
+    #     (TC-GH415-SHELL-010, NG-6).
+    #
+    # scripts/uninstall.sh: NO BEHAVIOUR CHANGE (AC-18, spec section 16.1).
+    # It is declared for its header comment and help line only, so an
+    # operator reading it learns that its by-name removal is not durable on a
+    # managed host and that `install uninstall` runs first when the
+    # definitions must be gone for good (DEC-8, RSK-14). Its destination root
+    # stays the delivered two rungs, which AC-21 proves equal to the
+    # lifecycle's; its two by-name lists, its exit taxonomy and its
+    # managed-install reporting are untouched (TDR-0084 C-4). A behaviour
+    # edit is an escalation trigger.
+    #
+    # The suites, authored here because they pin this phase's scripts:
+    #   - scripts/.tests/test-install.sh (extend; the `run_test` harness and
+    #     a scratch HOME, OPENCODE_GLOBAL_DIR, CLAUDE_GLOBAL_DIR, ADOS_HOME
+    #     and ADOS_REPO_DIR): the branch default and reporting, both branch
+    #     spellings, the single declaration and the help's own one-liner
+    #     (TC-GH415-SHELL-004's script arm; its document arms are plan phase
+    #     7's), the five
+    #     delegation arms of N5 (F11), the seed and bootstrap-state arms, the
+    #     managed-install arm (record-independent), the two unresolvable-probe
+    #     arms, the four foreign-content arms, the `--tool` block, and the
+    #     seed's by-name no-delete arm with a non-product sentinel and a
+    #     prior-layout entry (TC-GH415-SHELL-001 to 003, TC-GH415-SHELL-005 to 011);
+    #   - scripts/.tests/test-uninstall.sh (extend the by-name arm): the 45
+    #     names gone, a non-product file per directory surviving, and the
+    #     non-durability setup for TC-GH415-LIFE-004's re-creation arm (phase 6);
+    #   - tests/checks/install-launcher-installer.test.ts and
+    #     tests/structure/install-launcher.test.ts (extend): the delegation
+    #     and seed branches of the global mode, and the harness scope
+    #     (TC-GH415-DEST-004's structure half);
+    #   - tests/structure/install-ownership-split.test.ts (extend
+    #     TC-INST-093): the declared ownership statement reads that the
+    #     lifecycle owns the installed definitions and the shell installer
+    #     seeds them only before a product exists; the installer names
+    #     `install` and claims no ownership of the installed set; the
+    #     uninstaller still reports a managed install without removing the
+    #     binary, slot, record or brand roots; the three negative controls
+    #     fail by name (TC-GH415-DOC-004 steps 1 to 3; its step 4 is the phase-8
+    #     manual check of the marker page).
+    #
+    # Read-only controls in this phase (never edited): bash
+    # scripts/.tests/test-doc-distribution.sh (the installer's doc set is
+    # unchanged), tests/behaviour/install-definitions-destination.test.ts
+    # (its Claude-directory arm), tests/structure/vocabulary-conformance
+    # .test.ts, scripts/checks/vocabulary-prose.ts.
+    #
+    # Verify: bash scripts/.tests/test-install.sh
+    # Verify: bash scripts/.tests/test-uninstall.sh
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-launcher-installer.test.ts tests/structure/install-launcher.test.ts tests/structure/install-ownership-split.test.ts
+    # Verify (the new help and reporting text follows the delivery
+    # vocabulary):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/vocabulary-conformance.test.ts tests/behaviour/install-definitions-destination.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - a global run with no branch argument clones or updates main-tools
+    #     and prints the branch and the commit; `--branch main` and `-b main`
+    #     select and print main; `ADOS_BRANCH` selects; the raw URL and the
+    #     clone derive from one declared constant and the help's own one-liner
+    #     fetches the declared default (TC-GH415-SHELL-002, TC-GH415-SHELL-003;
+    #     TC-GH415-SHELL-004's script arm, steps 1 and 4)
+    #     (AC-7; AC-8's script half, its document halves being phases 7 and
+    #     8);
+    #   - the help states the default, the selector with main as the public
+    #     baseline, the destination root, the copy-by-name and no-delete rule,
+    #     and the selected-harness rule; no stale default string (TC-GH415-SHELL-001)
+    #     (AC-6, NFR-7);
+    #   - delegation happens on a matching seven-character prefix of the full
+    #     commit with and without -dirty, on a host whose --short is nine
+    #     characters, and never on a mismatch or through a --short comparison;
+    #     a stale artifact installs nothing and the rebuild is named
+    #     (TC-GH415-SHELL-005) (AC-19, RSK-8);
+    #   - no equal artifact and no managed install seeds by name, names the
+    #     two commands, reports branch, commit and the bootstrap state, and a
+    #     second run changes nothing (TC-GH415-SHELL-006, TC-GH415-SHELL-011); a managed
+    #     install seeds nothing and names install, whatever the record says
+    #     (TC-GH415-SHELL-007); an unresolvable probe seeds, reports that the state
+    #     could not be determined, exits 0 and never claims no managed install
+    #     (TC-GH415-SHELL-008); foreign content receives no seed, is byte-untouched
+    #     and names install (TC-GH415-SHELL-009);
+    #   - the default and `--tool opencode` write only the OpenCode directory;
+    #     `--tool claude` and `--tool all` are the only writers of the Claude
+    #     directory (TC-GH415-SHELL-010) (AC-14);
+    #   - the seed removes nothing, and a non-product file and a prior-layout
+    #     entry are byte-identical (TC-GH415-SHELL-011) (AC-4);
+    #   - the shell uninstaller still removes exactly the 45 names by name,
+    #     its suite is green, and its only diff is documentation (TC-GH415-LIFE-004's
+    #     shell half) (AC-18);
+    #   - the ownership statement reads one owner per artifact class, the
+    #     installer names install, and the three negative controls fail by
+    #     name (TC-GH415-DOC-004);
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - scripts/.tests/test-install.sh
+        - scripts/.tests/test-uninstall.sh
+        - scripts/install.sh
+        - scripts/uninstall.sh
+        - tests/checks/identity-docs.test.ts
+        - tests/checks/install-launcher-installer.test.ts
+        - tests/structure/install-launcher.test.ts
+        - tests/structure/install-ownership-split.test.ts
+    interactions:
+      - kind: contract-file
+        target: scripts/install.sh
+        role: producer
+      - kind: contract-file
+        target: scripts/uninstall.sh
+        role: producer
+      - kind: contract-file
+        target: scripts/.tests/test-install.sh
+        role: consumer
+      - kind: contract-file
+        target: tests/structure/install-ownership-split.test.ts
+        role: consumer
+    dependsOn: [1]
+
+  - id: 6
+    title: "The cross-surface proof: three-root destination equality, the real artifact in one run, the removal boundary, the unchanged surface, and every new suite once"
+    kind: delivery
+    summary: "prove the change across its surfaces: the lifecycle, the shell seed and the shell uninstaller resolve one destination root with and without the override and none reads XDG, the real artifact installs both artifact classes in one run, install uninstall removes no definition and the next install re-creates a shell-uninstalled set, the command surface is unchanged at 34 families and 10 install rows, and every new suite runs once before the gate"
+    # AC: AC-21 (the three-root equality), AC-18 (the re-creation arm), AC-1
+    # (the real artifact), AC-15 (the counts), NFR-8, NFR-9.
+    # TC ownership: TC-GH415-DEST-005, TC-GH415-DEST-006; TC-GH415-LIFE-003; TC-GH415-LIFE-005;
+    # TC-GH415-CON-001.
+    # Scope: spec F-1 (the end-to-end arm), F-3 (one derivation on three
+    # surfaces), F-10, DEC-2, DEC-8, DEC-13, NFR-8, NFR-9, NG-1, NG-2, NG-6,
+    # RSK-6, RSK-10, RSK-11, RSK-14, section 8.5, Appendix A (ticket items 1
+    # and 5), Appendix D (F12 the destination equality, F14 the uninstaller
+    # durability); TDR-0084 C-4, C-8, DC-2, DC-8.
+    #
+    # This phase lands after every surface, because each of its suites needs
+    # more than one of them. It edits no product source; it proves.
+    #   - tests/checks/install-destination-equality.test.ts (NEW): a scratch
+    #     HOME with `OPENCODE_GLOBAL_DIR` unset, and one with it set outside
+    #     the HOME beside a third `XDG_CONFIG_HOME` directory. The lifecycle's
+    #     definitions destination from the install outcome, the installer's
+    #     seed root resolved in a fresh shell, and the uninstaller's removal
+    #     root resolved the same way: three resolved strings, equal (F12).
+    #     Then: nothing is written under the XDG directory (a tree snapshot),
+    #     a source scan of the lifecycle derivation and both scripts finds no
+    #     `XDG_CONFIG_HOME` read, and the explicit outside-home override is
+    #     named in the install output and the status report (TC-GH415-DEST-005,
+    #     TC-GH415-DEST-006, AC-21).
+    #   - tests/checks/install-lifecycle-e2e.test.ts (extend TC-INST-020): the
+    #     ONE real build of the delivery (the delivered 120 s budget). A
+    #     compiled fixture artifact built from a fixture checkout at X with
+    #     both source directories committed and clean; run from its checkout,
+    #     it lands the binary at the brand install path with a current record,
+    #     installs the checkout's 25 and 20 definitions, the group names X,
+    #     and `install status` reads current for both artifact classes
+    #     (TC-GH415-LIFE-005, AC-1). The fixture artifact's build is
+    #     tests/fixtures/install/artifact.ts, extended when the checkout
+    #     shape it builds from needs the definition files.
+    #   - tests/checks/install-lifecycle-removal.test.ts (extend TC-INST-050
+    #     to 056): a completed install over a populated destination with
+    #     non-product sentinels; `install uninstall` leaves the destination
+    #     snapshot identical, the residual set unchanged, and its removal list
+    #     names no definition path (TC-GH415-LIFE-003, AC-18). The re-creation arm
+    #     of TC-GH415-LIFE-004: after the shell uninstaller's by-name removal on a
+    #     managed host, the next `install` re-creates and records the set,
+    #     which is the declared non-durability, not a defect (DEC-8, RSK-14).
+    #   - the unchanged surface (TC-GH415-CON-001, AC-15, NFR-9): the prompt-required
+    #     families read 34 with the ordered list unchanged; the install domain
+    #     reads 10 identities with the same names and order; the declared
+    #     table (186) and the two-segment allowlist (76) are unchanged; no new
+    #     subcommand or flag exists on `install` or `install status`; the six
+    #     install help entries keep their shapes. Pinned in
+    #     tests/structure/install-conformance.test.ts and
+    #     tests/checks/install-error-domain.test.ts, edited only where an
+    #     existing pin needs its documented update (RSK-10, RSK-11: the merge
+    #     with A5 keeps both sides; the install entries gained text only).
+    #   - every new suite once, together, before the gate: the four behaviour
+    #   suites, the record suite, the dry-run suite, both shell suites, and
+    #     the structure suites phases 2, 3 and 5 extended.
+    #   - the scope audit: `pnpm exec jaiship plan diff GH-415 --against
+    #     aaf901ca6` reports zero outside-declared findings (the worktree
+    #     lane may reject the diff read; then the mechanical fallback is a
+    #     `git diff --name-only aaf901ca6` compared by eye against the
+    #     declared scope, recorded as a pm-notes note).
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - tests/fixtures/install/artifact.ts, when the fixture artifact's
+    #     build needs the definition files in its checkout;
+    #   - tests/structure/install-conformance.test.ts and
+    #     tests/checks/install-error-domain.test.ts, when an existing pin
+    #     needs the documented update.
+    # Read-only controls in this phase (never edited):
+    # tests/behaviour/install-migrate.test.ts (the migration verb is
+    # untouched, NG-5), tests/checks/install-migration-retirement.test.ts,
+    # tests/structure/install-composition-absence.test.ts,
+    # tests/checks/install-conformance-mutants.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-destination-equality.test.ts tests/checks/install-lifecycle-removal.test.ts
+    # Verify (the one real build; the delivered 120 s process budget):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-lifecycle-e2e.test.ts
+    # Verify (the unchanged surface and the read-only controls):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts tests/behaviour/install-migrate.test.ts tests/checks/install-migration-retirement.test.ts tests/checks/install-conformance-mutants.test.ts
+    # Verify (every new suite once, after every surface landed):
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-definitions-source.test.ts tests/behaviour/install-definitions-destination.test.ts tests/behaviour/install-status-definitions.test.ts tests/behaviour/install-record.test.ts tests/checks/install-lifecycle-dryrun.test.ts
+    # Verify: bash scripts/.tests/test-install.sh
+    # Verify: bash scripts/.tests/test-uninstall.sh
+    # Verify (the scope audit; the mechanical fallback is named in the
+    # comment above):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm exec jaiship plan diff GH-415 --against aaf901ca6
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/new-code-naming.ts
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - with the override unset the lifecycle, the installer's seed and the
+    #     uninstaller's removal resolve the home default with agents and
+    #     commands; with it set all three resolve that root; no surface reads
+    #     XDG_CONFIG_HOME and nothing is written under it; the three resolved
+    #     strings are equal in one fixture (TC-GH415-DEST-005, TC-GH415-DEST-006) (AC-21);
+    #   - the real artifact, run from its clean checkout, installs both
+    #     artifact classes in one process and both status groups read current
+    #     (TC-GH415-LIFE-005) (AC-1);
+    #   - `install uninstall` removes no definition file and the residual set
+    #     is unchanged; after the shell uninstaller's by-name removal the next
+    #     install re-creates and records the set (TC-GH415-LIFE-003, TC-GH415-LIFE-004's
+    #     re-creation arm) (AC-18);
+    #   - 34 families, 10 install identities, 186 declared identities and 76
+    #     allowlist entries, no new flag or subcommand, six install help
+    #     entries with their shapes (TC-GH415-CON-001) (AC-15, NFR-9);
+    #   - every new suite is green in one run and the scope audit reports
+    #     zero outside-declared findings;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - tests/checks/install-destination-equality.test.ts
+        - tests/checks/install-error-domain.test.ts
+        - tests/checks/install-lifecycle-e2e.test.ts
+        - tests/checks/install-lifecycle-removal.test.ts
+        - tests/fixtures/install/artifact.ts
+        - tests/structure/install-conformance.test.ts
+    interactions:
+      - kind: contract-file
+        target: tests/fixtures/install/artifact.ts
+        role: producer
+      - kind: contract-file
+        target: tests/checks/install-lifecycle-e2e.test.ts
+        role: consumer
+      - kind: contract-file
+        target: tests/checks/install-destination-equality.test.ts
+        role: consumer
+    dependsOn: [2, 3, 4, 5]
+
+  - id: 7
+    title: "Delivery-owned documentation: the install reference page, the install model, README.md and AGENTS.md"
+    kind: delivery
+    summary: "land the delivery-owned documentation: the install reference page, the install model, README.md's one-liner and install paragraph, AGENTS.md's branch-model install cadence, and the local install guide's pinned cadence lines, each stating the one command, the declared default branch, install status and the no-delete rule; add the documented one-liner's README arm to the shell suite; and record the test plan's execution log"
+    # AC: AC-6 (the reference page's statement of the default branch, the
+    # selector and the destination root; the local install guide's pinned
+    # cadence lines), AC-8 (the README one-liner's branch and the
+    # `--branch main` selector; the onboarding guide's one-liners are
+    # reconciled in lifecycle phase 7), AC-20 (the delivery-owned pages
+    # landed: TC-GH415-DOC-002 step 4), G-8, NFR-7 (the help-coverage gate).
+    # TC ownership: none is owned here. This phase lands the pages and the
+    # two suites' document arms that TC-GH415-DOC-002 step 4, TC-GH415-DOC-001,
+    # TC-GH415-SHELL-004 and TC-GH415-DOC-003's gate half inspect, and
+    # extends the suites of TC-GH415-DOC-001 and TC-GH415-SHELL-004 (whose
+    # owner is phase 8).
+    # Scope: spec F-8, F-9, G-6, G-8, DEC-7, DEC-8, DEC-9, NFR-7, RSK-7,
+    # RSK-13, RSK-14, section 16.1 (the reference page, the install model,
+    # README.md and AGENTS.md rows, each marked delivery), section 16.1.1
+    # (the three `delivery` rows and the local install guide's cadence
+    # phrases), section 16.2, section 18, section 22; TDR-0084 step 6 (the
+    # write-root half), its Communication Plan; DoR finding 10, option (a).
+    #
+    # These four pages cannot land in lifecycle phase 7: `@doc-syncer`'s
+    # write roots admit neither doc/planning/** nor the root files. They
+    # land here, after every behaviour they describe is final (phases 2 to
+    # 6), in the write-root split the spec declares.
+    #   - doc/planning/oss-tooling/milestones/m4/commands/install.md (the
+    #     reference page the help-coverage gate serves): the definitions step
+    #     of `install` (after the artifact destination is final, before the
+    #     record write; the agreement run's repair and adoption; the dry-run
+    #     plan), the `install status` definitions group with its five
+    #     conditions, the repair command, the no-delete rule and the
+    #     `blocked` arm, the destination root, the `source-dirty` limit and
+    #     its two-arm remedy (revert and re-run the same artifact, or commit,
+    #     rebuild and run the new build), the record's optional group, and
+    #     the length-independent token comparison the shell installer's
+    #     delegation uses. It keeps `--help` and `--version` like every
+    #     prompt-required page.
+    #   - doc/planning/oss-tooling/milestones/m4/install-model.md: the
+    #     build-and-install flow as the one command from a clean checkout
+    #     (pull, build, run that artifact's `install`); the ownership (the
+    #     lifecycle owns the installed definitions; the shell installer
+    #     obtains the checkout, delegates to an equal artifact and seeds only
+    #     before a product exists; the shell uninstaller removes by name and
+    #     is not durable on a managed host, so `install uninstall` runs
+    #     first); the build carrying no definitions; the declared default
+    #     branch.
+    #   - README.md: the one-liner's raw URL at `main-tools` (today the
+    #     frozen public baseline, its line 106), `--branch main` documented
+    #     as the public-baseline selector (TC-GH415-SHELL-004 step 3), and
+    #     the install paragraph: the one command, `install status`, the
+    #     declared default branch with `main` selectable. This is one of the
+    #     two documented one-liners AC-8 reads; the other is the onboarding
+    #     guide's, phase 8's.
+    #   - AGENTS.md: the branch-model paragraph gains the install cadence
+    #     (finding I-5: no cadence is stated today, so the edit adds one):
+    #     build the artifact and run that artifact's `install` from its clean
+    #     checkout; the shell bootstrap follows `main-tools` and `main` stays
+    #     selectable. No other section moves.
+    # The delivery writes current state only: no rationale and no history
+    # (those live in the spec, the TDR and the commit messages).
+    #
+    # THE PINNED GUIDE LINES (option (a) of DoR finding 10; the GH-413 rule,
+    # which this plan cites and must keep): doc/guides/local-install.md is a
+    # page `@doc-syncer` reconciles in lifecycle phase 7, but a suite pins
+    # its cadence statements, and a pin moves with the surface it pins. So
+    # this phase lands exactly the statements TC-GH415-DOC-001 steps 1 to 3
+    # assert, in the same commit as the suite: the one command (build the
+    # artifact and run that artifact's `install`; it installs the binary and
+    # the definitions from one revision), `install status` and the repair
+    # command, the copy-by-name and no-delete rule, the destination root
+    # (`OPENCODE_GLOBAL_DIR`, else the home default), and the pull, build,
+    # run cadence (its line 33's cadence step); and it leaves no sentence
+    # saying the shell installer refreshes the definitions. `@doc-syncer`
+    # owns the page's REMAINDER (phase 8 names it: the upgrade paragraph,
+    # the ownership split, the shell installer paragraph, the removal order,
+    # the clean-checkout requirement and the two-arm `source-dirty` remedy).
+    # The write-root split is not touched: it binds `@doc-syncer`'s roots,
+    # never a delivery phase's (the GH-416 precedent). The onboarding guide's
+    # statements are NOT landed here: that page is `@doc-syncer`'s by spec
+    # section 16.1 and the finding-3 remediation, so its two assertion arms
+    # are the declared transient.
+    #
+    # The test plan's execution log (N11): doc/changes/2026-12/
+    # 2026-12-03--GH-415--one-command-install-and-definitions/
+    # chg-GH-415-test-plan.md section 10 gains the rows of the cases phases 1
+    # to 6 ran, one row per family, with the command and a one-line result;
+    # a case that did not run keeps `Not run` and is never recorded as
+    # passing.
+    #
+    # The two suites with document arms (the DECLARED TRANSIENTS entry):
+    #   - tests/checks/install-lifecycle-docs.test.ts is extended here with
+    #     TC-GH415-DOC-001: steps 1 to 3 over doc/guides/local-install.md
+    #     (the one command, `install status`, the repair command, the
+    #     copy-by-name and no-delete rule, the destination root, the pull,
+    #     build, run cadence, and no stale sentence that the shell installer
+    #     refreshes the definitions), GREEN at this commit because the pinned
+    #     lines above land with it; steps 4 and 5 over
+    #     doc/guides/onboarding-existing-project.md (both one-liners at
+    #     `:85` and `:159` fetch the declared default, `--branch main` is the
+    #     public-baseline selector, and `:87`'s unconditional claim is
+    #     replaced by the gated seed and one-command language), RED until
+    #     `@doc-syncer` reconciles that page in lifecycle phase 7.
+    #   - scripts/.tests/test-install.sh is extended here with the document
+    #     arms of TC-GH415-SHELL-004 steps 2 and 3: every raw URL in
+    #     README.md and the onboarding guide carries the declared default
+    #     path segment, and both documents state `--branch main` as the
+    #     public-baseline selector. The README arm is GREEN at this commit
+    #     because README.md moves here; the onboarding-guide arm is RED until
+    #     the reconciliation. (The script's own one-liner was asserted in
+    #     phase 5.)
+    # Both suites are EXCLUDED from this phase's verify lines: they are not
+    # run here and are never reported as passing. No battery runs inside the
+    # window. Nothing observes the transient in CI, because the first push
+    # is lifecycle phase 11, and both suites are green at the gate (lifecycle
+    # phase 9, after the reconciliation), which phase 8's exit criteria
+    # check.
+    #
+    # Conditional, ONLY IF the named change happens:
+    #   - tests/checks/reference-page-parity.test.ts, when the reference
+    #     page's parity pins need the documented update for the reworded page;
+    #   - scripts/checks/forbidden-literals.registry.json, when a reworded
+    #     page's registration needs it (the reference page is registered
+    #     today).
+    # Read-only controls in this phase (never edited):
+    # tests/checks/help-guide-coverage.test.ts,
+    # tests/checks/forbidden-literals.test.ts,
+    # tests/checks/doc-conformance.test.ts (N10's required phrases),
+    # tests/structure/vocabulary-conformance.test.ts,
+    # tests/structure/install-conformance.test.ts.
+    #
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/reference-page-parity.test.ts tests/checks/help-guide-coverage.test.ts tests/structure/install-conformance.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:help
+    # Verify (the reworded pages against the forbidden literals and the
+    # delivery vocabulary):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:forbidden-literals
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/forbidden-literals.test.ts tests/checks/doc-conformance.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/vocabulary-conformance.test.ts
+    # Verify (a redistributable guide is edited, so its distribution guard
+    # runs): TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # NOT RUN at this boundary, by declaration (the DECLARED TRANSIENTS
+    # entry): bash scripts/.tests/test-install.sh, and
+    # TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-lifecycle-docs.test.ts;
+    # each is red on its onboarding-guide arm until lifecycle phase 7.
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - the reference page states the definitions step, the status group,
+    #     the repair command, the no-delete rule, the destination root, the
+    #     token comparison and the two-arm `source-dirty` remedy, and the
+    #     help-coverage gate is green with the page resolving (NFR-7);
+    #   - README.md's one-liner fetches the script from `main-tools` and it
+    #     documents `--branch main` as the public-baseline selector
+    #     (TC-GH415-SHELL-004's README arm), and it and AGENTS.md state the
+    #     one command and the declared default branch (TC-GH415-DOC-002 step
+    #     4) (AC-8's README half, AC-20);
+    #   - doc/guides/local-install.md states the one command, `install
+    #     status`, the repair command, the no-delete rule, the destination
+    #     root and the pull, build, run cadence, with no stale
+    #     refresh-the-definitions sentence, so TC-GH415-DOC-001 steps 1 to 3
+    #     pass at this commit (AC-6's guide half);
+    #   - the install model states the one-command flow, the ownership, the
+    #     removal order and the clean-checkout requirement;
+    #   - the test plan's section 10 carries one row per family for every case
+    #     that ran, and no case that did not run is recorded as passing;
+    #   - every doc-conformance required phrase on the edited pages is still
+    #     present (N10's "One owner per artifact class" on the guide among
+    #     them), and no reworded page carries a forbidden literal;
+    #   - the only red suites are the two declared transients, each on its
+    #     onboarding-guide arm alone; neither is run here, and no battery
+    #     ran;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - AGENTS.md
+        - README.md
+        - doc/changes/2026-12/2026-12-03--GH-415--one-command-install-and-definitions/chg-GH-415-test-plan.md
+        - doc/guides/local-install.md
+        - doc/planning/oss-tooling/milestones/m4/commands/install.md
+        - doc/planning/oss-tooling/milestones/m4/install-model.md
+        - scripts/.tests/test-install.sh
+        - scripts/checks/forbidden-literals.registry.json
+        - tests/checks/install-lifecycle-docs.test.ts
+        - tests/checks/reference-page-parity.test.ts
+    interactions:
+      - kind: contract-file
+        target: doc/planning/oss-tooling/milestones/m4/commands/install.md
+        role: producer
+      - kind: contract-file
+        target: doc/planning/oss-tooling/milestones/m4/install-model.md
+        role: producer
+      - kind: contract-file
+        target: README.md
+        role: producer
+      - kind: contract-file
+        target: doc/guides/local-install.md
+        role: producer
+      - kind: contract-file
+        target: AGENTS.md
+        role: producer
+      - kind: contract-file
+        target: doc/changes/2026-12/2026-12-03--GH-415--one-command-install-and-definitions/chg-GH-415-test-plan.md
+        role: producer
+      - kind: contract-file
+        target: scripts/.tests/test-install.sh
+        role: consumer
+      - kind: contract-file
+        target: tests/checks/install-lifecycle-docs.test.ts
+        role: consumer
+    dependsOn: [2, 3, 4, 5, 6]
+
+  - id: 8
+    title: "Finalize and release: the spec-reconciliation input, the changeset confirmation, the plan verdict, the Definition of Done, and the pull request"
+    kind: planning
+    summary: "declare the release and the spec-reconciliation obligations without performing them: the current-truth pages the lifecycle's documentation phase reconciles, the changeset confirmation, the plan verdict, the Definition of Done and the pull request against main-tools"
+    # TC ownership: TC-GH415-DOC-001 (its prose half, after the lifecycle's
+    # documentation phase), TC-GH415-DOC-002 (the phrase-table inspection),
+    # TC-GH415-SHELL-004 (its script arm proven in phase 5 and its README arm
+    # green at the phase-7 commit; its onboarding-guide arm completes at the
+    # reconciliation), TC-GH415-GATE-001 (the gate half), TC-GH415-GATE-002 and TC-GH415-GATE-003 (the aggregate
+    # and the CI run belong to lifecycle phases 9 and 11, to no plan phase).
+    # AC: AC-6 (the guide), AC-8 (the onboarding guide's one-liners, after
+    # the reconciliation), AC-20 (the phase-7 pages and the gate).
+    # Declaration only: owned by `@doc-syncer` in lifecycle phase 7, by the
+    # `@runner` and `@fixer` in lifecycle phase 9, by `@pm` at dod_check and
+    # by `@pr-manager` in lifecycle phase 11. Delivery authors none of these
+    # files in this phase; the pages phase 7 already landed are named with
+    # what remains for them (the local install guide's remainder).
+    #
+    # The phase-7 input, one reason per page (spec section 16.1 and the
+    # phrase table of section 16.1.1; TDR-0084 step 6 hands over two
+    # sentences by line):
+    #   - doc/spec/features/feature-install-lifecycle.md: section 3.4 (the
+    #     family's entry points gain the definitions step and the report; no
+    #     flag or subcommand), 3.5, 3.6 (the record's field table gains one
+    #     optional `definitions` group and stays `install.record.v1`), 3.7
+    #     (the definitions step sits between the final destination state and
+    #     the record write; line 180, "an agreement run evaluates steps 1 and
+    #     4 only", and line 186, "nothing is written", become: the artifact,
+    #     the slot and the record are left as they are while the definitions
+    #     step still runs, and the record's definitions group is reconciled
+    #     in place when the step wrote or adopted), 3.9, 3.13 (the ownership
+    #     split: the definitions clause "the shell installers own repository
+    #     artifacts" and the sentence "belongs to #415 and is outstanding"
+    #     are replaced by the lifecycle's ownership and the delivered report),
+    #     3.14, 4.1 (the status groups gain `definitions`), 5 (two git reads
+    #     and the definitions source read, still with no network and no
+    #     build), 6, 7 and 8. Required phrases, row by row: "the lifecycle
+    #     installs the OpenCode definitions", "the running build's revision",
+    #     "the source's path-scoped status is empty, ignored files included",
+    #     "source-dirty", "copies by name and deletes nothing", "definitions
+    #     group", "install status reports the definitions condition", "the
+    #     shell installer seeds only before a product exists", "one
+    #     destination derivation: OPENCODE_GLOBAL_DIR else the home default,
+    #     shared with the shell installer and the shell uninstaller",
+    #     "XDG_CONFIG_HOME is not read", and "the agreement run writes only
+    #     the definitions that differ and reconciles the record in place".
+    #     Stale phrases, zero hits: the definitions clause, the outstanding
+    #     sentence, the section 4.1 group list without definitions, "seven-step
+    #     replace" where it excludes the definitions step, any XDG destination
+    #     statement, and the agreement-run "nothing is written" and "no
+    #     step-7 write". N10's required phrases stay.
+    #   - doc/spec/features/feature-agents-and-commands.md: "installed to the
+    #     harness's global agents and commands directories", "the installed
+    #     revision is recorded in the install record", "install status reports
+    #     it".
+    #   - doc/spec/features/feature-doc-distribution-marker.md (its line 48):
+    #     "the lifecycle owns the installed definitions; the shell installer
+    #     seeds them only before a product exists", replacing "agent and
+    #     command definitions ... belong to the shell installers".
+    #   - doc/spec/features/feature-cli-entrypoint.md: the install family
+    #     paragraph gains "install installs the artifact and the OpenCode
+    #     definitions".
+    #   - doc/guides/local-install.md, the REMAINDER beyond the pinned
+    #     cadence lines plan phase 7 landed with their suite (DoR finding
+    #     10, option (a)): the upgrade paragraph (line 55) and the split
+    #     (lines 100 to 102) gain the ownership move ("one command installs
+    #     both", "run the invoked binary's install from the build at the
+    #     running revision", "copies by name and deletes nothing"), the shell
+    #     installer paragraph (line 118) gains the declared default branch and
+    #     the gated seed, the removal order (`install uninstall` first, then
+    #     the shell uninstaller), the clean-checkout requirement and the
+    #     `source-dirty` remedy's two arms (TDR-0084 step 6); the home
+    #     default stays stated; no statement that the shell installer
+    #     refreshes the definitions. The cadence lines themselves (line 33's
+    #     step, the one command, `install status`, the repair command, the
+    #     no-delete rule, the destination root) already read current after
+    #     phase 7 and are kept, not rewritten. This is the page
+    #     TC-GH415-DOC-001's suite half (phase 7) and prose half read.
+    #   - doc/guides/onboarding-existing-project.md (DoR finding 3; spec
+    #     section 16.1 and its section 16.1.1 row; owner phase 7,
+    #     `@doc-syncer`, `doc/guides/**` being an admitted write root): both
+    #     documented one-liners at `:85` and `:159` move from the frozen
+    #     public-baseline URL to the declared default branch, `--branch main`
+    #     is documented as the public-baseline selector, and `:87`'s
+    #     unconditional "installs all agent and command definitions globally"
+    #     becomes the product's `install`, with the shell seed only before a
+    #     product exists. Required phrases, row by row: "the declared default
+    #     branch main-tools", "--branch main selects the public baseline",
+    #     "the product install installs the definitions", "the shell seed
+    #     runs only before a product exists". This reconciliation is what
+    #     turns the two declared transient arms green (TC-GH415-SHELL-004's
+    #     and TC-GH415-DOC-001 steps 4 and 5) and completes AC-8's second
+    #     documented one-liner.
+    #   - doc/guides/opencode-agents-and-commands-guide.md: how global
+    #     definitions are installed, updated and checked ("install", "install
+    #     status", "definitions revision"); no statement that they are
+    #     refreshed by re-running the shell installer.
+    #   - doc/overview/glossary.md: a "definitions revision" entry; the
+    #     install lifecycle family row (line 262) gains the installed
+    #     definitions; the "clean source" and "rollup digest" terms.
+    #   - doc/00-index.md (its line 65): the install lifecycle row's "seven-
+    #     step replace with its artifact-agreement no-op" gains the
+    #     definitions step; the CLI entrypoint row's install clause.
+    # The decision register needs no topic row (TDR-0084's recommended
+    # default, finding I-7); the index carries the record's row and paragraph
+    # (the row from `923fbd378`, the record from `6adf39061`; both are
+    # declared by phase 1 for a later edit only, so the register needs no
+    # page from this change).
+    # Conditional, ONLY IF the reconciliation reaches it:
+    #   - doc/quality/test-specs/**: no install page exists (finding I-3); one
+    #     is declared through `@pm` first, never created undeclared;
+    #   - doc/spec/features/feature-quality-gates-and-pr.md and
+    #     feature-monorepo-scaffold-toolchain.md, if they restate the
+    #     installer's default branch (reconcile if stale).
+    # Not declared, on purpose: doc/decisions/** beyond the phase-1 pair
+    # (NG-9; TDR-0048 unedited); older doc/changes/**;
+    # doc/planning/oss-tooling/milestones/m4/README.md and backlog.md
+    # (finding I-4).
+    #
+    # The changeset confirmation (TC-GH415-GATE-001's gate half):
+    # `bun run scripts/checks/changeset-precheck.ts` answers `satisfied`
+    # because the changeset has existed since phase 1; exactly one added
+    # changeset, the five fixed-group packages, all minor, testkit absent,
+    # the body of N2; no package.json version, lockfile or pre-existing
+    # changeset edited.
+    #
+    # The plan verdict: `jaiship plan validate GH-415` reads `valid` with
+    # readyForDevelopment true; `jaiship lint plan GH-415` conforms;
+    # `pnpm exec jaiship plan diff GH-415 --against aaf901ca6` reports zero
+    # outside-declared findings (the mechanical fallback is phase 6's).
+    #
+    # The gate, once, at the lifecycle quality_gates phase (never in a plan
+    # phase; the changeset has existed since phase 1):
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check
+    #   TMPDIR=$PWD/tmp/tmpdir ./scripts/lint-commit-range.sh --base origin/main-tools
+    # TC-GH415-GATE-002 reads the first: the new suites are discovered under
+    # tests/behaviour, tests/checks and tests/structure; the pinned shape
+    # suites (install-record, install-conformance, install-error-domain,
+    # install-lifecycle-*, doc-conformance, forbidden-literals) are green
+    # after their documented updates and never bypassed; no continue-on-error
+    # or skipped suite reached green. TC-GH415-GATE-003 reads the second and the CI
+    # run: the job set is unchanged, every job green, the verdict recorded
+    # (PASS, or SKIP with its reason; an ERROR is never recorded as a pass),
+    # and the merge kept both sides of the shared CLI registry (RSK-11). Each
+    # command's exit status and a one-line summary go into the pm-notes
+    # `notes:` evidence; a command that did not run is never reported as
+    # passing.
+    #
+    # Release (spec section 18): the pull request against `main-tools`, open
+    # for review, carrying the release note with the declared behaviour
+    # changes and naming TDR-0084 for the owner's acceptance; merge authority
+    # stays with the owner; the delivery does not treat the record's Proposed
+    # state as acceptance. Post-merge, the reference host's wrapper switches
+    # to the one command and `install status` is observed to read `current`
+    # (a pm-notes observation, not a delivered-commit claim).
+    #
+    # Exit criteria: the Definition of Done (spec section 17.1: the union of
+    # the 22 acceptance criteria and the NFR thresholds with their named
+    # cases). What dod_check verifies, each from evidence rather than
+    # assertion:
+    #   - all 22 ACs are proven by their mapped cases (the test plan's section
+    #     3.1), and every NFR threshold of section 3.3 has a named case;
+    #   - the closed vocabularies hold exactly: eight dispositions, five
+    #     conditions (TC-GH415-CON-007, TC-GH415-STA-001 to 005);
+    #   - the preservation guarantee is proven by name and by byte
+    #     (TC-GH415-DEST-001 to 003), and the one-command contract end to end by the
+    #     real artifact once (TC-GH415-LIFE-005) and by the injectable seam on every
+    #     other arm;
+    #   - every plan phase is complete with its pm-notes `notes:` evidence
+    #     (phase id, commit hash, test result), and no AC is met only by a
+    #     TODO row (there are none);
+    #   - the decision record stands as committed: TDR-0084 exists at its
+    #     declared path, tracked (`6adf39061`), as Proposed with a null
+    #     decision date and its index row, never marked accepted by the
+    #     delivery, and TDR-0048 is byte-unchanged;
+    #   - the changeset is present: exactly one new lockstep changeset, five
+    #     packages, all minor, added before the first gate run (phase 1);
+    #   - the gate battery is green with every suite executed
+    #     (TMPDIR=$PWD/tmp/tmpdir pnpm check, exit 0, duration table
+    #     recorded), and the commit-range gate returned PASS (SKIP with its
+    #     reason recorded is its one documented alternative);
+    #   - the phase-7 documentation reconciliation has been handed over and is
+    #     complete: every page named above is current, every required phrase
+    #     present and no stale phrase (TC-GH415-DOC-002's per-row checklist with
+    #     captured greps in the change folder), the four delivery-owned pages
+    #     (the reference page, the install model, README.md and AGENTS.md)
+    #     landed by delivery (phase 7), and `@doc-syncer` reports no
+    #     unresolved gap;
+    #   - the declared transient is closed by that reconciliation: after it,
+    #     both transient suites are green, `bash scripts/.tests/test-install.sh`
+    #     and `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-lifecycle-docs.test.ts`
+    #     (the onboarding guide's two one-liners fetch the declared default
+    #     and its unconditional claim is gone), which completes
+    #     TC-GH415-SHELL-004 and TC-GH415-DOC-001 steps 4 and 5, so every
+    #     documented one-liner, README.md's and the onboarding guide's, fetches
+    #     the declared default (AC-8);
+    #   - the manual checks are recorded: TC-GH415-DOC-001's prose half and
+    #     TC-GH415-DOC-002 as pm-notes `notes:` entries.
+    # What follows dod_check, at pr_creation: the pull request against
+    # `main-tools` is open and carries the release note; merge authority
+    # stays human.
+    scope:
+      files:
+        - doc/00-index.md
+        - doc/guides/local-install.md
+        - doc/guides/onboarding-existing-project.md
+        - doc/guides/opencode-agents-and-commands-guide.md
+        - doc/overview/glossary.md
+        - doc/spec/features/feature-agents-and-commands.md
+        - doc/spec/features/feature-cli-entrypoint.md
+        - doc/spec/features/feature-doc-distribution-marker.md
+        - doc/spec/features/feature-install-lifecycle.md
+        - doc/spec/features/feature-monorepo-scaffold-toolchain.md
+        - doc/spec/features/feature-quality-gates-and-pr.md
+    doneArtifacts:
+      mergeRequestUrl: "the GH-415 pull request against main-tools, open for review, carrying the release note of spec section 16.2 and naming TDR-0084 for the owner's acceptance"
+      pipelineId: "the CI pipeline of the GH-415 pull request (the aggregate pnpm check green with every suite executed and the same job set; the commit-range gate verdict recorded)"
+
+  - id: 9
+    title: "Review-iteration-1 remediation: the Claude projection, the mismatch plan revision, the outside-home note, the bounded status read, and the help"
+    kind: delivery
+    summary: "close the five findings of code-review iteration 1: restore the Claude projection on the delegation and managed-install arms of the shell installer and gate only the OpenCode seed, name the resolved source revision on a revision-mismatch dry-run plan, surface the destination-outside-home fact on the definitions line and the status group, keep the status destination read within the recorded-entry bound, and correct the help sentence to the true contract"
+    # AC: AC-14 (the shell-side `--tool` arm the review found regressed, and
+    # NFR-8's selected-harness rule), AC-19 (the delegation arm), AC-6 (the
+    # corrected help), AC-13 (the revision-mismatch plan's source revision),
+    # AC-9 (the status group's destination), NFR-4, NFR-7, NFR-8. No new AC is
+    # added: the 22/22 mapping stays, and these five ACs are re-proven by name
+    # because the review found their evidence incomplete.
+    # TC ownership (the six review-remediation cases; every earlier id keeps
+    # its owner and its number): TC-GH415-SHELL-012, TC-GH415-SHELL-013,
+    # TC-GH415-SHELL-014; TC-GH415-LIFE-007; TC-GH415-DEF-015;
+    # TC-GH415-STA-007.
+    # Scope: code-review/review-iter-1.yaml F-1 to F-5 and its remediation
+    # list; spec section 5.1.3 (the destination named in the output and the
+    # status report), section 5.1.6 (the five conditions), section 5.1.7 (the
+    # dry-run plan), section 5.1.8 (another harness: `--tool claude` and
+    # `--tool all` write the Claude directory and stay explicit), section
+    # 16.1 (the shell installer's declared scope now names the harness
+    # projection; the handler, the renderer and the two pages), NG-6, NFR-4,
+    # NFR-7, NFR-8, AC-6, AC-9, AC-13, AC-14, AC-19; TDR-0084 C-3, C-5.
+    #
+    # F-1 (high) — THE CLAUDE PROJECTION IS RESTORED in scripts/install.sh.
+    # The review reproduces it with the delivered fixture: on a host with a
+    # managed install at the brand install path, `--tool claude` writes
+    # nothing (CLAUDE_NOT_WRITTEN), and on a delegated equal artifact a
+    # `--tool claude` run writes the OpenCode destination it was not asked
+    # for. `do_global_definitions` (the sites N6 records) changes as follows:
+    #   - compute the harness selection once from TOOL: the Claude projection
+    #     runs whenever TOOL is `claude` or `all`, the OpenCode side whenever
+    #     TOOL is `opencode` or `all`; `--tool opencode` stays the default;
+    #   - run the Claude projection BEFORE the delegation return and BEFORE
+    #     the managed-install arm returns, through the delivered by-name
+    #     no-delete copy scoped to CLAUDE_GLOBAL_DIR only. The projection is
+    #     never gated on the managed-install state: that state gates the
+    #     OpenCode seed alone;
+    #   - on the delegation arm, run the artifact's `install` only when the
+    #     selection includes `opencode` (the review's first option; the
+    #     alternative "the binary is the product and is installed
+    #     regardless" is NOT taken, and the choice is recorded here). A
+    #     TOOL=claude run therefore never writes the OpenCode destination; it
+    #     prints one line saying the OpenCode install was not requested;
+    #   - the managed arm keeps the delivered behaviour for the OpenCode side
+    #     (no seed, names `install`) and now still writes the Claude
+    #     projection when selected;
+    #   - the dry-run names both actions it would take instead of seeding
+    #     unconditionally.
+    # The suites, authored here because they pin this repair:
+    #   - scripts/.tests/test-install.sh gains TC-GH415-SHELL-012 (a managed
+    #     install with `--tool claude` and with `--tool all`: the Claude
+    #     directory is written, the OpenCode destination is not, the managed
+    #     message and `install` are named) and TC-GH415-SHELL-013 (a delegated
+    #     equal artifact with `--tool claude` and `--tool all`: the Claude
+    #     directory is written; `--tool claude` runs no artifact `install` and
+    #     writes no OpenCode destination, `--tool all` runs it; a stub
+    #     artifact's marker file makes each run observable without a build);
+    #   - tests/checks/install-launcher-installer.test.ts gains the same two
+    #     cases against the real script with its scratch HOME, CLAUDE_GLOBAL_DIR
+    #     and a managed or delegated fixture;
+    #   - tests/structure/install-launcher.test.ts gains a structural scan of
+    #     `do_global_definitions`: the Claude projection is reached before
+    #     both returns, and only the OpenCode seed is inside the
+    #     managed-install case. The delivered harness-scope scan over
+    #     `install_global_files` (TC-GH415-DEST-004) stays green and unchanged.
+    #
+    # F-5 (info) — CLOSED WITH F-1: the help sentence "only the selected
+    # harness's directory is written, and --tool claude/--tool all remain the
+    # only writers of the Claude Code directory" is corrected to the true
+    # contract: the selected harness is written, the OpenCode seed is gated on
+    # the managed-install state, and the delegated artifact install runs only
+    # when OpenCode is selected (TC-GH415-SHELL-014, asserted by the shell
+    # suite's help block and by the reference page's help-coverage entry). The
+    # sentence stays the authority AC-6 and NFR-7 require; it is not weakened
+    # to describe a write that does not happen.
+    #
+    # F-2 (medium) — THE REVISION-MISMATCH DRY-RUN PLAN NAMES THE RESOLVED
+    # SOURCE (packages/cli/src/commands/install.ts, the revision-mismatch
+    # branch and `definitionsPlanLines`): the outcome carries
+    # `sourceRevision` set to the resolved candidate's actual commit
+    # (`dirty: false`, because a dirty candidate reports `source-dirty`
+    # first), and the plan builder takes the running revision and renders
+    # `definitions source: at <actual>, running <expected>` instead of
+    # `none resolved`. A real run's advisory and remedy lines are unchanged.
+    # Asserted in tests/checks/install-lifecycle-dryrun.test.ts
+    # (TC-GH415-LIFE-007) with a zero-write snapshot, so AC-13's source
+    # revision is true of the plan that judged it. The `unavailable` arm
+    # keeps `none resolved (<cause>)`.
+    #
+    # F-3 (low) — `DefinitionsDestination.outsideHome` IS SURFACED, never
+    # removed (packages/core/src/domain/install-definitions.ts,
+    # packages/core/src/contracts/install.ts,
+    # packages/core/src/domain/install-status.ts,
+    # packages/cli/src/output/install-text.ts): one additive member carries
+    # the fact on the definitions outcome and on the status group (the
+    # destination is derived in exactly one place, so the member is computed
+    # where `outsideHome` already is), and both text renderers append a
+    # "destination outside home" note when it is true. The JSON stays
+    # additive (AC-15) and inside home prints no note. The assertion lives in
+    # tests/behaviour/install-definitions.test.ts (the outcome line) and
+    # tests/behaviour/install-status-definitions.test.ts (the status group)
+    # under TC-GH415-DEF-015, with the existing
+    # tests/checks/install-destination-equality.test.ts assertion kept as the
+    # domain-level control.
+    #
+    # F-4 (low) — THE STATUS DESTINATION READ IS BOUNDED
+    # (packages/cli/src/commands/install.ts `definitionsDestinationReadOf`,
+    # packages/core/src/domain/install-status.ts): when a readable definitions
+    # group exists, the two destination directories are NOT listed; presence,
+    # absence, digests and kinds come from the recorded names' own `stat`
+    # results (`kinds` already records an absent entry as `other`), and the
+    # condition computation derives absent from that presence instead of a
+    # full listing. With no group the delivered listing path is unchanged
+    # (that is the only path that needs to know whether any markdown exists).
+    # The read then stays within NFR-4's recorded-entry bound. Asserted in
+    # tests/behaviour/install-status-definitions.test.ts with a counting
+    # file port: zero directory listings with a group, the delivered listings
+    # without one, and the same five conditions (TC-GH415-STA-007).
+    #
+    # The documentation, in the same commit as the text it pins (the GH-413
+    # rule): doc/planning/oss-tooling/milestones/m4/commands/install.md
+    # states the destination-outside-home note and the true --tool sentence;
+    # doc/guides/local-install.md states the outside-home note beside its
+    # destination sentence. Both pages are delivery-owned (phase 7 landed
+    # them), so no write-root question is reopened. The test plan gains the
+    # six case rows and their section 10 execution rows; the writer route for
+    # the definitions is the PM's, the coder records only what ran.
+    #
+    # No schema identifier, closed vocabulary, command family, flag, error
+    # identity or exit code moves; no delivered assertion is rewritten to
+    # pass, and every earlier case keeps its owner and its number.
+    #
+    # Read-only controls in this phase (never edited):
+    # tests/structure/install-conformance.test.ts (34 families, 10 rows),
+    # tests/checks/install-error-domain.test.ts,
+    # tests/structure/install-composition-absence.test.ts (no spawn token
+    # enters the handler or the renderer).
+    #
+    # Verify: bash scripts/.tests/test-install.sh
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-launcher-installer.test.ts tests/structure/install-launcher.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/install-lifecycle-dryrun.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-status-definitions.test.ts tests/checks/install-destination-equality.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts tests/structure/install-composition-absence.test.ts
+    # Verify (the corrected help follows the delivery vocabulary):
+    # TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    # Verify: TMPDIR=$PWD/tmp/tmpdir bun test tests/structure/vocabulary-conformance.test.ts tests/checks/reference-page-parity.test.ts
+    # Verify: TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    # Verify: pnpm lint
+    # Verify: pnpm format:check
+    # Verify: git diff --check
+    # Exit criteria:
+    #   - every verify line exits 0;
+    #   - on a managed install, `--tool claude` writes the Claude directory
+    #     and nothing under the OpenCode destination, and `--tool all` writes
+    #     the Claude directory, withholds the OpenCode seed and names
+    #     `install` (TC-GH415-SHELL-012);
+    #   - on a delegated equal artifact, `--tool claude` writes the Claude
+    #     directory, runs no artifact `install` and writes no OpenCode
+    #     destination; `--tool all` writes the Claude directory and runs the
+    #     artifact's `install` (TC-GH415-SHELL-013);
+    #   - `--tool opencode` and the default still write only the OpenCode
+    #     directory, and the structural harness-scope scan is green with its
+    #     planted control (TC-GH415-DEST-004 unchanged);
+    #   - the help sentence states the true contract (selected harness only,
+    #     the OpenCode seed gated, the delegation condition) and the
+    #     vocabulary scans are green (TC-GH415-SHELL-014);
+    #   - the revision-mismatch dry-run plan reads
+    #     "at <actual short>, running <expected short>", never "none
+    #     resolved", and the plan still writes zero directories, files and
+    #     records (TC-GH415-LIFE-007);
+    #   - an override outside home prints the "destination outside home" note
+    #     on the install line and in the status group, an override inside home
+    #     prints none, and the payload member is additive (TC-GH415-DEF-015);
+    #   - with a readable group the status read performs zero directory
+    #     listings and reports the same five conditions; without a group the
+    #     delivered listing path is unchanged (TC-GH415-STA-007);
+    #   - the prior 64 case ids are unchanged and still owned by phases 1 to
+    #     8, the six new ids are owned here alone, and all 22 ACs remain
+    #     mapped;
+    #   - `jaiship plan validate GH-415` reads valid and `jaiship lint plan
+    #     GH-415` conforms;
+    #   - only the declared paths changed.
+    scope:
+      files:
+        - doc/changes/2026-12/2026-12-03--GH-415--one-command-install-and-definitions/chg-GH-415-test-plan.md
+        - doc/guides/local-install.md
+        - doc/planning/oss-tooling/milestones/m4/commands/install.md
+        - packages/cli/src/commands/install.ts
+        - packages/cli/src/output/install-text.ts
+        - packages/core/src/contracts/install.ts
+        - packages/core/src/domain/install-definitions.ts
+        - packages/core/src/domain/install-status.ts
+        - scripts/.tests/test-install.sh
+        - scripts/install.sh
+        - tests/behaviour/install-definitions.test.ts
+        - tests/behaviour/install-status-definitions.test.ts
+        - tests/checks/install-destination-equality.test.ts
+        - tests/checks/install-launcher-installer.test.ts
+        - tests/checks/install-lifecycle-dryrun.test.ts
+        - tests/structure/install-launcher.test.ts
+    interactions:
+      - kind: contract-file
+        target: scripts/install.sh
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/contracts/install.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-definitions.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/install-status.ts
+        role: producer
+      - kind: contract-file
+        target: packages/cli/src/output/install-text.ts
+        role: consumer
+      - kind: contract-file
+        target: scripts/.tests/test-install.sh
+        role: consumer
+      - kind: contract-file
+        target: tests/checks/install-lifecycle-dryrun.test.ts
+        role: consumer
+    doneArtifacts:
+      pipelineId: "the remediation verification at the review-fix boundary: the touched suites green together, the aggregate pnpm check re-run at lifecycle phase 9, and the review iteration re-run to PASS, with this plan reading valid and conformant"
+    dependsOn: [2, 3, 4, 5, 7]

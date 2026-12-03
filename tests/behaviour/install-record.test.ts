@@ -7,7 +7,13 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
-import { parseInstallRecord as parseFromDomain } from "../../packages/core/src/domain/install-record";
+import {
+  installDefinitionsEntriesOf,
+  installDefinitionsEntryNames,
+  installDefinitionsRollupDigest,
+  parseInstallRecord as parseFromDomain,
+  serializeInstallRecord as serializeFromDomain,
+} from "../../packages/core/src/domain/install-record";
 import {
   rollbackCauseSentence,
   rollbackPrecondition,
@@ -328,5 +334,104 @@ describe("TC-INST-042 write paths tolerate damage; rollback's precondition refus
       rollbackPrecondition({ record, running: identityA, destinationIsRunning: true }),
     ).toEqual({ ok: false, cause: "pair-inverted" });
     expect(rollbackCauseSentence("pair-inverted")).toContain("destination");
+  });
+});
+
+describe("TC-GH415-CON-003 the record reads in both directions with and without the group", () => {
+  const baseFields = {
+    schemaVersion: "install.record.v1",
+    version: identityA.version,
+    commit: identityA.commit,
+    builtAt: identityA.builtAt,
+    dirty: identityA.dirty,
+    channel: identityA.channel,
+    stateSchemaVersion: "delivery.state.v1",
+    provenance: "verified",
+    installedAt: "2026-11-18T10:00:00.000Z",
+    launcherDisposition: "none",
+  } as const;
+
+  const withGroup = {
+    ...baseFields,
+    definitions: {
+      revision: { commit: identityA.commit, dirty: false },
+      agents: ["coder.md", "pm.md"],
+      commands: ["commit.md"],
+      digest: "0".repeat(64),
+      installedAt: "2026-11-18T10:00:00.000Z",
+    },
+  } as const;
+
+  test("an older record without the group still reads, and the group is absent", () => {
+    const read = parseFromDomain(JSON.stringify(baseFields));
+    expect(read.kind).toBe("record");
+    if (read.kind !== "record") return;
+    expect(read.record.definitions).toBeUndefined();
+  });
+
+  test("a newer record with the group reads it back field for field", () => {
+    const read = parseFromDomain(JSON.stringify(withGroup));
+    expect(read.kind).toBe("record");
+    if (read.kind !== "record") return;
+    expect(read.record.definitions).toEqual(withGroup.definitions);
+  });
+
+  test("the older field set serializes unchanged, inventing no group", () => {
+    const read = parseFromDomain(JSON.stringify(baseFields));
+    if (read.kind !== "record") throw new Error("the older record must read");
+    const text = serializeFromDomain(read.record);
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    expect(Object.keys(parsed).sort()).toEqual(Object.keys(baseFields).sort());
+    expect(parsed.definitions).toBeUndefined();
+    // Deterministic: the same record serializes twice to the same bytes.
+    expect(serializeFromDomain(read.record)).toBe(text);
+  });
+
+  test("a malformed group is reported absent, never makes the record unreadable", () => {
+    const read = parseFromDomain(
+      JSON.stringify({ ...baseFields, definitions: { revision: { commit: "x" } } }),
+    );
+    expect(read.kind).toBe("record");
+    if (read.kind !== "record") return;
+    expect(read.record.definitions).toBeUndefined();
+  });
+
+  test("the rollup digest recomputes from names and per-file digests alone", () => {
+    const agents = ["coder.md", "pm.md"];
+    const commands = ["commit.md"];
+    const digests: Record<string, string> = {
+      "agents/coder.md": "a".repeat(64),
+      "agents/pm.md": "b".repeat(64),
+      "commands/commit.md": "c".repeat(64),
+    };
+    const digestOf = (name: string): string | undefined => digests[name];
+    const entries = installDefinitionsEntriesOf({ agents, commands, digestOf });
+    const baseline = installDefinitionsRollupDigest(entries);
+
+    // A content change is detected.
+    const edited = installDefinitionsRollupDigest(
+      installDefinitionsEntriesOf({
+        agents,
+        commands,
+        digestOf: (name) =>
+          name === "agents/pm.md" ? "d".repeat(64) : (digests[name] ?? undefined),
+      }),
+    );
+    expect(edited).not.toBe(baseline);
+
+    // A name-list change is detected, with no source path supplied.
+    const withExtra = installDefinitionsRollupDigest(
+      installDefinitionsEntriesOf({
+        agents: [...agents, "reviewer.md"],
+        commands,
+        digestOf: (name) => (name === "agents/reviewer.md" ? "e".repeat(64) : digests[name]),
+      }),
+    );
+    expect(withExtra).not.toBe(baseline);
+    expect(installDefinitionsEntryNames(withGroup.definitions)).toEqual([
+      "agents/coder.md",
+      "agents/pm.md",
+      "commands/commit.md",
+    ]);
   });
 });

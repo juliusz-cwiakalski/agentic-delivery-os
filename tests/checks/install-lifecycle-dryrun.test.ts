@@ -6,7 +6,7 @@
  * carries its declared content with absolute paths.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
 import { renderInstallPlan } from "../../packages/cli/src/output/install-text";
@@ -18,6 +18,12 @@ import {
   removeFixtureArtifact,
 } from "../fixtures/install/artifact";
 import { createRecordingDaemon } from "../fixtures/install/daemon";
+import {
+  plantDirectoryAtProductName,
+  seedDestination,
+} from "../fixtures/install/definitions/destination";
+import { createFakeGitPort, resolvedCheckout } from "../fixtures/install/definitions/git";
+import { createDefinitionsSource } from "../fixtures/install/definitions/source";
 import {
   createInstallRuntime,
   createInstallScratch,
@@ -223,6 +229,211 @@ describe("TC-INST-063 purge --dry-run enumerates the roots without removing them
       expect(plan).toContain(project);
       expect(snapshotTree(target.base)).toEqual(before);
     } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-001 the definitions dry-run plans without writing", () => {
+  test("a clean source plans the destination, the revision, the count and the disposition", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-life001" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const destinationRoot = join(target.home, ".config", "opencode");
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(outcome.error).toBeUndefined();
+      expect(snapshotTree(target.base)).toEqual(before);
+      expect(existsSync(destinationRoot)).toBe(false);
+      expect(existsSync(target.recordPath)).toBe(false);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain(destinationRoot);
+      expect(joined).toContain(fixtureIdentity().commit.slice(0, 7));
+      expect(joined).toContain("25 agents, 20 commands");
+      expect(joined).toContain("definitions disposition: installed");
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+
+  test("a dirty source names its offending paths and writes nothing", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-life001-dirty" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: false,
+        changed: ["agents/agent-01.md", "commands/extra.md"],
+      });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(snapshotTree(target.base)).toEqual(before);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("source-dirty");
+      expect(joined).toContain("agents/agent-01.md");
+      expect(joined).toContain("commands/extra.md");
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+
+  test("a blocked name is planned by name and nothing is created", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-life001-blocked" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      plantDirectoryAtProductName({
+        destinationRoot: join(target.home, ".config", "opencode"),
+        subdirectory: "agents",
+        name: source.agents[0] ?? "",
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(snapshotTree(target.base)).toEqual(before);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("blocked");
+      expect(joined).toContain(`agents/${source.agents[0] ?? ""}`);
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("GH-415 two dry-run plans over one state are byte-compared equal", () => {
+  test("the definitions plan and the whole plan are deterministic across two runs", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-deterministic" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const first = await invoke(runtime, [], { "--dry-run": true });
+      const second = await invoke(runtime, [], { "--dry-run": true });
+      expect((dataOf(second).plan as readonly string[]).join("\n")).toBe(
+        (dataOf(first).plan as readonly string[]).join("\n"),
+      );
+      expect(JSON.stringify(dataOf(second).definitions)).toBe(
+        JSON.stringify(dataOf(first).definitions),
+      );
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-007 a revision-mismatch dry-run names the resolved source", () => {
+  test("the plan reads at <actual>, running <expected> and writes nothing", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-life007" });
+    const actual = "9".repeat(40);
+    try {
+      const fake = createFakeGitPort({ checkout: source.checkout, commit: actual, clean: true });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(outcome.error).toBeUndefined();
+      expect(snapshotTree(target.base)).toEqual(before);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("definitions disposition: revision-mismatch");
+      expect(joined).toContain(
+        `definitions source: at ${actual.slice(0, 7)}, running ${fixtureIdentity().commit.slice(0, 7)}`,
+      );
+      expect(joined).not.toContain("definitions source: none resolved");
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("GH-415 the definitions dry-run plans the adopted would-be disposition", () => {
+  test("a destination already holding the source's set and no record group plans adopted", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-adopted" });
+    try {
+      const fake = createFakeGitPort({
+        checkout: source.checkout,
+        commit: fixtureIdentity().commit,
+        clean: true,
+      });
+      seedDestination({ destinationRoot: join(target.home, ".config", "opencode"), source });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(snapshotTree(target.base)).toEqual(before);
+      expect(existsSync(target.recordPath)).toBe(false);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("definitions disposition: adopted");
+    } finally {
+      source.dispose();
       target.dispose();
     }
   });

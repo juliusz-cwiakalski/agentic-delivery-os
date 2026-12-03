@@ -315,13 +315,6 @@ export {
   type BriefTruncationTarget,
 } from "./brief.js";
 export {
-  CAPSULE_CHANGE_CLASSIFIED_PRODUCERS,
-  CAPSULE_FOLD_INPUT_NAMES,
-  CAPSULE_FOLD_INPUTS,
-  CAPSULE_FOLD_NAME_MAPPINGS,
-  type CapsuleFoldInput,
-} from "./capsule-fold.js";
-export {
   CAPSULE_ACCEPTED_SCHEMA_IDS,
   CAPSULE_CANDIDATE_CLASSES,
   CAPSULE_CANDIDATE_OPTIONAL_KEYS,
@@ -423,6 +416,13 @@ export {
   type CloseoutThreadAuthorKind,
   type CloseoutThreadPolicyResult,
 } from "./capsule.js";
+export {
+  CAPSULE_CHANGE_CLASSIFIED_PRODUCERS,
+  CAPSULE_FOLD_INPUT_NAMES,
+  CAPSULE_FOLD_INPUTS,
+  CAPSULE_FOLD_NAME_MAPPINGS,
+  type CapsuleFoldInput,
+} from "./capsule-fold.js";
 // The `delivery.ceremony.*` vocabulary (GH-296 F-2..F-9, DM-1..DM-9): the
 // declaration and note contracts, closed vocabularies and bounds, the run/step
 // record payload shapes, the tier verdict and comparison record types, and the
@@ -1679,6 +1679,10 @@ export {
 // status payload, the closed vocabularies, the declared judged-root cap, the
 // family's runtime inputs, and the optional test-only fault port.
 export {
+  INSTALL_DEFINITIONS_CONDITIONS,
+  INSTALL_DEFINITIONS_DISPOSITIONS,
+  INSTALL_DEFINITIONS_SUBDIRECTORIES,
+  INSTALL_DEFINITIONS_UNAVAILABLE_CAUSES,
   INSTALL_DESTINATION_DISPOSITIONS,
   INSTALL_DEV_BUILD_CODE,
   INSTALL_DOMAIN_CODES,
@@ -1701,13 +1705,24 @@ export {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallDaemonState,
+  type InstallDefinitionsCondition,
+  type InstallDefinitionsDisposition,
+  type InstallDefinitionsFileEntry,
+  type InstallDefinitionsOutcome,
+  type InstallDefinitionsRecordGroup,
+  type InstallDefinitionsRevision,
+  type InstallDefinitionsStatusGroup,
+  type InstallDefinitionsSubdirectory,
+  type InstallDefinitionsUnavailableCause,
   type InstallDestinationDisposition,
   type InstallDomainCode,
   type InstallFaultPort,
   type InstallFaultStep,
   type InstallFilePort,
   type InstallFileStat,
+  type InstallGitCommitRead,
   type InstallGitRead,
+  type InstallGitStatusRead,
   type InstallLauncherDisposition,
   type InstallMigrationRoot,
   type InstallMigrationRuntime,
@@ -3050,12 +3065,12 @@ export {
   type SpendBreakdowns,
   type SpendChangeBreakdown,
   type SpendChangeFigureId,
-  type SpendChangeRead,
-  type SpendChangeSelection,
   type SpendChangeFigures,
   type SpendChangeGateCost,
   type SpendChangePhaseCost,
+  type SpendChangeRead,
   type SpendChangeReport,
+  type SpendChangeSelection,
   type SpendCommandFailure,
   type SpendCommandOutcome,
   type SpendCommandRuntime,

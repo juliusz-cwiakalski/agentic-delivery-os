@@ -30,6 +30,8 @@ import {
   type FixtureCheckouts,
   readFixtureCheckout,
 } from "../fixtures/install/checkouts";
+import { createFakeGitPort, resolvedCheckout } from "../fixtures/install/definitions/git";
+import { createDefinitionsSource } from "../fixtures/install/definitions/source";
 import { type DestinationState, placeDestination } from "../fixtures/install/destinations";
 import {
   createInstallRuntime,
@@ -522,6 +524,64 @@ describe("TC-INST-011/012 the recorded provenance of the four admissible origins
       const record = JSON.parse(readRecordText(target) ?? "{}") as { readonly dirty?: boolean };
       expect(record.dirty).toBe(true);
     } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-LIFE-002 rollback leaves the definitions untouched and the group preserved", () => {
+  test("the artifact rolls back, the definitions stay at Y, and status reads stale", async () => {
+    const target = freshScratch();
+    const source = createDefinitionsSource({ label: "life002" });
+    try {
+      const atX = fixtureIdentity({ commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+      const atY = fixtureIdentity({ commit: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" });
+      const runtimeFor = (artifactPath: string, commit: string, identity: typeof atX) =>
+        createInstallRuntime({
+          scratch: target,
+          runningArtifactPath: artifactPath,
+          identity,
+          git: resolvedCheckout(source.checkout),
+          commitRead: () => ({ kind: "read", commit }),
+          statusRead: () => ({ kind: "read", clean: true, paths: [] }),
+          environment: { HOME: target.home },
+        });
+      // Install X, then Y: the slot holds X and the definitions group names Y.
+      await invoke(runtimeFor(running.path, atX.commit, atX), []);
+      await invoke(runtimeFor(other.path, atY.commit, atY), []);
+      const destinationRoot = `${target.home}/.config/opencode`;
+      const definitionsBefore = snapshotTree(destinationRoot);
+      const groupBefore = (
+        JSON.parse(readRecordText(target) ?? "{}") as {
+          readonly definitions?: { readonly revision?: { readonly commit?: string } };
+        }
+      ).definitions;
+      expect(groupBefore?.revision?.commit).toBe(atY.commit);
+      // Roll back from the running Y artifact to the slot's X artifact.
+      const rolled = await invoke(runtimeFor(other.path, atY.commit, atY), ["rollback"]);
+      expect(rolled.error).toBeUndefined();
+      expect(rolled.data?.outcome).toBe("rolled-back");
+      expect(snapshotTree(destinationRoot)).toEqual(definitionsBefore);
+      const groupAfter = (
+        JSON.parse(readRecordText(target) ?? "{}") as {
+          readonly definitions?: { readonly revision?: { readonly commit?: string } };
+        }
+      ).definitions;
+      expect(groupAfter?.revision?.commit).toBe(atY.commit);
+      // ``install status`` now runs as X: the definitions read stale.
+      const status = await invoke(runtimeFor(running.path, atX.commit, atX), ["status"]);
+      const definitions = status.data?.definitions as {
+        readonly condition?: string;
+        readonly recordedRevision?: { readonly commit?: string };
+        readonly runningRevision?: { readonly commit?: string };
+        readonly remedy?: string;
+      };
+      expect(definitions.condition).toBe("stale");
+      expect(definitions.recordedRevision?.commit).toBe(atY.commit);
+      expect(definitions.runningRevision?.commit).toBe(atX.commit);
+      expect(definitions.remedy).toBeDefined();
+    } finally {
+      source.dispose();
       target.dispose();
     }
   });

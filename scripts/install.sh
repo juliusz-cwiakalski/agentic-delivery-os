@@ -32,15 +32,17 @@
 #                       diff and prompt whether to overwrite or keep the local version.
 #
 # Branch selection:
-#   --branch (-b) <name>  Install from a specific branch (default: main).
-#                         Useful for testing pre-merge changes.
+#   --branch (-b) <name>  Install from a specific branch (default: main-tools,
+#                         the declared default below; `main` selects the public
+#                         baseline). Useful for testing pre-merge changes.
 #
 # Auto-fetch:
 #   By default, --local pulls the latest ADOS source before copying files.
 #   --no-fetch disables auto-fetch (useful for offline or pinned-version installs).
 #
 # One-liner install:
-#   curl -fsSL https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main/scripts/install.sh | bash -s -- --global
+#   The one-liner derives from the declared default branch and is printed by
+#   --help; the raw URL is never written a second time in this file.
 #
 # Environment:
 #   ADOS_REPO_URL          - Override ADOS git clone URL
@@ -178,8 +180,12 @@ readonly ADOS_LOCAL_DIRS=(
 # ============================================================================
 # CONFIGURABLE VIA ENVIRONMENT
 # ============================================================================
+# The one declared default branch (DEC-7). The clone/update and the raw URL the
+# documented one-liner fetches both derive from it; `--branch <name>` and
+# ADOS_BRANCH select another, and `main` selects the public baseline.
+readonly ADOS_DEFAULT_BRANCH="main-tools"
 readonly ADOS_REPO_URL="${ADOS_REPO_URL:-https://github.com/juliusz-cwiakalski/agentic-delivery-os.git}"
-readonly ADOS_RAW_URL="${ADOS_RAW_URL:-https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/main}"
+readonly ADOS_RAW_URL="${ADOS_RAW_URL:-https://raw.githubusercontent.com/juliusz-cwiakalski/agentic-delivery-os/${ADOS_DEFAULT_BRANCH}}"
 readonly ADOS_HOME="${ADOS_HOME:-${HOME}/.ados}"
 readonly ADOS_REPO_DIR="${ADOS_REPO_DIR:-${ADOS_HOME}/repo}"
 readonly OPENCODE_GLOBAL_DIR="${OPENCODE_GLOBAL_DIR:-${HOME}/.config/opencode}"
@@ -189,7 +195,7 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 INTERACTIVE="${INTERACTIVE:-false}"
 NO_FETCH="${NO_FETCH:-false}"
-ADOS_BRANCH="${ADOS_BRANCH:-main}"
+ADOS_BRANCH="${ADOS_BRANCH:-${ADOS_DEFAULT_BRANCH}}"
 ALLOW_NON_ROOT="${ALLOW_NON_ROOT:-false}"
 
 # Install mode: "global" or "local"
@@ -473,12 +479,18 @@ clone_or_update_repo() {
   fi
 }
 
+# Copy the selected harness's definitions from the checkout. `$1` narrows one
+# call to `opencode` or `claude` so the definitions step can gate the OpenCode
+# seed without repeating the Claude projection; absent, it writes both selected
+# harnesses, the delivered default.
 install_global_files() {
+  local -r scope="${1:-all}"
   local -r agent_src="${ADOS_REPO_DIR}/.opencode/agents"
   local -r command_src="${ADOS_REPO_DIR}/.opencode/commands"
   
-  # Install for OpenCode
-  if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
+  # Install for OpenCode (skipped when this call is scoped to the Claude harness)
+  if [[ "${scope}" != "claude" ]]; then
+    if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
     local -r agent_dest="${OPENCODE_GLOBAL_DIR}/agents"
     local -r command_dest="${OPENCODE_GLOBAL_DIR}/commands"
 
@@ -512,62 +524,275 @@ install_global_files() {
     else
       log_warn "Command source directory not found: ${command_src}"
     fi
+    fi
   fi
-  
-  # Install for Claude Code
+
+  # Install for Claude Code (skipped when this call is scoped to OpenCode)
+  if [[ "${scope}" != "opencode" ]]; then
+    if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
+      install_claude_files "${CLAUDE_GLOBAL_DIR}"
+    fi
+  fi
+}
+
+# Copy the Claude Code projection into the given root by name, deleting nothing.
+# It is its own step so the definitions handler can write a selected Claude
+# harness on the delegation and managed-install arms, where the OpenCode seed is
+# withheld.
+install_claude_files() {
+  local -r root="$1"
+  log_warn ""
+  log_warn "=== DEPRECATION NOTICE ==="
+  log_warn "The --tool claude option is deprecated."
+  log_warn ""
+  log_warn "Claude Code has its own plugin system. Instead, use:"
+  log_warn "  /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os"
+  log_warn "  /plugin install ados@ados"
+  log_warn ""
+  log_warn "For local development: claude --plugin-dir .ados-claude"
+  log_warn "=========================="
+  log_warn ""
+
+  local -r claude_agent_src="${ADOS_REPO_DIR}/.ados-claude/agents"
+  local -r claude_skill_src="${ADOS_REPO_DIR}/.ados-claude/skills"
+  local -r claude_agent_dest="${root}/agents"
+  local -r claude_skill_dest="${root}/skills"
+
+  # shellcheck disable=SC2088  # 2nd arg is a cosmetic log label; tilde is intentional
+  ensure_dir "${claude_agent_dest}" "~/.claude/agents"
+  # shellcheck disable=SC2088
+  ensure_dir "${claude_skill_dest}" "~/.claude/skills"
+
+  # Copy agent definitions
+  if [[ -d "${claude_agent_src}" ]]; then
+    local agent_file
+    for agent_file in "${claude_agent_src}"/*.md; do
+      [[ -f "${agent_file}" ]] || continue
+      local name
+      name="$(basename "${agent_file}")"
+      copy_file_with_diff "${agent_file}" "${claude_agent_dest}/${name}" "agents/${name}"
+    done
+  else
+    log_warn "Claude agent source directory not found: ${claude_agent_src}"
+  fi
+
+  # Copy skill directories
+  if [[ -d "${claude_skill_src}" ]]; then
+    local skill_dir
+    for skill_dir in "${claude_skill_src}"/*/; do
+      [[ -d "${skill_dir}" ]] || continue
+      local skill_name
+      skill_name="$(basename "${skill_dir}")"
+      local skill_file="${skill_dir}SKILL.md"
+      if [[ -f "${skill_file}" ]]; then
+        ensure_dir "${claude_skill_dest}/${skill_name}" "skills/${skill_name}"
+        copy_file_with_diff "${skill_file}" "${claude_skill_dest}/${skill_name}/SKILL.md" "skills/${skill_name}/SKILL.md"
+      fi
+    done
+  else
+    log_warn "Claude skill source directory not found: ${claude_skill_src}"
+  fi
+}
+
+# The checkout's full HEAD commit, or empty when it cannot be read.
+checkout_head_commit() {
+  local -r repo="$1"
+  _git -C "${repo}" rev-parse HEAD 2>/dev/null || true
+}
+
+# The candidate compiled artifact of one checkout: `dist/<binary-name>`, where
+# the name is the basename of the path the executable itself answers. The path is
+# never composed here beyond the declared `dist/` layout.
+candidate_artifact_path() {
+  local -r repo="$1"
+  local -r install_path="$2"
+  printf '%s/dist/%s' "${repo}" "$(basename "${install_path}")"
+}
+
+# One executable's `--version` build token, or empty when it answers none.
+artifact_build_token() {
+  local -r artifact="$1"
+  [[ -f "${artifact}" ]] || return 0
+  local line
+  line="$("${artifact}" --version 2>/dev/null || true)"
+  printf '%s' "${line}" | sed -n 's/.*(build \([^)]*\)).*/\1/p'
+}
+
+# Whether one artifact's build token identifies the checkout's commit (DEC-9).
+#
+# The token carries the build's short commit (a fixed seven characters) with an
+# optional `-dirty` suffix; the installer's `rev-parse --short` length is
+# host-configured and may differ, so the comparison strips `-dirty`, takes the
+# token's leading seven characters, and asks whether the checkout's FULL `HEAD`
+# begins with them. A string equality against a `--short` value is never used.
+artifact_matches_checkout() {
+  local -r artifact="$1"
+  local -r head="$2"
+  [[ -n "${head}" ]] || return 1
+  local token stripped
+  token="$(artifact_build_token "${artifact}")"
+  [[ -n "${token}" ]] || return 1
+  stripped="${token%-dirty}"
+  [[ "${#stripped}" -ge 7 ]] || return 1
+  local -r prefix="${stripped:0:7}"
+  [[ "${head}" == "${prefix}"* ]]
+}
+
+# The managed-install state at the brand install path (TDR-0044 C-6: what is at
+# the path, never the install record).
+#
+#   unresolvable  the probe cannot resolve (no build runtime, or no CLI entry)
+#   absent        nothing at the path
+#   launcher      the delivered launcher this installer wrote
+#   managed       a compiled artifact or any other content this installer does not own
+install_path_state() {
+  local -r repo="$1"
+  local -r entry="${repo}/${CLI_ENTRY_RELATIVE}"
+  if [[ ! -f "${entry}" ]] || ! command -v bun >/dev/null 2>&1; then
+    printf 'unresolvable'
+    return 0
+  fi
+  local install_path
+  if ! install_path="$(resolve_launcher_path "${repo}")"; then
+    printf 'unresolvable'
+    return 0
+  fi
+  if [[ -L "${install_path}" ]]; then
+    printf 'managed'
+    return 0
+  fi
+  if [[ -d "${install_path}" ]]; then
+    printf 'managed'
+    return 0
+  fi
+  if [[ ! -e "${install_path}" ]]; then
+    printf 'absent'
+    return 0
+  fi
+  # The same bounded probe window the launcher step uses, read with `dd` so the
+  # predicate is one declared byte count and no whole-file read.
+  local head_bytes
+  head_bytes="$(
+    dd if="${install_path}" bs=1 count="${LAUNCHER_PROBE_BYTES}" 2>/dev/null | LC_ALL=C tr -d '\000' || true
+  )"
+  if [[ "${head_bytes}" == *"${LAUNCHER_CONTENT_MARKER}"* && "${head_bytes}" == *"${LAUNCHER_TARGET_MARKER}"* ]]; then
+    printf 'launcher'
+    return 0
+  fi
+  printf 'managed'
+}
+
+# Name the two commands that produce a compiled artifact (DEC-9).
+name_build_and_install_commands() {
+  local -r repo="$1"
+  log_info "To build and install the artifact and the definitions: (cd ${repo} && bun run build:binary), then run the built artifact's own \`install\` from its dist/ directory"
+}
+
+# The ownership split (GH-415 DEC-11, TDR-0084): the lifecycle owns the installed
+# definitions; the shell installer seeds them only before a product exists, and
+# names the lifecycle's `install` as the update path once one does.
+#
+# Report that no compiled artifact was delegated to, and why, then seed or not.
+do_global_definitions() {
+  local -r repo="$1"
+  local -r head="$2"
+
+  # The harness selection is computed once from TOOL. The Claude projection and
+  # the OpenCode side are independent: the managed-install state gates only the
+  # OpenCode seed, never a selected Claude write (GH-415 review F-1, NFR-8).
+  local want_claude="false"
+  local want_opencode="false"
   if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
-    log_warn ""
-    log_warn "=== DEPRECATION NOTICE ==="
-    log_warn "The --tool claude option is deprecated."
-    log_warn ""
-    log_warn "Claude Code has its own plugin system. Instead, use:"
-    log_warn "  /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os"
-    log_warn "  /plugin install ados@ados"
-    log_warn ""
-    log_warn "For local development: claude --plugin-dir .ados-claude"
-    log_warn "=========================="
-    log_warn ""
-    
-    local -r claude_agent_src="${ADOS_REPO_DIR}/.ados-claude/agents"
-    local -r claude_skill_src="${ADOS_REPO_DIR}/.ados-claude/skills"
-    local -r claude_agent_dest="${CLAUDE_GLOBAL_DIR}/agents"
-    local -r claude_skill_dest="${CLAUDE_GLOBAL_DIR}/skills"
-
-    # shellcheck disable=SC2088  # 2nd arg is a cosmetic log label; tilde is intentional
-    ensure_dir "${claude_agent_dest}" "~/.claude/agents"
-    # shellcheck disable=SC2088
-    ensure_dir "${claude_skill_dest}" "~/.claude/skills"
-
-    # Copy agent definitions
-    if [[ -d "${claude_agent_src}" ]]; then
-      local agent_file
-      for agent_file in "${claude_agent_src}"/*.md; do
-        [[ -f "${agent_file}" ]] || continue
-        local name
-        name="$(basename "${agent_file}")"
-        copy_file_with_diff "${agent_file}" "${claude_agent_dest}/${name}" "agents/${name}"
-      done
-    else
-      log_warn "Claude agent source directory not found: ${claude_agent_src}"
-    fi
-
-    # Copy skill directories
-    if [[ -d "${claude_skill_src}" ]]; then
-      local skill_dir
-      for skill_dir in "${claude_skill_src}"/*/; do
-        [[ -d "${skill_dir}" ]] || continue
-        local skill_name
-        skill_name="$(basename "${skill_dir}")"
-        local skill_file="${skill_dir}SKILL.md"
-        if [[ -f "${skill_file}" ]]; then
-          ensure_dir "${claude_skill_dest}/${skill_name}" "skills/${skill_name}"
-          copy_file_with_diff "${skill_file}" "${claude_skill_dest}/${skill_name}/SKILL.md" "skills/${skill_name}/SKILL.md"
-        fi
-      done
-    else
-      log_warn "Claude skill source directory not found: ${claude_skill_src}"
-    fi
+    want_claude="true"
   fi
+  if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
+    want_opencode="true"
+  fi
+
+  if [[ "${DRY_RUN}" == "true" ]]; then
+    if [[ "${want_claude}" == "true" ]]; then
+      log_info "[DRY-RUN] Would write the Claude Code projection to ${CLAUDE_GLOBAL_DIR}"
+    fi
+    if [[ "${want_opencode}" == "true" ]]; then
+      log_info "[DRY-RUN] Would delegate to an equal artifact or seed the OpenCode definitions from ${ADOS_BRANCH}"
+    else
+      log_info "[DRY-RUN] The OpenCode install was not requested (--tool ${TOOL}); the artifact would not run"
+    fi
+    reset_counters
+    install_global_files
+    return 0
+  fi
+
+  local state="unresolvable"
+  state="$(install_path_state "${repo}")"
+  local install_path=""
+  if [[ "${state}" != "unresolvable" ]]; then
+    install_path="$(resolve_launcher_path "${repo}")"
+  fi
+
+  # 1) Delegate to the checkout's own artifact when its token identifies HEAD.
+  local artifact=""
+  if [[ -n "${install_path}" ]]; then
+    artifact="$(candidate_artifact_path "${repo}" "${install_path}")"
+  fi
+  if [[ -n "${artifact}" ]] && artifact_matches_checkout "${artifact}" "${head}"; then
+    # A selected Claude harness is written before this arm returns; the
+    # artifact's own install runs only when OpenCode was requested.
+    if [[ "${want_claude}" == "true" ]]; then
+      reset_counters
+      install_claude_files "${CLAUDE_GLOBAL_DIR}"
+    fi
+    if [[ "${want_opencode}" == "true" ]]; then
+      log_info "Delegating to the checkout's compiled artifact: ${artifact}"
+      if ! "${artifact}" install; then
+        log_fatal "the equal artifact's \`install\` failed"
+      fi
+      log_info "The lifecycle installed the artifact and the definitions from ${ADOS_BRANCH} (${head})"
+    else
+      log_info "Delegating to the checkout's compiled artifact: ${artifact}"
+      log_info "The OpenCode install was not requested (--tool ${TOOL}); the equal artifact was not run"
+    fi
+    return 0
+  fi
+
+  # 2) No equal artifact: seed only where no managed install exists. The
+  # selected Claude harness is written first, whichever arm follows.
+  case "${state}" in
+    absent|launcher)
+      reset_counters
+      if [[ "${want_claude}" == "true" ]]; then
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      if [[ "${want_opencode}" == "true" ]]; then
+        install_global_files opencode
+        log_info "Bootstrap state: no managed install was detected; the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      else
+        log_info "Bootstrap state: no managed install was detected; the OpenCode definitions were not seeded because the OpenCode install was not requested (--tool ${TOOL})"
+      fi
+      name_build_and_install_commands "${repo}"
+      ;;
+    unresolvable)
+      reset_counters
+      if [[ "${want_claude}" == "true" ]]; then
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      if [[ "${want_opencode}" == "true" ]]; then
+        install_global_files opencode
+        log_info "Bootstrap state: the managed-install state could not be determined (no Bun runtime or no CLI entry in the checkout); the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      else
+        log_info "Bootstrap state: the managed-install state could not be determined; the OpenCode definitions were not seeded because the OpenCode install was not requested (--tool ${TOOL})"
+      fi
+      name_build_and_install_commands "${repo}"
+      ;;
+    *)
+      if [[ "${want_claude}" == "true" ]]; then
+        reset_counters
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      log_info "Bootstrap state: a managed install is present at ${install_path}; the OpenCode definitions are not seeded here"
+      log_info "Update the product with its own \`install\` (the one command): it installs the artifact and the definitions from one revision"
+      ;;
+  esac
 }
 
 do_global_install() {
@@ -584,17 +809,18 @@ do_global_install() {
   if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
     log_info "CLAUDE_GLOBAL_DIR:  ${CLAUDE_GLOBAL_DIR}"
   fi
-  [[ "${ADOS_BRANCH}" != "main" ]] && log_info "Branch:             ${ADOS_BRANCH}"
+  log_info "Branch:             ${ADOS_BRANCH}"
 
   clone_or_update_repo
-  reset_counters
-  install_global_files
+  local head
+  head="$(checkout_head_commit "${ADOS_REPO_DIR}")"
+  log_info "Commit:             ${head:-unknown}"
+
+  do_global_definitions "${ADOS_REPO_DIR}" "${head}"
 
   printf '\n'
   log_info "Done — ${_added} added, ${_updated} updated, ${_unchanged} unchanged"
-  log_info "ADOS agents and commands are now available globally"
   printf '\n'
-  log_info "To update: re-run this same command (idempotent — only changed files are updated)"
   log_info "To set up a repository: run '${ADOS_REPO_DIR}/scripts/install.sh --local' in a repository root"
 }
 
@@ -1149,9 +1375,12 @@ Install or update Agentic Delivery OS (ADOS) globally or into a local repository
 Re-running is safe and idempotent — only changed files are updated.
 
 Modes:
-  -g, --global       Clone/update ADOS repo at ~/.ados/ and install agent/command
-                     definitions to ~/.config/opencode/ (available everywhere).
-                     Re-running pulls latest changes and updates all definitions.
+  -g, --global       Clone/update ADOS repo at ~/.ados/ and hand the artifact
+                     classes to their owners: when the checkout carries a compiled
+                     artifact whose build token identifies its HEAD, that
+                     artifact's own install runs (one command installs the
+                     product and the definitions); otherwise the definitions are
+                     seeded by name only where no managed install exists.
   -l, --local        Copy ADOS artifacts into the current repository (default).
                      Re-running content-syncs (overwrites) redistributable guides,
                      templates, and handbook to the latest ADOS version while
@@ -1180,7 +1409,8 @@ Tool Selection:
 Options:
   -h, --help             Show this help message
   -V, --version          Show version
-  -b, --branch <name>    Install from a specific branch (default: main)
+  -b, --branch <name>    Install from a specific branch (default: main-tools,
+                         the declared default; main selects the public baseline)
   -n, --dry-run          Show what would be done without doing it
   -v, --verbose          Enable debug output
   -f, --force            Overwrite ALL existing files (including repository-specific)
@@ -1196,6 +1426,22 @@ File handling (--local mode):
   review diffs before overwriting, or --force to overwrite everything.
   Repository-specific files (pm-instructions.md) are never overwritten.
 
+Definitions (--global):
+  The lifecycle's install command owns the installed definitions: one command
+  installs the artifact and the OpenCode agent and command definitions from one
+  verified revision. The install status report names the definitions condition
+  and the update command.
+  Destination root: OPENCODE_GLOBAL_DIR when set, otherwise
+  <home>/.config/opencode, with agents/ and commands/.
+  Copy rule: by name only — each product file is compared with its same-named
+  entry and only differing content is written; nothing is ever deleted, so a
+  file the installer does not ship is never changed or removed.
+  only the selected harness's directory is written: --tool claude and --tool all
+  write the Claude Code directory, and --tool opencode is the default. The
+  OpenCode definitions are seeded only before a product exists (no managed
+  install at the brand install path); a selected Claude projection is written
+  even then. A delegated artifact's install runs only when OpenCode is selected.
+
 Installation targets:
   OpenCode (default):
     --global: ~/.config/opencode/agents/ and ~/.config/opencode/commands/
@@ -1206,7 +1452,7 @@ Installation targets:
       /plugin install ados@ados
     For local development: claude --plugin-dir .ados-claude
 
-One-liner global install:
+One-liner global install (the raw URL derives from the declared default branch):
   curl -fsSL ${ADOS_RAW_URL}/scripts/install.sh | bash -s -- --global
 
 Install from a specific branch (for testing pre-merge changes):
@@ -1220,7 +1466,8 @@ Local repository install (after global install):
 
 Environment:
   ADOS_REPO_URL          Override git clone URL
-  ADOS_BRANCH            Override branch (default: main; same as --branch)
+  ADOS_BRANCH            Override branch (default: main-tools, the declared
+                         default; main selects the public baseline; same as --branch)
   ADOS_HOME              Override ~/.ados directory
   ADOS_REPO_DIR          Override ~/.ados/repo directory
   OPENCODE_GLOBAL_DIR    Override ~/.config/opencode directory

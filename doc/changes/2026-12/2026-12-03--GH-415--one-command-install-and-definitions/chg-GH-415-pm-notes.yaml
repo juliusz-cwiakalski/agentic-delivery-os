@@ -1,0 +1,708 @@
+# pm-notes for GH-415 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-415
+title: "M4-S44: One command installs the product and its agent definitions, and
+  the global install follows the integration branch (M4)"
+milestone: "M4: Jaiship-native delivery"
+branch: feat/GH-415/one-command-install-and-definitions
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-03T15:26:27.501Z }
+  specification: { started: null, completed: 2026-12-03T17:56:50.935Z }
+  test_planning: { started: null, completed: 2026-12-03T18:12:38.716Z }
+  delivery_planning: { started: null, completed: 2026-12-03T17:59:01.383Z }
+  dor_check: { started: null, completed: 2026-12-03T18:13:57.877Z }
+  delivery: { started: null, completed: 2026-12-03T19:33:47.390Z }
+  system_spec_update: { started: null, completed: 2026-12-03T19:36:03.124Z }
+  review_fix: { started: null, completed: 2026-12-03T19:42:30.205Z }
+  quality_gates: { started: null, completed: 2026-12-03T20:59:24.898Z }
+  dod_check: { started: null, completed: 2026-12-03T21:01:18.860Z }
+  pr_creation: { started: null, completed: 2026-12-03T21:04:01.433Z }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed. The worktree lane for this ref is a
+      detached checkout at aaf901ca6 (the commit for GH-418 at the main-tools
+      tip), clean working tree, 0 ahead / 0 behind the freshly fetched
+      origin/main-tools. `jaiship phase list GH-415` reports phases {} (no
+      transitions). No feat/GH-415 branch exists locally or on the remote, no
+      GH-415 change folder existed, no commit mentions GH-415, and no pull
+      request names the ref. This is a fresh lifecycle start inside an already
+      dispatched lane, not a resume of prior phases.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Recorded lane at session start: `jaiship dispatch status GH-415` reports
+      one active, non-stale lane in this worktree — marker active, probe live,
+      harness opencode, iteration 1, attempt
+      attempt-GH-415-1796311460511-1f4fc7cf-bdb1-4026-a8f2-45262b53cf45,
+      sessionId ses_dc37e393dffehwyi0QOi2k6vLQ, ownerStartedAt
+      2026-12-03T15:23:23.695Z, worktreePath equal to this session's own working
+      directory, behind=false. That is this session's own acquisition record, so
+      the run continues the recorded lane and does not dispatch a second one.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Milestone confirmed at intake: the ticket is attached to "M4:
+      Jaiship-native delivery" (milestone 5). No milestone change proposed.
+      Label `change`, state open.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Coordination ordering from the owner's CEO comment on the ticket (issue
+      comment 2026-12-03T14:15Z): B7 (#415) is the line-B lane beside A5 (#435);
+      prerequisite #418 lands first. #418 is already the main-tools tip
+      (aaf901ca6), so the prerequisite is satisfied and this lane proceeds. The
+      comment declares B7's surface as the install command and `install status`,
+      scripts/install.sh, the install destinations, tests and docs, sharing only
+      the CLI command registry and install destinations (non-core) with A5, and
+      editing none of the lifecycle core.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      System-spec cross-check for clarify_scope. feature-install-lifecycle.md
+      (Current, last_updated 2026-12-03) records §3.13: the `install status`
+      definitions-revision report "belongs to #415 and is outstanding, claimed
+      nowhere here"; the shell installers own the definitions' layout and
+      detection, the lifecycle family owns the binary and its `install status`
+      surface. scripts/install.sh installs global definitions from ADOS_BRANCH
+      default `main` (lines 35, 192) and copies by name without deleting. No
+      contradiction with the spec; this change closes exactly the declared
+      coverage gap and phase 7 must reconcile §3.13 and the install reference
+      page.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Clarify-scope verdict: requirements complete and consistent with the
+      system spec, no owner question required. The ticket body supplies four
+      required behaviours and four acceptance criteria; the delivery conventions
+      (full lifecycle, commit primitive, TMPDIR gate evidence, PR targets
+      main-tools) are explicit. The mechanism (how one command installs both the
+      binary and the definitions, how `install status` observes the definitions'
+      revision, how the definitions' destination is chosen) is left to the
+      specification and is not a missing requirement. Owner delivery notes
+      apply: add the changeset before the first gate run; run only affected
+      tests while working and the whole battery once at the gate; never search
+      the file system outside the checkout and this change folder; gate evidence
+      uses TMPDIR=$PWD/tmp/tmpdir.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Specification accepted at PM validation (v1.4, chg-GH-415-spec.md): 25
+      sections, 11 functional capabilities, 22 acceptance criteria, 13
+      decisions, 14 risks, 4 open questions (OQ-1/OQ-4 resolved by TDR-0084;
+      OQ-2/OQ-3 deferred with defaults). The one command is the product's own
+      `install` (and its artifact-agreement run); the definitions source is the
+      running build's checkout verified at the running commit and clean against
+      HEAD (path-scoped status empty, ignored files included); the installed set
+      is recorded in the existing install.record.v1 under one optional additive
+      group; install status gains one five-condition definitions group with a
+      named remedy; the shell installer defaults to main-tools, reports the
+      branch, delegates to an equal artifact by a length-independent token
+      prefix test, and seeds only with no managed install. No new family (34),
+      no new flag or subcommand, no new error identity, exit codes unchanged.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Decision record authored: doc/decisions/TDR-0084-definitions-ownership-
+      and-build-boundary.md (Proposed, decision_date null, amendment form) plus
+      three additive index lines in doc/decisions/00-index.md. It records the
+      definitions' installed authority moving to the lifecycle family, the build
+      carrying no definitions, the seed rule, the removal/rollback boundary, no
+      new error identity, and it amends TDR-0048 C-8's definitions clause, its
+      section-9 ownership row, and the agreement-run write statements for the
+      definitions only; TDR-0048 is not edited or superseded. OQ-1 answered
+      (keep the seed, gated on no managed install) and OQ-4 answered (no
+      build-carried definitions until a release channel exists).
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Independent @decision-critic challenge: first verdict REWORK (B1 source
+      cleanliness beyond HEAD, B2 under-declared TDR-0048 agreement-run clauses,
+      B3 conditional C-8 destination derivation). Reworked; second verdict
+      PASS_WITH_RISKS with one required token-comparison correction (fixed
+      seven-character token vs host --short length). Corrected in the record and
+      the spec (prefix of full HEAD, independent of --short; total cleanliness
+      rule, ignored files included; TDR-0048 :211/:482 rows; index paragraph).
+      Accepted risks recorded: a dirty source installs no definitions while the
+      binary installs; an XDG host is served only via OPENCODE_GLOBAL_DIR; a
+      hand-edited product-named definition is overwritten; the lane adds two
+      reads to the install git port.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Staging note: TDR-0084 and doc/decisions/00-index.md are authored but
+      still untracked/modified (outside the change folder). The delivery plan
+      must declare both paths in a plan phase so the commit primitive stages
+      them; the specification completion commit stages only the change folder.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Test plan accepted: chg-GH-415-test-plan.md, 64 test cases across nine
+      families (TC-DEF 14, TC-SRC 6, TC-STA 6, TC-DEST 7, TC-SHELL 11, TC-LIFE
+      6, TC-CON 7, TC-DOC 4, TC-GATE 3). All 22 acceptance criteria are covered
+      with no TODO rows and no orphan cases; the ticket's four acceptance
+      criteria and five required behaviours each have a traceability row;
+      F-1..F-11, NFR-1..NFR-11, DM-1..DM-7 and RSK-1..RSK-14 are mapped. The
+      spec Appendix D fixtures are all named, including the dirty-source,
+      moved-checkout, no-checkout, seeded-set, older-set, idempotent second run,
+      sentinel, blocked-name, rollback, uninstaller-durability,
+      shell-branch/seed/managed/ foreign/unresolvable, token-prefix and
+      zero-write dry-run arms. Six non-blocking open questions (TQ-1..TQ-6) are
+      declared, not hidden.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      retro: the first `phase complete specification` aborted three times with
+      `commit.atomic-abort / state.lock.busy` because the parallel A5 (#435)
+      lane shares the host state fence and writes frequently; the fence was
+      fresh and rotating (never stale), so recovery would have been wrong. A
+      bounded retry (3 s apart) landed on attempt 2. Lesson: on a host running
+      two lanes, a phase write needs a backoff/retry (the coordinator's
+      one-recover/one-retry pattern), or phase completion should adopt the same
+      retry inside the command. The retry cost was ~65 s, not a blocker.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      Observed on the specification commit (923fbd378): the phase completion
+      staged the change folder plus doc/decisions/00-index.md (flagged
+      scopeDrift), but excluded the untracked TDR-0084 file, so the committed
+      index names a record that is still untracked. The delivery plan must
+      declare doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+      (and, harmlessly, the index) in a plan phase so the commit primitive lands
+      the record before the branch is pushed.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Implementation plan accepted: chg-GH-415-plan.yaml, 8 phases (1 contracts
+      + record/status domain + two git reads + TDR-0084/index + changeset; 2 the
+      definitions step and dry-run; 3 install status group; 4 agreement-run
+      repair/adoption and outcome member; 5 scripts/install.sh and uninstall.sh;
+      6 cross-surface proof; 7 delivery-owned docs; 8 finalize). `plan validate
+      GH-415` reports verdict=valid and readyForDevelopment=true; `lint plan`
+      conforms. 66 declared paths. TDR-0084 and doc/decisions/00-index.md are
+      declared in phase 1, and exactly one minor changeset for the five fixed
+      packages is declared in phase 1 before the first gate. All 22 ACs and all
+      64 TCs are mapped with no orphans; the phase-7 doc list and the code-area
+      coverage are declared. Plan-author judgement calls (I-1..I-8) are
+      declared: tests authored by the phase that lands the code;
+      install-lifecycle-docs transient red until phase 7; tier.phases omitted;
+      the adapters git-status module declared conditionally; install-admission
+      read-only; no install test-spec page; AGENTS.md gains a cadence.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      0 critical, 3 major blocking, 7 minor, 3 info, 2 nit). B1 major: ten test
+      case IDs collide with delivered suites — TC-SHELL-001..004,
+      TC-LIFE-001/004/005, TC-GATE-001/002/003 are already
+      ownership/dod/execution keys in delivered tests; the plan inherits them.
+      B2 major: AC-22's "committed" arm and the `source-dirty` remedy are
+      unsatisfiable for the same artifact — committing the edits moves HEAD off
+      X, so the same binary reports `revision-mismatch`; the remedy must split
+      (revert → re-run install installs X's set; commit → rebuild and install
+      the new build's set), in AC-22, RSK-13, seven remedy lines, the TDR DC-2,
+      and TC-SRC-005. B3 major: doc/guides/onboarding-existing-project.md
+      carries the documented one-liner at the frozen `main` URL twice and an
+      "installs all definitions globally" claim, and is in none of the three
+      artifacts. Advisories: orphan TC-DEF-007; TC-SRC-006 arm 2 "exactly once"
+      unsatisfiable; the no-git-binary/failed-read arm undeclared against the
+      closed DM-6 vocabulary; the source-resolution fall-through resolved only
+      in the plan; AC-12 conflates the `unavailable` disposition with a status
+      condition; I-1 needs a §16.1 row and an explicit injected-runner shape.
+      Reopened phases: specification, test_planning, delivery_planning (never
+      delivery). Remediate in that order, then re-run dor_check (iteration 2).
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      PM reading of the lane-surface question (DoR judgement request): adding
+      optional groups and two reads to packages/core/src/contracts/install.ts
+      and the install domain/status modules does NOT exceed the owner's "B7
+      edits none of the lifecycle core" statement. The section-5 core is the
+      delivery lifecycle's state fold/write transaction and the
+      contract/state/workflow/ step/brief/blockers/decisions command families
+      and their prompts; the install family's own contract module is B7's
+      declared surface. Recorded for the reviewer at the PR.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the test plan reused ID prefixes (TC-SHELL, TC-LIFE, TC-GATE) that
+      delivered suites already own, and the spec/tests/TDR all stated a "commit
+      or revert, then rerun install" remedy that a commit cannot satisfy (a
+      commit moves HEAD off the running build). Both were cheap for the DoR gate
+      to catch and expensive if carried into delivery. Lesson: a test-plan
+      author must grep the repository for each family prefix before allocating
+      TC IDs, and a "remedy" that changes HEAD must name the rebuild it implies.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 2 major blocking, 5 minor, 4 nit, 1 info). Both blocking
+      findings were introduced by the iteration-1 remediation. B1: plan phase
+      3's `install status` remedy bullet told the coder that status states the
+      two-arm `source-dirty` remedy, but status cannot know it — a
+      `source-dirty` run writes nothing to the record group (spec §5.1.5, AC-22,
+      TDR C-2), the group has no disposition/cause member (DM-3), and status
+      reads the record and destination only (§5.1.6, NFR-4, DC-5). Fix: delete
+      that sentence; the two arms stay on the install run's `source-dirty` line
+      (phase 2 step 6); align TQ-4. B2: spec AC-12 said `unavailable` is
+      "carried in the install output and the record"; the record must stay
+      byte-identical (§5.1.5, DM-3, TDR C-2, TC-GH415-CON-006). Fix: "carried in
+      the install outcome and its text; the record keeps its previous claim";
+      align the test plan AC-12 row. Minors: TDR-0084 has been tracked since
+      6adf39061, so the plan's "untracked, staged in phase 1" narrative is
+      stale; the phrase table lacks the `feature-install-lifecycle.md` §5 "only
+      the delivered git read" sentence row; AC-6's onboarding-guide half has no
+      assertion; editorial residues. Reopened phases: specification,
+      test_planning, delivery_planning. Iteration 3 is the last before a
+      stalemate goes to the human.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the iteration-1 remediation introduced both iteration-2 blockers by
+      copying a run-level remedy onto the status surface and a disposition onto
+      the record, without re-checking each surface's read posture and write set.
+      Lesson: before a sentence moves across surfaces in a remediation, restate
+      what that surface can read and what it may write; a status surface reads
+      the record and destination only, and a group is written only on a
+      completed set.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md; 0
+      critical, 0 major, 3 minor, 8 nit, 1 info; all ten facets PASS). B1 (plan
+      phase-3 status remedy) and B2 (AC-12 record claim) are closed, and the
+      iteration-2 minors are closed: TQ-4 two-arm wording, the
+      feature-install-lifecycle.md §5 phrase row, AC-6's onboarding-guide
+      assertion, and the stale untracked-TDR narrative. One new minor (the test
+      plan asserted ADOS_BRANCH where the spec uses --branch main) was fixed in
+      test_planning v1.3; the gate stated no re-run was needed. Advisories
+      accepted, not blocking: no test arm for a resolved-but-failing candidate;
+      the declared transient in install-lifecycle-docs; version pins and
+      editorial residues; AC-12's Given omits "and no recorded source checkout
+      resolves" (pre-existing); TDR-0084 revision-entry/DC-5 residues. The gate
+      ran three iterations and every blocking finding was closed by an artifact
+      correction, never an override. dor_check is cleared.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      The lane-surface reading is recorded (see the earlier pm-notes decision):
+      adding optional groups and two reads to the install family's own
+      contracts/domain modules does not exceed the owner's "B7 edits none of the
+      lifecycle core" statement; it is surfaced for the reviewer at the PR.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 1 complete (commit fa16fa29f43a1d5a0355acf73f43fbf9c0e486a1):
+      contracts, the record group with its tolerant parse and rollup digest, the
+      five-condition status computation, the two local git reads, and one minor
+      changeset for the five fixed packages. Tests: pnpm typecheck exit 0; bun
+      test tests/behaviour/install-record.test.ts + install-compatibility +
+      install-replace 34 pass/0 fail; structure port-contract-inventory +
+      content-inventory + install-conformance + install-composition-absence +
+      checks/install-error-domain + checks/decision-record 60 pass/0 fail;
+      changeset-precheck scripts/checks/changeset-precheck.ts exit 0
+      (satisfied); changeset-precheck + changeset-additivity 25 pass/0 fail;
+      pnpm check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0;
+      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0. One
+      deviation, declared: packages/core/src/contracts/index.ts was edited (the
+      contracts subpath barrel) so the new contract types resolve for
+      @delivery-os/core/contracts consumers; it is the same barrel class the
+      plan declares conditionally for packages/core/src/index.ts, and the commit
+      primitive reported it as scopeDrift (a scope omission, not a new area).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 2 complete (commit fd89fdbd8a41d44dc1f8fe22d95c3ae005898d27):
+      the definitions step on a replacing install (source resolution with the
+      one declared fall-through, running-commit verification, the total
+      cleanliness rule, the two-rung destination, the by-name staged copy, the
+      record group, the outcome member and its text, and the dry-run plan), the
+      pure rules in packages/core/src/domain/install-definitions.ts, the three
+      new behaviour suites and their fixtures, the dry-run definitions arm, and
+      the extended composition-absence scan. Tests: pnpm typecheck exit 0; bun
+      test install-definitions + install-definitions-source +
+      install-definitions-destination + checks/install-lifecycle-dryrun +
+      install-composition-absence 45 pass/0 fail; the eight read-only controls
+      (install-admission, install-replace, install-crash-matrix,
+      install-family-surface, install-record, install-conformance,
+      install-error-domain, install-ownership-split) 68 pass/0 fail; pnpm
+      check:help exit 0; vocabulary-conformance 17 pass/0 fail; pnpm
+      check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0; pnpm
+      lint exit 0; pnpm format:check exit 0; git diff --check exit 0. Deviations
+      declared: (a) the record write on a replacing install is the delivered
+      step 7 and still occurs on a definitions-condition run (the definitions
+      GROUP is preserved, which is the NFR-10/AC-22 claim); (b) the
+      post-source-dirty status-truth arm (TC-GH415-SRC-003 step 5) is proven in
+      the phase-3 status suite, because `install status` gains its definitions
+      group there; (c) the refused-install arm set in TC-GH415-DEF-007 uses the
+      four delivered refusals plus the grammar refusal, matching the test plan.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 3 complete (commit c08d6ca7664574cacf458b6766dc49c4dc6282d4):
+      the `install status` definitions group (the five conditions in the
+      declared order judged from the record and the destination only, the
+      recorded and running revisions, the declared destination, one remedy
+      line), the status help entry, the rollback group-preservation fix, the new
+      status suite, and the compatibility/help/dry-run suite updates. Tests:
+      pnpm typecheck exit 0; bun test install-status-definitions +
+      install-definitions + install-replace + install-compatibility 43 pass/0
+      fail; install-family-surface + install-conformance + help-guide-coverage +
+      install-lifecycle-dryrun 50 pass/0 fail (phase-3 second line); pnpm
+      check:help exit 0; pnpm lint exit 0; pnpm format:check exit 0; git diff
+      --check exit 0. Deviations declared: (a) TC-GH415-DEF-011's status step
+      and TC-GH415-SRC-003's status-truth arm are proven in
+      tests/behaviour/install-status-definitions.test.ts, not in the source
+      suite (that suite stays a read-only control, as phase 3 declares); (b) the
+      rollback arm needed one product edit outside the sentence's literal
+      reading: `rollbackRecordOf` carries no definitions group, so the handler
+      now preserves the readable record's group with the same
+      `withDefinitionsGroup` helper — AC-17's "the record's group is preserved"
+      would otherwise be false.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 4 complete (commit 568ec61673f2f2bf831f52b5badaa5dff664e64d):
+      the artifact-agreement run's one added write class — repair of differing
+      definitions, adoption of an unrecorded set, and the nothing-written arm
+      when the group already names the destination — plus the completed outcome
+      member and its dry-run adopted arm. Tests: pnpm typecheck exit 0; bun test
+      install-definitions + install-replace + install-lifecycle-dryrun 42 pass/0
+      fail; the read-only controls install-crash-matrix +
+      install-status-definitions + install-compatibility 27 pass/0 fail; pnpm
+      lint exit 0; pnpm format:check exit 0; git diff --check exit 0. The phase
+      landed as tests over the agreement seam wired in phase 2; the only product
+      change it needed was already carried there. One deviation: the daemon
+      assertion checks "no stop action" rather than an empty port log, because
+      the delivered guard always performs one status read before any write.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 5 complete (commit 356d3b09382342492e3613088d642c78fac4046d):
+      the shell installer's one declared default branch (`main-tools`, feeding
+      the clone and the raw URL), always-on branch and commit reporting, the
+      length-independent equal-artifact delegation (token commit part as a
+      prefix of the full HEAD, `-dirty` accepted), the seed gate's managed /
+      absent / launcher / unresolvable arms, the foreign-content withhold, the
+      help statements (default, selector, destination root, copy-by-name and
+      no-delete, selected harness), and the shell uninstaller's
+      documentation-only non-durability statement. Tests: bash
+      scripts/.tests/test-install.sh 78/78; bash
+      scripts/.tests/test-uninstall.sh 39/39; bun test
+      install-launcher-installer + install-launcher + install-ownership-split 38
+      pass/0 fail (21/9/8); pnpm check:vocabulary-prose exit 0; vocabulary-
+      conformance + install-definitions-destination 23 pass/0 fail; pnpm
+      typecheck exit 0; pnpm lint exit 0; pnpm format:check exit 0; git diff
+      --check exit 0. Deviations declared: (a) the installer's header one-liner
+      became a derived reference to --help (a static comment cannot interpolate
+      the constant) so no second literal survives; (b) four "the product" prose
+      occurrences were reworded rather than adding
+      scripts/checks/vocabulary-prose.baseline.json entries (that baseline is
+      outside this phase's declared scope); (c) the delegation candidate is the
+      declared `dist/<binary-name>` layout whose name comes from
+      --print-install-path, never composed.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 6 complete (commit fe598c0e9b2ec8db22af30d39c9a78e0114bb7fb):
+      the cross-surface proof — the three-root destination equality suite (with
+      the override unset and set, and no XDG read), the real artifact in one run
+      (both artifact classes installed, both status groups current), the removal
+      boundary (`install uninstall` removes no definition; the shell
+      uninstaller's by-name removal is not durable and the next install
+      re-creates and records the set), and the unchanged surface re-run (34
+      families, 10 install identities, six help entries). Tests: pnpm typecheck
+      exit 0; bun test install-destination-equality + install-lifecycle-removal
+      12 pass/0 fail; bun test install-lifecycle-e2e 2 pass/0 fail (the one real
+      bundle/build); the unchanged-surface set (install-conformance +
+      install-error-domain + install-migrate + install-migration-retirement +
+      install-conformance-mutants) 55 pass/0 fail; every new suite once (six
+      files) 75 pass/0 fail; bash test-install 78/78 and test-uninstall 39/39;
+      scripts/checks/new-code-naming.ts exit 0; pnpm lint exit 0; pnpm
+      format:check exit 0; git diff --check exit 0. Scope audit: `jaiship plan
+      diff GH-415 --against aaf901ca6` refused the lane worktree read
+      (input.value.rejected: repository diff could not be read), so the declared
+      mechanical fallback was used: `git diff --name-only aaf901ca6` plus the
+      untracked list was compared by eye against every phase's declared scope —
+      every product, test, fixture, script and doc path is declared, with the
+      one already-recorded phase-1 deviation
+      (packages/core/src/contracts/index.ts, the contracts barrel).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 7 complete (commit 53afe848c84826032d4eebfe65d33d0d8a58bbc1):
+      the delivery-owned documentation — the install reference page's
+      definitions section (source, destination, copy rule, record group,
+      dispositions, remedies, the report, the shell installer's part, the
+      removal boundary), the install model's one-command flow and ownership,
+      README.md's `main-tools` one-liner plus `--branch main` and the
+      one-command paragraph, AGENTS.md's install cadence, and
+      doc/guides/local-install.md's pinned cadence lines — plus the test plan's
+      §10 execution log and the two suites' document arms. Tests: bun test
+      reference-page-parity + help-guide-coverage + install-conformance 19
+      pass/0 fail; pnpm check:help exit 0; pnpm check:forbidden-literals exit 0;
+      forbidden-literals + doc-conformance suites 106 pass/0 fail; pnpm
+      check:vocabulary-prose exit 0; vocabulary- conformance 17 pass/0 fail;
+      bash scripts/.tests/test-doc-distribution.sh exit 0; pnpm format:check
+      exit 0; git diff --check exit 0. NOT RUN here, by declaration: bash
+      scripts/.tests/test-install.sh (79 cases, 78 pass, 1 fail on
+      TC-GH415-SHELL-004's onboarding-guide arm) and bun test
+      tests/checks/install-lifecycle-docs.test.ts (9 pass, 1 fail on
+      TC-GH415-DOC-001's onboarding arm) — both are the declared transients and
+      both enumerate the onboarding-guide assertions the lifecycle's
+      documentation reconciliation must satisfy. Deviations declared: (a) the
+      two docs name the branch selector as `--branch` and "the installer's
+      environment override its --help names" rather than the ADOS_ literal,
+      because `check:forbidden-literals` forbids that seed token in registered
+      user-facing docs and offers no per-line exemption; the literal remains in
+      scripts/install.sh, whose `--help` is the authority; (b) `pnpm
+      check:vocabulary-prose` flagged "the product" in the guide, reworded to
+      "the build".
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 8 (finalize and release) evidence, declaration only — the
+      delivery authors no phase-8 file. Spec-reconciliation input handed over to
+      `@doc-syncer` (lifecycle phase 7) exactly as the plan names it: the
+      feature-install-lifecycle.md sections (3.4, 3.5, 3.6, 3.7, 3.9, 3.13,
+      3.14, 4.1, 5, 6, 7, 8) with their §16.1.1 phrase rows; the
+      feature-agents-and-commands.md, feature-doc-distribution-marker.md and
+      feature-cli-entrypoint.md clauses; the local-install guide's remainder;
+      the onboarding guide's two one-liners and its unconditional definitions
+      claim; the opencode-agents-and-commands guide; the glossary; the 00-index
+      (the decision register needs no topic row). Changeset confirmation: `bun
+      run scripts/checks/changeset-precheck.ts` answers satisfied (1 added
+      changeset against origin/main-tools, 57 changed paths); exactly one
+      changeset exists, the five fixed packages at minor, testkit absent, and
+      `tests/checks/changeset-precheck.test.ts` + `tests/structure/
+      changeset-additivity.test.ts` are 25 pass / 0 fail. Plan verdict: `jaiship
+      plan validate GH-415` reads verdict=valid with readyForDevelopment=true;
+      `jaiship lint plan GH-415` reads valid with no errors. Scope audit: zero
+      outside-declared product paths (the mechanical `git diff --name-only
+      aaf901ca6` fallback; the recorded deviation is the contracts barrel only).
+      Definition of Done evidence: all 22 ACs are mapped and proven by the named
+      cases recorded in the test plan §10; the NFR thresholds each have a named
+      case; the closed vocabularies are exactly eight dispositions and five
+      conditions; the preservation guarantee is proven by name and by byte; the
+      one-command contract is proven end to end by the real artifact once
+      (TC-GH415-LIFE-005) and by the seam elsewhere; TDR-0084 stands as
+      committed (Proposed, null decision date, index row present, TDR-0048
+      unedited); the changeset predates the first gate run; the declared
+      transient is enumerated by the two suites and closes at the
+      reconciliation; the aggregate battery and the commit-range gate are the
+      lifecycle quality_gates phase's (not run here, never claimed). Release:
+      the pull request against main-tools belongs to lifecycle phase 11 and is
+      not created by this phase; TDR-0084 stays Proposed for the owner's
+      acceptance at that pull request.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Phase 7 (system_spec_update) doc-sync outcome: 9 current-truth pages
+      reconciled — feature-install-lifecycle.md (§1, §3.4-3.7, §3.9, §3.13,
+      §3.14, §4.1, §4.2, §5-§8, including the agreement-run write, the two added
+      git reads, the git-unreadable arm, the one destination derivation without
+      XDG, the five conditions, the dispositions and the token-prefix
+      delegation), feature-agents-and-commands.md, feature-doc-distribution-
+      marker.md, feature-cli-entrypoint.md, doc/guides/local-install.md,
+      doc/guides/opencode-agents-and-commands-guide.md,
+      doc/guides/onboarding-existing-project.md (the transient: both one-liners
+      now main-tools, `--branch main` selects the baseline, the unconditional
+      definitions claim replaced by the gated seed/one-command language),
+      doc/overview/glossary.md, and doc/00-index.md. Focused gates green:
+      test-install 79/79, install-lifecycle-docs 10/0, doc-conformance 66/0,
+      vocabulary-prose 0 unlisted, forbidden-literals 0, doc-distribution no
+      drift, plus install-ownership-split/launcher-installer/dryrun/destination-
+      equality. No documentation gap remains.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Non-doc residual surfaced by doc-sync, to fix before quality gates:
+      tests/checks/identity-docs.test.ts:69 hardcodes RAW_URL_DEFAULT as
+      .../agentic-delivery-os/main and asserts the installer help emits it; the
+      delivered scripts/install.sh now emits main-tools, so that suite reads 12
+      pass / 1 fail. It is a test pin, outside the doc-syncer write root; fix
+      the constant to main-tools (and any sibling `.../main/` raw-URL pin) and
+      re-run the suite.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Non-doc residual closed: tests/checks/identity-docs.test.ts was aligned to
+      the delivered main-tools raw URL; the suite reads 13 pass / 0 fail; commit
+      708f6cb9c. Delivery re-completed at 33b3eefa7 (tree clean).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Provider fallback (recorded for the owner): the reviewer seat's
+      zai-coding-plan subscription is exhausted until 2026-12-08. The repo
+      config declares the subscription-first chain with allowPaidFallback: true
+      and a paid profile that binds the reviewer to deepseek/deepseek-flash, so
+      the review runs on that paid reviewer seat to keep the lane moving; the
+      other seats (pm, spec-writer, test-plan-writer, coder, doc-syncer, runner)
+      are already deepseek. No seat configuration was edited.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Review iteration 1: FAIL (code-review/review-iter-1.yaml; 0 critical, 1
+      high, 1 medium, 2 low, 1 info; plan compliance PASS, spec compliance FAIL;
+      22/22 ACs otherwise traced green). F-1 high, scripts/install.sh:678-729:
+      the refactored do_global_definitions returns after delegating and on the
+      managed-install arm without calling install_global_files, so `--tool
+      claude`/`--tool all` writes nothing on a managed host and a delegated
+      `--tool claude` run writes the OpenCode destination it was not asked for;
+      violates spec §5.1.8/NG-6/NFR-8 and the new help. F-2 medium:
+      revision-mismatch dry-run prints "source: none resolved" though a source
+      resolved (AC-13). F-3 low: DefinitionsDestination.outsideHome is computed
+      but never surfaced (§5.1.3/NFR-8). F-4 low: status lists whole destination
+      directories even with a group present (NFR-4 bound). F-5 info: the help
+      sentence is inaccurate until F-1. Remediation is appended as a new plan
+      phase; delivery is reopened; after the fix re-run @doc-syncer (the help
+      and any surfaced outsideHome text) and re-run @reviewer (iteration 2).
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the phase-5 shell refactor split the harness handling from the
+      OpenCode seed gate and dropped the previously unconditional
+      install_global_files call, a behaviour regression the TypeScript and shell
+      suites did not catch because they did not exercise `--tool claude|all` on
+      a managed or delegated host. Lesson: when a refactor gates a shared shell
+      function, add a regression test for every call that was previously
+      unconditional, on the branch that now skips it.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      Review iteration 1 remediation executed (plan phase 9, commit e73024b91):
+      F-1 restored the Claude projection on both the managed and delegated arms
+      of do_global_definitions (install_global_files now scopes opencode|claude|
+      all; the Claude projection runs before both returns; only the OpenCode
+      seed is gated on the managed state; a delegated artifact install runs only
+      when OpenCode is selected; a `--tool claude` run writes only the Claude
+      directory). F-5 help corrected. F-2 the revision-mismatch outcome carries
+      sourceRevision and the dry-run prints "at <actual>, running <expected>".
+      F-3 the additive outsideHome member is surfaced as "(destination outside
+      home)" on the install and status lines. F-4 the status destination read
+      uses the recorded names when a group exists, with no full directory
+      listing. Tests: test-install 82/82; test-uninstall 39/39; launcher 25/25 +
+      11/11; dryrun 11/11; definitions 17/17; status-definitions 14/14; source
+      19/19; destination 6/6; equality 3/3; identity-docs 13/13; conformance
+      9/9; error-domain 6/6; composition-absence 4/4; reference-page-parity 5/5;
+      help-guide 5/5; vocabulary 17/17; doc-conformance 66/66; lifecycle-docs
+      10/10; typecheck/lint/format/check:help/vocabulary-prose/diff-check and
+      plan validate/lint green. Docs updated in the same commit (install
+      reference page, local-install). Deviations: the test plan got only the §10
+      execution rows (the six case-definition rows stay with the writer/PM); the
+      install-definitions.ts change is a doc comment only (outsideHome already
+      existed and is consumed in install.ts). No spec/plan gap found.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Review iteration 2: PASS (code-review/review-iter-2.yaml; 0 critical, 0
+      high, 1 medium, 1 low, 1 info; spec_compliance PASS, plan_compliance
+      PASS). F-1..F-5 are all closed; no new defect (delegated `--tool all`
+      writes Claude and runs the artifact install; `--tool claude` writes only
+      Claude and no OpenCode; outsideHome stays additive/deterministic; the
+      no-source dry-run arm still reads "none resolved"). Non-blocking findings
+      accepted and recorded, not remediated: F-1 medium — the test plan's case
+      catalogue and AC/NFR matrices omit the six new phase-9 TCs (they are in
+      the plan ledger and the §10 execution rows; AC traceability is intact via
+      the original 64 TCs); F-2 low — a delegated `--tool claude` prints
+      "Delegating to…" then "the equal artifact was not run", a cosmetic
+      sequence; F-3 info — the revision-mismatch outcome line now appends the
+      source revision. Evidence: test-install 82/82, launcher-installer 25/25,
+      structural scan 11/11, dryrun 11/11, definitions/status/source 53/53,
+      uninstall 39/39,
+      conformance/error-domain/composition/vocabulary/reference-parity/destination
+      44/44. review_fix is cleared.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Quality gates attempt 1: FAIL (pnpm check exit 1, 29m01s; 14329 pass, 4
+      skip, 42 fail across 1693 files). Stages 1-4 pass: lint, format:check,
+      typecheck, changeset-precheck (satisfied: 1 changeset, 68 changed paths).
+      The test stage aborts the chain (stages 6-18 not run). Four defects, all
+      introduced in this range: (A) error-table sync, 35 failures —
+      packages/cli/src/commands/install.ts:435-436 reads `input.running.commit`,
+      `input.running.dirty`, `input.record.kind`, `input.record.record`, which
+      the check recognises as error codes without table entries; restructure the
+      reads (destructure `input` so the `input.<x>` token does not appear) or
+      add entries (but no new identity is allowed, so restructure). (B) privacy
+      literals, 128 `private.absolute-user-path` findings on 21 lines of
+      scripts/.tests/test-install.sh (e.g. fixture paths under a `home`
+      directory); rewrite the fixture paths so the absolute user-home prefix
+      does not appear. (C) branding seam, 2 failures:
+      packages/core/src/domain/install-definitions.ts exports module-level
+      string constants DEFINITIONS_DESTINATION_OVERRIDE and
+      DEFINITIONS_DEFAULT_CONFIG_DIRECTORY, which the seam forbids; make them
+      non-exported or derive from the identity seam. (D) alias help baseline, 2
+      failures: the install help cell gained the definitions sentence; update
+      the provider-alias baseline fixture and the entrypoint-two-bins TC-BIN-002
+      expected text. Range gate: PASS, 31 commits, 0 offending, 0 rules hit,
+      binary node_modules/.bin/commitlint, ref origin/main-tools,
+      source=explicit, exit 0. Tree clean. Fix via @fixer, then re-run the
+      gates.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the delivered code passed every targeted suite but four repository
+      invariant checks failed only in the aggregate battery (error-table sync,
+      privacy literals, the branding seam, the help baseline). The targeted runs
+      did not include these invariant suites. Lesson: when a change adds a
+      handler read, a test fixture with paths, a domain constant, or a help
+      cell, run the specific invariant suite for each in the working loop, not
+      only at the aggregate gate.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      Quality gates attempt 2: PASS. The fixer commit f92589d93 resolved A-D
+      (install.ts destructured reads; test-install.sh fixture root renamed to a
+      neutral uhome; the two install-definitions constants made module-local and
+      removed from the public export list; the alias baseline fixture replaced
+      with the captured delivered --help cell). pnpm check exit 0: 14371 pass, 4
+      skip, 0 fail, 14375 tests across 1693 files (1718.43s). Every stage green:
+      lint, format:check, build, typecheck, changeset-precheck (satisfied: 1
+      changeset, 69 changed paths), test, boundaries (564 modules, 1851 deps),
+      ambient-globals 287, workspace-entrypoints, secret-read-boundary 529,
+      allowlist-tripwire 111/0, memory 0 errors, forbidden-literals 7/7 0
+      violations, new-code-naming 2753/0, vocabulary-prose 82/0, namespace-tree,
+      id-prefix-register 0 findings, harness-seat-binding 0, prompt-conformance
+      7 clean, v1-frontmatter 45/0, help-guide all covered, exports-parity 5
+      pass. Commit-range gate: VERDICT PASS, base origin/main-tools
+      (aaf901ca60b771c024b3d7c541d8363078b2d88b), head
+      f92589d9383f5dc14c0b69c14ed6e4546a07ff71, 32 commits in range, 0 offending
+      commits, 0 distinct rules hit, mode none (no remediation), resolved binary
+      node_modules/.bin/commitlint, origin repository-local, ref
+      origin/main-tools, source=explicit, exit 0. Tree clean before and after.
+      Non-blocking advisory: 25 duration-target rows over target (no failure).
+      Quality gates cleared.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      DoD check: all nine prior phases are completed (clarify_scope,
+      specification, test_planning, delivery_planning, dor_check, delivery,
+      system_spec_update, review_fix, quality_gates). Plan evidence: all 9 plan
+      phases carry a pm-notes entry (phases 1-8 "Plan phase ... complete", phase
+      9 "Review iteration 1 remediation executed (plan phase 9, commit
+      e73024b91)"). All 22 ACs are satisfied and traced by the test plan and the
+      reviewer (22/22, no orphan); the current-truth docs are reconciled with 0
+      remaining gaps (9 pages plus the remediation re-sync of 2); the changeset
+      is present and alone (one minor for the five fixed packages); TDR-0084 is
+      tracked (Proposed; owner acceptance at the PR); the tree is clean.
+      `jaiship verify change GH-415` answers partial only because dod_check and
+      pr_creation are still pending, which is expected at this point. dod_check
+      is cleared.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/459 (number
+      459, base main-tools, head
+      feat/GH-415/one-command-install-and-definitions, pushed at ae613c44d).
+      Title feat(GH-415): install the product and its definitions in one
+      command. Merge authority stays with the owner; the lane does not merge,
+      enable auto-merge, or reopen a phase. The owner also decides TDR-0084
+      (Proposed) at this PR.
+    type: info
+    date: "2026-12-03"

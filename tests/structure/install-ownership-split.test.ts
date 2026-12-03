@@ -124,3 +124,63 @@ describe("GH-365 the migration verb is one owned family member", () => {
     expect(dispatch).toBeGreaterThan(gate);
   });
 });
+
+/**
+ * GH-415 TC-GH415-DOC-004 — the ownership statement moves to the lifecycle.
+ *
+ * The installer carries the declared statement (the lifecycle owns the installed
+ * definitions; the shell installer seeds them only before a product exists),
+ * names `install` as the update path, and claims no ownership of the installed
+ * set. Three controls prove the scanner can fail by name.
+ */
+export const definitionsOwnershipViolations = (installer: string): readonly string[] => {
+  const failures: string[] = [];
+  if (!installer.includes("the lifecycle owns the installed")) {
+    failures.push("the installer does not state that the lifecycle owns the installed definitions");
+  }
+  if (!installer.includes("seeds them only before a product exists")) {
+    failures.push("the installer does not state the gated seed");
+  }
+  const seed = functionBody(installer, "do_global_definitions") ?? "";
+  if (!seed.includes("Update the product with its own")) {
+    failures.push("the installer does not name install as the update path");
+  }
+  if (/owns the installed definitions/iu.test(seed) && !/lifecycle owns/iu.test(seed)) {
+    failures.push("the installer claims ownership of the installed set");
+  }
+  if (/shell installers own/iu.test(installer)) {
+    failures.push("a surviving 'shell installers own' clause");
+  }
+  return failures;
+};
+
+describe("TC-GH415-DOC-004 the ownership split names one owner per artifact class", () => {
+  test("the installer carries the declared statement and names install", () => {
+    expect(definitionsOwnershipViolations(INSTALLER)).toEqual([]);
+  });
+
+  test("the three negative controls fail by name", () => {
+    const withoutStatement = INSTALLER.replace("the lifecycle owns the installed", "definitions");
+    expect(definitionsOwnershipViolations(withoutStatement).join("\n")).toContain(
+      "does not state that the lifecycle owns the installed definitions",
+    );
+    const withoutSeedGate = INSTALLER.replace(
+      "seeds them only before a product exists",
+      "seeds the definitions",
+    );
+    expect(definitionsOwnershipViolations(withoutSeedGate).join("\n")).toContain(
+      "does not state the gated seed",
+    );
+    const staleClaim = `${INSTALLER}\n# the shell installers own repository artifacts\n`;
+    expect(definitionsOwnershipViolations(staleClaim).join("\n")).toContain(
+      "a surviving 'shell installers own' clause",
+    );
+  });
+
+  test("the uninstaller still reports a managed install without removing it", () => {
+    const report = functionBody(UNINSTALLER, "report_managed_install") ?? "";
+    expect(report).toContain("Managed install detected at");
+    expect(report).toContain("removes no binary, slot, record, or Jaiship root");
+    expect(report).not.toMatch(/rm -|rmdir|remove_file/u);
+  });
+});

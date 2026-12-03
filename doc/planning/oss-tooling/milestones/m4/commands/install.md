@@ -1,7 +1,8 @@
 # `install` — the install lifecycle family
 
-Status: **delivered in GH-346** (M4-S1); the migration verb is delivered by GH-365 (M4-S2). Owner of the artifact class: the
-tool binary. Owner of repository artifacts: `scripts/install.sh`.
+Status: **delivered in GH-346** (M4-S1); the migration verb is delivered by GH-365 (M4-S2); the definitions step and the
+`install status` definitions report are delivered by GH-415 (M4-S44). Owner of the artifact class and of the installed
+OpenCode definitions: the tool binary. Owner of repository artifacts and of the pre-install seed: `scripts/install.sh`.
 
 ## Identity
 
@@ -20,10 +21,10 @@ exit `0`, and `--help` and `--print-install-path` stay read-free.
 
 | Invocation | What it does |
 |---|---|
-| `install` | Install or upgrade from the running compiled artifact: admission, identity gate, daemon guard, compatibility advisory, destination disposition, the seven-step replace, and the record write. An artifact-agreement run stops at step 4 with no staging file, no rename, and no slot swap; the record is reconciled in place when it is not `current`. |
-| `install --dry-run` | Prints the complete plan (running identity and artifact path, destination, the agreement outcome, the disposition, the slot, the record path, the profile file and block when `--add-to-path` is given, the compatibility advisories, and the daemon disposition `unchecked`) and writes nothing. A dry-run never evaluates the daemon guard: it neither reads nor stops the daemon, `install.daemon.running` cannot answer a dry-run, and the plan states `daemon: unchecked — a dry-run neither reads nor stops the daemon; a real run refuses a live holder unless --stop-daemon and otherwise stops it before the swap or removal`. |
+| `install` | Install or upgrade from the running compiled artifact: admission, identity gate, daemon guard, compatibility advisory, destination disposition, the seven-step replace, the definitions step, and the record write. An artifact-agreement run stops at step 4 with no staging file, no rename, and no slot swap; the record is reconciled in place when it is not `current`, and the definitions step still repairs or adopts. |
+| `install --dry-run` | Prints the complete plan (running identity and artifact path, destination, the agreement outcome, the disposition, the slot, the record path, the definitions destination, resolved source revision, file count and would-be disposition, the profile file and block when `--add-to-path` is given, the compatibility advisories, and the daemon disposition `unchecked`) and writes nothing. A dry-run never evaluates the daemon guard: it neither reads nor stops the daemon, `install.daemon.running` cannot answer a dry-run, and the plan states `daemon: unchecked — a dry-run neither reads nor stops the daemon; a real run refuses a live holder unless --stop-daemon and otherwise stops it before the swap or removal`. |
 | `install migrate` | Moves the three prior-namespace roots (host configuration, host state, and the invoking repository configuration) to the current identity. The plan is printed before any write; an applying run copies and digest-verifies every planned entry into a verified backup manifest before the first move, then moves each non-derived entry without rewriting a byte. `--dry-run` writes nothing and reports `daemon: unchecked`. |
-| `install status` | Read-only report: running identity, installed record, record condition, slot condition, target stability, the state-format verdict, and the managed PATH block. |
+| `install status` | Read-only report: running identity, installed record, record condition, slot condition, target stability, the state-format verdict, the managed PATH block, and the definitions condition with its recorded and running revisions and the repair command. |
 | `install status --json` | The same facts under `install.status.v1`; the only surface that carries `builtAt` and the full commit. |
 | `install rollback` | Two renames in reverse order against the single slot, then the record update. The ordered refusals are `install.slot.absent`, `install.slot.invalid`, and `install.record.unreadable`, evaluated before any write and before any rename and before the daemon stop. `install.record.unreadable` has five causes: four missing-name record conditions (absent, unreadable, `current` naming no `previous` while a slot is present, the post-crash pair) and a separate destination-shape cause — the destination is not a compiled artifact (a launcher, a symlink, or a foreign file). |
 | `install uninstall` | Removes the artifact, the slot, the record, and the managed PATH block; always prints the residual set as what `purge` would additionally delete. |
@@ -50,6 +51,84 @@ exit `0`, and `--help` and `--print-install-path` stay read-free.
 - `--yes` confirms `install purge`.
 
 Global flags `--json`, `--verbose`, and `--pretty` behave as on every family.
+
+## The definitions step
+
+`install` also installs the OpenCode agent and command definitions. The step runs
+after the artifact's destination is final and before the record write, so the
+record written last describes both what is at the destination and what is
+installed as definitions.
+
+- **Source.** The running build's own checkout, accepted only at the running
+  commit and clean against it: one `git status --porcelain --ignored` scoped to
+  `.opencode/agents` and `.opencode/commands` must be empty. Only when the
+  artifact's directory does not resolve to a stable checkout is the record's
+  `sourceCheckout` tried, under the same two conditions; the first resolved
+  candidate's outcome is the one reported and no later candidate is read. A
+  checkout at another commit reports `revision-mismatch` naming both revisions;
+  a non-empty status reports `source-dirty` naming the offending paths; neither
+  writes a definition file. A read that cannot be performed (no `git` on PATH)
+  reports `unavailable` with cause `git-unreadable`. The two local reads are
+  issued at most once each per run; there is no network and no build.
+- **Destination.** `OPENCODE_GLOBAL_DIR` when set, otherwise
+  `<home>/.config/opencode`, with `agents/` and `commands/`. The lifecycle, the
+  shell installer's seed and the shell uninstaller's removal resolve that same
+  root; `XDG_CONFIG_HOME` is not read. An explicit override that resolves outside
+  the operator's home is admitted and named as such — the install line and the
+  `install status` group carry a `destination outside home` note.
+- **Copy rule.** The source set is the sorted `*.md` basenames under the two
+  source directories. Each name is compared with its same-named destination
+  entry by digest; identical content is not written, differing content is
+  written to a fresh temporary file beside the entry and renamed over it, and no
+  other entry is opened, renamed, unlinked or removed — copies by name, and
+  **deletes nothing**, so a file the product does not ship (including a stale
+  product name) stays byte-identical. A same-named symlink or directory is not
+  followed and not replaced: it is reported `blocked` by name, the rest of the
+  set continues, and the record is not advanced.
+- **Record.** The installed set is recorded in `install.record.v1` under one
+  optional `definitions` group: the revision (commit and dirty flag), the sorted
+  `agents` and `commands`, one rollup digest over the sorted name/digest pairs,
+  and `installedAt`. The group is written only for `installed`, `unchanged` and
+  `adopted`; every other disposition leaves the previous claim byte-identical.
+- **Dispositions.** `installed`, `unchanged`, `adopted`, `unavailable` (with
+  cause `no-source` or `git-unreadable`), `revision-mismatch`, `source-dirty`,
+  `blocked`, `failed`. A condition is reported data: one loud advisory line and
+  the outcome's `definitions` member, never a new error identity, never an
+  exit-code change, and never a refusal of a completed artifact install.
+- **Remedies.** `unavailable` names the bootstrap path (`scripts/install.sh
+  --global` from a clone, then rebuild and install). `revision-mismatch` names
+  the rebuild at the checkout's commit. `source-dirty` names the offending paths
+  and its two arms: revert them and re-run the same artifact's `install` (which
+  installs that commit's set), or commit them — which moves `HEAD` past the
+  running build, so rebuild at the new commit with `bun run build:binary` and run
+  the new build's `install`.
+- **The report.** `install status` adds one `definitions` group, always present,
+  computed from the record and the destination only (no network, no build, no
+  source checkout, no write): `current`, `stale`, `modified`, `unknown`, or
+  `absent`, in that declared evaluation order (`absent` before the digest
+  comparison). Every non-`current` condition carries one remedy line naming
+  `install` from the build at the running revision. `unavailable` and
+  `source-dirty` are install-time dispositions and are never status conditions.
+- **The shell installer's part.** `scripts/install.sh --global` follows the
+  declared default branch `main-tools` (with `main` selectable through
+  `--branch`, or the installer's environment override its `--help` names),
+  reports the branch and commit it used, and delegates
+  to the checkout's compiled artifact when that artifact's `--version` build-token
+  commit part (the leading seven characters, any `-dirty` suffix stripped) is a
+  prefix of the checkout's full `HEAD` — never a string equality against a
+  host-configured `--short` value. Only the selected harness's directory is
+  written: `--tool claude` and `--tool all` write the Claude Code directory,
+  `--tool opencode` is the default, and an unselected harness is untouched. It
+  seeds the OpenCode definitions only where no managed install exists, seeds as
+  delivered and reports that the managed-install state could not be determined
+  when the probe cannot resolve, and seeds nothing (naming `install`) when the
+  brand install path holds foreign content or a managed install; a selected
+  Claude projection is written on those arms too. On delegation, the artifact's
+  own `install` runs only when OpenCode is selected.
+- **Removal.** `install uninstall` removes no definition file. The shell
+  uninstaller's by-name removal is the only removal and is not durable on a
+  managed host — the next `install` re-creates the set — so `install uninstall`
+  runs first when the definitions must be gone for good.
 
 ## The migration verb
 
@@ -111,10 +190,11 @@ or `blocked` run reports data-bearing outcome data at exit `1`.
 
 ## Ownership split
 
-The binary, its slot, its record, and the managed PATH block belong to this
-family. Repository artifacts (delivered docs, agent and command definitions, the
-plugin projection, and the legacy launcher when nothing else sits at the install
-path) belong to `scripts/install.sh`. The installer's launcher step refuses,
+The binary, its slot, its record, the managed PATH block, and the installed
+OpenCode agent and command definitions belong to this family. Repository
+artifacts (delivered docs, the plugin projection, and the legacy launcher when
+nothing else sits at the install path) belong to `scripts/install.sh`, which
+also seeds the definitions only before an install exists. The installer's launcher step refuses,
 classified, whenever anything but the delivered launcher is at the install path —
 decided by what is at the path, never by the install record. `scripts/uninstall.sh`
 keeps its repository-artifact scope and reports a managed install, naming

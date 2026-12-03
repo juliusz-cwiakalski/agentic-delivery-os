@@ -26,7 +26,14 @@ import {
   compatibilityAdvisories as advisoriesOf,
   applyMigrationPlan,
   buildMigrationPlan,
+  definitionsConditionOf,
+  definitionsDestinationOf,
+  definitionsDispositionOf,
+  definitionsGroupMatches,
+  definitionsGroupOf,
+  definitionsRemedyOf,
   evaluateInstallAdmission,
+  type InstallDefinitionsDestinationRead,
   type InstallRecordRead,
   incompatibleRoots,
   installTargetStability,
@@ -36,6 +43,7 @@ import {
   migrationBackupPath,
   migrationConflictPaths,
   parseInstallRecord,
+  planDefinitionsCopy,
   planReplace,
   planRootsData,
   provenanceOfAdmission,
@@ -44,22 +52,29 @@ import {
   type ReplacePlan,
   readInstallRecord,
   reconciliationRecordOf,
+  recordedDefinitionsOf,
   removePathBlock,
   renderPathBlock,
   replacingRecordOf,
   residualSet,
+  resolveDefinitionsSource,
   resolveProfilePath,
   rollbackCauseSentence,
   rollbackPrecondition,
   rollbackRecordOf,
   type StateRootObservation,
   serializeInstallRecord,
+  shortRevisionOf,
   slotCondition,
+  stableCheckoutOf,
   uninstallMembers,
 } from "@delivery-os/core";
 import type {
   InstallArtifactIdentity,
   InstallDaemonState,
+  InstallDefinitionsOutcome,
+  InstallDefinitionsRecordGroup,
+  InstallDefinitionsRevision,
   InstallMigrationRoot,
   InstallOutcome,
   InstallRecord,
@@ -349,6 +364,276 @@ const installPlanLines = (input: {
   ];
 };
 
+/** The definitions step's result: the reported member, the group to record, and the plan. */
+type DefinitionsStepResult = {
+  readonly outcome: InstallDefinitionsOutcome;
+  /** The group to record; absent when the recorded group already names the set. */
+  readonly group?: InstallDefinitionsRecordGroup;
+  /** The dry-run plan lines; empty on a real run. */
+  readonly plan: readonly string[];
+};
+
+/** A definitions condition is reported data: one loud advisory line (F-11). */
+const definitionsAdvisory = (outcome: InstallDefinitionsOutcome): readonly string[] =>
+  outcome.disposition === "installed" ||
+  outcome.disposition === "unchanged" ||
+  outcome.disposition === "adopted"
+    ? []
+    : [`definitions ${outcome.disposition}: ${outcome.remedy ?? "no remedy recorded"}`];
+
+/** The source line of a plan: the resolved revision, or the mismatch pair. */
+const definitionsPlanSourceLine = (
+  outcome: InstallDefinitionsOutcome,
+  running: InstallDefinitionsRevision | undefined,
+): string => {
+  if (outcome.sourceRevision === undefined) {
+    return `none resolved${outcome.cause === undefined ? "" : ` (${outcome.cause})`}`;
+  }
+  if (outcome.disposition === "revision-mismatch" && running !== undefined) {
+    return `at ${shortRevisionOf(outcome.sourceRevision)}, running ${shortRevisionOf(running)}`;
+  }
+  return shortRevisionOf(outcome.sourceRevision);
+};
+
+/** The dry-run plan lines for the definitions step (TQ-5: fields that exist). */
+const definitionsPlanLines = (
+  outcome: InstallDefinitionsOutcome,
+  running?: InstallDefinitionsRevision,
+): readonly string[] => [
+  `definitions: ${outcome.destination} (${String(outcome.agents)} agents, ${String(outcome.commands)} commands)`,
+  `definitions source: ${definitionsPlanSourceLine(outcome, running)}`,
+  `definitions disposition: ${outcome.disposition} (nothing would be written)`,
+  ...(outcome.offending === undefined || outcome.offending.length === 0
+    ? []
+    : [`definitions offending: ${outcome.offending.join(", ")}`]),
+  ...(outcome.blocked === undefined || outcome.blocked.length === 0
+    ? []
+    : [`definitions blocked: ${outcome.blocked.join(", ")}`]),
+  ...(outcome.remedy === undefined ? [] : [`definitions remedy: ${outcome.remedy}`]),
+];
+
+/**
+ * The definitions step (GH-415 F-1..F-5, F-7; TDR-0084 C-1..C-3, C-6..C-8).
+ *
+ * Resolves the source in the declared order, plans the by-name copy, and — on a
+ * real run — writes only the differing product names by staged rename, after
+ * the artifact's destination is final and before the record write. A dry run
+ * plans and writes nothing. A refused install never reaches this function.
+ */
+const definitionsStep = (input: {
+  readonly runtime: InstallRuntime;
+  readonly running: InstallArtifactIdentity;
+  readonly checkout?: string;
+  readonly record: InstallRecordRead;
+  readonly dryRun: boolean;
+}): DefinitionsStepResult => {
+  const { runtime, running, record } = input;
+  const destination = definitionsDestinationOf({
+    homeDirectory: runtime.homeDirectory,
+    environment: runtime.environment,
+  });
+  const runningRevision = { commit: running.commit, dirty: running.dirty };
+  const readable = record.kind === "record" ? record.record : undefined;
+  const existing = recordedDefinitionsOf(readable);
+  const base = {
+    destination: destination.root,
+    agentsDirectory: destination.agentsDirectory,
+    commandsDirectory: destination.commandsDirectory,
+    ...(destination.outsideHome ? { outsideHome: true } : {}),
+  };
+  const resolution = resolveDefinitionsSource({
+    ...(input.checkout === undefined ? {} : { artifactCheckout: input.checkout }),
+    ...(readable?.sourceCheckout === undefined
+      ? {}
+      : { recordedCheckout: readable.sourceCheckout }),
+    isStableCheckout: (directory) => stableCheckoutOf(runtime.git.readCheckout(directory)),
+    running: runningRevision,
+    readCommit: runtime.git.readCommit,
+    readStatus: runtime.git.readStatus,
+  });
+  if (resolution.kind === "unavailable") {
+    const outcome: InstallDefinitionsOutcome = {
+      disposition: "unavailable",
+      ...base,
+      agents: 0,
+      commands: 0,
+      cause: resolution.cause,
+      ...(resolution.reason === undefined ? {} : { reason: resolution.reason }),
+      remedy:
+        definitionsRemedyOf({
+          disposition: "unavailable",
+          invokedIdentity: runtime.invokedIdentity,
+          cause: resolution.cause,
+        }) ?? "",
+    };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
+  }
+  if (resolution.kind === "revision-mismatch") {
+    const outcome: InstallDefinitionsOutcome = {
+      disposition: "revision-mismatch",
+      // A source resolved; it is simply at a different commit. Carry its actual
+      // revision so the plan names the source it judged (review F-2).
+      sourceRevision: { commit: resolution.actualCommit, dirty: false },
+      ...base,
+      agents: 0,
+      commands: 0,
+      remedy:
+        definitionsRemedyOf({
+          disposition: "revision-mismatch",
+          invokedIdentity: runtime.invokedIdentity,
+          expectedCommit: resolution.expectedCommit,
+          actualCommit: resolution.actualCommit,
+        }) ?? "",
+    };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
+  }
+  if (resolution.kind === "source-dirty") {
+    const outcome: InstallDefinitionsOutcome = {
+      disposition: "source-dirty",
+      sourceRevision: runningRevision,
+      ...base,
+      agents: 0,
+      commands: 0,
+      offending: resolution.paths,
+      remedy:
+        definitionsRemedyOf({
+          disposition: "source-dirty",
+          invokedIdentity: runtime.invokedIdentity,
+          offending: resolution.paths,
+        }) ?? "",
+    };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
+  }
+  const copyPlan = planDefinitionsCopy({
+    checkout: resolution.checkout,
+    destination,
+    list: runtime.fs.list,
+    stat: runtime.fs.stat,
+    digest: runtime.fs.digest,
+  });
+  if (copyPlan.agents.length === 0 && copyPlan.commands.length === 0) {
+    const outcome: InstallDefinitionsOutcome = {
+      disposition: "unavailable",
+      sourceRevision: runningRevision,
+      ...base,
+      agents: 0,
+      commands: 0,
+      cause: "no-source",
+      reason: `the source directories under ${resolution.checkout} hold no markdown definition`,
+      remedy:
+        definitionsRemedyOf({
+          disposition: "unavailable",
+          invokedIdentity: runtime.invokedIdentity,
+          cause: "no-source",
+        }) ?? "",
+    };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
+  }
+  const counts = { agents: copyPlan.agents.length, commands: copyPlan.commands.length };
+  const recorded = existing !== undefined;
+  if (input.dryRun) {
+    const wouldBe = definitionsDispositionOf({
+      failed: false,
+      blocked: copyPlan.blocked,
+      copied: copyPlan.copies.length,
+      recorded,
+    });
+    const outcome: InstallDefinitionsOutcome = {
+      disposition: wouldBe,
+      sourceRevision: runningRevision,
+      ...base,
+      ...counts,
+      ...(copyPlan.blocked.length === 0 ? {} : { blocked: copyPlan.blocked }),
+      ...(wouldBe === "blocked"
+        ? {
+            remedy:
+              definitionsRemedyOf({
+                disposition: "blocked",
+                invokedIdentity: runtime.invokedIdentity,
+                blocked: copyPlan.blocked,
+              }) ?? "",
+          }
+        : {}),
+    };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
+  }
+
+  let failed = false;
+  let copied = 0;
+  if (copyPlan.copies.length > 0) {
+    for (const directory of [destination.agentsDirectory, destination.commandsDirectory]) {
+      if (!runtime.fs.exists(directory) && !runtime.fs.mkdirp(directory)) {
+        failed = true;
+        break;
+      }
+    }
+  }
+  if (!failed) {
+    for (const copy of copyPlan.copies) {
+      const staged = runtime.fs.copyStaged(copy.destinationPath, copy.sourcePath, 0o644);
+      if (!staged.ok) {
+        failed = true;
+        break;
+      }
+      if (!runtime.fs.rename(staged.stagedPath, copy.destinationPath)) {
+        runtime.fs.remove(staged.stagedPath);
+        failed = true;
+        break;
+      }
+      copied += 1;
+    }
+  }
+  const disposition = definitionsDispositionOf({
+    failed,
+    blocked: copyPlan.blocked,
+    copied,
+    recorded,
+  });
+  const complete =
+    disposition === "installed" || disposition === "unchanged" || disposition === "adopted";
+  let group: InstallDefinitionsRecordGroup | undefined;
+  if (complete) {
+    const next = definitionsGroupOf({
+      revision: runningRevision,
+      agents: copyPlan.agents,
+      commands: copyPlan.commands,
+      destination,
+      digest: runtime.fs.digest,
+      installedAt: runtime.clock.nowIso(),
+    });
+    group = definitionsGroupMatches(existing, next) ? undefined : next;
+  }
+  const outcome: InstallDefinitionsOutcome = {
+    disposition,
+    sourceRevision: runningRevision,
+    ...base,
+    ...counts,
+    ...(copyPlan.blocked.length === 0 ? {} : { blocked: copyPlan.blocked }),
+    ...(disposition === "installed" || disposition === "unchanged" || disposition === "adopted"
+      ? {}
+      : {
+          remedy:
+            definitionsRemedyOf({
+              disposition,
+              invokedIdentity: runtime.invokedIdentity,
+              ...(copyPlan.blocked.length === 0 ? {} : { blocked: copyPlan.blocked }),
+            }) ?? "",
+        }),
+  };
+  return { outcome, ...(group === undefined ? {} : { group }), plan: [] };
+};
+
+/** Carry the definitions group into a record, preserving the readable one when absent. */
+const withDefinitionsGroup = (
+  built: InstallRecord,
+  next: InstallDefinitionsRecordGroup | undefined,
+  previous: InstallRecordRead,
+): InstallRecord => {
+  const existing = previous.kind === "record" ? previous.record.definitions : undefined;
+  if (next !== undefined) return { ...built, definitions: next };
+  return existing === undefined ? built : { ...built, definitions: existing };
+};
+
 /** Read the destination class and the two digests the plan needs. */
 const destinationFacts = (runtime: InstallRuntime) => {
   const destinationClass = classifyInstallDestination(runtime.fs, runtime.destinationPath);
@@ -510,6 +795,13 @@ const runInstall = async (
   })();
   if (options.dryRun) {
     if (!profilePlan.ok) return profilePlan.refusal;
+    const definitions = definitionsStep({
+      runtime,
+      running,
+      ...(admission.checkoutPath === undefined ? {} : { checkout: admission.checkoutPath }),
+      record,
+      dryRun: true,
+    });
     return {
       data: {
         outcome: "plan",
@@ -521,6 +813,7 @@ const runInstall = async (
         recordState,
         daemon: DRY_RUN_DAEMON,
         advisories,
+        definitions: definitions.outcome,
         plan: [
           ...installPlanLines({
             runtime,
@@ -530,6 +823,7 @@ const runInstall = async (
             addToPath: options.addToPath,
             ...(options.shellProfile === undefined ? {} : { shellProfile: options.shellProfile }),
           }),
+          ...definitions.plan,
           ...(profilePlan.file === undefined
             ? []
             : [
@@ -560,8 +854,19 @@ const runInstall = async (
       slotSwapped: false,
     });
     if (!block.ok) return block.refusal;
+    // The definitions step runs after the artifact's destination is settled and
+    // before the record write; an agreement run may write the definitions group
+    // and nothing else (GH-415 §5.1.7).
+    const definitions = definitionsStep({
+      runtime,
+      running,
+      ...(admission.checkoutPath === undefined ? {} : { checkout: admission.checkoutPath }),
+      record,
+      dryRun: false,
+    });
     let reconciliation: InstallOutcome["reconciliation"];
-    if (plannedPlan.reconcilesRecord) {
+    const reconciles = plannedPlan.reconcilesRecord || definitions.group !== undefined;
+    if (reconciles) {
       const reconciled = reconciliationRecordOf({
         running,
         stateSchemaVersion: runtime.acceptedStateSchemaVersion,
@@ -579,7 +884,10 @@ const runInstall = async (
           "the record write was injected to fail; the destination is this artifact and is untouched",
         );
       }
-      const written = writeRecord(runtime, reconciled.record);
+      const written = writeRecord(
+        runtime,
+        withDefinitionsGroup(reconciled.record, definitions.group, record),
+      );
       reconciliation = { from: recordState, previous: reconciled.previous };
       if (!written) {
         return internalFailure(
@@ -595,10 +903,11 @@ const runInstall = async (
         disposition: "unchanged",
         slot: slotReportOf(runtime, readRecord(runtime)),
         recordPath: runtime.recordPath,
-        recordState: plannedPlan.reconcilesRecord ? "current" : recordState,
+        recordState: reconciles ? "current" : recordState,
         ...(reconciliation === undefined ? {} : { reconciliation }),
         daemon: gate.state,
-        advisories,
+        advisories: [...advisories, ...definitionsAdvisory(definitions.outcome)],
+        definitions: definitions.outcome,
       } satisfies InstallOutcome,
     };
   }
@@ -676,6 +985,16 @@ const runInstall = async (
     slotSwapped: plannedPlan.slotSwap,
   });
   if (!block.ok) return block.refusal;
+  // The definitions step runs after the artifact's destination is final and
+  // before the record write, so the record written last describes both what is
+  // at the destination and what is installed as definitions (GH-415 §5.1.1).
+  const definitions = definitionsStep({
+    runtime,
+    running,
+    ...(admission.checkoutPath === undefined ? {} : { checkout: admission.checkoutPath }),
+    record,
+    dryRun: false,
+  });
   const recordToWrite = replacingRecordOf({
     running,
     stateSchemaVersion: runtime.acceptedStateSchemaVersion,
@@ -692,7 +1011,10 @@ const runInstall = async (
         : {}
       : { pathBlock: { file: profilePlan.block.file, marker: profilePlan.block.marker } }),
   });
-  const written = writeRecord(runtime, recordToWrite);
+  const written = writeRecord(
+    runtime,
+    withDefinitionsGroup(recordToWrite, definitions.group, record),
+  );
   const finalRecord = readRecord(runtime);
 
   return {
@@ -709,7 +1031,8 @@ const runInstall = async (
       recordPath: runtime.recordPath,
       recordState: written ? "current" : "record-stale",
       daemon: gate.state,
-      advisories,
+      advisories: [...advisories, ...definitionsAdvisory(definitions.outcome)],
+      definitions: definitions.outcome,
       ...(profilePlan.block === undefined
         ? finalRecord.kind === "record" && finalRecord.record.pathBlock !== undefined
           ? { pathBlock: finalRecord.record.pathBlock }
@@ -720,6 +1043,63 @@ const runInstall = async (
 };
 
 /** `install status` — read-only, deterministic, never repairing (DM-4). */
+/** The destination facts the status conditions read, never writing (GH-415 DM-4). */
+const definitionsDestinationReadOf = (
+  runtime: InstallRuntime,
+  record: InstallRecordRead,
+): InstallDefinitionsDestinationRead => {
+  const destination = definitionsDestinationOf({
+    homeDirectory: runtime.homeDirectory,
+    environment: runtime.environment,
+  });
+  const recorded = recordedDefinitionsOf(record.kind === "record" ? record.record : undefined);
+  // With a readable group, only the recorded names are read: their own stat
+  // results decide presence, absence and kind, so no destination directory is
+  // listed and the read stays within NFR-4's recorded-entry bound (review F-4).
+  const listedAgents: string[] =
+    recorded === undefined
+      ? runtime.fs.list(destination.agentsDirectory).filter((name) => name.endsWith(".md"))
+      : [];
+  const listedCommands: string[] =
+    recorded === undefined
+      ? runtime.fs.list(destination.commandsDirectory).filter((name) => name.endsWith(".md"))
+      : [];
+  const names =
+    recorded === undefined
+      ? [
+          ...listedAgents.map((name) => `agents/${name}`),
+          ...listedCommands.map((name) => `commands/${name}`),
+        ]
+      : [
+          ...recorded.agents.map((name) => `agents/${name}`),
+          ...recorded.commands.map((name) => `commands/${name}`),
+        ];
+  const digests: Record<string, string | undefined> = {};
+  const kinds: Record<string, "file" | "symlink" | "directory" | "other"> = {};
+  for (const name of names) {
+    const path = `${destination.root}/${name}`;
+    const stats = runtime.fs.stat(path);
+    digests[name] = stats === undefined ? undefined : runtime.fs.digest(path);
+    kinds[name] = stats?.kind ?? "other";
+  }
+  if (recorded !== undefined) {
+    listedAgents.push(...recorded.agents.filter((name) => kinds[`agents/${name}`] !== "other"));
+    listedCommands.push(
+      ...recorded.commands.filter((name) => kinds[`commands/${name}`] !== "other"),
+    );
+  }
+  return {
+    destination: destination.root,
+    agentsDirectory: destination.agentsDirectory,
+    commandsDirectory: destination.commandsDirectory,
+    listedAgents,
+    listedCommands,
+    digests,
+    kinds,
+    ...(destination.outsideHome ? { outsideHome: true } : {}),
+  };
+};
+
 const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
   const verdict = stateFormatVerdict(runtime);
   const record = readRecord(runtime);
@@ -734,6 +1114,12 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
           channel: record.record.channel,
         }
       : null;
+  const definitions = definitionsConditionOf({
+    record: record.kind === "record" ? record.record : undefined,
+    running: runningOf(runtime),
+    destination: definitionsDestinationReadOf(runtime, record),
+    invokedIdentity: runtime.invokedIdentity,
+  });
   const payload = {
     schemaVersion: "install.status.v1",
     running: runningOf(runtime),
@@ -744,6 +1130,7 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
     targetStability: installTargetStability(runtime.git.readCheckout(artifactDirectoryOf(runtime))),
     stateFormat: verdict,
     pathBlock: record.kind === "record" ? (record.record.pathBlock ?? null) : null,
+    definitions,
   };
   const incompatible = incompatibleRoots(verdict);
   if (incompatible.length === 0) return { data: payload };
@@ -871,7 +1258,7 @@ const runRollback = async (
       "the record write was injected to fail; both artifacts are valid and install status reports record-stale",
     );
   }
-  const written = writeRecord(runtime, recordToWrite);
+  const written = writeRecord(runtime, withDefinitionsGroup(recordToWrite, undefined, record));
   return {
     data: {
       outcome: "rolled-back",
