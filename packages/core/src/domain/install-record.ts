@@ -11,11 +11,15 @@ import {
   INSTALL_PROVENANCE_STATES,
   INSTALL_RECORD_SCHEMA,
   type InstallArtifactIdentity,
+  type InstallDefinitionsFileEntry,
+  type InstallDefinitionsRecordGroup,
+  type InstallDefinitionsRevision,
   type InstallLauncherDisposition,
   type InstallPathBlockRecord,
   type InstallProvenance,
   type InstallRecord,
 } from "../contracts/install.js";
+import { sha256Hex } from "./sha256.js";
 
 /** A tolerant record read. */
 export type InstallRecordRead =
@@ -54,6 +58,86 @@ const pathBlockFrom = (value: unknown): InstallPathBlockRecord | undefined => {
     ? { file: value.file, marker: value.marker }
     : undefined;
 };
+
+const definitionsRevisionFrom = (value: unknown): InstallDefinitionsRevision | undefined => {
+  if (!isRecord(value)) return undefined;
+  return isText(value.commit) && typeof value.dirty === "boolean"
+    ? { commit: value.commit, dirty: value.dirty }
+    : undefined;
+};
+
+const nameListFrom = (value: unknown): readonly string[] | undefined => {
+  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string")) return undefined;
+  return [...(value as readonly string[])].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+};
+
+/**
+ * The optional definitions group, read tolerantly (GH-415 DM-3, A-6).
+ *
+ * A group that is absent or malformed is reported as absent: the record itself
+ * never fails because of it, and the status surface reports `unknown` instead
+ * of claiming a set it cannot read.
+ */
+const definitionsFrom = (value: unknown): InstallDefinitionsRecordGroup | undefined => {
+  if (!isRecord(value)) return undefined;
+  const revision = definitionsRevisionFrom(value.revision);
+  const agents = nameListFrom(value.agents);
+  const commands = nameListFrom(value.commands);
+  if (
+    revision === undefined ||
+    agents === undefined ||
+    commands === undefined ||
+    !isText(value.digest) ||
+    !isText(value.installedAt)
+  ) {
+    return undefined;
+  }
+  return { revision, agents, commands, digest: value.digest, installedAt: value.installedAt };
+};
+
+/** The sorted `subdirectory/basename` names one recorded group covers. */
+export const installDefinitionsEntryNames = (
+  group: InstallDefinitionsRecordGroup,
+): readonly string[] =>
+  [
+    ...group.agents.map((name) => `agents/${name}`),
+    ...group.commands.map((name) => `commands/${name}`),
+  ].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+
+/**
+ * The rollup digest over the sorted `name` and per-file digest pairs (DM-3).
+ *
+ * Pure and destination-only: it takes names and digests, never a source path,
+ * so a source-derived digest cannot satisfy it. A name with no readable
+ * destination file is encoded as the empty digest, which no recorded hex can
+ * equal.
+ */
+export const installDefinitionsRollupDigest = (
+  entries: readonly InstallDefinitionsFileEntry[],
+): string => {
+  const sorted = [...entries].sort((left, right) =>
+    left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+  );
+  return sha256Hex(sorted.map((entry) => `${entry.name}\n${entry.digest}\n`).join(""));
+};
+
+/** The entries for one set, from a per-name destination digest read. */
+export const installDefinitionsEntriesOf = (input: {
+  readonly agents: readonly string[];
+  readonly commands: readonly string[];
+  readonly digestOf: (name: string) => string | undefined;
+}): readonly InstallDefinitionsFileEntry[] => [
+  ...input.agents.map((name) => ({
+    name: `agents/${name}`,
+    digest: input.digestOf(`agents/${name}`) ?? "",
+  })),
+  ...input.commands.map((name) => ({
+    name: `commands/${name}`,
+    digest: input.digestOf(`commands/${name}`) ?? "",
+  })),
+];
 
 /**
  * Parse one record text tolerantly.
@@ -106,6 +190,8 @@ export const parseInstallRecord = (text: string): InstallRecordRead => {
   if (parsed.sourceCheckout !== undefined && !isText(parsed.sourceCheckout)) {
     return { kind: "unreadable", reason: "the record's source checkout is not a path" };
   }
+  const definitions =
+    parsed.definitions === undefined ? undefined : definitionsFrom(parsed.definitions);
   return {
     kind: "record",
     record: {
@@ -127,6 +213,7 @@ export const parseInstallRecord = (text: string): InstallRecordRead => {
         ? {}
         : { launcherDetail: String(parsed.launcherDetail) }),
       ...(pathBlock === undefined ? {} : { pathBlock }),
+      ...(definitions === undefined ? {} : { definitions }),
     },
   };
 };
@@ -149,6 +236,7 @@ export const serializeInstallRecord = (record: InstallRecord): string =>
       launcherDisposition: record.launcherDisposition,
       ...(record.launcherDetail === undefined ? {} : { launcherDetail: record.launcherDetail }),
       ...(record.pathBlock === undefined ? {} : { pathBlock: record.pathBlock }),
+      ...(record.definitions === undefined ? {} : { definitions: record.definitions }),
     },
     null,
     2,
@@ -177,6 +265,7 @@ export const buildInstallRecord = (input: {
   readonly launcherDisposition: InstallLauncherDisposition;
   readonly launcherDetail?: string;
   readonly pathBlock?: InstallPathBlockRecord;
+  readonly definitions?: InstallDefinitionsRecordGroup;
 }): InstallRecord => ({
   schemaVersion: INSTALL_RECORD_SCHEMA,
   version: input.identity.version,
@@ -192,4 +281,5 @@ export const buildInstallRecord = (input: {
   launcherDisposition: input.launcherDisposition,
   ...(input.launcherDetail === undefined ? {} : { launcherDetail: input.launcherDetail }),
   ...(input.pathBlock === undefined ? {} : { pathBlock: input.pathBlock }),
+  ...(input.definitions === undefined ? {} : { definitions: input.definitions }),
 });

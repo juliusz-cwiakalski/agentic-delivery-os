@@ -3715,7 +3715,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "validateWorkflowMap",
     "stateMappingFor",
   ],
-  "adapters/src/git/index.ts": ["createGitBranchSeam", "parseWorktreeListing"],
+  "adapters/src/git/index.ts": ["createGitBranchSeam", "parseWorktreeListing", "processGitRunner"],
+  "adapters/src/git/install-source.ts": ["createInstallSourceRead"],
   "adapters/src/git/watchdog.ts": ["createWatchdogGitSeam", "parseWatchdogStatus"],
   "adapters/src/repo/index.ts": [
     "findGitRoot",
@@ -4092,6 +4093,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/install-record.ts": [
     "buildInstallRecord",
+    "installDefinitionsEntriesOf",
+    "installDefinitionsEntryNames",
+    "installDefinitionsRollupDigest",
     "parseInstallRecord",
     "readInstallRecord",
     "serializeInstallRecord",
@@ -4124,12 +4128,18 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/install-admission.ts": ["evaluateInstallAdmission", "installTargetStability"],
   "core/src/domain/install-status.ts": [
     "assembleInstallStatus",
+    "definitionsConditionOf",
+    "definitionsRemedyOf",
     "identityOfRecord",
     "recordStateOf",
     "runningIdentityOf",
     "slotReportOf",
   ],
   "core/src/contracts/install.ts": [
+    "INSTALL_DEFINITIONS_CONDITIONS",
+    "INSTALL_DEFINITIONS_DISPOSITIONS",
+    "INSTALL_DEFINITIONS_SUBDIRECTORIES",
+    "INSTALL_DEFINITIONS_UNAVAILABLE_CAUSES",
     "INSTALL_DESTINATION_DISPOSITIONS",
     "INSTALL_DEV_BUILD_CODE",
     "INSTALL_DOMAIN_CODES",

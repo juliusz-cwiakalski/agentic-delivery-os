@@ -13,7 +13,9 @@ import type {
   InstallArtifactIdentity,
   InstallDaemonPort,
   InstallFilePort,
+  InstallGitCommitRead,
   InstallGitRead,
+  InstallGitStatusRead,
   InstallRuntime,
 } from "../../../packages/core/src/contracts/install";
 import { STATE_SCHEMA_VERSION } from "../../../packages/core/src/contracts/state";
@@ -70,6 +72,10 @@ export type InstallRuntimeOptions = {
   readonly runningArtifactPath: string;
   readonly identity?: InstallArtifactIdentity;
   readonly git?: InstallGitRead;
+  /** The injected current-commit read (GH-415 DM-7); absent is `unreadable`. */
+  readonly commitRead?: (directory: string) => InstallGitCommitRead;
+  /** The injected path-scoped status read (GH-415 DM-7); absent is `unreadable`. */
+  readonly statusRead?: (directory: string, paths: readonly string[]) => InstallGitStatusRead;
   readonly daemon?: InstallDaemonPort;
   readonly ownsInstallation?: boolean;
   readonly invokedIdentity?: string;
@@ -99,7 +105,17 @@ export const createInstallRuntime = (options: InstallRuntimeOptions): InstallRun
   environment: options.environment ?? { HOME: options.scratch.home },
   clock: { nowIso: () => "2026-11-18T12:05:00.000Z" },
   fs: options.fs ?? createNodeInstallFilePort(),
-  git: { readCheckout: () => options.git ?? { kind: "unbound" } },
+  git: {
+    readCheckout: () => options.git ?? { kind: "unbound" },
+    readCommit: (directory) =>
+      options.commitRead === undefined
+        ? { kind: "unreadable", reason: "no commit read is injected" }
+        : options.commitRead(directory),
+    readStatus: (directory, paths) =>
+      options.statusRead === undefined
+        ? { kind: "unreadable", reason: "no path-scoped status read is injected" }
+        : options.statusRead(directory, paths),
+  },
   daemon: options.daemon ?? {
     status: async () => ({ running: false }),
     stop: async () => ({ ok: true }),

@@ -7,6 +7,8 @@
  * command's own classified degradation rather than an unclassified crash. No
  * command is claimed that is not composed.
  */
+
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   cpSync,
@@ -22,15 +24,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { createHash } from "node:crypto";
-import {
-  CHANGE_LOCK_MAX_ATTEMPTS,
-  CHANGE_LOCK_RETRY_MS,
-  CHANGE_LOCK_STALENESS_MS,
-  COMMIT_TYPES,
-} from "@delivery-os/core/contracts";
-import { relative as relativePath } from "node:path";
+import { basename, dirname, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
   createCredentialResolver,
@@ -45,6 +39,9 @@ import {
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
 import {
   acquireFileConfig,
+  changeLockFilePath,
+  createChangeLockPort,
+  createChangeOpenItemsStore,
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
@@ -57,16 +54,12 @@ import {
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
+  parseConfigYaml,
   parsePmNotesText,
   preserveCorruptHostIndex,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
-  changeLockFilePath,
-  createChangeLockPort,
-  createChangeOpenItemsStore,
-  parseConfigYaml,
   readCommittedConfigDocument,
-  writeMetricsBaselineLog,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
@@ -81,15 +74,18 @@ import {
   replaceHostIndexFile,
   runtimePlatform,
   scanDeclaredWorkspaceMembers,
+  writeMetricsBaselineLog,
 } from "@delivery-os/adapters/file";
 import {
   createGitBranchSeam,
-  readCommittedFile,
   createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
+  createInstallSourceRead,
   type GitChildRunner,
   type GitPushChildRunner,
+  processGitRunner,
+  readCommittedFile,
 } from "@delivery-os/adapters/git";
 import {
   createGitHubClient,
@@ -148,12 +144,16 @@ import {
   branchConvention,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
+  buildMeasurementCostBlock,
+  buildMeasurementRow,
+  type ChangeRegisterGrammarValue,
   type CoordinatorSettings,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  computeSpendReport,
   corroborateDelivery,
   createDispatchLogSink,
   createStateSupervisionReadPort,
@@ -175,6 +175,7 @@ import {
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
   emptyHandoverGate,
+  emptyOpenItemsDocument,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateModelExpressibility,
@@ -186,6 +187,8 @@ import {
   type HarnessSettings,
   type HostIndexRootProbe,
   harnessAgentIdentityViolation,
+  joinFigures,
+  joinSpendByRunId,
   LANE_DEFAULTS,
   LANE_LOG_SWEEP_BYTE_CAP,
   LANE_PROVISIONING_STDERR_TAIL_CHARS,
@@ -205,6 +208,10 @@ import {
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
   maintainHostIndex,
+  measurementAggregates,
+  measurementMissingSource,
+  measurementSeats,
+  measurementStatus,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
@@ -215,10 +222,13 @@ import {
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
   type ProjectsScopeFailure,
+  parseCapsuleEvents,
   parseHostIndexDocument,
   parseInstallRecord,
+  parseOpenItemsValue,
   parsePlanMembers,
   parseProjectIdentityMarker,
+  planCloseoutMeasurement,
   planLogAppend,
   projectGroupDeclared,
   projectGroupEntry,
@@ -261,10 +271,13 @@ import {
   resolveProjectGroupMember,
   resolveQueueSettings,
   reversibilityOf,
+  runChangeWrite,
   runDispatchLanePush,
   runDispatchTrackerLadder,
   runLaneSync,
   type SeatBindingCoverage,
+  type SpendJoinEvent,
+  type SpendJoinRecord,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
   seatBindingVerificationView,
@@ -280,36 +293,23 @@ import {
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
   type VerifyDocumentClassification,
+  validateOpenItemsDocument,
   validateProjectGroupsDocument,
   type WorkspaceLocatedMember,
-  buildMeasurementCostBlock,
-  buildMeasurementRow,
-  measurementAggregates,
-  measurementMissingSource,
-  measurementSeats,
-  measurementStatus,
-  computeSpendReport,
-  emptyOpenItemsDocument,
-  joinFigures,
-  planCloseoutMeasurement,
-  type SpendJoinEvent,
-  type SpendJoinRecord,
-  joinSpendByRunId,
-  type ChangeRegisterGrammarValue,
-  parseCapsuleEvents,
-  parseOpenItemsValue,
-  runChangeWrite,
-  validateOpenItemsDocument,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
+  CHANGE_LOCK_MAX_ATTEMPTS,
+  CHANGE_LOCK_RETRY_MS,
+  CHANGE_LOCK_STALENESS_MS,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
+  COMMIT_TYPES,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
   type ConfigNodeOrigins,
@@ -388,9 +388,9 @@ import {
   type ProjectGroupsConfig,
   type ProjectGroupValidated,
   type ProviderClock,
+  type ProviderProfileConfiguration,
   type ProviderProfilePeakRules,
   type ProviderSleep,
-  type ProviderProfileConfiguration,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
   QUEUE_DEFAULT_NEXT_ACTIONS,
@@ -449,9 +449,9 @@ import {
   STATE_SCHEMA_VERSION,
 } from "@delivery-os/core/state";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
+import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
-import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
 import type { ProductsRuntimeRead } from "./commands/products.js";
 import type {
@@ -8201,6 +8201,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
       const stateRoots = enumeration.roots.map((entry) => entry.root);
       const stateRootsTruncated = enumeration.truncated;
+      // The definitions source reads (GH-415 DM-7): the two local reads over
+      // the injected runner, composed here so no install surface names a spawn.
+      const installSourceRead = createInstallSourceRead({ runner: processGitRunner });
       const daemonPort: InstallDaemonPort = {
         status: async () => {
           const read = await daemonRuntime.status({ live: false });
@@ -8264,6 +8267,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 ? { kind: "unreadable", checkoutRoot: read.checkoutRoot }
                 : { kind: "unbound" };
           },
+          ...installSourceRead,
         },
         daemon: daemonPort,
         priorNamespaceArtifacts: detectPriorNamespace({

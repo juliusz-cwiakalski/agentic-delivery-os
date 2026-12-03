@@ -107,6 +107,97 @@ export type InstallPathBlockRecord = {
   readonly marker: string;
 };
 
+/** The eight definitions dispositions, in declared order (GH-415 DM-6). */
+export const INSTALL_DEFINITIONS_DISPOSITIONS = [
+  "installed",
+  "unchanged",
+  "adopted",
+  "unavailable",
+  "revision-mismatch",
+  "source-dirty",
+  "blocked",
+  "failed",
+] as const;
+export type InstallDefinitionsDisposition = (typeof INSTALL_DEFINITIONS_DISPOSITIONS)[number];
+
+/** The two reported causes of the `unavailable` disposition (DM-6). */
+export const INSTALL_DEFINITIONS_UNAVAILABLE_CAUSES = ["no-source", "git-unreadable"] as const;
+export type InstallDefinitionsUnavailableCause =
+  (typeof INSTALL_DEFINITIONS_UNAVAILABLE_CAUSES)[number];
+
+/** The five status conditions, in their declared report order (DM-6, §5.1.6). */
+export const INSTALL_DEFINITIONS_CONDITIONS = [
+  "current",
+  "stale",
+  "modified",
+  "unknown",
+  "absent",
+] as const;
+export type InstallDefinitionsCondition = (typeof INSTALL_DEFINITIONS_CONDITIONS)[number];
+
+/** The two destination subdirectories the definitions occupy (DM-4, §5.1.3). */
+export const INSTALL_DEFINITIONS_SUBDIRECTORIES = ["agents", "commands"] as const;
+export type InstallDefinitionsSubdirectory = (typeof INSTALL_DEFINITIONS_SUBDIRECTORIES)[number];
+
+/** The recorded definitions revision: the running identity's commit and flag. */
+export type InstallDefinitionsRevision = {
+  readonly commit: string;
+  readonly dirty: boolean;
+};
+
+/**
+ * The record's optional definitions group (DM-3).
+ *
+ * `agents` and `commands` are the sorted installed basenames; `digest` is one
+ * rollup over the sorted `name`/per-file-digest pairs, recomputable from the
+ * destination alone.
+ */
+export type InstallDefinitionsRecordGroup = {
+  readonly revision: InstallDefinitionsRevision;
+  readonly agents: readonly string[];
+  readonly commands: readonly string[];
+  readonly digest: string;
+  readonly installedAt: string;
+};
+
+/** One file in the recorded set, keyed by its destination-relative name. */
+export type InstallDefinitionsFileEntry = {
+  /** `<subdirectory>/<basename>`, for example `agents/pm.md`. */
+  readonly name: string;
+  readonly digest: string;
+};
+
+/** The definitions status group (DM-4, §5.1.6). */
+export type InstallDefinitionsStatusGroup = {
+  readonly condition: InstallDefinitionsCondition;
+  readonly recordedRevision: InstallDefinitionsRevision | null;
+  readonly runningRevision: InstallDefinitionsRevision;
+  readonly destination: string;
+  readonly agentsDirectory: string;
+  readonly commandsDirectory: string;
+  readonly agents: number;
+  readonly commands: number;
+  readonly differing?: readonly string[];
+  readonly blocked?: readonly string[];
+  readonly remedy?: string;
+};
+
+/** The definitions outcome member (DM-5, §5.1.9). */
+export type InstallDefinitionsOutcome = {
+  readonly disposition: InstallDefinitionsDisposition;
+  readonly sourceRevision?: InstallDefinitionsRevision;
+  readonly destination: string;
+  readonly agentsDirectory: string;
+  readonly commandsDirectory: string;
+  readonly agents: number;
+  readonly commands: number;
+  readonly blocked?: readonly string[];
+  readonly offending?: readonly string[];
+  readonly cause?: InstallDefinitionsUnavailableCause;
+  readonly reason?: string;
+  readonly remedy?: string;
+};
+
 /** The install record at `<config root>/install.json` under `install.record.v1`. */
 export type InstallRecord = {
   readonly schemaVersion: typeof INSTALL_RECORD_SCHEMA;
@@ -123,6 +214,8 @@ export type InstallRecord = {
   readonly launcherDisposition: InstallLauncherDisposition;
   readonly launcherDetail?: string;
   readonly pathBlock?: InstallPathBlockRecord;
+  /** The installed definitions, when a run recorded them (GH-415 DM-3). */
+  readonly definitions?: InstallDefinitionsRecordGroup;
 };
 
 /** One judged state root's verdict (DM-4). */
@@ -164,6 +257,8 @@ export type InstallStatusPayload = {
   readonly targetStability: InstallTargetStability;
   readonly stateFormat?: InstallStateFormatVerdict;
   readonly pathBlock: InstallPathBlockRecord | null;
+  /** The definitions condition, always present when the surface produces it (DM-4). */
+  readonly definitions?: InstallDefinitionsStatusGroup;
 };
 
 /** The outcome vocabulary the human renderer and the machine data share. */
@@ -207,6 +302,8 @@ export type InstallOutcome = {
   readonly plan?: readonly string[];
   readonly removed?: readonly string[];
   readonly residual?: readonly string[];
+  /** The definitions disposition of this run (GH-415 DM-5). */
+  readonly definitions?: InstallDefinitionsOutcome;
 };
 
 /** A file's stat facts, as the domain sees them. */
@@ -254,6 +351,16 @@ export type InstallGitRead =
       readonly gitDir: string;
       readonly commonDir: string;
     };
+
+/** The checkout's current-commit read (GH-415 DM-7). */
+export type InstallGitCommitRead =
+  | { readonly kind: "read"; readonly commit: string }
+  | { readonly kind: "unreadable"; readonly reason: string };
+
+/** The path-scoped status read over the two source directories, ignored files included (DM-7). */
+export type InstallGitStatusRead =
+  | { readonly kind: "read"; readonly clean: boolean; readonly paths: readonly string[] }
+  | { readonly kind: "unreadable"; readonly reason: string };
 
 /** One live-daemon observation. */
 export type InstallDaemonState = {
@@ -313,6 +420,13 @@ export type InstallRuntime = {
   readonly fs: InstallFilePort;
   readonly git: {
     readonly readCheckout: (directory: string) => InstallGitRead;
+    /** The checkout's current commit (GH-415 DM-7). */
+    readonly readCommit: (directory: string) => InstallGitCommitRead;
+    /**
+     * The path-scoped status over `paths`, ignored files included: a non-empty
+     * output is the `source-dirty` condition (GH-415 DM-7).
+     */
+    readonly readStatus: (directory: string, paths: readonly string[]) => InstallGitStatusRead;
   };
   readonly daemon: InstallDaemonPort;
   /** Detected prior-namespace artifacts, reported and never moved (F-13). */
