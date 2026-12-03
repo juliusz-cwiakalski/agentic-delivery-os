@@ -1,9 +1,9 @@
 ---
 id: chg-GH-415-test-plan
 status: Proposed
-version: 1.2
+version: 1.3
 created: 2026-12-03T17:10:00Z
-last_updated: 2026-12-03T19:30:00Z
+last_updated: 2026-12-03T19:50:00Z
 owners: ["Juliusz Ćwiąkalski"]
 service: "the install lifecycle family, the OpenCode definitions destination, the install record and status payload, and the shell installer"
 labels: [install, definitions, installer, cli, m4]
@@ -1281,7 +1281,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Steps**:
 1. Assert the script declares exactly one default-branch value and that both the clone and the raw URL derive from it (no duplicated `main`/`main-tools` literal).
 2. Capture the help's one-liner and the documented one-liners in `README.md` and `doc/guides/onboarding-existing-project.md`; assert **every** raw URL path segment is the declared default (`main-tools`), allowing both files.
-3. Assert both documents state `--branch main` and `ADOS_BRANCH` as the selectors for the public baseline.
+3. Assert both documents state `--branch main` as the selector for the public baseline.
 4. Assert the `-b feat/...` example still overrides the branch.
 
 **Expected Outcome**:
@@ -1854,7 +1854,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 1. Assert `doc/guides/local-install.md` states the one command, `install status`, the repair command, the copy-by-name/no-delete rule, and the destination root (`OPENCODE_GLOBAL_DIR`, else `<home>/.config/opencode`).
 2. Assert it no longer states that the shell installer refreshes the definitions.
 3. Assert the cadence is pull, build, run that artifact's `install`.
-4. Assert `doc/guides/onboarding-existing-project.md` states the default branch `main-tools` and how to select the public baseline `main` (`--branch main` and `ADOS_BRANCH`), and that its two documented one-liners (`:85` and `:159`) fetch `main-tools`.
+4. Assert `doc/guides/onboarding-existing-project.md` states the default branch `main-tools` and how to select the public baseline `main` with `--branch main`, and that its two documented one-liners (`:85` and `:159`) fetch `main-tools`.
 5. Assert `:87`'s "installs all agent and command definitions globally" is replaced by the gated seed/one-command language: the product's `install` installs the definitions, and the shell seed runs only before a product exists.
 
 **Expected Outcome**:
@@ -1880,7 +1880,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Steps**:
 1. For each §16.1.1 page, run the stale-phrase check and require zero hits: `"the shell installers own repository artifacts"` (definitions clause only), `"belongs to #415 and is outstanding"`, the §4.1 group list without definitions, `"seven-step replace"` where it excludes the definitions step, any XDG destination statement, the agreement-run `"nothing is written"` / `"no step-7 write"`, and, on `doc/guides/onboarding-existing-project.md`, the frozen-`main` raw URL (`.../agentic-delivery-os/main/scripts/install.sh` at `:85` and `:159`) and `"installs all agent and command definitions globally"` (`:87`).
-2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, the two-rung destination sentence, and, on the onboarding guide, `"main-tools"`, `"--branch main"`, `"ADOS_BRANCH"`, `"the product install installs the definitions"`, and `"the shell seed runs only before a product exists"`.
+2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, the two-rung destination sentence, and, on the onboarding guide, `"main-tools"`, `"--branch main selects the public baseline"`, `"the product install installs the definitions"`, and `"the shell seed runs only before a product exists"`.
 3. Read the agreement-run sentence on every page that states it; require "writes only the definitions that differ and reconciles the record in place".
 4. Assert `AGENTS.md`, `README.md`, and the M4 reference page were landed by delivery (they cannot land in phase 7) and state the one command and the declared default branch.
 5. Run `bun test tests/checks/doc-conformance.test.ts tests/checks/forbidden-literals.test.ts` where the phrases are registered.
@@ -2181,6 +2181,7 @@ Every new guard has a control that fails by name, not by count:
 | 1.0 | 2026-12-03 | test-plan-writer | Initial plan against spec v1.4: 22/22 AC coverage across 64 cases in nine families (since re-prefixed to `TC-GH415-<FAMILY>-NNN` in 1.1); Appendix D fixtures F1..F14 plus the record pair, source tree, and port spies; the ticket's four ACs and five required behaviours traced in §3.4; RSK-1..RSK-14 mapped in §3.5; the two added git reads and the composition-absence guard named; the shell token-prefix comparison made hermetic on a host whose `--short` is nine characters; delivery-order dependencies and the gate-evidence convention recorded. |
 | 1.1 | 2026-12-03 | test-plan-writer | DoR iteration-1 remediation against spec v1.6, eight findings. (1) Every case re-prefixed to `TC-GH415-<FAMILY>-NNN` across the index, details, all maps, fixtures, §10 and the §3 claim; the change-unique grep (`grep -rn 'TC-GH415-' tests/ scripts/.tests/ tests/conformance/` = 0 matches) replaces the false "no file" claim. (2) `TC-GH415-SRC-005` split into a revert arm (X, same artifact) and a commit arm (same artifact reports `revision-mismatch` X→Y; a rebuilt artifact at Y installs Y's set), aligned to AC-22 v1.6. (3) `doc/guides/onboarding-existing-project.md` added to the references, `TC-GH415-DOC-001` (`:85`/`:159` one-liners, `:87` claim), `TC-GH415-DOC-002` (phase-7 phrase rows), and `TC-GH415-SHELL-004` (both documented one-liners allowed). (4) `TC-GH415-DEF-007` mapped under NFR-10's §3.3 row (inside the DoD union; "no AC" removed). (5) `TC-GH415-SRC-006` read bound is at most once each per run. (6) `TC-GH415-SRC-002` gains the unperformable-read arm (`unavailable`, cause `git-unreadable`) and its status step now requires the destination's true condition (one of the five), never `unavailable`. (7) `TC-GH415-CON-005` scans `packages/adapters/src/git/install-source.ts` (conditional `index.ts` fallback), not the runner module. (8) AC-1/AC-4/F-1 rows aligned with the index; AC-8/AC-12/AC-22 wording updated to v1.6. Total remains 64 cases, 22/22 ACs. |
 | 1.2 | 2026-12-03 | test-plan-writer | DoR iteration-2 remediation. (1) TQ-4 now states the two-arm `source-dirty` remedy (revert then re-run the same artifact installs X's set; commit as Y, rebuild at Y and run the new build's `install` installs Y's set; a same-artifact re-run after a commit reports `revision-mismatch`) and that the remedy line belongs to the install run, never `install status`. (2) AC-12 row corrected: `unavailable` is carried in the install outcome and its text, and the record keeps its previous claim (byte-identical; `TC-GH415-CON-006` added). (3) AC-6's guide half extended: `TC-GH415-DOC-001` and `TC-GH415-DOC-002` now require `doc/guides/onboarding-existing-project.md` to state `main-tools` and the `--branch main`/`ADOS_BRANCH` selectors; `TC-GH415-SHELL-004` covers both selectors. (4) The §3.1 AC rows and the F roll-up are now generated from the per-case AC and F memberships, removing the re-prefix residues; `TC-GH415-DEF-013` no longer claims F-1. Counts unchanged: 64 unique cases, 22/22 ACs. |
+| 1.3 | 2026-12-03 | test-plan-writer | DoR iteration-3 correction. `TC-GH415-SHELL-004` step 3, `TC-GH415-DOC-001` step 4 and `TC-GH415-DOC-002` step 2 now use `--branch main` (the spec's phrase-row wording) to select the public baseline, with the default remaining `main-tools`; `ADOS_BRANCH` is no longer asserted on the two documents. Counts unchanged: 64 unique cases, 22/22 ACs. |
 
 ## 10. Test Execution Log
 
