@@ -240,6 +240,12 @@ export {
   type WorkspaceScanMember,
 } from "./workspace-scan.js";
 export {
+  type LegacyFolderCandidate,
+  type LegacyFolderResolution,
+  readLegacyArtifact,
+  resolveLegacyChangeFolder,
+} from "./contract-legacy.js";
+export {
   type ParsedConfig,
   parseConfigYaml,
   parserHostSwitchBlocked,

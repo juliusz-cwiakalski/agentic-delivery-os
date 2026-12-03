@@ -8459,6 +8459,10 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
     bodyStyle: "slug" | "numeric";
     widths: readonly number[];
     scoped: boolean;
+    homes?: readonly { readonly scope: string; readonly allocator: string }[];
+    allocationWidth?: number;
+    status?: string;
+    allocatable?: boolean;
   }[] = [];
   for (const raw of Array.isArray(record(values).rows) ? (record(values).rows as unknown[]) : []) {
     const row = record(raw);
@@ -8471,7 +8475,27 @@ const registerGrammarValue = (root: string): ChangeRegisterGrammarValue => {
           (width): width is number => typeof width === "number",
         )
       : [];
-    rows.push({ prefix, bodyStyle, widths, scoped: row.scoped === true });
+    const homes: { scope: string; allocator: string }[] = [];
+    if (Array.isArray(row.homes)) {
+      for (const rawHome of row.homes as unknown[]) {
+        const home = record(rawHome);
+        if (typeof home.scope === "string" && typeof home.allocator === "string") {
+          homes.push({ scope: home.scope, allocator: home.allocator });
+        }
+      }
+    }
+    rows.push({
+      prefix,
+      bodyStyle,
+      widths,
+      scoped: row.scoped === true,
+      ...(homes.length === 0 ? {} : { homes }),
+      ...(typeof widthsRecord.allocation === "number"
+        ? { allocationWidth: widthsRecord.allocation }
+        : {}),
+      ...(typeof row.status === "string" ? { status: row.status } : {}),
+      ...(row.allocatable === false ? { allocatable: false } : {}),
+    });
   }
   return {
     schemaVersion:

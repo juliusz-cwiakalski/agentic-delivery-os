@@ -1949,6 +1949,23 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "gateNameOf",
     "resolvePathRecord",
   ],
+  "core/src/domain/contract-compatibility.ts": [
+    "LEGACY_ARTIFACT_SUFFIXES",
+    "foldOpenLegacy",
+    "mayRemoveCompatibilityReader",
+    "mapLegacyChangeToReadModel",
+    "removeCompatibilityReader",
+    "resolveChangeReadModel",
+  ],
+  "core/src/domain/contract-identifiers.ts": [
+    "CONTRACT_IDENTIFIER_WIDTH",
+    "CONTRACT_STEP_SEGMENT",
+    "allocateIdentifiers",
+    "formatContractIdentifier",
+    "formatStepIdentifier",
+    "parseStepIdentifier",
+  ],
+  "adapters/src/file/contract-legacy.ts": ["readLegacyArtifact", "resolveLegacyChangeFolder"],
   "core/src/domain/contract-document.ts": [
     "checkContractBytes",
     "effectiveExecutor",

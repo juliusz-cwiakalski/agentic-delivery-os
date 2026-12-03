@@ -781,3 +781,51 @@ notes:
       beyond those two membership/tail pins and the totals the phase declares."
     type: info
     date: "2026-12-03"
+  - text: "Plan phase 2 complete (delivery): commit
+      0eb7f0494c1c130f7a6418a2c2f987e8d67da0d5. The contract identity lands as
+      packages/core/src/contracts/contract.ts (schema identity split from its
+      name and version so no schema literal enters the error-table scanner; the
+      seven sections, closed header, six kinds, eight flags, three fact kinds,
+      the executor enum, the 256 KiB cap, the nine lint steps and the four
+      compact-rule ids), packages/core/src/domain/contract-document.ts (the
+      collecting closed-shape validator over an injected YAML port, the milestone
+      rule, the kind/docs rule, the executor rule, the byte-cap refusal and the
+      canonical compact emitter), packages/core/src/domain/contract-compact-form.ts
+      (the four rules as pure functions, with the command registry defining every
+      non-gate command once as `cmd-<nn>` and citing it by name),
+      schemas/contract.schema.json (draft 2020-12, `$id` change.contract.v1,
+      every object closed), scripts/checks/contract-schema-examples.ts (both
+      examples plus the negative fixture refused by field name), the changed
+      rules table in package.json and the ts-invariants line in ci.yml, the
+      minor changeset for the five fixed-group packages, the two stored examples
+      re-emitted in the compact form (222 -> 85 and 515 -> 183 lines; 19 and 62
+      distinct ids, 0 renumbered, 0 dropped), the recorded ledger and line counts,
+      the five suites, the four fixture folders and the module registration
+      (barrels, root barrel, inventory, content-inventory allowances, the port
+      inventory for contract.ts and index.ts). Verify: contract-schema 30
+      pass/0 fail and compact-form 23 pass/0 fail (42 tests together after the
+      shared fixture run); the three example suites 11 pass/0 fail; the named
+      example check prints `2 examples valid, 1 negative fixture refused by field
+      name`; ci-topology 7 bash jobs / 17 TS jobs; the seven-suite chain line 91
+      pass/0 fail; changeset-precheck satisfied against origin/main-tools;
+      the four changeset suites 55 pass/0 fail; id-prefix-register 27 rows / 33
+      grandfathered / 24 exemptions / 0 findings; forbidden-literals 7/7 with 0
+      violations; content-inventory and port-inventory 28 pass/0 fail; bun test
+      tests/structure 2,148 pass/0 fail over 224 files; pnpm typecheck exit 0;
+      pnpm check:boundaries exit 0 (565 modules); exports-parity OK; pnpm lint
+      exit 0 (warnings only) and pnpm format:check exit 0; new-code-naming,
+      namespace-tree, vocabulary-prose, allowlist-tripwire, memory-lint,
+      prompt-conformance, v1-frontmatter and help-guide-coverage all green; git
+      diff --check clean; plan validate valid. Two disclosed scope entries: the
+      phase-1 evidence note in the change folder (the ledger) and
+      tests/checks/milestone-gate.test.ts, which the plan's READ-AND-CLASSIFY R1
+      authorises editing only if the inserted chain member breaks an exact list
+      (it does: the TC-GATE-001 chain length and the trailing-scan list). A
+      format-only pass over the phase-1 error-table.ts and contract-error-table
+      landed here because pnpm format:check is a gate member and both had one
+      over-long line; no assertion or row text changed. The command registry
+      names commands `cmd-<nn>` rather than `CMD-<nn>` because a command name is
+      not a change-local identifier and must not enter the uppercase register
+      space the identifier lint scans."
+    type: info
+    date: "2026-12-03"

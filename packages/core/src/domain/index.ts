@@ -100,6 +100,34 @@ export {
   pathOf,
 } from "./contract-document.js";
 export {
+  type ChangeFolderShape,
+  type ChangeReadModel,
+  type LegacyArtifactRead,
+  type LegacyChangeReadModel,
+  type LegacyFolderInput,
+  type OpenLegacyReport,
+  LEGACY_ARTIFACT_SUFFIXES,
+  foldOpenLegacy,
+  mayRemoveCompatibilityReader,
+  mapLegacyChangeToReadModel,
+  removeCompatibilityReader,
+  resolveChangeReadModel,
+} from "./contract-compatibility.js";
+export {
+  type ContractAllocationInput,
+  type ContractAllocationResult,
+  type ContractIdentifierAllocation,
+  type ContractIdentifierMapping,
+  type ContractIdentifierRequest,
+  type ContractStepRequest,
+  CONTRACT_IDENTIFIER_WIDTH,
+  CONTRACT_STEP_SEGMENT,
+  allocateIdentifiers,
+  formatContractIdentifier,
+  formatStepIdentifier,
+  parseStepIdentifier,
+} from "./contract-identifiers.js";
+export {
   acquireChangeLock,
   type ChangeLockAcquisition,
   type ChangeLockInput,

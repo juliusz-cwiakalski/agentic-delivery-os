@@ -143,6 +143,17 @@ export type ChangeRegisterGrammarRow = {
   readonly bodyStyle: "slug" | "numeric";
   readonly widths: readonly number[];
   readonly scoped: boolean;
+  /**
+   * The row's declared homes. Allocation reads the scope values from here; the
+   * register remains the only source (DEC-17, AC-F3-1).
+   */
+  readonly homes?: readonly { readonly scope: string; readonly allocator: string }[];
+  /** The declared allocation width; absent reads the smallest accepted width. */
+  readonly allocationWidth?: number;
+  /** The row's register status; absent reads `active`. */
+  readonly status?: string;
+  /** Whether the tool may mint this prefix; absent reads true. */
+  readonly allocatable?: boolean;
 };
 
 /** The injected identifier-grammar contract value (DEC-17). */
