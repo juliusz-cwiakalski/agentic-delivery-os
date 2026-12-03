@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:26:27.501Z }
   specification: { started: null, completed: 2026-12-03T16:30:38.823Z }
   test_planning: { started: null, completed: 2026-12-03T16:37:52.189Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-03T16:55:54.309Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -174,5 +174,23 @@ notes:
       declare doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
       (and, harmlessly, the index) in a plan phase so the commit primitive lands
       the record before the branch is pushed.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Implementation plan accepted: chg-GH-415-plan.yaml, 8 phases (1 contracts
+      + record/status domain + two git reads + TDR-0084/index + changeset; 2 the
+      definitions step and dry-run; 3 install status group; 4 agreement-run
+      repair/adoption and outcome member; 5 scripts/install.sh and uninstall.sh;
+      6 cross-surface proof; 7 delivery-owned docs; 8 finalize). `plan validate
+      GH-415` reports verdict=valid and readyForDevelopment=true; `lint plan`
+      conforms. 66 declared paths. TDR-0084 and doc/decisions/00-index.md are
+      declared in phase 1, and exactly one minor changeset for the five fixed
+      packages is declared in phase 1 before the first gate. All 22 ACs and all
+      64 TCs are mapped with no orphans; the phase-7 doc list and the code-area
+      coverage are declared. Plan-author judgement calls (I-1..I-8) are
+      declared: tests authored by the phase that lands the code;
+      install-lifecycle-docs transient red until phase 7; tier.phases omitted;
+      the adapters git-status module declared conditionally; install-admission
+      read-only; no install test-spec page; AGENTS.md gains a cadence.
     type: info
     date: "2026-12-03"
