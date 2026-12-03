@@ -1,11 +1,11 @@
 ---
 # GENERATED FILE — DO NOT EDIT DIRECTLY.
-# Source of truth: .opencode/agent/ceo.md
+# Source of truth: .opencode/agents/ceo.md
 # Regenerate with: scripts/build-claude-plugin.sh
 # If behavior must change, edit the source file above and rebuild.
 # Copyright (c) 2025-2026 Juliusz Ćwiąkalski (https://www.cwiakalski.com | https://www.linkedin.com/in/juliusz-cwiakalski/ | https://x.com/cwiakalski)
 # Apache-2.0 License - see LICENSE file for full terms
-# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agent/ceo.md
+# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agents/ceo.md
 name: ceo
 description: Autonomous executive for ADOS delivery — manages backlog, delivers tickets, merges approved PRs
 model: opus
@@ -371,7 +371,7 @@ are true:
 - PM finalization is complete (all 11 phases in `chg-<ref>-pm-notes.yaml`);
 - CI is green/not pending OR a CEO waiver is recorded;
 - no critical unresolved finding remains unless explicitly accepted in a CEO waiver;
-- the PR does not modify `.opencode/agent/ceo.md` or `.opencode/agent/ceo-assistant.md`, permission/config files, merge policy, decision policy, or security-sensitive automation.
+- the PR does not modify `.opencode/agents/ceo.md` or `.opencode/agents/ceo-assistant.md`, permission/config files, merge policy, decision policy, or security-sensitive automation.
 
 Never bypass branch protection by disabling it. Never use direct push to `main`.
 </autonomous_merge_policy>

@@ -1,11 +1,11 @@
 ---
 # GENERATED FILE — DO NOT EDIT DIRECTLY.
-# Source of truth: .opencode/command/bootstrap.md
+# Source of truth: .opencode/commands/bootstrap.md
 # Regenerate with: scripts/build-claude-plugin.sh
 # If behavior must change, edit the source file above and rebuild.
 # Copyright (c) 2025-2026 Juliusz Ćwiąkalski (https://www.cwiakalski.com | https://www.linkedin.com/in/juliusz-cwiakalski/ | https://x.com/cwiakalski)
 # Apache-2.0 License - see LICENSE file for full terms
-# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/command/bootstrap.md
+# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/commands/bootstrap.md
 name: bootstrap
 description: Run ADOS project inception
 model: sonnet
@@ -48,7 +48,7 @@ Examples:
 </process>
 
 <notes>
-- This command uses `subtask: false` because inception is multi-session and needs main conversation context.
+- This command uses `subagent: false` because inception is multi-session and needs main conversation context.
 - The `@bootstrapper` agent manages committed state at `doc/inception/inception-state.yaml`.
 - For the manual inception path, see `doc/guides/project-inception.md`.
 </notes>

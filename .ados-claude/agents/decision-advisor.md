@@ -1,11 +1,11 @@
 ---
 # GENERATED FILE — DO NOT EDIT DIRECTLY.
-# Source of truth: .opencode/agent/decision-advisor.md
+# Source of truth: .opencode/agents/decision-advisor.md
 # Regenerate with: scripts/build-claude-plugin.sh
 # If behavior must change, edit the source file above and rebuild.
 # Copyright (c) 2025-2026 Juliusz Ćwiąkalski (https://www.cwiakalski.com | https://www.linkedin.com/in/juliusz-cwiakalski/ | https://x.com/cwiakalski)
 # Apache-2.0 License - see LICENSE file for full terms
-# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agent/decision-advisor.md
+# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agents/decision-advisor.md
 name: decision-advisor
 description: Orchestrates decisions (ADR/PDR/TDR/BDR/ODR) and writes decision records.
 model: opus

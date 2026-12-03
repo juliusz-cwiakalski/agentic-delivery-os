@@ -469,3 +469,53 @@ notes:
       full at both boundaries.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 4 complete (commit 250d65a6b): the V1-frontmatter invariant,
+      the static declaration suite, the pure comparator and its runner, the
+      aggregate wiring and the seven-owner re-pin set, in one commit. The
+      phase-4 verify ran 32/32 lines green: `v1-frontmatter: 45 definition
+      file(s) scanned, 0 violation(s)`; the three new suites 11 + 12 + 10 pass;
+      the pin surface 115 pass across eight suites; the delivered readers
+      (capsule-ci-parity, harness-ci-parity, namespace-gate-binding) green;
+      `ci-topology`, `ci-bindingness`, `script-surface` and the topology pin
+      green; the chain reads 18 steps with the invariant exactly once at index
+      15 between `prompt-conformance.ts` and `help-guide-coverage.ts`; the CI
+      `ts-invariants` job carries `Verify definition files are wholly V2` with
+      no bypass; `workflow-topology.json` and
+      `id-prefix-register-binding.test.ts` are byte-identical to `ece89cdad`
+      (the declared nil delta, proven by the line); the comparator source has no
+      I/O or harness seam and neither new script appears in `package.json` or
+      `ci.yml`; `pnpm typecheck`, `pnpm lint`, `pnpm format:check`,
+      `new-code-naming` and `namespace-tree` green. Harness `v2.3.2`; the smoke
+      run's exit codes: scratch-root rejection `--scratch <checkout>` and
+      `--project <checkout>` each exit 3 naming the ancestor with the harness
+      masked off the `PATH` (so 3, not 2, proves the refusal precedes any
+      invocation), acceptance 0 (`33 resolved agents, 25 golden, 8 declaring`),
+      `--mutate reviewer webfetch '*' deny` 1 naming `reviewer` and `webfetch`,
+      a non-matching `--mutate` 3, arm 3a (singular `permission:` array) 1 on
+      the missing roster agent, arm 3b (base V1 file plus `request: {}`) 1 on
+      the declared block naming `reviewer` and `read|*|allow`, missing binary 2
+      with `agent-resolution: harness binary not found`, `--allow-skip` 0 with a
+      printed skip reason, and the stub harness 3 with and without
+      `--allow-skip`; the process check found no survivor (its own process tree
+      excluded). No evidence was copied into the change folder and no
+      `control.md` reached the checkout.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 4 deviations, both recorded. (1) The privacy-literal scan
+      (`bun run scripts/checks/privacy-literals.ts`, run by
+      `tests/checks/privacy-ci-wiring.test.ts` in verify line 4.3) was ALREADY
+      red at the phase-1 base: `readiness-review/readiness-iter-2.md:118`
+      recorded an absolute lane path
+      (`/home/juliusz/git/jaiship/jaiship-GH-418/tmp/tmpdir`) as evidence. The
+      one line was de-identified to `<checkout>/tmp/tmpdir` (same meaning,
+      reproducible) so the gate can be green; the file is this change's own
+      review record, not a current-truth page, decision record or old change
+      folder. (2) `biome check --write` over `tests/gate` also re-sorted imports
+      in `affected-declaration.test.ts` and `battery-durations-run.test.ts`,
+      which no gate requires; both were restored with `git checkout --` before
+      the commit, so the commit carries only declared paths plus this folder's
+      artifacts.
+    type: info
+    date: "2026-12-03"
