@@ -14,9 +14,9 @@ import { runHelpGuideCoverage } from "../../scripts/checks/help-guide-coverage";
 import { runPromptConformance } from "../../scripts/checks/prompt-conformance";
 
 const ROOT = process.cwd();
-const PM_PROMPT = ".opencode/agent/pm.md";
-const SPEC_WRITER = ".opencode/agent/spec-writer.md";
-const BOOTSTRAPPER = ".opencode/agent/bootstrapper.md";
+const PM_PROMPT = ".opencode/agents/pm.md";
+const SPEC_WRITER = ".opencode/agents/spec-writer.md";
+const BOOTSTRAPPER = ".opencode/agents/bootstrapper.md";
 const PM_INSTRUCTIONS = ".ai/agent/pm-instructions.md";
 const PM_NOTES =
   "doc/changes/2026-11/2026-11-14--GH-313--milestone-first-planning/chg-GH-313-pm-notes.yaml";

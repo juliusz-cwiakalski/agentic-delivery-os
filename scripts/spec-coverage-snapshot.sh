@@ -14,7 +14,7 @@
 #
 #   This is an OBSERVABILITY aid only: it creates no side effect, touches no
 #   tracker, and performs no network access (stdlib bash only). Feature-area
-#   detection itself is prompt-described behavior in .opencode/agent/doc-syncer.md;
+#   detection itself is prompt-described behavior in .opencode/agents/doc-syncer.md;
 #   this tool deliberately does not re-implement it — it derives a defensible
 #   change-folder count instead.
 #

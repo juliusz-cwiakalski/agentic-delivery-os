@@ -471,7 +471,7 @@ test_default_paths() {
   local mock_script="${_test_tmpdir}/mock-script.sh"
   cat > "${mock_script}" <<'EOF'
 #!/bin/bash
-echo "DEFAULT_PATHS: .opencode/agent .opencode/command doc/guides doc/documentation-handbook.md"
+echo "DEFAULT_PATHS: .opencode/agents .opencode/commands doc/guides doc/documentation-handbook.md"
 EOF
   chmod +x "${mock_script}"
   

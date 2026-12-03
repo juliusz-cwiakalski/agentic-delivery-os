@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MILESTONE-GOVERNANCE
 status: Current
 created: 2026-11-14
-last_updated: 2026-11-19
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "The milestone-first operating rule and its enforcement: milestone identity and naming, attachment at ticket creation, intake verification, the exit-review-gated closure executed by closeout's `milestone-sync` step, the canonical ordered issue-event evaluation with its five verdicts and closed write vocabulary, the capture exemption, the zero-write advisory sweep, the workflow's least-privilege posture and separation from the offline aggregate gate, the planning-corpus mirror and its consistency rules, and the user-facing documentation obligations that keep the rule discoverable and honest."
 links:
-  related_changes: ["GH-313", "GH-349"]
+  related_changes: ["GH-313", "GH-349", "GH-418"]
   decisions: ["PDR-0005", "ODR-0005"]
   guides:
     - "doc/guides/milestone-management.md"
@@ -141,9 +141,9 @@ Sweep the debt          manual dispatch → advisory report, one local artifact,
 | `scripts/checks/milestone-attachment-github.ts` | GitHub adapter | The sole network-capable module: issue, comment, label, and milestone reads plus the closed label and comment writes; read-only in sweep mode; used by the workflow and by an operator-run sweep; not imported by anything reachable from the aggregate gate |
 | `.github/workflows/ticket-milestone-check.yml` | Issue-event workflow | Consumes the seven issue actions plus a manual dispatch sweep; job-scoped permissions `contents: read` and `issues: write`; SHA-pinned actions; no secret, no `pull_request_target`, no bypass construct, no schedule |
 | `.ai/agent/pm-instructions.md` | product tracker instructions | Declares the product's milestone set, the attach-from-existing resolution rule, the label vocabulary, intake verification, and the backlog source of truth |
-| `.opencode/agent/pm.md` | PM prompt | Tracker-agnostic creation and intake rules; a missing milestone is proposed, never created |
-| `.opencode/agent/spec-writer.md` | Spec-writer prompt | Requires `change.milestone` in change-spec front matter with its value and `none` rules |
-| `.opencode/agent/bootstrapper.md` | Bootstrapper prompt | Generates the milestone section in a new product's tracker instructions |
+| `.opencode/agents/pm.md` | PM prompt | Tracker-agnostic creation and intake rules; a missing milestone is proposed, never created |
+| `.opencode/agents/spec-writer.md` | Spec-writer prompt | Requires `change.milestone` in change-spec front matter with its value and `none` rules |
+| `.opencode/agents/bootstrapper.md` | Bootstrapper prompt | Generates the milestone section in a new product's tracker instructions |
 | `doc/templates/change-spec-template.md` | Change-spec template | Carries the required `change.milestone` field with its resolution rule |
 | `scripts/checks/forbidden-literals.registry.json` | Documentation registry | Registers each new user-facing page so the forbidden-literal scan is total and fails closed |
 

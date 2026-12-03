@@ -17,11 +17,11 @@ All agent and command definitions live in `.opencode/`:
 
 ```
 .opencode/
-├── agent/           # Agent definitions (canonical)
+├── agents/          # Agent definitions (canonical)
 │   ├── pm.md
 │   ├── coder.md
 │   └── ...
-└── command/         # Command definitions (canonical)
+└── commands/        # Command definitions (canonical)
     ├── run-plan.md
     ├── write-spec.md
     └── ...
@@ -63,12 +63,12 @@ Example research findings for common tools:
 | Tool | Format | Location | Model Assignment |
 |------|--------|----------|------------------|
 | Claude Code | Markdown + YAML | `.ados-claude/agents/`, `.ados-claude/skills/` | `model` in frontmatter |
-| OpenCode | Markdown + YAML | `.opencode/agent/`, `.opencode/command/` | External config file |
+| OpenCode | Markdown + YAML | `.opencode/agents/`, `.opencode/commands/` | External config file |
 | GitHub Copilot CLI | Markdown + YAML | `.copilot/` (TBD) | Inline or external |
 
 ### Step 2: Add Tool-Specific Frontmatter
 
-Add a new frontmatter key for the tool in `.opencode/agent/*.md` and `.opencode/command/*.md`:
+Add a new frontmatter key for the tool in `.opencode/agents/*.md` and `.opencode/commands/*.md`:
 
 ```yaml
 ---
@@ -176,7 +176,7 @@ jobs:
 
 ### Agent Transformation
 
-**Source (`.opencode/agent/pm.md`):**
+**Source (`.opencode/agents/pm.md`):**
 
 ```yaml
 ---
@@ -203,13 +203,13 @@ allowed-tools:
 
 ### Command-to-Skill Transformation
 
-**Source (`.opencode/command/run-plan.md`):**
+**Source (`.opencode/commands/run-plan.md`):**
 
 ```yaml
 ---
 description: Execute implementation plan phases
 agent: coder
-subtask: true
+subagent: true
 claude:
   model: sonnet
 ---
@@ -274,7 +274,7 @@ allowed-tools:
 
 **Solution:**
 
-Add tool-specific frontmatter to `.opencode/agent/<name>.md`:
+Add tool-specific frontmatter to `.opencode/agents/<name>.md`:
 
 ```yaml
 claude:

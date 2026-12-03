@@ -6,11 +6,11 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-REMOTE-CODE-REVIEW
 status: Current
 created: 2026-03-16
-last_updated: 2026-07-09T21:15:00Z
+last_updated: 2026-12-03
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 links:
-  related_changes: ["GH-36", "GH-39"]
+  related_changes: ["GH-36", "GH-39", "GH-418"]
 summary: "Two agent/command pairs for remote code review and review-feedback application on GitHub and GitLab, with repository-local review guidance, draft generation, deduplication, three-tier feedback classification, and externalized platform access via pr-instructions.md."
 ---
 
@@ -20,9 +20,9 @@ summary: "Two agent/command pairs for remote code review and review-feedback app
 
 ADOS provides two complementary workflows for interacting with remote PR/MR review systems:
 
-1. **Remote code review** — the `reviewer` agent (`.opencode/agent/reviewer.md`) and `/review-remote` command (`.opencode/command/review-remote.md`) analyze an open PR/MR diff against repository-local review guidance and built-in heuristics. The agent produces structured findings, generates a review draft for preview, deduplicates against existing comments, and optionally publishes findings to the remote platform.
+1. **Remote code review** — the `reviewer` agent (`.opencode/agents/reviewer.md`) and `/review-remote` command (`.opencode/commands/review-remote.md`) analyze an open PR/MR diff against repository-local review guidance and built-in heuristics. The agent produces structured findings, generates a review draft for preview, deduplicates against existing comments, and optionally publishes findings to the remote platform.
 
-2. **Review feedback application** — the `review-feedback-applier` agent (`.opencode/agent/review-feedback-applier.md`) and `/apply-review-feedback` command (`.opencode/command/apply-review-feedback.md`) read review comments from an open PR/MR, classify each as accepted/rejected/ambiguous using a three-tier system, and apply accepted changes to local source files without committing or pushing.
+2. **Review feedback application** — the `review-feedback-applier` agent (`.opencode/agents/review-feedback-applier.md`) and `/apply-review-feedback` command (`.opencode/commands/apply-review-feedback.md`) read review comments from an open PR/MR, classify each as accepted/rejected/ambiguous using a three-tier system, and apply accepted changes to local source files without committing or pushing.
 
 Both workflows support GitHub (`gh`) and GitLab (`glab`) from v1. Platform access is externalized into `.ai/agent/pr-instructions.md` — a repository-local configuration file that maps abstract operations (fetch diff, publish comment, etc.) to concrete CLI commands. Each agent reads this file at startup and falls back to auto-detection from `git remote get-url origin` when it is absent. This mirrors the `pm-instructions.md` pattern for issue tracker access and keeps agent prompts platform-neutral. Both workflows are handled by the unified `@reviewer` agent, which also validates implementation against change specs and plans locally.
 
@@ -104,10 +104,10 @@ Flow 2: Apply review feedback
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/agent/reviewer.md` | Reviewer agent | Analyze PR/MR diff, produce findings, generate draft, deduplicate, publish |
-| `.opencode/agent/review-feedback-applier.md` | Review feedback applier agent | Fetch threads, classify feedback, apply accepted changes locally |
-| `.opencode/command/review-remote.md` | Review remote command | Thin entry point delegating to `reviewer` agent |
-| `.opencode/command/apply-review-feedback.md` | Apply review feedback command | Thin entry point delegating to `review-feedback-applier` agent |
+| `.opencode/agents/reviewer.md` | Reviewer agent | Analyze PR/MR diff, produce findings, generate draft, deduplicate, publish |
+| `.opencode/agents/review-feedback-applier.md` | Review feedback applier agent | Fetch threads, classify feedback, apply accepted changes locally |
+| `.opencode/commands/review-remote.md` | Review remote command | Thin entry point delegating to `reviewer` agent |
+| `.opencode/commands/apply-review-feedback.md` | Apply review feedback command | Thin entry point delegating to `review-feedback-applier` agent |
 | `.ai/agent/pr-instructions.md` | PR/MR platform instructions | Repository-local platform config with Operations Reference table; read by `reviewer`, `review-feedback-applier`, and `pr-manager` |
 | `.ai/agent/code-review-instructions.md` | Review guidance | Optional repository-local review guidance (priorities, checklist, conventions, patterns) |
 
@@ -185,11 +185,11 @@ A template (`doc/templates/pr-instructions-template.md`) covers four integration
 | Level | Scope | Notes |
 |-------|-------|-------|
 | Structural | Agent prompt content validation | Verify agents contain required sections: platform detection, pre-flight, CLI references, state paths |
-| Structural | Command delegation verification | Verify commands contain `agent:` and `subtask: true` in frontmatter |
+| Structural | Command delegation verification | Verify commands contain `agent:` and `subagent: true` in frontmatter |
 | Structural | Config file validation | Verify `.ai/agent/code-review-instructions.md` contains review guidance (priorities, checklist items, conventions) |
 | Manual | End-to-end review workflow | Run `/review-remote` on a branch with an open PR; verify draft generation and optional publishing |
 | Manual | End-to-end feedback workflow | Run `/apply-review-feedback` on a PR with review comments; verify classification and application |
-| Manual | Existing reviewer preservation | `git diff main -- .opencode/agent/reviewer.md` returns empty |
+| Manual | Existing reviewer preservation | `git diff main -- .opencode/agents/reviewer.md` returns empty |
 
 ## Operational & Support
 
@@ -211,10 +211,10 @@ A template (`doc/templates/pr-instructions-template.md`) covers four integration
 
 ## Related Documentation
 
-- **Reviewer agent:** `.opencode/agent/reviewer.md`
-- **Review feedback applier agent:** `.opencode/agent/review-feedback-applier.md`
-- **Review remote command:** `.opencode/command/review-remote.md`
-- **Apply review feedback command:** `.opencode/command/apply-review-feedback.md`
+- **Reviewer agent:** `.opencode/agents/reviewer.md`
+- **Review feedback applier agent:** `.opencode/agents/review-feedback-applier.md`
+- **Review remote command:** `.opencode/commands/review-remote.md`
+- **Apply review feedback command:** `.opencode/commands/apply-review-feedback.md`
 - **PR/MR platform instructions:** `.ai/agent/pr-instructions.md`
 - **PR/MR platform instructions template:** `doc/templates/pr-instructions-template.md`
 - **PR/MR platform integration guide:** [doc/guides/pr-platform-integration.md](../../guides/pr-platform-integration.md)

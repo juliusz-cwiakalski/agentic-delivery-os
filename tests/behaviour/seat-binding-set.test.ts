@@ -45,7 +45,7 @@ const ROOT = process.cwd();
 const canonical = (value: unknown): string => JSON.stringify(value);
 
 const checkoutAgents = (): readonly string[] =>
-  readdirSync(join(ROOT, ".opencode/agent"))
+  readdirSync(join(ROOT, ".opencode/agents"))
     .filter((entry) => entry.endsWith(".md"))
     .map((entry) => entry.slice(0, -3))
     .sort();

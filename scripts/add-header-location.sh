@@ -50,7 +50,7 @@ readonly GITHUB_URL_PREFIX="https://github.com/${GITHUB_REPO_SLUG}/blob/"
 readonly GITHUB_BASE="${GITHUB_URL_PREFIX}${GITHUB_BRANCH}"
 
 # Default paths to process when no arguments provided
-readonly DEFAULT_PATHS=(".opencode/agent" ".opencode/command" "doc/guides" "doc/documentation-handbook.md" "doc/planning/concepts" "tools")
+readonly DEFAULT_PATHS=(".opencode/agents" ".opencode/commands" "doc/guides" "doc/documentation-handbook.md" "doc/planning/concepts" "tools")
 
 # ============================================================================
 # TRAPS
@@ -607,7 +607,7 @@ Supported file types:
 
 Arguments:
   PATH          File or directory to process
-                (defaults: .opencode/agent .opencode/command doc/guides
+                (defaults: .opencode/agents .opencode/commands doc/guides
                  doc/documentation-handbook.md doc/planning/concepts tools;
                  missing defaults are skipped)
 
@@ -619,7 +619,7 @@ Options:
 
 Examples:
   ${APP_NAME} .opencode
-  ${APP_NAME} --dry-run .opencode/agent
+  ${APP_NAME} --dry-run .opencode/agents
   ${APP_NAME} --verbose doc
   ${APP_NAME} doc/planning/concepts
   ${APP_NAME} tools/text-to-image

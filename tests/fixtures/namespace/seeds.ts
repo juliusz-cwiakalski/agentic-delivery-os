@@ -38,7 +38,7 @@ export const CLASS_TARGETS: Readonly<Record<SownClass, string>> = {
   rootManifests: "package.json",
   rootWorkspaceFiles: "tsconfig.base.json",
   ignoreRules: ".gitignore",
-  promptSurface: ".opencode/agent/namespace-seed.md",
+  promptSurface: ".opencode/agents/namespace-seed.md",
   scriptSurface: "scripts/namespace-seed.sh",
   userFacingDocs: "doc/guides/namespace-seed.md",
 };

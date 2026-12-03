@@ -8,7 +8,10 @@
 # Usage: ./uninstall.sh [--global|--local] [options]
 #
 # Two modes:
-#   --global (-g)  Remove agent/command files from ~/.config/opencode/ and ~/.ados/
+#   --global (-g)  Remove the product's agent and command files by name from
+#                  ~/.config/opencode/agents/ and ~/.config/opencode/commands/,
+#                  from the prior singular ~/.config/opencode/agent/ and
+#                  ~/.config/opencode/command/ when present, and delete ~/.ados/
 #   --local  (-l)  Remove ADOS artifacts from the current repository (with confirmation)
 #
 # Environment:
@@ -73,6 +76,7 @@ readonly ADOS_AGENT_FILES=(
   fixer.md pr-manager.md external-researcher.md editor.md
   meeting-organizer.md review-feedback-applier.md
   ceo.md ceo-assistant.md
+  readiness-reviewer.md
 )
 
 # Known ADOS command files (installed globally)
@@ -80,6 +84,7 @@ readonly ADOS_COMMAND_FILES=(
   bootstrap.md plan-decision.md write-decision.md review-decision.md plan-change.md review.md
   commit.md pr.md run-plan.md check.md design.md write-spec.md
   review-deep.md write-plan.md write-test-plan.md sync-docs.md check-fix.md
+  apply-review-feedback.md check-readiness.md review-remote.md
 )
 
 # Known ADOS local files — repository-specific (customized per repository)
@@ -298,31 +303,47 @@ confirm_action() {
 # ============================================================================
 
 remove_global_agents() {
-  local -r agent_dir="${OPENCODE_GLOBAL_DIR}/agent"
-
-  if [[ ! -d "${agent_dir}" ]]; then
-    log_debug "Agent directory not found: ${agent_dir}"
-    return 0
-  fi
+  local -r agents_dir="${OPENCODE_GLOBAL_DIR}/agents"
+  local -r legacy_agent_dir="${OPENCODE_GLOBAL_DIR}/agent"
 
   local name
-  for name in "${ADOS_AGENT_FILES[@]}"; do
-    remove_file "${agent_dir}/${name}" "agent/${name}"
-  done
+  if [[ -d "${agents_dir}" ]]; then
+    for name in "${ADOS_AGENT_FILES[@]}"; do
+      remove_file "${agents_dir}/${name}" "agents/${name}"
+    done
+  else
+    log_debug "Agent directory not found: ${agents_dir}"
+  fi
+
+  # Prior singular destination (pre-GH-418 layout); only the product's own
+  # names are removed, so an adopter's custom definitions stay.
+  if [[ -d "${legacy_agent_dir}" ]]; then
+    for name in "${ADOS_AGENT_FILES[@]}"; do
+      remove_file "${legacy_agent_dir}/${name}" "agent/${name}"
+    done
+  fi
 }
 
 remove_global_commands() {
-  local -r command_dir="${OPENCODE_GLOBAL_DIR}/command"
-
-  if [[ ! -d "${command_dir}" ]]; then
-    log_debug "Command directory not found: ${command_dir}"
-    return 0
-  fi
+  local -r commands_dir="${OPENCODE_GLOBAL_DIR}/commands"
+  local -r legacy_command_dir="${OPENCODE_GLOBAL_DIR}/command"
 
   local name
-  for name in "${ADOS_COMMAND_FILES[@]}"; do
-    remove_file "${command_dir}/${name}" "command/${name}"
-  done
+  if [[ -d "${commands_dir}" ]]; then
+    for name in "${ADOS_COMMAND_FILES[@]}"; do
+      remove_file "${commands_dir}/${name}" "commands/${name}"
+    done
+  else
+    log_debug "Command directory not found: ${commands_dir}"
+  fi
+
+  # Prior singular destination (pre-GH-418 layout); only the product's own
+  # names are removed, so an adopter's custom commands stay.
+  if [[ -d "${legacy_command_dir}" ]]; then
+    for name in "${ADOS_COMMAND_FILES[@]}"; do
+      remove_file "${legacy_command_dir}/${name}" "command/${name}"
+    done
+  fi
 }
 
 # The one declared layout reference to the primary-identity CLI entry. It is an
@@ -526,8 +547,10 @@ Usage: ${APP_NAME} [--global|--local] [options]
 Remove Agentic Delivery OS (ADOS) from global or local install.
 
 Modes:
-  -g, --global    Remove ADOS agent/command files from ~/.config/opencode/
-                  and delete ~/.ados/ directory
+  -g, --global    Remove the product's agent and command files by name from
+                  ~/.config/opencode/agents/ and ~/.config/opencode/commands/
+                  (and from the prior singular ~/.config/opencode/agent/ and
+                  ~/.config/opencode/command/ when present), then delete ~/.ados/
   -l, --local     Remove ADOS artifacts from the current repository
 
 Options:

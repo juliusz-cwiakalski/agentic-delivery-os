@@ -6,11 +6,11 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-BOOTSTRAPPER
 status: Current
 created: 2026-03-10
-last_updated: 2026-11-15
+last_updated: 2026-12-03
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 links:
-  related_changes: ["GH-32", "GH-69", "GH-71", "GH-72", "GH-301", "GH-302", "GH-313"]
+  related_changes: ["GH-32", "GH-69", "GH-71", "GH-72", "GH-301", "GH-302", "GH-313", "GH-418"]
   guides:
     - "doc/guides/project-inception.md"
     - "doc/guides/onboarding-existing-project.md"
@@ -21,7 +21,7 @@ summary: "Stateful @bootstrapper agent and /bootstrap command that run ADOS repo
 
 ## Overview
 
-The bootstrapper is ADOS's automated inception path. It consists of a stateful `@bootstrapper` agent (`.opencode/agent/bootstrapper.md`) and a thin `/bootstrap` command (`.opencode/command/bootstrap.md`) that together run **one process**: the 8-phase iterative inception workflow (phases 0–7) whose human-executable authority is [doc/guides/project-inception.md](../../guides/project-inception.md).
+The bootstrapper is ADOS's automated inception path. It consists of a stateful `@bootstrapper` agent (`.opencode/agents/bootstrapper.md`) and a thin `/bootstrap` command (`.opencode/commands/bootstrap.md`) that together run **one process**: the 8-phase iterative inception workflow (phases 0–7) whose human-executable authority is [doc/guides/project-inception.md](../../guides/project-inception.md).
 
 Inception produces the product's **knowledge base** — overview, spec, rules, and decision docs — that AI delivery agents operate against. The bootstrapper automates that workflow. It does **not** run user interviews, experiments, or prototyping (those precede or run alongside inception); it captures, structures, and references their outputs.
 
@@ -189,8 +189,8 @@ Safety rules: never store secrets; never modify existing source code; never over
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/agent/bootstrapper.md` | Agent prompt | Defines the unified 8-phase inception workflow, `project.flow` selection, anti-sycophancy, state usage, resume, write allowlist, trust boundary, and safety rules |
-| `.opencode/command/bootstrap.md` | Command entry point | Thin wrapper delegating to `@bootstrapper` with an optional product-name hint; `subtask: false` (multi-session, needs main conversation context) |
+| `.opencode/agents/bootstrapper.md` | Agent prompt | Defines the unified 8-phase inception workflow, `project.flow` selection, anti-sycophancy, state usage, resume, write allowlist, trust boundary, and safety rules |
+| `.opencode/commands/bootstrap.md` | Command entry point | Thin wrapper delegating to `@bootstrapper` with an optional product-name hint; `subagent: false` (multi-session, needs main conversation context) |
 | `doc/inception/inception-state.yaml` | Persistent state | Committed, git-tracked state file (instantiated from `doc/templates/inception-state-template.yaml`) |
 | `doc/guides/project-inception.md` | Human authority | The 8-phase process, anti-sycophancy prompts, conditional matrix, and artifact catalog — the human-executable process the agent automates |
 
@@ -219,7 +219,7 @@ Safety rules: never store secrets; never modify existing source code; never over
 - **Memory bootstrap templates (Phase 5 learning loop):** the Memory Bootstrap Templates section of [doc/templates/README.md](../../templates/README.md)
 - **Tribal-knowledge template (PRODUCE output shape):** [doc/templates/tribal-knowledge-template.md](../../templates/tribal-knowledge-template.md)
 - **Design authority (tribal-knowledge taxonomy & graduation mapping):** [doc/decisions/PDR-0001-tribal-knowledge-extraction-taxonomy.md](../../decisions/PDR-0001-tribal-knowledge-extraction-taxonomy.md)
-- **Agent prompt:** `.opencode/agent/bootstrapper.md`
+- **Agent prompt:** `.opencode/agents/bootstrapper.md`
 - **Milestone governance:** [feature-milestone-governance.md](feature-milestone-governance.md) — the tracker-instruction milestone section Phase 5 generates
-- **Command prompt:** `.opencode/command/bootstrap.md`
+- **Command prompt:** `.opencode/commands/bootstrap.md`
 - **Agent inventory:** [.opencode/README.md](../../../.opencode/README.md)

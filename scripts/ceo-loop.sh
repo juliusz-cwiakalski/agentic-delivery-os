@@ -96,7 +96,7 @@ STOP_FILE="${CEO_STATE_DIR}/stop"
 LAST_SESSION_FILE="${CEO_STATE_DIR}/last-session"
 LOOP_PID_FILE="${CEO_STATE_DIR}/loop.pid"
 
-readonly PROMPT_DEFAULT="continue project delivery in autonomous CEO mode (see .opencode/agent/ceo.md). Reconcile state with GitHub, pick the next ticket, and deliver it by calling scripts/deliver-ticket.sh <workItemRef> in the foreground (blocking). deliver-ticket.sh runs the full per-ticket lifecycle and returns a delivery summary; it does NOT merge — you are the merge authority in Mode A. Loop: pick, deliver (block), read the summary, decide (merge / resume-prompt / next). Write retrospectives to .ai/local/ceo/retrospective/. If all work is done or you are blocked, write the durable stop via: scripts/ceo-loop.sh --stop"
+readonly PROMPT_DEFAULT="continue project delivery in autonomous CEO mode (see .opencode/agents/ceo.md). Reconcile state with GitHub, pick the next ticket, and deliver it by calling scripts/deliver-ticket.sh <workItemRef> in the foreground (blocking). deliver-ticket.sh runs the full per-ticket lifecycle and returns a delivery summary; it does NOT merge — you are the merge authority in Mode A. Loop: pick, deliver (block), read the summary, decide (merge / resume-prompt / next). Write retrospectives to .ai/local/ceo/retrospective/. If all work is done or you are blocked, write the durable stop via: scripts/ceo-loop.sh --stop"
 readonly PROMPT="${CEO_LOOP_PROMPT:-${PROMPT_DEFAULT}}"
 
 VERBOSE="${VERBOSE:-false}"

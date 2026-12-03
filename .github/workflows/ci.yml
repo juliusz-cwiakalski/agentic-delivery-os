@@ -283,6 +283,8 @@ jobs:
 
       - name: Verify the committed seat-binding block
         run: bun run scripts/checks/harness-seat-binding.ts
+      - name: Verify definition files are wholly V2
+        run: bun run scripts/checks/v1-frontmatter.ts
 
   ts-typecheck:
     name: TS typecheck

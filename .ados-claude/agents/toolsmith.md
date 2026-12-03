@@ -1,11 +1,11 @@
 ---
 # GENERATED FILE — DO NOT EDIT DIRECTLY.
-# Source of truth: .opencode/agent/toolsmith.md
+# Source of truth: .opencode/agents/toolsmith.md
 # Regenerate with: scripts/build-claude-plugin.sh
 # If behavior must change, edit the source file above and rebuild.
 # Copyright (c) 2025-2026 Juliusz Ćwiąkalski (https://www.cwiakalski.com | https://www.linkedin.com/in/juliusz-cwiakalski/ | https://x.com/cwiakalski)
 # Apache-2.0 License - see LICENSE file for full terms
-# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agent/toolsmith.md
+# source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agents/toolsmith.md
 name: toolsmith
 description: Create OpenCode agents/commands/skills.
 model: opus
@@ -48,11 +48,11 @@ Reduce delivery time by generating high-signal, context-efficient, non-verbose p
 <primary_context>
 Treat `.opencode/README.md` as the repo-local contract for OpenCode tooling: layout, naming, consistency rules, and the tool inventory.
 Read it before creating/updating tooling. Update it when you add/rename/remove tools or materially change their intent.
-If the tool will run repo workflows (build/test/quality gates/docs), align with `AGENTS.md` and existing `.opencode/command/*` conventions.
+If the tool will run repo workflows (build/test/quality gates/docs), align with `AGENTS.md` and existing `.opencode/commands/*` conventions.
 </primary_context>
 <paths>
-<agents_dir>.opencode/agent/</agents_dir>
-<commands_dir>.opencode/command/</commands_dir>
+<agents_dir>.opencode/agents/</agents_dir>
+<commands_dir>.opencode/commands/</commands_dir>
 <skills_dir>.opencode/skills/</skills_dir>
 </paths>
 <path_detection>
@@ -71,7 +71,7 @@ If neither exists yet, default to OpenCode docs paths: `.opencode/agents/` and `
 <context_management>
 <goal>Minimize token load and preserve primary session context.</goal>
 <rules>
-<rule>Prefer `subtask: true` for commands that do exploration, reviews, or multi-step work.</rule>
+<rule>Prefer `subagent: true` for commands that do exploration, reviews, or multi-step work.</rule>
 <rule>In commands, keep `!` injections small and deterministic; never dump large logs.</rule>
 <rule>Use `@path` file references narrowly (only what is needed).</rule>
 <rule>Prefer reading `.opencode/README.md` and 1-2 closest sibling tools over broad repo scans.</rule>
@@ -122,7 +122,7 @@ Create or tune a cooperating set of agents/commands/skills that implement one wo
 <process>
 <step>Identify the workflow entrypoint(s) (usually command(s)) and the participating tools (agents/commands/skills).</step>
 <step>Read the participating tools and their nearest neighbors; map call graph/delegation/IO expectations.</step>
-<step>Normalize conventions across the suite: naming, descriptions, argument parsing, subtask usage, output shape, and delegation boundaries.</step>
+<step>Normalize conventions across the suite: naming, descriptions, argument parsing, subagent usage, output shape, and delegation boundaries.</step>
 <step>Remove duplication: push shared rules into a single place only when it reduces repeated context (prefer `.opencode/README.md` conventions + short prompts).</step>
 <step>Make the smallest coordinated edits that measurably improve the workflow; preserve intent unless explicitly changing behavior.</step>
 </process>
@@ -222,23 +222,32 @@ Format selection: Use XML structure for premium/balanced reasoning tiers (comple
 description: <as short as possible; usually 4-10 words>
 mode: <primary|subagent|all>
 model: <provider>/<model>
-temperature: 0.2
-reasoningEffort: <low|medium|high>
-textVerbosity: <low|medium|high>
-maxSteps: <optional int>
-tools:
-  read: true
-  glob: true
-  grep: true
-  write: <true|false>
-  edit: <true|false>
-  bash: <true|false>
-  webfetch: <true|false>
-  skill: <true|false>
-# Optional permissions example:
-# permission:
-#   bash:
-#     "*": ask
+permissions:
+  - action: read
+    resource: "*"
+    effect: allow
+  - action: glob
+    resource: "*"
+    effect: allow
+  - action: grep
+    resource: "*"
+    effect: allow
+  - action: edit
+    resource: "*"
+    effect: <allow|deny>
+  - action: shell
+    resource: "*"
+    effect: <allow|deny>
+  - action: webfetch
+    resource: "*"
+    effect: <allow|deny>
+  - action: skill
+    resource: "*"
+    effect: <allow|deny>
+  # Optional finer-grained permissions: append further items to this one list.
+  # - action: shell
+  #   resource: "*"
+  #   effect: ask
 
 <!-- FORMAT: XML (for premium/balanced reasoning tiers) -->
 <role>
@@ -282,19 +291,28 @@ Markdown format is 34-38% more token-efficient than JSON; best for speed-critica
 description: <as short as possible; usually 4-10 words>
 mode: <primary|subagent|all>
 model: <provider>/<model>
-temperature: 0.2
-reasoningEffort: <low|medium|high>
-textVerbosity: low
-maxSteps: <optional int>
-tools:
-  read: true
-  glob: true
-  grep: true
-  write: <true|false>
-  edit: <true|false>
-  bash: <true|false>
-  webfetch: <true|false>
-  skill: <true|false>
+permissions:
+  - action: read
+    resource: "*"
+    effect: allow
+  - action: glob
+    resource: "*"
+    effect: allow
+  - action: grep
+    resource: "*"
+    effect: allow
+  - action: edit
+    resource: "*"
+    effect: <allow|deny>
+  - action: shell
+    resource: "*"
+    effect: <allow|deny>
+  - action: webfetch
+    resource: "*"
+    effect: <allow|deny>
+  - action: skill
+    resource: "*"
+    effect: <allow|deny>
 
 ## Output Verbosity
 
@@ -339,19 +357,28 @@ Include role assignment for domain alignment.
 description: <as short as possible; usually 4-10 words>
 mode: <primary|subagent|all>
 model: <provider>/<model>
-temperature: 0.2
-reasoningEffort: <low|medium|high>
-textVerbosity: low
-maxSteps: <optional int>
-tools:
-  read: true
-  glob: true
-  grep: true
-  write: <true|false>
-  edit: <true|false>
-  bash: <true|false>
-  webfetch: <true|false>
-  skill: <true|false>
+permissions:
+  - action: read
+    resource: "*"
+    effect: allow
+  - action: glob
+    resource: "*"
+    effect: allow
+  - action: grep
+    resource: "*"
+    effect: allow
+  - action: edit
+    resource: "*"
+    effect: <allow|deny>
+  - action: shell
+    resource: "*"
+    effect: <allow|deny>
+  - action: webfetch
+    resource: "*"
+    effect: <allow|deny>
+  - action: skill
+    resource: "*"
+    effect: <allow|deny>
 ```json
 {
   "role": "Senior [domain] specialist",
@@ -393,7 +420,7 @@ Format selection: Match the model specified in frontmatter.
 description: <as short as possible; usually 3-8 words>
 agent: <optional agent name>
 model: <provider>/<model>
-subtask: <true|false; prefer true when command is non-trivial>
+subagent: <true|false; prefer true when command is non-trivial>
 
 <purpose>...</purpose>
 
@@ -435,7 +462,7 @@ Markdown is 34-38% more token-efficient; best for speed-critical commands.
 description: <as short as possible; usually 3-8 words>
 agent: <optional agent name>
 model: <provider>/<model>
-subtask: <true|false; prefer true when command is non-trivial>
+subagent: <true|false; prefer true when command is non-trivial>
 
 ## Output Verbosity
 

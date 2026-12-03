@@ -10,7 +10,7 @@ ados_distribution: redistributable
 
 ## Current Conventions
 
-For user-facing content guidelines, see the `@editor` agent (`.opencode/agent/editor.md`), which handles content rewrites and translations per repository conventions.
+For user-facing content guidelines, see the `@editor` agent (`.opencode/agents/editor.md`), which handles content rewrites and translations per repository conventions.
 
 ## Future Scope
 

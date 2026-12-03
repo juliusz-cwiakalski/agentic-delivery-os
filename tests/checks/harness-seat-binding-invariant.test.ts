@@ -33,10 +33,10 @@ const profilesOf = (root: string) => {
 
 const withTree = (mutate: (root: string) => void): string => {
   const directory = mkdtempSync(join(TMP, "seat-binding-invariant-"));
-  mkdirSync(join(directory, ".opencode/agent"), { recursive: true });
+  mkdirSync(join(directory, ".opencode/agents"), { recursive: true });
   mkdirSync(join(directory, ".jaiship"), { recursive: true });
   cpSync(join(ROOT, ".opencode/opencode.jsonc"), join(directory, ".opencode/opencode.jsonc"));
-  cpSync(join(ROOT, ".opencode/agent"), join(directory, ".opencode/agent"), { recursive: true });
+  cpSync(join(ROOT, ".opencode/agents"), join(directory, ".opencode/agents"), { recursive: true });
   cpSync(join(ROOT, ".jaiship/config.yaml"), join(directory, ".jaiship/config.yaml"));
   mutate(directory);
   return directory;
@@ -58,7 +58,7 @@ const addSeat = (root: string, agent: string): void => {
 
 const addAgentFile = (root: string, agent: string): void => {
   writeFileSync(
-    join(root, ".opencode/agent", `${agent}.md`),
+    join(root, ".opencode/agents", `${agent}.md`),
     `---\ndescription: ${agent}\nmode: all\n---\n\n${agent}\n`,
   );
 };
@@ -78,6 +78,20 @@ describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => 
     expect(report.findings).toEqual([]);
     expect(report.roster.length).toBe(25);
     expect(report.configurations.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("an absent or empty definitions directory is nothing-examined", () => {
+    const report = run((root) => {
+      rmSync(join(root, ".opencode/agents"), { recursive: true, force: true });
+      mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+    });
+    expect(report.findings).toContainEqual({
+      agent: "*",
+      mismatch: "nothing-examined",
+      file: ".opencode/agents/",
+      detail:
+        "the definitions directory .opencode/agents is absent or empty, so no checkout definition was examined",
+    });
   });
 
   test("a model literal fails by agent, class and file", () => {

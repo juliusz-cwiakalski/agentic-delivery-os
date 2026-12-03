@@ -9,18 +9,16 @@ Repo-local OpenCode agents, commands, and skills.
 
 ## Layout (This Repo)
 
-- Agents: `.opencode/agent/*.md`
-- Commands: `.opencode/command/*.md`
+- Agents: `.opencode/agents/*.md`
+- Commands: `.opencode/commands/*.md`
 - Skills: `.opencode/skills/<skill-name>/SKILL.md`
-
-Note: OpenCode upstream docs use `.opencode/agents/` and `.opencode/commands/`. This repo uses singular folders.
 
 ## Conventions
 
 - Naming: kebab-case; agent/command name = filename; skill name = folder name.
 - Descriptions: frontmatter `description` stays short (usually 3-10 words).
 - Commands: accept args via `$ARGUMENTS` and optional `$1`, `$2`, ...
-- Commands: prefer `subtask: true` for non-trivial work (avoid polluting main context).
+- Commands: prefer `subagent: true` for non-trivial work (avoid polluting main context).
 - Context: keep `@path` includes narrow; keep `!` shell injections small and deterministic.
 - Repo rules: if a tool runs repo workflows (build/test/docs), follow `AGENTS.md`.
 - Consistency: if a new tool overlaps an existing workflow area (change lifecycle, quality gates, docs, UI), match the established patterns unless explicitly diverging.

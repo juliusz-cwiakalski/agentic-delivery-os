@@ -131,7 +131,7 @@ Additional templates are listed in [templates/README.md](templates/README.md), i
 
 ## For AI Agents
 
-- Agent definitions: `.opencode/agent/*.md`
-- Command definitions: `.opencode/command/*.md`
+- Agent definitions: `.opencode/agents/*.md`
+- Command definitions: `.opencode/commands/*.md`
 - System bootstrap: `AGENTS.md`
 - PM configuration: `.ai/agent/pm-instructions.md`

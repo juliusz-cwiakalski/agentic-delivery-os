@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-QUALITY-GATES-AND-PR
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "The verification-and-release neighborhood of the lifecycle: quality gates (/check, /check-fix), the fast changeset pre-check that answers ahead of the gate battery on both wired surfaces with a three-way exit contract, the pre-PR branch-range commit-message lint (scripts/lint-commit-range.sh) with the committer/PM message contract, the one-Conventional-Commit workflow through the commit primitive (@committer), and the `pr_creation` tail whose prompt-required `sync <ref>` command fetches the base once, merges it append-only when the lane is behind, and answers `consumed`, after which the lane re-runs the post-sync commit-range gate, pushes the synced head with the typed `push <ref>`, and reads CI only on the pushed head before any pull request, and whose typed `push <ref>` pushes the lane's own last evidence commit to the configured push remote and reports the outcome, with a platform/repository configuration layer."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-268", "GH-386", "GH-412", "GH-416", "GH-423"]
+  related_changes: ["GH-79", "GH-242", "GH-268", "GH-386", "GH-412", "GH-416", "GH-423", "GH-418"]
   related_decisions: ["TDR-0083"]
   guides:
     - "doc/guides/pr-platform-integration.md"
@@ -63,7 +63,7 @@ This spec covers the **verification and release neighborhood** of the delivery l
   - **Three-way exit contract.** `0` (`satisfied`) means every changed path is inside one of the five declared documentation-only classes, or at least one changeset was added; `1` (`missing-changeset`) means at least one release-affecting path changed and no changeset was added; `2` (`cannot-classify`) means the base is unresolvable, the directory is not a repository, or the invocation is malformed. `cannot-classify` is never a pass and never rendered as satisfied. The only accepted flag is `--base <ref>`; no skip, force, or no-verify flag exists.
   - **Bounded named message.** The `missing-changeset` message names the cause, the count of release-affecting paths, at most ten paths then a `+N more` tail, and the remedy (one changeset under `.changeset/` listing the five fixed-group packages at `minor`; documentation-only deliveries need none). It never exceeds 2 KiB, and it prints no absolute path, clock, or environment value. The pre-check validates presence only; the changeset's shape stays the release suite's rule.
   - **Two wired surfaces, zero spawns on refusal.** The battery runner (`scripts/gate/battery-durations.ts run`) invokes the real entry through its pre-spawn pre-check seam before it prepares the scratch file and before its single `bun test` spawn; a non-satisfied answer stops the run with the pre-check's exit code and message, spawns no child, prints no table, and writes no timing file, while on that arm exit `1` also means a gate precondition failed and no test ran and exit `2` keeps its meaning for `cannot-classify` and the runner's existing pre-spawn refusals. The aggregate chain runs `bun run scripts/checks/changeset-precheck.ts` as its own step at position four, immediately before `pnpm test`, so `/check` and `/check-fix` reach it through the repository's gate command with no per-lane configuration. A `satisfied` answer proceeds to the one unchanged test spawn, so the battery's verdict and exit code are unchanged.
-  - **Aggregate chain and its pins.** The aggregate `check` chain is seventeen steps: `lint`, `format:check`, `typecheck`, the changeset pre-check, `test`, `check:boundaries`, `allowlist-tripwire`, `check:memory`, `check:forbidden-literals`, `new-code-naming`, `check:vocabulary-prose`, `check:namespace-tree`, `id-prefix-register`, `harness-seat-binding`, `prompt-conformance`, `help-guide-coverage`, and `exports-parity`. Six assertion groups across five suites pin that shape and its step literals: `tests/gate/gate-wiring-invariants.test.ts` (the step count and the pre-check's position, with the no-`scripts/gate/` property and the `yaml` import pin intact), `tests/checks/privacy-ci-wiring.test.ts` (the aggregate literal), `tests/checks/ci-checks.test.ts` (the main literal plus its sixteen-entry exclusion list), `tests/checks/license-ci-binding.test.ts` (the pinned chain), and `tests/checks/milestone-gate.test.ts` (the ordered named-check positions and the total). CI inherits the wiring through the existing job that invokes the aggregate; no job is added, removed, renamed, or reordered.
+  - **Aggregate chain and its pins.** The aggregate `check` chain is eighteen steps: `lint`, `format:check`, `typecheck`, the changeset pre-check, `test`, `check:boundaries`, `allowlist-tripwire`, `check:memory`, `check:forbidden-literals`, `new-code-naming`, `check:vocabulary-prose`, `check:namespace-tree`, `id-prefix-register`, `harness-seat-binding`, `prompt-conformance`, `v1-frontmatter`, `help-guide-coverage`, and `exports-parity`. The V1-frontmatter invariant enters immediately after the prompt-conformance scan and has its own `ts-invariants` step. The pin suite set holds that shape and its step literals: `tests/gate/gate-wiring-invariants.test.ts` (the step count and the pre-check's position, with the no-`scripts/gate/` property and the `yaml` import pin intact), `tests/gate/changeset-precheck-wiring.test.ts` (the cross-suite exact-string equality loop), `tests/checks/ci-checks.test.ts` (the main literal plus its sixteen-entry exclusion list), `tests/checks/ci-wiring.test.ts` (the invariant's own wiring block: the chain member, the CI step, the check file, and the three new suites), `tests/checks/license-ci-binding.test.ts` (the pinned chain), `tests/checks/privacy-ci-wiring.test.ts` (the aggregate literal), and `tests/checks/milestone-gate.test.ts` (the ordered named-check positions and the total). CI inherits the wiring through the existing job that invokes the aggregate; no job is added, removed, renamed, or reordered.
   - **The order the lane reads.** Four `.opencode` surfaces state that a delivery adds its changeset before its first gate run: the `@coder` definition, `/run-plan`, and `/check` and `/check-fix`, where a failing pre-check is answered by adding the changeset and re-running rather than by treating it as a test failure. The generated `.ados-claude` plugin carries the same instruction as its source. The human guide states the order in exactly one sentence inside its `### 6) delivery` section. `@runner` stays a neutral executor and carries no guidance rule; the pre-check's own message is self-explaining.
 
 ### User Flows
@@ -149,14 +149,14 @@ record and no capsule event ([Verify Gates](feature-verify-gates.md)).
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/command/check.md` | `/check` command | Run-only quality gates; delegates to `@runner` |
-| `.opencode/command/check-fix.md` | `/check-fix` command | Run + fix + one Conventional Commit via `@fixer` → `@committer` |
-| `.opencode/command/commit.md` | `/commit` command | Thin entry delegating to `@committer` |
-| `.opencode/command/pr.md` | `/pr` command | Thin entry delegating to `@pr-manager` |
-| `.opencode/agent/runner.md` | Runner agent | Execute commands, capture logs, summarize (subagent) |
-| `.opencode/agent/fixer.md` | Fixer agent | Reproduce failures, apply targeted fixes |
-| `.opencode/agent/committer.md` | Committer agent | Exactly one Conventional Commit; never push/rewrite |
-| `.opencode/agent/pr-manager.md` | PR manager agent | Create/update open PR/MR; never merge |
+| `.opencode/commands/check.md` | `/check` command | Run-only quality gates; delegates to `@runner` |
+| `.opencode/commands/check-fix.md` | `/check-fix` command | Run + fix + one Conventional Commit via `@fixer` → `@committer` |
+| `.opencode/commands/commit.md` | `/commit` command | Thin entry delegating to `@committer` |
+| `.opencode/commands/pr.md` | `/pr` command | Thin entry delegating to `@pr-manager` |
+| `.opencode/agents/runner.md` | Runner agent | Execute commands, capture logs, summarize (subagent) |
+| `.opencode/agents/fixer.md` | Fixer agent | Reproduce failures, apply targeted fixes |
+| `.opencode/agents/committer.md` | Committer agent | Exactly one Conventional Commit; never push/rewrite |
+| `.opencode/agents/pr-manager.md` | PR manager agent | Create/update open PR/MR; never merge |
 | `scripts/lint-commit-range.sh` | Range lint gate | Pre-PR branch-range commit-message lint against the root commitlint configuration: base and merge-base resolution, repository-local-then-`PATH` binary resolution with origin disclosure, per-commit diagnostics, remediation mode, `PASS`/`FAIL`/`SKIP`/`ERROR` exit contract; read-only and offline |
 | `scripts/checks/changeset/classification.ts` | Classification core | The five-class documentation-only allowlist with the default-requires rule, the `origin/main-tools` base anchor, the segment-exact prefix match, the pure classifier, the changed-path read, and the bounded missing-changeset message |
 | `scripts/checks/changeset-precheck.ts` | Fast changeset pre-check | One verdict and exit code per invocation (`satisfied` 0, `missing-changeset` 1, `cannot-classify` 2), presence only, `--base <ref>` the only flag, no build, no test spawn, no network, no write |
@@ -213,8 +213,8 @@ record and no capsule event ([Verify Gates](feature-verify-gates.md)).
 
 ## Related Documentation
 
-- **Commands:** `.opencode/command/{check,check-fix,commit,pr}.md`.
-- **Agents:** `.opencode/agent/{runner,fixer,committer,pr-manager}.md`.
+- **Commands:** `.opencode/commands/{check,check-fix,commit,pr}.md`.
+- **Agents:** `.opencode/agents/{runner,fixer,committer,pr-manager}.md`.
 - **Range lint gate:** `scripts/lint-commit-range.sh` (`--help` prints the invocation and exit contract); suite `scripts/.tests/test-lint-commit-range.sh`.
 - **Changeset pre-check:** `scripts/checks/changeset-precheck.ts` and the shared core `scripts/checks/changeset/classification.ts`; suites `tests/checks/changeset-{classification,precheck,release-verdict,precheck-wiring,lifecycle-guidance}.test.ts`. The boundary and its rationale are recorded in [TDR-0083](../../decisions/TDR-0083-release-gate-docs-only-boundary-by-changed-paths.md); the release suite's adoption of the core is specified in [Privacy and No-Cloud Guards](feature-privacy-guard.md).
 - **Platform config:** `.ai/agent/pr-instructions.md`; review config: `.ai/agent/code-review-instructions.md`.

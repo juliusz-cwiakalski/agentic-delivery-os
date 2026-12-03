@@ -30,7 +30,7 @@ const GOLDEN = join(ROOT, "tests/fixtures/seat-binding/golden");
 const VERIFIED_AT = "2026-12-01T00:00:00.000Z";
 
 const CHECKOUT_AGENTS = (): readonly string[] =>
-  readdirSync(join(ROOT, ".opencode/agent"))
+  readdirSync(join(ROOT, ".opencode/agents"))
     .filter((entry) => entry.endsWith(".md"))
     .map((entry) => entry.slice(0, -3))
     .sort();

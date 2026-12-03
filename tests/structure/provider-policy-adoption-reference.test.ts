@@ -307,7 +307,7 @@ const realProfiles = () => {
 };
 
 const roster = (): readonly string[] =>
-  readdirSync(join(ROOT, ".opencode/agent"))
+  readdirSync(join(ROOT, ".opencode/agents"))
     .filter((name) => name.endsWith(".md"))
     .map((name) => name.slice(0, -3))
     .sort();

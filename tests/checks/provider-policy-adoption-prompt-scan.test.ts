@@ -18,9 +18,9 @@ import { readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "nod
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const AGENTS_DIRECTORY = ".opencode/agent";
+const AGENTS_DIRECTORY = ".opencode/agents";
 const AGENTS_INCLUDE = [AGENTS_DIRECTORY] as const;
-const TOOLSMITH_SOURCE = ".opencode/agent/toolsmith.md";
+const TOOLSMITH_SOURCE = ".opencode/agents/toolsmith.md";
 const TOOLSMITH_GENERATED = ".ados-claude/agents/toolsmith.md";
 const TOOLSMITH_ROSTER_SIZE = 25;
 const RESERVED_TMP_ROOT = "tmp/tmpdir";
@@ -75,8 +75,8 @@ export const PROMPT_SCAN_CARVE_OUTS = [
   },
 ] as const;
 
-/** The `.opencode/command/**` tree is outside this scan by declaration. */
-export const PROMPT_SCAN_EXCLUDED = [".opencode/command"] as const;
+/** The `.opencode/commands/**` tree is outside this scan by declaration. */
+export const PROMPT_SCAN_EXCLUDED = [".opencode/commands"] as const;
 
 export type PromptFinding = {
   readonly path: string;
@@ -251,7 +251,7 @@ describe("GH-374 TC-POL-SCAN-004 the full roster holds zero provider/model ident
     ]);
     expect(PROMPT_SCAN_CARVE_OUTS[1]?.reason).toContain("claude.model");
     expect(PROMPT_SCAN_CARVE_OUTS[1]?.reason).toContain("tool-specific assignment contract");
-    expect(PROMPT_SCAN_EXCLUDED).toEqual([".opencode/command"]);
+    expect(PROMPT_SCAN_EXCLUDED).toEqual([".opencode/commands"]);
 
     const prose = [
       "the glm family is expensive",
@@ -279,7 +279,7 @@ describe("GH-374 TC-POL-SCAN-006 the generated toolsmith pair is build output", 
     const lines = headerLines(generated);
     expect(lines[0]).toBe("---");
     expect(lines[1]).toBe("# GENERATED FILE — DO NOT EDIT DIRECTLY.");
-    expect(lines[2]).toBe("# Source of truth: .opencode/agent/toolsmith.md");
+    expect(lines[2]).toBe("# Source of truth: .opencode/agents/toolsmith.md");
     expect(lines[3]).toBe("# Regenerate with: scripts/build-claude-plugin.sh");
     expect(lines[4]).toBe("# If behavior must change, edit the source file above and rebuild.");
     expect(lines[5]).toContain("Copyright (c) 2025-2026");

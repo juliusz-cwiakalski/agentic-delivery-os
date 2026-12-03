@@ -252,7 +252,7 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
 - **`/agent/`**: Agent prompts.
 - **`/command/`**: CLI commands that compose agents.
 
-> **Why:** Agents become deterministic and fast by loading _only_ the relevant context (see `AGENTS.md` and `.opencode/agent/` for agent definitions).
+> **Why:** Agents become deterministic and fast by loading _only_ the relevant context (see `AGENTS.md` and `.opencode/agents/` for agent definitions).
 
 ---
 
@@ -261,7 +261,7 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
 - **`00-index.md`**: Landing page for docs. Include:
   - “Start here” (overview, architecture, current spec)
   - “Changing behavior?” (how to write a change)
-  - “For AI agents” (link to `AGENTS.md` and `.opencode/agent/`)
+  - “For AI agents” (link to `AGENTS.md` and `.opencode/agents/`)
 
 - **`/overview/`**:
   - `01-north-star.md` and `02-roadmap.md`: Keep concise, repo-relevant extracts (if the full product vision lives
@@ -329,7 +329,7 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
 - **`/meetings/`**: Repo-scoped meeting notes following the `meeting-notes-template.md`. Filename: `YYYY-MM-DD-<topic-slug>.md`. Each meeting file starts as an agenda and is extended into a summary. Transcripts live in `/meetings/transcripts/`. See §2b for lifecycle, cross-repo/business meeting storage rules, and agenda-sharing workflows.
 - **`/templates/`**: All authoring templates (change spec, decision record, feature spec, test spec, test plan, implementation plan).
 - **`/prompts/`**: Human-facing content prompts (marketing copy, release notes). Agent system prompts remain in
-  `.opencode/agent/`.
+  `.opencode/agents/`.
 
 ---
 
@@ -394,7 +394,7 @@ For significant business/product strategy changes, reuse the same lifecycle and 
 with methods such as interviews, experiments, landing-page checks, sales calls, metric checks, launch criteria, stop
 criteria, and pivot criteria.
 
-> Agents: see `AGENTS.md` for the delivery workflow and `.opencode/command/*.md` for per-step context loading.
+> Agents: see `AGENTS.md` for the delivery workflow and `.opencode/commands/*.md` for per-step context loading.
 
 ---
 
@@ -415,7 +415,7 @@ criteria, and pivot criteria.
 ## 8) How AI Agents Use the Docs
 
 - **Plan & Implement:** load the current Change spec, referenced decision records, impacted Spec sections, Contracts, and testing strategy per
-  `AGENTS.md` and `.opencode/command/*.md`.
+  `AGENTS.md` and `.opencode/commands/*.md`.
 - **Write artifacts to the right place:**
   - Implementation plan -> `/doc/changes/**/chg-<workItemRef>-plan.yaml` (or via `/write-plan <workItemRef>`; a legacy `chg-<workItemRef>-plan.md` stays readable during the transition)
   - Per-change TEST PLAN -> `/doc/changes/**/chg-<workItemRef>-test-plan.md` (or via `/write-test-plan <workItemRef>`)
@@ -470,7 +470,7 @@ The table below indicates what is **shared across repos** (kept identical or cen
 | ---------------------------------- | -------------------------------------- | ------------------------------------ | ----------------- | ---------------------------------------------------------- |
 | Documentation Handbook (this file) | `doc/documentation-handbook.md`        | **Shared (global)**                  | Platform/Product  | Git submodule/subtree; automated sync                      |
 | Templates (ADR/Change/Test/MR)     | `doc/templates/`                       | **Shared (global)**                  | Platform/Product  | Submodule/subtree; versioned                               |
-| AI Rules & Agents                  | `/.ai/rules/`, `.opencode/agent/`      | **Shared (global)**                  | Platform/Product  | Submodule/subtree; versioned                               |
+| AI Rules & Agents                  | `/.ai/rules/`, `.opencode/agents/`      | **Shared (global)**                  | Platform/Product  | Submodule/subtree; versioned                               |
 | Ubiquitous Language (Global)       | Central product docs repo              | **Shared (global)**                  | Domain leadership | Single source; repos link/mirror needed parts              |
 | Ubiquitous Language (Local)        | `/doc/overview/ubiquitous-language.md` | **Repo (bounded context)**           | Repo owners       | Local file; must not contradict global                     |
 | Glossary (Global)                  | Central product docs repo              | **Shared (global)**                  | Docs team         | Single source; repos may link                              |
@@ -638,7 +638,7 @@ channels:
 ```md
 ## When implementing an HTTP change
 
-Agents load context per `.opencode/command/*.md`:
+Agents load context per `.opencode/commands/*.md`:
 
 - /doc/changes/**/chg-<workItemRef>-spec.md
 - /doc/decisions/**
@@ -684,7 +684,7 @@ A: Only in repos impacted by the decision. Keep one canonical ADR and replicate/
 A: `/doc/ops/troubleshooting/`.
 
 **Q: Where do I put UX copy prompts?**  
-A: `/doc/prompts/`. Agent system prompts belong in `.opencode/agent/`.
+A: `/doc/prompts/`. Agent system prompts belong in `.opencode/agents/`.
 
 **Q: Who owns OpenAPI/AsyncAPI?**  
 A: The **producer** (the service that exposes the API or publishes the event). Consumers import versioned artifacts.

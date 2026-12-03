@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-LOCAL-CODE-REVIEW
 status: Current
 created: 2026-06-28
-last_updated: 2026-11-08
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "Local code review via /review and /review-deep: spec/plan compliance plus code-quality heuristics, with a remediation-phase append loop, handled by the unified @reviewer (distinct from the remote workflow)."
 links:
-  related_changes: ["GH-79", "GH-151", "GH-226", "GH-242"]
+  related_changes: ["GH-79", "GH-151", "GH-226", "GH-242", "GH-418"]
 ---
 
 # Feature: Local Code Review
@@ -84,9 +84,9 @@ The reviewer persists each review iteration as a single **`review-iter-<N>.yaml`
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/command/review.md` | `/review` command | Local review entry; delegates to `@reviewer` |
-| `.opencode/command/review-deep.md` | `/review-deep` command | Local review entry with stronger reasoning model; delegates to `@reviewer` |
-| `.opencode/agent/reviewer.md` | Reviewer agent (unified) | Spec/plan compliance + code-quality heuristics + remediation append; handles local + remote modes |
+| `.opencode/commands/review.md` | `/review` command | Local review entry; delegates to `@reviewer` |
+| `.opencode/commands/review-deep.md` | `/review-deep` command | Local review entry with stronger reasoning model; delegates to `@reviewer` |
+| `.opencode/agents/reviewer.md` | Reviewer agent (unified) | Spec/plan compliance + code-quality heuristics + remediation append; handles local + remote modes |
 | `.ai/agent/code-review-instructions.md` | Review guidance | Repository-local review priorities, checklist, conventions |
 | `.ai/rules/**` | Repo rules | Language/tool rules consulted during review |
 
@@ -120,8 +120,8 @@ The reviewer only modifies the **plan artifact** (`chg-<workItemRef>-plan.yaml`,
 
 ## Related Documentation
 
-- **Commands:** `.opencode/command/{review,review-deep}.md`.
-- **Reviewer agent (unified):** `.opencode/agent/reviewer.md`.
+- **Commands:** `.opencode/commands/{review,review-deep}.md`.
+- **Reviewer agent (unified):** `.opencode/agents/reviewer.md`.
 - **Review guidance:** `.ai/agent/code-review-instructions.md`; repo rules: `.ai/rules/**`.
 - **Lifecycle context:** [doc/guides/change-lifecycle.md](../../guides/change-lifecycle.md) §8 (review_fix); [definition-of-done.md](../../guides/definition-of-done.md).
 - **System bootstrap:** [AGENTS.md](../../../AGENTS.md) — reviewer role, `/review` + `/review-deep` commands.

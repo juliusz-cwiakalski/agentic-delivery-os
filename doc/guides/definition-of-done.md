@@ -9,7 +9,7 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable Definition of Done: the post-implementation acceptance gate (dod_check) that closes delivery, including the read-only variant-aware verify-change ledger verdict."
 links:
-  related_changes: ["GH-177", "GH-226", "GH-300"]
+  related_changes: ["GH-177", "GH-226", "GH-300", "GH-418"]
 ---
 
 # Definition of Done (DoD)
@@ -55,7 +55,7 @@ The lifecycle has two gated acceptance checks that bracket delivery:
 
 | Gate | Phase | Agent | Command | Authority |
 |------|-------|-------|---------|-----------|
-| **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | [definition-of-ready.md](definition-of-ready.md) (mirror); `.opencode/agent/readiness-reviewer.md` is authoritative |
+| **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | [definition-of-ready.md](definition-of-ready.md) (mirror); `.opencode/agents/readiness-reviewer.md` is authoritative |
 | **Definition of Done** (after code) | `dod_check` | `@reviewer` → `@pm` | `/review`, then final check | this guide (mirror); `.ai/agent/code-review-instructions.md` extends it repository-locally |
 
 ## Related

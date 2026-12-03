@@ -4,11 +4,17 @@
  * state, and raw git writes in the foundation lifecycle prompts.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
+  PROMPT_INVENTORY_PATH,
   type PromptInventory,
   runPromptConformance,
   scanInventory,
   scanPromptText,
+  scanRootCoverage,
+  scannedPromptFiles,
 } from "../../scripts/checks/prompt-conformance";
 
 describe("TC-PLANSUM-005 plan progress stays out of the plan", () => {
@@ -74,5 +80,39 @@ describe("TC-PSCAN-005 determinism and non-vacuity", () => {
     const rules = findings.map((finding) => finding.rule);
     expect(rules).toContain("forbidden.literal");
     expect(rules).toContain("required.phrase");
+  });
+});
+
+describe("TC-GH418-030 the scan covers every declared root, non-vacuously", () => {
+  test("the counted walk visits every definition file under both plural roots", () => {
+    const files = scannedPromptFiles();
+    expect(files.filter((file) => file.startsWith(".opencode/agents/"))).toHaveLength(25);
+    expect(files.filter((file) => file.startsWith(".opencode/commands/"))).toHaveLength(20);
+    expect(files).toHaveLength(45);
+    expect(new Set(files).size).toBe(45);
+  });
+
+  test("an absent or empty declared root is a finding, not a silent pass", () => {
+    expect(scanRootCoverage()).toEqual([]);
+    const root = mkdtempSync(join(tmpdir(), "gh418-prompt-root-"));
+    try {
+      mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+      mkdirSync(join(root, "tests/fixtures/prompt-inventory"), { recursive: true });
+      writeFileSync(
+        join(root, PROMPT_INVENTORY_PATH),
+        JSON.stringify({
+          schemaVersion: "prompt.inventory.v1",
+          scanRoots: [".opencode/agents", ".opencode/commands"],
+          prompts: [],
+        }),
+      );
+      writeFileSync(join(root, ".opencode/agents/planted.md"), "A prompt with no violation.\n");
+      const findings = scanRootCoverage(root);
+      expect(findings.map((finding) => finding.rule)).toEqual(["root.empty"]);
+      expect(findings[0]?.file).toBe(".opencode/commands");
+      expect(scannedPromptFiles(root)).toContain(".opencode/agents/planted.md");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

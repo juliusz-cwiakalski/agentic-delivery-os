@@ -182,11 +182,30 @@ const promptFiles = (root: string, directory: string): readonly string[] => {
   return found;
 };
 
+/** A declared scan root that is absent or empty is a finding, never a silent pass. */
+export const scanRootCoverage = (root = process.cwd()): readonly PromptFinding[] => {
+  const inventory = loadInventory(root);
+  const findings: PromptFinding[] = [];
+  for (const directory of inventory.scanRoots ?? []) {
+    if (promptFiles(root, directory).length > 0) continue;
+    findings.push({ file: directory, rule: "root.empty", line: 0, text: directory });
+  }
+  return findings;
+};
+
+/** The visited set of every declared scan root, for a coverage assertion. */
+export const scannedPromptFiles = (root = process.cwd()): readonly string[] => {
+  const inventory = loadInventory(root);
+  const files: string[] = [];
+  for (const directory of inventory.scanRoots ?? []) files.push(...promptFiles(root, directory));
+  return files;
+};
+
 /** Scan every prompt under the declared roots plus the inventory's specific files. */
 export const scanAllPrompts = (root = process.cwd()): readonly PromptFinding[] => {
   const inventory = loadInventory(root);
   const find = (relative: string): string => readFileSync(join(root, relative), "utf8");
-  const findings: PromptFinding[] = [...scanInventory(inventory, find)];
+  const findings: PromptFinding[] = [...scanRootCoverage(root), ...scanInventory(inventory, find)];
   for (const directory of inventory.scanRoots ?? []) {
     for (const file of promptFiles(root, directory)) {
       findings.push(...scanPromptText(file, find(file)));

@@ -37,7 +37,7 @@ const setOf = () =>
   resolveSeatBindingSet({
     profiles: readProfiles(ROOT),
     profileName: "delivery",
-    checkoutAgents: readdirSync(join(ROOT, ".opencode/agent"))
+    checkoutAgents: readdirSync(join(ROOT, ".opencode/agents"))
       .filter((entry) => entry.endsWith(".md"))
       .map((entry) => entry.slice(0, -3))
       .sort(),

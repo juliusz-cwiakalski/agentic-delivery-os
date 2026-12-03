@@ -2,7 +2,7 @@
   "schemaVersion": "prompt.inventory.v1",
   "prompts": [
     {
-      "path": ".opencode/agent/pm.md",
+      "path": ".opencode/agents/pm.md",
       "kind": "lifecycle",
       "required": [
         "phase complete",
@@ -17,7 +17,7 @@
       "forbidden": ["Record decisions as they happen", "open_questions: []"]
     },
     {
-      "path": ".opencode/agent/coder.md",
+      "path": ".opencode/agents/coder.md",
       "kind": "lifecycle",
       "required": [
         "commit",
@@ -29,18 +29,18 @@
       ]
     },
     {
-      "path": ".opencode/agent/committer.md",
+      "path": ".opencode/agents/committer.md",
       "kind": "lifecycle",
       "required": ["commit", "never stage"],
       "forbidden": ["git add", "git commit"]
     },
     {
-      "path": ".opencode/command/commit.md",
+      "path": ".opencode/commands/commit.md",
       "kind": "lifecycle",
       "required": ["commit"]
     },
     {
-      "path": ".opencode/command/run-plan.md",
+      "path": ".opencode/commands/run-plan.md",
       "kind": "lifecycle",
       "required": [
         "commit",
@@ -53,15 +53,15 @@
       "forbidden": ["commit per task"]
     },
     {
-      "path": ".opencode/command/check.md",
+      "path": ".opencode/commands/check.md",
       "kind": "lifecycle",
       "required": ["changeset before the first gate run"]
     },
     {
-      "path": ".opencode/command/check-fix.md",
+      "path": ".opencode/commands/check-fix.md",
       "kind": "lifecycle",
       "required": ["changeset before the first gate run"]
     }
   ],
-  "scanRoots": [".opencode/agent", ".opencode/command"]
+  "scanRoots": [".opencode/agents", ".opencode/commands"]
 }

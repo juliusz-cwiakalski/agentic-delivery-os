@@ -135,17 +135,25 @@ By default, MCP tools are available to **all** agents. To restrict these tools s
 
 Note: the Z.AI tool is named `web-search-prime`, so the global disable uses `web-search-prime*`. The agent frontmatter uses the shorter glob `web-search*` which also matches `web-search-prime*`. See [Naming reference](#naming-reference) below for the full mapping.
 
-**Step 2:** The agent frontmatter in `.opencode/agent/external-researcher.md` already re-enables them:
+**Step 2:** The agent `permissions` in `.opencode/agents/external-researcher.md` already re-enables them:
 
 ```yaml
-tools:
-  "context7*": true
-  "perplexity*": true
-  "web-search*": true
-  "deepwiki*": true
+permissions:
+  - action: "context7*"
+    resource: "*"
+    effect: allow
+  - action: "perplexity*"
+    resource: "*"
+    effect: allow
+  - action: "web-search*"
+    resource: "*"
+    effect: allow
+  - action: "deepwiki*"
+    resource: "*"
+    effect: allow
 ```
 
-The agent-level `true` overrides the global `false`, so only `@external-researcher` has access.
+The agent-level `allow` rule overrides the global `false`, so only `@external-researcher` has access.
 
 > Reference: [OpenCode MCP docs — Per Agent](https://opencode.ai/docs/mcp-servers/#per-agent)
 

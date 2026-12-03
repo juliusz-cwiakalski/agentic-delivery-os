@@ -1,0 +1,661 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-418
+branch: feat/GH-418/harness-current-file-format
+base: main-tools@ece89cdad
+head: e1c66930f
+status: FAIL
+summary: >-
+  The migration itself is correct and behaviour-preserving: an independent
+  recompute of the section 5.1.4 mapping equals the golden and all 114 file
+  rules, 42 of 45 bodies are byte-identical with exactly the three declared
+  exceptions, and resolving the base V1 definitions and the head V2
+  definitions through the real harness loader (opencode v2.3.2, isolated)
+  gives identical permissions for all 25 agents. Three findings block: the
+  V1-frontmatter invariant is evaded by a quoted YAML key while the harness
+  still applies the V1 permission (reproduced: both CI gates pass a live
+  broadening); the lifecycle doc-sync commit made the forbidden-literal scan
+  red on a system-spec page, so the tree is not gate-ready; and the CI
+  declaration suite never gates the golden's expectedRules against the
+  golden's own V1 maps, as the Critical test case requires. The remaining
+  findings are runner contract and robustness gaps and documentation accuracy.
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 2
+  low: 11
+  info: 3
+spec_compliance: FAIL
+plan_compliance: PASS
+blocking: [F-1, F-2, F-3]
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: security
+    location: scripts/checks/v1-frontmatter.ts:64
+    message: >-
+      The invariant detects a V1 key with a line regex anchored on an
+      unquoted identifier (TOP_LEVEL_KEY, lines 64 and 121-126). A
+      YAML-legal spelling of the same top-level key ("tools":, 'permission':,
+      "subtask":) is read as that key by the harness but is not matched, so
+      the check reports nothing. Reproduced on opencode v2.3.2 in an isolated
+      project: "tools": {webfetch: false} resolved webfetch|*|deny, and
+      "permission": {read: {"*.env": allow}} appended read|*.env|allow after
+      the default ask. Running the real gates on a copied tree with that
+      quoted block on coder.md (a non-declaring agent) gives
+      scanFrontmatter keys=[] layout=[] and validate()=[], so a live
+      permission broadening passes both CI gates. This is the class F-6
+      exists to prevent, and it applies to the 17 agent files the harness
+      still parses through the V1 path.
+    suggestion: >-
+      Derive the key set from the parsed frontmatter (the yaml package is
+      already a dependency: Object.keys(parseYaml(frontmatter))) and keep the
+      line scan only to report line numbers; report an unparseable frontmatter
+      block as a definition.layout finding. Add mutation arms for a quoted
+      agent key and a quoted command key.
+    ac: [AC-2, AC-8, AC-20]
+    plan_phase: 4
+    spec_refs: [F-6, NFR-3, "section 5.1.6"]
+    blocking: true
+    evidence: >-
+      Invariant probe (5 quoted forms, 0 flagged); harness probe (quotedv1
+      resolved 7 rules with webfetch|*|deny; quotedperm resolved
+      read|*.env|allow); gate probe PROBE-A (keys=[] layout=[] findings=[]).
+      tests/checks/v1-frontmatter.test.ts:193-239 injects only plain keys.
+    suppressed: false
+    published_url: null
+
+  - id: F-2
+    severity: high
+    confidence: high
+    category: gate-regression
+    location: doc/spec/features/feature-install-lifecycle.md:263
+    message: >-
+      bun run scripts/checks/forbidden-literals.ts exits 1 at HEAD:
+      "FAIL forbidden-literals: doc/spec/features/feature-install-lifecycle.md:263:
+      ados". The lifecycle doc-sync commit 3f0dc9a19 added the sentence
+      "ADOS-repository detection probes the plural source directories" to a
+      doc/spec page, where the brand literal is forbidden (AGENTS.md: tooling
+      must not hardcode the product name; the registry allowlist covers only
+      source headers, decision records and historical change artifacts). The
+      scan is a pnpm check member and its own CI job (ts-forbidden-literals),
+      so lifecycle phase 9 and CI will be red. The coder's phase-7 run was
+      green at c6178f0e8; the regression arrived after it.
+    suggestion: >-
+      Reword to "repository detection probes the plural source directories"
+      through the doc-sync route, then re-run the scan. Add the brand literal
+      to the change's doc-sync label rule so it stays off doc/spec pages the
+      way the two invariant labels do.
+    ac: [AC-17, AC-20]
+    plan_phase: 7
+    spec_refs: ["section 16.1.1", "section 5.1.12"]
+    blocking: true
+    evidence: >-
+      Direct run: exit 1, one finding. git diff c6178f0e8..HEAD on the page
+      shows the sentence as an added line. Every other static check run for
+      this review exited 0 (lint, format, prompt-conformance,
+      vocabulary-prose, harness-seat-binding, ci-topology, ci-bindingness,
+      script-surface, new-code-naming, namespace-tree, help-guide-coverage,
+      changeset-precheck, privacy-literals).
+    suppressed: false
+    published_url: null
+
+  - id: F-3
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: tests/checks/agent-declaration-surface.test.ts:141
+    message: >-
+      The CI suite compares each file with the golden's stored expectedRules
+      (line 141) and exercises recompute() only on synthetic inputs (lines
+      240-259). Nothing in CI asserts expectedRules equals the recompute of
+      the golden's own tools and permission maps, so those maps and every
+      commands entry are dead data; a golden widened together with the file
+      passes (probe PROBE-B: validate() returns [] while the golden's tools
+      still say edit: false). Spec section 5.1.8, AC-4, AC-12 and the Critical
+      TC-GH418-005 (steps 3 and 4; oracle "never the golden's declared field
+      trusted on its own") require this gate in CI; the plan moved it to a
+      phase-1 one-off. TC-GH418-009 step 2 is also not implemented: the
+      "removed golden entry" arm asserts toBe(false) under a test titled
+      "both fail" (line 325), because validate() never enumerates the files;
+      the roster equality lives in v1-frontmatter.test.ts. The section 10 log
+      records both cases as passing on evidence the suites do not produce.
+      The system-spec page added by doc-sync repeats the claim (line 221:
+      "recomputes every agent's permissions from the committed golden").
+    suggestion: >-
+      Add one test asserting expectedRules equals recompute(tools, permission)
+      element by element for every golden agent, with a non-empty tools map
+      for the 8 declaring agents. Make validate() enumerate the agent files
+      and name any file without a golden entry, then turn the removed-entry
+      arm into a positive assertion. Bind the commands' agent and subagent
+      values to the golden in the same file. Correct the test-plan section 10
+      rows and the system-spec sentence to what the suites assert.
+    ac: [AC-3, AC-4, AC-12]
+    plan_phase: 4
+    spec_refs: [F-8, NFR-5, NFR-7, DEC-5, "section 5.1.8"]
+    blocking: true
+    evidence: >-
+      grep: recompute is called only at lines 240, 243, 247 and 259. Probe
+      PROBE-B on a copied tree. The delivered tree itself is correct: an
+      independent recompute equals expectedRules for all 25 agents.
+    suppressed: false
+    published_url: null
+
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: correctness
+    location: scripts/checks/agent-resolution/fixture.ts:536
+    message: >-
+      Unexpected exceptions exit 1, the mismatch code, instead of 3. main()
+      has no guard, so a malformed --golden (readGolden JSON.parse, line
+      334), a missing .opencode/agents in the checkout (copyDefinitions
+      readdirSync, line 207), a YAML parse failure in mutateDefinition and a
+      mkdtempSync failure all surface as an uncaught error. Verified:
+      --golden with truncated JSON exits 1; --golden /dev/null exits 1. The
+      exit contract (AC-11, AC-22, NFR-6) makes a parse failure exit 3,
+      never reported as a mismatch.
+    suggestion: >-
+      Wrap main() in a try/catch that maps an unexpected error to
+      fail(EXIT_INFRASTRUCTURE, "agent-resolution: <step> failed (<message>)")
+      without a stack trace, and add an arm with a stub harness on the PATH
+      and a malformed golden.
+    ac: [AC-11, AC-22]
+    plan_phase: 4
+    spec_refs: [NFR-6, "section 5.1.7 exit contract"]
+    blocking: false
+    evidence: >-
+      Direct runs: malformed golden exit=1, empty golden exit=1. The
+      documented arms reproduce as recorded: acceptance 0 (1.7 s, 33
+      resolved, 25 golden, 8 declaring), --mutate reviewer webfetch '*' deny
+      exit 1 naming reviewer and webfetch|*|deny, non-matching --mutate exit
+      3, missing binary exit 2, --allow-skip exit 0.
+    suppressed: false
+    published_url: null
+
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: documentation
+    location: scripts/install.sh:1202
+    message: >-
+      The shell installer's --local mode installs no OpenCode definitions:
+      the local copy lists (ADOS_PROJECT_FILES, ADOS_USER_MODIFIABLE_FILES,
+      ADOS_UPDATABLE_FILES) hold no .opencode entry and agent_src and
+      command_src are consumed only by install_global_files. The help row
+      "--local: ./.opencode/agents/ and ./.opencode/commands/" is a
+      pre-existing inaccuracy carried forward and now pinned by new
+      assertions (scripts/.tests/test-install.sh:839-840), restated as
+      delivered behaviour by the doc-synced page
+      (doc/spec/features/feature-install-lifecycle.md:263, "its --local
+      equivalents are ...") and by the release note ("plural global and local
+      destinations"). Spec section 5.1.9 and AC-13 mandate the help wording,
+      so the spec codified a false statement.
+    suggestion: >-
+      State only the global destinations in the release note and on the spec
+      page. Ask @pm to correct AC-13 and section 5.1.9 ("names the plural
+      global destinations; --local installs no definitions") and then either
+      drop the two ./.opencode help assertions or correct the help row. Also
+      reword the release note's "prior agents/agent and commands/command
+      directories" to "prior singular agent/ and command/ directories".
+    ac: [AC-13]
+    plan_phase: 3
+    spec_refs: [F-9, "section 5.1.9", "section 16.2"]
+    blocking: false
+    evidence: >-
+      grep of scripts/install.sh: the only .opencode sites are 477, 478, 624,
+      631 (global source and detection) and 1202 (help). The same five sites
+      exist at the base with the singular spelling.
+    suppressed: false
+    published_url: null
+
+  - id: F-6
+    severity: low
+    confidence: high
+    category: reliability
+    location: scripts/checks/agent-resolution/fixture.ts:562
+    message: >-
+      The session directory the runner creates under the scratch root
+      (mkdtempSync, line 562) is never removed. 30 gh418-agent-resolution-*
+      trees of up to 14 MB each (opencode.db, XDG caches, the project copy)
+      remain in /tmp on the reference host from this delivery alone.
+    suggestion: >-
+      Remove the session in a finally block after the survivor check and the
+      artifact write; keep it only for a non-zero exit if that is wanted, and
+      say so in the header.
+    ac: [NFR-6]
+    plan_phase: 4
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-7
+    severity: low
+    confidence: high
+    category: performance
+    location: scripts/checks/agent-resolution/fixture.ts:403
+    message: >-
+      Both spawnSync calls set no maxBuffer. Bun's default is 1 MiB
+      (reproduced: a 3 MB child output fails with ENOBUFS), and the harness
+      roster is already about 393 KB (25 system prompts, 355 KB of bodies).
+      At roughly 2.6 times the current prompt volume the reference-host
+      acceptance step fails with a misleading exit 3.
+    suggestion: >-
+      Pass an explicit maxBuffer (for example 64 MiB) to the roster and the
+      --version calls.
+    ac: [NFR-6]
+    plan_phase: 4
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-8
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/agent-resolution/compare.ts:221
+    message: >-
+      Three inputs fail open. The body oracle passes when the copied body is
+      missing and the resolved system is empty (bodies[id] ?? "" against
+      (system ?? ""), line 221), and the passing corner's silent agent
+      exercises exactly that vacuous path. readGolden (fixture.ts:333-349)
+      silently skips malformed entries and never asserts the golden is
+      non-vacuous, so a truncated --golden shrinks the oracle without a
+      finding. A duplicate resolved id is kept-last by the Map (line 112)
+      without a finding.
+    suggestion: >-
+      Make a missing copied body a finding, fail with exit 3 on a malformed
+      or empty golden (require 25 agents and at least one declaring), and
+      name a duplicated id.
+    ac: [AC-10, AC-22]
+    plan_phase: 4
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-9
+    severity: low
+    confidence: medium
+    category: security
+    location: scripts/checks/agent-resolution/fixture.ts:157
+    message: >-
+      Isolation and argument hardening. assertIsolated uses resolve() without
+      symlink resolution, so a --project path that is a symlink into the
+      checkout or under an ancestor .opencode is accepted. The harness
+      environment is process.env spread plus six overrides, so an ambient
+      OPENCODE_CONFIG or OPENCODE_CONFIG_DIR pointer is inherited (the roster
+      and control oracles would report its effect, not refuse it). The
+      --mutate parser takes up to four following arguments as rule parts
+      (line 109), so a flag placed after --mutate is consumed as a resource.
+    suggestion: >-
+      realpathSync each root before the isolation checks, pass an
+      environment allow-list rather than the inherited one, and stop
+      consuming --mutate parts at the first argument that starts with "--".
+    ac: [AC-10, AC-22]
+    plan_phase: 4
+    spec_refs: [RSK-2]
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-10
+    severity: low
+    confidence: high
+    category: code-quality
+    location: scripts/checks/v1-frontmatter.ts:75
+    message: >-
+      as casts silence indexed reads in the new sources, against
+      .ai/rules/typescript.md section 0 (no as cast used to silence a type
+      error) and section 3 (every indexed read is T or undefined: early-return,
+      ??, or validate once; never assert): v1-frontmatter.ts:75 and :124;
+      compare.ts:173; fixture.ts:116, :355 and :420;
+      agent-declaration-surface.test.ts:67 and :143. No gate sees them: Biome
+      does not enforce the rule and pnpm typecheck does not cover
+      scripts/checks or tests.
+    suggestion: >-
+      Replace each with an early return, a ?? default or a single validation
+      at the boundary.
+    rules: [".ai/rules/typescript.md section 0", ".ai/rules/typescript.md section 3"]
+    plan_phase: 4
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-11
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-spec.md:675
+    message: >-
+      Two section 16.1.1 rows name stale phrases that never existed at the
+      base: feature-cli-entrypoint.md (spec line 675, both phrases) and the
+      .opencode/command/ half of the feature-delivery-lifecycle.md row (line
+      673). The pages are correctly clean, but the rule's "removed from the
+      row with the reason recorded on the change" was not applied, and
+      feature-cli-entrypoint.md is still declared as a required phase-7 page.
+      Two doc-synced sentences on
+      doc/spec/features/feature-agents-and-commands.md are also inaccurate:
+      line 95 says the system is compared against the golden (it is compared
+      against the copied body) and line 221 claims the CI suite recomputes
+      from the golden (see F-3).
+    suggestion: >-
+      Record both row dispositions in a pm-notes note or the TC-GH418-035
+      row, and correct the two sentences on the agents-and-commands page.
+    ac: [AC-17]
+    plan_phase: 7
+    blocking: false
+    evidence: >-
+      git grep at ece89cdad: neither page contains .opencode/command/ and
+      feature-cli-entrypoint.md contains no definition path at all; the file
+      is unchanged on the branch.
+    suppressed: false
+    published_url: null
+
+  - id: F-12
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: scripts/checks/agent-resolution/fixture.ts:451
+    message: >-
+      The phase-6 exit criterion says no fixture code is edited in phase 6
+      and that a defect found by the run is a phase-4 reopen through @pm,
+      never a phase-6 patch. Commit 4f3e13b9f patched the artifact writer in
+      fixture.ts (the ~ normalization) inside phase 6 and recorded it
+      afterwards as an info note, with no phase-4 reopen and no PM ruling.
+      The patch is correct and was re-verified; this is a process note for
+      @pm to ratify.
+    suggestion: >-
+      Record the ruling on the amendment, or relax the phase-6 wording to
+      what the lane can honour.
+    plan_phase: 6
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-13
+    severity: low
+    confidence: high
+    category: documentation
+    location: .opencode/agents/toolsmith.md:259
+    message: >-
+      In the premium-tier authoring example the commented "Optional
+      finer-grained permissions" block re-declares a second permissions: key
+      beneath the active permissions: list. Uncommenting it yields a
+      duplicate YAML key; the base version worked because the optional block
+      used the separate permission: key.
+    suggestion: >-
+      Show the finer-grained rules as additional items appended to the one
+      permissions: list. An .opencode edit, so it goes through @toolsmith.
+    ac: [AC-19]
+    plan_phase: 2
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-14
+    severity: low
+    confidence: high
+    category: code-quality
+    location: scripts/checks/vocabulary-prose.ts:459
+    message: >-
+      The absent-root guard is enforced only in the CLI entry block (lines
+      459 and 466), not inside the exported scanRoot(), and is computed twice.
+      scanRoot() on a temp mirror with three of four governed roots missing
+      still returns failures: [], so a programmatic consumer bypasses the
+      guard that prompt-conformance folded into scanAllPrompts().
+    suggestion: >-
+      Return the coverage findings from scanRoot().failures so there is one
+      code path, and compute them once.
+    ac: [AC-16]
+    plan_phase: 3
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-15
+    severity: low
+    confidence: high
+    category: testing
+    location: scripts/.tests/test-uninstall.sh:239
+    message: >-
+      run_global_uninstall executes the real uninstaller with --force and
+      relies only on the OPENCODE_GLOBAL_DIR and ADOS_HOME overrides being
+      honoured. If an override stopped being honoured the suite would remove
+      the developer's real global definitions and ~/.ados.
+    suggestion: >-
+      Also pass HOME="${base}/home" so the destructive test is safe by
+      construction.
+    ac: [AC-24]
+    plan_phase: 3
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-16
+    severity: low
+    confidence: medium
+    category: documentation
+    location: tests/checks/agent-resolution-fixture.test.ts:201
+    message: >-
+      Test-quality notes on the new suites. The passing corner's silent agent
+      has neither a system nor a body, so its body assertion is vacuous (see
+      F-8). The purity check (line 214) is a four-substring deny-list that a
+      bare fs, path, Bun.file or process.cwd import would pass. TC-010
+      asserts a wall-clock budget with Date.now() inside a unit test, which
+      .ai/rules/typescript.md section 9 discourages; the budget belongs to
+      the battery timing table.
+    suggestion: >-
+      Give the corner a system and a body, check imports against a positive
+      allow-list (the module should import nothing), and move the 5 s budget
+      to the duration table.
+    rules: [".ai/rules/typescript.md section 9"]
+    plan_phase: 4
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-17
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/checks/changeset-precheck.test.ts
+    message: >-
+      Observation, not a defect of this change: TC-CHGSET-030 exceeded the
+      default 5 s bun:test timeout when run in a 48-file parallel batch
+      during this review, and passed 13 of 13 in isolation twice. The file
+      and its reader are untouched by the branch.
+    suggestion: >-
+      No action for this change. If the aggregate at lifecycle phase 9 shows
+      the same timeout, re-run the file alone before reading it as a
+      regression; a per-test timeout belongs with that suite's own owner.
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-18
+    severity: info
+    confidence: high
+    category: process
+    location: c3865cd84
+    message: >-
+      The plan's commit-intent subjects were not used; the commit primitive
+      composed template subjects ("chore(GH-418): update <first path>"), so
+      the 58-file consumer sweep is recorded as "update
+      .ai/agent/code-review-instructions.md". Recorded by the coder in phase
+      1; Conventional-Commit valid; history readability only.
+    suggestion: >-
+      No action in this change (published history is not rewritten). A
+      follow-up could let the commit primitive honour a plan's commit intent.
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-19
+    severity: info
+    confidence: high
+    category: correctness
+    location: .opencode/agents/coder.md
+    message: >-
+      17 agent files carry no V2-only marker (permissions, request, system,
+      disabled), so the harness still parses them through the deprecated V1
+      path; it parks the non-harness source and claude keys in the inert
+      request.body. Harmless today because they declare only format-neutral
+      fields, and it is the population F-1 applies to.
+    suggestion: >-
+      No action required. Optional: a V2-frontmatter note on the
+      agents-and-commands page stating that a file with no V2-only key is
+      still parsed through the deprecated path.
+    blocking: false
+    suppressed: false
+    published_url: null
+ac_mapping:
+  AC-1: { verdict: PASS, evidence: "25 and 20 files under the plural roots, singular directories absent, basenames equal to the base roster (independent check)" }
+  AC-2: { verdict: PASS_WITH_GAP, findings: [F-1], evidence: "No V1 key on the delivered tree and no request/system/disabled key; detection has a quoted-key gap" }
+  AC-3: { verdict: PASS, evidence: "Per-command equality with the base for description, agent and subtask to subagent (12 true, bootstrap false, 19 agent); CI binds counts only" }
+  AC-4: { verdict: FAIL, findings: [F-3], evidence: "File equals golden expectedRules for all 114 rules; the recompute from the V1 maps is a phase-1 one-off, not CI" }
+  AC-5: { verdict: PASS, evidence: "Order verified independently; static sentinel present" }
+  AC-6: { verdict: PASS, evidence: "One edit rule with effect deny; DEC-4 states why" }
+  AC-7: { verdict: PASS, evidence: "No sampling key or commented sibling; steps 150 kept; inert equivalence on the spec page" }
+  AC-8: { verdict: FAIL, findings: [F-1], evidence: "Exits 0 on the tree, two runs identical, 0.02 s, six layout arms green; a quoted V1 key is not detected" }
+  AC-9: { verdict: PASS, evidence: "Chain 18 steps, invariant once at index 15 between prompt-conformance and help-guide-coverage; own CI step; nil-delta files byte-identical" }
+  AC-10: { verdict: PASS, findings: [F-8, F-9], evidence: "Acceptance arm re-run here: exit 0 in 1.7 s, 33 resolved, 25 golden, 8 declaring; recorded artifact equals the golden" }
+  AC-11: { verdict: PASS_WITH_GAP, findings: [F-4], evidence: "Recorded arms reproduced (0, 1, 3, 2, 0); an unexpected exception exits 1 instead of 3" }
+  AC-12: { verdict: FAIL, findings: [F-3], evidence: "Removed rule and removed sentinel fail by name; no CI recompute from the V1 maps; removed golden entry not named by the validator" }
+  AC-13: { verdict: PASS_WITH_GAP, findings: [F-5], evidence: "Sources, global destinations, copy by name, detection and help verified; 64 of 64; --local help row is inaccurate" }
+  AC-14: { verdict: PASS, evidence: "install status is claimed nowhere; #415 recorded in the spec, plan and spec page" }
+  AC-15: { verdict: PASS, evidence: "46 files; rebuild byte-identical with a clean status; 45 of 45 counterparts changed; 16 of 16 suite" }
+  AC-16: { verdict: PASS, findings: [F-14], evidence: "Widened sweep has no match outside the three carve-out classes; counted walk sees 45; 25 roster agents" }
+  AC-17: { verdict: FAIL, findings: [F-2, F-11], evidence: "No stale phrase in current-truth scope; required phrases present except two over-claimed rows; the doc-sync commit added a forbidden literal" }
+  AC-18: { verdict: PASS, evidence: "opencode.jsonc and harness.ts byte-identical; 25 env references; 25 claude.model hints; no variant" }
+  AC-19: { verdict: PASS, findings: [F-13], evidence: "toolsmith body converted; only the generic subagents/subtasks rule remains" }
+  AC-20: { verdict: FAIL, findings: [F-2], evidence: "One minor changeset for the five packages; pre-check satisfied; pnpm check cannot be green while forbidden-literals is red" }
+  AC-21: { verdict: PASS, evidence: "42 of 45 bodies byte-identical; exactly ceo.md (two literals), bootstrap.md (one sentence) and toolsmith.md differ (independent check)" }
+  AC-22: { verdict: PASS_WITH_GAP, findings: [F-4], evidence: "Comparator imports nothing; subdirectory outside topology and chain; six arms and one corner; exit contract violated on unexpected exceptions" }
+  AC-23: { verdict: PASS, evidence: "error-table.ts byte-identical; labels only in the check and its test" }
+  AC-24: { verdict: PASS, findings: [F-15], evidence: "Lists equal the delivered 25 and 20 basenames; 37 of 37; non-product file survives in every directory" }
+plan_mapping:
+  phase_1: { commit: e0a2481f6, verdict: DONE, evidence: "Golden, manifest and changeset captured before any .opencode move; re-derived here independently" }
+  phase_2: { commit: c3865cd84, verdict: DONE, evidence: "Move plus conversion via @toolsmith; 114 rules equal the golden; 42 of 45 bodies identical" }
+  phase_3: { commit: 74c834161, verdict: DONE, evidence: "58 in-scope paths; recorded line 3.11 transient compensated by phases 5 and 7" }
+  phase_4: { commit: 250d65a6b, verdict: DONE_WITH_FINDINGS, findings: [F-1, F-3, F-4, F-6, F-7, F-8, F-9, F-10, F-16], evidence: "Wiring and re-pins correct; gates have the gaps listed" }
+  phase_5: { commit: 9bf9682aa, verdict: DONE, evidence: "Plugin regenerated; 1 to 1 invariant holds; byte-identical rebuild" }
+  phase_6: { commit: "4f3e13b9f, 4c92b6e76", verdict: DONE_WITH_DEVIATION, findings: [F-12], evidence: "18 of 18 recorded; the fixture patch rode in the evidence commit" }
+  phase_7: { commit: c6178f0e8, verdict: DONE, evidence: "21 of 21 recorded; green at that commit; the later doc-sync commit introduced F-2" }
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  scope_audit: "249 changed paths; 0 outside-declared (plan diff answers input.value.rejected in this lane; fallback matcher used)"
+  plan_validate: "valid, readyForDevelopment true"
+test_coverage_gaps:
+  - "TC-GH418-005 steps 3 and 4 (golden field gated against its own V1 maps) are a phase-1 one-off, not a CI test"
+  - "TC-GH418-009 step 2 (removed golden entry fails by name) is asserted as not flagged in the targeted suite"
+  - "TC-GH418-013 has no quoted-key or flow-form arms"
+  - "No arm for an unexpected exception in the runner (exit 3)"
+  - "No CI assertion binds the golden's commands entries (agent, subagent) to the files"
+  - "TC-GH418-040 (aggregate and CI) not run; lifecycle phase 9"
+  - "TC-GH418-029 CI half is post-merge evidence"
+verified_independently:
+  - "Recompute of the section 5.1.4 mapping with separate code equals the golden and the 114 file rules for all 25 agents"
+  - "Base V1 definitions and head V2 definitions resolved through opencode v2.3.2 in isolation: identical permissions, modes and steps for all 25 agents; only the ceo and toolsmith bodies differ, as declared"
+  - "Gates re-run here: v1-frontmatter (45 files, identical twice), lint, format, prompt-conformance, vocabulary-prose, harness-seat-binding, ci-topology, ci-bindingness, script-surface, new-code-naming, namespace-tree, help-guide-coverage, changeset-precheck, privacy-literals all exit 0; forbidden-literals exits 1"
+  - "Suites re-run here: three new suites 33 of 33; changed-suite batch 554 pass with one load-induced timeout (F-17); test-uninstall 37 of 37; test-install 64 of 64; test-build-claude-plugin 16 of 16"
+  - "Bash arms of the fixture re-run here with the recorded exit codes"
+remediation:
+  note: >-
+    Ordered for @coder. The plan was not edited and no remediation phase was
+    appended; @pm decides whether this list becomes plan phase 8. Edits
+    under .opencode go through @toolsmith; doc/spec pages go through the
+    doc-sync route; spec and test-plan corrections are @pm decisions.
+  steps:
+    - order: 1
+      finding: F-1
+      owner: coder
+      action: >-
+        Make the invariant key-aware: parse each file's frontmatter with the
+        yaml package and test the parsed top-level keys against the closed
+        per-class set; keep the line scan for line numbers only; an
+        unparseable block is a definition.layout finding. Extend
+        tests/checks/v1-frontmatter.test.ts with a quoted agent key, a quoted
+        permission key, a quoted command subtask and an unparseable block.
+        Verify with the invariant, the three new suites and the probe in F-1.
+    - order: 2
+      finding: F-2
+      owner: doc-syncer
+      action: >-
+        Replace "ADOS-repository detection" with "repository detection" on
+        doc/spec/features/feature-install-lifecycle.md line 263, then run
+        bun run scripts/checks/forbidden-literals.ts and
+        pnpm check:forbidden-literals to exit 0. Add the brand literal to the
+        change's doc-sync label rule.
+    - order: 3
+      finding: F-3
+      owner: coder
+      action: >-
+        In tests/checks/agent-declaration-surface.test.ts add a test that
+        asserts expectedRules equals recompute(tools, permission) element by
+        element for every golden agent and that the 8 declaring agents have a
+        non-empty tools map; make validate() enumerate .opencode/agents and
+        name a file with no golden entry; turn the removed-entry arm into a
+        positive assertion; compare each command's agent and subagent with
+        the golden. Correct the section 10 rows for TC-GH418-005 and
+        TC-GH418-009 and the system-spec sentence at
+        feature-agents-and-commands.md line 221.
+    - order: 4
+      finding: F-4
+      owner: coder
+      action: >-
+        Guard main() in scripts/checks/agent-resolution/fixture.ts so an
+        unexpected error exits 3 with a one-line message, and add a
+        stub-harness arm with a malformed golden.
+    - order: 5
+      finding: F-5
+      owner: pm
+      action: >-
+        Decide the --local wording. Minimum: the release note and the
+        spec page state global destinations only and the release note says
+        "prior singular agent/ and command/ directories". If AC-13 and
+        section 5.1.9 are corrected, drop the two local help assertions in
+        scripts/.tests/test-install.sh or correct the help row.
+    - order: 6
+      finding: "F-6, F-7, F-8, F-9"
+      owner: coder
+      action: >-
+        Runner hardening in one pass: remove the session directory in a
+        finally block; pass an explicit maxBuffer to both spawnSync calls;
+        make a missing copied body a finding; exit 3 on a malformed or empty
+        golden; name a duplicated id; realpath the roots before the isolation
+        checks; pass an environment allow-list; stop --mutate parsing at the
+        first argument that starts with "--".
+    - order: 7
+      finding: "F-10, F-14, F-15, F-16"
+      owner: coder
+      action: >-
+        Replace the listed as casts with early returns or defaults; move the
+        vocabulary root coverage into scanRoot().failures; add HOME to
+        run_global_uninstall; give the comparator corner a system and a body
+        and replace the substring deny-list with an import allow-list.
+    - order: 8
+      finding: "F-11, F-13"
+      owner: "pm, toolsmith"
+      action: >-
+        Record the two section 16.1.1 row dispositions; through @toolsmith,
+        show the toolsmith example's finer-grained rules as items of the one
+        permissions list.
+    - order: 9
+      finding: F-12
+      owner: pm
+      action: >-
+        Ratify or object to the phase-6 fixture amendment in a pm-notes
+        decision note.
+    - order: 10
+      finding: re-verify
+      owner: coder
+      action: >-
+        Re-run the three new suites, the changed-suite batch, the nine bash
+        suites, pnpm lint, pnpm format:check, forbidden-literals,
+        privacy-literals, plan validate GH-418 and the F-1 and F-3 probes,
+        then hand over to review iteration 2.
+next_step: CALL_CODER
+reviewed_at: 2026-12-03T12:10:48Z

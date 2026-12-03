@@ -137,9 +137,9 @@ const readProfiles = (root: string): ProviderProfileConfiguration => {
   return parsed.ok ? parsed.config : { tiers: {}, profiles: {} };
 };
 
-/** The checkout agent identities under `.opencode/agent/`. */
+/** The checkout agent identities under `.opencode/agents/`. */
 export const checkoutAgentIdentities = (root: string): readonly string[] => {
-  const directory = join(root, ".opencode/agent");
+  const directory = join(root, ".opencode/agents");
   if (!existsSync(directory)) return [];
   return readdirSync(directory)
     .filter((entry) => entry.endsWith(".md"))
@@ -178,6 +178,20 @@ export const validate = (
     existsSync(join(root, relative)),
   );
   const findings: SeatBindingFinding[] = [];
+
+  // An absent or empty definitions directory is a finding: the roster would
+  // otherwise be the configuration's seats alone and the checkout's own
+  // definitions would go unexamined.
+  if (checkoutAgents.length === 0) {
+    findings.push({
+      agent: "*",
+      mismatch: "nothing-examined",
+      file: ".opencode/agents/",
+      detail:
+        "the definitions directory .opencode/agents is absent or empty, so no checkout definition was examined",
+    });
+    return { findings, roster, configurations, set };
+  }
 
   if (configurations.length === 0) {
     findings.push({

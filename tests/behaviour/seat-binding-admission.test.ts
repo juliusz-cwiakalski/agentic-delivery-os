@@ -314,12 +314,12 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
   test("a missing agent directory is an empty source; an unreadable one refuses", () => {
     const root = mkdtempSync(join(TMP, "gh422-gate-roster-"));
     try {
-      expect(readCheckoutSeatAgents(join(root, ".opencode/agent"))).toEqual({
+      expect(readCheckoutSeatAgents(join(root, ".opencode/agents"))).toEqual({
         ok: true,
         agents: [],
       });
-      mkdirSync(join(root, ".opencode/agent"), { recursive: true });
-      const unreadable = readCheckoutSeatAgents(join(root, ".opencode/agent"), () => {
+      mkdirSync(join(root, ".opencode/agents"), { recursive: true });
+      const unreadable = readCheckoutSeatAgents(join(root, ".opencode/agents"), () => {
         throw new Error("EACCES");
       });
       expect(unreadable).toEqual({
@@ -462,9 +462,9 @@ const composedCheckout = (input: {
   };
   writeFileSync(join(checkout, ".jaiship/config.yaml"), stringifyYaml(document));
   if (input.editorDefinition) {
-    mkdirSync(join(checkout, ".opencode/agent"), { recursive: true });
+    mkdirSync(join(checkout, ".opencode/agents"), { recursive: true });
     writeFileSync(
-      join(checkout, ".opencode/agent/editor.md"),
+      join(checkout, ".opencode/agents/editor.md"),
       "---\ndescription: editor\nmode: all\n---\n",
     );
   }

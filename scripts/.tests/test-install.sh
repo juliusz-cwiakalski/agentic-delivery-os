@@ -164,7 +164,7 @@ source "${SCRIPT_DIR}/install.sh"
 # Create a mock ADOS source directory with minimal structure
 create_mock_ados_source() {
   local -r base="$1"
-  mkdir -p "${base}/.opencode/agent" "${base}/.opencode/command"
+  mkdir -p "${base}/.opencode/agents" "${base}/.opencode/commands"
   mkdir -p "${base}/.ai/agent" "${base}/.ai/rules"
   mkdir -p "${base}/doc/templates" "${base}/doc/guides"
   mkdir -p "${base}/doc/decisions"
@@ -175,13 +175,13 @@ create_mock_ados_source() {
   chmod +x "${base}/scripts/hooks/pre-opencode-iteration-owner-hold.sh"
 
   # Agent files
-  printf '# pm agent\n' > "${base}/.opencode/agent/pm.md"
-  printf '# coder agent\n' > "${base}/.opencode/agent/coder.md"
-  printf '# reviewer agent\n' > "${base}/.opencode/agent/reviewer.md"
+  printf '# pm agent\n' > "${base}/.opencode/agents/pm.md"
+  printf '# coder agent\n' > "${base}/.opencode/agents/coder.md"
+  printf '# reviewer agent\n' > "${base}/.opencode/agents/reviewer.md"
 
   # Command files
-  printf '# run-plan command\n' > "${base}/.opencode/command/run-plan.md"
-  printf '# commit command\n' > "${base}/.opencode/command/commit.md"
+  printf '# run-plan command\n' > "${base}/.opencode/commands/run-plan.md"
+  printf '# commit command\n' > "${base}/.opencode/commands/commit.md"
 
   # Local install artifacts — project-specific
   printf '# PM Instructions\n' > "${base}/.ai/agent/pm-instructions.md"
@@ -693,54 +693,133 @@ test_local_install_gitignore_entries() {
 # INTEGRATION TESTS — Global install file copy
 # ============================================================================
 
+# Run the real install_global_files for the opencode tool in a fresh shell, so
+# the readonly OPENCODE_GLOBAL_DIR is bound from the environment, and print the
+# copy counters afterwards as `COUNTERS added=.. updated=.. unchanged=..`.
+run_global_install_files() {
+  local -r source_dir="$1"
+  local -r dest="$2"
+  env "OPENCODE_GLOBAL_DIR=${dest}" "ADOS_REPO_DIR=${source_dir}" \
+    bash -c '
+      source "$1/install.sh"
+      TOOL=opencode
+      INSTALL_MODE=global
+      reset_counters
+      install_global_files
+      printf "COUNTERS added=%s updated=%s unchanged=%s\n" "${_added}" "${_updated}" "${_unchanged}"
+    ' _ "${SCRIPT_DIR}"
+}
+
+# Resolve the source directory in a fresh shell where BASH_SOURCE points at a
+# copy of install.sh inside the mock root (the script's-own-repo detection).
+run_resolve_source_dir() {
+  local -r root="$1"
+  env -u ADOS_SOURCE_DIR "ADOS_REPO_DIR=${root}/absent-ados-home" \
+    bash -c 'source "$1/scripts/install.sh"; resolve_source_dir' _ "${root}"
+}
+
 test_global_install_copies_agents() {
   local source_dir
   source_dir="$(create_mock_ados_source "${_test_tmpdir}/ados-source")"
   local global_dir="${_test_tmpdir}/opencode"
-  mkdir -p "${global_dir}/agent" "${global_dir}/command"
 
-  INSTALL_MODE="global"
-  reset_counters
+  local output
+  output="$(run_global_install_files "${source_dir}" "${global_dir}" 2>&1)"
 
-  reset_counters
-
-  # Directly test install_global_files logic by copying agent files
-  local agent_file
-  for agent_file in "${source_dir}/.opencode/agent"/*.md; do
-    [[ -f "${agent_file}" ]] || continue
-    local name
-    name="$(basename "${agent_file}")"
-    copy_file_with_diff "${agent_file}" "${global_dir}/agent/${name}" "agent/${name}"
-  done
-
-  assert_file_exists "${global_dir}/agent/pm.md" "pm.md should be installed"
-  assert_file_exists "${global_dir}/agent/coder.md" "coder.md should be installed"
-  assert_file_exists "${global_dir}/agent/reviewer.md" "reviewer.md should be installed"
-  assert_eq "3" "${_added}" "Should have added 3 agent files"
+  assert_dir_exists "${global_dir}/agents" "the plural agents destination should be created"
+  assert_dir_exists "${global_dir}/commands" "the plural commands destination should be created"
+  assert_file_exists "${global_dir}/agents/pm.md" "pm.md should be installed"
+  assert_file_exists "${global_dir}/agents/coder.md" "coder.md should be installed"
+  assert_file_exists "${global_dir}/agents/reviewer.md" "reviewer.md should be installed"
+  assert_file_exists "${global_dir}/commands/run-plan.md" "run-plan.md should be installed"
+  assert_file_exists "${global_dir}/commands/commit.md" "commit.md should be installed"
+  assert_contains "${output}" "COUNTERS added=5 updated=0 unchanged=0" "five files should be added by name"
+  assert_not_contains "${output}" "Agent source directory not found" "the plural agent source should resolve"
 }
 
 test_global_install_updates_changed() {
   local source_dir
   source_dir="$(create_mock_ados_source "${_test_tmpdir}/ados-source")"
   local global_dir="${_test_tmpdir}/opencode"
-  mkdir -p "${global_dir}/agent"
+  mkdir -p "${global_dir}/agents"
 
   # Pre-existing but different file
-  printf '# old pm agent\n' > "${global_dir}/agent/pm.md"
+  printf '# old pm agent\n' > "${global_dir}/agents/pm.md"
 
-  INSTALL_MODE="global"
-  reset_counters
-
-  copy_file_with_diff \
-    "${source_dir}/.opencode/agent/pm.md" \
-    "${global_dir}/agent/pm.md" \
-    "agent/pm.md"
-
-  assert_eq "1" "${_updated}" "Should count as updated"
+  local output
+  output="$(run_global_install_files "${source_dir}" "${global_dir}" 2>&1)"
 
   local content
-  content="$(cat "${global_dir}/agent/pm.md")"
+  content="$(cat "${global_dir}/agents/pm.md")"
   assert_eq "# pm agent" "${content}" "Content should be updated"
+  assert_contains "${output}" "updated=1" "exactly one changed source should count as one update"
+}
+
+test_global_install_second_run_changes_no_byte() {
+  local source_dir
+  source_dir="$(create_mock_ados_source "${_test_tmpdir}/ados-source")"
+  local global_dir="${_test_tmpdir}/opencode"
+
+  run_global_install_files "${source_dir}" "${global_dir}" >/dev/null 2>&1
+  local first_hash
+  first_hash="$(find "${global_dir}" -type f -exec sha256sum {} + | sort | sha256sum)"
+
+  local output
+  output="$(run_global_install_files "${source_dir}" "${global_dir}" 2>&1)"
+  local second_hash
+  second_hash="$(find "${global_dir}" -type f -exec sha256sum {} + | sort | sha256sum)"
+
+  assert_eq "${first_hash}" "${second_hash}" "a second run should change no byte"
+  assert_contains "${output}" "added=0 updated=0 unchanged=5" "a second run should report zero updates"
+}
+
+test_global_install_preserves_unrelated_and_prior_singular_entries() {
+  local source_dir
+  source_dir="$(create_mock_ados_source "${_test_tmpdir}/ados-source")"
+  local global_dir="${_test_tmpdir}/opencode"
+
+  # A pre-seeded unrelated agents/ entry and a prior singular agent/ entry, both
+  # adopter-owned, plus a prior singular product copy.
+  mkdir -p "${global_dir}/agents" "${global_dir}/agent"
+  printf '# my own agent\n' > "${global_dir}/agents/my-own.md"
+  printf '# my own prior agent\n' > "${global_dir}/agent/my-own.md"
+  printf '# prior pm\n' > "${global_dir}/agent/pm.md"
+  local -r own_hash="$(sha256sum "${global_dir}/agents/my-own.md")"
+  local -r prior_own_hash="$(sha256sum "${global_dir}/agent/my-own.md")"
+  local -r prior_pm_hash="$(sha256sum "${global_dir}/agent/pm.md")"
+
+  local output
+  output="$(run_global_install_files "${source_dir}" "${global_dir}" 2>&1)"
+
+  assert_eq "${own_hash}" "$(sha256sum "${global_dir}/agents/my-own.md")" "an unrelated agents/ entry should survive byte-identical"
+  assert_eq "${prior_own_hash}" "$(sha256sum "${global_dir}/agent/my-own.md")" "an unrelated prior agent/ entry should survive byte-identical"
+  assert_eq "${prior_pm_hash}" "$(sha256sum "${global_dir}/agent/pm.md")" "a prior singular product copy should not be touched"
+  assert_not_contains "${output}" "remove " "the installer removes nothing"
+}
+
+test_resolve_source_dir_accepts_the_plural_layout() {
+  local root="${_test_tmpdir}/repo"
+  mkdir -p "${root}/scripts" "${root}/.opencode/agents" "${root}/.opencode/commands"
+  printf '# AGENTS\n' > "${root}/AGENTS.md"
+  cp "${SCRIPT_DIR}/install.sh" "${root}/scripts/install.sh"
+
+  local resolved
+  resolved="$(run_resolve_source_dir "${root}")"
+
+  assert_eq "$(cd "${root}" && pwd -P)" "${resolved}" "the script's-own-repo detection should resolve the plural layout"
+}
+
+test_resolve_source_dir_refuses_a_singular_only_layout() {
+  local root="${_test_tmpdir}/singular-repo"
+  mkdir -p "${root}/scripts" "${root}/.opencode/agent" "${root}/.opencode/command"
+  printf '# AGENTS\n' > "${root}/AGENTS.md"
+  cp "${SCRIPT_DIR}/install.sh" "${root}/scripts/install.sh"
+
+  local resolved exit_code=0
+  resolved="$(run_resolve_source_dir "${root}" 2>/dev/null)" || exit_code=$?
+
+  assert_exit_code 3 "${exit_code}" "a singular-only layout should be refused with the configuration exit"
+  assert_eq "" "${resolved}" "a singular-only layout must not resolve a source"
 }
 
 # ============================================================================
@@ -754,6 +833,13 @@ test_help_flag() {
   assert_contains "${stdout}" "Usage:" "Should show usage"
   assert_contains "${stdout}" "--global" "Should mention global mode"
   assert_contains "${stdout}" "--local" "Should mention local mode"
+  # The help names the plural destinations and no singular one (TC-GH418-025).
+  assert_contains "${stdout}" "~/.config/opencode/agents/" "Should name the global agents destination"
+  assert_contains "${stdout}" "~/.config/opencode/commands/" "Should name the global commands destination"
+  # --local installs no OpenCode definitions (F-5 ruling): no local destination row.
+  assert_not_contains "${stdout}" "local:  ./" "Should claim no local destination row"
+  assert_not_contains "${stdout}" "opencode/agent/" "Should not name a singular agents destination"
+  assert_not_contains "${stdout}" "opencode/command/" "Should not name a singular commands destination"
 }
 
 test_version_flag() {
@@ -1456,6 +1542,10 @@ main() {
   # Global install integration
   run_test "global install copies agent files" test_global_install_copies_agents
   run_test "global install updates changed files" test_global_install_updates_changed
+  run_test "global install second run changes no byte" test_global_install_second_run_changes_no_byte
+  run_test "global install preserves unrelated and prior singular entries" test_global_install_preserves_unrelated_and_prior_singular_entries
+  run_test "source resolution accepts the plural layout" test_resolve_source_dir_accepts_the_plural_layout
+  run_test "source resolution refuses a singular-only layout" test_resolve_source_dir_refuses_a_singular_only_layout
 
   # Behavior tests
   run_test "--help shows usage" test_help_flag

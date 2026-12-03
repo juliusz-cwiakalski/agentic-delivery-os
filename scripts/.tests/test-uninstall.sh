@@ -153,28 +153,118 @@ source "${SCRIPT_DIR}/uninstall.sh"
 # TEST FIXTURES
 # ============================================================================
 
-# Create a mock global install
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
+
+# The delivered definition basenames, read from the repository's plural roots.
+delivered_agent_files() {
+  local name
+  for name in "${REPO_ROOT}/.opencode/agents"/*.md; do
+    basename "${name}"
+  done | sort
+}
+
+delivered_command_files() {
+  local name
+  for name in "${REPO_ROOT}/.opencode/commands"/*.md; do
+    basename "${name}"
+  done | sort
+}
+
+# Populate one destination directory with the delivered product files plus one
+# non-product file that must survive.
+populate_destination() {
+  local -r dir="$1"
+  local -r source_dir="$2"
+  local -r custom_name="$3"
+
+  mkdir -p "${dir}"
+  local name
+  for name in "${source_dir}"/*.md; do
+    [[ -f "${name}" ]] || continue
+    printf '# product %s\n' "$(basename "${name}")" > "${dir}/$(basename "${name}")"
+  done
+  printf '# adopter-owned %s\n' "${custom_name}" > "${dir}/${custom_name}"
+}
+
+# Create a mock global install holding BOTH layouts at once:
+#   opencode/agents/    the 25 product files + custom-agent.md
+#   opencode/commands/  the 20 product files + custom-command.md
+#   opencode/agent/     the prior singular layout, 25 product files + prior-agent.md
+#   opencode/command/   the prior singular layout, 20 product files + prior-command.md
+#   ados-home/repo      the ADOS home
 create_mock_global_install() {
   local -r base="$1"
-  local -r agent_dir="${base}/opencode/agent"
-  local -r command_dir="${base}/opencode/command"
+  local -r agents_dir="${base}/opencode/agents"
+  local -r commands_dir="${base}/opencode/commands"
+  local -r prior_agent_dir="${base}/opencode/agent"
+  local -r prior_command_dir="${base}/opencode/command"
   local -r ados_home="${base}/ados-home"
 
-  mkdir -p "${agent_dir}" "${command_dir}" "${ados_home}/repo"
-
-  # Create agent files
-  printf '# pm\n' > "${agent_dir}/pm.md"
-  printf '# coder\n' > "${agent_dir}/coder.md"
-  printf '# reviewer\n' > "${agent_dir}/reviewer.md"
-
-  # Create command files
-  printf '# run-plan\n' > "${command_dir}/run-plan.md"
-  printf '# commit\n' > "${command_dir}/commit.md"
-
-  # Create a non-ADOS file to ensure it's preserved
-  printf '# custom agent\n' > "${agent_dir}/custom-agent.md"
+  populate_destination "${agents_dir}" "${REPO_ROOT}/.opencode/agents" "custom-agent.md"
+  populate_destination "${commands_dir}" "${REPO_ROOT}/.opencode/commands" "custom-command.md"
+  populate_destination "${prior_agent_dir}" "${REPO_ROOT}/.opencode/agents" "prior-agent.md"
+  populate_destination "${prior_command_dir}" "${REPO_ROOT}/.opencode/commands" "prior-command.md"
+  mkdir -p "${ados_home}/repo"
 
   printf '%s' "${base}"
+}
+
+# Create a mock global install with the plural layout only (no prior singular
+# directories).
+create_mock_plural_only_install() {
+  local -r base="$1"
+
+  populate_destination "${base}/opencode/agents" "${REPO_ROOT}/.opencode/agents" "custom-agent.md"
+  populate_destination "${base}/opencode/commands" "${REPO_ROOT}/.opencode/commands" "custom-command.md"
+  mkdir -p "${base}/ados-home/repo"
+
+  printf '%s' "${base}"
+}
+
+# Create a mock global install with the prior singular layout only (an adopter
+# who has not reinstalled since the move).
+create_mock_prior_singular_install() {
+  local -r base="$1"
+
+  populate_destination "${base}/opencode/agent" "${REPO_ROOT}/.opencode/agents" "prior-agent.md"
+  populate_destination "${base}/opencode/command" "${REPO_ROOT}/.opencode/commands" "prior-command.md"
+  mkdir -p "${base}/ados-home/repo"
+
+  printf '%s' "${base}"
+}
+
+# Run the real global uninstall of a mock destination in a fresh shell process,
+# so the readonly OPENCODE_GLOBAL_DIR is bound from the environment before
+# uninstall.sh is sourced.
+run_global_uninstall() {
+  local -r base="$1"
+  # A scratch HOME makes the destructive call safe by construction: if an
+  # override stopped being honoured, the removal would stay inside the scratch
+  # base instead of reaching the developer's real global definitions.
+  mkdir -p "${base}/home"
+  env "HOME=${base}/home" \
+    "OPENCODE_GLOBAL_DIR=${base}/opencode" \
+    "ADOS_HOME=${base}/ados-home" \
+    FORCE=true \
+    bash "${SCRIPT_DIR}/uninstall.sh" --global --force
+}
+
+# Every delivered product file is gone from the directory; the adopter file
+# survives byte-identical.
+assert_product_files_removed_and_custom_kept() {
+  local -r dir="$1"
+  local -r source_dir="$2"
+  local -r custom_name="$3"
+
+  [[ -d "${dir}" ]] || return 1
+  local name
+  for name in "${source_dir}"/*.md; do
+    [[ -f "${name}" ]] || continue
+    assert_file_not_exists "${dir}/$(basename "${name}")" "$(basename "${name}") should be removed from ${dir}"
+  done
+  assert_file_exists "${dir}/${custom_name}" "the adopter's ${custom_name} should be preserved in ${dir}"
+  local -r expected="$(printf '# adopter-owned %s\n' "${custom_name}")"
+  assert_eq "${expected}" "$(cat "${dir}/${custom_name}")" "${custom_name} should be byte-identical"
 }
 
 # Create a mock local ADOS project
@@ -375,42 +465,73 @@ test_safe_rmdir_refuses_shallow_path() {
 test_global_uninstall_removes_agents() {
   local mock
   mock="$(create_mock_global_install "${_test_tmpdir}/global")"
-  local agent_dir="${mock}/opencode/agent"
 
-  # Override the global dir for this test
-  reset_counters
+  local output exit_code=0
+  output="$(run_global_uninstall "${mock}" 2>&1)" || exit_code=$?
+  assert_exit_code 0 "${exit_code}" "the global uninstall should succeed"
 
-  # Directly call remove logic for known files
-  local name
-  for name in pm.md coder.md reviewer.md; do
-    remove_file "${agent_dir}/${name}" "agent/${name}"
-  done
-
-  assert_file_not_exists "${agent_dir}/pm.md" "pm.md should be removed"
-  assert_file_not_exists "${agent_dir}/coder.md" "coder.md should be removed"
-  assert_file_not_exists "${agent_dir}/reviewer.md" "reviewer.md should be removed"
-
-  # Non-ADOS file should still exist
-  assert_file_exists "${agent_dir}/custom-agent.md" "Custom agent should be preserved"
-
-  assert_eq "3" "${_removed}" "Should have removed 3 files"
+  # Both layouts lose exactly the product's own agent names.
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/agents" "${REPO_ROOT}/.opencode/agents" "custom-agent.md"
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/agent" "${REPO_ROOT}/.opencode/agents" "prior-agent.md"
+  assert_contains "${output}" "Done — 90 files removed" "both layouts should lose all 90 product files"
 }
 
 test_global_uninstall_removes_commands() {
   local mock
   mock="$(create_mock_global_install "${_test_tmpdir}/global")"
-  local command_dir="${mock}/opencode/command"
 
-  reset_counters
+  local exit_code=0
+  run_global_uninstall "${mock}" >/dev/null 2>&1 || exit_code=$?
+  assert_exit_code 0 "${exit_code}" "the global uninstall should succeed"
 
-  local name
-  for name in run-plan.md commit.md; do
-    remove_file "${command_dir}/${name}" "command/${name}"
-  done
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/commands" "${REPO_ROOT}/.opencode/commands" "custom-command.md"
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/command" "${REPO_ROOT}/.opencode/commands" "prior-command.md"
+}
 
-  assert_file_not_exists "${command_dir}/run-plan.md" "run-plan.md should be removed"
-  assert_file_not_exists "${command_dir}/commit.md" "commit.md should be removed"
-  assert_eq "2" "${_removed}" "Should have removed 2 files"
+test_global_uninstall_plural_only_layout() {
+  local mock
+  mock="$(create_mock_plural_only_install "${_test_tmpdir}/plural")"
+
+  local exit_code=0
+  run_global_uninstall "${mock}" >/dev/null 2>&1 || exit_code=$?
+  assert_exit_code 0 "${exit_code}" "the plural-only layout should succeed"
+
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/agents" "${REPO_ROOT}/.opencode/agents" "custom-agent.md"
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/commands" "${REPO_ROOT}/.opencode/commands" "custom-command.md"
+}
+
+test_global_uninstall_prior_singular_only_layout() {
+  local mock
+  mock="$(create_mock_prior_singular_install "${_test_tmpdir}/prior")"
+
+  local exit_code=0
+  run_global_uninstall "${mock}" >/dev/null 2>&1 || exit_code=$?
+  assert_exit_code 0 "${exit_code}" "the prior singular layout should succeed"
+
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/agent" "${REPO_ROOT}/.opencode/agents" "prior-agent.md"
+  assert_product_files_removed_and_custom_kept \
+    "${mock}/opencode/command" "${REPO_ROOT}/.opencode/commands" "prior-command.md"
+}
+
+test_global_uninstall_lists_equal_delivered_basenames() {
+  local -r agents="$(printf '%s\n' "${ADOS_AGENT_FILES[@]}" | sort)"
+  local -r commands="$(printf '%s\n' "${ADOS_COMMAND_FILES[@]}" | sort)"
+
+  assert_eq "$(delivered_agent_files)" "${agents}" \
+    "ADOS_AGENT_FILES should equal the delivered agent basenames"
+  assert_eq "$(delivered_command_files)" "${commands}" \
+    "ADOS_COMMAND_FILES should equal the delivered command basenames"
+  assert_eq "25" "$(printf '%s\n' "${ADOS_AGENT_FILES[@]}" | wc -l | tr -d ' ')" \
+    "the agent list should carry 25 names"
+  assert_eq "20" "$(printf '%s\n' "${ADOS_COMMAND_FILES[@]}" | wc -l | tr -d ' ')" \
+    "the command list should carry 20 names"
 }
 
 test_global_uninstall_removes_ados_home() {
@@ -772,6 +893,9 @@ main() {
   # Global uninstall tests
   run_test "global uninstall removes agent files" test_global_uninstall_removes_agents
   run_test "global uninstall removes command files" test_global_uninstall_removes_commands
+  run_test "global uninstall on the plural-only layout" test_global_uninstall_plural_only_layout
+  run_test "global uninstall on the prior singular-only layout" test_global_uninstall_prior_singular_only_layout
+  run_test "the by-name lists equal the delivered basenames" test_global_uninstall_lists_equal_delivered_basenames
   run_test "global uninstall removes ADOS home" test_global_uninstall_removes_ados_home
 
   # Local uninstall tests

@@ -207,8 +207,8 @@ for wrapper in ceo-loop.sh deliver-ticket.sh; do
   ok "TC-HOOK-026 ${wrapper}: BSD metadata adapter" test_metadata_adapter "${script}" bsd
 done
 
-ok 'TC-HOOK-013 no hook-specific result values' bash -c "! grep -RE 'vetoed|hook-error' '${ROOT}/scripts/ceo-loop.sh' '${ROOT}/scripts/deliver-ticket.sh' '${ROOT}/scripts/batch-deliver.sh' '${ROOT}/.opencode/agent/ceo.md'"
-ok 'TC-HOOK-022 CEO retains failed retry-or-park branch' bash -c "grep -q 'failed' '${ROOT}/.opencode/agent/ceo.md'"
+ok 'TC-HOOK-013 no hook-specific result values' bash -c "! grep -RE 'vetoed|hook-error' '${ROOT}/scripts/ceo-loop.sh' '${ROOT}/scripts/deliver-ticket.sh' '${ROOT}/scripts/batch-deliver.sh' '${ROOT}/.opencode/agents/ceo.md'"
+ok 'TC-HOOK-022 CEO retains failed retry-or-park branch' bash -c "grep -q 'failed' '${ROOT}/.opencode/agents/ceo.md'"
 ok 'TC-HOOK-025 CEO uses direct spawn result boundary' bash -c "! grep -q 'ceo_pid=.*spawn_or_resume_ceo' '${ROOT}/scripts/ceo-loop.sh' && grep -q 'SPAWN_OR_RESUME_CEO_PID' '${ROOT}/scripts/ceo-loop.sh'"
 ok 'TC-HOOK-027 hook return never source/eval' bash -c "! grep -E 'source .*HOOK_ENV|eval .*HOOK' '${ROOT}/scripts/ceo-loop.sh' '${ROOT}/scripts/deliver-ticket.sh'"
 

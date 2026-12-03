@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VOCABULARY-CONFORMANCE
 status: Current
 created: 2026-11-30
-last_updated: 2026-11-30
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "The vocabulary-conformance fences: the new-code naming fence over the three bare tokens and the retired-noun identifier segment, with a pinned base, tracker-word exemption, a categorised reason-bearing shrink-only baseline and stale-entry failure; the whole-tree head proof and its four allow-list classes; the governed prose scan with its matcher and exclusions, registry allow-list, shrink-only occurrence baseline, `pnpm check` wiring and stale-entry failure; and the permanent live-name and legacy-alias boundary both fences protect."
 links:
-  related_changes: ["GH-408"]
+  related_changes: ["GH-408", "GH-418"]
   related_decisions: ["ODR-0007", "ODR-0006"]
   contracts:
     - "scripts/checks/new-code-naming.ts"
@@ -187,7 +187,7 @@ No infrastructure and no external service. The checks run inside the existing `p
 | Live name | A name an operator or new code learns: `products`, `clones`, `cloneKey`, `productKey`, `--product`, `--clone`, `products.local.yaml`, `repository-committed`, `repository-local`. |
 | Legacy alias | A declared, permanent, byte-compatible old name: `projects`, `repos`, `--project`, `--project-root`, `--flat` (only on `projects`), `projects.yaml`, `project-groups.v1`, `projects.v1`, `repos.v1`, the `projects.*` and `repos.*` error identities, `--enable-project-local-config`. |
 | Retired noun | The word `project` as the model's own word; allowed only inside `Jira project`, `GitHub Project`, a declared alias, or a machine token. |
-| Governed surface | The declared prose set the prose scan reads: `.opencode/agent/**`, `.opencode/command/**`, `.ai/rules/**`, `doc/guides/**`, the root `AGENTS.md` and its `CLAUDE.md` symlink, and `scripts/install.sh`. |
+| Governed surface | The declared prose set the prose scan reads: `.opencode/agents/**`, `.opencode/commands/**`, `.ai/rules/**`, `doc/guides/**`, the root `AGENTS.md` and its `CLAUDE.md` symlink, and `scripts/install.sh`. |
 | Pinned base | The full-SHA commit at which a source file is exempt from the post-base fence; the baseline and the exported constant hold it in lockstep. |
 | Allow-list | The exact, path-enumerated set of baseline entries that the whole-tree head proof accepts, each classified into one of the four categories. |
 | Shrink-only | A baseline that may lose entries but gains one only through review with a reason. |

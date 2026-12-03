@@ -10,11 +10,11 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
-const pm = read(".opencode/agent/pm.md");
-const coder = read(".opencode/agent/coder.md");
-const committer = read(".opencode/agent/committer.md");
-const commitCommand = read(".opencode/command/commit.md");
-const runPlan = read(".opencode/command/run-plan.md");
+const pm = read(".opencode/agents/pm.md");
+const coder = read(".opencode/agents/coder.md");
+const committer = read(".opencode/agents/committer.md");
+const commitCommand = read(".opencode/commands/commit.md");
+const runPlan = read(".opencode/commands/run-plan.md");
 
 describe("TC-ADOPT-001 PM and coder use the phase family and commit primitive", () => {
   test("PM completes phases through phase complete and reads through phase list", () => {
@@ -68,14 +68,14 @@ describe("TC-ADOPT-002 the committer is a thin executor", () => {
 });
 
 describe("coordination role conformance", () => {
-  const ceo = read(".opencode/agent/ceo.md");
-  const reviewer = read(".opencode/agent/reviewer.md");
-  const readiness = read(".opencode/agent/readiness-reviewer.md");
-  const docSyncer = read(".opencode/agent/doc-syncer.md");
-  const specWriter = read(".opencode/agent/spec-writer.md");
-  const testPlanWriter = read(".opencode/agent/test-plan-writer.md");
-  const prManager = read(".opencode/agent/pr-manager.md");
-  const reviewFeedback = read(".opencode/agent/review-feedback-applier.md");
+  const ceo = read(".opencode/agents/ceo.md");
+  const reviewer = read(".opencode/agents/reviewer.md");
+  const readiness = read(".opencode/agents/readiness-reviewer.md");
+  const docSyncer = read(".opencode/agents/doc-syncer.md");
+  const specWriter = read(".opencode/agents/spec-writer.md");
+  const testPlanWriter = read(".opencode/agents/test-plan-writer.md");
+  const prManager = read(".opencode/agents/pr-manager.md");
+  const reviewFeedback = read(".opencode/agents/review-feedback-applier.md");
 
   test("the coordinator uses merge, closeout, status, and queue plan", () => {
     for (const token of [

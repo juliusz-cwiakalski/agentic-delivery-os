@@ -113,12 +113,12 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
       committed: {
         "doc/guides/removed.md": "removed\n",
         "packages/core/src/removed.ts": "removed\n",
-        ".opencode/command/removed.md": "removed\n",
+        ".opencode/commands/removed.md": "removed\n",
       },
       deleted: [
         "doc/guides/removed.md",
         "packages/core/src/removed.ts",
-        ".opencode/command/removed.md",
+        ".opencode/commands/removed.md",
       ],
     });
     try {
@@ -129,7 +129,7 @@ describe("TC-CHGSET-006..009 release-affecting areas, unknown paths, deletions, 
       expect(read.changedPaths).toHaveLength(3);
       expect(read.changedPaths).toContain("doc/guides/removed.md");
       expect(read.changedPaths).toContain("packages/core/src/removed.ts");
-      expect(read.changedPaths).toContain(".opencode/command/removed.md");
+      expect(read.changedPaths).toContain(".opencode/commands/removed.md");
 
       const docsOnly = mod.classifyChangedPaths(["doc/guides/removed.md"], []);
       expect(docsOnly.classification).toBe("documentation-only");
@@ -301,7 +301,7 @@ describe("TC-CHGSET-013 classification is independent of path order and duplicat
     const mixed = [
       "doc/guides/x.md",
       "packages/core/src/x.ts",
-      ".opencode/agent/coder.md",
+      ".opencode/agents/coder.md",
       "scripts/checks/y.ts",
       "README.md",
     ];

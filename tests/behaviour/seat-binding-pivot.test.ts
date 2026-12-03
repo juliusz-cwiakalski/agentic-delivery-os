@@ -58,7 +58,7 @@ import { buildWideTreeStore, WIDE_TREE_ADVISOR_AGENT } from "../fixtures/seat-bi
 const ROOT = process.cwd();
 
 const checkoutAgents = (): readonly string[] =>
-  readdirSync(join(ROOT, ".opencode/agent"))
+  readdirSync(join(ROOT, ".opencode/agents"))
     .filter((entry) => entry.endsWith(".md"))
     .map((entry) => entry.slice(0, -3))
     .sort();

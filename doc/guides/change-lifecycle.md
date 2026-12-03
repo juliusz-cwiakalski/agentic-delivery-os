@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418"]
 ---
 
 # Change Lifecycle
@@ -457,7 +457,7 @@ flowchart TD
 > through the `merge` primitive. The CEO **must merge, not yield** — a
 > ready, approved, PM-finalized PR is merged, not deferred indefinitely. Note
 > the per-ticket engine never merges: `deliver-ticket.sh` returns `pr-open`.
-> See `.opencode/agent/ceo.md` for the autonomous delivery model, and
+> See `.opencode/agents/ceo.md` for the autonomous delivery model, and
 > [delivery-modes.md](delivery-modes.md) for the canonical modes guide and
 > behavioral invariants (INV-DM-1..6).
 

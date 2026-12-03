@@ -84,7 +84,7 @@ readonly MEMORY_TEMPLATES=(
 # The three carriers that state the bootstrap write allowlist. The CANONICAL
 # entry text is the bootstrapper prompt's list-form entry; the guide and the
 # feature spec adopt it verbatim.
-readonly BOOTSTRAP_PROMPT_FILE="${REPO_ROOT}/.opencode/agent/bootstrapper.md"
+readonly BOOTSTRAP_PROMPT_FILE="${REPO_ROOT}/.opencode/agents/bootstrapper.md"
 readonly BOOTSTRAP_SPEC_FILE="${REPO_ROOT}/doc/spec/features/feature-bootstrapper.md"
 
 # Golden allowlist entry set: the 21 pre-change entries plus the memory root
@@ -322,7 +322,7 @@ if [[ -f "${BOOTSTRAP_PROMPT_FILE}" && -f "${BOOTSTRAP_SPEC_FILE}" ]]; then
   grep -qF "reopen Phase 5" <<< "${_guide_p6}" \
     || emit_error "inception guide Phase 6 does not state the fail-and-reopen path for memory artifacts"
 else
-  emit_error "Check 7 carriers missing: .opencode/agent/bootstrapper.md or doc/spec/features/feature-bootstrapper.md"
+  emit_error "Check 7 carriers missing: .opencode/agents/bootstrapper.md or doc/spec/features/feature-bootstrapper.md"
 fi
 
 # --- Verdict -----------------------------------------------------------------

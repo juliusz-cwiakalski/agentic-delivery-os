@@ -474,18 +474,18 @@ clone_or_update_repo() {
 }
 
 install_global_files() {
-  local -r agent_src="${ADOS_REPO_DIR}/.opencode/agent"
-  local -r command_src="${ADOS_REPO_DIR}/.opencode/command"
+  local -r agent_src="${ADOS_REPO_DIR}/.opencode/agents"
+  local -r command_src="${ADOS_REPO_DIR}/.opencode/commands"
   
   # Install for OpenCode
   if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
-    local -r agent_dest="${OPENCODE_GLOBAL_DIR}/agent"
-    local -r command_dest="${OPENCODE_GLOBAL_DIR}/command"
+    local -r agent_dest="${OPENCODE_GLOBAL_DIR}/agents"
+    local -r command_dest="${OPENCODE_GLOBAL_DIR}/commands"
 
     # shellcheck disable=SC2088  # 2nd arg is a cosmetic log label; tilde is intentional
-    ensure_dir "${agent_dest}" "~/.config/opencode/agent"
+    ensure_dir "${agent_dest}" "~/.config/opencode/agents"
     # shellcheck disable=SC2088
-    ensure_dir "${command_dest}" "~/.config/opencode/command"
+    ensure_dir "${command_dest}" "~/.config/opencode/commands"
 
     # Copy agent definitions
     if [[ -d "${agent_src}" ]]; then
@@ -494,7 +494,7 @@ install_global_files() {
         [[ -f "${agent_file}" ]] || continue
         local name
         name="$(basename "${agent_file}")"
-        copy_file_with_diff "${agent_file}" "${agent_dest}/${name}" "agent/${name}"
+        copy_file_with_diff "${agent_file}" "${agent_dest}/${name}" "agents/${name}"
       done
     else
       log_warn "Agent source directory not found: ${agent_src}"
@@ -507,7 +507,7 @@ install_global_files() {
         [[ -f "${cmd_file}" ]] || continue
         local name
         name="$(basename "${cmd_file}")"
-        copy_file_with_diff "${cmd_file}" "${command_dest}/${name}" "command/${name}"
+        copy_file_with_diff "${cmd_file}" "${command_dest}/${name}" "commands/${name}"
       done
     else
       log_warn "Command source directory not found: ${command_src}"
@@ -621,14 +621,14 @@ resolve_source_dir() {
     local script_dir
     script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
     local candidate="${script_dir}/.."
-    if [[ -f "${candidate}/AGENTS.md" && -d "${candidate}/.opencode/agent" ]]; then
+    if [[ -f "${candidate}/AGENTS.md" && -d "${candidate}/.opencode/agents" ]]; then
       printf '%s' "$(cd "${candidate}" && pwd -P)"
       return 0
     fi
   fi
 
   # 3. Global install location
-  if [[ -d "${ADOS_REPO_DIR}/.opencode/agent" ]]; then
+  if [[ -d "${ADOS_REPO_DIR}/.opencode/agents" ]]; then
     printf '%s' "${ADOS_REPO_DIR}"
     return 0
   fi
@@ -1198,8 +1198,8 @@ File handling (--local mode):
 
 Installation targets:
   OpenCode (default):
-    --global: ~/.config/opencode/agent/ and ~/.config/opencode/command/
-    --local:  ./.opencode/agent/ and ./.opencode/command/
+    --global: ~/.config/opencode/agents/ and ~/.config/opencode/commands/
+    --local installs no OpenCode definitions (repository docs and scripts only)
   Claude Code:
     --tool claude is DEPRECATED. Use Claude Code's plugin system instead:
       /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os
