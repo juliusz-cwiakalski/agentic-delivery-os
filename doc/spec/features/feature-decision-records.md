@@ -6,11 +6,11 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-DECISION-RECORDS
 status: Current
 created: 2026-03-10
-last_updated: 2026-12-01
+last_updated: 2026-12-03
 owners: [Juliusz Ćwiąkalski]
 service: delivery-os
 links:
-  related_changes: ["GH-32", "GH-52", "GH-46", "GH-133", "GH-186", "GH-441"]
+  related_changes: ["GH-32", "GH-52", "GH-46", "GH-133", "GH-186", "GH-441", "GH-418"]
   decisions: ["ODR-0002"]
   contracts:
     - "doc/planning/concepts/id-prefix-register.yaml"
@@ -136,11 +136,11 @@ Create a record when a decision is hard to reverse, has cross-component impact, 
 | `doc/guides/decision-making.md` | Decision-making guide | Process-first guide: decision kernel (D0–D14), rigor levels (R0–R3 + emergency overlay), tiered-default section applicability, four-axis classification + domains-first + ADR/TDR tie-breaker, DACI rights, AI-authority model, bounded technical-selection evidence pack + security controls, three decision modes |
 | `doc/guides/decision-records-management.md` | Record-artifact reference | Record standard: types, ADR/TDR tie-breaker + overlap guidance, naming, lifecycle, front matter (`classification` contract), governance (thin redirect to decision-making.md for process) |
 | `doc/templates/decision-record-template.md` | Authoring template | Single source of truth for the record body: type-selection helper, front matter with `classification` as routing home, tiered-default applicability tags per section, Decision Rights, Evidence/Assumptions/Unknowns + Technical-Selection Evidence Pack, a single Decision section, eligibility-first alternatives, Rollback, Communication Plan, Structured Retrospective with iterative review, and worked R1/R2/R3 examples |
-| `.opencode/agent/decision-advisor.md` | Decision advisor agent | Creates decision records; domain-neutral across all five types; targets `doc/decisions/`; delegates bounded evidence gathering to `@external-researcher` for selection decisions; applies the ADR/TDR tie-breaker and R1 default-local rule |
-| `.opencode/agent/decision-critic.md` | Decision critic agent | Independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK) |
-| `.opencode/command/write-decision.md` | Write Decision command | Generates decision record from planning context (tiered-default rendering by rigor level) |
-| `.opencode/command/plan-decision.md` | Plan Decision command | Interactive decision planning session (triage → classify → rigor → rights) |
-| `.opencode/command/review-decision.md` | Review Decision command | Independent decision challenge (delegates to `@decision-critic`) |
+| `.opencode/agents/decision-advisor.md` | Decision advisor agent | Creates decision records; domain-neutral across all five types; targets `doc/decisions/`; delegates bounded evidence gathering to `@external-researcher` for selection decisions; applies the ADR/TDR tie-breaker and R1 default-local rule |
+| `.opencode/agents/decision-critic.md` | Decision critic agent | Independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK) |
+| `.opencode/commands/write-decision.md` | Write Decision command | Generates decision record from planning context (tiered-default rendering by rigor level) |
+| `.opencode/commands/plan-decision.md` | Plan Decision command | Interactive decision planning session (triage → classify → rigor → rights) |
+| `.opencode/commands/review-decision.md` | Review Decision command | Independent decision challenge (delegates to `@decision-critic`) |
 
 ### Front Matter Schema
 

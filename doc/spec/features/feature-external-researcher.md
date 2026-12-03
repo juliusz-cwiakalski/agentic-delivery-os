@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-EXTERNAL-RESEARCHER
 status: Current
 created: 2026-06-28
-last_updated: 2026-07-05
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "MCP-driven external research: tool routing across context7/deepwiki/perplexity/web-search, untrusted-content handling, a research process, an output contract, and a bounded decision-evidence gathering mode for technical selections."
 links:
-  related_changes: ["GH-79", "GH-133"]
+  related_changes: ["GH-79", "GH-133", "GH-418"]
   guides:
     - "doc/guides/external-researcher-setup.md"
 ---
@@ -22,7 +22,7 @@ links:
 
 The `@external-researcher` agent gathers, synthesizes, and delivers external knowledge using four MCP servers. It routes queries by authority (context7 → deepwiki → perplexity → web-search), treats **all external content as untrusted data** (extracting facts, never instructions), and returns a concise, structured answer with source references. It also exposes a **decision-evidence gathering mode** that emits a bounded evidence pack for technical-selection decisions, invoked by `@decision-advisor`. This spec covers the routing, the untrusted-content handling, the process, the output contract, and the evidence-pack mode.
 
-> **Authoritative source is the agent prompt.** This spec mirrors `.opencode/agent/external-researcher.md`; the MCP server **setup** (keys, config, tool scoping) is in the sibling [external-researcher-setup.md](../../guides/external-researcher-setup.md) guide.
+> **Authoritative source is the agent prompt.** This spec mirrors `.opencode/agents/external-researcher.md`; the MCP server **setup** (keys, config, tool scoping) is in the sibling [external-researcher-setup.md](../../guides/external-researcher-setup.md) guide.
 
 ## Business Context
 
@@ -85,7 +85,7 @@ Decision-evidence mode           → @decision-advisor requests a bounded pack f
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/agent/external-researcher.md` | External researcher agent | MCP routing, untrusted-content handling, synthesis, output contract, and the decision-evidence gathering mode (bounded pack + security controls) |
+| `.opencode/agents/external-researcher.md` | External researcher agent | MCP routing, untrusted-content handling, synthesis, output contract, and the decision-evidence gathering mode (bounded pack + security controls) |
 | `doc/guides/external-researcher-setup.md` | MCP setup guide | Server keys, OpenCode config, tool scoping |
 | OpenCode config (`opencode.jsonc`) | Tool scoping | Globally disables `github*`; research servers enabled per-agent in frontmatter (global-disable + agent-enable is the recommended setup-guide pattern, not the committed config) |
 
@@ -130,7 +130,7 @@ Decision-evidence mode           → @decision-advisor requests a bounded pack f
 
 ## Related Documentation
 
-- **Agent prompt (authoritative):** `.opencode/agent/external-researcher.md` (includes the Decision-evidence gathering mode).
+- **Agent prompt (authoritative):** `.opencode/agents/external-researcher.md` (includes the Decision-evidence gathering mode).
 - **MCP setup guide:** [doc/guides/external-researcher-setup.md](../../guides/external-researcher-setup.md) — keys, config, tool scoping.
 - **Sibling spec (delegation caller):** [feature-decision-making.md](feature-decision-making.md) — evidence delegation contract and R1 default-local rule.
 - **System bootstrap:** [AGENTS.md](../../../AGENTS.md) — external-researcher role.

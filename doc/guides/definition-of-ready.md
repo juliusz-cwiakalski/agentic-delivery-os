@@ -9,12 +9,12 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable mirror of the Definition of Ready gate (dor_check) that runs before delivery."
 links:
-  related_changes: ["GH-226"]
+  related_changes: ["GH-226", "GH-418"]
 ---
 
 # Definition of Ready (DoR)
 
-> **The authoritative Definition of Ready lives in the `@readiness-reviewer` agent prompt (`.opencode/agent/readiness-reviewer.md`). This guide is a human-readable mirror; where they differ, the prompt wins.** Enforcement detail (facet rubrics, verdict record schema, severity taxonomy) is not duplicated here — see the prompt.
+> **The authoritative Definition of Ready lives in the `@readiness-reviewer` agent prompt (`.opencode/agents/readiness-reviewer.md`). This guide is a human-readable mirror; where they differ, the prompt wins.** Enforcement detail (facet rubrics, verdict record schema, severity taxonomy) is not duplicated here — see the prompt.
 
 The Definition of Ready is a **pre-delivery gate** (`dor_check`, phase 5 of the [change lifecycle](change-lifecycle.md)). Before any code is written, `@pm` delegates to `@readiness-reviewer`, which adversarially critiques the change's **spec + test-plan + plan together against the source ticket** and emits a `READY` or `NOT_READY` verdict. Its goal is to catch gaps, contradictions, and unstated assumptions early — when they are cheap to fix — rather than discovering them during delivery or review.
 
@@ -79,7 +79,7 @@ The lifecycle has two gated acceptance checks that mirror each other, bracketing
 
 | Gate | Phase | Agent | Command | Authority |
 |------|-------|-------|---------|-----------|
-| **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | this guide (mirror); `.opencode/agent/readiness-reviewer.md` is authoritative |
+| **Definition of Ready** (before code) | `dor_check` | `@readiness-reviewer` | `/check-readiness` | this guide (mirror); `.opencode/agents/readiness-reviewer.md` is authoritative |
 | **Definition of Done** (after code) | `dod_check` | `@reviewer` (review) → `@pm` (final check) | `/review` | [definition-of-done.md](definition-of-done.md) (mirror); `.ai/agent/code-review-instructions.md` extends it repository-locally |
 
 DoR critiques **artifacts vs the ticket** before implementation; DoD verifies **implementation vs the spec/plan** after implementation. Together they make the workflow deterministic: gaps are caught at the cheapest moment.
@@ -89,4 +89,4 @@ DoR critiques **artifacts vs the ticket** before implementation; DoD verifies **
 - [Change Lifecycle](change-lifecycle.md) — full 11-phase workflow; `dor_check` is phase 5.
 - [Definition of Done](definition-of-done.md) — the mirror gate that runs after implementation; `dod_defined` is one of the DoR facets.
 - [Agents & Commands Guide](opencode-agents-and-commands-guide.md) — manual `/check-readiness` placement.
-- `.opencode/agent/readiness-reviewer.md` — **authoritative** DoR prompt (facet rubrics, verdict schema, override rules, decision routing).
+- `.opencode/agents/readiness-reviewer.md` — **authoritative** DoR prompt (facet rubrics, verdict schema, override rules, decision routing).

@@ -370,4 +370,4 @@ For automated creation, use `/plan-decision` to shape the decision context, then
 - [Decision Record Template](../templates/decision-record-template.md)
 - [Decision Records Directory](../decisions/)
 - [Documentation Handbook](../documentation-handbook.md) — §3 standard tree, §6 lifecycle
-- [`@decision-advisor` Agent](../../.opencode/agent/decision-advisor.md) — decision workflow
+- [`@decision-advisor` Agent](../../.opencode/agents/decision-advisor.md) — decision workflow

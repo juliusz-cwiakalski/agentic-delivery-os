@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-AGENTS-AND-COMMANDS
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
-summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions, a precise two-layer model-configuration mechanism, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow (including the changeset-before-the-first-gate-run order the delivery and gate surfaces state, with the neutral runner carrying no guidance rule), and the deterministic prompt, help/guide, and document conformance scans that enforce them."
+summary: "The .opencode/ agent and command system is the product: a single source of truth for tool definitions under the harness's current agents/ and commands/ layout with wholly-V2 frontmatter, a precise two-layer model-configuration mechanism, the V1-frontmatter invariant and harness-resolution fixture that prove no declared restriction can be silently lost, a no-hand-edit discipline for generated multi-tool plugins, the delivery-integration invariants the lifecycle prompts follow (including the changeset-before-the-first-gate-run order the delivery and gate surfaces state, with the neutral runner carrying no guidance rule), and the deterministic prompt, help/guide, and document conformance scans that enforce them."
 links:
-  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-422", "GH-434", "GH-423"]
+  related_changes: ["GH-79", "GH-242", "GH-239", "GH-241", "GH-286", "GH-288", "GH-290", "GH-313", "GH-297", "GH-296", "GH-287", "GH-298", "GH-299", "GH-295", "GH-346", "GH-350", "GH-366", "GH-412", "GH-416", "GH-422", "GH-434", "GH-423", "GH-418"]
   related_decisions: ["TDR-0083"]
   guides:
     - "doc/guides/opencode-model-configuration.md"
@@ -21,7 +21,7 @@ links:
 
 ## Overview
 
-The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/command/*.md`) **are the product** of ADOS. The repository maintains a single source of truth for all tool definitions, from which a Claude Code plugin (`.ados-claude/`) is generated. This spec covers the inventory, the single-source-of-truth discipline, the **two-layer model-configuration mechanism** (which must be understood precisely and not conflated), and authoring discipline.
+The agents and their prompt definitions (`.opencode/agents/*.md`, `.opencode/commands/*.md`) **are the product** of ADOS. The repository maintains a single source of truth for all tool definitions, from which a Claude Code plugin (`.ados-claude/`) is generated. This spec covers the inventory, the current layout and wholly-V2 frontmatter, the **two-layer model-configuration mechanism** (which must be understood precisely and not conflated), the V1-frontmatter invariant and the harness-resolution fixture that prove the declarations the files carry are the ones the harness loads, and authoring discipline.
 
 > **Canonical inventory and conventions.** The agent/command inventory (one-line purpose per tool) is in [AGENTS.md](../../../AGENTS.md) ("Agent team" + "Commands") and [.opencode/README.md](../../../.opencode/README.md). This spec does **not** re-list all agents; it documents the *system* and points to the inventory.
 
@@ -42,12 +42,66 @@ The agents and their prompt definitions (`.opencode/agent/*.md`, `.opencode/comm
 
 ### Capabilities
 
-- **Single source of truth (F-1):** `.opencode/` is canonical. Agents live in `.opencode/agent/*.md`; commands in `.opencode/command/*.md`. The generated Claude Code plugin (`.ados-claude/`) is a build artifact — **never hand-edited**. See [AGENTS.md](../../../AGENTS.md) ("Multi-tool support") and the sibling spec [feature-claude-plugin-generation.md](feature-claude-plugin-generation.md) for the generation mechanism.
+- **Single source of truth (F-1):** `.opencode/` is canonical. Agents live in `.opencode/agents/*.md`; commands in `.opencode/commands/*.md`. The generated Claude Code plugin (`.ados-claude/`) is a build artifact — **never hand-edited**. See [AGENTS.md](../../../AGENTS.md) ("Multi-tool support") and the sibling spec [feature-claude-plugin-generation.md](feature-claude-plugin-generation.md) for the generation mechanism.
 - **Agent/command inventory (F-2):** Agents perform roles (orchestration, artifact creation, implementation, verification, documentation/release, specialized); commands are thin entry points that delegate to agents. Authoritative inventory: [AGENTS.md](../../../AGENTS.md) ("Agent team" + "Commands") and [.opencode/README.md](../../../.opencode/README.md).
-- **Frontmatter (F-3):** Each `.md` carries frontmatter (`description`, `mode`, and an optional `claude:` block). See the model-configuration mechanism below.
-- **Authoring/tuning discipline (F-4):** Creating or modifying agents/commands is delegated to `@toolsmith` (by reference — see `.opencode/agent/toolsmith.md`), which specializes in prompt engineering and model-format-aware design. Hand-editing is discouraged; related tools are tuned together because agents hand off to each other.
+- **Frontmatter (F-3):** Each `.md` carries wholly-V2 frontmatter under the harness's current schema (`description`, `mode`, an optional `claude:` block, and a `permissions` rule list for agents; `subagent` instead of `subtask` for commands). No file mixes V1 and V2 keys; see [Definition layout and wholly-V2 frontmatter](#definition-layout-and-wholly-v2-frontmatter) and the model-configuration mechanism below.
+- **Authoring/tuning discipline (F-4):** Creating or modifying agents/commands is delegated to `@toolsmith` (by reference — see `.opencode/agents/toolsmith.md`), which specializes in prompt engineering and model-format-aware design. Hand-editing is discouraged; related tools are tuned together because agents hand off to each other.
 - **Delivery-integration invariants (F-9):** Lifecycle commits route through the `commit` primitive or the thin `@committer`; phase state is written only through the `phase` family; the PR URL is a pm-notes `notes:` entry.
 - **Milestone rules in the prompts (F-10):** The `@pm` prompt requires a milestone, resolved from the product's existing milestone set, on every created ticket and verifies the attachment at intake before artifact phases; agents never create a milestone autonomously. The `@spec-writer` prompt requires `change.milestone` in change-spec front matter. The `@bootstrapper` prompt's tracker-instruction guidance generates a Milestone Attachment section (convention, attachment at creation from the existing set, no autonomous creation, intake verification, capture exemption) so a bootstrapped repository inherits the rule. The repository-specific milestone set, resolution rule, label vocabulary, and intake verification live in `.ai/agent/pm-instructions.md`. The `@pm` surface also carries the change-record `branch` declaration obligation (F-1's authoring rule): a change record declares its branch — a top-level key on the pm-notes document, capped at 256 characters, equal to the branch's delivery-request source ref — when the change is opened, and `.ai/agent/pm-instructions.md` states the obligation with the cap and the closed refusal vocabulary. The operating rule is documented in [Milestone Governance](feature-milestone-governance.md).
+
+### Definition Layout and Wholly-V2 Frontmatter
+
+The definition directories are the harness's current plural layout:
+
+- Agents: `.opencode/agents/<name>.md`, one file per agent, 25 files.
+- Commands: `.opencode/commands/<name>.md`, one file per command, 20 files.
+- File basenames are unchanged, so path-derived agent and command IDs are unchanged. No file sets `name`. The singular `agent/` and `command/` directories under `.opencode/` do not exist in this repository.
+
+Every definition file is wholly V2. The harness reads a file as one format: a file that uses any of `permissions`, `request`, `system`, or `disabled` is read as V2, and its V1 fields are ignored. A file that keeps a V1 field beside a V2 key therefore loads in a mixed mode where the V1 field stops applying. The conversion removes the mixed mode entirely.
+
+| V1 form | V2 form | Rule |
+|---|---|---|
+| `tools` map | `permissions` | One ordered rule per distinct mapped action; `bash`→`shell`, `task`→`subagent`, `write`/`patch`→`edit`; the last matching rule wins |
+| `permission` map | `permissions` | Flattened in declared order and appended after the `tools` rules |
+| `prompt` | `system` | Rename; the Markdown body already is the system prompt |
+| `disable` | `disabled` | Rename |
+| `maxSteps` | `steps` | Rename |
+| `variant` | joined into `model` as `provider/model#variant` | — |
+| `temperature`, `top_p`, `reasoningEffort`, `textVerbosity`, `effort` | dropped | Inert today (see below) |
+| command `subtask` | command `subagent` | Same boolean; the V2 native name |
+
+Two V1 declarations collapse to one V2 `edit` action. When they disagree, the conversion keeps the effect the harness's V1 translation already yields — for `image-generator`, `write: true` beside `edit: false` resolves to `edit deny`, and the conversion preserves that resolved denial rather than widening it to allow. The `ceo-assistant` ordering is load-bearing and preserved exactly: the `subagent *` deny precedes the `subagent external-researcher` allow, and inside each of `read` and `edit` the secret-file denies precede the `*.env.example` allow.
+
+**Sampling fields are inert.** Under the supported harness the V1 sampling fields (`temperature`, `top_p`, `reasoningEffort`, `textVerbosity`, `effort`) are preserved in the agent's inert `request.body` but are not sent with model requests; active sampling lives only on a model variant. The repository binds each agent's model at runtime from the committed configuration's per-agent variable reference, and appending a variant would change that binding. The fields are therefore dropped, and dropping them changes no model request. `steps` is a current field and stays.
+
+### The V1-Frontmatter Invariant
+
+A deterministic repository check, `scripts/checks/v1-frontmatter.ts`, is the gate that prevents a V1-format file from reappearing. It scans `.opencode/agents` and `.opencode/commands` recursively for every `*.md` and refuses any file that still carries a V1-format key of its file class (agents: `tools`, `permission`, `prompt`, `disable`, `maxSteps`, `temperature`, `top_p`, `reasoningEffort`, `textVerbosity`, `effort`, `variant`, `subtask`; commands: `subtask`, `variant`). Detection is top-level frontmatter keys only, so a nested `claude.model` is not a key of the file. It is non-vacuous: an absent or empty scan root is a finding, and a surviving singular definition directory is a finding. Findings sort by path, then line, then key, and two runs on the same tree are identical; it needs no network and no harness binary.
+
+The invariant is a repository check, not a product surface. It adds no row to the product error table, changes no product error identity, and changes no result-contract page; its failure labels appear only in its own stderr and its tests. It runs once in the aggregate `pnpm check` chain immediately after the prompt-conformance scan, and as its own step in the CI `ts-invariants` job, with no bypass. A committed mutation test copies the tree, injects one V1 key into one agent and one command, and asserts exactly those two findings.
+
+Because the gate fails on a V1 key and the conversion produces no V1 key, **no declared restriction can be silently lost**: a file that regresses to V1 fails the gate, and a file that mixes the formats is caught by the fixture below.
+
+### The Harness-Resolution Fixture
+
+The invariant and the static test cannot prove that the harness's loader applies the declarations. A reference-host harness-resolution fixture does. It is delivered in three parts under `scripts/checks/agent-resolution/`:
+
+- `compare.ts` — the pure comparator/validator; it takes the resolved-agents JSON, the committed golden, the scratch home, and the copied definition bodies, and returns findings. No I/O, no harness invocation.
+- `fixture.ts` — the runner. It creates its own scratch project under `--scratch` (fixed POSIX default `/tmp`, independent of `TMPDIR`), points `HOME`, the `XDG_*` roots, and `OPENCODE_DB` at scratch directories so neither the developer's global configuration nor the checkout's own configuration is read, copies `.opencode/agents`, always writes a synthetic `control.md` (mode `all`, no `permissions`), invokes `opencode --standalone debug agents`, parses the output, calls the comparator, writes the filtered evidence artifact, and implements the exit contract. It refuses (exit 3) any `--scratch` root inside the repository or under an ancestor `.opencode`.
+- `tests/checks/agent-resolution-fixture.test.ts` — the CI-visible mutation proof for the comparator: six distinct failing arms (removed rule, V1-fields-ignored skeleton, dropped file/roster, ambient id, changed mode, changed body) and one passing corner (*N* = 0 equals control, the guard against `slice(-0)`).
+
+The declaration source is the committed golden `tests/fixtures/agent-permissions/roster.json`, never the file under test. The fixture sits in a subdirectory so the CI topology scan and the aggregate chain do not require it, exactly as the `scripts/checks/changeset/` classifier subdirectory is outside that scan; it is a reference-host acceptance step, not part of `bun test` discovery or `pnpm check`, because CI carries no harness binary. It covers agents only: `opencode --standalone debug agents` exposes no command resolution surface, so command `subagent` equivalence is proven by the static test and the harness contract.
+
+The declaration oracle compares three slices for a custom agent with *N* > 0 declared rules: `resolved.slice(0, 4)` equals the control's 4-rule prefix; `resolved.slice(4, 4 + N)` equals the golden's ordered expected rules after normalizing the scratch home prefix to `~` on both sides; and `resolved.slice(4 + N)` equals the control's 2-rule tail. For *N* = 0 the whole array equals the control's. The comparison never uses `slice(-N)`, because `slice(-0)` returns the whole array; the `N = 0` corner is the guard against that. Effects are compared as `effect` values (`allow`, `deny`, `ask`), not V1 booleans. The mode, `hidden`, `steps`, and trimmed `system` are compared against the golden as well. The exit contract is `0` green, `1` mismatch, `2` harness binary missing (the only skippable arm, under `--allow-skip`), and `3` for an invocation, parse, timeout, `--scratch`-refusal, non-matching `--mutate` target, or surviving-process failure, never skippable.
+
+**Verified harness skeleton (reference host, `opencode v2.3.2`).** `opencode --standalone debug agents` works before and after the subcommand, exits 0, writes no stderr, and leaves no process. A native-V2 synthetic agent declaring *N* rules resolves `4 + N + 2`: the 4-rule default prefix (`*|*|allow`, `read|*.env|ask`, `read|*.env.*|ask`, `read|*.env.example|allow`), the *N* declared rules in order, then the 2-rule harness-fixed tail (`browser|*|deny`, `skill|browser|deny`). A control agent with no `permissions` resolves exactly the 6 prefix+tail rules. `~/.kube/*` resolves to `<scratch HOME>/.kube/*`. The isolated resolved id set for a scratch project holding the 25 definitions is the 25 plus the 7 built-ins (`build`, `compaction`, `explore`, `general`, `plan`, `summary`, `title`), and the fixture adds the synthetic `control`; `build` and `plan` carry extra rules, so the prefix/tail assertion applies to custom agents only.
+
+Two mixed-format behaviours are verified harness facts:
+
+- **V1 `tools` beside a V2 key.** The harness reads the file as V2, ignores its V1 fields, and the agent still resolves with only the 6-rule skeleton. The fixture then exits 1 on the declared block, naming the agent and the first golden rule it did not load.
+- **A singular `permission:` key holding an array.** The harness drops the whole file, exits 0, and logs only a warning. The fixture exits 1 on the missing roster agent.
+
+Both behaviours are why a declaration, not only a file, is compared.
 
 ### The Two-Layer Model-Configuration Mechanism (F-5) — must be understood precisely
 
@@ -55,7 +109,7 @@ Model assignment is split across two **independent** layers. Conflating them is 
 
 | Layer | Where | What it controls | Mechanism |
 |-------|-------|------------------|-----------|
-| **Claude-Code build-time hint** | `.opencode/agent/*.md` frontmatter `claude.model` (`opus` \| `sonnet` \| `haiku`) | Which model the *generated* Claude Code plugin assigns to that agent | Consumed by `scripts/build-claude-plugin.sh`, which reads `claude.model` (defaulting to `sonnet`) and writes a `model:` line into `.ados-claude/agents/<name>.md` |
+| **Claude-Code build-time hint** | `.opencode/agents/*.md` frontmatter `claude.model` (`opus` \| `sonnet` \| `haiku`) | Which model the *generated* Claude Code plugin assigns to that agent | Consumed by `scripts/build-claude-plugin.sh`, which reads `claude.model` (defaulting to `sonnet`) and writes a `model:` line into `.ados-claude/agents/<name>.md` |
 | **OpenCode-effective runtime model** | OpenCode config files (`opencode*.jsonc`) | Which model actually runs the agent under OpenCode at runtime | Per-agent `agent.<name>.model` keys in the OpenCode config layer |
 
 Key facts (authoritative: `.opencode/opencode.jsonc`, [doc/guides/opencode-model-configuration.md](../../guides/opencode-model-configuration.md), [AGENTS.md](../../../AGENTS.md) "Multi-tool support"):
@@ -71,7 +125,7 @@ Key facts (authoritative: `.opencode/opencode.jsonc`, [doc/guides/opencode-model
 
 To change an agent, command, model assignment, or plugin behavior:
 
-1. Edit only `.opencode/agent/*.md` or `.opencode/command/*.md` (the source).
+1. Edit only `.opencode/agents/*.md` or `.opencode/commands/*.md` (the source).
 2. Run `scripts/build-claude-plugin.sh` to regenerate `.ados-claude/`.
 3. Commit source **and** generated output **together** (the 1:1 invariant).
 4. CI verifies the generated plugin is current and fails if stale.
@@ -95,16 +149,18 @@ The lifecycle prompts are product code and follow these invariants. They are mac
 
 ### Prompt and document conformance (F-9)
 
-Three deterministic checks enforce the invariants and keep them from decaying after a change lands.
+Four deterministic checks enforce the invariants and keep them from decaying after a change lands.
 
 | Check | Scope | Failure |
 |---|---|---|
-| `scripts/checks/prompt-conformance.ts` (`pnpm check:prompt`) | Every `.md` under the declared scan roots `.opencode/agent` and `.opencode/command`, plus the required/forbidden phrase inventory in `tests/fixtures/prompt-inventory/lifecycle.json` | A non-negated line matching a rule, a missing required phrase, a forbidden literal, or a retired literal from `tests/fixtures/prompt-inventory/retained-retired.json` |
-| `scripts/checks/help-guide-coverage.ts` (`pnpm check:help`) | The `PROMPT_REQUIRED_COMMANDS` set against `tests/fixtures/help-guide/coverage.json` and one reference page per command, resolved through the per-command page root: the M1 pages under `doc/planning/oss-tooling/milestones/m1/commands/` (which also serve the `provider` family), the `verify-change` page for `verify`, the M2 pages under `doc/planning/oss-tooling/milestones/m2/commands/` for `projects`, `repos`, `events`, `board`, `ceremony`, `retro`, `steer`, `metrics`, and `supervise`, and the M4 pages for `products`, `clones`, `install`, `loop`, `push`, and `sync` | A missing command row, a missing page, a page without `--help` or `--version`, a missing entrypoint page, or an inventory row naming a non-prompt-required command || `tests/checks/doc-conformance.test.ts` | The change spec's §16.1.1 stale/required phrase table (the single source for named phrases) over the affected `doc/spec/features/**` pages, plus the reconciled guides, man page, and reference pages | A stale phrase still present or a required current-truth phrase missing |
+| `scripts/checks/prompt-conformance.ts` (`pnpm check:prompt`) | Every `.md` under the declared scan roots `.opencode/agents` and `.opencode/commands`, plus the required/forbidden phrase inventory in `tests/fixtures/prompt-inventory/lifecycle.json` | A non-negated line matching a rule, a missing required phrase, a forbidden literal, or a retired literal from `tests/fixtures/prompt-inventory/retained-retired.json` |
+| `scripts/checks/v1-frontmatter.ts` | Every `*.md` under `.opencode/agents` and `.opencode/commands`, recursively; non-vacuous on an absent or empty root and on a surviving singular directory | A V1-format key in a converted file, or a legacy/missing layout root |
+| `scripts/checks/help-guide-coverage.ts` (`pnpm check:help`) | The `PROMPT_REQUIRED_COMMANDS` set against `tests/fixtures/help-guide/coverage.json` and one reference page per command, resolved through the per-command page root: the M1 pages under `doc/planning/oss-tooling/milestones/m1/commands/` (which also serve the `provider` family), the `verify-change` page for `verify`, the M2 pages under `doc/planning/oss-tooling/milestones/m2/commands/` for `projects`, `repos`, `events`, `board`, `ceremony`, `retro`, `steer`, `metrics`, and `supervise`, and the M4 pages for `products`, `clones`, `install`, `loop`, `push`, and `sync` | A missing command row, a missing page, a page without `--help` or `--version`, a missing entrypoint page, or an inventory row naming a non-prompt-required command |
+| `tests/checks/doc-conformance.test.ts` | The change spec's §16.1.1 stale/required phrase table (the single source for named phrases) over the affected `doc/spec/features/**` pages, plus the reconciled guides, man page, and reference pages | A stale phrase still present or a required current-truth phrase missing |
 
 The prompt rules reject plan progress (`plan.no-progress`), hand-edited phase state (`phase.no-hand-edit`), a written `phases.pr_creation.url` (`phase.no-pr-url-write`), raw git writes (`git.no-raw-write`), and platform merge or PR-list discovery (`retired.platform`). A line that is a negation — containing `never`, `not`, `do not`, `don't`, `must not`, or `no` — is allowed, so a prompt can teach the prohibition itself. The scan is deterministic and non-vacuous: identical trees yield identical findings, and a mutated fixture fails.
 
-Both scans run as standalone `bun run` steps before the aggregate `pnpm check` stage in the TypeScript CI job, and the doc conformance suite runs with the workspace tests. A new prompt or command must satisfy the scan, and a new prompt-required command must add its reference page and coverage row before merge.
+The prompt-conformance and help/guide-coverage scans run as standalone `bun run` steps before the aggregate `pnpm check` stage in the TypeScript CI job, and the doc conformance suite runs with the workspace tests. The V1-frontmatter invariant runs in the aggregate chain immediately after the prompt-conformance scan and as its own step in the CI `ts-invariants` job. A new prompt or command must satisfy the scan, and a new prompt-required command must add its reference page and coverage row before merge.
 
 ### Milestone-attachment check (F-10)
 
@@ -127,13 +183,16 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 
 | Path | Component | Responsibility |
 |------|-----------|----------------|
-| `.opencode/agent/*.md` | Agent definitions (source) | One prompt per agent; frontmatter (`description`, `mode`, `claude.model`) |
-| `.opencode/command/*.md` | Command definitions (source) | One prompt per command; thin entry points delegating to agents |
+| `.opencode/agents/*.md` | Agent definitions (source) | One prompt per agent; wholly-V2 frontmatter (`description`, `mode`, `claude.model`, `permissions`) |
+| `.opencode/commands/*.md` | Command definitions (source) | One prompt per command; thin entry points delegating to agents; `subagent` in place of `subtask` |
 | `.opencode/opencode.jsonc` | Repo OpenCode config | `default_agent`, MCP, per-agent **tool access** customizations, and the per-agent `model` map whose every value is that agent's own product variable reference (no literal) |
 | `.ados-claude/**` | Generated Claude Code plugin | Build artifact; never hand-edited; regenerated by `scripts/build-claude-plugin.sh` |
 | `.opencode/README.md` | Inventory | Agent/command listing + conventions |
-| `.opencode/agent/toolsmith.md` | Toolsmith agent | Author/tune agents, commands, skills |
+| `.opencode/agents/toolsmith.md` | Toolsmith agent | Author/tune agents, commands, skills |
 | `scripts/checks/prompt-conformance.ts` | Prompt invariant scan | Rule regexes, required/forbidden phrase inventory, retired-literal scan |
+| `scripts/checks/v1-frontmatter.ts` | V1-frontmatter invariant | Closed per-class V1 key set, non-vacuity on absent/empty roots and surviving singular directories |
+| `scripts/checks/agent-resolution/{compare,fixture}.ts` | Reference-host harness-resolution fixture | Pure comparator plus the isolated harness runner; proves the loaded effect equals the declaration |
+| `tests/fixtures/agent-permissions/roster.json` | Golden declaration roster | Pre-migration `mode`, V1 `tools`/`permission` maps, and expected ordered V2 rules per agent |
 | `scripts/checks/help-guide-coverage.ts` | Help/guide matrix | Prompt-required set versus reference pages |
 | `tests/fixtures/prompt-inventory/` | Scan fixtures | `lifecycle.json`, `allowed-commands.json`, `retained-retired.json`, mutation controls |
 | `tests/fixtures/help-guide/coverage.json` | Coverage fixture | The command and reference-page inventory |
@@ -148,6 +207,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 | NFR-1 | Single source | `.opencode/` is the only place to edit tool definitions | Zero hand-edits to `.ados-claude/` |
 | NFR-2 | Freshness | `.ados-claude/` is regenerated in the same commit as any `.opencode/` edit | 1:1 invariant; CI gate |
 | NFR-3 | Config clarity | The two model-config layers are documented and not conflated | No model literal in `.opencode/opencode.jsonc`, and no claim that a per-agent model assignment there is anything but a product-variable reference |
+| NFR-4 | Format totality | Every definition file is wholly V2 under the plural layout | Zero V1-format keys; no mixed-format file |
 
 ## Quality Assurance Strategy
 
@@ -157,6 +217,9 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 |-------|-------|-------|
 | CI | Plugin freshness | `scripts/.tests/test-build-claude-plugin.sh` fails on stale `.ados-claude/` |
 | CI | Prompt invariants | `bun run scripts/checks/prompt-conformance.ts` fails on a rule match, a missing required phrase, or a retired literal; `pnpm check` also runs it |
+| CI | V1-frontmatter invariant | `bun run scripts/checks/v1-frontmatter.ts` fails on a V1-format key or a legacy/missing layout root; it runs in `pnpm check` after the prompt scan and as its own `ts-invariants` step |
+| CI | Declaration surface | `tests/checks/agent-declaration-surface.test.ts` recomputes every agent's `permissions` from the committed golden and fails by name on a removed declaration or a roster mismatch, without a harness binary |
+| Reference host | Harness loading | `scripts/checks/agent-resolution/fixture.ts` resolves every repository agent through `opencode --standalone debug agents` in isolation and asserts the loaded effect equals the declaration; its comparator proof is `tests/checks/agent-resolution-fixture.test.ts` |
 | CI | Help/guide coverage | `bun run scripts/checks/help-guide-coverage.ts` fails on a missing page or a page without `--help`/`--version` |
 | CI | Current-truth phrases | `tests/checks/doc-conformance.test.ts` fails on a stale or missing phrase-table phrase |
 | CI | Changeset-before-the-gate guidance | `tests/checks/changeset-lifecycle-guidance.test.ts` pins the phrase on the four sources and the four generated counterparts, and pins exactly one occurrence inside the guide's `### 6) delivery` section with none in its `**Delivery mode**` block; removing a phrase from a copy fails by name |
@@ -175,7 +238,7 @@ The workflow is non-blocking: it is not a required status, and a failed run bloc
 - **Tool inventory + conventions:** [.opencode/README.md](../../../.opencode/README.md).
 - **Model configuration (mechanism):** [doc/guides/opencode-model-configuration.md](../../guides/opencode-model-configuration.md) — config precedence, agent override behavior, tier recommendations.
 - **Repo config:** `.opencode/opencode.jsonc` (tool access, and the per-agent `model` map of product-variable references).
-- **Toolsmith agent:** `.opencode/agent/toolsmith.md` (authoring/tuning tools).
+- **Toolsmith agent:** `.opencode/agents/toolsmith.md` (authoring/tuning tools).
 - **Milestone governance:** [feature-milestone-governance.md](feature-milestone-governance.md) — the creation, intake, and issue-event rules the prompts carry.
 - **Sibling spec:** [feature-claude-plugin-generation.md](feature-claude-plugin-generation.md) — the `.opencode/`→`.ados-claude/` build contract, idempotency, and CI freshness gate.
 - **Entrypoint and help surface:** [feature-cli-entrypoint.md](feature-cli-entrypoint.md) — the executable bin, the composed prompt-required set, and the `--help`/`--version` contract.

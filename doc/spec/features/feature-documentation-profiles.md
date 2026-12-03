@@ -5,11 +5,11 @@ source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main/doc/
 id: SPEC-DOCUMENTATION-PROFILES
 status: Current
 created: 2026-04-26
-last_updated: 2026-04-26
+last_updated: 2026-12-03
 owners: [Juliusz Ćwiąkalski]
 service: documentation-system
 links:
-  related_changes: ["GH-52"]
+  related_changes: ["GH-52", "GH-418"]
   guides:
     - "doc/documentation-handbook.md"
   templates:
@@ -170,7 +170,7 @@ Documentation observability comes from front matter, stable IDs, cross-links to 
 
 ### 7.3 Validation Follow-Up
 
-This repository currently has no `scripts/doc-checks.sh` or `scripts/doc/doc-checks.sh` entry point. Until a validator exists, authors run `git diff --check`, manual front-matter/link checks, and YAML parsing for changed register templates. Future lightweight validation should check profile fields, boolean `business_docs_enabled`, forbidden business-folder creation for engineering profiles, decision prefixes, and YAML register syntax. Until a validator ships, `forbidden_write_roots` is advisory and enforced only via agent prompts (see `AGENTS.md` and `.opencode/agent/coder.md`); it is not a hard write barrier.
+This repository currently has no `scripts/doc-checks.sh` or `scripts/doc/doc-checks.sh` entry point. Until a validator exists, authors run `git diff --check`, manual front-matter/link checks, and YAML parsing for changed register templates. Future lightweight validation should check profile fields, boolean `business_docs_enabled`, forbidden business-folder creation for engineering profiles, decision prefixes, and YAML register syntax. Until a validator ships, `forbidden_write_roots` is advisory and enforced only via agent prompts (see `AGENTS.md` and `.opencode/agents/coder.md`); it is not a hard write barrier.
 
 ## 8. Dependencies & Risks
 

@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-AUTONOMOUS-DELIVERY
 status: Current
 created: 2026-07-07
-last_updated: 2026-11-28
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "The unattended delivery neighborhood of the lifecycle: the two autonomous modes (Mode A — autonomous CEO loop; Mode B — manual batch), the delivery-script set declared by scripts/install.sh (opencode-session.sh, deliver-ticket.sh, lib/dispatch-authority.sh, batch-deliver.sh, ceo-loop.sh, pm-liveness.sh, lint-commit-range.sh), the AI-vs-script split, and the behavioral invariants (INV-DM-1..6) that keep unattended delivery converging instead of burning tokens. Mode A has two equivalent operator surfaces: the typed `jaiship loop start|stop|status|log|reset` family, a composition profile over the delivered supervision engine, and the retained `scripts/ceo-loop.sh` fallback. Liveness is multi-signal: recursive session-tree message traffic (parent_id traversal of the current message store; opencode 1.19.3 keeps messages in message and parts in part, while session_message is a legacy table that is empty on the reference store) PLUS git/worktree activity; a race-free delivering marker tells ceo-loop.sh the CEO is blocked on a delivery, while the typed loop reads the delivered dispatch/daemon lane records as its corroborator. deliver-ticket.sh does not merge. Since GH-148, deliver-ticket.sh and batch-deliver.sh are platform-aware: they auto-detect GitHub vs GitLab (env override > git remote > glab auth > default github) and route tracker/MR operations through a dispatch seam with JSON normalization, so GitLab deliveries report accurate results and populated PR URLs; ceo-loop.sh is unchanged (it delegates delivery and merges, so needs no platform detection)."
 links:
-  related_changes: ["GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416"]
+  related_changes: ["GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418"]
   decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058"]
   guides:
     - "doc/guides/delivery-modes.md"
@@ -252,8 +252,8 @@ The guiding principle is the **AI-vs-script split**: the expensive, stateless, j
 | `scripts/hooks/pre-opencode-iteration-zai.sh` | Installed inactive example | A generic sleep driver with pluggable condition functions, gated on a `zai-coding-plan/` CEO/PM model. v1 ships two conditions: `howLongToSleepDueToPeakHours` (pure-bash; waits out the 06:00–10:00 UTC peak + buffer) and `howLongToSleepDueToQuotaExhaustion` (opt-in via `ZAI_API_KEY` + `jq` + `curl`; pauses when a Z.AI Coding Plan `TOKENS_LIMIT` window reaches 100%, sleeping until the soonest `nextResetTime`; fails open with one WARN on any error). The driver takes the MAX across conditions and re-evaluates in a loop (capped by `ADOS_ZAI_MAX_SLEEP_LOOPS`, default 24); the condition-function pattern lets other providers build their own hook. Set `ADOS_ZAI_QUOTA_DISABLED=1` to opt out even with a key. Detail: [zai-peak-hours-hook.md](../../guides/zai-peak-hours-hook.md) |
 | `scripts/hooks/pre-opencode-iteration-owner-hold.sh` | Installed inactive example | Provider- and model-independent sleep driver whose only default condition, `howLongToSleepDueToOwnerHold`, sleeps while the owner hold is active. It recognises `DELIVERY_OS_OWNER_HOLD` and `DELIVERY_OS_OWNER_HOLD_POLL_SECONDS` (the example hook's declared `prior-environment-prefix` shim; the current names derive from the resolved `<PREFIX>_`; default `300`, accepted `1`–`3600`), reads the host-wide owner-hold marker at its declared pre-rename default host-root path `$HOME/.delivery-os-state/owner-hold`, unchanged until the M4-S8 wrapper cutover (DEC-13), takes the MAX across conditions, and applies no fixed iteration cap: the hold is the floor. Detail: [delivery-modes.md](../../guides/delivery-modes.md#owner-hold-versus-provider-window-deferral) |
 | `tools/clean-merged-branches` | Tool (script) | Branch hygiene — delete squash-merged branches only |
-| `.opencode/agent/ceo.md` | AI agent | Pick next ticket; merge approved + finalized PRs (INV-DM-4); handle blockers; retrospectives |
-| `.opencode/agent/ceo-assistant.md` | AI agent (subagent) | Carry out one briefed task for `@ceo` and return an evidence report; no decision authority; pushes only a branch the brief names exactly; never merges, releases or deploys, and never runs the lifecycle's own commands |
+| `.opencode/agents/ceo.md` | AI agent | Pick next ticket; merge approved + finalized PRs (INV-DM-4); handle blockers; retrospectives |
+| `.opencode/agents/ceo-assistant.md` | AI agent (subagent) | Carry out one briefed task for `@ceo` and return an evidence report; no decision authority; pushes only a branch the brief names exactly; never merges, releases or deploys, and never runs the lifecycle's own commands |
 | `.ai/local/delivery/<REF>.pid` | Repo-local state | Single-flight PID tracking (git-ignored; keyed on the working tree) |
 
 > **Install inventory.** `scripts/install.sh` declares the authoritative install
@@ -359,7 +359,7 @@ added for the typed loop ([Loop Supervision](feature-loop-supervision.md)).
 - **Typed Mode A surface:** [Loop Supervision](feature-loop-supervision.md) — the `jaiship loop` family, the engine-reuse boundary, the two-signal verdict and corroborator, the durable stop, and the proof boundary.
 - **Planned-scope precondition:** [doc/guides/milestone-management.md](../../guides/milestone-management.md) — the milestone-first operating rule an unattended run assumes.
 - **Mode B operations guide:** [doc/guides/autonomous-batch-delivery.md](../../guides/autonomous-batch-delivery.md) — `batch-deliver.sh` / `deliver-ticket.sh` usage, approval workflow, labels.
-- **CEO agent prompt:** `.opencode/agent/ceo.md` — autonomous delivery model (merge-not-yield, wait-for-delivery).
+- **CEO agent prompt:** `.opencode/agents/ceo.md` — autonomous delivery model (merge-not-yield, wait-for-delivery).
 - **System bootstrap:** [AGENTS.md](../../../AGENTS.md) — the delivery scripts are referenced under "Using the system".
 - **Sibling spec (lifecycle context):** [feature-delivery-lifecycle.md](feature-delivery-lifecycle.md) — the 11-phase lifecycle both modes wrap; phase 7 (`system_spec_update`) is where this spec was first-authored.
 - **Sibling spec (verification/release):** [feature-quality-gates-and-pr.md](feature-quality-gates-and-pr.md) — the quality gates and PR workflow that Mode B waits on before merging.

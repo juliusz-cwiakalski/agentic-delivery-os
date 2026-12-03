@@ -4,7 +4,7 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/opencode-model-configuration.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-374", "GH-365", "GH-422"]
+  related_changes: ["GH-374", "GH-365", "GH-422", "GH-418"]
 ---
 # OpenCode Model Configuration Guide
 
@@ -12,7 +12,7 @@ This guide explains how to configure AI models for ADOS agents. **Model assignme
 
 ## Key Principle
 
-**Agent files (`.opencode/agent/*.md`) define behavior. Config files define which model runs them.**
+**Agent files (`.opencode/agents/*.md`) define behavior. Config files define which model runs them.**
 
 This separation enables:
 - **Portability** — Switch providers by changing one config file
@@ -71,7 +71,7 @@ Model assignments go in the `"agent"` section of your config:
 }
 ```
 
-Each agent key matches the filename (without `.md`) from `.opencode/agent/`.
+Each agent key matches the filename (without `.md`) from `.opencode/agents/`.
 
 ### Agent Override Behavior
 

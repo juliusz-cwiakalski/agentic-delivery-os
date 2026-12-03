@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-CLAUDE-PLUGIN-GENERATION
 status: Current
 created: 2026-06-28
-last_updated: 2026-06-28
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
-summary: "Idempotent generation of the Claude Code plugin (.ados-claude/) from the .opencode/ single source of truth, with model-assignment plumbing, a multi-tool extensibility pattern, and a CI freshness gate."
+summary: "Idempotent generation of the Claude Code plugin (.ados-claude/) from the .opencode/ single source of truth under .opencode/agents/ and .opencode/commands/, 25 generated agents, 20 generated skills and the static manifest, with regenerated source headers, model-assignment plumbing, a multi-tool extensibility pattern, and a CI freshness gate."
 links:
-  related_changes: ["GH-79"]
+  related_changes: ["GH-79", "GH-418"]
 ---
 
 # Feature: Claude Code Plugin Generation
@@ -39,23 +39,23 @@ ADOS keeps a **single source of truth** for all agent/command definitions in `.o
 
 ### Capabilities
 
-- **Single source of truth → generated plugin (F-1):** `scripts/build-claude-plugin.sh` reads `.opencode/agent/*.md` and `.opencode/command/*.md` and writes the Claude Code plugin tree:
-  - `.opencode/agent/<name>.md` → `.ados-claude/agents/<name>.md`
-  - `.opencode/command/<name>.md` → `.ados-claude/skills/<name>/SKILL.md`
+- **Single source of truth → generated plugin (F-1):** `scripts/build-claude-plugin.sh` reads `.opencode/agents/*.md` and `.opencode/commands/*.md` and writes the Claude Code plugin tree — 46 generated files in total:
+  - `.opencode/agents/<name>.md` → `.ados-claude/agents/<name>.md` (25 agents)
+  - `.opencode/commands/<name>.md` → `.ados-claude/skills/<name>/SKILL.md` (20 skills)
   - a static plugin manifest `.ados-claude/.claude-plugin/plugin.json` (name `ados`, version `1.0.0`).
 - **Idempotent rebuild (F-2):** The build **removes the existing output directory then regenerates it** (`rm -rf` then `mkdir` + transform) — there is no incremental/patch generation. Re-running with unchanged source produces byte-identical output. This makes the freshness gate a deterministic oracle.
-- **Model-assignment plumbing (F-3):** The build reads each source file's `claude.model` frontmatter hint (`opus` | `sonnet` | `haiku`), defaults to `sonnet` when absent, and writes a `model:` line into the generated file. (OpenCode ignores the `claude:` key entirely; see the sibling spec for the two-layer model mechanism.) The generated frontmatter also carries a fixed `allowed-tools` list and a "GENERATED FILE — DO NOT EDIT" header naming the source path and regeneration command.
+- **Model-assignment plumbing (F-3):** The build reads each source file's `claude.model` frontmatter hint (`opus` | `sonnet` | `haiku`), defaults to `sonnet` when absent, and writes a `model:` line into the generated file. (OpenCode ignores the `claude:` key entirely; see the sibling spec for the two-layer model mechanism.) The generated frontmatter also carries a fixed `allowed-tools` list and a "GENERATED FILE — DO NOT EDIT" header that names the source path (`.opencode/agents/<name>.md` or `.opencode/commands/<name>.md`) and the regeneration command. The headers are regenerated from the current source paths.
 - **Multi-tool extensibility (F-4):** The script is structured around a `TOOL` environment variable and a `build_plugin` dispatch with per-tool transform functions (`transform_<tool>_agent_frontmatter`, `transform_<tool>_command_to_skill`, `generate_<tool>_manifest`). Adding a new tool (e.g., copilot, codex, cursor) means adding a tool case and tool-specific transforms; the current tool is `claude`.
 - **CI freshness gate (F-5):** `scripts/.tests/test-build-claude-plugin.sh` rebuilds and asserts the generated tree matches a fresh build — it fails on stale output, blocking merge. This enforces the 1:1 invariant (regenerate iff `.opencode/` edited).
 
 ### The 1:1 Invariant
 
-Every commit that edits a file under `.opencode/` MUST also include the regenerated `.ados-claude/` output in the **same** commit. Conversely, `.ados-claude/` changes only when `.opencode/` sources change. The manifest version is a static `1.0.0` (a plugin-marketplace version, not a per-change semver) hard-set in the build script — it does not bump per change.
+Every commit that edits a file under `.opencode/agents/` or `.opencode/commands/` MUST also include the regenerated `.ados-claude/` output in the **same** commit — regenerated in the same change, never split. Conversely, `.ados-claude/` changes only when `.opencode/` sources change. The manifest version is a static `1.0.0` (a plugin-marketplace version, not a per-change semver) hard-set in the build script — it does not bump per change. The 46 generated files are exactly the 25 agents, the 20 skills, and the manifest; the 1:1 invariant covers each of them.
 
 ### User Flows
 
 ```
-Edit .opencode/agent/<name>.md  → run scripts/build-claude-plugin.sh
+Edit .opencode/agents/<name>.md  → run scripts/build-claude-plugin.sh
                                 → git diff --stat .ados-claude/ shows ONLY the changed agent/skill files
                                 → commit source + generated together (1:1 invariant)
 ```
@@ -73,8 +73,8 @@ Edit .opencode/agent/<name>.md  → run scripts/build-claude-plugin.sh
 | Path | Component | Responsibility |
 |------|-----------|----------------|
 | `scripts/build-claude-plugin.sh` | Build script | Deterministic, idempotent generation: frontmatter parse → transform → write agents + skills + manifest |
-| `.opencode/agent/*.md` | Source agents | The single source of truth (input) |
-| `.opencode/command/*.md` | Source commands | The single source of truth (input) |
+| `.opencode/agents/*.md` | Source agents | The single source of truth (input) |
+| `.opencode/commands/*.md` | Source commands | The single source of truth (input) |
 | `.ados-claude/agents/*.md` | Generated agents | Build artifact (output); never hand-edited |
 | `.ados-claude/skills/*/SKILL.md` | Generated skills | Build artifact (output); never hand-edited |
 | `.ados-claude/.claude-plugin/plugin.json` | Plugin manifest | Static `1.0.0` manifest |

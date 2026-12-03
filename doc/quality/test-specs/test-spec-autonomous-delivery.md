@@ -2,11 +2,11 @@
 id: TEST-SPEC-AUTONOMOUS-DELIVERY
 status: Current
 created: 2026-07-16
-last_updated: 2026-11-21
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-146", "PDEV-514", "PDEV-516", "GH-280", "GH-365"]
+  related_changes: ["GH-146", "PDEV-514", "PDEV-516", "GH-280", "GH-365", "GH-418"]
   feature_spec: doc/spec/features/feature-autonomous-delivery.md
   decisions: ["TDR-0002"]
 ---
@@ -112,7 +112,7 @@ suite. A clock jump neither ends the hold nor extends a deferral beyond one poll
 
 `scripts/.tests/test-deliver-ticket-result-tuples.sh` derives the canonical
 `result=<…>` domain from `scripts/deliver-ticket.sh` and fails when any scanned
-current-truth enumeration (`.opencode/agent/ceo.md`,
+current-truth enumeration (`.opencode/agents/ceo.md`,
 `doc/guides/delivery-modes.md`, `doc/spec/features/feature-autonomous-delivery.md`)
 omits a value or a configured doc carries no enumeration. Its companion
 `scripts/.tests/test-deliver-ticket-result-tuples-modes.sh` injects each failure

@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-DECISION-MAKING
 status: Current
 created: 2026-06-28
-last_updated: 2026-07-05
+last_updated: 2026-12-03
 owners: ["engineering"]
 service: delivery-os
 summary: "The decision-making process/framework: rigor-calibrated ceremony, a universal decision kernel, four-axis classification with domains-first extension and an ADR/TDR tie-breaker, tiered-default section applicability, a bounded AI-authority model, three decision modes, a bounded technical-selection evidence pack with security controls, evidence delegation to @external-researcher, and a two-stage author+challenge agent flow."
 links:
-  related_changes: ["GH-79", "GH-133"]
+  related_changes: ["GH-79", "GH-133", "GH-418"]
   guides:
     - "doc/guides/decision-making.md"
 ---
@@ -89,11 +89,11 @@ Selection:    archetype=selection (R2/R3) → @decision-advisor delegates bounde
 | Path | Component | Responsibility |
 |------|-----------|----------------|
 | `doc/guides/decision-making.md` | Decision-making guide | Authoritative process (kernel, rigor profiles, tiered-default applicability, four-axis classification + domains-first + ADR/TDR tie-breaker, AI-authority model, bounded technical-selection evidence pack + security controls, modes). NOTE: carries no `status:` key — it is not Draft. |
-| `.opencode/agent/decision-advisor.md` | Decision advisor agent | Domain-neutral orchestrator for all five types; runs triage → classify → rigor → rights → kernel; requests human approval for R2/R3; delegates bounded evidence gathering to `@external-researcher` for selection decisions (never networks directly); applies the ADR/TDR tie-breaker and R1 default-local rule |
-| `.opencode/agent/decision-critic.md` | Decision critic agent | Read-only independent challenger (D10); tri-state verdict; honest about same-model non-independence |
-| `.opencode/command/plan-decision.md` | Plan Decision command | Interactive planning session (triage → classify → rigor → rights → D2–D9) |
-| `.opencode/command/write-decision.md` | Write Decision command | Renders the record proportionally by rigor; keeps recommendation ≠ decision; refuses auto-Accept of R2/R3 |
-| `.opencode/command/review-decision.md` | Review Decision command | Delegates an independent challenge to `@decision-critic` |
+| `.opencode/agents/decision-advisor.md` | Decision advisor agent | Domain-neutral orchestrator for all five types; runs triage → classify → rigor → rights → kernel; requests human approval for R2/R3; delegates bounded evidence gathering to `@external-researcher` for selection decisions (never networks directly); applies the ADR/TDR tie-breaker and R1 default-local rule |
+| `.opencode/agents/decision-critic.md` | Decision critic agent | Read-only independent challenger (D10); tri-state verdict; honest about same-model non-independence |
+| `.opencode/commands/plan-decision.md` | Plan Decision command | Interactive planning session (triage → classify → rigor → rights → D2–D9) |
+| `.opencode/commands/write-decision.md` | Write Decision command | Renders the record proportionally by rigor; keeps recommendation ≠ decision; refuses auto-Accept of R2/R3 |
+| `.opencode/commands/review-decision.md` | Review Decision command | Delegates an independent challenge to `@decision-critic` |
 | `.ai/agent/decision-instructions.md` | repository-local instructions | Optional repository-specific strategic context + tracking conventions (read by advisor + critic when present) |
 
 ## Non-Functional Requirements
@@ -130,9 +130,9 @@ Selection:    archetype=selection (R2/R3) → @decision-advisor delegates bounde
 ## Related Documentation
 
 - **Process guide (authoritative):** [doc/guides/decision-making.md](../../guides/decision-making.md) — kernel D0–D14, rigor profiles, tiered-default applicability, classification + domains-first + ADR/TDR tie-breaker, AI-authority model, bounded technical-selection evidence pack + security controls, modes.
-- **Decision advisor prompt:** `.opencode/agent/decision-advisor.md` (includes the evidence-delegation contract, R1 default-local rule, and license-as-human-step).
-- **Decision critic prompt:** `.opencode/agent/decision-critic.md`.
-- **Commands:** `/plan-decision`, `/write-decision`, `/review-decision` (`.opencode/command/*.md`).
+- **Decision advisor prompt:** `.opencode/agents/decision-advisor.md` (includes the evidence-delegation contract, R1 default-local rule, and license-as-human-step).
+- **Decision critic prompt:** `.opencode/agents/decision-critic.md`.
+- **Commands:** `/plan-decision`, `/write-decision`, `/review-decision` (`.opencode/commands/*.md`).
 - **repository-local config:** `.ai/agent/decision-instructions.md`.
 - **Sibling spec (record artifact, not duplicated here):** [feature-decision-records.md](feature-decision-records.md) — naming, front matter, lifecycle, governance.
 - **Sibling spec (evidence delegation target):** [feature-external-researcher.md](feature-external-researcher.md) — decision-evidence gathering mode.
