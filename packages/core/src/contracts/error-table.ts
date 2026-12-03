@@ -2210,7 +2210,8 @@ export const ERROR_TABLE = [
     remediationHint:
       "Keep one declaration of the identifier and let the tool mint the rest through the typed write, then re-run `lint change`; no number is reused.",
     projectionClass: "user-validation",
-    summary: "`lint change` step 2: an identifier is minted twice or a change-local number is reused.",
+    summary:
+      "`lint change` step 2: an identifier is minted twice or a change-local number is reused.",
   },
   {
     code: "change.coverage.missing",
@@ -2255,8 +2256,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Declare the diff's path in the change's work section, or revert the undeclared edit, then re-run `lint change`; the diff never widens its own scope.",
     projectionClass: "user-validation",
-    summary:
-      "`lint change` step 4: the diff touches a path outside the change's declared scope.",
+    summary: "`lint change` step 4: the diff touches a path outside the change's declared scope.",
   },
   {
     code: "change.paths.unmodified",
@@ -2313,8 +2313,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Remove the credential value from the named field and record the fact without the value; the refusal names the field and never echoes the secret.",
     projectionClass: "user-validation",
-    summary:
-      "`lint change` step 6 and every contract write: a persisted string holds a secret.",
+    summary: "`lint change` step 6 and every contract write: a persisted string holds a secret.",
   },
   {
     code: "change.provenance.missing",
@@ -2349,7 +2348,8 @@ export const ERROR_TABLE = [
     remediationHint:
       "Run the write with the role that owns the section (`contract-author` for `proofs`) and retry; the refused write lands zero bytes and no event.",
     projectionClass: "user-validation",
-    summary: "The contract write transaction's role check: the role may not write the named section.",
+    summary:
+      "The contract write transaction's role check: the role may not write the named section.",
   },
   {
     code: "change.file.legacy",
@@ -2360,7 +2360,8 @@ export const ERROR_TABLE = [
     remediationHint:
       "Read the earlier file through the compatibility projection and write the contract instead; the earlier files stay until the change in flight lands.",
     projectionClass: "user-validation",
-    summary: "The contract write transaction: a write targets an earlier-shape file a change in flight carries.",
+    summary:
+      "The contract write transaction: a write targets an earlier-shape file a change in flight carries.",
   },
   {
     code: "change.migrate.loss",

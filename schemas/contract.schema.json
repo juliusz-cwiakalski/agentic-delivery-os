@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "change.contract.v1",
+  "title": "Change contract",
+  "description": "The stored compact form of one change's contract: a header and seven typed sections (goal, criteria, facts, decisions, proofs, work, flags) plus at most three declared notes. Every object closes its properties, so an undeclared field fails validation. This schema covers change.contract.v1 only; an open-items or handover schema is a later milestone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "changeRef",
+    "revision",
+    "generatedBy",
+    "title",
+    "kind",
+    "goal",
+    "criteria",
+    "facts",
+    "decisions",
+    "proofs",
+    "work",
+    "flags"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "change.contract.v1" },
+    "changeRef": { "$ref": "#/$defs/ref" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "generatedBy": { "$ref": "#/$defs/line" },
+    "title": { "$ref": "#/$defs/line" },
+    "kind": { "$ref": "#/$defs/kind" },
+    "milestone": { "type": "string", "minLength": 1 },
+    "goal": { "$ref": "#/$defs/goal" },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/criterion" }
+    },
+    "facts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/fact" }
+    },
+    "decisions": { "$ref": "#/$defs/decisions" },
+    "proofs": { "$ref": "#/$defs/proofs" },
+    "work": { "$ref": "#/$defs/work" },
+    "flags": { "$ref": "#/$defs/flags" },
+    "notes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/note" }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\n]*$"
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z]+-[0-9]+$"
+    },
+    "kind": {
+      "enum": ["fix", "feature", "refactor", "behavior-change", "docs", "infra"]
+    },
+    "flag": {
+      "enum": [
+        "contract",
+        "environment-bound",
+        "first-of-a-kind",
+        "thin-coverage",
+        "security",
+        "data",
+        "irreversible",
+        "protected-path"
+      ]
+    },
+    "executor": {
+      "enum": ["coder", "doc-syncer", "acceptance-author"]
+    },
+    "origin": {
+      "enum": ["tracker", "author", "tool"]
+    },
+    "path": {
+      "description": "A path is one line. A bare string means access write with edit modify; a flow mapping declares only what differs.",
+      "oneOf": [
+        { "$ref": "#/$defs/line" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": { "$ref": "#/$defs/line" },
+            "access": { "enum": ["read"] },
+            "edit": { "enum": ["add", "delete"] }
+          }
+        }
+      ]
+    },
+    "commandSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["argv", "cwd", "origin"],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/line" }
+        },
+        "cwd": { "$ref": "#/$defs/line" },
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "exit": { "type": "integer", "minimum": 0 } }
+        },
+        "origin": { "$ref": "#/$defs/origin" }
+      }
+    },
+    "commandSlot": {
+      "description": "A command is defined once (a spec or a contract definition) and every other mention cites it by identifier or by repository gate name.",
+      "oneOf": [
+        { "$ref": "#/$defs/commandSpec" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cite"],
+          "properties": { "cite": { "$ref": "#/$defs/line" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gate"],
+          "properties": { "gate": { "$ref": "#/$defs/line" } }
+        }
+      ]
+    },
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "docs", "scope", "nonGoals"],
+      "properties": {
+        "statement": { "$ref": "#/$defs/line" },
+        "docs": {
+          "oneOf": [
+            { "const": "none" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/line" }
+            }
+          ]
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["in", "interfaces"],
+          "properties": {
+            "in": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/line" }
+            },
+            "interfaces": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/interfaceItem" }
+            }
+          }
+        },
+        "nonGoals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonGoal" }
+        }
+      }
+    },
+    "interfaceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "surface", "impact", "contract"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^API-[A-Za-z0-9_-]+$" },
+        "surface": { "$ref": "#/$defs/line" },
+        "impact": { "enum": ["added", "modified", "removed"] },
+        "contract": { "$ref": "#/$defs/line" }
+      }
+    },
+    "nonGoal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "statement"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^NG-[0-9]{2,}$" },
+        "statement": { "$ref": "#/$defs/line" }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "statement"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^AC-[0-9]{2,}$" },
+        "type": { "enum": ["example", "property", "table"] },
+        "statement": { "$ref": "#/$defs/line" },
+        "vectors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input", "expected"],
+            "properties": {
+              "input": { "$ref": "#/$defs/line" },
+              "expected": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "statement", "check"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^VFACT-[0-9]{2,}$" },
+        "statement": { "$ref": "#/$defs/line" },
+        "check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "observed"],
+          "properties": {
+            "kind": { "enum": ["read", "command", "version"] },
+            "target": {
+              "oneOf": [
+                { "$ref": "#/$defs/line" },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/line" }
+                }
+              ]
+            },
+            "observed": { "$ref": "#/$defs/line" }
+          }
+        }
+      }
+    },
+    "decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taken", "openQuestions"],
+      "properties": {
+        "taken": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/takenDecision" }
+        },
+        "openQuestions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/openQuestion" }
+        }
+      }
+    },
+    "takenDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "choice", "why", "consequences", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^DEC-[0-9]{2,}$" },
+        "question": { "$ref": "#/$defs/line" },
+        "choice": { "$ref": "#/$defs/line" },
+        "why": { "$ref": "#/$defs/line" },
+        "consequences": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/line" }
+        },
+        "status": { "enum": ["accepted", "superseded"] },
+        "record": { "$ref": "#/$defs/line" }
+      }
+    },
+    "openQuestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "default"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^OQ-[0-9]{2,}$" },
+        "question": { "$ref": "#/$defs/line" },
+        "default": { "$ref": "#/$defs/line" },
+        "answer": { "$ref": "#/$defs/line" }
+      }
+    },
+    "proofs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["obligations", "tests"],
+      "properties": {
+        "obligations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/obligation" }
+        },
+        "tests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/proofTest" }
+        }
+      }
+    },
+    "obligation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "criterion",
+        "establishes",
+        "observable",
+        "predicate",
+        "method",
+        "notProven",
+        "expectedOnBase",
+        "requiredForMerge"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^PROOF-[0-9]{2,}$" },
+        "criterion": { "type": "string", "pattern": "^AC-[0-9]{2,}$" },
+        "establishes": { "$ref": "#/$defs/line" },
+        "observable": { "$ref": "#/$defs/line" },
+        "predicate": { "$ref": "#/$defs/line" },
+        "method": { "enum": ["test", "command", "manual"] },
+        "notProven": { "$ref": "#/$defs/line" },
+        "test": { "$ref": "#/$defs/line" },
+        "command": { "$ref": "#/$defs/commandSlot" },
+        "expectedOnBase": { "enum": ["red", "green", "unknown"] },
+        "requiredForMerge": { "type": "boolean" },
+        "addedBy": { "$ref": "#/$defs/flag" }
+      }
+    },
+    "proofTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "case"],
+      "properties": {
+        "id": { "$ref": "#/$defs/line" },
+        "path": { "$ref": "#/$defs/line" },
+        "case": { "$ref": "#/$defs/line" },
+        "suiteId": { "$ref": "#/$defs/line" }
+      }
+    },
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phases"],
+      "properties": {
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/workPhase" }
+        },
+        "commands": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/commandDefinition" }
+        }
+      }
+    },
+    "commandDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "spec"],
+      "properties": {
+        "name": { "$ref": "#/$defs/line" },
+        "spec": { "$ref": "#/$defs/commandSpec" }
+      }
+    },
+    "workPhase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "goal",
+        "criteria",
+        "paths",
+        "steps",
+        "verify",
+        "dependsOn",
+        "handover"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^PH-[0-9]{2}$" },
+        "title": { "$ref": "#/$defs/line" },
+        "goal": { "$ref": "#/$defs/line" },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^AC-[0-9]{2,}$" }
+        },
+        "paths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/workStep" }
+        },
+        "verify": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/commandSlot" }
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^PH-[0-9]{2}$" }
+        },
+        "handover": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["required", "nextInputs"],
+          "properties": {
+            "required": { "type": "boolean" },
+            "nextInputs": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/line" }
+            }
+          }
+        },
+        "executor": { "$ref": "#/$defs/executor" }
+      }
+    },
+    "workStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "action", "verify"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^PH-[0-9]{2}-S[0-9]{2}$" },
+        "action": { "$ref": "#/$defs/line" },
+        "paths": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "verify": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/commandSlot" }
+        },
+        "cites": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^RFIND-[0-9]{2,}$" }
+        }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["active", "removed", "risks"],
+      "properties": {
+        "active": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/flag" }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["flag", "reason"],
+            "properties": {
+              "flag": { "$ref": "#/$defs/flag" },
+              "reason": { "$ref": "#/$defs/line" }
+            }
+          }
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "statement", "mitigation"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^RSK-[0-9]{2,}$" },
+              "statement": { "$ref": "#/$defs/line" },
+              "mitigation": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "text"],
+      "properties": {
+        "name": { "$ref": "#/$defs/line" },
+        "text": { "type": "string", "minLength": 1 },
+        "readBy": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/line" }
+        },
+        "archived": { "const": true }
+      },
+      "oneOf": [{ "required": ["readBy"] }, { "required": ["archived"] }]
+    }
+  }
+}

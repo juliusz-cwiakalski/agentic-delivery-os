@@ -736,3 +736,48 @@ notes:
       lane proceeds to specification."
     type: info
     date: "2026-12-03"
+  - text: "Plan phase 1 complete (delivery): commit
+      1bc9e8278d5c6b2933836518e568c8ff357dc634. The sixteen `change` rows land in
+      both tables as one edit-set: packages/core/src/contracts/error-table.ts
+      (nine delivered rows byte-unchanged plus change.ref.unresolved,
+      change.id.duplicate, change.coverage.missing,
+      change.obligation.unpinned, change.phase.title.invalid,
+      change.paths.out-of-scope, change.paths.unmodified,
+      change.map.protected, change.map.narrowed,
+      change.command.not-allowed, change.secret.detected,
+      change.provenance.missing, change.budget.exceeded,
+      change.role.forbidden, change.file.legacy, change.migrate.loss);
+      feature-result-contract.md (sixteen documented rows and the paragraph at
+      202 / 202 / 201 / 76 / BASELINE_ROWS.length + 168, `change` kind at 25);
+      feature-ceremony-runner.md, feature-metrics.md,
+      feature-install-lifecycle.md and test-spec-merge-verify-deploy.md (202
+      machine identities); the ten live total sites
+      (error-table.test.ts, error-table-sync.test.ts,
+      supervision-error-socialization.test.ts, seat-binding-vocabulary.test.ts,
+      ceremony-contract.test.ts, dispatch-attempts-taxonomy.test.ts,
+      verify-gates-suite-map-contract.test.ts, ceremony-nonregression.test.ts,
+      fixtures/dispatch/operator/contract-baseline.ts) with the 186/185/+152
+      wordings moved into the legacy scan and the retired bare `168` token
+      replaced by its wording forms; the doc-conformance phrase table (186 and
+      185 and +152 join the stale arrays, the required phrases read 202/201/168);
+      and the new tests/checks/contract-error-table.test.ts (TC-LINT-008, 9
+      cases, both drift directions with planted rows absent from the live tree).
+      Verify: contract-error-table 9 pass/0 fail; error-table-sync prints
+      entries=202 documented=202 S1=674 S3=32 corpus=83 ignored=1254 and exits 0;
+      the five-suite line 332 pass/0 fail (7,551 assertions); the four-suite line
+      44 pass/0 fail; the seven-suite read-and-classify line 67 pass/0 fail
+      after moving two pins the plan classified read-only; bun test
+      tests/structure 2,148 pass/0 fail over 224 files; forbidden-literals 7/7
+      scope classes 0 violations; pnpm typecheck exit 0; pnpm
+      check:boundaries exit 0 (562 modules); git diff --check clean; plan
+      validate valid. TWO DECLARED-SCOPE ADDITIONS, disclosed as scopeDrift by
+      the commit primitive: tests/structure/cross-repository-contract.test.ts
+      (its declared additive-row set gains the sixteen new codes, the suite's
+      own additive mechanism) and tests/structure/supervision-error-family.test.ts
+      (its tail pin moves from 22 to 38 entries and from 9 to 25 change rows).
+      The plan listed both under READ-AND-CLASSIFY as kind-filtering and
+      unmoving; both in fact pin the table's membership and tail, so leaving
+      them would have been a half-moved pin. No delivered assertion was moved
+      beyond those two membership/tail pins and the totals the phase declares."
+    type: info
+    date: "2026-12-03"

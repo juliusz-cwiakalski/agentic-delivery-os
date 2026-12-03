@@ -78,6 +78,28 @@ export {
 } from "./capsule-candidates.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
 export {
+  type CompactOptions,
+  type CompactResult,
+  checkPathEntry,
+  checkStepPaths,
+  checkTwoLineFields,
+  compactContract,
+  effectivePath,
+  effectiveStepPaths,
+  gateNameOf,
+  resolvePathRecord,
+} from "./contract-compact-form.js";
+export {
+  type ContractParseOptions,
+  type ContractYamlParse,
+  type ContractYamlPort,
+  checkContractBytes,
+  effectiveExecutor,
+  emitContractDocument,
+  parseContractDocument,
+  pathOf,
+} from "./contract-document.js";
+export {
   acquireChangeLock,
   type ChangeLockAcquisition,
   type ChangeLockInput,

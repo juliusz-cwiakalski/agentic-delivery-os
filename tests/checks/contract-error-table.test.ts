@@ -98,10 +98,16 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
     const codes = changeRows().map((entry) => entry.code);
     expect(codes).toHaveLength(25);
     for (const code of DELIVERED_CHANGE_CODES) {
-      expect(codes.filter((candidate) => candidate === code), code).toHaveLength(1);
+      expect(
+        codes.filter((candidate) => candidate === code),
+        code,
+      ).toHaveLength(1);
     }
     for (const [code] of ADDED_ROWS) {
-      expect(codes.filter((candidate) => candidate === code), code).toHaveLength(1);
+      expect(
+        codes.filter((candidate) => candidate === code),
+        code,
+      ).toHaveLength(1);
     }
     expect(codes.slice(0, DELIVERED_CHANGE_CODES.length)).toEqual([...DELIVERED_CHANGE_CODES]);
   });
@@ -189,9 +195,7 @@ describe("TC-LINT-008 the documented table and the machine table bind both ways"
       ),
     );
     const result = await runSyncCheck({ root });
-    expect(result.failures.join("\n")).toContain(
-      `source entry ${planted} is undocumented`,
-    );
+    expect(result.failures.join("\n")).toContain(`source entry ${planted} is undocumented`);
     // The planted row is absent from the delivered tree.
     expect(readFile(ROOT, TABLE)).not.toContain(planted);
   });
@@ -206,9 +210,7 @@ describe("TC-LINT-008 the documented table and the machine table bind both ways"
       ),
     );
     const result = await runSyncCheck({ root });
-    expect(result.failures.join("\n")).toContain(
-      `documented code ${planted} has no source entry`,
-    );
+    expect(result.failures.join("\n")).toContain(`documented code ${planted} has no source entry`);
     expect(readFile(ROOT, DOC)).not.toContain(planted);
   });
 });
