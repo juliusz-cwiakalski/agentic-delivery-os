@@ -20,11 +20,16 @@ const pathLines = (label: string, paths: readonly string[]): readonly string[] =
 const shortRevision = (commit: string, dirty: boolean): string =>
   `${commit.slice(0, 7)}${dirty ? "-dirty" : ""}`;
 
+/** The declared note for a destination an explicit override placed outside home. */
+const outsideHomeNote = (outsideHome: boolean | undefined): string =>
+  outsideHome === true ? " (destination outside home)" : "";
+
 /** The one definitions line an outcome prints, beside the artifact's lines (F-8). */
 const definitionsOutcomeLine = (definitions: InstallDefinitionsOutcome): readonly string[] => [
   `definitions: ${definitions.disposition} — ${definitions.destination} ` +
     `(${String(definitions.agents)} agents, ${String(definitions.commands)} commands` +
-    `${definitions.sourceRevision === undefined ? "" : `, revision ${shortRevision(definitions.sourceRevision.commit, definitions.sourceRevision.dirty)}`})`,
+    `${definitions.sourceRevision === undefined ? "" : `, revision ${shortRevision(definitions.sourceRevision.commit, definitions.sourceRevision.dirty)}`})` +
+    outsideHomeNote(definitions.outsideHome),
   ...(definitions.offending === undefined || definitions.offending.length === 0
     ? []
     : [`definitions-offending: ${definitions.offending.join(", ")}`]),
@@ -36,7 +41,8 @@ const definitionsOutcomeLine = (definitions: InstallDefinitionsOutcome): readonl
 /** The definitions group of a status report: one condition line, one remedy line. */
 const definitionsStatusLines = (definitions: InstallDefinitionsStatusGroup): readonly string[] => [
   `definitions: ${definitions.condition} — ${definitions.destination} ` +
-    `(${String(definitions.agents)} agents, ${String(definitions.commands)} commands)`,
+    `(${String(definitions.agents)} agents, ${String(definitions.commands)} commands)` +
+    outsideHomeNote(definitions.outsideHome),
   `definitions-revision: recorded ${
     definitions.recordedRevision === null
       ? "none"

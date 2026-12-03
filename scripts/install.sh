@@ -479,12 +479,18 @@ clone_or_update_repo() {
   fi
 }
 
+# Copy the selected harness's definitions from the checkout. `$1` narrows one
+# call to `opencode` or `claude` so the definitions step can gate the OpenCode
+# seed without repeating the Claude projection; absent, it writes both selected
+# harnesses, the delivered default.
 install_global_files() {
+  local -r scope="${1:-all}"
   local -r agent_src="${ADOS_REPO_DIR}/.opencode/agents"
   local -r command_src="${ADOS_REPO_DIR}/.opencode/commands"
   
-  # Install for OpenCode
-  if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
+  # Install for OpenCode (skipped when this call is scoped to the Claude harness)
+  if [[ "${scope}" != "claude" ]]; then
+    if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
     local -r agent_dest="${OPENCODE_GLOBAL_DIR}/agents"
     local -r command_dest="${OPENCODE_GLOBAL_DIR}/commands"
 
@@ -518,61 +524,73 @@ install_global_files() {
     else
       log_warn "Command source directory not found: ${command_src}"
     fi
+    fi
   fi
-  
-  # Install for Claude Code
-  if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
-    log_warn ""
-    log_warn "=== DEPRECATION NOTICE ==="
-    log_warn "The --tool claude option is deprecated."
-    log_warn ""
-    log_warn "Claude Code has its own plugin system. Instead, use:"
-    log_warn "  /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os"
-    log_warn "  /plugin install ados@ados"
-    log_warn ""
-    log_warn "For local development: claude --plugin-dir .ados-claude"
-    log_warn "=========================="
-    log_warn ""
-    
-    local -r claude_agent_src="${ADOS_REPO_DIR}/.ados-claude/agents"
-    local -r claude_skill_src="${ADOS_REPO_DIR}/.ados-claude/skills"
-    local -r claude_agent_dest="${CLAUDE_GLOBAL_DIR}/agents"
-    local -r claude_skill_dest="${CLAUDE_GLOBAL_DIR}/skills"
 
-    # shellcheck disable=SC2088  # 2nd arg is a cosmetic log label; tilde is intentional
-    ensure_dir "${claude_agent_dest}" "~/.claude/agents"
-    # shellcheck disable=SC2088
-    ensure_dir "${claude_skill_dest}" "~/.claude/skills"
-
-    # Copy agent definitions
-    if [[ -d "${claude_agent_src}" ]]; then
-      local agent_file
-      for agent_file in "${claude_agent_src}"/*.md; do
-        [[ -f "${agent_file}" ]] || continue
-        local name
-        name="$(basename "${agent_file}")"
-        copy_file_with_diff "${agent_file}" "${claude_agent_dest}/${name}" "agents/${name}"
-      done
-    else
-      log_warn "Claude agent source directory not found: ${claude_agent_src}"
+  # Install for Claude Code (skipped when this call is scoped to OpenCode)
+  if [[ "${scope}" != "opencode" ]]; then
+    if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
+      install_claude_files "${CLAUDE_GLOBAL_DIR}"
     fi
+  fi
+}
 
-    # Copy skill directories
-    if [[ -d "${claude_skill_src}" ]]; then
-      local skill_dir
-      for skill_dir in "${claude_skill_src}"/*/; do
-        [[ -d "${skill_dir}" ]] || continue
-        local skill_name
-        skill_name="$(basename "${skill_dir}")"
-        local skill_file="${skill_dir}SKILL.md"
-        if [[ -f "${skill_file}" ]]; then
-          ensure_dir "${claude_skill_dest}/${skill_name}" "skills/${skill_name}"
-          copy_file_with_diff "${skill_file}" "${claude_skill_dest}/${skill_name}/SKILL.md" "skills/${skill_name}/SKILL.md"
-        fi
-      done
-    else
-      log_warn "Claude skill source directory not found: ${claude_skill_src}"
-    fi
+# Copy the Claude Code projection into the given root by name, deleting nothing.
+# It is its own step so the definitions handler can write a selected Claude
+# harness on the delegation and managed-install arms, where the OpenCode seed is
+# withheld.
+install_claude_files() {
+  local -r root="$1"
+  log_warn ""
+  log_warn "=== DEPRECATION NOTICE ==="
+  log_warn "The --tool claude option is deprecated."
+  log_warn ""
+  log_warn "Claude Code has its own plugin system. Instead, use:"
+  log_warn "  /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os"
+  log_warn "  /plugin install ados@ados"
+  log_warn ""
+  log_warn "For local development: claude --plugin-dir .ados-claude"
+  log_warn "=========================="
+  log_warn ""
+
+  local -r claude_agent_src="${ADOS_REPO_DIR}/.ados-claude/agents"
+  local -r claude_skill_src="${ADOS_REPO_DIR}/.ados-claude/skills"
+  local -r claude_agent_dest="${root}/agents"
+  local -r claude_skill_dest="${root}/skills"
+
+  # shellcheck disable=SC2088  # 2nd arg is a cosmetic log label; tilde is intentional
+  ensure_dir "${claude_agent_dest}" "~/.claude/agents"
+  # shellcheck disable=SC2088
+  ensure_dir "${claude_skill_dest}" "~/.claude/skills"
+
+  # Copy agent definitions
+  if [[ -d "${claude_agent_src}" ]]; then
+    local agent_file
+    for agent_file in "${claude_agent_src}"/*.md; do
+      [[ -f "${agent_file}" ]] || continue
+      local name
+      name="$(basename "${agent_file}")"
+      copy_file_with_diff "${agent_file}" "${claude_agent_dest}/${name}" "agents/${name}"
+    done
+  else
+    log_warn "Claude agent source directory not found: ${claude_agent_src}"
+  fi
+
+  # Copy skill directories
+  if [[ -d "${claude_skill_src}" ]]; then
+    local skill_dir
+    for skill_dir in "${claude_skill_src}"/*/; do
+      [[ -d "${skill_dir}" ]] || continue
+      local skill_name
+      skill_name="$(basename "${skill_dir}")"
+      local skill_file="${skill_dir}SKILL.md"
+      if [[ -f "${skill_file}" ]]; then
+        ensure_dir "${claude_skill_dest}/${skill_name}" "skills/${skill_name}"
+        copy_file_with_diff "${skill_file}" "${claude_skill_dest}/${skill_name}/SKILL.md" "skills/${skill_name}/SKILL.md"
+      fi
+    done
+  else
+    log_warn "Claude skill source directory not found: ${claude_skill_src}"
   fi
 }
 
@@ -678,12 +696,33 @@ name_build_and_install_commands() {
 do_global_definitions() {
   local -r repo="$1"
   local -r head="$2"
+
+  # The harness selection is computed once from TOOL. The Claude projection and
+  # the OpenCode side are independent: the managed-install state gates only the
+  # OpenCode seed, never a selected Claude write (GH-415 review F-1, NFR-8).
+  local want_claude="false"
+  local want_opencode="false"
+  if [[ "${TOOL}" == "claude" || "${TOOL}" == "all" ]]; then
+    want_claude="true"
+  fi
+  if [[ "${TOOL}" == "opencode" || "${TOOL}" == "all" ]]; then
+    want_opencode="true"
+  fi
+
   if [[ "${DRY_RUN}" == "true" ]]; then
-    log_info "[DRY-RUN] Would delegate to an equal artifact or seed the definitions from ${ADOS_BRANCH}"
+    if [[ "${want_claude}" == "true" ]]; then
+      log_info "[DRY-RUN] Would write the Claude Code projection to ${CLAUDE_GLOBAL_DIR}"
+    fi
+    if [[ "${want_opencode}" == "true" ]]; then
+      log_info "[DRY-RUN] Would delegate to an equal artifact or seed the OpenCode definitions from ${ADOS_BRANCH}"
+    else
+      log_info "[DRY-RUN] The OpenCode install was not requested (--tool ${TOOL}); the artifact would not run"
+    fi
     reset_counters
     install_global_files
     return 0
   fi
+
   local state="unresolvable"
   state="$(install_path_state "${repo}")"
   local install_path=""
@@ -697,31 +736,60 @@ do_global_definitions() {
     artifact="$(candidate_artifact_path "${repo}" "${install_path}")"
   fi
   if [[ -n "${artifact}" ]] && artifact_matches_checkout "${artifact}" "${head}"; then
-    log_info "Delegating to the checkout's compiled artifact: ${artifact}"
-    if ! "${artifact}" install; then
-      log_fatal "the equal artifact's \`install\` failed"
+    # A selected Claude harness is written before this arm returns; the
+    # artifact's own install runs only when OpenCode was requested.
+    if [[ "${want_claude}" == "true" ]]; then
+      reset_counters
+      install_claude_files "${CLAUDE_GLOBAL_DIR}"
     fi
-    log_info "The lifecycle installed the artifact and the definitions from ${ADOS_BRANCH} (${head})"
+    if [[ "${want_opencode}" == "true" ]]; then
+      log_info "Delegating to the checkout's compiled artifact: ${artifact}"
+      if ! "${artifact}" install; then
+        log_fatal "the equal artifact's \`install\` failed"
+      fi
+      log_info "The lifecycle installed the artifact and the definitions from ${ADOS_BRANCH} (${head})"
+    else
+      log_info "Delegating to the checkout's compiled artifact: ${artifact}"
+      log_info "The OpenCode install was not requested (--tool ${TOOL}); the equal artifact was not run"
+    fi
     return 0
   fi
 
-  # 2) No equal artifact: seed only where no managed install exists.
+  # 2) No equal artifact: seed only where no managed install exists. The
+  # selected Claude harness is written first, whichever arm follows.
   case "${state}" in
     absent|launcher)
       reset_counters
-      install_global_files
+      if [[ "${want_claude}" == "true" ]]; then
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      if [[ "${want_opencode}" == "true" ]]; then
+        install_global_files opencode
+        log_info "Bootstrap state: no managed install was detected; the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      else
+        log_info "Bootstrap state: no managed install was detected; the OpenCode definitions were not seeded because the OpenCode install was not requested (--tool ${TOOL})"
+      fi
       name_build_and_install_commands "${repo}"
-      log_info "Bootstrap state: no managed install was detected; the definitions were seeded from ${ADOS_BRANCH} (${head})"
       ;;
     unresolvable)
       reset_counters
-      install_global_files
+      if [[ "${want_claude}" == "true" ]]; then
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      if [[ "${want_opencode}" == "true" ]]; then
+        install_global_files opencode
+        log_info "Bootstrap state: the managed-install state could not be determined (no Bun runtime or no CLI entry in the checkout); the definitions were seeded from ${ADOS_BRANCH} (${head})"
+      else
+        log_info "Bootstrap state: the managed-install state could not be determined; the OpenCode definitions were not seeded because the OpenCode install was not requested (--tool ${TOOL})"
+      fi
       name_build_and_install_commands "${repo}"
-      log_info "Bootstrap state: the managed-install state could not be determined (no Bun runtime or no CLI entry in the checkout); the definitions were seeded from ${ADOS_BRANCH} (${head})"
       ;;
     *)
-      reset_counters
-      log_info "Bootstrap state: a managed install is present at ${install_path}; the definitions are not seeded here"
+      if [[ "${want_claude}" == "true" ]]; then
+        reset_counters
+        install_claude_files "${CLAUDE_GLOBAL_DIR}"
+      fi
+      log_info "Bootstrap state: a managed install is present at ${install_path}; the OpenCode definitions are not seeded here"
       log_info "Update the product with its own \`install\` (the one command): it installs the artifact and the definitions from one revision"
       ;;
   esac
@@ -1368,10 +1436,11 @@ Definitions (--global):
   Copy rule: by name only — each product file is compared with its same-named
   entry and only differing content is written; nothing is ever deleted, so a
   file the installer does not ship is never changed or removed.
-  The global install seeds those definitions only before a product exists (no
-  managed install at the brand install path); only the selected harness's
-  directory is written, and --tool claude/--tool all remain the only writers of
-  the Claude Code directory.
+  only the selected harness's directory is written: --tool claude and --tool all
+  write the Claude Code directory, and --tool opencode is the default. The
+  OpenCode definitions are seeded only before a product exists (no managed
+  install at the brand install path); a selected Claude projection is written
+  even then. A delegated artifact's install runs only when OpenCode is selected.
 
 Installation targets:
   OpenCode (default):

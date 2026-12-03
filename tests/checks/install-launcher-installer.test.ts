@@ -792,11 +792,13 @@ const globalFixture = (label: string, head: string): GlobalFixture => {
     bin,
     join(mock, ".opencode/agents"),
     join(mock, ".opencode/commands"),
+    join(mock, ".ados-claude/agents"),
   ]) {
     mkdirSync(directory, { recursive: true });
   }
   writeFileSync(join(mock, ".opencode/agents/pm.md"), "# pm agent\n");
   writeFileSync(join(mock, ".opencode/commands/commit.md"), "# commit command\n");
+  writeFileSync(join(mock, ".ados-claude/agents/claude-only.md"), "# a claude-only agent\n");
   mkdirSync(join(mock, "packages/cli/bin"), { recursive: true });
   writeFileSync(join(mock, "packages/cli/bin/jaiship.ts"), "#!/usr/bin/env bun\n");
   writeFileSync(
@@ -946,6 +948,94 @@ describe("GH-415 the global mode delegates to an equal artifact and withholds a 
       expect(existsSync(join(fixture.home, ".config/opencode"))).toBe(false);
       expect(run.stdout).toContain("a managed install is present");
       expect(run.stdout).toContain("install");
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+const managedInstall = (fixture: GlobalFixture): void => {
+  const installPath = join(fixture.home, ".fake-product/bin/fake-product");
+  mkdirSync(dirname(installPath), { recursive: true });
+  writeFileSync(installPath, Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x20, 0x61]));
+  chmodSync(installPath, 0o755);
+};
+
+const equalArtifactStub = (fixture: GlobalFixture, marker: string): void => {
+  mkdirSync(join(fixture.mock, "dist"), { recursive: true });
+  writeFileSync(
+    join(fixture.mock, "dist/fake-product"),
+    [
+      "#!/usr/bin/env bash",
+      'if [[ "${1:-}" == "--version" ]]; then',
+      `  printf 'fake-product 0.0.0 (build ${HEAD.slice(0, 7)})\\n'`,
+      "  exit 0",
+      "fi",
+      `printf 'delegated\\n' > ${JSON.stringify(marker)}`,
+      "exit 0",
+    ].join("\n"),
+  );
+  chmodSync(join(fixture.mock, "dist/fake-product"), 0o755);
+};
+
+describe("TC-GH415-SHELL-012 a managed install still writes a selected Claude projection", () => {
+  test("--tool claude writes .claude and seeds no OpenCode definition", () => {
+    const fixture = globalFixture("managed-claude", HEAD);
+    try {
+      managedInstall(fixture);
+      const run = runGlobalInstaller(fixture, { args: ["--global", "--tool", "claude"] });
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".claude/agents/claude-only.md"))).toBe(true);
+      expect(existsSync(join(fixture.home, ".config/opencode"))).toBe(false);
+      expect(run.stdout).toContain("a managed install is present");
+      expect(run.stdout).toContain("install");
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("--tool all writes .claude and still withholds the OpenCode seed", () => {
+    const fixture = globalFixture("managed-all", HEAD);
+    try {
+      managedInstall(fixture);
+      const run = runGlobalInstaller(fixture, { args: ["--global", "--tool", "all"] });
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".claude/agents/claude-only.md"))).toBe(true);
+      expect(existsSync(join(fixture.home, ".config/opencode"))).toBe(false);
+      expect(run.stdout).toContain("a managed install is present");
+      expect(run.stdout).toContain("install");
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-SHELL-013 a delegated artifact runs its install only for OpenCode", () => {
+  test("--tool claude writes .claude, runs no artifact install, and writes no OpenCode destination", () => {
+    const fixture = globalFixture("delegated-claude", HEAD);
+    try {
+      const marker = join(fixture.root, "delegated.marker");
+      equalArtifactStub(fixture, marker);
+      const run = runGlobalInstaller(fixture, { args: ["--global", "--tool", "claude"] });
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".claude/agents/claude-only.md"))).toBe(true);
+      expect(existsSync(marker)).toBe(false);
+      expect(existsSync(join(fixture.home, ".config/opencode"))).toBe(false);
+      expect(run.stdout).toContain("not requested");
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("--tool all writes .claude and runs the equal artifact's install", () => {
+    const fixture = globalFixture("delegated-all", HEAD);
+    try {
+      const marker = join(fixture.root, "delegated.marker");
+      equalArtifactStub(fixture, marker);
+      const run = runGlobalInstaller(fixture, { args: ["--global", "--tool", "all"] });
+      expect(run.status).toBe(0);
+      expect(existsSync(join(fixture.home, ".claude/agents/claude-only.md"))).toBe(true);
+      expect(existsSync(marker)).toBe(true);
     } finally {
       fixture.dispose();
     }

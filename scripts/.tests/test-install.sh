@@ -1809,6 +1809,79 @@ test_global_writes_only_the_selected_harness() {
   }
 }
 
+# TC-GH415-SHELL-012: a managed install gates the OpenCode seed only, never a
+# selected Claude projection. `--tool claude` and `--tool all` both write the
+# Claude directory and neither seeds OpenCode.
+test_global_tool_selection_writes_claude_behind_a_managed_install() {
+  local -r base="${_test_tmpdir}/global-managed-tool-claude"
+  create_global_fixture "${base}"
+  place_install_path_content "${base}" "$(printf '\177ELF a compiled artifact')"
+  local output
+  output="$(run_global "${base}" --tool claude)"
+  assert_file_exists "${base}/home/.claude/agents/claude-only.md" "a managed install still writes a selected --tool claude"
+  [[ ! -d "${base}/home/.config/opencode" ]] || {
+    printf '  a managed --tool claude run must not seed the OpenCode directory\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  assert_contains "${output}" "a managed install is present" "the managed state is still reported"
+  assert_contains "${output}" "install" "the update command is named"
+
+  local -r base2="${_test_tmpdir}/global-managed-tool-all"
+  create_global_fixture "${base2}"
+  place_install_path_content "${base2}" "$(printf '\177ELF a compiled artifact')"
+  output="$(run_global "${base2}" --tool all)"
+  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "--tool all writes the Claude directory behind a managed install"
+  [[ ! -d "${base2}/home/.config/opencode" ]] || {
+    printf '  a managed --tool all run must withhold the OpenCode seed\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  assert_contains "${output}" "a managed install is present"
+  assert_contains "${output}" "install"
+}
+
+# TC-GH415-SHELL-013: a delegated equal artifact runs its own install only when
+# OpenCode is selected; a selected Claude projection is written either way.
+test_global_tool_selection_on_a_delegated_artifact() {
+  local -r base="${_test_tmpdir}/global-delegated-tool-claude"
+  create_global_fixture "${base}"
+  place_artifact_stub "${base}" "${STUB_HEAD:0:7}"
+  local output
+  output="$(run_global "${base}" --tool claude)"
+  assert_file_exists "${base}/home/.claude/agents/claude-only.md" "a delegated --tool claude writes the Claude directory"
+  [[ ! -f "${base}/logs/delegated.marker" ]] || {
+    printf '  a delegated --tool claude run must not run the artifact install\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  [[ ! -d "${base}/home/.config/opencode" ]] || {
+    printf '  a delegated --tool claude run must not write the OpenCode destination\n' >&2
+    _current_test_failed=1
+    return 1
+  }
+  assert_contains "${output}" "not requested" "the OpenCode omission is stated"
+
+  local -r base2="${_test_tmpdir}/global-delegated-tool-all"
+  create_global_fixture "${base2}"
+  place_artifact_stub "${base2}" "${STUB_HEAD:0:7}"
+  run_global "${base2}" --tool all >/dev/null
+  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "a delegated --tool all writes the Claude directory"
+  assert_file_exists "${base2}/logs/delegated.marker" "a delegated --tool all runs the artifact install"
+}
+
+# TC-GH415-SHELL-014: the help states the true --tool contract: the selected
+# harness only, the OpenCode seed gated on the managed-install state, and the
+# delegated artifact install conditional on OpenCode.
+test_global_help_states_the_true_tool_contract() {
+  local -r help_text="$(bash "${SCRIPT_DIR}/install.sh" --help 2>&1)"
+  assert_contains "${help_text}" "only the selected harness's directory is written" "the selected-harness rule is stated"
+  assert_contains "${help_text}" "--tool claude and --tool all" "the Claude writers are named"
+  assert_contains "${help_text}" "OpenCode definitions are seeded only before a product exists" "the seed gate is stated"
+  assert_contains "${help_text}" "A delegated artifact's install runs only when OpenCode is selected" "the delegation condition is stated"
+  assert_not_contains "${help_text}" "remain the only writers" "the stale unconditional sentence is gone"
+}
+
 test_global_seed_deletes_nothing() {
   local -r base="${_test_tmpdir}/global-no-delete"
   create_global_fixture "${base}"
@@ -1951,6 +2024,9 @@ main() {
   run_test "an unresolvable probe seeds and reports could-not-determine" test_global_unresolvable_probe_seeds_and_reports
   run_test "foreign content at the install path withholds the seed, untouched" test_global_foreign_content_at_the_install_path_is_untouched
   run_test "only the selected harness's directory is written" test_global_writes_only_the_selected_harness
+  run_test "a managed install still writes a selected Claude projection" test_global_tool_selection_writes_claude_behind_a_managed_install
+  run_test "a delegated artifact runs its install only for OpenCode" test_global_tool_selection_on_a_delegated_artifact
+  run_test "the global help states the true --tool contract" test_global_help_states_the_true_tool_contract
   run_test "the seed copies by name and deletes nothing" test_global_seed_deletes_nothing
   run_test "both documented one-liners fetch the declared default" test_global_documented_one_liners_fetch_the_declared_default
 

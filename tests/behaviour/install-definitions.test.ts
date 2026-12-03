@@ -13,7 +13,9 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
+import { renderInstallOutcome } from "../../packages/cli/src/output/install-text";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import type { InstallOutcome } from "../../packages/core/src/contracts/install";
 import {
   createFixtureArtifact,
   type FixtureArtifact,
@@ -811,6 +813,48 @@ describe("TC-GH415-LIFE-006 a pre-change host gains recorded definitions on its 
       );
     } finally {
       older.dispose();
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-DEF-015 a destination outside home is surfaced on the install line", () => {
+  test("an override outside home prints the note; the home default prints none", async () => {
+    const target = harness("def015");
+    try {
+      const outside = `${target.scratch.home}/../outside-opencode`;
+      const git = createFakeGitPort({
+        checkout: target.source.checkout,
+        commit: IDENTITY.commit,
+        clean: true,
+      });
+      const outsideRuntime = createInstallRuntime({
+        scratch: target.scratch,
+        runningArtifactPath: running.path,
+        identity: IDENTITY,
+        git: resolvedCheckout(target.source.checkout),
+        commitRead: git.git.readCommit,
+        statusRead: git.git.readStatus,
+        environment: { HOME: target.scratch.home, OPENCODE_GLOBAL_DIR: outside },
+      });
+      const outcome = await invoke(outsideRuntime);
+      const definitions = dataOf(outcome).definitions as {
+        readonly destination?: string;
+        readonly outsideHome?: boolean;
+      };
+      expect(definitions.destination).toBe(outside);
+      expect(definitions.outsideHome).toBe(true);
+      const text = renderInstallOutcome(dataOf(outcome) as unknown as InstallOutcome);
+      expect(text).toContain("destination outside home");
+
+      const inside = await invoke(runtimeFor(target));
+      expect(
+        (dataOf(inside).definitions as { readonly outsideHome?: boolean }).outsideHome,
+      ).toBeUndefined();
+      expect(renderInstallOutcome(dataOf(inside) as unknown as InstallOutcome)).not.toContain(
+        "destination outside home",
+      );
+    } finally {
       target.dispose();
     }
   });

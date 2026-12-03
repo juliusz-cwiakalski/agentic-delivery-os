@@ -34,7 +34,12 @@ export type DefinitionsDestination = {
   readonly root: string;
   readonly agentsDirectory: string;
   readonly commandsDirectory: string;
-  /** Whether an explicit override resolved outside the operator's home. */
+  /**
+   * Whether an explicit override resolved outside the operator's home.
+   *
+   * The install line and the status group surface it as an additive
+   * `outsideHome` member and a "destination outside home" note (§5.1.3).
+   */
   readonly outsideHome: boolean;
 };
 

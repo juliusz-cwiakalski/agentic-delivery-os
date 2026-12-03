@@ -65,6 +65,8 @@ export type InstallDefinitionsDestinationRead = {
   readonly listedCommands: readonly string[];
   readonly digests: Readonly<Record<string, string | undefined>>;
   readonly kinds?: Readonly<Record<string, "file" | "symlink" | "directory" | "other">>;
+  /** True when an explicit override resolved outside the operator's home. */
+  readonly outsideHome?: boolean;
 };
 
 /** The one remedy a non-`current` condition names: the update command (DM-4). */
@@ -104,6 +106,7 @@ export const definitionsConditionOf = (input: {
     commandsDirectory: destination.commandsDirectory,
     agents: group?.agents.length ?? destination.listedAgents.length,
     commands: group?.commands.length ?? destination.listedCommands.length,
+    ...(destination.outsideHome === true ? { outsideHome: true } : {}),
   };
   if (group === undefined) {
     const condition: InstallDefinitionsCondition = listed.size === 0 ? "absent" : "unknown";

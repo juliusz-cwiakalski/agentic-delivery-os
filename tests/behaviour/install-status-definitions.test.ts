@@ -9,9 +9,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createNodeInstallFilePort } from "../../packages/adapters/src/file/index";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
 import { renderInstallStatus } from "../../packages/cli/src/output/install-text";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import type { InstallFilePort } from "../../packages/core/src/contracts/install";
 import {
   createFixtureArtifact,
   type FixtureArtifact,
@@ -453,6 +455,81 @@ describe("TC-GH415-SRC-003 (status step) a source-dirty run leaves a truthful st
       expect(["current", "stale", "modified", "unknown", "absent"]).toContain(condition as string);
       expect(condition).not.toBe("unavailable");
       expect(condition).toBe("stale");
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+/** A file port that records every directory it lists, on top of the real one. */
+const countingPort = (listed: string[]): InstallFilePort => {
+  const inner = createNodeInstallFilePort();
+  return {
+    ...inner,
+    list: (path) => {
+      listed.push(path);
+      return inner.list(path);
+    },
+  };
+};
+
+describe("TC-GH415-DEF-015 a destination outside home is surfaced in the status group", () => {
+  test("an override outside home carries the member and the note; home prints none", async () => {
+    const target = harness("def015-status");
+    try {
+      const outside = `${target.scratch.home}/../outside-status`;
+      const git = createFakeGitPort({
+        checkout: target.source.checkout,
+        commit: IDENTITY.commit,
+        clean: true,
+      });
+      const outsideRuntime = createInstallRuntime({
+        scratch: target.scratch,
+        runningArtifactPath: running.path,
+        identity: IDENTITY,
+        git: resolvedCheckout(target.source.checkout),
+        commitRead: git.git.readCommit,
+        statusRead: git.git.readStatus,
+        environment: { HOME: target.scratch.home, OPENCODE_GLOBAL_DIR: outside },
+      });
+      await invoke(outsideRuntime);
+      const status = await invoke(outsideRuntime, ["status"]);
+      const definitions = definitionsOf(status);
+      expect(definitions.destination).toBe(outside);
+      expect(definitions.outsideHome).toBe(true);
+      expect(renderInstallStatus(dataOf(status))).toContain("destination outside home");
+
+      const insideStatus = await invoke(target.runtime(), ["status"]);
+      expect(definitionsOf(insideStatus).outsideHome).toBeUndefined();
+      expect(renderInstallStatus(dataOf(insideStatus))).not.toContain("destination outside home");
+    } finally {
+      target.dispose();
+    }
+  });
+});
+
+describe("TC-GH415-STA-007 the status destination read is bounded to recorded entries", () => {
+  test("with a readable group no destination directory is listed; without one both are", async () => {
+    const target = harness("sta007");
+    try {
+      await invoke(target.runtime());
+      const destination = `${target.scratch.home}/.config/opencode`;
+      const listedWithGroup: string[] = [];
+      const withGroup = await invoke({ ...target.runtime(), fs: countingPort(listedWithGroup) }, [
+        "status",
+      ]);
+      expect(definitionsOf(withGroup).condition).toBe("current");
+      expect(listedWithGroup).not.toContain(`${destination}/agents`);
+      expect(listedWithGroup).not.toContain(`${destination}/commands`);
+
+      writeDefinitionsRecord({ path: target.scratch.recordPath, identity: IDENTITY });
+      const listedWithout: string[] = [];
+      const withoutGroup = await invoke({ ...target.runtime(), fs: countingPort(listedWithout) }, [
+        "status",
+      ]);
+      expect(listedWithout).toContain(`${destination}/agents`);
+      expect(listedWithout).toContain(`${destination}/commands`);
+      expect(definitionsOf(withoutGroup).condition).toBe("unknown");
     } finally {
       target.dispose();
     }

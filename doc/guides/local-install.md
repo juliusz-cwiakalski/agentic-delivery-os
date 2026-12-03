@@ -40,7 +40,9 @@ This guide describes the operator cadence the tool exists to make possible — *
    from the build at the running revision (for example `jaiship install` from
    the artifact you built). The definitions destination is
    `OPENCODE_GLOBAL_DIR` when set, otherwise `<home>/.config/opencode`, with
-   `agents/` and `commands/`. The step copies by name and deletes nothing:
+   `agents/` and `commands/`; an explicit override that resolves outside your
+   home is admitted and named as such in the install output and `install
+   status`. The step copies by name and deletes nothing:
    each product file is compared with its same-named entry, only differing
    content is written (staged and renamed), and a file the build does not ship is
    never changed or removed. The source is accepted only when it is the

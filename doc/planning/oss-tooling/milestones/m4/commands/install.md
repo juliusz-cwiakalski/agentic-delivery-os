@@ -73,7 +73,9 @@ installed as definitions.
 - **Destination.** `OPENCODE_GLOBAL_DIR` when set, otherwise
   `<home>/.config/opencode`, with `agents/` and `commands/`. The lifecycle, the
   shell installer's seed and the shell uninstaller's removal resolve that same
-  root; `XDG_CONFIG_HOME` is not read.
+  root; `XDG_CONFIG_HOME` is not read. An explicit override that resolves outside
+  the operator's home is admitted and named as such — the install line and the
+  `install status` group carry a `destination outside home` note.
 - **Copy rule.** The source set is the sorted `*.md` basenames under the two
   source directories. Each name is compared with its same-named destination
   entry by digest; identical content is not written, differing content is
@@ -114,11 +116,15 @@ installed as definitions.
   to the checkout's compiled artifact when that artifact's `--version` build-token
   commit part (the leading seven characters, any `-dirty` suffix stripped) is a
   prefix of the checkout's full `HEAD` — never a string equality against a
-  host-configured `--short` value. It seeds the definitions only where no managed
-  install exists, seeds as delivered and reports that the managed-install state
-  could not be determined when the probe cannot resolve, and seeds nothing (naming
-  `install`) when the brand install path holds foreign content or a managed
-  install.
+  host-configured `--short` value. Only the selected harness's directory is
+  written: `--tool claude` and `--tool all` write the Claude Code directory,
+  `--tool opencode` is the default, and an unselected harness is untouched. It
+  seeds the OpenCode definitions only where no managed install exists, seeds as
+  delivered and reports that the managed-install state could not be determined
+  when the probe cannot resolve, and seeds nothing (naming `install`) when the
+  brand install path holds foreign content or a managed install; a selected
+  Claude projection is written on those arms too. On delegation, the artifact's
+  own `install` runs only when OpenCode is selected.
 - **Removal.** `install uninstall` removes no definition file. The shell
   uninstaller's by-name removal is the only removal and is not durable on a
   managed host — the next `install` re-creates the set — so `install uninstall`

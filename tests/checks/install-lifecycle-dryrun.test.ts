@@ -373,6 +373,39 @@ describe("GH-415 two dry-run plans over one state are byte-compared equal", () =
   });
 });
 
+describe("TC-GH415-LIFE-007 a revision-mismatch dry-run names the resolved source", () => {
+  test("the plan reads at <actual>, running <expected> and writes nothing", async () => {
+    const target = fresh();
+    const source = createDefinitionsSource({ label: "dryrun-life007" });
+    const actual = "9".repeat(40);
+    try {
+      const fake = createFakeGitPort({ checkout: source.checkout, commit: actual, clean: true });
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity(),
+        git: resolvedCheckout(source.checkout),
+        commitRead: fake.git.readCommit,
+        statusRead: fake.git.readStatus,
+        environment: { HOME: target.home },
+      });
+      const before = snapshotTree(target.base);
+      const outcome = await invoke(runtime, [], { "--dry-run": true });
+      expect(outcome.error).toBeUndefined();
+      expect(snapshotTree(target.base)).toEqual(before);
+      const joined = (dataOf(outcome).plan as readonly string[]).join("\n");
+      expect(joined).toContain("definitions disposition: revision-mismatch");
+      expect(joined).toContain(
+        `definitions source: at ${actual.slice(0, 7)}, running ${fixtureIdentity().commit.slice(0, 7)}`,
+      );
+      expect(joined).not.toContain("definitions source: none resolved");
+    } finally {
+      source.dispose();
+      target.dispose();
+    }
+  });
+});
+
 describe("GH-415 the definitions dry-run plans the adopted would-be disposition", () => {
   test("a destination already holding the source's set and no record group plans adopted", async () => {
     const target = fresh();

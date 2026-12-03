@@ -74,6 +74,7 @@ import type {
   InstallDaemonState,
   InstallDefinitionsOutcome,
   InstallDefinitionsRecordGroup,
+  InstallDefinitionsRevision,
   InstallMigrationRoot,
   InstallOutcome,
   InstallRecord,
@@ -380,14 +381,27 @@ const definitionsAdvisory = (outcome: InstallDefinitionsOutcome): readonly strin
     ? []
     : [`definitions ${outcome.disposition}: ${outcome.remedy ?? "no remedy recorded"}`];
 
+/** The source line of a plan: the resolved revision, or the mismatch pair. */
+const definitionsPlanSourceLine = (
+  outcome: InstallDefinitionsOutcome,
+  running: InstallDefinitionsRevision | undefined,
+): string => {
+  if (outcome.sourceRevision === undefined) {
+    return `none resolved${outcome.cause === undefined ? "" : ` (${outcome.cause})`}`;
+  }
+  if (outcome.disposition === "revision-mismatch" && running !== undefined) {
+    return `at ${shortRevisionOf(outcome.sourceRevision)}, running ${shortRevisionOf(running)}`;
+  }
+  return shortRevisionOf(outcome.sourceRevision);
+};
+
 /** The dry-run plan lines for the definitions step (TQ-5: fields that exist). */
-const definitionsPlanLines = (outcome: InstallDefinitionsOutcome): readonly string[] => [
+const definitionsPlanLines = (
+  outcome: InstallDefinitionsOutcome,
+  running?: InstallDefinitionsRevision,
+): readonly string[] => [
   `definitions: ${outcome.destination} (${String(outcome.agents)} agents, ${String(outcome.commands)} commands)`,
-  `definitions source: ${
-    outcome.sourceRevision === undefined
-      ? `none resolved${outcome.cause === undefined ? "" : ` (${outcome.cause})`}`
-      : shortRevisionOf(outcome.sourceRevision)
-  }`,
+  `definitions source: ${definitionsPlanSourceLine(outcome, running)}`,
   `definitions disposition: ${outcome.disposition} (nothing would be written)`,
   ...(outcome.offending === undefined || outcome.offending.length === 0
     ? []
@@ -425,6 +439,7 @@ const definitionsStep = (input: {
     destination: destination.root,
     agentsDirectory: destination.agentsDirectory,
     commandsDirectory: destination.commandsDirectory,
+    ...(destination.outsideHome ? { outsideHome: true } : {}),
   };
   const resolution = resolveDefinitionsSource({
     ...(input.checkout === undefined ? {} : { artifactCheckout: input.checkout }),
@@ -451,11 +466,14 @@ const definitionsStep = (input: {
           cause: resolution.cause,
         }) ?? "",
     };
-    return { outcome, plan: definitionsPlanLines(outcome) };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
   }
   if (resolution.kind === "revision-mismatch") {
     const outcome: InstallDefinitionsOutcome = {
       disposition: "revision-mismatch",
+      // A source resolved; it is simply at a different commit. Carry its actual
+      // revision so the plan names the source it judged (review F-2).
+      sourceRevision: { commit: resolution.actualCommit, dirty: false },
       ...base,
       agents: 0,
       commands: 0,
@@ -467,7 +485,7 @@ const definitionsStep = (input: {
           actualCommit: resolution.actualCommit,
         }) ?? "",
     };
-    return { outcome, plan: definitionsPlanLines(outcome) };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
   }
   if (resolution.kind === "source-dirty") {
     const outcome: InstallDefinitionsOutcome = {
@@ -484,7 +502,7 @@ const definitionsStep = (input: {
           offending: resolution.paths,
         }) ?? "",
     };
-    return { outcome, plan: definitionsPlanLines(outcome) };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
   }
   const copyPlan = planDefinitionsCopy({
     checkout: resolution.checkout,
@@ -509,7 +527,7 @@ const definitionsStep = (input: {
           cause: "no-source",
         }) ?? "",
     };
-    return { outcome, plan: definitionsPlanLines(outcome) };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
   }
   const counts = { agents: copyPlan.agents.length, commands: copyPlan.commands.length };
   const recorded = existing !== undefined;
@@ -537,7 +555,7 @@ const definitionsStep = (input: {
           }
         : {}),
     };
-    return { outcome, plan: definitionsPlanLines(outcome) };
+    return { outcome, plan: definitionsPlanLines(outcome, runningRevision) };
   }
 
   let failed = false;
@@ -1035,12 +1053,17 @@ const definitionsDestinationReadOf = (
     environment: runtime.environment,
   });
   const recorded = recordedDefinitionsOf(record.kind === "record" ? record.record : undefined);
-  const listedAgents = runtime.fs
-    .list(destination.agentsDirectory)
-    .filter((name) => name.endsWith(".md"));
-  const listedCommands = runtime.fs
-    .list(destination.commandsDirectory)
-    .filter((name) => name.endsWith(".md"));
+  // With a readable group, only the recorded names are read: their own stat
+  // results decide presence, absence and kind, so no destination directory is
+  // listed and the read stays within NFR-4's recorded-entry bound (review F-4).
+  const listedAgents: string[] =
+    recorded === undefined
+      ? runtime.fs.list(destination.agentsDirectory).filter((name) => name.endsWith(".md"))
+      : [];
+  const listedCommands: string[] =
+    recorded === undefined
+      ? runtime.fs.list(destination.commandsDirectory).filter((name) => name.endsWith(".md"))
+      : [];
   const names =
     recorded === undefined
       ? [
@@ -1059,6 +1082,12 @@ const definitionsDestinationReadOf = (
     digests[name] = stats === undefined ? undefined : runtime.fs.digest(path);
     kinds[name] = stats?.kind ?? "other";
   }
+  if (recorded !== undefined) {
+    listedAgents.push(...recorded.agents.filter((name) => kinds[`agents/${name}`] !== "other"));
+    listedCommands.push(
+      ...recorded.commands.filter((name) => kinds[`commands/${name}`] !== "other"),
+    );
+  }
   return {
     destination: destination.root,
     agentsDirectory: destination.agentsDirectory,
@@ -1067,6 +1096,7 @@ const definitionsDestinationReadOf = (
     listedCommands,
     digests,
     kinds,
+    ...(destination.outsideHome ? { outsideHome: true } : {}),
   };
 };
 

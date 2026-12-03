@@ -180,6 +180,8 @@ export type InstallDefinitionsStatusGroup = {
   readonly differing?: readonly string[];
   readonly blocked?: readonly string[];
   readonly remedy?: string;
+  /** True when an explicit override resolved outside the operator's home (§5.1.3). */
+  readonly outsideHome?: boolean;
 };
 
 /** The definitions outcome member (DM-5, §5.1.9). */
@@ -196,6 +198,8 @@ export type InstallDefinitionsOutcome = {
   readonly cause?: InstallDefinitionsUnavailableCause;
   readonly reason?: string;
   readonly remedy?: string;
+  /** True when an explicit override resolved outside the operator's home (§5.1.3). */
+  readonly outsideHome?: boolean;
 };
 
 /** The install record at `<config root>/install.json` under `install.record.v1`. */
