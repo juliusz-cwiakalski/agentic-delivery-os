@@ -541,8 +541,66 @@ notes:
       Proposed follow-up: an open-source work item against the change-arm
       composition (absolute scope versus relative git paths). The PM does not
       create tickets autonomously; the proposal is put to the owner with this
-      note."
+      note. RAISED as issue #458
+      (https://github.com/juliusz-cwiakalski/agentic-delivery-os/issues/458) on
+      the CEO's authorization, labels bug and change, milestone M6, with the
+      evidence paths above and an explicit statement that GH-435 does not fix
+      it in this change."
     type: risk
+    date: "2026-12-03"
+  - text: "Resumed on the CEO's authorization CEO-D-177: the readiness-reviewer,
+      reviewer and toolsmith seats now resolve to deepseek/deepseek-flash on the
+      pay-per-token provider, and the seat table and the launch environment agree;
+      the gates still run, only the model changed, and the change will be reverted
+      when the subscription window resets. The DoR gate therefore runs again as
+      iteration 3 on the new seat. Product defect #458 was opened on the same
+      authorization for the typed blocker channel failure recorded above; it is
+      outside this change's scope and is not fixed here."
+    type: info
+    date: "2026-12-03"
+  - text: "DoR iteration 3 verdict: NOT_READY with Pause Required: YES
+      (readiness-review/readiness-iter-3.md; 0 critical, 6 major, 7 minor, 4 nit,
+      17 open). Facets PASS: decision_capture, dod_defined. 13 of the 18
+      iteration-2 findings are closed. Five are persistent and all five sit on the
+      same class the gate named at iteration 2 (finding 3): the contract-as-scope
+      read model is stated but not implementable. The gate declares a stalemate
+      and says the remedy is a decision, not a fourth automated loop, because this
+      is the third iteration of the cap and because the plan-writer seat was not
+      among the three CEO-D-177 re-bound. The six majors: DM-10/DEC-22's read model
+      needs a field-by-field table (tier.phases are canonical-11 indices rather
+      than contract ordinals; a hardcoded tier.name full ignores the pm-notes
+      variant; schemaVersion, title and scope are missing; weightClass and leases
+      contradict DM-2 and Appendix B; the synthesized disclosure key is undefined
+      because degradedScope is typed plan-absent); AC-F7-5 and TC-WRITE-006 claim
+      the four lifecycle phases complete against the projection while every
+      synthesized phase is kind delivery, so three of the four would stage
+      plan-absent; two of the five prompt surfaces in phase 11 are still
+      conditional and the prompt-surface test is declared and run by no phase;
+      AC-G1-8 is double-owned (phase 4's paragraph and the ledger disagree); the
+      scheduler and queue are named as consumers while no queue or scheduler file
+      is declared and the queue's plan facts are injected rather than read; and
+      feature-scheduling-engine.md states the opposite of DEC-22 and is declared by
+      no phase. The five PM-authored plan edits were judged on the tree: three
+      sound, one sound but with unevidenced phase annotations, one sound; the
+      header path totals were left stale (measured 409/301/391/285/70 against the
+      stated 399/294/381/278/69)."
+    type: decision
+    date: "2026-12-03"
+  - text: "Escalated to the owner: the DoR cap is reached and the gate sets Pause
+      Required yes, so delivery does not start and no gate is skipped. Four
+      options, with the PM's recommendation first. (A, recommended) bind the
+      plan-writer seat to deepseek/deepseek-flash as CEO-D-177 already did for
+      readiness-reviewer, reviewer and toolsmith, then run one focused delta
+      iteration 4 over the six majors, because 13 of 18 closed and the remainder
+      are concrete edits. (B) authorize the PM to finish the plan edits itself and
+      run the same delta iteration, accepting a PM-authored plan. (C) narrow
+      AC-F7-5 to the scope half and move the plan-source read model to a follow-up
+      ticket; this removes the whole finding cluster but is an owner-stated scope
+      change to the ticket's first Done-when. (D) revert CEO-D-177 on 2026-12-08
+      and rerun iteration 3 on the original seats. The change is otherwise ready:
+      spec v1.5, test plan v1.4, plan v1.3, four phases complete, tree clean at
+      b28364254 plus the verdict record."
+    type: blocker
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
