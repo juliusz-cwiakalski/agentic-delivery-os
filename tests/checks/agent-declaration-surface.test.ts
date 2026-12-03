@@ -24,17 +24,27 @@ const ROOT = process.cwd();
 const TMP = tmpdir();
 const GOLDEN = "tests/fixtures/agent-permissions/roster.json";
 const AGENT_ROOT = ".opencode/agents";
+const COMMAND_ROOT = ".opencode/commands";
 
 export type Rule = { readonly action: string; readonly resource: string; readonly effect: string };
 export type GoldenAgent = {
   readonly name: string;
   readonly mode: string;
   readonly declares: boolean;
+  readonly tools: readonly (readonly [string, boolean])[];
+  readonly permission: readonly (readonly [string, string, string])[];
   readonly expectedRules: readonly Rule[];
+};
+export type GoldenCommand = {
+  readonly name: string;
+  readonly description?: string;
+  readonly agent?: string;
+  readonly subagent?: boolean;
 };
 export type Golden = {
   readonly capturedFrom: string;
   readonly agents: readonly GoldenAgent[];
+  readonly commands: readonly GoldenCommand[];
 };
 
 /** The section-5.1.4 action mapping. */
@@ -63,10 +73,10 @@ export const recompute = (
     if (at === undefined) {
       positions.set(action, out.length);
       out.push({ action, resource: "*", effect });
-    } else {
-      const existing = out[at] as Rule;
-      out[at] = { ...existing, effect };
+      continue;
     }
+    const existing = out[at];
+    if (existing !== undefined) out[at] = { ...existing, effect };
   }
   for (const [action, resource, effect] of permission) {
     out.push({ action: ACTION_MAP[action] ?? action, resource, effect });
@@ -112,7 +122,12 @@ const key = (rule: Rule): string => `${rule.action}|${rule.resource}|${rule.effe
 
 export type ValidationFinding = { readonly agent: string; readonly detail: string };
 
-/** Validate one tree's definition files against the golden's declaration source. */
+/**
+ * Validate one tree's definition files against the golden's declaration source.
+ * The agent and command files are enumerated, so a file with no golden entry
+ * fails by name exactly as a golden entry with no file does; each command's
+ * `agent` and `subagent` values are bound to the golden.
+ */
 export const validate = (root: string, golden: Golden = readGolden()): ValidationFinding[] => {
   const findings: ValidationFinding[] = [];
   for (const agent of golden.agents) {
@@ -140,7 +155,8 @@ export const validate = (root: string, golden: Golden = readGolden()): Validatio
     }
     const expected = agent.expectedRules;
     for (let index = 0; index < expected.length; index += 1) {
-      const want = expected[index] as Rule;
+      const want = expected[index];
+      if (want === undefined) break;
       const got = rules[index];
       if (got === undefined) {
         findings.push({
@@ -164,6 +180,41 @@ export const validate = (root: string, golden: Golden = readGolden()): Validatio
       });
     }
   }
+
+  const goldenNames = new Set(golden.agents.map((agent) => agent.name));
+  for (const entry of readdirSync(join(root, AGENT_ROOT))) {
+    if (!entry.endsWith(".md")) continue;
+    const name = entry.slice(0, -3);
+    if (!goldenNames.has(name)) {
+      findings.push({ agent: name, detail: "the definition file has no golden entry" });
+    }
+  }
+
+  for (const command of golden.commands) {
+    const path = join(root, COMMAND_ROOT, `${command.name}.md`);
+    let text: string;
+    try {
+      text = readFileSync(path, "utf8");
+    } catch {
+      findings.push({ agent: command.name, detail: "the command file is missing" });
+      continue;
+    }
+    const frontmatter = parseYaml(splitFrontmatter(text).frontmatter) as Record<string, unknown>;
+    const agent = typeof frontmatter.agent === "string" ? frontmatter.agent : undefined;
+    if (agent !== command.agent) {
+      findings.push({
+        agent: command.name,
+        detail: `the command agent is ${String(agent)} where the golden declares ${String(command.agent)}`,
+      });
+    }
+    const subagent = typeof frontmatter.subagent === "boolean" ? frontmatter.subagent : false;
+    if (subagent !== (command.subagent ?? false)) {
+      findings.push({
+        agent: command.name,
+        detail: `the command subagent is ${String(subagent)} where the golden declares ${String(command.subagent ?? false)}`,
+      });
+    }
+  }
   return findings;
 };
 
@@ -171,6 +222,7 @@ const withCopiedAgents = (): string => {
   const root = mkdtempSync(join(TMP, "gh418-declaration-"));
   mkdirSync(join(root, ".opencode"), { recursive: true });
   cpSync(join(ROOT, AGENT_ROOT), join(root, AGENT_ROOT), { recursive: true });
+  cpSync(join(ROOT, COMMAND_ROOT), join(root, COMMAND_ROOT), { recursive: true });
   return root;
 };
 
@@ -230,7 +282,20 @@ describe("TC-GH418-005 the file's permissions equal the golden's expectedRules",
     }
   });
 
-  test("every delivered file equals the golden element by element", () => {
+  test("every golden expectedRules equals the recompute of its own V1 maps", () => {
+    const golden = readGolden();
+    for (const agent of golden.agents) {
+      expect(recompute(agent.tools, agent.permission), agent.name).toEqual(agent.expectedRules);
+    }
+    const declaring = golden.agents.filter((agent) => agent.declares);
+    expect(declaring).toHaveLength(8);
+    for (const agent of declaring) {
+      expect(agent.tools.length, agent.name).toBeGreaterThan(0);
+      expect(agent.expectedRules.length, agent.name).toBeGreaterThan(0);
+    }
+  });
+
+  test("every delivered agent and command equals the golden element by element", () => {
     expect(validate(ROOT)).toEqual([]);
   });
 });
@@ -322,7 +387,7 @@ describe("TC-GH418-008/009 a copied tree fails by name on each mutation", () => 
     }
   });
 
-  test("a removed golden entry and an extra golden entry both fail", () => {
+  test("a removed golden entry and an extra golden entry both fail by name", () => {
     const root = withCopiedAgents();
     try {
       const golden = readGolden();
@@ -330,12 +395,31 @@ describe("TC-GH418-008/009 a copied tree fails by name on each mutation", () => 
         ...golden,
         agents: golden.agents.filter((agent) => agent.name !== "reviewer"),
       };
-      expect(validate(root, withoutOne).some((finding) => finding.agent === "reviewer")).toBe(
-        false,
-      );
+      const orphaned = validate(root, withoutOne).find((finding) => finding.agent === "reviewer");
+      expect(orphaned?.detail).toContain("has no golden entry");
       rmSync(join(root, AGENT_ROOT, "runner.md"), { force: true });
       const removed = validate(root);
-      expect(removed.some((finding) => finding.agent === "runner")).toBe(true);
+      const missing = removed.find((finding) => finding.agent === "runner");
+      expect(missing?.detail).toContain("missing");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a command whose agent or subagent disagrees with the golden fails by name", () => {
+    const root = withCopiedAgents();
+    try {
+      const path = join(root, COMMAND_ROOT, "check.md");
+      const text = readFileSync(path, "utf8");
+      const { frontmatter, body } = splitFrontmatter(text);
+      const data = parseYaml(frontmatter) as Record<string, unknown>;
+      data.agent = "some-other-agent";
+      data.subagent = true;
+      writeFileSync(path, `---\n${JSON.stringify(data)}\n---\n${body}`);
+      const findings = validate(root).filter((finding) => finding.agent === "check");
+      const details = findings.map((finding) => finding.detail).join("\n");
+      expect(details).toContain("the command agent is some-other-agent");
+      expect(details).toContain("the command subagent is true");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

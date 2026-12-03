@@ -8,7 +8,8 @@
  * shape (a slice expression, a function name) is asserted.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BUILTIN_IDS,
@@ -17,6 +18,7 @@ import {
   type ResolvedAgent,
   type Rule,
 } from "../../scripts/checks/agent-resolution/compare";
+import { duplicateIds, parseArgs } from "../../scripts/checks/agent-resolution/fixture";
 
 const ROOT = process.cwd();
 const HOME = "/scratch/home";
@@ -74,29 +76,33 @@ const resolvedFor = (
   ...overrides,
 });
 
-const compare = (
-  resolved: readonly ResolvedAgent[],
-  bodies: Record<string, string> = { declaring: "the declaring body\n" },
-) => compareResolution({ resolved, golden, home: HOME, bodies });
+/** The declaring-nothing agent: it carries a system and a copied body. */
+const silentAgent = (): ResolvedAgent => ({
+  id: "silent",
+  mode: "subagent",
+  hidden: false,
+  permissions: [...PREFIX, ...TAIL],
+  system: "the silent body\n",
+});
+
+const BODIES: Record<string, string> = {
+  declaring: "the declaring body\n",
+  silent: "the silent body\n",
+};
+
+const compare = (resolved: readonly ResolvedAgent[], bodies: Record<string, string> = BODIES) =>
+  compareResolution({ resolved, golden, home: HOME, bodies });
 
 const baseline = (): ResolvedAgent[] => [
   control,
   ...builtins,
   resolvedFor(DECLARED),
-  {
-    id: "silent",
-    mode: "subagent",
-    hidden: false,
-    permissions: [...PREFIX, ...TAIL],
-    system: "silent\n",
-  },
+  silentAgent(),
 ];
 
 describe("TC-GH418-019 the comparator passes the clean roster", () => {
   test("no finding for a clean roster, and the home prefix normalizes to ~", () => {
-    expect(compare(baseline(), { declaring: "the declaring body\n", silent: "silent\n" })).toEqual(
-      [],
-    );
+    expect(compare(baseline())).toEqual([]);
     const expanded = baseline().map((agent) =>
       agent.id === "declaring"
         ? {
@@ -107,9 +113,7 @@ describe("TC-GH418-019 the comparator passes the clean roster", () => {
           }
         : agent,
     );
-    expect(compare(expanded, { declaring: "the declaring body\n", silent: "silent\n" })).toEqual(
-      [],
-    );
+    expect(compare(expanded)).toEqual([]);
   });
 });
 
@@ -119,7 +123,7 @@ describe("TC-GH418-019 arm 1: a removed rule", () => {
       control,
       ...builtins,
       resolvedFor(DECLARED.slice(0, 2)),
-      { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
+      silentAgent(),
     ]);
     expect(findings.some((finding) => finding.agent === "declaring")).toBe(true);
     expect(findings.map((finding) => finding.detail).join("\n")).toContain("read|~/.kube/*|deny");
@@ -128,12 +132,7 @@ describe("TC-GH418-019 arm 1: a removed rule", () => {
 
 describe("TC-GH418-020 arm 2: the V1-fields-ignored skeleton", () => {
   test("an agent that resolves with only the control block fails on the first golden rule", () => {
-    const findings = compare([
-      control,
-      ...builtins,
-      resolvedFor([]),
-      { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
-    ]);
+    const findings = compare([control, ...builtins, resolvedFor([]), silentAgent()]);
     expect(findings.some((finding) => finding.agent === "declaring")).toBe(true);
     expect(findings.map((finding) => finding.detail).join("\n")).toContain("read|*|allow");
   });
@@ -141,11 +140,7 @@ describe("TC-GH418-020 arm 2: the V1-fields-ignored skeleton", () => {
 
 describe("TC-GH418-020 arm 3: a dropped file", () => {
   test("a golden id absent from the roster is named before any permission comparison", () => {
-    const findings = compare([
-      control,
-      ...builtins,
-      { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
-    ]);
+    const findings = compare([control, ...builtins, silentAgent()]);
     const roster = findings.find((finding) => finding.agent === "declaring");
     expect(roster?.detail).toContain("absent from the resolved roster");
     expect(findings.every((finding) => !finding.detail.includes("declared block"))).toBe(true);
@@ -169,7 +164,7 @@ describe("TC-GH418-021 arm 5: a changed mode", () => {
       control,
       ...builtins,
       resolvedFor(DECLARED, { mode: "subagent" }),
-      { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
+      silentAgent(),
     ]);
     const finding = findings.find(
       (entry) => entry.agent === "declaring" && entry.detail.includes("mode"),
@@ -181,15 +176,10 @@ describe("TC-GH418-021 arm 5: a changed mode", () => {
 
 describe("TC-GH418-022 arm 6: a changed body", () => {
   test("the trimmed system is compared with the copied body", () => {
-    const findings = compare(
-      [
-        control,
-        ...builtins,
-        resolvedFor(DECLARED),
-        { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
-      ],
-      { declaring: "a different body\n" },
-    );
+    const findings = compare([control, ...builtins, resolvedFor(DECLARED), silentAgent()], {
+      ...BODIES,
+      declaring: "a different body\n",
+    });
     expect(
       findings.some(
         (finding) => finding.agent === "declaring" && finding.detail.includes("system"),
@@ -200,22 +190,89 @@ describe("TC-GH418-022 arm 6: a changed body", () => {
 
 describe("TC-GH418-022 the passing corner", () => {
   test("a declaring-nothing agent whose array equals the control's passes", () => {
-    const findings = compare([
-      control,
-      ...builtins,
-      resolvedFor(DECLARED),
-      { id: "silent", mode: "subagent", permissions: [...PREFIX, ...TAIL] },
-    ]);
+    const findings = compare([control, ...builtins, resolvedFor(DECLARED), silentAgent()]);
     expect(findings).toEqual([]);
   });
 });
 
-describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
-  test("its source imports no I/O or harness seam", () => {
-    const source = readFileSync(join(ROOT, "scripts/checks/agent-resolution/compare.ts"), "utf8");
-    for (const forbidden of ["node:fs", "node:child_process", "Bun.spawn", "fetch("]) {
-      expect(source, forbidden).not.toContain(forbidden);
+describe("TC-GH418-022 a missing copied body is a finding", () => {
+  test("an agent whose body was not copied fails instead of passing on an empty oracle", () => {
+    const findings = compare(baseline(), { silent: "the silent body\n" });
+    const missing = findings.find(
+      (finding) => finding.agent === "declaring" && finding.detail.includes("missing"),
+    );
+    expect(missing?.detail).toContain("no oracle");
+  });
+});
+
+describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
+  test("--mutate stops at the first flag instead of consuming it", () => {
+    const options = parseArgs(["--mutate", "reviewer", "webfetch", "--scratch", "/tmp"]);
+    expect(options.mutate).toEqual({ agent: "reviewer", action: "webfetch" });
+    expect(options.scratch).toBe("/tmp");
+  });
+
+  test("a duplicated roster id is named", () => {
+    expect(duplicateIds(["reviewer", "coder", "reviewer", "coder", "reviewer"])).toEqual([
+      "reviewer",
+      "coder",
+    ]);
+    expect(duplicateIds(["reviewer", "coder"])).toEqual([]);
+  });
+
+  test("a malformed or an empty golden is an infrastructure failure, never a mismatch", () => {
+    const base = join(ROOT, "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    const stub = mkdtempSync(join(base, "gh418-stub-"));
+    try {
+      writeFileSync(join(stub, "opencode"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+      const arms: readonly (readonly [string, string])[] = [
+        ["malformed", '{"agents": ['],
+        ["empty", ""],
+      ];
+      for (const [name, content] of arms) {
+        const golden = join(stub, `${name}.json`);
+        writeFileSync(golden, content);
+        const run = spawnSync(
+          process.execPath,
+          [
+            "run",
+            join(ROOT, "scripts/checks/agent-resolution/fixture.ts"),
+            "--golden",
+            golden,
+            "--scratch",
+            "/tmp",
+          ],
+          {
+            encoding: "utf8",
+            env: { PATH: stub, TMPDIR: "/tmp" },
+            timeout: 60_000,
+          },
+        );
+        const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+        expect(run.status, name).toBe(3);
+        expect(output, name).not.toContain("SyntaxError");
+        expect(output, name).not.toMatch(/^\s+at /mu);
+        expect(output.trim().split("\n"), name).toHaveLength(1);
+      }
+    } finally {
+      rmSync(stub, { recursive: true, force: true });
     }
+  });
+});
+
+describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
+  test("its source imports nothing: the allow-list is empty", () => {
+    const source = readFileSync(join(ROOT, "scripts/checks/agent-resolution/compare.ts"), "utf8");
+    const allowedImports: string[] = [];
+    const named = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gmsu)].map(
+      (match) => match[1] ?? "",
+    );
+    const bare = [...source.matchAll(/^import\s+"([^"]+)";/gmu)].map((match) => match[1] ?? "");
+    expect([...named, ...bare]).toEqual(allowedImports);
+    expect(source).not.toContain("require(");
+    expect(source).not.toContain("Bun.");
+    expect(source).not.toContain("fetch(");
   });
 
   test("neither file is wired into the aggregate chain or a CI job", () => {

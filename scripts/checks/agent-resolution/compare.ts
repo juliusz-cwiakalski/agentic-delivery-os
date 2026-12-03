@@ -170,7 +170,8 @@ export const compareResolution = (input: CompareInput): ResolutionFinding[] => {
       }
       const declared = rules.slice(4, 4 + expected.length);
       for (let index = 0; index < expected.length; index += 1) {
-        const want = expected[index] as Rule;
+        const want = expected[index];
+        if (want === undefined) break;
         const got = declared[index];
         if (got === undefined) {
           findings.push({
@@ -218,8 +219,14 @@ export const compareResolution = (input: CompareInput): ResolutionFinding[] => {
         detail: `the steps value is ${String(steps)} where the golden declares ${String(goldenSteps)}`,
       });
     }
-    const body = input.bodies[agent.id] ?? "";
-    if ((agent.system ?? "").trim() !== body.trim()) {
+    const body = input.bodies[agent.id];
+    if (body === undefined) {
+      findings.push({
+        agent: agent.id,
+        detail:
+          "the definition body copied into the scratch project is missing, so the system comparison has no oracle",
+      });
+    } else if ((agent.system ?? "").trim() !== body.trim()) {
       findings.push({
         agent: agent.id,
         detail:

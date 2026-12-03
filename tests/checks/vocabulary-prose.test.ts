@@ -18,7 +18,6 @@ import {
   BASELINE_PATH,
   type BaselineEntry,
   GOVERNED_MARKDOWN_ROOTS,
-  governedRootCoverage,
   listGovernedFiles,
   maskShell,
   type ProseSource,
@@ -118,12 +117,15 @@ describe("TC-PROSCAN-001 the scan holds over the governed set", () => {
       ".ai/rules",
       "doc/guides",
     ]);
-    expect(governedRootCoverage(ROOT)).toEqual([]);
+    expect(scanRoot(ROOT).failures).toEqual([]);
 
     const root = makeTempRoot();
     mkdirSync(join(root, ".opencode/agents"), { recursive: true });
     writeFileSync(join(root, ".opencode/agents/present.md"), "A clone migration.\n");
-    const removed = governedRootCoverage(root);
+    const removed = scanRoot(root, {
+      registry: EMPTY_REGISTRY,
+      baseline: EMPTY_BASELINE,
+    }).failures;
     expect(removed).toContain("governed root is absent or empty: .opencode/commands");
     expect(removed).toContain("governed root is absent or empty: .ai/rules");
     expect(removed).toContain("governed root is absent or empty: doc/guides");
@@ -132,10 +134,16 @@ describe("TC-PROSCAN-001 the scan holds over the governed set", () => {
 
   test("a clean temp mirror passes", () => {
     const root = makeTempRoot();
-    mkdirSync(join(root, ".opencode/agents"), { recursive: true });
-    writeFileSync(join(root, ".opencode/agents/clean.md"), "Run a clone migration here.\n");
+    for (const relative of GOVERNED_MARKDOWN_ROOTS) {
+      mkdirSync(join(root, relative), { recursive: true });
+      writeFileSync(join(root, relative, "clean.md"), "Run a clone migration here.\n");
+    }
     const outcome = scanRoot(root, { registry: EMPTY_REGISTRY, baseline: EMPTY_BASELINE });
-    expect(outcome).toEqual({ failures: [], occurrences: [], scanned: 1 });
+    expect(outcome).toEqual({
+      failures: [],
+      occurrences: [],
+      scanned: GOVERNED_MARKDOWN_ROOTS.length,
+    });
   });
 });
 

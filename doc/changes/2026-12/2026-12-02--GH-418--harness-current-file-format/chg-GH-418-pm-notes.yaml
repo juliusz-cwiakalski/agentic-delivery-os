@@ -665,13 +665,15 @@ notes:
       `onboarding-existing-project.md`, `definition-of-ready.md`,
       `definition-of-done.md`, `change-lifecycle.md`,
       `decision-records-management.md`, `copywriting.md`,
-      `external-researcher-setup.md`; `doc/00-index.md`. TWO REPOSITORY-CHECK
-      LABELS STAY OFF EVERY `doc/spec/**` PAGE, `feature-agents-and-commands.md`
-      included: `definition.frontmatter.v1-key` and `definition.layout` exist
-      only in `scripts/checks/v1-frontmatter.ts` and
-      `tests/checks/v1-frontmatter.test.ts`; the page names the V1-frontmatter
-      invariant and describes its findings without quoting either string, or
-      TC-GH418-016 fails at review. The `install status` definitions-revision
+      `external-researcher-setup.md`; `doc/00-index.md`. THREE STRINGS STAY OFF
+      EVERY `doc/spec/**` PAGE, `feature-agents-and-commands.md` included: the
+      two repository-check labels `definition.frontmatter.v1-key` and
+      `definition.layout`, which exist only in
+      `scripts/checks/v1-frontmatter.ts` and
+      `tests/checks/v1-frontmatter.test.ts`, and the brand literal, which
+      `forbidden-literals` refuses on every `doc/spec/**` page; the page names
+      the V1-frontmatter invariant and describes its findings without quoting
+      either label, or TC-GH418-016 fails at review. The `install status` definitions-revision
       report is OUTSTANDING under #415 and is claimed nowhere in any page, note
       or release text. Not declared, on purpose: `doc/decisions/**`, older
       change folders, and the inception/planning-concept pages that carry a
@@ -692,5 +694,93 @@ notes:
       and its live harness double-loads the global singular and plural copies
       until they are gone. (3) The post-merge CI verdicts of `ts-invariants`,
       `verify-claude-build` and the aggregate are recorded with them.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      PHASE-8 PM RULING, F-5 (the `--local` wording), type decision. The review
+      established what the tree shows: `scripts/install.sh --local` installs
+      repository docs, scripts and templates and installs NO OpenCode
+      definition; the local copy lists hold no `.opencode` entry and
+      `agent_src`/`command_src` are consumed only by `install_global_files`, so
+      the help row `--local: ./.opencode/agents/ and ./.opencode/commands/` was
+      a pre-existing inaccuracy. The ruling: AC-13 and spec section 5.1.9 state
+      the plural GLOBAL destinations only and that `--local` installs no
+      definition; the installer help row drops the false local claim and reads
+      "`--local` installs no OpenCode definitions (repository docs and scripts
+      only)"; the two `./.opencode/...` help assertions in
+      `scripts/.tests/test-install.sh` are dropped — the ONE sanctioned
+      assertion withdrawal of this phase — and the suite keeps the two global
+      strings plus a negative row check; the release note (the changeset body)
+      states global destinations only and says "prior singular agent/ and
+      command/ directories"; `doc/spec/features/feature-install-lifecycle.md`
+      no longer claims `--local` equivalents; TC-GH418-025 is updated to the
+      global strings and the absence of any local-destination claim. No other
+      AC, TC or delivered assertion moves.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      PHASE-8 PM RULING, F-12 (the phase-6 fixture amendment), type decision.
+      The PM RATIFIES the `~`-normalization patch to the artifact writer in
+      `scripts/checks/agent-resolution/fixture.ts` that commit `4f3e13b9f`
+      landed inside plan phase 6 (the reviewer's fixture.ts:451 finding). The
+      patch is correct and was re-verified by the reviewer; it is recorded as a
+      sanctioned amendment rather than a phase-4 reopen. No fixture code reverts
+      for it, phase 6's exit criterion stands as written, and the deviation
+      stays recorded in the phase-6 record. The phase-8 record states the
+      ratification.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      PHASE-8 RECORD, F-11 (the two section 16.1.1 row dispositions). (1)
+      `doc/spec/features/feature-cli-entrypoint.md`: git grep at the base
+      `ece89cdad` shows the page carries no `.opencode/agent/` or
+      `.opencode/command/` phrase and no definition path at all, so both stale
+      phrases never existed and the row is REMOVED from the section 16.1.1
+      phrase table; the page is no longer a required phase-7 page and the
+      section 16.1 page list says so. (2)
+      `doc/spec/features/feature-delivery-lifecycle.md`: only the
+      `.opencode/agent/` half of its stale phrase existed at the base, so the
+      row drops its `.opencode/command/` phrase and keeps the `.opencode/agent/`
+      one. Both dispositions are applied in `chg-GH-418-spec.md` and are
+      recorded here because the rule requires the reason on the change; the
+      pages themselves were correctly clean. The two doc-synced sentences on
+      `feature-agents-and-commands.md` named by the same finding were corrected
+      through the doc-sync route before this phase: the body comparison is now
+      stated against the copied definition body (line 95) and the declaration
+      surface row now states the golden comparison and the CI gate on the
+      golden's own V1 maps (line 221).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      PHASE-8 RECORD, F-17, F-18 and F-19 are info with no action. F-17: the
+      TC-CHGSET-030 timeout seen in the reviewer's 48-file parallel batch is
+      load-induced; the file and its reader are untouched by this branch and it
+      passed in isolation twice — re-run the file alone at lifecycle phase 9
+      before reading a repeat as a regression. F-18: the commit primitive
+      composed template subjects from the first path, so some phase commits read
+      "chore(GH-418): update <first path>"; Conventional-Commit valid, history
+      readability only, published history is not rewritten, and a follow-up
+      could let the primitive honour a plan's commit intent. F-19: 17 agent
+      files carry no V2-only marker and are still parsed through the deprecated
+      V1 path (the population F-1 now detects a quoted V1 key in); harmless
+      today, no action, an optional page note at most.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      PHASE-8 PROBE EVIDENCE (F-1 and F-3), re-run on the delivered tree after
+      the remediation. F-1 (quoted V1 key): a scratch copy of the definitions
+      with the pair `"tools":` / `  webfetch: false` inserted before the closing
+      frontmatter of `.opencode/agents/coder.md` makes the invariant exit 1 with
+      `definition.frontmatter.v1-key: .opencode/agents/coder.md:10: tools is a
+      V1 frontmatter key; convert the file wholly to V2` and
+      `v1-frontmatter: 1 violation(s)`; before this phase the same probe exited
+      0 with "0 violation(s)". The delivered tree stays green at 45 files, 0
+      violations. F-3 (PROBE-B): widening the golden's reviewer `expectedRules`
+      without its V1 maps and applying the CI test's recompute comparison names
+      `reviewer` — the golden's own `tools`/`permission` maps now gate the
+      field in CI, so a field widened together with the file fails by agent
+      name. F-2: `bun run scripts/checks/forbidden-literals.ts` and
+      `pnpm check:forbidden-literals` both exit 0 and no `doc/spec` page
+      contains the brand literal.
     type: info
     date: "2026-12-03"

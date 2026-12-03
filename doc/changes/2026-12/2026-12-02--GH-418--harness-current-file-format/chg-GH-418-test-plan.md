@@ -78,7 +78,7 @@ The regression risk is concentrated where a whole-file format switch is quiet: a
 | AC-10 | All 25 agents resolve; mode/hidden/steps/system match; the 4-rule prefix and 2-rule tail equal the control block; for N>0 the block between them equals the golden's `expectedRules` after `~` normalization; for N=0 the whole array equals the control | TC-GH418-017 | Covered (reference host) |
 | AC-11 | A golden-anchored mutation (`--mutate`) exits 1 naming agent+rule; a V1-`tools`+V2-key file is read as V2 and fails on the declared block; a singular `permission:` array is dropped and fails on the missing roster agent; missing harness exits 2 unless `--allow-skip`; infrastructure failure and a non-matching `--mutate` target exit 3; never success on mismatch | TC-GH418-018 | Covered (reference host) |
 | AC-12 | Static test recomputes every declaration, fails by name on removed rule or removed/extra golden entry, sentinels non-vacuous | TC-GH418-005, TC-GH418-009 | Covered (CI) |
-| AC-13 | Installer plural sources/destinations, copy by name, plural detection, plural help, no removal outside copied names | TC-GH418-023, TC-GH418-024, TC-GH418-025, TC-GH418-026 | Covered (bash suite) |
+| AC-13 | Installer plural sources/destinations, copy by name, plural detection, global-only help, no removal outside copied names | TC-GH418-023, TC-GH418-024, TC-GH418-025, TC-GH418-026 | Covered (bash suite) |
 | AC-14 | No `install status` revision behaviour claimed; outstanding clause recorded with #415 | TC-GH418-027 | Covered (inspection) |
 | AC-15 | Plugin regenerates 46 files (25 agents + 20 skills + manifest) with new source headers; second build byte-identical; freshness green; 1:1 holds | TC-GH418-028, TC-GH418-029 | Covered (bash + CI) |
 | AC-16 | No consumer **reads** a singular root; the only permitted carriers are the invariant and its test (detectors), the uninstaller pair (by-name removal targets of product files), and `scripts/.tests/test-install.sh` (singular-layout fixtures: the mock source the detection refuses and the prior singular destination entry that survives); prompt conformance visits all 45 definition files; vocabulary plural; seat binding 25; CLI roster plural with its empty-source behaviour kept; absent/empty scan root fails | TC-GH418-030, TC-GH418-031, TC-GH418-032, TC-GH418-033, TC-GH418-034 | Covered (CI + inspection) |
@@ -212,7 +212,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 | TC-GH418-022 | The comparator is pure and the subdirectory stays outside the gates | Structure | structure | High | AC-22 |
 | TC-GH418-023 | Installer writes the plural destinations, copies by name, and is idempotent | Happy Path | bash | Critical | AC-13 |
 | TC-GH418-024 | Repository detection probes the plural source roots | Happy Path | bash | High | AC-13 |
-| TC-GH418-025 | Help text names the plural destinations for `--global` and `--local` | Happy Path | bash | Medium | AC-13 |
+| TC-GH418-025 | Help text names the plural global destinations and claims no local one | Happy Path | bash | Medium | AC-13 |
 | TC-GH418-026 | Installer deletes nothing: unrelated and prior singular entries survive | Negative | bash | Critical | AC-13 |
 | TC-GH418-027 | The #415 revision clause is recorded outstanding and never claimed | Manual | inspection | High | AC-14 |
 | TC-GH418-028 | Plugin rebuild: 25 agents, 20 skills, manifest, new headers, byte-identical second build | Happy Path | bash | High | AC-15 |
@@ -912,7 +912,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: `resolve_source_dir`'s resolved path and exit.
 **Evidence**: Two positive and two negative `run_test` results.
 
-#### TC-GH418-025 - Help text names the plural destinations for `--global` and `--local`
+#### TC-GH418-025 - Help text names the plural global destinations and claims no local one
 
 **Scenario Type**: Happy Path
 **Impact Level**: Medium
@@ -929,11 +929,12 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Steps**:
 1. Capture `install.sh --help`.
 2. Assert it contains `~/.config/opencode/agents/` and `~/.config/opencode/commands/` for `--global`.
-3. Assert it contains `./.opencode/agents/` and `./.opencode/commands/` for `--local`.
+3. Assert the help block carries no local definition-destination row: `--local` installs repository docs and scripts only, so no `--local` definition destination is claimed.
 4. Assert no singular destination string remains in the help block.
 
 **Expected Outcome**:
-- All four plural strings present; zero singular destination strings.
+- The two plural global destination strings are present; no local definition destination is claimed and no singular destination string appears.
+- `--local` is still documented as a mode (the mode list is unchanged); only the false definition destination is gone.
 
 **Oracle**: The help block as printed.
 **Evidence**: Captured `--help` output in the test.
@@ -1646,6 +1647,7 @@ The CI-visible half of the permission proof is TC-GH418-005/009 (static) and TC-
 | 1.3 | 2026-12-03 | test-plan-writer | DoR iteration-1 findings closed against spec v1.3 (24 ACs): TC-017 rewritten to the control-block oracle (4-rule prefix, declared block, 2-rule fixed tail, `~` normalization, subset of roster + 7 built-ins); TC-018 golden-anchored `--mutate` plus exit 3; TC-019/020/021 restated as six failures + one passing corner with `effect` vocabulary; TC-005 gates the golden's `expectedRules`; TC-014's nil delta is an executable `git diff --exit-code ece89cdad` line; TC-034 sweeps the installed `opencode/agent` and `opencode/command` form and the uninstaller pair; TC-035 adds the `duplicate-directory condition` phrase and the reference-host cleanup; TC-043 (AC-24) adds the uninstaller case |
 | 1.4 | 2026-12-03 | test-plan-writer | DoR iteration-2 corrections: TC-034 asserts the uninstaller's removal-target shape (by-name loops over the two file lists, suite fixture allowed) under the AC-16 carve-out; TC-018 splits the mixed-format arm into V1-fields-ignored (declared block, exit 1) and dropped-file (roster, exit 1) and adds exit 3 for a non-matching `--mutate` target; TC-017 uses `--scratch`/fixed `/tmp`, rejects an in-repository or ancestor-`.opencode` root with exit 3, unsets `TMPDIR`, adds the post-run process check and the definition-body oracle; TC-019/020/021 restated as six distinct arms plus the N=0 corner, the ambient-id arm added, the implementation-shape assertion dropped; NFR-11 traced to TC-043; TC-035 reduced to the `duplicate-directory condition` adopter-facing phrase; the §2 AC range, the `without` line number, `hidden`-absent-as-false, `control.md` ownership, and the `permission tail` wording corrected |
 | 1.5 | 2026-12-03 | test-plan-writer | DoR iteration-3 corrections: TC-034 step 3 admits the four carve-out classes (historical/reported, detector pair, uninstaller removal targets, `test-install.sh` singular-layout fixtures) and the Expected Outcome reads "zero hits outside the carve-out carriers"; TC-018 arm (a) builds from the base V1 `reviewer.md` at `ece89cdad`; §6.2 places the live fixture under `--scratch`, never `TMPDIR`; TC-019 names all four comparator inputs; the §7.1 fixture row and §8.2 name both mixed-format arms and the non-matching `--mutate` exit 3; §1 tracks the current spec revision; TC-035 scopes the installed-global grep to the installer destination sentence; TC-043 requires both uninstall layouts; TC-017's process check excludes the runner's own tree |
+| 1.6 | 2026-12-03 | pm | Code-review iteration-1 corrections: TC-025 states the plural global destinations only and the absence of any local definition destination; the §10 rows for TC-005 (golden `expectedRules` recompute gated in CI), TC-009 (file enumeration and command binding), TC-013 (quoted and flow spellings, unparseable block) and TC-018/022 (malformed and empty golden, `--mutate` flag stop, duplicate id, missing body, import allow-list) state what the suites assert. |
 
 ## 10. Test Execution Log
 
@@ -1657,27 +1659,27 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 | TC-GH418-002 | 2026-12-03 | Pass | same suite — 13 `subagent` (12 true, `bootstrap` false), 19 `agent` |
 | TC-GH418-003 | 2026-12-03 | Pass | same suite — no file sets `name` |
 | TC-GH418-004 | 2026-12-03 | Pass | `bun test tests/checks/agent-declaration-surface.test.ts` — no sampling key, no commented sibling, no `request`, `steps: 150` once |
-| TC-GH418-005 | 2026-12-03 | Pass | phase-1 golden-field line + same suite — `capturedFrom: ece89cdad`, 8 declaring, 114 rules; every file equals the golden |
+| TC-GH418-005 | 2026-12-03 | Pass | same suite — `capturedFrom: ece89cdad`, 8 declaring, 114 rules; every golden `expectedRules` equals the recompute of its own `tools`/`permission` maps in CI; every agent file and every command equals the golden |
 | TC-GH418-006 | 2026-12-03 | Pass | same suite — `bash`→`shell`, `task`→`subagent`, write/patch collapse, first position/last effect |
 | TC-GH418-007 | 2026-12-03 | Pass | same suite — `image-generator` one `edit deny`; `ceo-assistant` order; no deny reads allow |
 | TC-GH418-008 | 2026-12-03 | Pass | same suite — a removed rule fails by agent and rule on a copied tree |
-| TC-GH418-009 | 2026-12-03 | Pass | same suite — removed/extra golden entry and each of the eight sentinels fail by name |
+| TC-GH418-009 | 2026-12-03 | Pass | same suite — the validator enumerates the files, so an orphaned file and a missing file both fail by name; a mutated command `agent`/`subagent` fails by name; each of the eight sentinels fails by name |
 | TC-GH418-010 | 2026-12-03 | Pass | `bun run scripts/checks/v1-frontmatter.ts` — 45 files, 0 violations, two runs identical, < 5 s |
 | TC-GH418-011 | 2026-12-03 | Pass | same suite — two injected keys, message shape, `v1-frontmatter: 2 violation(s)`, exit 1 |
 | TC-GH418-012 | 2026-12-03 | Pass | same suite — six layout arms |
-| TC-GH418-013 | 2026-12-03 | Pass | same suite — 14 closed keys, 7 negative controls |
+| TC-GH418-013 | 2026-12-03 | Pass | same suite — 14 closed keys, 7 negative controls, quoted bare/double/single spellings and a flow mapping detected, an unparseable block is a layout finding |
 | TC-GH418-014 | 2026-12-03 | Pass | `bun test tests/checks/ci-checks.test.ts tests/checks/ci-wiring.test.ts tests/gate/*` — 18 steps, index 15, CI step, nil delta |
 | TC-GH418-015 | 2026-12-03 | Pass | `bun test tests/structure/ci-topology-pin.test.ts`; `workflow-topology.json` byte-identical to `ece89cdad` |
 | TC-GH418-016 | 2026-12-03 | Pass | `git diff --exit-code ece89cdad -- packages/core/src/contracts/error-table.ts`; labels only in the check and its test |
 | TC-GH418-017 | 2026-12-03 | Pass | `TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts` — exit 0, harness v2.3.2, 2.4 s, 33 resolved / 25 golden / 8 declaring |
-| TC-GH418-018 | 2026-12-03 | Pass | reference host — 3 (both refusals), 0, 1 (mutation), 3 (non-matching), 1 (3a), 1 (3b), 2, 0 (`--allow-skip`), 3 (stub ×2) |
+| TC-GH418-018 | 2026-12-03 | Pass | reference host — 3 (both refusals), 0, 1 (mutation), 3 (non-matching), 1 (3a), 1 (3b), 2, 0 (`--allow-skip`), 3 (malformed and empty golden, one line, no stack), `--mutate` stops at the first flag, a duplicated id is named |
 | TC-GH418-019 | 2026-12-03 | Pass | `bun test tests/checks/agent-resolution-fixture.test.ts` — arm 1 removed rule, arm 3 dropped file |
 | TC-GH418-020 | 2026-12-03 | Pass | same suite — arm 2 V1-fields-ignored, arm 4 ambient id |
 | TC-GH418-021 | 2026-12-03 | Pass | same suite — arm 5 changed mode |
-| TC-GH418-022 | 2026-12-03 | Pass | same suite — arm 6 changed body, the `N = 0` corner, purity and the subdirectory outside the gates |
+| TC-GH418-022 | 2026-12-03 | Pass | same suite — arm 6 changed body, a missing copied body is a finding, the `N = 0` corner carries a system and a body, the import allow-list is empty, and the subdirectory stays outside the gates |
 | TC-GH418-023 | 2026-12-03 | Pass | `bash scripts/.tests/test-install.sh` — 64/64; plural destinations, copy by name |
 | TC-GH418-024 | 2026-12-03 | Pass | same suite — both detections resolve plural; the singular-only layout refused with exit 3 |
-| TC-GH418-025 | 2026-12-03 | Pass | same suite — the four plural destination strings, no singular one |
+| TC-GH418-025 | 2026-12-03 | Pass | same suite — the two plural global destination strings, no local destination row, no singular one |
 | TC-GH418-026 | 2026-12-03 | Pass | same suite — unrelated `agents/` and prior singular `agent/` entries survive byte-identical |
 | TC-GH418-027 | 2026-12-03 | Pass | install-status claim oracle over the change folder and the changeset — `files=4 problems=0` |
 | TC-GH418-028 | 2026-12-03 | Pass | `bash scripts/.tests/test-build-claude-plugin.sh` — green in full, including `test_committed_plugin_matches_fresh_build` |

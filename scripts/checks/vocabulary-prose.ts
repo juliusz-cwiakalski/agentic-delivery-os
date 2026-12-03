@@ -402,31 +402,32 @@ const readJson = <T>(root: string, path: string): { value: T } | { failure: stri
 /**
  * A declared governed markdown root that is absent or empty is a finding, never
  * a silent pass (AC-16): an empty root would otherwise scan zero files and
- * report success.
+ * report success. The coverage rides `scanRoot().failures`, so a programmatic
+ * consumer and the CLI entry share one code path.
  */
-export const governedRootCoverage = (root: string): string[] => {
-  const listed = listGovernedFiles(root);
-  return GOVERNED_MARKDOWN_ROOTS.filter(
+const missingGovernedRoots = (listed: readonly string[]): string[] =>
+  GOVERNED_MARKDOWN_ROOTS.filter(
     (relative) => !listed.some((path) => path === relative || path.startsWith(`${relative}/`)),
   ).map((relative) => `governed root is absent or empty: ${relative}`);
-};
 
 /** The read-only real-tree scan. */
 export const scanRoot = (root: string, options: ScanRootOptions = {}): ScanRootOutcome => {
+  const paths = (options.listFiles ?? listGovernedFiles)(root);
+  const coverage = missingGovernedRoots(paths);
+
   const registryRead = options.registry
     ? { value: options.registry }
     : readJson<VocabularyRegistry>(root, REGISTRY_PATH);
   if ("failure" in registryRead) {
-    return { failures: [registryRead.failure], occurrences: [], scanned: 0 };
+    return { failures: [...coverage, registryRead.failure], occurrences: [], scanned: 0 };
   }
   const baselineRead = options.baseline
     ? { value: options.baseline }
     : readJson<VocabularyBaseline>(root, BASELINE_PATH);
   if ("failure" in baselineRead) {
-    return { failures: [baselineRead.failure], occurrences: [], scanned: 0 };
+    return { failures: [...coverage, baselineRead.failure], occurrences: [], scanned: 0 };
   }
 
-  const paths = (options.listFiles ?? listGovernedFiles)(root);
   const readText =
     options.readText ??
     ((dir: string, path: string): string => readFileSync(join(dir, path), "utf8"));
@@ -448,7 +449,11 @@ export const scanRoot = (root: string, options: ScanRootOptions = {}): ScanRootO
     registry: registryRead.value ?? EMPTY_REGISTRY,
     baseline: baselineRead.value ?? EMPTY_BASELINE,
   });
-  return { ...outcome, scanned: sources.length };
+  return {
+    failures: [...coverage, ...outcome.failures],
+    occurrences: outcome.occurrences,
+    scanned: sources.length,
+  };
 };
 
 const occurrenceMessage = (occurrence: ProseOccurrence): string =>
@@ -456,18 +461,13 @@ const occurrenceMessage = (occurrence: ProseOccurrence): string =>
 
 if (import.meta.main) {
   const outcome = scanRoot(process.cwd());
-  for (const failure of [...governedRootCoverage(process.cwd()), ...outcome.failures]) {
+  for (const failure of outcome.failures) {
     console.error(`FAIL vocabulary-prose: ${failure}`);
   }
   for (const occurrence of outcome.occurrences) {
     console.error(`FAIL vocabulary-prose: ${occurrenceMessage(occurrence)}`);
   }
-  if (
-    governedRootCoverage(process.cwd()).length > 0 ||
-    outcome.failures.length > 0 ||
-    outcome.occurrences.length > 0
-  )
-    process.exit(1);
+  if (outcome.failures.length > 0 || outcome.occurrences.length > 0) process.exit(1);
   console.log(
     `OK vocabulary-prose: ${outcome.scanned} governed file(s) scanned, 0 unlisted occurrences`,
   );

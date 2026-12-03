@@ -836,8 +836,8 @@ test_help_flag() {
   # The help names the plural destinations and no singular one (TC-GH418-025).
   assert_contains "${stdout}" "~/.config/opencode/agents/" "Should name the global agents destination"
   assert_contains "${stdout}" "~/.config/opencode/commands/" "Should name the global commands destination"
-  assert_contains "${stdout}" "./.opencode/agents/" "Should name the local agents destination"
-  assert_contains "${stdout}" "./.opencode/commands/" "Should name the local commands destination"
+  # --local installs no OpenCode definitions (F-5 ruling): no local destination row.
+  assert_not_contains "${stdout}" "local:  ./" "Should claim no local destination row"
   assert_not_contains "${stdout}" "opencode/agent/" "Should not name a singular agents destination"
   assert_not_contains "${stdout}" "opencode/command/" "Should not name a singular commands destination"
 }

@@ -33,6 +33,8 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
@@ -61,6 +63,22 @@ const EXIT_MISMATCH = 1;
 const EXIT_MISSING = 2;
 const EXIT_INFRASTRUCTURE = 3;
 
+/** An explicit child-output ceiling: Bun's 1 MiB default is below the roster. */
+const MAX_BUFFER = 64 * 1024 * 1024;
+
+/** The only ambient variables the harness child inherits. */
+const ENVIRONMENT_PASSTHROUGH = [
+  "PATH",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "TZ",
+  "TERM",
+  "SHELL",
+  "COLORTERM",
+  "NO_COLOR",
+] as const;
+
 type MutateTarget = {
   readonly agent: string;
   readonly action: string;
@@ -76,12 +94,22 @@ type Options = {
   readonly mutate?: MutateTarget;
 };
 
+/** A classified runner exit: unwinds through the session cleanup, then exits. */
+export class FixtureExit extends Error {
+  readonly code: number;
+
+  constructor(code: number, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 const fail = (code: number, message: string): never => {
   process.stdout.write(`${message}\n`);
-  process.exit(code);
+  throw new FixtureExit(code, message);
 };
 
-const parseArgs = (argv: readonly string[]): Options => {
+export const parseArgs = (argv: readonly string[]): Options => {
   let golden = DEFAULT_GOLDEN;
   let fixtureDir: string | undefined;
   let scratch = DEFAULT_SCRATCH_ROOT;
@@ -106,14 +134,19 @@ const parseArgs = (argv: readonly string[]): Options => {
     } else if (arg === "--allow-skip") {
       allowSkip = true;
     } else if (arg === "--mutate") {
-      const values = argv.slice(index + 1, index + 5);
-      if (values.length < 2) {
+      const values: string[] = [];
+      for (let next = index + 1; next < argv.length && values.length < 4; next += 1) {
+        const value = argv[next];
+        if (value === undefined || value.startsWith("--")) break;
+        values.push(value);
+      }
+      const [agent, action, resource, effect] = values;
+      if (agent === undefined || action === undefined) {
         fail(
           EXIT_INFRASTRUCTURE,
           "agent-resolution: --mutate needs <agent> <action> [resource] [effect]",
         );
       }
-      const [agent, action, resource, effect] = values as [string, string, string?, string?];
       mutate = {
         agent,
         action,
@@ -134,13 +167,33 @@ const parseArgs = (argv: readonly string[]): Options => {
   };
 };
 
+/**
+ * The symlink-resolved form of a path, resolving the nearest existing ancestor
+ * when the path itself does not exist yet, so a symlinked root cannot slip past
+ * the isolation checks.
+ */
+const canonical = (path: string): string => {
+  const suffix: string[] = [];
+  let current = resolve(path);
+  for (;;) {
+    try {
+      return join(realpathSync(current), ...suffix.reverse());
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(path);
+      suffix.push(basename(current));
+      current = parent;
+    }
+  }
+};
+
 /** Whether `path` is `ancestor` or below it. */
 const within = (ancestor: string, path: string): boolean =>
   path === ancestor || path.startsWith(`${ancestor}${sep}`);
 
 /** The nearest ancestor (or self) directory named `.opencode`. */
 const opencodeAncestor = (path: string): string | undefined => {
-  let current = resolve(path);
+  let current = path;
   for (;;) {
     if (basename(current) === ".opencode") return current;
     const parent = dirname(current);
@@ -154,11 +207,12 @@ const opencodeAncestor = (path: string): string | undefined => {
  * ancestor `.opencode`, naming the offending ancestor.
  */
 const assertIsolated = (label: string, path: string, repositoryRoot: string): void => {
-  const absolute = resolve(path);
-  if (within(repositoryRoot, absolute)) {
+  const absolute = canonical(path);
+  const repository = canonical(repositoryRoot);
+  if (within(repository, absolute)) {
     fail(
       EXIT_INFRASTRUCTURE,
-      `agent-resolution: refused ${label} ${absolute}: it is inside the repository ${repositoryRoot}, whose .opencode is an ancestor of every path under it; pass --${label} outside the checkout`,
+      `agent-resolution: refused ${label} ${absolute}: it is inside the repository ${repository}, whose .opencode is an ancestor of every path under it; pass --${label} outside the checkout`,
     );
   }
   const ancestor = opencodeAncestor(absolute);
@@ -330,29 +384,80 @@ const asRoster = (value: unknown): ResolvedAgent[] => {
   return agents;
 };
 
+/**
+ * Read and validate the golden. A malformed, empty or vacuous golden is an
+ * infrastructure failure, never a green run on a shrunken oracle and never a
+ * mismatch.
+ */
 const readGolden = (path: string): Golden => {
-  const parsed = JSON.parse(readFileSync(path, "utf8")) as { agents?: unknown };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    fail(EXIT_INFRASTRUCTURE, `agent-resolution: the golden ${path} is not valid JSON`);
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    fail(EXIT_INFRASTRUCTURE, `agent-resolution: the golden ${path} is not a JSON object`);
+  }
+  const record = parsed as Record<string, unknown>;
+  const entries = record.agents;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    fail(
+      EXIT_INFRASTRUCTURE,
+      `agent-resolution: the golden ${path} declares no agents, so the oracle would be vacuous`,
+    );
+  }
   const agents: GoldenAgent[] = [];
-  for (const entry of Array.isArray(parsed.agents) ? parsed.agents : []) {
-    if (entry === null || typeof entry !== "object") continue;
-    const record = entry as Record<string, unknown>;
-    if (typeof record.name !== "string" || typeof record.mode !== "string") continue;
+  for (const entry of entries) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      fail(EXIT_INFRASTRUCTURE, `agent-resolution: the golden ${path} has a malformed agent entry`);
+    }
+    const agent = entry as Record<string, unknown>;
+    if (typeof agent.name !== "string" || typeof agent.mode !== "string") {
+      fail(EXIT_INFRASTRUCTURE, `agent-resolution: the golden ${path} has a malformed agent entry`);
+    }
     agents.push({
-      name: record.name,
-      mode: record.mode,
-      declares: record.declares === true,
-      expectedRules: asRules(record.expectedRules),
-      ...(typeof record.steps === "number" ? { steps: record.steps } : {}),
+      name: agent.name,
+      mode: agent.mode,
+      declares: agent.declares === true,
+      expectedRules: asRules(agent.expectedRules),
+      ...(typeof agent.steps === "number" ? { steps: agent.steps } : {}),
     });
+  }
+  const declaring = agents.filter((agent) => agent.declares && agent.expectedRules.length > 0);
+  if (declaring.length === 0) {
+    fail(
+      EXIT_INFRASTRUCTURE,
+      `agent-resolution: the golden ${path} declares no agent permissions, so the oracle would be vacuous`,
+    );
   }
   return { agents };
 };
 
-const harnessVersion = (binary: string): string => {
-  const result = spawnSync(binary, ["--version"], { encoding: "utf8", timeout: 30_000 });
+const harnessVersion = (binary: string, environment: Readonly<Record<string, string>>): string => {
+  const result = spawnSync(binary, ["--version"], {
+    encoding: "utf8",
+    timeout: 30_000,
+    maxBuffer: MAX_BUFFER,
+    env: environment,
+  });
   const text = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   const match = /v?(\d+\.\d+\.\d+)/u.exec(text);
-  return match === null ? "unknown" : (match[0] as string);
+  return match?.[0] ?? "unknown";
+};
+
+/** The roster ids that appear more than once, in first-seen order. */
+export const duplicateIds = (ids: readonly string[]): string[] => {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) {
+      if (!duplicates.includes(id)) duplicates.push(id);
+    } else {
+      seen.add(id);
+    }
+  }
+  return duplicates;
 };
 
 /** Remove exactly the named rule from a copied definition file. */
@@ -384,12 +489,17 @@ type RunOutcome = {
   readonly scratch: string;
 };
 
-const runHarness = (
-  binary: string,
-  fixtureRoot: string,
-  scratch: string,
-  options: Options,
-): RunOutcome => {
+type ScratchHomes = {
+  readonly home: string;
+  readonly environment: Readonly<Record<string, string>>;
+};
+
+/**
+ * Create the scratch home, the four XDG roots and the database, and build the
+ * child environment as an allow-list: an ambient `OPENCODE_CONFIG` or
+ * `OPENCODE_CONFIG_DIR` is never inherited.
+ */
+const prepareScratch = (scratch: string): ScratchHomes => {
   const home = join(scratch, "home");
   const xdgConfig = join(scratch, "xdg", "config");
   const xdgData = join(scratch, "xdg", "data");
@@ -398,27 +508,37 @@ const runHarness = (
   for (const directory of [home, xdgConfig, xdgData, xdgState, xdgCache]) {
     mkdirSync(directory, { recursive: true });
   }
-  const database = join(scratch, "opencode.db");
+  const environment: Record<string, string> = {};
+  for (const name of ENVIRONMENT_PASSTHROUGH) {
+    const value = process.env[name];
+    if (value !== undefined) environment[name] = value;
+  }
+  environment.HOME = home;
+  environment.XDG_CONFIG_HOME = xdgConfig;
+  environment.XDG_DATA_HOME = xdgData;
+  environment.XDG_STATE_HOME = xdgState;
+  environment.XDG_CACHE_HOME = xdgCache;
+  environment.OPENCODE_DB = join(scratch, "opencode.db");
+  return { home, environment };
+};
+
+const runHarness = (
+  binary: string,
+  fixtureRoot: string,
+  scratch: string,
+  homes: ScratchHomes,
+): RunOutcome => {
   const roots = [fixtureRoot, scratch];
   const result = spawnSync(binary, ["--standalone", "debug", "agents"], {
     cwd: fixtureRoot,
     encoding: "utf8",
     timeout: 120_000,
-    env: {
-      ...process.env,
-      HOME: home,
-      XDG_CONFIG_HOME: xdgConfig,
-      XDG_DATA_HOME: xdgData,
-      XDG_STATE_HOME: xdgState,
-      XDG_CACHE_HOME: xdgCache,
-      OPENCODE_DB: database,
-    },
+    maxBuffer: MAX_BUFFER,
+    env: homes.environment,
   });
   if (result.error !== undefined && result.error !== null) {
-    fail(
-      EXIT_INFRASTRUCTURE,
-      `agent-resolution: the harness invocation failed (${String((result.error as Error).message)})`,
-    );
+    const reason = result.error instanceof Error ? result.error.message : String(result.error);
+    fail(EXIT_INFRASTRUCTURE, `agent-resolution: the harness invocation failed (${reason})`);
   }
   if (result.status !== 0) {
     fail(
@@ -436,6 +556,13 @@ const runHarness = (
   if (resolved.length === 0) {
     fail(EXIT_INFRASTRUCTURE, `agent-resolution: ${INVOCATION} printed an empty roster`);
   }
+  const duplicates = duplicateIds(resolved.map((agent) => agent.id));
+  if (duplicates.length > 0) {
+    fail(
+      EXIT_INFRASTRUCTURE,
+      `agent-resolution: the harness roster repeats the id(s) ${duplicates.join(", ")}`,
+    );
+  }
   wait(200);
   const survivors = processSurvivors(roots);
   if (survivors.length > 0) {
@@ -444,7 +571,6 @@ const runHarness = (
       `agent-resolution: a process survived the run under a scratch root:\n  ${survivors.join("\n  ")}`,
     );
   }
-  void options;
   return { resolved, roots, scratch };
 };
 
@@ -533,22 +659,23 @@ const writeArtifact = (
   writeFileSync(join(repositoryRoot, ARTIFACT_MARKDOWN), `${lines.join("\n")}`);
 };
 
-const main = (): void => {
+const main = (): number => {
   const options = parseArgs(process.argv.slice(2));
-  const repositoryRoot = process.cwd();
-  const scratchRoot = resolve(options.scratch);
+  const repositoryRoot = canonical(process.cwd());
+  const scratchRoot = canonical(options.scratch);
   assertIsolated("scratch", scratchRoot, repositoryRoot);
   if (!existsSync(scratchRoot)) {
     fail(EXIT_INFRASTRUCTURE, `agent-resolution: the scratch root ${scratchRoot} does not exist`);
   }
-  if (options.fixtureDir !== undefined)
+  if (options.fixtureDir !== undefined) {
     assertIsolated("project", options.fixtureDir, repositoryRoot);
+  }
 
   const binary = findExecutable("opencode");
   if (binary === undefined) {
     if (options.allowSkip) {
       process.stdout.write("agent-resolution: skip — the harness binary is not on the PATH\n");
-      process.exit(EXIT_GREEN);
+      return EXIT_GREEN;
     }
     fail(EXIT_MISSING, "agent-resolution: harness binary not found");
   }
@@ -560,7 +687,7 @@ const main = (): void => {
   const golden = readGolden(goldenPath);
 
   const session = mkdtempSync(join(scratchRoot, "gh418-agent-resolution-"));
-  {
+  try {
     const fixtureRoot =
       options.fixtureDir === undefined ? join(session, "project") : resolve(options.fixtureDir);
     if (options.fixtureDir === undefined) copyDefinitions(repositoryRoot, fixtureRoot);
@@ -582,14 +709,15 @@ const main = (): void => {
       }
     }
 
-    const version = harnessVersion(binary);
+    const homes = prepareScratch(session);
+    const version = harnessVersion(binary, homes.environment);
     const runDate = new Date().toISOString().slice(0, 10);
-    const outcome = runHarness(binary, fixtureRoot, session, options);
+    const outcome = runHarness(binary, fixtureRoot, session, homes);
     const bodies = fixtureBodies(fixtureRoot);
     const findings = compareResolution({
       resolved: outcome.resolved,
       golden,
-      home: join(session, "home"),
+      home: homes.home,
       bodies,
     });
     const control = outcome.resolved.find((agent) => agent.id === CONTROL_ID);
@@ -600,7 +728,7 @@ const main = (): void => {
       runDate,
       outcome,
       control?.permissions ?? [],
-      join(session, "home"),
+      homes.home,
     );
 
     if (findings.length > 0) {
@@ -608,14 +736,31 @@ const main = (): void => {
         process.stdout.write(`agent-resolution: ${finding.agent}: ${finding.detail}\n`);
       }
       process.stdout.write(`agent-resolution: ${findings.length} mismatch(es)\n`);
-      process.exit(EXIT_MISMATCH);
+      return EXIT_MISMATCH;
     }
     const declared = golden.agents.filter((agent) => agent.expectedRules.length > 0).length;
     process.stdout.write(
       `agent-resolution: ok — ${outcome.resolved.length} resolved agents, ${golden.agents.length} golden, ${declared} declaring, harness ${version}\n`,
     );
-    process.exit(EXIT_GREEN);
+    return EXIT_GREEN;
+  } finally {
+    rmSync(session, { recursive: true, force: true });
   }
 };
 
-main();
+/** Map an unexpected error to the infrastructure exit without a stack trace. */
+const run = (): number => {
+  try {
+    return main();
+  } catch (error) {
+    if (error instanceof FixtureExit) return error.code;
+    const message = error instanceof Error ? error.message : String(error);
+    const firstLine = message.split("\n")[0] ?? message;
+    process.stdout.write(`agent-resolution: infrastructure failure (${firstLine})\n`);
+    return EXIT_INFRASTRUCTURE;
+  }
+};
+
+if (import.meta.main) {
+  process.exit(run());
+}

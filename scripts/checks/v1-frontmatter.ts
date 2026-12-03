@@ -6,10 +6,18 @@
  * top-level frontmatter keys only: a nested key such as `claude.model` is not a
  * key of the file. The closed key set is file-class specific.
  *
+ * Detection is key-aware: each file's frontmatter is parsed with the `yaml`
+ * package and the parsed top-level keys are tested against the closed set, so a
+ * YAML-legal quoted spelling (`"tools":`, `'permission':`, `"subtask":`) is
+ * caught exactly as the harness reads it. The line scan is used only to report
+ * the line number of a key. A frontmatter block that does not parse as a YAML
+ * mapping is a layout finding, never a silent pass.
+ *
  * Two repository-check labels exist in this check's stderr and in its tests
  * only, never in the product error table or a result-contract page:
  * `definition.frontmatter.v1-key` for a V1 key, and `definition.layout` for a
- * legacy singular directory or a declared root that is absent or empty.
+ * legacy singular directory, a declared root that is absent or empty, or a
+ * frontmatter block that cannot be read.
  *
  * Deterministic, offline and read-only: findings sort by path, then line, then
  * key; two runs over the same tree are identical; no network module and no
@@ -18,6 +26,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
 
 export const AGENT_ROOT = ".opencode/agents";
 export const COMMAND_ROOT = ".opencode/commands";
@@ -61,22 +70,64 @@ export type FrontmatterScan = {
   readonly layout: readonly LayoutFinding[];
 };
 
-const TOP_LEVEL_KEY = /^([A-Za-z_][A-Za-z0-9_-]*):(?:\s.*)?$/u;
+type FrontmatterLine = { readonly line: number; readonly text: string };
 
-/** The frontmatter lines of a file, or null when it has no closed block. */
-const frontmatterLines = (
-  text: string,
-): readonly { readonly line: number; readonly text: string }[] => {
+type FrontmatterBlock = {
+  readonly lines: readonly FrontmatterLine[];
+  readonly text: string;
+};
+
+/**
+ * The frontmatter block of a file with its line numbers, or undefined when the
+ * file has no closed block. The block lines feed the line scan; their joined
+ * text feeds the YAML parser.
+ */
+const frontmatterBlock = (text: string): FrontmatterBlock | undefined => {
   const lines = text.split("\n");
-  const open = lines.indexOf("---");
-  if (open !== 0) return [];
-  const collected: { line: number; text: string }[] = [];
+  if (lines[0] !== "---") return undefined;
+  const collected: FrontmatterLine[] = [];
   for (let index = 1; index < lines.length; index += 1) {
-    const line = lines[index] as string;
-    if (line === "---") return collected;
+    const line = lines[index];
+    if (line === undefined) break;
+    if (line === "---") {
+      return { lines: collected, text: collected.map((entry) => entry.text).join("\n") };
+    }
     collected.push({ line: index + 1, text: line });
   }
-  return [];
+  return undefined;
+};
+
+/**
+ * A top-level key as it appears in the raw frontmatter: bare, double-quoted or
+ * single-quoted. Used for line numbers only; detection reads the parsed keys.
+ */
+const KEY_LINE = /^(?:"([^"]*)"|'([^']*)'|([A-Za-z_][A-Za-z0-9_-]*))\s*:(?:\s|$)/u;
+
+/** The reported line of a parsed key, or the block's first line as a fallback. */
+const keyLine = (block: FrontmatterBlock, key: string): number => {
+  for (const entry of block.lines) {
+    const match = KEY_LINE.exec(entry.text);
+    if (match === null) continue;
+    const name = match[1] ?? match[2] ?? match[3];
+    if (name === key) return entry.line;
+  }
+  return block.lines[0]?.line ?? 1;
+};
+
+/**
+ * The parsed top-level keys of a block, or undefined when the block is not a
+ * YAML mapping. An empty block parses to no keys, not a layout failure.
+ */
+const parsedTopLevelKeys = (block: FrontmatterBlock): readonly string[] | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(block.text);
+  } catch {
+    return undefined;
+  }
+  if (parsed === null) return [];
+  if (typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+  return Object.keys(parsed);
 };
 
 const markdownFiles = (root: string, directory: string): string[] => {
@@ -113,16 +164,19 @@ const scanClass = (
   const findings: FrontmatterFinding[] = [];
   for (const file of files) {
     scanned.push(file);
-    const lines = frontmatterLines(readFileSync(join(root, file), "utf8"));
-    if (lines.length === 0) {
+    const block = frontmatterBlock(readFileSync(join(root, file), "utf8"));
+    if (block === undefined) {
       layout.push({ path: file, detail: "the file has no closed frontmatter block" });
       continue;
     }
-    for (const line of lines) {
-      const match = TOP_LEVEL_KEY.exec(line.text);
-      if (match === null) continue;
-      const key = match[1] as string;
-      if (v1Keys.includes(key)) findings.push({ path: file, line: line.line, key });
+    const keys = parsedTopLevelKeys(block);
+    if (keys === undefined) {
+      layout.push({ path: file, detail: "the frontmatter block does not parse as a YAML mapping" });
+      continue;
+    }
+    for (const key of keys) {
+      if (!v1Keys.includes(key)) continue;
+      findings.push({ path: file, line: keyLine(block, key), key });
     }
   }
   return findings;

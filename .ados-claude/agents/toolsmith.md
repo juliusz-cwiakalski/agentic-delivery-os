@@ -244,11 +244,10 @@ permissions:
   - action: skill
     resource: "*"
     effect: <allow|deny>
-# Optional finer-grained permissions:
-# permissions:
-#   - action: shell
-#     resource: "*"
-#     effect: ask
+  # Optional finer-grained permissions: append further items to this one list.
+  # - action: shell
+  #   resource: "*"
+  #   effect: ask
 
 <!-- FORMAT: XML (for premium/balanced reasoning tiers) -->
 <role>

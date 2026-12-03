@@ -238,7 +238,12 @@ create_mock_prior_singular_install() {
 # uninstall.sh is sourced.
 run_global_uninstall() {
   local -r base="$1"
-  env "OPENCODE_GLOBAL_DIR=${base}/opencode" \
+  # A scratch HOME makes the destructive call safe by construction: if an
+  # override stopped being honoured, the removal would stay inside the scratch
+  # base instead of reaching the developer's real global definitions.
+  mkdir -p "${base}/home"
+  env "HOME=${base}/home" \
+    "OPENCODE_GLOBAL_DIR=${base}/opencode" \
     "ADOS_HOME=${base}/ados-home" \
     FORCE=true \
     bash "${SCRIPT_DIR}/uninstall.sh" --global --force

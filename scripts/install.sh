@@ -1199,7 +1199,7 @@ File handling (--local mode):
 Installation targets:
   OpenCode (default):
     --global: ~/.config/opencode/agents/ and ~/.config/opencode/commands/
-    --local:  ./.opencode/agents/ and ./.opencode/commands/
+    --local installs no OpenCode definitions (repository docs and scripts only)
   Claude Code:
     --tool claude is DEPRECATED. Use Claude Code's plugin system instead:
       /plugin marketplace add juliusz-cwiakalski/agentic-delivery-os
