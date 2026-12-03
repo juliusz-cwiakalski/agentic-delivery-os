@@ -1,0 +1,186 @@
+change_id: GH-435
+title: "One contract: the command family, the lint and the preflight (structured
+  change artifacts, T2)"
+branch: feat/GH-435/one-contract-lint-and-preflight
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "State detection at session start (resume of a recorded lane, not a new
+      dispatch). jaiship dispatch status GH-435 reported delivering true, stale
+      false, marker active, probe live, pid 1301775, session
+      ses_dc37632aeffep6J7y1gcSIIDi1, attempt
+      attempt-GH-435-1796311986197-442314f2-66f2-4470-abcb-197bc2c6b6ff, harness
+      opencode, baseRef main-tools, worktreePath equal to this session's working
+      directory. dispatch attempts --ref GH-435 reported matched 1: an earlier
+      attempt attempt-GH-435-1796311842807-b86ecba6-2bef-4b0d-9438-623675519f29
+      recorded outcome failed, token state-unverified, evidenceRef
+      park:recovery-refused, with no artifact, commit, ledger record or branch.
+      HEAD was detached at aaf901ca6 = main-tools tip, the tree was clean, no
+      feat/GH-435 branch existed, no change folder existed, phase list GH-435
+      returned an empty phases object over a verified registry read (24,883
+      records), lint GH-435 returned lint.target.missing, and there was no pull
+      request. This session continues the recorded lane; no second dispatch is
+      started."
+    type: info
+    date: "2026-12-03"
+  - text: "Resume sync and branch: feat/GH-435/one-contract-lint-and-preflight was
+      created from aaf901ca60b771c024b3d7c541d8363078b2d88b, the verified
+      origin/main-tools head. jaiship sync GH-435 answered outcome up-to-date,
+      behind false, baseRef main-tools, baseHead aaf901ca6, headBefore
+      aaf901ca6, consumed false, recorded true. No merge was spent, so the
+      phase-11 consumed-keyed evidence sequence does not apply to this start: no
+      commit-range gate re-run, no synced-head push and no CI read are owed
+      until an answer carries consumed true."
+    type: info
+    date: "2026-12-03"
+  - text: "Milestone is attached: GitHub issue GH-435 carries the existing milestone
+      'M6: Efficient change delivery' (milestone 7), shared with epic #440. No
+      milestone is created, changed or invented."
+    type: info
+    date: "2026-12-03"
+  - text: "Prerequisites verified delivered on main-tools: T0 #441 (the register and
+      its lint) as 571c9353c, T1 #434 (typed working state and cost) as
+      d386325b2, #418 (definitions in the harness's current file format) as
+      aaf901ca6, #408 (the vocabulary rename), #422 (seat binding) and #445
+      (green base) are all closed. The master plan's ordering constraint (T2
+      after T0, T1 and #418) is satisfied, so the lane may proceed."
+    type: info
+    date: "2026-12-03"
+  - text: "Scope is the ticket body of GH-435 plus its design pack: the contract
+      command family (set, add, revise, classify, show, ids) over one
+      chg-<ref>-contract.yaml with seven typed sections under
+      change.contract.v1; the machine-readable contract schema with CI-validated
+      examples; lint change over the one file; preflight (cited paths, versions
+      and gates exist; cited commands run once under the command policy; changed
+      literals searched) as the step before any reader and again at admission to
+      delivery; writes under T1's write transaction; the VFACT- and RFIND-
+      identifiers allocated by the tool against the register, two digits in
+      every change-local space, a step written PH-01-S02; creation-allocates and
+      update-names-an-existing-identifier, with a temporary alias local to one
+      write and an idempotent retry; contract set printing the form when given
+      no file and --from-file taking one item or a list for contract add; the
+      optional phase executor; contract show and the tool-written files marked
+      -diff and linguist-generated; the generated plugin regenerated and the
+      tool inventory updated; the per-agent memory map gaining the rows of the
+      contract author and the acceptance author; the agent changes (the contract
+      author installed, the specification writer and the plan-writer removed,
+      the test-plan-writer rewritten as the acceptance author); the interim
+      light-card rule until T4; migration per decision 40 (one version reads
+      every earlier shape and writes only the current one, a migration refuses
+      to drop content, and a compatibility reader lets a change in flight on the
+      earlier files finish). Out of scope: bundles and the PM brief (T3 #436),
+      classification and round rules (T4 #437), recorded runs (T5 #438),
+      contextFor (decision 56), and any rename or removal of the phase family
+      (T3 carries the superseding decision record and the code change, ODR-0003
+      C-6)."
+    type: info
+    date: "2026-12-03"
+  - text: "Process of its time: this change is delivered with today's lifecycle and
+      its three documents (specification, test plan, delivery plan), because the
+      contract it installs does not exist yet. Every later change of this epic
+      is delivered through the contract."
+    type: info
+    date: "2026-12-03"
+  - text: "Bounding PM decisions taken at intake, because the ticket and its pack
+      fix or force them and none needs a human answer. (1) The phase family
+      stays exactly as delivered: this change writes no lifecycle family change;
+      the eleven phase names remain the lifecycle record for changes delivered
+      while the contract arrives, and the contract write is the artifact that
+      satisfies the specification, test_planning and delivery_planning states.
+      (2) The contract's byte cap is stated by this change (the pack proposes
+      256 KiB); the delivered open-items cap stays 128 KiB and the handover cap
+      waits for T3. (3) A new agent obtains its model only through the committed
+      seat binding in .opencode/opencode.jsonc plus its profile seat; this
+      change adds the binding and the roster row and writes no model literal,
+      because the model choice is the owner's configuration."
+    type: decision
+    date: "2026-12-03"
+  - text: "Reversible choices left to the specification and plan, bounded by the
+      design pack: the module and contract layout of the contract domain, the
+      shape of the schema file and of its examples, where preflight's five
+      checks live, how the compatibility reader is composed, and the exact form
+      layout `contract set` prints. They are low blast-radius and reversible, so
+      the PM does not stop the lane for a human choice; the spec must state each
+      one and the plan must name the files."
+    type: info
+    date: "2026-12-03"
+  - text: "System-spec cross-check for clarify_scope. Pages read:
+      feature-identifier-register (the register carries VFACT- and RFIND- rows
+      and an empty scan.contracts seam that T2 populates; the loader is the one
+      parse seam), feature-change-write-transaction (the ordered transaction,
+      the role check, the expected revision and state generation, the
+      idempotency receipt), feature-open-items-store (change.open-items.v1, 128
+      KiB, canonical emission), feature-capsule (delivery.capsule.event.v2 with
+      the contract writer identity and change.classified's two declared
+      producers, the second being T2's classify),
+      feature-pm-notes-lint-and-phase-transitions (pm-notes requires change_id,
+      title, delivery_mode, phases; extra top-level keys are opaque and
+      preserved, so the branch declaration is safe; the phase family is the only
+      phase write path), feature-verify-change-and-exit-taxonomy,
+      feature-plan-schema (delivery.plan.v1), feature-agents-and-commands (the
+      inventory, the memory map, the model-configuration mechanism and the
+      no-model-literal invariant), feature-delivery-lifecycle and
+      feature-closeout. No page contradicts the ticket: the change is additive
+      surface plus required reconciliations, and every seam it consumes is
+      delivered."
+    type: info
+    date: "2026-12-03"
+  - text: "Doc-risk inventory for phase 7. (1) A new feature page for the contract
+      (schema, seven sections, canonical emission, the contract family, contract
+      show) and one for preflight; possibly a lint change page or an extension
+      of the pm-notes lint page. (2) feature-agents-and-commands must state the
+      new roster (contract author and acceptance author in, specification writer
+      and plan-writer out), the memory map rows, and the seat-binding
+      consequence. (3) feature-identifier-register must populate scan.contracts
+      and record VFACT-/RFIND- as live consumers. (4) feature-capsule must name
+      the contract writer's live producers. (5) feature-change-write-transaction
+      gains the contract as a consumer. (6) feature-delivery-lifecycle and
+      doc/guides/change-lifecycle.md must state the one-contract process while
+      keeping the eleven phase names. (7) New command reference pages under
+      doc/planning/oss-tooling/milestones/m6/commands/ with their
+      forbidden-literals registry entries and help-coverage rows. (8)
+      doc/00-index.md and .opencode/README.md rows. (9) A tree-wide
+      .gitattributes does not exist yet; decision 52's -diff and
+      linguist-generated markers need one."
+    type: risk
+    date: "2026-12-03"
+  - text: "Implementation-surface notes for the plan (not PM decisions). The
+      prompt-required command families stand at 34 with sync last; contract and
+      preflight move that count and the tail, and the pin family that carries it
+      is wide: the coverage fixture, the metrics mounting fixture, the alias
+      baseline compared byte-for-byte, the mutant-minus-one controls, the
+      entrypoint help and composition suites, and the help gate's page roots.
+      T1's DoR found that family twice, so the plan must derive every carrier by
+      grepping the literals across tests, doc/spec, doc/quality and scripts, and
+      must treat a hit in tests as read-and-classify rather than a vanish set.
+      Two new agent definitions need roster, inventory, memory-map and
+      seat-binding rows and the generated plugin regenerated in the same change;
+      the retired agents' literals move to the prompt-conformance stale and
+      forbidden sets rather than disappearing. Touching packages/** expects a
+      changeset. New TypeScript under scripts/checks/ must be a named member of
+      the aggregate and CI jobs or sit in a subdirectory. Committed files must
+      carry no absolute host paths. Any new Markdown fixture is in the
+      formatter's scope."
+    type: info
+    date: "2026-12-03"
+  - text: "clarify_scope outcome: requirements are complete and consistent with the
+      system specification. Problem, goals, scope, non-goals, order, design
+      locators and Done-when are stated in the ticket; the milestone is
+      attached; T0, T1 and #418 are delivered; the remaining gaps are
+      specification-level choices bounded by the design pack, not human
+      decisions. No ticket comment, owner question or blocker is raised, and the
+      lane proceeds to specification."
+    type: info
+    date: "2026-12-03"
