@@ -14,7 +14,7 @@ phases:
   specification: { started: null, completed: 2026-12-03T05:40:58.553Z }
   test_planning: { started: null, completed: 2026-12-03T05:41:29.089Z }
   delivery_planning: { started: null, completed: 2026-12-03T05:41:58.937Z }
-  dor_check: { started: null, completed: null }
+  dor_check: { started: null, completed: 2026-12-03T10:28:26.555Z }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
@@ -332,4 +332,21 @@ notes:
       runner process check excluding its own tree. Spec 1.5, test plan 1.5, plan
       1.4.
     type: decision
+    date: "2026-12-03"
+  - text: >-
+      Definition of Ready, iteration 4 (evidence:
+      readiness-review/readiness-iter-4.md): READY, 10/10 facets pass, no
+      blocking or major finding, nine optional nits. The iteration-3 blocker is
+      closed: the third carve-out class (singular-layout test fixtures in
+      `scripts/.tests/test-install.sh`) is consistent across spec §5.1.11/
+      §16.1, TC-034, and the phase-3/7 sweeps; the verification re-run also
+      confirmed the stricter removal-loop check fails the glob shape, and the
+      minor/nit corrections landed. The nits worth carrying into the coder
+      brief: a glob added beside a conformant loop is not caught by the
+      removal-loop check (TC-043 is the guard); the check's `uses` helper misses
+      unbraced `"$var/..."` (fail-closed); `test-install.sh` is excluded
+      wholesale, so phase 3 keeps its singular literals to fixtures; and the
+      exit-3 rejection lines grep for the word `ancestor`, so the runner's
+      message must contain it.
+    type: info
     date: "2026-12-03"
