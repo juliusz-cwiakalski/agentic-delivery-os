@@ -6,7 +6,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-03T18:15:27.170Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -431,6 +431,24 @@ notes:
       only in the spec pages, and must trace the change's headline outcome
       through the machinery it replaces before declaring the artifacts ready."
     type: retro
+    date: "2026-12-03"
+  - text: "DoR iteration-1 remediation accepted at PM validation: spec v1.4 (78 ACs
+      = 77 in-change plus AC-G1-2 post-merge; two new criteria, AC-F7-5 the
+      contract-as-scope bridge and AC-F1-11 the optional executor; EVT-GATE-RUN
+      replaced by the delivered EVT-GATE-OUTCOME under the verify writer with no
+      kind and no envelope change; the milestone rule kept at its delivered
+      meaning; the mechanical RFIND- returned in the envelope with no store
+      until T4; NG-11 extended to the uninstaller; AC-G1-3..G1-11 labelled
+      traceability roll-ups), test plan v1.3 (82 TCs; the two new cases
+      TC-WRITE-006 and TC-CONTRACT-010; its open questions renumbered TQ-1..8;
+      the p95 case records rather than fails; the roster case uses an unstaged
+      diff) and plan v1.2 (14 phases with the bridge as its own phase 5; 78 ACs
+      and 82 TCs each owned once; 399 declared entries / 294 unique / 69 shared;
+      the two missing production registrations, the four missed carriers, the
+      false identifier, domain-kind and Copilot-row counts, the eleven omitted
+      documents and the impossible phase-12 dependency all fixed; plan validate
+      valid/readyForDevelopment and lint plan valid)."
+    type: info
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design

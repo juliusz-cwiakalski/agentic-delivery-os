@@ -2,12 +2,47 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.1 (2026-12-03). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.3 (76 ACs, 16 NFRs, 12 risks, 20 decisions, DM-1..9,
-# three events, the sixteen `change` rows of Appendix F) and
-# `chg-GH-435-test-plan.md` v1.2 (80 TCs in 17 groups, each with its file, case
-# name, command, expected exit and CI job). The spec is the truth where the two
-# differ; this plan declares phases and scope only.
+# Plan revision: v1.2 (2026-12-03). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.4 (78 ACs: 77 in-change and the post-merge AC-G1-2;
+# 16 NFRs, 12 risks, 21 decisions, DM-1..10, three events, the sixteen `change`
+# rows of Appendix F) and `chg-GH-435-test-plan.md` v1.3 (82 TCs in 17 groups,
+# each with its file, case name, command, expected exit and CI job). The spec is
+# the truth where the two differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.2 (spec v1.4, test plan v1.3; DoR iteration 1,
+# `readiness-review/readiness-iter-1.md`, findings 3, 4, 8, 10, 12, 13, 14, 18,
+# 23 and 24), and nothing else:
+#   - PHASE 5 IS NEW: the contract-as-scope bridge (AC-F7-5, DM-10,
+#     TC-WRITE-006). Phases 5 to 13 of v1.1 are therefore phases 6 to 14 here
+#     and the plan holds 14 phases. The ledger is 78 ACs and 82 TCs.
+#   - AC-F1-11 (the optional `executor`) and TC-CONTRACT-010 join phase 2.
+#     AC-G1-14 moves from phase 1 to phase 7, where its last named component
+#     lands (finding 18).
+#   - Finding 3: `packages/cli/src/edge.ts` is declared wherever a family is
+#     registered and `packages/core/src/index.ts` wherever a core export is
+#     consumed. Finding 4: four live carriers join phases 4 and 9.
+#   - Finding 8: the identifier counts read 19 and 62. Findings 12 and 13:
+#     DOMAIN_KINDS holds 32 entries and the Copilot binding binds 22 agents.
+#   - Finding 10: seven current-truth pages and the three legacy templates join
+#     phase 13. Finding 14: the memory-autonomy concept is phase 13's.
+#   - Finding 23: every phase that edits `packages/**` runs
+#     `bun test tests/structure`. Finding 24: the review verdict moves to
+#     phase 14, after the registration commit of lifecycle 7.
+#   - The gate event is the delivered `gate.outcome` under the `verify` writer
+#     (EVT-GATE-OUTCOME): no capsule kind, no envelope version and no alias are
+#     added, so no phase declares `packages/core/src/contracts/capsule.ts`.
+#   - The `readiness-review/` folder is declared in phase 12.
+#   - Where the plan had restated spec text that v1.4 changed, it now restates
+#     v1.4: the contract `milestone` keeps the delivered rule (DEC-21; the
+#     v1.1 bullet below is the record of that revision, not the current rule);
+#     the lint and the preflight return a deterministic mechanical `RFIND-` in
+#     the command envelope and write no finding store (NG-12); every contract
+#     write carries `--role` and the writer-role enum gains `contract-author`
+#     and `acceptance-author` (AC-F2-6); `.gitattributes` marks the contract
+#     and the two stored examples only (AC-F8-2); the light card's author is
+#     the recorded `contract-author` role (AC-F11-1); NG-11 names the
+#     uninstaller; the three legacy templates stay as the legacy-shape
+#     reference.
 #
 # WHAT MOVED AT v1.1 (spec v1.3), and nothing else:
 #   - D1 is CLOSED by spec v1.3 / AC-F9-1: `write-spec`, `write-test-plan` and
@@ -24,32 +59,36 @@
 #     definitions because the installer copies by name and deletes nothing; the
 #     removal is proposed to the owner as a follow-up work item, never created
 #     autonomously.
-# The 13 phases, their order and the 76-AC / 80-TC ownership ledger are
-# unchanged.
+# At v1.1 the 13 phases, their order and the 76-AC / 80-TC ownership ledger
+# were unchanged.
 #
 # THE FOUR SURFACES THIS CHANGE MOVES, AS DERIVED ON THIS TREE (base aaf901ca6):
 #   (a) PROMPT-REQUIRED FAMILIES 34 -> 36. `PROMPT_REQUIRED_COMMANDS` in
 #       `packages/cli/src/help/prompt-required-commands.ts` holds 34 entries and
 #       its `sync` comment reads "thirty-second and last" while `sync` is the
-#       thirty-fourth. The carrier family is 43 files (inventory (a) below):
+#       thirty-fourth. The carrier family is 47 files (inventory (a) below):
 #       3 source files (`packages/cli/src/help/prompt-required-commands.ts`,
 #       `packages/cli/src/help.ts`, `scripts/checks/help-guide-coverage.ts`),
-#       2 inventory fixtures (the help coverage inventory and the byte-compared
-#       alias baseline), 2 committed family-list fixtures
-#       (`tests/fixtures/supervise/mounting.ts`, `tests/fixtures/metrics/mounting.ts`),
-#       28 pin suites (the phrase table `tests/checks/doc-conformance.test.ts`
-#       among them) and 8 bound pages (seven under `doc/spec` and
-#       `doc/planning`, one under `doc/quality`). It moves TWICE, by necessity
-#       (see THE MEMBERSHIP RULE below).
+#       3 inventory fixtures (the help coverage inventory, the byte-compared
+#       alias baseline and `scripts/checks/forbidden-literals.registry.json`,
+#       which must register each new page in the phase that adds it), 2
+#       committed family-list fixtures (`tests/fixtures/supervise/mounting.ts`,
+#       `tests/fixtures/metrics/mounting.ts`), 30 pin suites (the phrase table
+#       `tests/checks/doc-conformance.test.ts`, the `commandPages` pin in
+#       `tests/structure/vocabulary-conformance.test.ts` and the `humanText`
+#       list in `tests/structure/cli-edge-seam.test.ts` among them) and 9 bound
+#       pages (seven under `doc/spec` and `doc/planning`, `doc/00-index.md` with
+#       its spelled-out "thirty-four-family", and one under `doc/quality`). It
+#       moves TWICE, by necessity (see THE MEMBERSHIP RULE below).
 #   (b) THE ROSTER 25 -> 24. `.opencode/agents/` holds 25 definitions,
 #       `.jaiship/config.yaml` two 25-seat maps, `.opencode/opencode.jsonc` 25
 #       bindings and a THIRD binding document, `.opencode/opencode-github-copilot.jsonc`,
-#       25 model-literal rows; the retired literals `spec-writer`,
+#       22 model-literal rows (21 after the change); the retired literals `spec-writer`,
 #       `plan-writer`, `test-plan-writer` are carried by 30 live files in
-#       phase 10's write set (definitions, commands, bindings, the seat maps,
+#       phase 11's write set (definitions, commands, bindings, the seat maps,
 #       `AGENTS.md`, `.ai/rules/README.md`, three scripts, eleven fixtures and
 #       suites), by 10 generated plugin files, and by 16 current-truth pages and
-#       guides that phase 12 reconciles; three further hits are recorded-data
+#       guides that phase 13 reconciles; three further hits are recorded-data
 #       or synthetic and are never edited (inventory (b)); the seat facts for
 #       DM-9 are
 #       measured: in `delivery.seats`, `plan-writer` is zai-coding-plan/glm-5.4
@@ -70,6 +109,14 @@
 #       holds `scan.contracts: []` and `tests/checks/id-prefix-register.test.ts`
 #       line 298 PINS that emptiness. The command registry pre-declares
 #       `contract`, `preflight`, `lint change` and `state migrate` as planned.
+#       Two production registration surfaces are explicit and declare nothing
+#       by glob: `packages/cli/src/edge.ts` registers each family by hand
+#       (`commands.state = createStateCommandDefinition(options.state)`), and
+#       `packages/core/src/index.ts` is an explicit root barrel with no
+#       `./domain` subpath beside it. The phase-centric scope source
+#       (`packages/adapters/src/file/plan-artifact.ts`) knows only the plan
+#       artifact today and degrades to `plan-absent`; the contract's `work`
+#       paths reach no scope reader, which is why phase 5 exists.
 #
 # DECLARATION DISCIPLINE. Every phase lists every file or folder it edits. This
 # plan holds no task list and no progress: progress is a pm-notes `notes:`
@@ -82,25 +129,36 @@
 # the phase's READ-AND-CLASSIFY block with `access: read`. Prose after the
 # annotation is rationale only.
 #
-# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT. 348 declared entries,
-# 269 unique: 332 file entries (255 unique) and 16 folder entries (14 unique).
-# 59 paths are declared by more than one phase, each because two phases edit
+# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT. 399 declared entries,
+# 294 unique: 381 file entries (278 unique) and 18 folder entries (16 unique).
+# 69 paths are declared by more than one phase, each because two phases edit
 # different pins in the same file or a module gains a hook in a later phase:
-# the 43-carrier prompt-required family (phases 4 and 8), the two module
-# registration surfaces `tests/structure/inventory.json` and
-# `tests/structure/content-inventory.test.ts` (phases 2 to 8, every phase that
-# adds a module) and `packages/core/src/domain/index.ts` (phases 2, 3, 5, 6),
-# `packages/cli/src/production.ts` (3, 4, 8), `tests/checks/doc-conformance.test.ts`
-# (1, 4, 8, 12), `tests/checks/ci-checks.test.ts` (2: the chain; 10: the
-# roster), `.jaiship/config.yaml` (7: the allowlist; 10: the seats),
-# `packages/core/src/domain/command-policy.ts` (6: the decision; 7: the runner
-# record), `packages/core/src/domain/contract-write.ts` (4; 7: the policy hook),
-# `packages/cli/src/commands/contract.ts` and `packages/cli/src/output/contract-text.ts`
-# (4; 9: the rendering), `tests/behaviour/contract-compatibility.test.ts`
-# (3; 4) and `tests/behaviour/contract-events.test.ts` (4; 8), and the
-# statement pages `feature-cli-entrypoint.md`, `feature-agents-and-commands.md`
-# and `cli-command-registry.md` (the count phrases in 4 and 8, the
-# reconciliation in 12). No path is declared by two phases for the same edit.
+# the 47-carrier prompt-required family (42 shared by phases 4 and 9 alone;
+# `scripts/checks/forbidden-literals.registry.json`, `doc/00-index.md`,
+# `feature-cli-entrypoint.md`, `feature-agents-and-commands.md` and
+# `cli-command-registry.md` also by 13, and `tests/checks/doc-conformance.test.ts`
+# by 1, 4, 9 and 13); the three module registration surfaces
+# `packages/core/src/index.ts`, `tests/structure/inventory.json` and
+# `tests/structure/content-inventory.test.ts` (phases 2 to 9, every phase that
+# adds or widens a core export) and `packages/core/src/domain/index.ts`
+# (2, 3, 4, 5, 6, 7, 9); `packages/cli/src/edge.ts` (4, 5, 6, 9: each family
+# or scope-source registration) and `packages/cli/src/production.ts` (3, 4, 6,
+# 9); `tests/checks/ci-checks.test.ts` (2: the chain; 11: the roster) and
+# `.jaiship/config.yaml` (8: the allowlist; 11: the seats);
+# `packages/core/src/domain/command-policy.ts` (7: the decision; 8: the runner
+# record); `packages/core/src/domain/contract-write.ts` (4; 8: the policy
+# hook); `packages/core/src/contracts/change.ts` (3: the grammar value; 4: the
+# writer-role enum); `packages/adapters/src/file/index.ts` (3; 4);
+# `packages/cli/src/commands/lint.ts` (5: the plan target's contract
+# projection; 7: the change target); `packages/cli/src/commands/contract.ts`
+# and `packages/cli/src/output/contract-text.ts` (4; 10: the rendering);
+# `tests/behaviour/contract-compatibility.test.ts` (3; 4) and
+# `tests/behaviour/contract-events.test.ts` (4; 9); the fixture folders
+# `tests/fixtures/contract/inventory` (9; 11) and
+# `tests/fixtures/contract/negative` (2; 11); and the statement pages
+# `feature-metrics.md` and `feature-install-lifecycle.md` (1: the table total;
+# 4 and 9: the family count) beside `feature-result-contract.md` (1; 13). No
+# path is declared by two phases for the same edit.
 #
 # THE MEMBERSHIP RULE (why surface (a) moves twice). `renderRootHelp`
 # (`packages/cli/src/help.ts`) renders EVERY top-level help entry, and
@@ -110,41 +168,66 @@
 # reference page fails every count pin and the help gate. A family therefore
 # joins the set in the phase that composes it, as GH-434 phase 4 did for `state`
 # and `decisions`. `contract` joins in phase 4 (34 -> 35, `contract` 34th,
-# `sync` 35th) and `preflight` in phase 8 (35 -> 36, `contract` 34th,
+# `sync` 35th) and `preflight` in phase 9 (35 -> 36, `contract` 34th,
 # `preflight` 35th, `sync` 36th and last). Spec v1.3 states this two-step
-# membership in AC-F9-4; phases 4 and 8 already implement it.
+# membership in AC-F9-4; phases 4 and 9 already implement it.
 #
-# THE WHOLE-BATTERY EXCEPTION, STATED ONCE. For phases 1 to 12 the whole
+# THE WHOLE-BATTERY EXCEPTION, STATED ONCE. For phases 1 to 13 the whole
 # repository battery is the lifecycle `quality_gates` obligation and is never
-# claimed as a phase-local verify; a selected verify line is a FLOOR. Phase 13
-# is the declared exception: its exit criterion is `pnpm test` and `pnpm check`
-# over the whole repository, delegated to `@runner`, and one failing suite
-# blocks the phase. T1's delivery history is the reason: six suites stayed red
-# through three remediations because every exit evidence was a selected line.
+# claimed as a phase-local verify; a selected verify line is a FLOOR. Every
+# phase that edits `packages/**` (phases 1 to 10) also runs
+# `bun test tests/structure` beside its selected suites (finding 23), because
+# the suites that pin those modules live there; that layer run is still a
+# floor. Phase 14 is the declared exception: it records the review verdict of
+# lifecycle 8, and its exit criterion is then `pnpm test` and `pnpm check` over
+# the whole repository, delegated to `@runner`, with one failing suite blocking
+# the phase. T1's delivery history is the reason: six suites stayed red through
+# three remediations because every exit evidence was a selected line.
 #
 # @TOOLSMITH OWNS THE PROMPT WORK. AGENTS.md requires every agent and command
 # definition under `.opencode/**` to be authored through `@toolsmith`, never
 # hand-edited, and the generated `.ados-claude/` tree to be regenerated from
-# source. Phase 10 is therefore delegated to `@toolsmith`; `@coder` authors no
-# prompt. Phase 10's plugin verify line is the regeneration and the freshness
+# source. Phase 11 is therefore delegated to `@toolsmith`; `@coder` authors no
+# prompt. Phase 11's plugin verify line is the regeneration and the freshness
 # assertion.
 #
 # ORDER. Spec section 18's eight steps, adapted: step 1 splits into the error
 # rows (phase 1, so `change.budget.exceeded` exists before the cap refusal that
 # raises it) and the types, schema, compact form and examples (phase 2); step 2
 # is phase 3; step 3 is phase 4, which also carries the first membership half;
-# `state migrate` (DEC-16, outside the eight steps) is phase 5 because it needs
-# the projection and the write path; step 4 is phase 6; step 5 is phase 7 (the
-# policy) and phase 8 (`preflight`, with the second membership half), because
-# `preflight` consumes the policy runner and both must exist before either
-# joins the set; step 6 is phase 9; step 7 is phase 10; step 8 is phase 12.
-# Phase 11 is the declaration-only handoff; phase 13 proves the battery.
+# phase 5 is the contract-as-scope bridge (AC-F7-5, DM-10), which the spec
+# added after DoR iteration 1 and which sits in its F-7 write-transaction
+# section, directly after the write path it reads; `state migrate` (DEC-16,
+# outside the eight steps) is phase 6 because it needs the projection and the
+# write path; step 4 is phase 7; step 5 is phase 8 (the policy) and phase 9
+# (`preflight`, with the second membership half), because `preflight` consumes
+# the policy runner and both must exist before either joins the set; step 6 is
+# phase 10; step 7 is phase 11; step 8 is phase 13.
+#
+# WHY THE BRIDGE IS ITS OWN PHASE. It is a read-side projection with six
+# consumers (`packages/adapters/src/file/plan-artifact.ts`, the commit
+# primitive, `phase complete`, `lint plan`, the ceremony tier and the `dod_check`
+# read), none of which the write path edits except the composition, and its
+# proof is an end-to-end rehearsal in a temporary repository that needs a
+# contract the family has already written. Phase 4 was already the largest
+# phase (70 scope entries); folding a second, cross-cutting property into it
+# is the shape that hid red suites in T1's delivery.
+#
+# THE TAIL, IN LIFECYCLE ORDER (finding 24). Phase 12 is declaration-only and
+# needs no verdict. Phase 13 is the doc-sync's own commit and lands in
+# lifecycle 7, before `phase complete system_spec_update`; it depends on the
+# content phases 10 and 11 and on the declaration of phase 12, never on a
+# review verdict. Phase 14 runs in lifecycle 8 and 9: the review of the
+# delivered tree, then the whole battery. The review verdict therefore sits
+# where lifecycle order puts it, after the registration commit, and a FAIL
+# appends a remediation phase before the battery is claimed.
 #
 # DISCOVERY INVENTORY. The delivery re-runs these exact commands at the start of
 # the phase that owns each family and reconciles the hits against the lists
 # below. The roots are `tests doc/spec doc/quality doc/planning doc/guides
 # scripts packages .opencode .github/workflows`; the roster family adds
-# `.jaiship .ai AGENTS.md .ados-claude`. A hit under `tests` is READ AND
+# the repository root and `.jaiship .ai .ados-claude`, so `README.md` and
+# `AGENTS.md` are visible to it. A hit under `tests` is READ AND
 # CLASSIFIED, never a vanish set: a retired literal legitimately survives in a
 # stale or forbidden phrase array, a synthetic fixture, or a recorded-data
 # fixture, and those are never edited to make a grep empty.
@@ -152,14 +235,27 @@
 #   (a) Prompt-required families:
 #     grep -rnE 'PROMPT_REQUIRED_COMMANDS|promptRequiredCommands' <roots>
 #     grep -rnE '(toHaveLength\(34\)|\.toBe\( *34 *\)|!== 34|=== 34|count 34|34 famil|among 34|exactly 34|at 34 |34-family|34th|thirty-fourth|33rd|32nd)' <roots>
+#     grep -rnE 'thirty-[a-z]+-family' doc/00-index.md tests/checks/doc-conformance.test.ts
+#     grep -rnE 'commandPages\)\.toBe\([0-9]+\)' tests --include='*.ts'
+#     grep -rnE 'includes\("humanText"\)' tests/structure --include='*.ts'
+#     grep -nE 'milestones/m6/commands/' scripts/checks/forbidden-literals.registry.json
 #     grep -rnE '\.at\(-(1[0-5]|[2-9])\)' tests --include='*.ts'
 #     grep -rnE 'MOUNTED_FAMILIES|PINNING_FILES|NON_COUNT_RESIDUAL' tests --include='*.ts'
 #     Rule: a suite that asserts a count, a tail, an end-relative index or a
-#     source line of another suite is LIVE and moves in BOTH phases 4 and 8; the
+#     source line of another suite is LIVE and moves in BOTH phases 4 and 9; the
 #     34-phrases in `tests/checks/doc-conformance.test.ts` join its `stale`
-#     arrays (never deleted) while the `required` phrases read 35, then 36.
+#     arrays (never deleted) while the `required` phrases read 35, then 36. The
+#     third command finds the spelled-out count the digit grep misses
+#     (`doc/00-index.md` line 47 today, a `required` phrase of that page); the
+#     fourth finds the reference-page count (`tests/structure/vocabulary-conformance.test.ts`,
+#     48 today over 48 pages); the fifth finds the exact list of command modules
+#     that declare the human-text renderer (`tests/structure/cli-edge-seam.test.ts`,
+#     32 today), which is LIVE if and only if a new command module declares it;
+#     the sixth shows which milestone pages the forbidden-literals registry
+#     already carries, since an unregistered new page under `doc/` fails that
+#     phase's own `forbidden-literals` run.
 #   (b) Roster:
-#     grep -rcE 'spec-writer|plan-writer|test-plan-writer' <roots> .jaiship .ai AGENTS.md .ados-claude
+#     grep -rcE 'spec-writer|plan-writer|test-plan-writer' <roots> README.md .jaiship .ai .ados-claude
 #     grep -rnE '(toHaveLength\(25\)|\.toBe\( *25 *\)|count 25|\b25 (agents?|seats?|entries|files)|25/25|24/25|25 agent)' <roots>
 #     grep -rnE 'OC_JAISHIP_AGENT_(SPEC|PLAN|TEST_PLAN)_WRITER_MODEL' <roots>
 #     Rule: a 25 that counts agents, seats, env-record entries, roster rows or
@@ -183,9 +279,17 @@
 #     ci-checks, license-ci-binding and privacy-ci-wiring). A new check must
 #     appear in the first two and move the third.
 #     grep -rnE '"(contract|preflight)"' packages/cli/src scripts tests
+#     grep -nE 'commands\.[a-z-]+ = create[A-Za-z]+CommandDefinition' packages/cli/src/edge.ts
+#     grep -nE '^} from "\./domain/index\.js";|^\s+(runChangeWrite|acquireChangeLock),' packages/core/src/index.ts
+#     grep -nE '"\./[a-z-]+"\s*:' packages/core/package.json
 #     grep -rnE 'readFileSync\(join\(ROOT, "\.opencode/(agents|commands)/' tests --include='*.ts'
-#     The last command finds every suite that reads a definition by path and
-#     would throw when a definition is deleted.
+#     The four commands after it find the families `packages/cli/src/edge.ts`
+#     registers by hand (36 today; a family missing there throws "is not
+#     composed"), the explicit root barrel `packages/core/src/index.ts` (the
+#     CLI and the adapters import domain symbols only through it), the core
+#     package's subpath exports (four today and no `./domain`, which is why
+#     that barrel must re-export every new core symbol), and every suite that
+#     reads a definition by path and would throw when a definition is deleted.
 #
 # CLASSIFIED NOT-LIVE (found by grep, judged by content, never edited):
 #   - tests/behaviour/projects-performance.test.ts lines 77 and 90: 25 perf
@@ -233,32 +337,40 @@
 #     `write-spec`, `write-plan`, `write-test-plan` and `write-contract` as
 #     design-pack vocabulary: imported material, never edited. The guides that
 #     teach or exemplify the retired commands are current truth and are phase
-#     12's.
+#     13's. So is `doc/planning/concepts/memory-autonomy-and-visibility.md`
+#     (lines 108 to 110 name the three writers in its memory table): it is a
+#     maintained concept document outside the prompt-conformance scan roots,
+#     not imported design-pack material, so the doc-sync reconciles its rows.
 #
 # OWNERSHIP LEDGER. Every AC and every TC is named by exactly one phase.
-#   phase  1: AC  1 (AC-G1-14)                       TC  1 (TC-LINT-008)
-#   phase  2: AC 12 (AC-F1-1..10, AC-G1-13, AC-G1-2) TC 12 (TC-CONTRACT-001..009, TC-EXAMPLES-001..003)
+#   phase  1: AC  0                                   TC  1 (TC-LINT-008)
+#   phase  2: AC 13 (AC-F1-1..011, AC-G1-13, AC-G1-2) TC 13 (TC-CONTRACT-001..010, TC-EXAMPLES-001..003)
 #   phase  3: AC  6 (AC-F3-1..004, AC-F10-2, AC-F10-4) TC 6 (TC-ID-001..004, TC-MIGRATE-002, TC-MIGRATE-004)
 #   phase  4: AC 15 (AC-F2-1..007, AC-F7-1..004, AC-F10-1, AC-F10-5, AC-G1-6, AC-G1-8)
 #             TC 18 (TC-CLI-001..007, TC-WRITE-001..005, TC-EVT-001, TC-EVT-002, TC-NFR-001, TC-NFR-002, TC-MIGRATE-001, TC-MIGRATE-005)
-#   phase  5: AC  2 (AC-F10-3, AC-G1-10)             TC  1 (TC-MIGRATE-003)
-#   phase  6: AC  6 (AC-F4-1..006)                   TC  7 (TC-LINT-001..007)
-#   phase  7: AC  3 (AC-F6-1..003)                   TC  4 (TC-POLICY-001..004)
-#   phase  8: AC 14 (AC-F5-1..008, AC-F11-1, AC-F11-2, AC-F12-1, AC-F9-4, AC-G1-3, AC-G1-7)
+#   phase  5: AC  1 (AC-F7-5)                         TC  1 (TC-WRITE-006)
+#   phase  6: AC  2 (AC-F10-3, AC-G1-10)             TC  1 (TC-MIGRATE-003)
+#   phase  7: AC  7 (AC-F4-1..006, AC-G1-14)         TC  7 (TC-LINT-001..007)
+#   phase  8: AC  3 (AC-F6-1..003)                   TC  4 (TC-POLICY-001..004)
+#   phase  9: AC 14 (AC-F5-1..008, AC-F11-1, AC-F11-2, AC-F12-1, AC-F9-4, AC-G1-3, AC-G1-7)
 #             TC 17 (TC-PREFLIGHT-001..009, TC-EVT-003, TC-CARD-001, TC-DOCS-001, TC-NFR-003, TC-NFR-004, TC-NFR-006, TC-NFR-007, TC-INV-004)
-#   phase  9: AC  4 (AC-F8-1, AC-F8-2, AC-F8-3, AC-G1-9) TC 4 (TC-SHOW-001..003, TC-NFR-005)
-#   phase 10: AC  7 (AC-F9-1, AC-F9-2, AC-F9-3, AC-F9-5, AC-F9-6, AC-G1-4, AC-G1-11)
+#   phase 10: AC  4 (AC-F8-1, AC-F8-2, AC-F8-3, AC-G1-9) TC 4 (TC-SHOW-001..003, TC-NFR-005)
+#   phase 11: AC  7 (AC-F9-1, AC-F9-2, AC-F9-3, AC-F9-5, AC-F9-6, AC-G1-4, AC-G1-11)
 #             TC  5 (TC-INV-001, TC-INV-002, TC-INV-003, TC-INV-005, TC-INV-006)
-#   phase 11: AC  0  TC  0 (declaration only)
-#   phase 12: AC  6 (AC-F3-5, AC-F12-2, AC-F12-3, AC-G1-1, AC-G1-5, AC-G1-12)
+#   phase 12: AC  0  TC  0 (declaration only)
+#   phase 13: AC  6 (AC-F3-5, AC-F12-2, AC-F12-3, AC-G1-1, AC-G1-5, AC-G1-12)
 #             TC  5 (TC-ID-005, TC-DOCS-002, TC-DOCS-003, TC-DOD-001, TC-LIFE-001)
-#   phase 13: AC  0  TC  0 (proves the battery; repairs nothing it does not re-declare)
-#   Arithmetic: AC 1+12+6+15+2+6+3+14+4+7+0+6+0 = 76;
-#               TC 1+12+6+18+1+7+4+17+4+5+0+5+0 = 80.
-#   A cross-cutting AC-G1 criterion is owned by the phase where its LAST named
-#   component lands. AC-G1-14 (phase 1) takes the verified-empty map-read
-#   evidence for its two deferral rows from TC-LINT-007 (phase 6), which stays
-#   phase 6's in this ledger.
+#   phase 14: AC  0  TC  0 (the review verdict and the battery; repairs nothing it does not re-declare)
+#   Arithmetic: AC 0+13+6+15+1+2+7+3+14+4+7+0+6+0 = 78;
+#               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0 = 82.
+#   78 = 77 in-change criteria plus AC-G1-2, the post-merge observation the
+#   spec excludes from the definition of done. AC-G1-3 through AC-G1-11 are
+#   the spec's traceability roll-ups; this ledger still places each once, in
+#   the phase where its LAST named component lands, and counts it once.
+#   AC-G1-14 is phase 7's by that rule (finding 18): its two deferral rows are
+#   proven by TC-LINT-007's verified-empty map read, which lands with the lint.
+#   Phase 1 still authors TC-LINT-008, the 25-row table's exactness, and that
+#   case is phase 1's own exit evidence; it stays phase 1's in this ledger.
 #
 # RESOLVED ITEMS AND OPEN QUESTIONS (none blocks any phase):
 #   - D1, CLOSED by spec v1.3 / AC-F9-1: THE THREE `/write-*` COMMANDS. The
@@ -280,27 +392,34 @@
 #     tests/fixtures/agent-permissions/roster.json, and both name lists of
 #     scripts/uninstall.sh with the two count pins
 #     scripts/.tests/test-uninstall.sh holds at lines 531 to 534.
-#   - D2, CLOSED by spec v1.3 / AC-F9-5: THE MILESTONE RULE'S HOME. The carrier
-#     is `contract-author.md`. The rule is that the contract author writes the
-#     contract's optional `milestone` from the ticket's attached milestone when
-#     one is attached and never invents one; it is not a required front-matter
-#     key. tests/checks/milestone-prompts.test.ts is declared `edit: modify` in
-#     phase 10: it reads the retired definition at module load and would throw,
+#   - D2, CLOSED by spec v1.3 / AC-F9-5 and settled by DEC-21 at v1.4: THE
+#     MILESTONE RULE'S HOME. The carrier is `contract-author.md`. The rule
+#     moves carrier and does not weaken: the contract author writes
+#     `milestone` as the tracker milestone title verbatim when the ticket
+#     carries one, equal to the pm-notes value, and uses the existing `none`
+#     exemption only when the ticket carries none; it never invents one.
+#     PDR-0005 is unchanged and no amendment is routed.
+#     tests/checks/milestone-prompts.test.ts is declared `edit: modify` in
+#     phase 11: it reads the retired definition at module load and would throw,
 #     so it reads `contract-author.md` instead and its generated-plugin
-#     assertion follows.
+#     assertion follows. Phase 2 owns the rule's validation half (AC-F1-1:
+#     the header `milestone` is checked against the pm-notes value).
 #   - D3 `.opencode/opencode-github-copilot.jsonc` is a binding document outside
 #     the declared discovered configurations (pinned `not.toContain` in
 #     tests/checks/harness-seat-binding-invariant.test.ts line 173), so no check
-#     moves it. Phase 10 declares it so no binding document names a retired
-#     agent; it carries model literals by design and is a binding, not a
-#     definition.
+#     moves it. It binds 22 agents today, 21 after the change. Phase 11 declares
+#     it so no binding document names a retired agent; it carries model
+#     literals by design and is a binding, not a definition.
 #   - D4, spec NG-11 (out of scope): RETIRED DEFINITIONS ON AN INSTALLED HOST.
 #     The installer copies by name and deletes nothing, so `spec-writer`,
 #     `plan-writer` and `test-plan-writer` remain in a user's global agent
-#     directory after this change. This change does not remove them: the
+#     directory after this change. The uninstaller's name lists follow the
+#     shipped inventory, so a host that already installed them will not remove
+#     them on uninstall either. This change removes them by neither route: the
 #     shipped inventory is authoritative, and the removal is proposed to the
-#     owner as a follow-up work item rather than created autonomously. Phase 10
-#     keeps `scripts/uninstall.sh`'s roster mirror, so both of its name lists
+#     owner as a follow-up work item covering both the installer and the
+#     uninstaller, never created autonomously. Phase 11 keeps
+#     `scripts/uninstall.sh`'s roster mirror, so both of its name lists
 #     reflect the shipped inventory.
 #   - AC-G1-2's artifact-line target is a post-merge observation (spec section
 #     4.1); this plan delivers its in-change mechanics (phase 2) and asserts no
@@ -315,15 +434,18 @@
 # rounds (T4); recorded runs, the vault, mutation and obligation statuses (T5);
 # `contract conflicts` (T6); `contextFor`; the second reviewer seat; any rename
 # of the `phase` family or of the eleven lifecycle names; any model, provider or
-# network call by the contract writes, the lint or the preflight; and removing a
-# retired definition from an already-installed host (NG-11: proposed to the
-# owner as a follow-up work item, never created autonomously).
+# network call by the contract writes, the lint or the preflight; the durable
+# finding record and its `review.finding` event (NG-12, T4: the lint and the
+# preflight return a deterministic mechanical `RFIND-` in the command envelope
+# and write no finding store); and removing a retired definition from an
+# already-installed host by the installer or the uninstaller (NG-11: proposed
+# to the owner as a follow-up work item, never created autonomously).
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-435
 tier:
   name: full
-  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  phases: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   escalationTriggers:
     - "A second parser or a second register read appears: a second YAML or compact-form parser, a second read of the identifier register beside the single composition-time read T1 established in `packages/cli/src/production.ts`, a copy of `scripts/checks/id-prefix/register-loader.ts`, or a catalog rule, width, scope value or exemption held as a constant (NG-9, NFR-9, AC-F3-5): stop and report."
     - "The delivered `phase` family or any of the eleven lifecycle phase names changes by a byte, or a document in this change claims or implies a rename or supersession (G-10, NG-6, AC-G1-12, ODR-0003 C-6): stop and report."
@@ -338,13 +460,20 @@ tier:
     - "A contract write or a classification commits or stages by any route but T1's transaction and the delivered `commit` primitive: a spawned `git`, a second staging path, a hand edit of a stored contract, or a write that skips the lock, the expected revision, the expected generation or the idempotency receipt (DEC-4, F-7, AC-F7-1): stop and report."
     - "A file this change creates or edits is declared by no phase's scope, or a phase writes outside its declared scope: stop and declare the path through `@pm` before committing, never after."
     - "The command-policy allowlist is widened beyond the standard gates this change declares, read from anything but the merge base, given an egress entry (OQ-2 default: none), or a cited command runs outside the policy runner (F-6, NFR-10, RSK-5): stop and report."
-    - "A command definition under `.opencode/commands/` is added, deleted, retargeted or renamed outside the paths phase 10 declares, or a definition under `.opencode/commands/` binds an agent that is not in the delivered roster (AC-F9-1, NFR-13): stop and report."
-    - "A retired definition is removed from an installed host, `scripts/install.sh` is made to delete by name, or the NG-11 follow-up work item is created rather than proposed to the owner (NG-11): stop and report."
-    - "A prompt-required family is composed but not listed at a phase boundary, the membership moves outside phases 4 and 8, `sync` is not last, the alias baseline's `capturedFrom` is advanced, or any alias-baseline cell other than the help Commands list changes by a byte (DEC-5, AC-F9-4, RSK-8): stop and report."
+    - "A command definition under `.opencode/commands/` is added, deleted, retargeted or renamed outside the paths phase 11 declares, or a definition under `.opencode/commands/` binds an agent that is not in the delivered roster (AC-F9-1, NFR-13): stop and report."
+    - "A retired definition is removed from an installed host by the installer or the uninstaller, `scripts/install.sh` is made to delete by name, the uninstaller's name lists stop following the shipped inventory, or the NG-11 follow-up work item is created rather than proposed to the owner (NG-11): stop and report."
+    - "A prompt-required family is composed but not listed at a phase boundary, the membership moves outside phases 4 and 9, `sync` is not last, the alias baseline's `capturedFrom` is advanced, or any alias-baseline cell other than the help Commands list changes by a byte (DEC-5, AC-F9-4, RSK-8): stop and report."
     - "A seat's model, pacing class or capability differs from the row it inherits (`contract-author` from `plan-writer`, `acceptance-author` from `test-plan-writer`), a seat map is incomplete, or a binding document still names a retired agent at a phase boundary (DEC-12, DM-9, NFR-13): stop and report."
     - "The compatibility reader is removed, given a delete path, or bounded by a date in this change; a change in flight on the earlier files cannot finish; or a migration changes a value or drops content (F-10, NFR-14, RSK-7): stop and report."
+    - "A capsule kind, an envelope version or an alias is added, or the lint and preflight runs are recorded under any name but the delivered `gate.outcome` with its delivered gateSet, headSha and gates payload under the `verify` writer (EVT-GATE-OUTCOME): stop and report."
+    - "A finding store, a `review.finding` event or any durable finding record is written by the lint, the preflight or a contract write instead of the deterministic mechanical `RFIND-` in the command envelope (NG-12, DM-4): stop and report."
+    - "A contract-only change's declared scope is resolved from anything but the contract's `work` paths with their `edit` values, one of the consumers (the scope source, the commit primitive, `phase complete`, `lint plan`, the ceremony tier, `dod_check`) reads a different projection, or the contract-origin disclosure is dropped (AC-F7-5, DM-10): stop and report."
+    - "An `executor` value outside `coder`, `doc-syncer` and `acceptance-author` is accepted, the default is stored into a canonical file that omitted it, or a contract write runs without `--role` or with a role outside the writer-role enum (AC-F1-11, AC-F2-6): stop and report."
+    - "The contract `milestone` rule is weakened: a milestone is invented, the title is not the tracker's verbatim, it differs from the pm-notes value, or `none` is written outside the existing exemption (DEC-21, AC-F1-1, AC-F9-5): stop and report."
+    - "`.gitattributes` marks anything but the contract and the two stored contract examples, in particular the capsule event log, the open-items file or the memory candidates (AC-F8-2): stop and report."
+    - "A phase that edits `packages/**` exits without running `bun test tests/structure` beside its selected suites, or the layer run is reported as the whole battery: stop and report."
     - "An assertion in a delivered T1 suite (`tests/behaviour/change-write-*.test.ts`, `tests/checks/change-write-determinism.test.ts`) is edited: it is a regression to review, never a test fix."
-    - "The whole battery (`pnpm test`, `pnpm check`) is claimed as a phase-local exit for phases 1 to 12, or phase 13 exits on a selected line instead of the aggregate: stop and report."
+    - "The whole battery (`pnpm test`, `pnpm check`) is claimed as a phase-local exit for phases 1 to 13, or phase 14 exits on a selected line instead of the aggregate: stop and report."
     - "A commit is made by hand (`git add`, `git commit`, `git mv`) instead of through the `commit` primitive, or `.ai/local/**`, `tmp/**` or a scratch artifact is staged: stop and report."
 defaultLeases:
   - "repo:main-tools"
@@ -354,15 +483,16 @@ phases:
     title: "The sixteen change rows: machine table, documented table and every total pin, as one set"
     kind: delivery
     summary: "add the sixteen change rows to both tables and move every total pin from 186 to 202 in one atomic edit-set"
-    # AC ownership (1): AC-G1-14. The `change` kind holds its nine delivered
-    # rows byte-unchanged plus the sixteen new rows, twenty-five in total; every
-    # new row names its producer or, for `change.map.protected` and
-    # `change.map.narrowed`, its declared T4 deferral. The verified-empty map
-    # read those two deferral rows rely on is TC-LINT-007's evidence and lands
-    # with the lint in phase 6; it stays phase 6's in this ledger.
+    # AC ownership (0): none. The twenty-five-row cross-cutting criterion is
+    # phase 7's by the ledger's last-named-component rule (finding 18): its two
+    # deferral rows are proven by the lint's verified-empty map read, which is
+    # TC-LINT-007 and lands with the lint, so the criterion is not named here.
+    # This phase lands the table the criterion counts and proves its exactness
+    # through its own case.
     # TC ownership (1): TC-LINT-008 (25-row exactness, both drift directions,
     # a producer or deferral on every new row), authored in
-    # `tests/checks/contract-error-table.test.ts`.
+    # `tests/checks/contract-error-table.test.ts`. It is this phase's exit
+    # evidence and stays phase 1's in the ledger.
     # NFR-15 is guarded here. DEC-19, Appendix C and Appendix F.
     #
     # What moves here, and why it must move together:
@@ -376,7 +506,9 @@ phases:
     #     `change.secret.detected`, `change.provenance.missing`,
     #     `change.budget.exceeded`, `change.role.forbidden`, `change.file.legacy`
     #     and `change.migrate.loss`. `DOMAIN_KINDS` is untouched: the `change`
-    #     kind exists, so the kind count stays 33.
+    #     kind exists, so the array stays at its 32 entries (the 33-kind pin in
+    #     `tests/structure/event-additivity-inventory.test.ts` line 101 counts
+    #     the distinct kinds of ERROR_TABLE and includes `fallback`).
     #   - `doc/spec/features/feature-result-contract.md`: the sixteen documented
     #     rows and the arithmetic paragraph (202 machine identities, the same 202
     #     identities, 201 delivered rows, `BASELINE_ROWS.length + 168`, the
@@ -449,6 +581,7 @@ phases:
       - "bun test tests/structure/error-table.test.ts tests/checks/error-table-sync.test.ts tests/checks/doc-conformance.test.ts tests/checks/supervision-error-socialization.test.ts tests/checks/seat-binding-vocabulary.test.ts"
       - "bun test tests/structure/ceremony-contract.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/verify-gates-suite-map-contract.test.ts tests/behaviour/ceremony-nonregression.test.ts"
       - "bun test tests/checks/operator-contract-invariance.test.ts tests/checks/install-error-domain.test.ts tests/checks/id-prefix-register-binding.test.ts tests/structure/merge-refusal-rows.test.ts tests/structure/cross-repository-contract.test.ts tests/structure/supervision-error-family.test.ts tests/structure/event-additivity-inventory.test.ts"
+      - "bun test tests/structure"
       - "bun run scripts/checks/forbidden-literals.ts"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
@@ -456,7 +589,7 @@ phases:
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
       - "every verify line exits 0; the sync check prints one OK line at 202 entries and 202 documented rows with zero leftover pins"
-      - "the `change` kind holds exactly 25 rows: the nine delivered rows byte-unchanged plus the sixteen named rows; no delivered row is renamed or reworded; DOMAIN_KINDS is unchanged at 33 kinds"
+      - "the `change` kind holds exactly 25 rows: the nine delivered rows byte-unchanged plus the sixteen named rows; no delivered row is renamed or reworded; DOMAIN_KINDS is unchanged at its 32 entries and the distinct-kind pin still reads 33 with fallback"
       - "each new row names its producer (`lint change` and its step, `preflight`, the contract write transaction or `state migrate`) or, for `change.map.protected` and `change.map.narrowed`, the declared T4 deferral with the map read verified-empty"
       - "every total site reads 202 identities, 202 documented rows and 201 delivered rows, the allowlist reads 76 and the arithmetic reads BASELINE_ROWS.length + 168; no site states 186, 185 or +152 as current and the retired 186 and 185 phrases join the stale arrays of the phrase table"
       - "TC-LINT-008 proves both drift directions with a planted machine-only row and a planted document-only row, and the planted rows are absent from the delivered tree"
@@ -465,13 +598,17 @@ phases:
     title: "The contract types, the machine schema, the compact-form rules and the re-emitted examples with their CI validation"
     kind: delivery
     summary: "author the change.contract.v1 types, the closed JSON schema and the four compact-form rules, re-emit both stored examples with every identifier preserved, and name the example check in the aggregate and CI"
-    # AC ownership (12): AC-F1-1, AC-F1-2, AC-F1-3, AC-F1-4, AC-F1-5, AC-F1-6,
-    # AC-F1-7, AC-F1-8, AC-F1-9, AC-F1-10, AC-G1-13 (the four compact rules are
-    # schema rules and both examples are re-emitted with measured line counts)
-    # and AC-G1-2 (its in-change mechanics only: TC-EXAMPLES-003 is the named
-    # case; the artifact-line target stays a post-merge observation).
-    # TC ownership (12): TC-CONTRACT-001, TC-CONTRACT-003, TC-CONTRACT-004,
-    # TC-CONTRACT-005 (`tests/behaviour/contract-schema.test.ts`);
+    # AC ownership (13): AC-F1-1, AC-F1-2, AC-F1-3, AC-F1-4, AC-F1-5, AC-F1-6,
+    # AC-F1-7, AC-F1-8, AC-F1-9, AC-F1-10, AC-F1-11 (the optional `executor`:
+    # `coder` is the effective default when absent, `doc-syncer` and
+    # `acceptance-author` are accepted, an unknown value is refused
+    # `change.schema.invalid` naming the field), AC-G1-13 (the four compact
+    # rules are schema rules and both examples are re-emitted with measured
+    # line counts) and AC-G1-2 (its in-change mechanics only: TC-EXAMPLES-003
+    # is the named case; the artifact-line target stays a post-merge
+    # observation).
+    # TC ownership (13): TC-CONTRACT-001, TC-CONTRACT-003, TC-CONTRACT-004,
+    # TC-CONTRACT-005 and TC-CONTRACT-010 (`tests/behaviour/contract-schema.test.ts`);
     # TC-CONTRACT-006, TC-CONTRACT-007, TC-CONTRACT-008, TC-CONTRACT-009
     # (`tests/behaviour/contract-compact-form.test.ts`); TC-CONTRACT-002
     # (`tests/checks/contract-schema-examples.test.ts` over
@@ -479,36 +616,50 @@ phases:
     # TC-EXAMPLES-002 (`tests/checks/contract-examples.test.ts`); TC-EXAMPLES-003
     # (`tests/checks/contract-example-lines.test.ts`).
     # NFR-8 (the 256 KiB cap refused, never truncated) is guarded here.
-    # DM-1, DM-2 (the section shapes), DM-8, DEC-1, DEC-2, DEC-11.
+    # DM-1, DM-2 (the section shapes and the `executor` enum), DM-8, DEC-1,
+    # DEC-2, DEC-11, DEC-21.
     #
     # What moves here, and why it must move together:
     #   - `packages/core/src/contracts/contract.ts` (new): the
     #     `change.contract.v1` identity; the header key set (`schemaVersion`,
-    #     `changeRef`, `revision`, `generatedBy`, `title`, `kind`, optional
-    #     `milestone`, at most three `notes`); the seven section names and their
-    #     closed field sets; the six kinds; the eight flag names; the fact check
-    #     kinds (`read`, `command`, `version`); the lint step order; the 256 KiB
-    #     cap; the four compact-form rule identifiers. Data and types only.
+    #     `changeRef`, `revision`, `generatedBy`, `title`, `kind`, `milestone`
+    #     under the delivered rule of DEC-21, at most three `notes`); the seven
+    #     section names and their closed field sets; the six kinds; the eight
+    #     flag names; the fact check kinds (`read`, `command`, `version`); the
+    #     closed `executor` enum on a work phase (`coder`, `doc-syncer`,
+    #     `acceptance-author`); the lint step order; the 256 KiB cap; the four
+    #     compact-form rule identifiers. Data and types only.
     #   - `packages/core/src/domain/contract-document.ts` (new): the closed-shape
     #     validation (duplicate keys, undeclared fields, free text outside a
     #     declared note, a fourth note, a note with neither `readBy` nor
-    #     `archived`, a newline in a one-line field), the kind and docs rule, the
-    #     canonical emission and the byte-cap refusal. YAML arrives through an
-    #     injected port; the module imports no filesystem, path or process module.
+    #     `archived`, a newline in a one-line field), the kind and docs rule,
+    #     the header `milestone` rule (the tracker milestone title verbatim,
+    #     equal to the pm-notes value, the literal `none` only under the
+    #     existing exemption; DEC-21), the `executor` rule (absent means
+    #     `coder`, applied at read time and never stored into a canonical file
+    #     that omitted it; an unknown value names
+    #     `work.phases[0].executor`), the canonical emission and the byte-cap
+    #     refusal. YAML arrives through an injected port; the module imports no
+    #     filesystem, path or process module.
     #   - `packages/core/src/domain/contract-compact-form.ts` (new): the four
     #     rules as pure functions: path defaulting (rule 1), step path
     #     inheritance (rule 2), one command definition and citation resolution
     #     (rule 3), the two-line fact and decision (rule 4). `lint change` in
-    #     phase 6 composes them; this phase proves each rule on its own.
+    #     phase 7 composes them; this phase proves each rule on its own.
     #   - `schemas/contract.schema.json` (new): JSON Schema draft 2020-12, `$id`
     #     `change.contract.v1`, every object closed, no open-items or handover
     #     definition.
     #   - The two stored examples re-emitted in the compact form:
-    #     `examples/small-GH-389/chg-GH-389-contract.yaml` (222 lines, 28 unique
-    #     identifiers) and `examples/large-GH-416/chg-GH-416-contract.yaml` (515
-    #     lines, 82 unique identifiers): 0 renumbered, 0 dropped; the before and
-    #     after counts are measured into `tests/fixtures/contract/examples/line-counts.json`
-    #     against `identifier-ledger.json`.
+    #     `examples/small-GH-389/chg-GH-389-contract.yaml` (222 lines, 19
+    #     distinct `id:` values) and
+    #     `examples/large-GH-416/chg-GH-416-contract.yaml` (515 lines, 62
+    #     distinct `id:` values): 0 renumbered, 0 dropped. The counting rule is
+    #     every `id:` value in the file, distinct; a cited suite or finding
+    #     name that carries no `id:` line of its own is a token in
+    #     `identifier-ledger.json` and is not one of these counts. The before
+    #     and after line counts are measured into
+    #     `tests/fixtures/contract/examples/line-counts.json`; no line-count
+    #     target is asserted (AC-F1-10).
     #   - `scripts/checks/contract-schema-examples.ts` (new): the named example
     #     validator over the workspace-resolved ajv; a negative fixture under
     #     `tests/fixtures/contract/negative/` violates a closed enumeration and
@@ -519,8 +670,11 @@ phases:
     #   - `.changeset/gh-435-one-contract-lint-and-preflight-minor.md` (new): the
     #     five fixed-group packages at minor; the coder rule requires it before
     #     the first gate run.
-    #   - Module registration: the two barrels, `tests/structure/inventory.json`
-    #     and `tests/structure/content-inventory.test.ts` (per-file export
+    #   - Module registration: the contracts and domain barrels, the explicit
+    #     root barrel `packages/core/src/index.ts` (the CLI and the adapters
+    #     import core symbols only through it; `packages/core/package.json`
+    #     exports no `./domain` subpath), `tests/structure/inventory.json` and
+    #     `tests/structure/content-inventory.test.ts` (per-file export
     #     allowlist entries, never a global switch).
     #
     # READ-AND-CLASSIFY (access: read):
@@ -540,6 +694,7 @@ phases:
         - packages/core/src/domain/contract-compact-form.ts  # access: write, edit: add
         - packages/core/src/contracts/index.ts  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
         - schemas/contract.schema.json  # access: write, edit: add
         - scripts/checks/contract-schema-examples.ts  # access: write, edit: add
         - package.json  # access: write, edit: modify
@@ -582,6 +737,7 @@ phases:
       - "bun run scripts/checks/id-prefix-register.ts"
       - "bun run scripts/checks/forbidden-literals.ts"
       - "bun test tests/structure/content-inventory.test.ts"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -589,7 +745,7 @@ phases:
     exitCriteria:
       - "every verify line exits 0; the example check prints both examples valid and fails the closed-enumeration fixture by field name"
       - "the schema declares draft 2020-12 and the id change.contract.v1, every object is closed, and it declares no open-items or handover definition"
-      - "both stored examples validate in CI, re-emit byte for byte, and keep every identifier (0 renumbered, 0 dropped of 28 and 82); the small example moves from 222 lines toward about 100 and the large example's reduction from 515 is recorded as a measured figure in line-counts.json"
+      - "both stored examples validate in CI, re-emit byte for byte, and keep every identifier (0 renumbered, 0 dropped of the 19 and 62 distinct id values measured at the base); their before and after line counts are recorded as measured figures in line-counts.json and no line-count target is asserted"
       - "the contract cap is 256 KiB, refused at the boundary with the size and the cap and never truncated, and the delivered open-items cap still reads 128 KiB"
       - "each of the four compact-form rules is a pure function with a paired refusal and a clean control (TC-CONTRACT-006 to TC-CONTRACT-009)"
       - "bun run scripts/checks/contract-schema-examples.ts is named exactly once in package.json check immediately before bun run scripts/checks/exports-parity.ts and once as its own line in the ts-invariants job; no job is added, removed or renamed"
@@ -630,7 +786,9 @@ phases:
     #     and `packages/core/src/contracts/change.ts` declares the injected
     #     grammar value. Both widen by the row facts allocation needs (scope
     #     values, forms, exemptions), projected from the SAME parsed document:
-    #     one read, not a second.
+    #     one read, not a second. The widened value reaches the CLI only through
+    #     the explicit root barrel `packages/core/src/index.ts`, which this
+    #     phase therefore declares (finding 3).
     #   - `packages/core/src/domain/contract-compatibility.ts` (new): the
     #     read-only projection of a specification, test plan, plan and ledger
     #     into the contract read model, and the open-legacy report fold (zero,
@@ -641,8 +799,8 @@ phases:
     #     reads bytes and chooses between candidate folders never (an ambiguous
     #     resolve is refused).
     #   - The write-side halves (`change.file.legacy` on a write to an earlier
-    #     file, `state migrate`) are phases 4 and 5: they need the write path.
-    #   - `scan.contracts` and TC-ID-005 are phase 12's (spec section 18 step 8,
+    #     file, `state migrate`) are phases 4 and 6: they need the write path.
+    #   - `scan.contracts` and TC-ID-005 are phase 13's (spec section 18 step 8,
     #     with the current-truth reconciliation). This phase's floor is
     #     structural: the boundary check and the import scan in its verify lines.
     #
@@ -662,6 +820,7 @@ phases:
         - packages/core/src/contracts/change.ts  # access: write, edit: modify
         - packages/cli/src/production.ts  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
         - packages/adapters/src/file/index.ts  # access: write, edit: modify
         - tests/behaviour/contract-identifiers.test.ts  # access: write, edit: add
         - tests/behaviour/contract-identifier-alias.test.ts  # access: write, edit: add
@@ -684,6 +843,7 @@ phases:
       - "bun run scripts/checks/id-prefix-register.ts"
       - "bun test tests/checks/id-prefix-register.test.ts tests/checks/id-prefix-register-mutants.test.ts"
       - "bun test tests/structure/content-inventory.test.ts"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -694,7 +854,7 @@ phases:
       - "a failed write returns no mapping and allocates nothing; an alias never survives its write and no alias syntax appears in a stored file (TC-ID-001, TC-ID-002)"
       - "the same idempotency key returns the same allocation and a stale identifier fails naming the identifiers that exist (TC-ID-003)"
       - "the projection writes nothing over a temporary earlier-shape folder and over the live GH-435 folder, a nonzero open-legacy count blocks removal, and a structural scan finds no delete path and no date for the reader (TC-MIGRATE-002, TC-MIGRATE-004)"
-      - "scan.contracts is untouched here and tests/checks/id-prefix-register.test.ts line 298 still reads empty: the population is phase 12's"
+      - "scan.contracts is untouched here and tests/checks/id-prefix-register.test.ts line 298 still reads empty: the population is phase 13's"
 
   - id: 4
     title: "The contract family and its write path under T1's transaction, with contract joining the prompt-required set as the thirty-fourth"
@@ -711,8 +871,8 @@ phases:
     # (`contract-write-transaction`), TC-WRITE-002 (`contract-write-refusals`),
     # TC-WRITE-003 (`contract-write-idempotency`), TC-WRITE-004
     # (`contract-write-events`), TC-WRITE-005 (`contract-write-budget`);
-    # TC-EVT-001 and TC-EVT-002 (`contract-events`, created here; phase 8
-    # extends the file with the gate.run case, which is phase 8's and is not
+    # TC-EVT-001 and TC-EVT-002 (`contract-events`, created here; phase 9
+    # extends the file with the gate.outcome case, which is phase 9's and is not
     # named here); TC-NFR-001 (`tests/checks/contract-atomicity.test.ts`),
     # TC-NFR-002 (`tests/checks/contract-idempotency.test.ts`); TC-MIGRATE-001
     # and TC-MIGRATE-005 (added to `contract-compatibility.test.ts`).
@@ -724,9 +884,8 @@ phases:
     #   - `packages/core/src/domain/contract-write.ts` (new): the contract's
     #     hooks into T1's `runChangeWrite`, REUSED and never reimplemented:
     #     resolve, lock, idempotency receipt, committed-blob comparison, expected
-    #     revision, expected generation, the role check (the first refusal that
-    #     raises `change.role.forbidden`: another role may not write `proofs`),
-    #     the legacy-file check (`change.file.legacy`), whole-file validation
+    #     revision, expected generation, the role check, the legacy-file check
+    #     (`change.file.legacy`), whole-file validation
     #     (schema, references, the secret scan over every persisted string naming
     #     the field and never the value, through the delivered privacy
     #     vocabulary's structural type as an injected value), the budget check,
@@ -735,12 +894,13 @@ phases:
     #     classification, with no content revision and a moved generation),
     #     stage-only-the-written-file, the delivered `commit` primitive, and the
     #     report. A capsule refusal refuses the whole write with zero bytes. The
-    #     command-policy hook is wired in phase 7.
+    #     command-policy hook is wired in phase 8.
     #   - `packages/adapters/src/file/contract.ts` (new): the contract file
     #     store and the canonical write through a same-directory temporary and a
     #     rename, the only visibility step.
     #   - `packages/cli/src/commands/contract.ts` (new): the six verbs' grammar
-    #     and I/O-free handlers. `set` with `--from-file` writes the author-owned
+    #     and I/O-free handlers. Every write carries `--role`. `set` with
+    #     `--from-file` writes the author-owned
     #     sections in one pass and with no file prints the schema-derived form
     #     carrying no identifier and writes nothing; `add` appends one item or a
     #     list and `--id` updates; `revise` writes a new revision and marks a
@@ -748,7 +908,7 @@ phases:
     #     read-only projections. Every write or refusal prints the state and the
     #     next allowed command; nothing is interactive.
     #   - `packages/cli/src/output/contract-text.ts` (new): the text projections
-    #     for `show` and `ids` (phase 9 adds the person and pull-request
+    #     for `show` and `ids` (phase 10 adds the person and pull-request
     #     rendering).
     #   - THE FIRST MEMBERSHIP HALF. `contract` joins `PROMPT_REQUIRED_COMMANDS`
     #     before `sync` (34 -> 35; `contract` 34th, `sync` 35th and last): the
@@ -759,13 +919,51 @@ phases:
     #     with `--help` and `--version`, the help inventory lists both, and the
     #     alias baseline's help Commands list gains exactly one line while its
     #     provenance note gains one GH-435 clause and `capturedFrom` is not
-    #     advanced. The 43-carrier family (header inventory (a)) moves in this
-    #     commit and moves again in phase 8: every `toHaveLength(34)` reads 35,
+    #     advanced. The 47-carrier family (header inventory (a)) moves in this
+    #     commit and moves again in phase 9: every `toHaveLength(34)` reads 35,
     #     every end-relative index before `sync` shifts by one (`push` from -4 to
     #     -5, `state` from -3 to -4, `decisions` from -2 to -3), the stale-count
     #     detectors widen to include 34, and the cross-file source pins in
     #     `tests/structure/provider-mounting.test.ts` (lines 179 to 193) move with
     #     the suites whose text they pin.
+    #   - The four carriers DoR finding 4 added to that family:
+    #     `tests/structure/vocabulary-conformance.test.ts` (line 227 pins
+    #     `commandPages` at 48 over 48 pages today; it reads 49 here with
+    #     `milestones/m6/commands/contract.md` named, because that suite's own
+    #     rule is that the count never moves without naming the page);
+    #     `scripts/checks/forbidden-literals.registry.json` (the `registered`
+    #     list gains `contract.md` IN THIS PHASE: `forbidden-literals.ts` line
+    #     990 fails "unregistered user-facing doc absent at corpusBaseline" for
+    #     any new file under `doc/`, tracked or not, so this phase's own verify
+    #     line goes red until the page is registered);
+    #     `doc/00-index.md` (line 47, "thirty-four-family prompt-required set",
+    #     a `required` phrase of that page in `tests/checks/doc-conformance.test.ts`
+    #     lines 1672 to 1684 that the digit grep misses; it reads thirty-five
+    #     here); and `tests/structure/cli-edge-seam.test.ts` (lines 614 to 652
+    #     hold the exact list of command modules that declare the optional
+    #     human-text renderer, 32 today). That last file is classified by
+    #     CONTENT, correcting v1.0's file-name classification: it is LIVE if
+    #     and only if `packages/cli/src/commands/contract.ts` declares
+    #     `humanText`, which a family that renders for people does; the module
+    #     joins the list in byte order, and the phase records in its evidence
+    #     that the list grew by exactly the new declarer.
+    #   - The two production registration surfaces (DoR finding 3):
+    #     `packages/cli/src/edge.ts` registers the family by hand
+    #     (`commands.contract = createContractCommandDefinition(options.contract)`
+    #     and the options type it reads), without which
+    #     `selectPromptRequiredProgram` throws "is not composed"; and
+    #     `packages/core/src/index.ts`, the explicit root barrel with no
+    #     `./domain` subpath beside it, re-exports every core symbol this phase
+    #     adds (`contract-write.ts`, the widened `CHANGE_WRITER_ROLES`) because
+    #     the CLI and the adapters import core only through it.
+    #   - The writer-role channel (AC-F2-6, spec v1.4): `CHANGE_WRITER_ROLES`
+    #     in `packages/core/src/contracts/change.ts` (line 250, `pm`, `owner`,
+    #     `coder` today) gains `contract-author` and `acceptance-author`; an
+    #     undeclared role is `change.schema.invalid`; a declared role without
+    #     rights over the section is `change.role.forbidden`; a `proofs` write
+    #     by a role other than the contract author is refused
+    #     `change.role.forbidden` and returns a deterministic mechanical
+    #     `RFIND-` in the command envelope, writing no finding store (NG-12).
     #
     # READ-AND-CLASSIFY (access: read):
     #   R1 The delivered T1 suites are evidence, not scaffolding:
@@ -776,13 +974,14 @@ phases:
     #      `tests/checks/change-write-determinism.test.ts` are re-run UNCHANGED;
     #      an assertion edit to any is a regression to review.
     #   R2 `tests/behaviour/entrypoint-help.test.ts`, `tests/behaviour/daemon-mount-help.test.ts`,
-    #      `tests/structure/cli-edge-seam.test.ts`,
     #      `tests/checks/engine-first-doc-reconciliation.test.ts`,
     #      `tests/checks/provider-coverage-mount.test.ts`,
     #      `tests/checks/steer-mutants.test.ts`,
     #      `tests/behaviour/projects-help.test.ts` and
     #      `tests/behaviour/install-migrate.test.ts` import the family list or
     #      read its source without pinning a count; run, not edited.
+    #      `tests/structure/cli-edge-seam.test.ts` is NOT in this list: it is
+    #      re-classified by content above and is a scope entry.
     dependsOn: [3]
     scope:
       files:
@@ -793,11 +992,20 @@ phases:
         - packages/cli/src/commands/index.ts  # access: write, edit: modify
         - packages/cli/src/output/index.ts  # access: write, edit: modify
         - packages/cli/src/production.ts  # access: write, edit: modify
+        - packages/cli/src/edge.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
+        - packages/core/src/contracts/change.ts  # access: write, edit: modify
+        - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/adapters/src/file/index.ts  # access: write, edit: modify
         - packages/cli/src/help.ts  # access: write, edit: modify
         - packages/cli/src/help/prompt-required-commands.ts  # access: write, edit: modify
         - scripts/checks/help-guide-coverage.ts  # access: write, edit: modify
         - tests/fixtures/help-guide/coverage.json  # access: write, edit: modify
         - tests/fixtures/entrypoint/alias-baseline.json  # access: write, edit: modify
+        - tests/structure/vocabulary-conformance.test.ts  # access: write, edit: modify
+        - tests/structure/cli-edge-seam.test.ts  # access: write, edit: modify
+        - scripts/checks/forbidden-literals.registry.json  # access: write, edit: modify
+        - doc/00-index.md  # access: write, edit: modify
         - doc/planning/oss-tooling/milestones/m6/commands/contract.md  # access: write, edit: add
         - tests/behaviour/contract-cli-set.test.ts  # access: write, edit: add
         - tests/behaviour/contract-cli-add.test.ts  # access: write, edit: add
@@ -880,6 +1088,7 @@ phases:
       - "bun test tests/structure/board-mounting.test.ts tests/structure/daemon-production-composition.test.ts tests/structure/entrypoint-bin.test.ts tests/structure/events-production-composition.test.ts tests/structure/install-conformance.test.ts tests/structure/loop-production-composition.test.ts tests/structure/loop-production-session.test.ts tests/structure/metrics-mounting.test.ts tests/structure/provider-mounting.test.ts tests/structure/steer-mounting.test.ts tests/structure/supervision-mounting.test.ts tests/structure/dispatch-attempts-composition.test.ts"
       - "bun test tests/behaviour/ceremony-cli.test.ts tests/behaviour/entrypoint-composition.test.ts tests/behaviour/entrypoint-help-coverage.test.ts tests/behaviour/entrypoint-two-bins.test.ts tests/behaviour/install-family-surface.test.ts tests/behaviour/repos-help.test.ts tests/behaviour/board-help.test.ts tests/behaviour/events-mount-help.test.ts tests/behaviour/entrypoint-help.test.ts tests/behaviour/daemon-mount-help.test.ts tests/structure/cli-edge-seam.test.ts"
       - "bun test tests/checks/doc-conformance.test.ts"
+      - "bun test tests/structure/vocabulary-conformance.test.ts tests/structure/cli-edge-seam.test.ts"
       - "bun run scripts/checks/forbidden-literals.ts"
       - "bun run scripts/checks/prompt-conformance.ts"
       - "bun test tests/behaviour tests/structure tests/checks"
@@ -898,9 +1107,119 @@ phases:
       - "PROMPT_REQUIRED_COMMANDS holds 35 entries with contract 34th and sync 35th and last, the sync comment reads thirty-fifth and last, and no count, tail or end-relative pin still reads the pre-change position"
       - "the M6 reference page for contract exists with --help and --version, the help inventory lists the command and the page, and the help gate is green"
       - "the alias baseline's capturedFrom is still 8a1f77adb3b2d8f95fd9c3766b071642e3af5a7b, only the help Commands list gained one line, and the provenance note gained exactly one GH-435 clause"
-      - "the seven phrase-bound pages and tests/checks/doc-conformance.test.ts read 35 with the 34-phrases moved into the stale arrays, never deleted"
+      - "the nine phrase-bound pages and the phrase table read 35 with the 34-phrases moved into the stale arrays, never deleted"
+      - "vocabulary-conformance's commandPages reads 49 with the contract page named, doc/00-index.md reads thirty-five-family, the forbidden-literals registry carries doc/planning/oss-tooling/milestones/m6/commands/contract.md so this phase's own forbidden-literals run is green, and cli-edge-seam's humanText list grew by exactly the new declarer"
+      - "packages/cli/src/edge.ts registers the contract family and the entrypoint reaches it; packages/core/src/index.ts re-exports every core symbol this phase adds"
+      - "every contract write carries --role; an undeclared role is refused change.schema.invalid, a declared role without rights over the section is refused change.role.forbidden, and a proofs write by any role other than the contract author is refused change.role.forbidden with a deterministic mechanical RFIND in the envelope and no finding store"
 
   - id: 5
+    title: "The contract-as-scope bridge: a contract-only change's work paths are its declared scope"
+    kind: delivery
+    summary: "project the contract's declared work paths with their edit values as the change's declared scope for the commit primitive, phase complete, lint plan, the ceremony tier and dod_check, and prove it end to end in a temporary repository"
+    # AC ownership (1): AC-F7-5.
+    # TC ownership (1): TC-WRITE-006 (`tests/behaviour/contract-scope-bridge.test.ts`).
+    # DM-10. F-7, F-10. Spec v1.4 added this criterion after DoR finding 2. It
+    # sits in the spec's F-7 write-transaction section, directly after the
+    # write path it reads, and it is its own phase because it is a read-side
+    # projection with six consumers, none of which phase 4 edits except the
+    # composition, and because its proof is an end-to-end rehearsal that needs
+    # a contract the family has already written.
+    #
+    # WHY IT EXISTS. The delivered commit primitive stages an untracked file
+    # only inside a scope declared by `chg-<ref>-plan.yaml`
+    # (`packages/adapters/src/file/plan-artifact.ts` is the scope reader; with
+    # no plan the scope is `plan-absent`, the change folder only), and
+    # `phase complete` (`packages/cli/src/commands/phase.ts` line 400), `lint
+    # plan`, the ceremony tier and dod_check read the plan artifact. A change
+    # delivered on a contract alone therefore could not commit a new file, and
+    # every change after this one would run degraded.
+    #
+    # What moves here, and why it must move together:
+    #   - `packages/core/src/domain/contract-scope.ts` (new): the pure
+    #     projection of a contract's `work` paths, each with its `edit`, into
+    #     declared scope entries, and the origin disclosure `contract` as
+    #     against `plan`. It reads no filesystem.
+    #   - `packages/adapters/src/file/plan-artifact.ts`: the phase-centric
+    #     scope source resolves the contract projection when a change folder
+    #     holds a contract and no plan artifact; a folder holding both keeps
+    #     the plan; a folder holding neither stays `plan-absent`.
+    #   - The consumers read the same projection and disclose its origin: the
+    #     commit primitive (`packages/cli/src/commands/commit.ts`, lines 154
+    #     and 388 to 433: `degradedScope` gains the contract origin beside
+    #     `plan-absent`), `phase complete` (`packages/cli/src/commands/phase.ts`),
+    #     `lint plan` (`packages/cli/src/commands/lint.ts` and
+    #     `packages/core/src/domain/plan-validate.ts`, which answers
+    #     `plan.artifact.missing` for a folder without a plan today), the
+    #     ceremony tier (`packages/core/src/domain/ceremony-tier.ts`), and
+    #     dod_check, whose read is the `phase` family's projection. The
+    #     disclosure shape is declared once in `packages/core/src/contracts/plan.ts`.
+    #   - `packages/cli/src/edge.ts` composes the scope source
+    #     (`readPlanArtifact` at lines 921 and 3758); `packages/core/src/index.ts`
+    #     re-exports the projection and the disclosure type.
+    #   - `tests/behaviour/contract-scope-bridge.test.ts` (new) with the
+    #     fixture folder `tests/fixtures/contract/bridge/`: a temporary
+    #     repository with its own temporary state root and a temporary
+    #     `GIT_INDEX_FILE`; a synthetic contract-only change whose contract
+    #     declares `work` paths with `edit: add` and `edit: modify` and whose
+    #     folder holds no plan; a file inside a declared path and a file outside
+    #     every declared path. The live working tree, the live state root and
+    #     the live index are never touched.
+    #
+    # READ-AND-CLASSIFY (access: read; run in the verify lines, not edited):
+    #   R1 The delivered suites of every consumer (the commit primitive, the
+    #      `phase` family, `lint plan`, the plan verdicts and the ceremony
+    #      tier). A change with a plan artifact must keep byte-identical
+    #      behaviour; an assertion edit to any is a regression to review.
+    dependsOn: [4]
+    scope:
+      files:
+        - packages/core/src/domain/contract-scope.ts  # access: write, edit: add
+        - packages/core/src/contracts/plan.ts  # access: write, edit: modify
+        - packages/core/src/domain/plan-validate.ts  # access: write, edit: modify
+        - packages/core/src/domain/ceremony-tier.ts  # access: write, edit: modify
+        - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
+        - packages/adapters/src/file/plan-artifact.ts  # access: write, edit: modify
+        - packages/cli/src/edge.ts  # access: write, edit: modify
+        - packages/cli/src/commands/commit.ts  # access: write, edit: modify
+        - packages/cli/src/commands/phase.ts  # access: write, edit: modify
+        - packages/cli/src/commands/lint.ts  # access: write, edit: modify
+        - tests/behaviour/contract-scope-bridge.test.ts  # access: write, edit: add
+        - tests/structure/inventory.json  # access: write, edit: modify
+        - tests/structure/content-inventory.test.ts  # access: write, edit: modify
+      folders:
+        - tests/fixtures/contract/bridge  # access: write, edit: add
+    interactions:
+      - kind: contract-file
+        target: packages/core/src/contracts/plan.ts
+        role: producer
+      - kind: contract-file
+        target: packages/core/src/domain/contract-scope.ts
+        role: producer
+      - kind: contract-file
+        target: packages/adapters/src/file/plan-artifact.ts
+        role: producer
+    verify:
+      - "bun test tests/behaviour/contract-scope-bridge.test.ts"
+      - "bun test tests/behaviour/commit-staging-scope.test.ts tests/behaviour/commit-command.test.ts tests/behaviour/commit-act.test.ts tests/behaviour/commit-safety.test.ts tests/structure/commit-contract.test.ts tests/structure/commit-imports.test.ts"
+      - "bun test tests/behaviour/phase-transitions.test.ts tests/behaviour/phase-staging-scope.test.ts tests/behaviour/phase-completion-ordering.test.ts tests/behaviour/phase-registry.test.ts tests/behaviour/phase-rejections.test.ts"
+      - "bun test tests/behaviour/plan-lint.test.ts tests/behaviour/plan-validate.test.ts tests/behaviour/plan-validate-rejections.test.ts tests/behaviour/plan-legacy.test.ts tests/behaviour/plan-ready-gate.test.ts tests/behaviour/plan-tier.test.ts tests/behaviour/ceremony-tier.test.ts tests/behaviour/ceremony-tier-composition.test.ts"
+      - "bun test tests/behaviour tests/structure tests/checks"
+      - "bun test tests/structure/content-inventory.test.ts"
+      - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
+      - "pnpm check:boundaries"
+      - "git diff --check"
+      - "./node_modules/.bin/jaiship plan validate GH-435"
+    exitCriteria:
+      - "every verify line exits 0, including the three touched layers run whole"
+      - "the scope source reads the contract's work paths with their edit values as the declared scope of a contract-only change and discloses the origin as contract rather than a plan (TC-WRITE-006 step 1)"
+      - "a file inside a declared path is staged by the delivered commit primitive and committed, and the four lifecycle phases specification, test_planning, delivery_planning and delivery complete against the projection in the temporary repository (steps 2 and 3)"
+      - "a file outside every declared path is refused with the delivered scope refusal, with zero staged bytes outside the scope and no commit (step 4)"
+      - "lint plan, the ceremony tier and dod_check read the same projection with the contract-origin disclosure, and no plan artifact is created (step 5)"
+      - "the live working tree, the live state root and the live index are unchanged (step 6)"
+      - "a change with a plan artifact keeps byte-identical commit, phase, lint and tier behaviour, and a folder holding neither artifact still reads plan-absent"
+
+  - id: 6
     title: "state migrate: one conversion commit after a backup commit, value-preserving, refusing to drop content"
     kind: delivery
     summary: "add state migrate with its backup commit, its one conversion commit, its idempotency and its dry-run mapping, refusing change.migrate.loss by naming the fact with no home"
@@ -922,7 +1241,11 @@ phases:
     #     transaction as one contract write (`contract.written` through
     #     `state migrate`).
     #   - `packages/cli/src/commands/state.ts`: the `migrate <ref> [--dry-run]`
-    #     verb joins the existing family; `repair` is byte-unchanged.
+    #     verb joins the existing family; `repair` is byte-unchanged. The
+    #     migrate runtime joins the state family's hand registration in
+    #     `packages/cli/src/edge.ts` and its composition in
+    #     `packages/cli/src/production.ts`, and the new core module reaches the
+    #     CLI only through the root barrel `packages/core/src/index.ts`.
     #   - `doc/planning/oss-tooling/milestones/m6/commands/state.md`: the family's
     #     own M6 page gains the `migrate` section (an existing family documents
     #     itself in place; the M1 state-layer snapshot page stays byte-unchanged).
@@ -936,6 +1259,9 @@ phases:
         - packages/cli/src/commands/state.ts  # access: write, edit: modify
         - doc/planning/oss-tooling/milestones/m6/commands/state.md  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
+        - packages/cli/src/edge.ts  # access: write, edit: modify
+        - packages/cli/src/production.ts  # access: write, edit: modify
         - tests/behaviour/state-migrate.test.ts  # access: write, edit: add
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
@@ -949,6 +1275,7 @@ phases:
       - "bun run scripts/checks/help-guide-coverage.ts"
       - "bun test tests/behaviour tests/checks"
       - "bun test tests/structure/content-inventory.test.ts"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -959,11 +1286,15 @@ phases:
       - "a fact with no home refuses the conversion with change.migrate.loss naming the fact, with zero bytes and no commit"
       - "the state repair surface is byte-unchanged and its delivered suites pass"
 
-  - id: 6
+  - id: 7
     title: "lint change: the nine ordered steps over the one file, with the closed codes and the policy's pure decision"
     kind: delivery
     summary: "run the nine lint steps in order and stop at the first failure, raise the closed change codes, keep the two map rows declared and verified-empty, and author the command policy's decision function that step five consumes"
-    # AC ownership (6): AC-F4-1, AC-F4-2, AC-F4-3, AC-F4-4, AC-F4-5, AC-F4-6.
+    # AC ownership (7): AC-F4-1, AC-F4-2, AC-F4-3, AC-F4-4, AC-F4-5, AC-F4-6
+    # and AC-G1-14 (the twenty-five-row criterion is owned here by the
+    # ledger's last-named-component rule, finding 18: its two deferral rows are
+    # proven by TC-LINT-007's verified-empty map read, which is this phase's;
+    # the table itself and TC-LINT-008 are phase 1's).
     # TC ownership (7): TC-LINT-001, TC-LINT-005 and TC-LINT-006
     # (`tests/behaviour/lint-change.test.ts`), TC-LINT-002
     # (`lint-change-proof-join`), TC-LINT-003 (`lint-change-commands`),
@@ -992,7 +1323,7 @@ phases:
     #     policy's PURE DECISION over an injected allowlist, cwd and origin, the
     #     producer of `change.command.not-allowed` for AC-F4-3. Spec section 18
     #     lists the lint before the policy; a consumer cannot land before its
-    #     decision, so the decision function lands here and phase 7 adds the
+    #     decision, so the decision function lands here and phase 8 adds the
     #     repository declaration, the merge-base read, the runner, the denial
     #     record and the reviewer bundle.
     #   - `packages/cli/src/commands/lint.ts`: the additive `change <ref>`
@@ -1000,9 +1331,17 @@ phases:
     #     is never the first validation.
     #   - `doc/planning/oss-tooling/milestones/m1/commands/lint.md`: the existing
     #     family's page edited in place.
-    #   - A failure exits 1 and writes nothing; a pass exits 0 and records one
-    #     `gate.run` through the gate runtime (TC-EVT-003, which lands with the
-    #     preflight in phase 8 because it covers both runs).
+    #   - The gate event (spec v1.4, EVT-GATE-OUTCOME): a failure exits 1 and
+    #     writes no artifact byte while it appends one non-gating
+    #     `gate.outcome` under the delivered `verify` writer with the delivered
+    #     `gateSet`/`headSha`/`gates` payload; a pass exits 0 and appends the
+    #     same. This change adds no capsule kind, changes no envelope version
+    #     and adds no alias, so `packages/core/src/contracts/capsule.ts` is in
+    #     no phase's scope; where the design pack says `gate.run`, the delivered
+    #     name governs. A miss returns a deterministic mechanical `RFIND-` in
+    #     the command envelope and writes no finding store (NG-12). The event's
+    #     own case is TC-EVT-003, which lands with the preflight in phase 9
+    #     because it covers both runs.
     #
     # READ-AND-CLASSIFY (access: read):
     #   R1 `scripts/checks/error-table-sync.ts`: every code the lint raises is a
@@ -1018,6 +1357,7 @@ phases:
         - packages/cli/src/commands/lint.ts  # access: write, edit: modify
         - doc/planning/oss-tooling/milestones/m1/commands/lint.md  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
         - tests/behaviour/lint-change.test.ts  # access: write, edit: add
         - tests/behaviour/lint-change-proof-join.test.ts  # access: write, edit: add
         - tests/behaviour/lint-change-commands.test.ts  # access: write, edit: add
@@ -1045,6 +1385,7 @@ phases:
       - "bun run scripts/checks/privacy-literals.ts"
       - "bun test tests/behaviour tests/checks"
       - "bun test tests/structure/content-inventory.test.ts"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -1055,11 +1396,12 @@ phases:
       - "the proof join raises change.coverage.missing, change.obligation.unpinned and change.phase.title.invalid, each naming the field and the identifier (TC-LINT-002)"
       - "an off-allowlist command, an outside cwd and a missing origin raise change.command.not-allowed over the pure decision, and a verify command with no mirrored CI job reports the missing mirrors (TC-LINT-003)"
       - "a persisted secret refuses change.secret.detected naming the field and never echoing the value (TC-LINT-004)"
-      - "canonical divergence, the byte cap, a duplicate identifier, an unresolved reference and missing provenance each raise their code (TC-LINT-005); a failure exits 1 with zero bytes, a pass exits 0, and a warning keeps the exit (TC-LINT-006)"
+      - "canonical divergence, the byte cap, a duplicate identifier, an unresolved reference and missing provenance each raise their code (TC-LINT-005); a failure exits 1 with no artifact byte while appending one non-gating gate.outcome under the verify writer, a pass exits 0 and appends the same, and a warning keeps the exit (TC-LINT-006)"
+      - "the change kind holds its nine delivered rows byte-unchanged plus the sixteen new rows, twenty-five in total, every new row naming its producer or, for change.map.protected and change.map.narrowed, the declared T4 deferral with the map read verified-empty (AC-G1-14, closing the criterion phase 1's table opened)"
       - "the path step reports out-of-scope and unmodified against declared paths and a diff fixture while the map read reports verified-empty, and no surface map is created (TC-LINT-007)"
       - "the phase-11 whole-change lint verdict is byte-unchanged and the lint page documents the change target"
 
-  - id: 7
+  - id: 8
     title: "The command policy: the merge-base allowlist, the confined runner, the denial record and the reviewer bundle"
     kind: delivery
     summary: "declare commandPolicy.allow in the repository configuration, read it from the merge base, run an allowed vector once without a shell in a confined cwd and a credential-free environment, and record every command for the reviewer"
@@ -1077,7 +1419,7 @@ phases:
     #     (`bun test`, `bun run scripts/checks/`, `pnpm typecheck`, and the
     #     named checks), READ FROM THE MERGE BASE through the delivered git read
     #     adapter so a change cannot widen its own allowlist; no egress entry.
-    #     The file's seat maps are phase 10's edit of the same file.
+    #     The file's seat maps are phase 11's edit of the same file.
     #   - `packages/core/src/domain/command-policy.ts` (second half): the
     #     denial record carrying the policy decision id, the reviewer-bundle
     #     record (origin `tracker`, `author` or `tool`, and the result), the
@@ -1098,12 +1440,13 @@ phases:
     #      on no allowlist these pin as empty and must read no credential; run,
     #      edited only if an allowlist they enumerate must name the new adapter
     #      (the escalation trigger covers any such move).
-    dependsOn: [4, 6]
+    dependsOn: [4, 7]
     scope:
       files:
         - .jaiship/config.yaml  # access: write, edit: modify
         - packages/core/src/domain/command-policy.ts  # access: write, edit: modify
         - packages/core/src/domain/contract-write.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
         - packages/adapters/src/host/command-policy-runner.ts  # access: write, edit: add
         - packages/adapters/src/host/index.ts  # access: write, edit: modify
         - tests/behaviour/command-policy.test.ts  # access: write, edit: add
@@ -1128,6 +1471,7 @@ phases:
       - "bun test tests/checks/no-shell-dispatch.test.ts tests/structure/harness-imports.test.ts tests/checks/privacy-ci-wiring.test.ts"
       - "bun test tests/behaviour tests/checks"
       - "bun test tests/structure/content-inventory.test.ts"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -1139,7 +1483,7 @@ phases:
       - "a refusal runs nothing (zero spawns) and records the policy decision id (TC-POLICY-003); every command the tool runs reaches the reviewer bundle with its origin and result (TC-POLICY-004)"
       - "no capsule kind or alias is added and no egress allowlist entry is declared"
 
-  - id: 8
+  - id: 9
     title: "preflight before any reader and at admission, with preflight joining the prompt-required set as the thirty-fifth and sync thirty-sixth and last"
     kind: delivery
     summary: "author the pure ordered preflight over injected facts and compose it with the policy runner, the literal search, the version resolver and the CI gate set, then move the prompt-required set from 35 to 36"
@@ -1160,8 +1504,8 @@ phases:
     # (`contract-offline`), TC-NFR-006 (`contract-performance`), TC-NFR-007
     # (`contract-privacy`); TC-INV-004
     # (`tests/checks/contract-prompt-inventory.test.ts`).
-    # NFR-3, NFR-4, NFR-5, NFR-7, NFR-16 (with TC-INV-006 in phase 10) are
-    # guarded here. EVT-GATE-RUN is exercised here. DM-4, DM-5, DEC-5, DEC-9,
+    # NFR-3, NFR-4, NFR-5, NFR-7, NFR-16 (with TC-INV-006 in phase 11) are
+    # guarded here. EVT-GATE-OUTCOME is exercised here. DM-4, DM-5, DEC-5, DEC-9,
     # DEC-14, DEC-15, Appendix D.
     #
     # What moves here, and why it must move together:
@@ -1176,34 +1520,56 @@ phases:
     #     occurrence reported by path; every named gate exists in the CI
     #     configuration; every criterion has a `proofs` entry; every check in a
     #     ticket's typed block has an obligation (a missing block skips visibly
-    #     and fails nothing). A miss exits 1 and mints a mechanical `RFIND-` of
-    #     category `coverage` or the cited kind with `raisedBy: preflight`; a
-    #     pass writes no artifact byte while the gate runtime appends exactly
-    #     one NON-GATING `gate.run` whose refusal is disclosed beside the
-    #     unchanged verdict. Admission re-runs the same checks on the current
-    #     base. The `docs:` candidates are proposals the author may write.
+    #     and fails nothing). A miss exits 1 and returns a deterministic
+    #     mechanical `RFIND-` of category `coverage` or the cited kind in the
+    #     command envelope, stable for the same miss; no finding store is
+    #     written (NG-12: the durable record is T4's). A pass writes no
+    #     artifact byte while the gate runtime appends exactly one NON-GATING
+    #     `gate.outcome` under the delivered `verify` writer with the delivered
+    #     `gateSet`/`headSha`/`gates` payload, whose refusal is disclosed beside
+    #     the unchanged verdict; no capsule kind, envelope version or alias is
+    #     added (EVT-GATE-OUTCOME). Admission re-runs the same checks on the
+    #     current base. The `docs:` candidates are proposals the author may
+    #     write.
     #   - `packages/core/src/domain/contract-light-card.ts` (new): the interim
     #     rule as a decision over declared inputs (typed block or complete
-    #     diagnosis, and one expected phase), never a model call.
+    #     diagnosis, and one expected phase), never a model call. The light
+    #     card's author is the recorded `contract-author` role (AC-F11-1).
     #   - `packages/cli/src/commands/preflight.ts` (new) and the composition in
     #     `packages/cli/src/production.ts`: the edge injects the worktree, the
     #     policy runner, the literal set and search, the version resolver, the CI
     #     gate names (`.github/workflows/ci.yml`) and the tracker typed-block
-    #     read through the delivered tracker primitive.
+    #     read through the delivered tracker primitive. The family's hand
+    #     registration is `packages/cli/src/edge.ts`, and the two new core
+    #     modules reach the CLI only through the root barrel
+    #     `packages/core/src/index.ts` beside the domain barrel. The report
+    #     renderer is `packages/cli/src/output/preflight-text.ts` (new,
+    #     re-exported through `packages/cli/src/output/index.ts`);
+    #     `packages/cli/src/commands/preflight.ts` declares the optional
+    #     human-text renderer over it and therefore carries the `humanText`
+    #     token.
     #   - THE SECOND MEMBERSHIP HALF. `preflight` joins before `sync`
     #     (35 -> 36; `contract` 34th, `preflight` 35th, `sync` 36th and last):
-    #     the 43-carrier family moves again exactly as in phase 4, with the
+    #     the 47-carrier family moves again exactly as in phase 4, with the
     #     `preflight` help entry, the `pageFor` mapping, the M6 page
     #     `doc/planning/oss-tooling/milestones/m6/commands/preflight.md`, the
-    #     help inventory and a second alias-baseline line and clause. The mutant
-    #     controls read "count 35 != 36". TC-INV-004 asserts the final shape.
+    #     help inventory and a second alias-baseline line and clause. The four
+    #     carriers of finding 4 move with it: `commandPages` reads 50 with the
+    #     preflight page named, the forbidden-literals registry registers
+    #     `preflight.md` in this phase, `doc/00-index.md` reads thirty-six-family
+    #     and its phrase table follows, and the `humanText` list gains
+    #     `packages/cli/src/commands/preflight.ts`, which declares the renderer
+    #     over the new `packages/cli/src/output/preflight-text.ts`. The
+    #     mutant controls read "count 35 != 36". TC-INV-004 asserts the final
+    #     shape; the intermediate 35-family state is phase 4's boundary
+    #     evidence in pm-notes, not a suite committed after this phase.
     #
     # READ-AND-CLASSIFY (access: read):
     #   R1 `tests/behaviour/contract-events.test.ts` is phase 4's file, extended
     #      here with TC-EVT-003; TC-EVT-001 and TC-EVT-002 stay phase 4's.
     #   R2 `.github/workflows/ci.yml` is read for the gate set and not edited
     #      (its one edit, the phase-2 step line, is done).
-    dependsOn: [4, 6, 7]
+    dependsOn: [4, 7, 8]
     scope:
       files:
         - packages/core/src/domain/preflight.ts  # access: write, edit: add
@@ -1211,11 +1577,20 @@ phases:
         - packages/cli/src/commands/preflight.ts  # access: write, edit: add
         - packages/cli/src/commands/index.ts  # access: write, edit: modify
         - packages/cli/src/production.ts  # access: write, edit: modify
+        - packages/cli/src/edge.ts  # access: write, edit: modify
+        - packages/core/src/index.ts  # access: write, edit: modify
+        - packages/core/src/domain/index.ts  # access: write, edit: modify
+        - packages/cli/src/output/preflight-text.ts  # access: write, edit: add
+        - packages/cli/src/output/index.ts  # access: write, edit: modify
         - packages/cli/src/help.ts  # access: write, edit: modify
         - packages/cli/src/help/prompt-required-commands.ts  # access: write, edit: modify
         - scripts/checks/help-guide-coverage.ts  # access: write, edit: modify
         - tests/fixtures/help-guide/coverage.json  # access: write, edit: modify
         - tests/fixtures/entrypoint/alias-baseline.json  # access: write, edit: modify
+        - tests/structure/vocabulary-conformance.test.ts  # access: write, edit: modify
+        - tests/structure/cli-edge-seam.test.ts  # access: write, edit: modify
+        - scripts/checks/forbidden-literals.registry.json  # access: write, edit: modify
+        - doc/00-index.md  # access: write, edit: modify
         - doc/planning/oss-tooling/milestones/m6/commands/preflight.md  # access: write, edit: add
         - tests/behaviour/preflight-citations.test.ts  # access: write, edit: add
         - tests/behaviour/preflight-commands.test.ts  # access: write, edit: add
@@ -1295,6 +1670,7 @@ phases:
       - "bun run scripts/checks/help-guide-coverage.ts"
       - "bun test tests/structure/board-mounting.test.ts tests/structure/daemon-production-composition.test.ts tests/structure/entrypoint-bin.test.ts tests/structure/events-production-composition.test.ts tests/structure/install-conformance.test.ts tests/structure/loop-production-composition.test.ts tests/structure/loop-production-session.test.ts tests/structure/metrics-mounting.test.ts tests/structure/provider-mounting.test.ts tests/structure/steer-mounting.test.ts tests/structure/supervision-mounting.test.ts tests/structure/dispatch-attempts-composition.test.ts"
       - "bun test tests/behaviour/ceremony-cli.test.ts tests/behaviour/entrypoint-composition.test.ts tests/behaviour/entrypoint-help-coverage.test.ts tests/behaviour/entrypoint-two-bins.test.ts tests/behaviour/install-family-surface.test.ts tests/behaviour/repos-help.test.ts tests/behaviour/board-help.test.ts tests/behaviour/events-mount-help.test.ts"
+      - "bun test tests/structure/vocabulary-conformance.test.ts tests/structure/cli-edge-seam.test.ts"
       - "bun test tests/checks/doc-conformance.test.ts"
       - "bun run scripts/checks/forbidden-literals.ts"
       - "bun test tests/behaviour tests/structure tests/checks"
@@ -1305,18 +1681,19 @@ phases:
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
       - "every verify line exits 0, including the three touched layers run whole"
-      - "a missing path, an unresolved anchor, an unresolvable version, an off-allowlist command, a missing gate, an unpinned criterion and an uncovered typed-block check are each a miss that mints a mechanical RFIND and exits 1 before any reader (TC-PREFLIGHT-001 to TC-PREFLIGHT-006, TC-PREFLIGHT-009)"
-      - "a pass writes no artifact byte (no contract, open-items or finding file) while the gate runtime appends exactly one non-gating gate.run, a capsule refusal is disclosed beside the unchanged verdict, and lint change and preflight record gate.run with the declared fields and no new kind (TC-PREFLIGHT-007, TC-EVT-003)"
+      - "a missing path, an unresolved anchor, an unresolvable version, an off-allowlist command, a missing gate, an unpinned criterion and an uncovered typed-block check are each a miss that returns a deterministic mechanical RFIND in the command envelope, writes no finding store and exits 1 before any reader (TC-PREFLIGHT-001 to TC-PREFLIGHT-006, TC-PREFLIGHT-009)"
+      - "a pass writes no artifact byte (no contract, open-items or finding file) while the gate runtime appends exactly one non-gating gate.outcome under the verify writer with the delivered gateSet, headSha and gates payload, a capsule refusal is disclosed beside the unchanged verdict, and lint change and preflight record that same delivered kind with no new kind, envelope version or alias (TC-PREFLIGHT-007, TC-EVT-003)"
       - "admission re-runs the same checks on a moved base (TC-PREFLIGHT-008); the changed-literal set is derived from declared paths and the diff, never a contract field (TC-PREFLIGHT-004)"
       - "the light-card rule permits the PM only for a typed block or a complete diagnosis in one phase, and the goal.docs value is the author's, the preflight proposing only (TC-CARD-001, TC-DOCS-001)"
       - "twenty identical runs differ in no byte, no network, provider or model port is reachable and a command needing egress is refused rather than attempted, the p95 budgets hold or the observed value is named with the environment fingerprint, and no contract, finding or event carries a host path or a secret value (TC-NFR-003, TC-NFR-004, TC-NFR-006, TC-NFR-007)"
       - "PROMPT_REQUIRED_COMMANDS holds 36 entries with contract 34th, preflight 35th and sync 36th and last; the M6 pages for both families exist with --help and --version; the help inventory lists both; the count, tail, alias baseline and mutant controls read 36 (TC-INV-004)"
-      - "the seven phrase-bound pages and the phrase table read 36 with every retired count phrase in the stale arrays"
+      - "the nine phrase-bound pages and the phrase table read 36 with every retired count phrase in the stale arrays"
+      - "vocabulary-conformance's commandPages reads 50 with the preflight page named, the forbidden-literals registry carries doc/planning/oss-tooling/milestones/m6/commands/preflight.md so this phase's own forbidden-literals run is green, and packages/cli/src/edge.ts registers the preflight family so the entrypoint reaches it"
 
-  - id: 9
+  - id: 10
     title: "contract show for a person and for pull-request mode, the form's proposals, and the root .gitattributes"
     kind: delivery
-    summary: "render the contract and its since-revision delta with the compact defaults made explicit, complete the form's proposals, and mark the tool-written files -diff and linguist-generated"
+    summary: "render the contract and its since-revision delta with the compact defaults made explicit, complete the form's proposals, and mark the contract and the two stored examples -diff and linguist-generated"
     # AC ownership (4): AC-F8-1, AC-F8-2, AC-F8-3 and AC-G1-9.
     # TC ownership (4): TC-SHOW-001 (`tests/behaviour/contract-show.test.ts`),
     # TC-SHOW-003 (`contract-show-defaults`), TC-SHOW-002
@@ -1336,18 +1713,21 @@ phases:
     #     `docs:` candidates the preflight proposes, DEC-14) and the base
     #     revision; it is filled in `.ai/local/<agent>/`, never in the change
     #     folder.
-    #   - `.gitattributes` (new, repository root): the command-owned shapes
-    #     marked `-diff` and `linguist-generated`: `chg-<ref>-contract.yaml`,
-    #     `chg-<ref>-open-items.yaml`, the capsule `events.jsonl` and the memory
-    #     `candidates/*.yaml` under `doc/changes/**`, and the two stored contract
-    #     examples. The three earlier documents, the pm-notes and every hand
-    #     written file are the non-tool control and stay diffable.
+    #   - `.gitattributes` (new, repository root): `-diff` and
+    #     `linguist-generated` for exactly the shapes AC-F8-2 enumerates
+    #     (spec v1.4): `chg-<ref>-contract.yaml` under `doc/changes/**` and the
+    #     two re-emitted stored contract examples. It marks NOT the capsule
+    #     event log, the open-items file or the memory candidates, because the
+    #     event log and the open-items file are reviewed as they are. Those
+    #     three, the earlier documents, the pm-notes and every hand written
+    #     file are the non-tool control and stay diffable. v1.0 of this plan
+    #     marked the delivered audit surfaces too; AC-F8-2 withdrew that.
     #
     # READ-AND-CLASSIFY (access: read):
     #   R1 `scripts/install.sh` copies by glob and names no `.gitattributes`
     #      obligation; `scripts/.tests/test-install.sh` is run to prove the new
     #      root file disturbs no install assertion.
-    dependsOn: [8]
+    dependsOn: [9]
     scope:
       files:
         - .gitattributes  # access: write, edit: add
@@ -1368,6 +1748,7 @@ phases:
       - "bun test tests/behaviour/contract-show.test.ts tests/behaviour/contract-show-defaults.test.ts tests/behaviour/contract-cli-show.test.ts tests/checks/contract-bounds.test.ts tests/structure/contract-gitattributes.test.ts"
       - "bash scripts/.tests/test-install.sh"
       - "bun test tests/behaviour tests/checks"
+      - "bun test tests/structure"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm typecheck"
       - "pnpm check:boundaries"
       - "git diff --check"
@@ -1375,10 +1756,10 @@ phases:
     exitCriteria:
       - "every verify line exits 0"
       - "contract show renders every section and --since-revision adds the delta (TC-SHOW-001); the render makes the defaults explicit and changes no stored byte (TC-SHOW-003)"
-      - "the root .gitattributes marks every tool-written file -diff and linguist-generated, proven with git check-attr over each declared shape and a non-tool control (TC-SHOW-002)"
+      - "the root .gitattributes marks -diff and linguist-generated for the contract and the two stored contract examples only, and leaves the capsule event log, the open-items file and the memory candidates diffable, proven with git check-attr over each declared shape and each non-tool control (TC-SHOW-002)"
       - "the human output stays at or under 200 lines and 32,768 UTF-8 bytes, the machine output at or under 65,536 bytes, and a truncated report never changes a verdict (TC-NFR-005)"
 
-  - id: 10
+  - id: 11
     title: "The agent change through @toolsmith: the contract author and the acceptance author in, two writers out, both seat maps at 24, every roster pin, the memory map and the regenerated plugin"
     kind: delivery
     summary: "delegate the definitions to @toolsmith, install contract-author and acceptance-author by seat inheritance, retire spec-writer and plan-writer, move every roster pin from 25 to 24, and regenerate the plugin from source"
@@ -1441,7 +1822,7 @@ phases:
     #     `OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL` and `acceptance-author` on
     #     `OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL` (variables, never literals);
     #     `.opencode/opencode-github-copilot.jsonc` moves by the same inheritance
-    #     (D3).
+    #     (D3): it binds 22 agents today and 21 after this phase.
     #   - Seats: `.jaiship/config.yaml`, both `delivery.seats` and `paid.seats`
     #     lose the three retired rows and gain `contract-author` on the
     #     `plan-writer` row's model, pacing class and capability and
@@ -1460,11 +1841,14 @@ phases:
     #     `required` phrases naming `contract` and `preflight` exactly as the
     #     authored prompts phrase them; `allowed-commands.json` lists `contract`
     #     and `preflight`.
-    #   - The uninstaller: `scripts/uninstall.sh` keeps its roster mirror (NG-11
-    #     is about an installed host, not the uninstaller): `ADOS_AGENT_FILES`
-    #     carries the 24 shipped agent names and `ADOS_COMMAND_FILES` the 18
-    #     shipped command names; `scripts/.tests/test-uninstall.sh` pins both
-    #     lists and their two counts at lines 531 to 534 (25 to 24, 20 to 18).
+    #   - The uninstaller: `scripts/uninstall.sh` keeps its roster mirror, which
+    #     is also the consequence NG-11 names: `ADOS_AGENT_FILES` carries the 24
+    #     shipped agent names and `ADOS_COMMAND_FILES` the 18 shipped command
+    #     names, so a host that installed the retired files will not remove them
+    #     on uninstall either; that removal is the follow-up proposed to the
+    #     owner, covering the installer and the uninstaller, never created
+    #     here. `scripts/.tests/test-uninstall.sh` pins both lists and their two
+    #     counts at lines 531 to 534 (25 to 24, 20 to 18).
     #   - The goldens and pins (inventory (b), every live 25 and every retired
     #     literal): `tests/fixtures/agent-permissions/roster.json` (24 agents and
     #     the `commands` array for the delivered surface),
@@ -1502,9 +1886,12 @@ phases:
     #     definitions; `tests/checks/milestone-prompts.test.ts` reads the
     #     retired definition at module load and would throw, so its
     #     `SPEC_WRITER` constant and its TC-PLUGIN-001 assertion read
-    #     `contract-author.md`, which carries the milestone rule (AC-F9-5): the
-    #     contract author writes the contract's optional `milestone` from the
-    #     ticket's attached milestone when one is attached and never invents one.
+    #     `contract-author.md`, which carries the milestone rule (AC-F9-5,
+    #     DEC-21): the contract author writes `milestone` as the tracker
+    #     milestone title verbatim when the ticket carries one, equal to the
+    #     pm-notes value, uses the existing `none` exemption only when the
+    #     ticket carries none, and never invents one. The rule moves carrier
+    #     and does not weaken; PDR-0005 is unchanged.
     #   - Comment-only: `scripts/pm-liveness.sh` and
     #     `scripts/.tests/test-pm-liveness.sh` name `@spec-writer` in an example
     #     comment; the example moves so no executable file under `scripts/`
@@ -1524,7 +1911,7 @@ phases:
     #      summary string; not edited (its line 32 moved in phase 1).
     #   R4 `scripts/checks/changeset/classification.ts` line 138: a synthetic
     #      path probe; not edited.
-    dependsOn: [8]
+    dependsOn: [9]
     scope:
       files:
         - .opencode/agents/contract-author.md  # access: write, edit: add
@@ -1644,26 +2031,31 @@ phases:
       - "AGENTS.md and .opencode/README.md do not list the retired writers and do list the contract author and the acceptance author; no definition under .opencode delegates to a retired agent"
       - "the per-file classification of the conditional definitions is recorded in the phase's pm-notes evidence, naming each file edited and each left byte-unchanged"
       - "write-spec, write-test-plan and write-plan are retired, /write-contract delegates to contract-author, no command definition binds a retired agent, and AGENTS.md and .opencode/README.md agree with .opencode/commands/ at 18 definitions (AC-F9-1)"
-      - "the milestone prompt check reads contract-author.md, which writes the contract's optional milestone from the ticket's attached milestone when one is attached and never invents one, and no suite reads a retired definition by path (AC-F9-5)"
+      - "the milestone prompt check reads contract-author.md, which writes milestone as the tracker milestone title verbatim when the ticket carries one, equal to the pm-notes value, with none only under the existing exemption and never an invented one, and no suite reads a retired definition by path (AC-F9-5)"
 
-  - id: 11
-    title: "Code review and the finalize/release declaration, including the doc-sync handoff"
+  - id: 12
+    title: "The declaration-only handoff: the doc-sync pages, the DoR and review evidence, and the release obligations"
     kind: delivery
-    summary: "review the delivered tree against spec and plan, then declare the doc-sync handoff, the registration ordering and the release obligations without authoring a production file"
+    summary: "declare the doc-sync handoff, the registration ordering and the release obligations without authoring a production file and without waiting on any verdict"
     # AC ownership: none. This phase authors no production file and owns no
-    # criterion: the review verdict and the release obligations are lifecycle
-    # acts (`review_fix`, `system_spec_update`, `quality_gates`,
-    # `pr_creation`), and every acceptance criterion has exactly one earlier
-    # owner. TC ownership: none.
+    # criterion: the release obligations are lifecycle acts
+    # (`system_spec_update`, `quality_gates`, `pr_creation`), and every
+    # acceptance criterion has exactly one earlier owner. TC ownership: none.
     #
     # What this phase declares:
-    #   - the review of the delivered tree against `chg-GH-435-spec.md` and this
-    #     plan in the lifecycle's `review_fix` phase; the reviewer's artifacts
-    #     land under the change folder's `code-review/` directory, which is why
-    #     that folder is declared (the commit primitive stages a new
-    #     change-folder file only under a declared path); a FAIL appends a
-    #     remediation phase with its own exact scope rather than editing this
-    #     one;
+    #   - the DoR evidence it carries: the change folder's `readiness-review/`
+    #     directory (the committed record of each readiness iteration,
+    #     `readiness-iter-1.md` and later). The commit primitive stages a new
+    #     change-folder file only under a declared path, so the record is
+    #     declared here and is never an undeclared artifact (the readiness
+    #     record of the remediation brief);
+    #   - NO review verdict (DoR finding 24). The review of the delivered tree
+    #     against `chg-GH-435-spec.md` and this plan is lifecycle 8
+    #     (`review_fix`), which runs AFTER the registration commit of lifecycle
+    #     7, so it is phase 14's and this phase exits without it. The
+    #     reviewer's artifacts land under the change folder's `code-review/`
+    #     directory in that phase; that folder is declared here so phase 14
+    #     has its path;
     #   - the lifecycle phase-7 documentation handoff: `@doc-syncer` reconciles
     #     the current-truth pages spec section 16 and the change record's
     #     doc-risk inventory name, and authors three NEW pages under
@@ -1671,34 +2063,37 @@ phases:
     #     sections, canonical emission, the contract family, `state migrate`,
     #     the compatibility reader and `contract show`), `feature-preflight.md`
     #     and `feature-command-policy.md`. Exactly three new pages. The pages
-    #     are declared in phase 12 so its commit can admit them; their registry
+    #     are declared in phase 13 so its commit can admit them; their registry
     #     entries and `doc/00-index.md` rows land with them in that commit,
-    #     before `phase complete system_spec_update` (AC-F12-2, phase 12's).
-    #     The count and tail sentences phases 4 and 8 moved with their pins are
+    #     before `phase complete system_spec_update` (AC-F12-2, phase 13's).
+    #     The count and tail sentences phases 4 and 9 moved with their pins are
     #     not a substitute for this reconciliation;
     #   - the release obligations: one pull request to `main-tools`, one squash
     #     merge, the change branch committed through the typed lifecycle, and
-    #     the whole repository battery as phase 13's exit criterion;
+    #     the review and the whole repository battery as phase 14's exit
+    #     criteria;
     #   - the post-merge observations the spec declares rather than asserts:
     #     AC-G1-2's artifact-line count over the pilot (461 to 230 or less and
     #     3,470 to 1,735 or less), recorded at DoD as an observation, never as a
     #     passing result; and the eventual removal of the compatibility reader
     #     (RSK-7), a later change's.
-    dependsOn: [9, 10]
+    dependsOn: [10, 11]
     scope:
       folders:
-        - doc/spec/features  # access: write, edit: add; the three new pages phase 12 registers
-        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/code-review  # access: write, edit: add; the reviewer's artifacts
+        - doc/spec/features  # access: write, edit: add; the three new pages phase 13 registers
+        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/readiness-review  # access: write, edit: add; the DoR iterations this phase carries
+        - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/code-review  # access: write, edit: add; the reviewer's artifacts, written in phase 14
     verify:
       - "git diff --check"
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
       - "this phase's own verify lines exit 0 and no production file is authored by it"
-      - "the review verdict is recorded with its findings and, on FAIL, the remediation phase that follows"
+      - "the readiness-review directory is declared and carries every DoR iteration record, so no readiness artifact is undeclared"
+      - "no review verdict is needed or recorded here: the review is phase 14's, after the registration commit of lifecycle 7"
       - "the doc-sync handoff names every page spec section 16 requires, the three new pages, and every new page's registry entry and index row"
       - "the declared post-merge observations are recorded as observations, not as passing results"
 
-  - id: 12
+  - id: 13
     title: "scan.contracts, the current-truth reconciliation and the documentation registration, in the doc-sync's own commit"
     kind: delivery
     summary: "populate scan.contracts with the contract files, reconcile the current-truth pages with the one-contract process, and register every new page with its index row in the same commit that carries it"
@@ -1735,7 +2130,8 @@ phases:
     #     record's doc-risk inventory): `feature-identifier-register.md`
     #     (`scan.contracts` populated; `VFACT-` and `RFIND-` as live consumers),
     #     `feature-change-write-transaction.md` (the contract as a consumer; the
-    #     twenty-five `change` rows), `feature-capsule.md` (the contract
+    #     twenty-five `change` rows; the expanded writer-role enum, which spec
+    #     v1.4 names this phase as the place to reconcile), `feature-capsule.md` (the contract
     #     writer's live producers), `feature-plan-schema.md`,
     #     `feature-agents-and-commands.md` (the roster of 24, the memory map
     #     rows, the seat-binding consequence), `feature-cli-entrypoint.md`,
@@ -1762,13 +2158,34 @@ phases:
     #     `doc/planning/oss-tooling/cli-command-registry.md`, whose planned
     #     families `contract` (without `conflicts`, T6's), `preflight`,
     #     `lint change` and `state migrate` become delivered rows.
+    #   - The pages DoR finding 10 added, which present the three-document
+    #     shape as current and are reconciled, never deleted:
+    #     `doc/documentation-handbook.md` (its change-folder layout and
+    #     lifecycle rows), `doc/guides/definition-of-ready.md` (the DoR inputs),
+    #     `doc/guides/definition-of-done.md`, `doc/guides/ceremony-runner.md`
+    #     (what it reads for a contract-only change is phase 5's projection),
+    #     `doc/planning/oss-tooling/milestones/m1/commands/plan.md` (the `plan`
+    #     family reference), and the root `README.md` (the agent team and the
+    #     manual flow, which link to the command definitions this change
+    #     deletes; the repository root is a discovery root of inventory (b) so
+    #     it is visible). The three legacy templates
+    #     `doc/templates/change-spec-template.md`, `test-plan-template.md` and
+    #     `implementation-plan-template.md` STAY as the legacy-shape reference
+    #     the compatibility reader documents (spec v1.4): they are reconciled,
+    #     not deleted, and `tests/checks/milestone-artifacts.test.ts` line 15,
+    #     which reads the first, stays green.
+    #   - `doc/planning/concepts/memory-autonomy-and-visibility.md` (DoR finding
+    #     14): lines 108 to 110 name the three writers in its memory table. It
+    #     is a maintained concept document outside the prompt-conformance scan
+    #     roots, not imported design-pack material, so its rows become the two
+    #     new roles.
     #   - ORDERING, STATED (spec section 18 "Documentation registration
     #     ordering"). `@doc-syncer` authors the pages in the working tree during
     #     `system_spec_update` and does not commit them alone. ONE standalone
     #     `commit <ref>` with no `--phase` then carries the page bodies, the
     #     registry entries, the index rows and this phase's suite edits,
     #     because in that mode the primitive's scope is the union of every
-    #     declared phase scope plus the change folder; phase 11 declares the
+    #     declared phase scope plus the change folder; phase 12 declares the
     #     `doc/spec/features` folder for exactly that reason. The commit lands
     #     before `phase complete system_spec_update`. `doc/00-index.md` is a
     #     corpus-baseline doc: it gains rows and no registry entry.
@@ -1778,7 +2195,7 @@ phases:
     #      only if a reconciled page breaks a phrase it holds.
     #   R2 `doc/decisions/**` and the design pack: never edited (the header's
     #      CLASSIFIED NOT-LIVE list).
-    dependsOn: [9, 10, 11]
+    dependsOn: [10, 11, 12]
     scope:
       files:
         - doc/planning/concepts/id-prefix-register.yaml  # access: write, edit: modify
@@ -1818,6 +2235,16 @@ phases:
         - doc/guides/claude-code-setup.md  # access: write, edit: modify
         - doc/quality/test-specs/test-spec-dispatch-engine.md  # access: write, edit: modify
         - doc/templates/README.md  # access: write, edit: modify
+        - doc/templates/change-spec-template.md  # access: write, edit: modify
+        - doc/templates/test-plan-template.md  # access: write, edit: modify
+        - doc/templates/implementation-plan-template.md  # access: write, edit: modify
+        - doc/documentation-handbook.md  # access: write, edit: modify
+        - doc/guides/definition-of-ready.md  # access: write, edit: modify
+        - doc/guides/definition-of-done.md  # access: write, edit: modify
+        - doc/guides/ceremony-runner.md  # access: write, edit: modify
+        - doc/planning/oss-tooling/milestones/m1/commands/plan.md  # access: write, edit: modify
+        - README.md  # access: write, edit: modify
+        - doc/planning/concepts/memory-autonomy-and-visibility.md  # access: write, edit: modify
         - doc/planning/oss-tooling/cli-command-registry.md  # access: write, edit: modify
         - tests/checks/contract-register-seam.test.ts  # access: write, edit: add
         - tests/checks/contract-doc-registration.test.ts  # access: write, edit: add
@@ -1845,17 +2272,27 @@ phases:
       - "one contract shape and one schema are shipped, the contract author exists, the two writers are retired, the acceptance author ships no test-plan artifact, and the lifecycle and prompts require no separate test plan or plan for a change after this one, this change's own folder being the declared exception (TC-DOD-001)"
       - "the eleven phase names and the phase family are byte-identical to the merge base, no document in this change claims a rename, and a planted rename fails the case (TC-LIFE-001)"
       - "exactly three new pages exist under doc/spec/features and every reconciled page states the one-contract process with the eleven phase names kept; the doc distribution guard is green"
+      - "the three legacy templates remain in the tree as the reconciled legacy-shape reference and tests/checks/milestone-artifacts.test.ts is green; the root README.md, doc/documentation-handbook.md, the definition-of-ready and definition-of-done guides and the ceremony-runner guide name no retired writer or command and state the contract as the artifact a reader checks"
 
-  - id: 13
-    title: "The whole-repository battery: pnpm test and pnpm check over everything, delegated to @runner"
+  - id: 14
+    title: "Code review, then the whole-repository battery: pnpm test and pnpm check over everything, delegated to @runner"
     kind: delivery
-    summary: "prove the delivered tree with the whole battery, pnpm test and pnpm check over the entire repository, run by @runner with any failing suite blocking the phase"
+    summary: "record the review of the delivered tree against spec and plan, then prove the tree with the whole battery, pnpm test and pnpm check over the entire repository, run by @runner with any failing suite blocking the phase"
     # AC ownership: none. Every criterion has exactly one earlier owner and this
     # phase owns none and repairs nothing it does not re-declare: a failure is
     # a finding against the phase that declared the behaviour, and the PM
     # appends a remediation phase with its own exact scope rather than widening
-    # this one. TC ownership: none. The 76-AC / 80-TC ledger is unchanged and
+    # this one. TC ownership: none. The 78-AC / 82-TC ledger is unchanged and
     # this phase sits outside its totals.
+    #
+    # LIFECYCLE ORDER (DoR finding 24). This phase runs in lifecycle 8 and 9,
+    # after the registration commit of lifecycle 7 (phase 13). It first
+    # records the review of the delivered tree against `chg-GH-435-spec.md`
+    # and this plan in `review_fix`; the reviewer's artifacts land under the
+    # change folder's `code-review/` directory, which phase 12 declares so the
+    # commit primitive can stage them. A FAIL appends a remediation phase with
+    # its own exact scope, and the battery is claimed only after every such
+    # phase has landed.
     #
     # THE ONE PHASE WHOSE EXIT IS THE AGGREGATE. T1's delivery history is the
     # lesson written here so no later amendment can quietly drop it back to a
@@ -1872,7 +2309,7 @@ phases:
     #     result and the battery's evidence reference (`chg-GH-435-test-plan.md`),
     #     committed with the phase-completion record;
     #   - nothing else: no production file, no suite and no fixture.
-    dependsOn: [12]
+    dependsOn: [13]
     scope:
       files:
         - doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight/chg-GH-435-test-plan.md  # access: write, edit: modify; the section 10 execution log
@@ -1886,6 +2323,7 @@ phases:
       - "git diff --check"
       - "./node_modules/.bin/jaiship plan validate GH-435"
     exitCriteria:
+      - "the review verdict is recorded with its findings under the change folder's code-review directory and, on FAIL, every appended remediation phase has landed before the battery is claimed"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm test exits 0 with every suite executed and none skipped"
       - "TMPDIR=$PWD/tmp/tmpdir pnpm check exits 0 with every member of the aggregate chain green, including bun run scripts/checks/contract-schema-examples.ts, the identifier lint, the seat-binding check, the prompt and help scans and the exports parity tail"
       - "both runs are delegated to @runner and their logs are recorded as the phase's pm-notes evidence; one failing suite blocks the phase"
