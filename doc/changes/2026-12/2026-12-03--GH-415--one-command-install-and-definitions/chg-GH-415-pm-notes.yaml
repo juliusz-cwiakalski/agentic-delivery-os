@@ -15,7 +15,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-03T18:12:38.716Z }
   delivery_planning: { started: null, completed: 2026-12-03T17:59:01.383Z }
   dor_check: { started: null, completed: 2026-12-03T18:13:57.877Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-03T18:53:46.321Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -299,8 +299,8 @@ notes:
       Plan phase 1 complete (commit fa16fa29f43a1d5a0355acf73f43fbf9c0e486a1):
       contracts, the record group with its tolerant parse and rollup digest, the
       five-condition status computation, the two local git reads, and one minor
-      changeset for the five fixed packages. Tests: pnpm typecheck exit 0;
-      bun test tests/behaviour/install-record.test.ts + install-compatibility +
+      changeset for the five fixed packages. Tests: pnpm typecheck exit 0; bun
+      test tests/behaviour/install-record.test.ts + install-compatibility +
       install-replace 34 pass/0 fail; structure port-contract-inventory +
       content-inventory + install-conformance + install-composition-absence +
       checks/install-error-domain + checks/decision-record 60 pass/0 fail;
@@ -310,32 +310,32 @@ notes:
       pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0. One
       deviation, declared: packages/core/src/contracts/index.ts was edited (the
       contracts subpath barrel) so the new contract types resolve for
-      @delivery-os/core/contracts consumers; it is the same barrel class the plan
-      declares conditionally for packages/core/src/index.ts, and the commit
+      @delivery-os/core/contracts consumers; it is the same barrel class the
+      plan declares conditionally for packages/core/src/index.ts, and the commit
       primitive reported it as scopeDrift (a scope omission, not a new area).
     type: info
     date: "2026-12-03"
   - text: >-
       Plan phase 2 complete (commit fd89fdbd8a41d44dc1f8fe22d95c3ae005898d27):
-      the definitions step on a replacing install (source resolution with the one
-      declared fall-through, running-commit verification, the total cleanliness
-      rule, the two-rung destination, the by-name staged copy, the record group,
-      the outcome member and its text, and the dry-run plan), the pure rules in
-      packages/core/src/domain/install-definitions.ts, the three new behaviour
-      suites and their fixtures, the dry-run definitions arm, and the extended
-      composition-absence scan. Tests: pnpm typecheck exit 0; bun test
-      install-definitions + install-definitions-source +
+      the definitions step on a replacing install (source resolution with the
+      one declared fall-through, running-commit verification, the total
+      cleanliness rule, the two-rung destination, the by-name staged copy, the
+      record group, the outcome member and its text, and the dry-run plan), the
+      pure rules in packages/core/src/domain/install-definitions.ts, the three
+      new behaviour suites and their fixtures, the dry-run definitions arm, and
+      the extended composition-absence scan. Tests: pnpm typecheck exit 0; bun
+      test install-definitions + install-definitions-source +
       install-definitions-destination + checks/install-lifecycle-dryrun +
       install-composition-absence 45 pass/0 fail; the eight read-only controls
       (install-admission, install-replace, install-crash-matrix,
       install-family-surface, install-record, install-conformance,
-      install-error-domain, install-ownership-split) 68 pass/0 fail;
-      pnpm check:help exit 0; vocabulary-conformance 17 pass/0 fail;
-      pnpm check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0;
-      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0.
-      Deviations declared: (a) the record write on a replacing install is the
-      delivered step 7 and still occurs on a definitions-condition run (the
-      definitions GROUP is preserved, which is the NFR-10/AC-22 claim); (b) the
+      install-error-domain, install-ownership-split) 68 pass/0 fail; pnpm
+      check:help exit 0; vocabulary-conformance 17 pass/0 fail; pnpm
+      check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0; pnpm
+      lint exit 0; pnpm format:check exit 0; git diff --check exit 0. Deviations
+      declared: (a) the record write on a replacing install is the delivered
+      step 7 and still occurs on a definitions-condition run (the definitions
+      GROUP is preserved, which is the NFR-10/AC-22 claim); (b) the
       post-source-dirty status-truth arm (TC-GH415-SRC-003 step 5) is proven in
       the phase-3 status suite, because `install status` gains its definitions
       group there; (c) the refused-install arm set in TC-GH415-DEF-007 uses the
@@ -344,24 +344,25 @@ notes:
     date: "2026-12-03"
   - text: >-
       Plan phase 3 complete (commit c08d6ca7664574cacf458b6766dc49c4dc6282d4):
-      the `install status` definitions group (the five conditions in the declared
-      order judged from the record and the destination only, the recorded and
-      running revisions, the declared destination, one remedy line), the status
-      help entry, the rollback group-preservation fix, the new status suite, and
-      the compatibility/help/dry-run suite updates. Tests: pnpm typecheck exit 0;
-      bun test install-status-definitions + install-definitions + install-replace
-      + install-compatibility 43 pass/0 fail; install-family-surface +
-      install-conformance + help-guide-coverage + install-lifecycle-dryrun 50
-      pass/0 fail (phase-3 second line); pnpm check:help exit 0; pnpm lint exit 0;
-      pnpm format:check exit 0; git diff --check exit 0. Deviations declared:
-      (a) TC-GH415-DEF-011's status step and TC-GH415-SRC-003's status-truth arm
-      are proven in tests/behaviour/install-status-definitions.test.ts, not in
-      the source suite (that suite stays a read-only control, as phase 3
-      declares); (b) the rollback arm needed one product edit outside the
-      sentence's literal reading: `rollbackRecordOf` carries no definitions
-      group, so the handler now preserves the readable record's group with the
-      same `withDefinitionsGroup` helper — AC-17's "the record's group is
-      preserved" would otherwise be false.
+      the `install status` definitions group (the five conditions in the
+      declared order judged from the record and the destination only, the
+      recorded and running revisions, the declared destination, one remedy
+      line), the status help entry, the rollback group-preservation fix, the new
+      status suite, and the compatibility/help/dry-run suite updates. Tests:
+      pnpm typecheck exit 0; bun test install-status-definitions +
+      install-definitions + install-replace + install-compatibility 43 pass/0
+      fail; install-family-surface + install-conformance + help-guide-coverage +
+      install-lifecycle-dryrun 50 pass/0 fail (phase-3 second line); pnpm
+      check:help exit 0; pnpm lint exit 0; pnpm format:check exit 0; git diff
+      --check exit 0. Deviations declared: (a) TC-GH415-DEF-011's status step
+      and TC-GH415-SRC-003's status-truth arm are proven in
+      tests/behaviour/install-status-definitions.test.ts, not in the source
+      suite (that suite stays a read-only control, as phase 3 declares); (b) the
+      rollback arm needed one product edit outside the sentence's literal
+      reading: `rollbackRecordOf` carries no definitions group, so the handler
+      now preserves the readable record's group with the same
+      `withDefinitionsGroup` helper — AC-17's "the record's group is preserved"
+      would otherwise be false.
     type: info
     date: "2026-12-03"
   - text: >-
@@ -370,36 +371,36 @@ notes:
       definitions, adoption of an unrecorded set, and the nothing-written arm
       when the group already names the destination — plus the completed outcome
       member and its dry-run adopted arm. Tests: pnpm typecheck exit 0; bun test
-      install-definitions + install-replace + install-lifecycle-dryrun 42
-      pass/0 fail; the read-only controls install-crash-matrix +
-      install-status-definitions + install-compatibility 27 pass/0 fail;
-      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0. The
-      phase landed as tests over the agreement seam wired in phase 2; the only
-      product change it needed was already carried there. One deviation: the
-      daemon assertion checks "no stop action" rather than an empty port log,
-      because the delivered guard always performs one status read before any
-      write.
+      install-definitions + install-replace + install-lifecycle-dryrun 42 pass/0
+      fail; the read-only controls install-crash-matrix +
+      install-status-definitions + install-compatibility 27 pass/0 fail; pnpm
+      lint exit 0; pnpm format:check exit 0; git diff --check exit 0. The phase
+      landed as tests over the agreement seam wired in phase 2; the only product
+      change it needed was already carried there. One deviation: the daemon
+      assertion checks "no stop action" rather than an empty port log, because
+      the delivered guard always performs one status read before any write.
     type: info
     date: "2026-12-03"
   - text: >-
       Plan phase 5 complete (commit 356d3b09382342492e3613088d642c78fac4046d):
-      the shell installer's one declared default branch (`main-tools`, feeding the
-      clone and the raw URL), always-on branch and commit reporting, the
-      length-independent equal-artifact delegation (token commit part as a prefix
-      of the full HEAD, `-dirty` accepted), the seed gate's managed /
+      the shell installer's one declared default branch (`main-tools`, feeding
+      the clone and the raw URL), always-on branch and commit reporting, the
+      length-independent equal-artifact delegation (token commit part as a
+      prefix of the full HEAD, `-dirty` accepted), the seed gate's managed /
       absent / launcher / unresolvable arms, the foreign-content withhold, the
       help statements (default, selector, destination root, copy-by-name and
-      no-delete, selected harness), and the shell uninstaller's documentation-only
-      non-durability statement. Tests: bash scripts/.tests/test-install.sh 78/78;
-      bash scripts/.tests/test-uninstall.sh 39/39; bun test
+      no-delete, selected harness), and the shell uninstaller's
+      documentation-only non-durability statement. Tests: bash
+      scripts/.tests/test-install.sh 78/78; bash
+      scripts/.tests/test-uninstall.sh 39/39; bun test
       install-launcher-installer + install-launcher + install-ownership-split 38
       pass/0 fail (21/9/8); pnpm check:vocabulary-prose exit 0; vocabulary-
       conformance + install-definitions-destination 23 pass/0 fail; pnpm
       typecheck exit 0; pnpm lint exit 0; pnpm format:check exit 0; git diff
       --check exit 0. Deviations declared: (a) the installer's header one-liner
       became a derived reference to --help (a static comment cannot interpolate
-      the constant) so no second literal survives; (b) four
-      "the product" prose occurrences were reworded rather than adding
+      the constant) so no second literal survives; (b) four "the product" prose
+      occurrences were reworded rather than adding
       scripts/checks/vocabulary-prose.baseline.json entries (that baseline is
       outside this phase's declared scope); (c) the delegation candidate is the
       declared `dist/<binary-name>` layout whose name comes from
@@ -408,10 +409,10 @@ notes:
     date: "2026-12-03"
   - text: >-
       Plan phase 6 complete (commit fe598c0e9b2ec8db22af30d39c9a78e0114bb7fb):
-      the cross-surface proof — the three-root destination equality suite
-      (with the override unset and set, and no XDG read), the real artifact in
-      one run (both artifact classes installed, both status groups current), the
-      removal boundary (`install uninstall` removes no definition; the shell
+      the cross-surface proof — the three-root destination equality suite (with
+      the override unset and set, and no XDG read), the real artifact in one run
+      (both artifact classes installed, both status groups current), the removal
+      boundary (`install uninstall` removes no definition; the shell
       uninstaller's by-name removal is not durable and the next install
       re-creates and records the set), and the unchanged surface re-run (34
       families, 10 install identities, six help entries). Tests: pnpm typecheck
@@ -427,28 +428,29 @@ notes:
       (input.value.rejected: repository diff could not be read), so the declared
       mechanical fallback was used: `git diff --name-only aaf901ca6` plus the
       untracked list was compared by eye against every phase's declared scope —
-      every product, test, fixture, script and doc path is declared, with the one
-      already-recorded phase-1 deviation (packages/core/src/contracts/index.ts,
-      the contracts barrel).
+      every product, test, fixture, script and doc path is declared, with the
+      one already-recorded phase-1 deviation
+      (packages/core/src/contracts/index.ts, the contracts barrel).
     type: info
     date: "2026-12-03"
   - text: >-
       Plan phase 7 complete (commit 53afe848c84826032d4eebfe65d33d0d8a58bbc1):
-      the delivery-owned documentation — the install reference page's definitions
-      section (source, destination, copy rule, record group, dispositions,
-      remedies, the report, the shell installer's part, the removal boundary), the
-      install model's one-command flow and ownership, README.md's `main-tools`
-      one-liner plus `--branch main` and the one-command paragraph, AGENTS.md's
-      install cadence, and doc/guides/local-install.md's pinned cadence lines —
-      plus the test plan's §10 execution log and the two suites' document arms.
-      Tests: bun test reference-page-parity + help-guide-coverage +
-      install-conformance 19 pass/0 fail; pnpm check:help exit 0; pnpm
-      check:forbidden-literals exit 0; forbidden-literals + doc-conformance
-      suites 106 pass/0 fail; pnpm check:vocabulary-prose exit 0; vocabulary-
-      conformance 17 pass/0 fail; bash scripts/.tests/test-doc-distribution.sh
-      exit 0; pnpm format:check exit 0; git diff --check exit 0. NOT RUN here, by
-      declaration: bash scripts/.tests/test-install.sh (79 cases, 78 pass, 1
-      fail on TC-GH415-SHELL-004's onboarding-guide arm) and bun test
+      the delivery-owned documentation — the install reference page's
+      definitions section (source, destination, copy rule, record group,
+      dispositions, remedies, the report, the shell installer's part, the
+      removal boundary), the install model's one-command flow and ownership,
+      README.md's `main-tools` one-liner plus `--branch main` and the
+      one-command paragraph, AGENTS.md's install cadence, and
+      doc/guides/local-install.md's pinned cadence lines — plus the test plan's
+      §10 execution log and the two suites' document arms. Tests: bun test
+      reference-page-parity + help-guide-coverage + install-conformance 19
+      pass/0 fail; pnpm check:help exit 0; pnpm check:forbidden-literals exit 0;
+      forbidden-literals + doc-conformance suites 106 pass/0 fail; pnpm
+      check:vocabulary-prose exit 0; vocabulary- conformance 17 pass/0 fail;
+      bash scripts/.tests/test-doc-distribution.sh exit 0; pnpm format:check
+      exit 0; git diff --check exit 0. NOT RUN here, by declaration: bash
+      scripts/.tests/test-install.sh (79 cases, 78 pass, 1 fail on
+      TC-GH415-SHELL-004's onboarding-guide arm) and bun test
       tests/checks/install-lifecycle-docs.test.ts (9 pass, 1 fail on
       TC-GH415-DOC-001's onboarding arm) — both are the declared transients and
       both enumerate the onboarding-guide assertions the lifecycle's
@@ -472,25 +474,25 @@ notes:
       feature-cli-entrypoint.md clauses; the local-install guide's remainder;
       the onboarding guide's two one-liners and its unconditional definitions
       claim; the opencode-agents-and-commands guide; the glossary; the 00-index
-      (the decision register needs no topic row). Changeset confirmation:
-      `bun run scripts/checks/changeset-precheck.ts` answers satisfied (1 added
+      (the decision register needs no topic row). Changeset confirmation: `bun
+      run scripts/checks/changeset-precheck.ts` answers satisfied (1 added
       changeset against origin/main-tools, 57 changed paths); exactly one
       changeset exists, the five fixed packages at minor, testkit absent, and
       `tests/checks/changeset-precheck.test.ts` + `tests/structure/
-      changeset-additivity.test.ts` are 25 pass / 0 fail. Plan verdict:
-      `jaiship plan validate GH-415` reads verdict=valid with
-      readyForDevelopment=true; `jaiship lint plan GH-415` reads valid with no
-      errors. Scope audit: zero outside-declared product paths (the mechanical
-      `git diff --name-only aaf901ca6` fallback; the recorded deviation is the
-      contracts barrel only). Definition of Done evidence: all 22 ACs are mapped
-      and proven by the named cases recorded in the test plan §10; the NFR
-      thresholds each have a named case; the closed vocabularies are exactly
-      eight dispositions and five conditions; the preservation guarantee is
-      proven by name and by byte; the one-command contract is proven end to end
-      by the real artifact once (TC-GH415-LIFE-005) and by the seam elsewhere;
-      TDR-0084 stands as committed (Proposed, null decision date, index row
-      present, TDR-0048 unedited); the changeset predates the first gate run; the
-      declared transient is enumerated by the two suites and closes at the
+      changeset-additivity.test.ts` are 25 pass / 0 fail. Plan verdict: `jaiship
+      plan validate GH-415` reads verdict=valid with readyForDevelopment=true;
+      `jaiship lint plan GH-415` reads valid with no errors. Scope audit: zero
+      outside-declared product paths (the mechanical `git diff --name-only
+      aaf901ca6` fallback; the recorded deviation is the contracts barrel only).
+      Definition of Done evidence: all 22 ACs are mapped and proven by the named
+      cases recorded in the test plan §10; the NFR thresholds each have a named
+      case; the closed vocabularies are exactly eight dispositions and five
+      conditions; the preservation guarantee is proven by name and by byte; the
+      one-command contract is proven end to end by the real artifact once
+      (TC-GH415-LIFE-005) and by the seam elsewhere; TDR-0084 stands as
+      committed (Proposed, null decision date, index row present, TDR-0048
+      unedited); the changeset predates the first gate run; the declared
+      transient is enumerated by the two suites and closes at the
       reconciliation; the aggregate battery and the commit-range gate are the
       lifecycle quality_gates phase's (not run here, never claimed). Release:
       the pull request against main-tools belongs to lifecycle phase 11 and is
