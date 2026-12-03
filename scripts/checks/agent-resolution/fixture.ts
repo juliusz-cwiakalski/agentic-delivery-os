@@ -21,7 +21,9 @@
  * Exit contract: 0 green; 1 mismatch; 2 only when the harness binary is
  * missing (the only skippable arm; `--allow-skip` prints a skip reason and
  * exits 0); 3 for an invocation, isolation, parse, process or timeout failure,
- * never skippable and never reported as a mismatch.
+ * never skippable and never reported as a mismatch. A roster element or a rule
+ * element that cannot be read is a parse failure: it is never dropped silently,
+ * because a dropped element would turn a harness schema drift into a green run.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -352,33 +354,75 @@ const wait = (milliseconds: number): void => {
   }
 };
 
-const asRules = (value: unknown): Rule[] => {
-  if (!Array.isArray(value)) return [];
+/**
+ * The rule list of `value`, keyed by `context`. An element that is not a rule
+ * would be dropped from the comparison, so it is an infrastructure failure
+ * naming the context and the offending index instead.
+ */
+const asRules = (value: unknown, context: string): Rule[] => {
+  if (!Array.isArray(value)) {
+    fail(
+      EXIT_INFRASTRUCTURE,
+      `agent-resolution: ${context} carries no rule list, so the run cannot read it as the harness printed it`,
+    );
+  }
   const rules: Rule[] = [];
-  for (const entry of value) {
-    if (entry === null || typeof entry !== "object") continue;
+  for (let index = 0; index < value.length; index += 1) {
+    const entry: unknown = value[index];
+    if (entry === null || typeof entry !== "object") {
+      fail(
+        EXIT_INFRASTRUCTURE,
+        `agent-resolution: ${context} carries a non-object rule at index ${index}`,
+      );
+    }
     const record = entry as Record<string, unknown>;
-    if (typeof record.action !== "string" || typeof record.resource !== "string") continue;
-    if (typeof record.effect !== "string") continue;
+    if (
+      typeof record.action !== "string" ||
+      typeof record.resource !== "string" ||
+      typeof record.effect !== "string"
+    ) {
+      fail(
+        EXIT_INFRASTRUCTURE,
+        `agent-resolution: ${context} carries a malformed rule at index ${index}: action, resource and effect must each be a string`,
+      );
+    }
     rules.push({ action: record.action, resource: record.resource, effect: record.effect });
   }
   return rules;
 };
 
+/**
+ * The resolved roster. Without a validation boundary a malformed element would
+ * vanish from the comparison while the run reported green, so every element is
+ * checked and a failure names the roster index or the agent it belongs to.
+ */
 const asRoster = (value: unknown): ResolvedAgent[] => {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    fail(EXIT_INFRASTRUCTURE, "agent-resolution: the harness output is not a JSON array");
+  }
   const agents: ResolvedAgent[] = [];
-  for (const entry of value) {
-    if (entry === null || typeof entry !== "object") continue;
+  for (let index = 0; index < value.length; index += 1) {
+    const entry: unknown = value[index];
+    if (entry === null || typeof entry !== "object") {
+      fail(
+        EXIT_INFRASTRUCTURE,
+        `agent-resolution: the harness roster element ${index} is not an object`,
+      );
+    }
     const record = entry as Record<string, unknown>;
-    if (typeof record.id !== "string") continue;
+    if (typeof record.id !== "string") {
+      fail(
+        EXIT_INFRASTRUCTURE,
+        `agent-resolution: the harness roster element ${index} carries no string id`,
+      );
+    }
     agents.push({
       id: record.id,
       ...(typeof record.mode === "string" ? { mode: record.mode } : {}),
       ...(typeof record.hidden === "boolean" ? { hidden: record.hidden } : {}),
       ...(typeof record.steps === "number" ? { steps: record.steps } : {}),
       ...(typeof record.system === "string" ? { system: record.system } : {}),
-      permissions: asRules(record.permissions),
+      permissions: asRules(record.permissions, `the roster agent ${record.id}`),
     });
   }
   return agents;
@@ -420,7 +464,7 @@ const readGolden = (path: string): Golden => {
       name: agent.name,
       mode: agent.mode,
       declares: agent.declares === true,
-      expectedRules: asRules(agent.expectedRules),
+      expectedRules: asRules(agent.expectedRules, `the golden agent ${agent.name}`),
       ...(typeof agent.steps === "number" ? { steps: agent.steps } : {}),
     });
   }

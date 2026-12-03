@@ -2,6 +2,45 @@
 # GH-418: M4-S47: Agent and command definitions move to the harness's current
 # file format
 #
+# Plan revision v1.6 (2026-12-03): plan PHASE 9 APPENDED, the code-review
+# remediation of iteration 2, on the record
+# code-review/review-iter-2.yaml (FAIL: 1 high blocking, 2 low, 2 info; all
+# nineteen iteration-1 findings closed as specified; reviewed at head
+# 9da938093), following the GH-423 phase-9 precedent. Phases 1 to 8, their
+# ids, order, kinds, `dependsOn` edges and their 222 scope entries are
+# unchanged, and the tier's phases list stays [1..7]. Phase 9
+# (`kind: delivery`, `dependsOn: [8]`) declares 9 files, 8 of them already
+# declared by earlier phases and 1 new to the plan, the iteration-2 review
+# artifact. Counts after this revision: 9 phases, 231 scope entries (206
+# distinct), 152 verify lines, 58 exit criteria; 24 ACs and 43 TCs
+# unchanged. The record's ordered remediation.steps is the phase's order:
+#   - F-20 (high, security): `{ merge: true }` in the invariant's
+#     parseYaml and in the declaration suite's three frontmatter readers, so
+#     `<<` merge-key spellings of V1 keys and of V2 permissions are parsed
+#     exactly as the harness reads them; test arms for a V1 key through
+#     `<<` (alias, direct-anchor and sequence spellings, in both file
+#     classes) and for a merged permissions list on a non-declaring agent;
+#     a probe on a scratch copy (the invariant names coder.md and tools and
+#     check.md and subtask) and, on the reference host, the runner's
+#     --project arm on the same copy showing the harness applying the
+#     merged rule.
+#   - F-23 (low): the runner's asRules and asRoster fail with exit 3 when an
+#     element would be dropped, with a stub arm; on the reference host a
+#     captured real roster replays faithfully (exit 0) and exits 3 once a
+#     string and an id-less object are appended.
+#   - F-21 (low): the spec's feature-delivery-lifecycle.md row drops the
+#     command path the page never stated; the disposition is recorded.
+#   - F-22 (info): the agents-and-commands page states the invariant's
+#     detection scope (bare, quoted, flow mapping or merged keys) in
+#     current-state wording.
+#   - F-24 (info, optional): the purity allow-list is widened, or the
+#     reason it is not done is recorded.
+# PM rulings the phase records: F-21 (the row edit and its reason), F-23
+# (it rides in this phase) and F-24 (optional; record the reason if
+# skipped). No `.opencode/**` edit, so no `@toolsmith` route; the one
+# doc/spec page goes through the doc-sync route. One phase-9 commit
+# through the commit primitive; the phase-completion commit follows.
+#
 # Plan revision v1.5 (2026-12-03): plan PHASE 8 APPENDED, the code-review
 # remediation of iteration 1, on the record
 # code-review/review-iter-1.yaml (FAIL: 3 high, 2 medium, 11 low, 3 info;
@@ -291,10 +330,12 @@
 # Phase 6 is the reference-host evidence run, which needs the moved and
 # converted tree. Phase 7 verifies and declares the lifecycle phase-7
 # spec-reconciliation scope. PHASE 8 (appended by revision 1.5 on the
-# code-review record of iteration 1) remediates the review's findings in the
-# record's order; phases 1 to 7 are complete and are not reopened, the
-# review_fix convention applies (coder executes, reviewer re-reviews as
-# iteration 2), and the tier's phases list stays [1..7].
+# code-review record of iteration 1) remediates that record's findings in
+# its order, and PHASE 9 (appended by revision 1.6 on the record of
+# iteration 2) remediates the residual of the next review the same way;
+# phases 1 to 8 are complete and are not reopened, the review_fix
+# convention applies (coder executes, reviewer re-reviews), and the tier's
+# phases list stays [1..7].
 #
 # DECLARED TRANSIENTS (red by design inside a window; none is a battery run):
 #   - phase 2 -> phase 3: the existing prompt, vocabulary and seat-binding
@@ -360,6 +401,11 @@
 #            TC-GH418-005, 009, 011, 013 and 025); it proves no AC that
 #            phases 1 to 7 did not already prove, it makes two of their
 #            proofs real (AC-8 against a quoted key, AC-4 and AC-12 in CI)
+#   phase 9  the iteration-2 record's findings, not ACs or TCs: closes
+#            F-20..F-24 with their named suites and probes, or records the
+#            reason (F-24); it corrects one section 16.1.1 row (F-21) and
+#            makes the AC-8 and AC-12 proofs hold against a merge-key
+#            spelling as well
 #   total    AC 24 (each named by the phase that proves it)   TC 43
 #
 # DOC-UPDATE DECLARATION (the DoR facet plan_doc_update_coverage). Every
@@ -451,13 +497,14 @@
 #   - the change-folder evidence files are declared by exact path because they
 #     are NEW and untracked (an untracked file outside a declared scope is a
 #     stray and is never staged): `pre-migration-body-hashes.json` (phase 1),
-#     `reference-host-resolution.json` and `.md` (phase 6), and
-#     `code-review/review-iter-1.yaml` (phase 8, the review record the
-#     remediation closes); the test plan's section 10 log is declared in
-#     phase 7. The spec and the pm-notes are declared by phase 8 only,
-#     because that phase edits them under the PM rulings; outside phase 8
-#     they, and this plan, are added by the phase-completion commit and are
-#     not declared;
+#     `reference-host-resolution.json` and `.md` (phase 6),
+#     `code-review/review-iter-1.yaml` (phase 8) and
+#     `code-review/review-iter-2.yaml` (phase 9), the review records each
+#     remediation closes; the test plan's section 10 log is declared in
+#     phase 7. The spec and the pm-notes are declared by phases 8 and 9
+#     only, because those phases edit them under the PM rulings; outside
+#     those phases they, and this plan, are added by the phase-completion
+#     commit and are not declared;
 #   - read, never edited, and therefore not declared: `.opencode/opencode.jsonc`
 #     and `packages/core/src/contracts/harness.ts` (AC-18: byte-identical),
 #     `packages/core/src/contracts/error-table.ts` (AC-23),
@@ -2382,3 +2429,186 @@ phases:
       - "F-12 is recorded: the PM ratifies the phase-6 ~-normalization amendment (commit 4f3e13b9f) as a recorded amendment in a pm-notes decision note; no fixture code reverts for it and phase 6's record stands; F-17, F-18 and F-19 are recorded as info with no action"
       - "the tree is gate-ready: the three new suites, the changed suites, test-install.sh and test-uninstall.sh are green; the invariant, forbidden-literals, privacy-literals, prompt-conformance, harness-seat-binding, ci-topology, ci-bindingness and script-surface exit 0; pnpm typecheck, pnpm lint and pnpm format:check are green; the plugin rebuild is byte-identical at 46 files with a clean status; no pnpm test or pnpm check ran inside this phase; no gate is bypassed, skipped, loosened or allowlisted, and no workflow file or pin changed"
       - "the review artifact code-review/review-iter-1.yaml is committed with this phase; every path the remediation edits is declared in this phase's scope, with nothing outside it; the F-1 and F-3 probes are re-run and recorded in a pm-notes note, and the tree is handed to review iteration 2; plan validate GH-418 returns valid; the phase is ONE commit through the commit primitive, and the phase-completion commit follows"
+
+  # -----------------------------------------------------------------------
+  # Phase 9 — Code Review Remediation (Iteration 2).
+  #
+  # Appended by @plan-writer for @coder on the record
+  # code-review/review-iter-2.yaml (FAIL: 1 high blocking, 2 low, 2 info;
+  # every iteration-1 finding closed as specified, re-verified by the
+  # reviewer against its own evidence; reviewed at head 9da938093). Phases
+  # 1 to 8 are complete and are not reopened; the tier's phases list stays
+  # [1..7] and this phase follows the review_fix convention (coder
+  # executes, reviewer re-reviews as iteration 3). No `.opencode/**` edit is
+  # needed, so the `@toolsmith` route does not apply here. Every file this
+  # phase edits is release-affecting and the change's own changeset exists,
+  # so no new changeset is added. Nothing here weakens, deletes, skips or
+  # loosens a delivered assertion, adds a bypass flag, touches a workflow
+  # file, or edits a pin: the work is one parser option in four frontmatter
+  # readers, two parsers that fail closed, a wider allow-list, new test
+  # arms, and record corrections.
+  # -----------------------------------------------------------------------
+  - id: 9
+    title: "Code Review Remediation (Iteration 2): merge keys read as the harness reads them, a fail-closed roster parser, and the record corrections"
+    kind: delivery
+    summary: "close the iteration-2 review findings: merge keys expanded in the invariant and the declaration suite, a fail-closed roster parser, and the spec and page corrections"
+    # THE VERDICT. Phase 8 (commit 029d1c256) closes every finding iteration
+    # 1 named: the quoted V1 key is detected and named, the golden is gated
+    # against its own V1 maps in CI, the forbidden-literal scan is green,
+    # and the runner's exit contract, isolation and cleanup hold on 30
+    # constructed arms. One residual of the F-1 class blocks.
+    #
+    # THE FINDINGS (the record's remediation.steps is the order):
+    #   1. F-20 (high, security; blocks): the parsed-key path reads
+    #      frontmatter with the yaml package's default options, which do not
+    #      expand `<<` merge keys (the block `x: &a` / `tools:` / `<<: *a`
+    #      parses to the keys `x` and `<<`), while the harness reads
+    #      frontmatter through gray-matter and js-yaml, whose merge type is
+    #      compiled into the binary. Reproduced on opencode v2.3.2 in an
+    #      isolated project: a V1 `tools` block merged into coder.md
+    #      resolves `webfetch|*|deny` while the invariant exits 0; a merged
+    #      V2 `permissions` list on the same non-declaring agent resolves
+    #      `read|*.env|allow` and `edit|*|deny` while the invariant exits 0
+    #      and the declaration suite passes. The alias, direct-anchor and
+    #      sequence (`<<: [*a, *b]`) spellings and the command class (a
+    #      merged `subtask` on check.md) all reproduce. The same default sits
+    #      in the declaration suite's three file readers. This contradicts
+    #      the invariant's own header, spec section 5.1.6, AC-8 and section
+    #      5.1.8 with AC-12. No author or emitter produces a merge key by
+    #      accident, so it is a deliberate-bypass residual; its impact and
+    #      CI evidence are F-1's.
+    #   2. F-21 (low, spec compliance): after the F-11 correction the
+    #      `feature-delivery-lifecycle.md` row of section 16.1.1 still
+    #      requires `".opencode/commands/"`, a surface the page has never
+    #      stated (0 occurrences at the base and at HEAD; it carries
+    #      `.opencode/agents/` 10 times), so TC-GH418-035 step 2 cannot pass
+    #      for that row.
+    #   3. F-22 (info, documentation): on
+    #      feature-agents-and-commands.md the declaration-surface row ends
+    #      "gated by the CI test added with this change"; "this change" has
+    #      no referent on a system-spec page once the change merges. The
+    #      substance is accurate.
+    #   4. F-23 (low, correctness): the runner's `asRules` and `asRoster`
+    #      skip an element that is not an object or lacks a string field
+    #      without a finding, so a malformed harness output is neither exit
+    #      3 nor a mismatch: a real roster replayed through a stub with a
+    #      string and an id-less object appended still exits 0 ("33
+    #      resolved"). The exit contract makes a parse failure exit 3.
+    #   5. F-24 (info, testing; optional): the purity allow-list in the
+    #      comparator suite matches `import ... from "..."` and bare
+    #      `import "..."` only, so an `export ... from`, an `import()` or an
+    #      indented import would pass "its source imports nothing". The
+    #      comparator imports nothing today.
+    #   6. Re-verify (the verify lines and exit criteria of this phase), then
+    #      review iteration 3.
+    #
+    # PM RULINGS, recorded here and as pm-notes `notes:` entries in this
+    # phase:
+    #   - F-21: `".opencode/commands/"` is dropped from the required cell of
+    #     the `feature-delivery-lifecycle.md` row in spec section 16.1.1
+    #     (the row keeps `".opencode/agent/"` stale and `".opencode/agents/"`
+    #     required), and the pm-notes F-11 note is extended with the reason:
+    #     the page never stated the command surface. TC-GH418-035's section
+    #     10 row reflects it.
+    #   - F-23 rides in this phase (not a follow-up): the parsers fail
+    #     closed, with a stub arm.
+    #   - F-24 is optional: it is done, or the reason it is not done is
+    #     recorded in the pm-notes.
+    #
+    # ROUTES. No `.opencode/**` file is edited, so `@toolsmith` is not
+    # involved. `doc/spec/features/feature-agents-and-commands.md` goes
+    # through the doc-sync route: `@doc-syncer` authors two changes in one
+    # edit, the invariant's detection scope (top-level keys as the harness
+    # reads them: bare, quoted, flow mapping or merged) and the F-22
+    # rewording ("gated by a CI test in the same suite"); `@coder` lands
+    # them in this phase's commit. The spec row (F-21) and the pm-notes are
+    # edited as the ruling directs; no other AC, TC or ruling moves.
+    #
+    # COMMIT: one phase-9 commit through the `commit` primitive carrying
+    # every declared path, the review record included; the phase-completion
+    # commit follows. Intent: `fix(GH-418): close the code-review
+    # iteration-2 findings`.
+    dependsOn: [8]
+    scope:
+      files:
+        # The invariant's parse (F-20) and its merge-key arms.
+        - scripts/checks/v1-frontmatter.ts
+        - tests/checks/v1-frontmatter.test.ts
+        # The declaration suite's three frontmatter readers (F-20) and its
+        # merged-permissions arm.
+        - tests/checks/agent-declaration-surface.test.ts
+        # The fail-closed roster parsers (F-23), the suite's stub arm and,
+        # if done, the wider purity allow-list (F-24).
+        - scripts/checks/agent-resolution/fixture.ts
+        - tests/checks/agent-resolution-fixture.test.ts
+        # Through the doc-sync route (F-20's scope sentence, F-22).
+        - doc/spec/features/feature-agents-and-commands.md
+        # The change's own record: the section 16.1.1 row (F-21); the F-11
+        # and F-24 notes and the phase-9 record; the review artifact,
+        # untracked and staged only under this declaration.
+        - doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-spec.md
+        - doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-pm-notes.yaml
+        - doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/code-review/review-iter-2.yaml
+    interactions:
+      - kind: contract-file
+        target: scripts/checks/v1-frontmatter.ts
+        role: producer
+      - kind: contract-file
+        target: tests/checks/agent-declaration-surface.test.ts
+        role: consumer
+    verify:
+      # The reference host carries the harness inside the pinned window (the
+      # F-20 harness proof and the F-23 roster capture need it); every
+      # fixture line sets TMPDIR=/tmp and creates its scratch under /tmp.
+      - 'v=$(opencode --version 2>&1 | head -n 1) && echo "$v" && echo "$v" | grep -q -E "v?2\.(3|2)\.[0-9]+"'
+      # The invariant on the delivered tree: 45 files, 0 violations (F-20
+      # must add no false positive on the clean tree).
+      - 'bun run scripts/checks/v1-frontmatter.ts | grep -q -F "45 definition file(s) scanned, 0 violation(s)"'
+      # The F-20 probe on one scratch copy of both roots: a V1 `tools` key
+      # and a `subtask` key each introduced through a `<<` merge key. The
+      # invariant must exit 1 naming coder.md and tools and check.md and
+      # subtask (before this phase it exits 0 with "0 violation(s)"), and
+      # the real harness through the runner's --project arm on the SAME copy
+      # must still exit 1 naming coder and webfetch|*|deny, which proves in
+      # the production resolution world that the harness applies the merged
+      # rule and the invariant now flags it.
+      - >-
+        repo=$PWD; s=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$s/.opencode" && cp -r .opencode/agents .opencode/commands "$s/.opencode/" && F="$s/.opencode/agents/coder.md" G="$s/.opencode/commands/check.md" bun -e 'const fs=require("node:fs");const inject=(f,lines)=>{const L=fs.readFileSync(f,"utf8").split("\n");let n=0,c=-1;for(let i=0;i<L.length;i++){if(L[i]==="---"){n++;if(n===2){c=i;break}}}if(c<0)throw new Error("no closing frontmatter in "+f);L.splice(c,0,...lines);fs.writeFileSync(f,L.join("\n"))};inject(process.env.F,["anchors: &a","  tools:","    webfetch: false","<<: *a"]);inject(process.env.G,["anchors: &b","  subtask: true","<<: *b"]);' && (cd "$s" && bun run "$repo/scripts/checks/v1-frontmatter.ts" >"$s/inv" 2>&1); ri=$?; cat "$s/inv"; [ "$ri" = 1 ] && grep -q "coder.md" "$s/inv" && grep -q "tools" "$s/inv" && grep -q "check.md" "$s/inv" && grep -q "subtask" "$s/inv"; a=$?; TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$s" --scratch /tmp >"$s/run" 2>&1; rr=$?; cat "$s/run"; [ "$rr" = 1 ] && grep -q "coder" "$s/run" && grep -qF "webfetch|*|deny" "$s/run"; b=$?; rm -rf "$s"; echo "invariant exit=$ri (1 expected once the merge key is expanded), harness exit=$rr (1: the merged rule is applied)"; [ "$a" = 0 ] && [ "$b" = 0 ]
+      # The three new suites: the F-20 arms (alias, direct-anchor and
+      # sequence spellings for an agent key and a command key; a merged
+      # permissions list on a non-declaring agent named by the declaration
+      # suite; an untouched control), the F-23 stub arm, and F-24 if done.
+      - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/checks/v1-frontmatter.test.ts tests/checks/agent-declaration-surface.test.ts tests/checks/agent-resolution-fixture.test.ts'
+      # F-23 on the reference host: the real roster is captured once in an
+      # isolated project (with the synthetic control.md the runner always
+      # writes) and replayed through a stub harness. The faithful replay
+      # exits 0; the replay with a string and an id-less object appended
+      # must exit 3 (before this phase it exits 0, "33 resolved").
+      - >-
+        c=$(TMPDIR=/tmp mktemp -d -p /tmp) && p=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$c/home" "$c/cfg" "$c/data" "$c/state" "$c/cache" "$c/proj/.opencode" && cp -r .opencode/agents "$c/proj/.opencode/" && printf -- "---\ndescription: control\nmode: all\n---\n\ncontrol\n" > "$c/proj/.opencode/agents/control.md" && (cd "$c/proj" && HOME="$c/home" XDG_CONFIG_HOME="$c/cfg" XDG_DATA_HOME="$c/data" XDG_STATE_HOME="$c/state" XDG_CACHE_HOME="$c/cache" OPENCODE_DB="$c/opencode.db" opencode --standalone debug agents > "$c/roster.json" 2>/dev/null) && R="$c/roster.json" H="$c/home" bun -e 'const fs=require("node:fs");const text=fs.readFileSync(process.env.R,"utf8");const r=JSON.parse(text.split(process.env.H).join("~"));if(r.length<33)throw new Error("the captured roster is too small: "+r.length);fs.writeFileSync(process.argv[1],JSON.stringify(r));fs.writeFileSync(process.argv[2],JSON.stringify([...r,"not-an-object",{mode:"all"}]));' "$p/faithful.json" "$p/malformed.json" && ln -s "$(command -v bun)" "$p/bun" && printf '#!/bin/sh\ncase "$*" in *--version*) echo "v2.3.2";; *) exec /bin/cat "%s";; esac\n' "$p/faithful.json" > "$p/opencode" && chmod +x "$p/opencode" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$c/proj" --scratch /tmp >"$p/f.out" 2>&1; rf=$?; printf '#!/bin/sh\ncase "$*" in *--version*) echo "v2.3.2";; *) exec /bin/cat "%s";; esac\n' "$p/malformed.json" > "$p/opencode" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$c/proj" --scratch /tmp >"$p/m.out" 2>&1; rx=$?; tail -n 1 "$p/f.out"; tail -n 1 "$p/m.out"; rm -rf "$c" "$p"; echo "faithful replay exit=$rf (0 expected), malformed replay exit=$rx (3 expected once a dropped element is an infrastructure failure)"; [ "$rf" = 0 ] && [ "$rx" = 3 ]
+      # The brand literal stays off every doc/spec page.
+      - 'bun run scripts/checks/forbidden-literals.ts && pnpm check:forbidden-literals && bun run scripts/checks/privacy-literals.ts'
+      # The current-truth phrase table, which reads the corrected page.
+      - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/checks/doc-conformance.test.ts'
+      # F-22: the page uses current-state wording and the sentence that
+      # names the invariant states the detection scope (merge keys).
+      - >-
+        ! grep -q -F "added with this change" doc/spec/features/feature-agents-and-commands.md && grep -i -F "V1-frontmatter" doc/spec/features/feature-agents-and-commands.md | grep -q -i -E "merge"
+      # F-21: the feature-delivery-lifecycle.md row no longer requires the
+      # command path the page never stated.
+      - >-
+        ! grep -E '^\| `feature-delivery-lifecycle\.md` \|' doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-spec.md | grep -F '".opencode/commands/"'
+      - 'pnpm typecheck'
+      - 'pnpm lint'
+      - 'pnpm format:check'
+      # The plan gate and whitespace.
+      - 'pnpm exec jaiship plan validate GH-418'
+      - 'git diff --check'
+    exitCriteria:
+      - "F-20 is closed: parseYaml is called with { merge: true } in the invariant's parsedTopLevelKeys and in the declaration suite's three frontmatter readers (frontmatterOf and the two validate sites), so `<<` merge-key spellings of V1 keys and of V2 permissions are parsed exactly as the harness reads them; tests/checks/v1-frontmatter.test.ts gains arms for a V1 key through `<<` in the alias, direct-anchor and sequence spellings for an agent key and a command key, plus an untouched control; tests/checks/agent-declaration-surface.test.ts gains the arm where a merged permissions list on a non-declaring agent (coder) fails naming the agent; optionally, a `<<` key is also reported as a definition.layout finding and a merged key at its own `<<:` line (the record marks both as preferable, not required); the probe on a scratch copy exits 1 naming coder.md and tools and check.md and subtask while the clean tree stays at 45 files and 0 violations; on the reference host the runner's --project arm on the same copy exits 1 naming coder and webfetch|*|deny, so the harness applies the merged rule and the invariant now flags it (AC-2, AC-8, AC-12)"
+      - "F-21 is closed per the PM ruling: the feature-delivery-lifecycle.md row of spec section 16.1.1 keeps .opencode/agent/ stale and .opencode/agents/ required and no longer requires .opencode/commands/; the pm-notes F-11 note carries the reason (the page never stated the command surface); TC-GH418-035's section 10 row reflects it (AC-17)"
+      - "F-22 is closed through the doc-sync route: feature-agents-and-commands.md states the invariant's detection scope (top-level keys as the harness reads them: bare, quoted, flow mapping or merged) and reads \"gated by a CI test in the same suite\" instead of \"added with this change\"; doc-conformance is green (AC-17)"
+      - "F-23 is closed: asRules and asRoster fail with exit 3, naming the roster index or the agent, whenever an element would be dropped, so a malformed harness output is never exit 0; tests/checks/agent-resolution-fixture.test.ts gains the stub arm; on the reference host the faithful replay of the captured roster exits 0 and the replay with a string and an id-less object appended exits 3 (AC-11, AC-22, NFR-6)"
+      - "F-24 is closed or recorded: either the purity allow-list regex in tests/checks/agent-resolution-fixture.test.ts anchors on leading whitespace and both keywords (import and export), refuses import(, and carries arms for export ... from, export * from, await import() and an indented import, or the reason it was not done is recorded in a pm-notes note"
+      - "the tree is gate-ready: the three new suites and doc-conformance are green; the invariant reports 45 files and 0 violations; forbidden-literals and privacy-literals exit 0; pnpm typecheck, pnpm lint and pnpm format:check are green; no pnpm test or pnpm check ran inside this phase; no gate is bypassed, skipped, loosened or allowlisted, and no workflow file or pin changed"
+      - "the review artifact code-review/review-iter-2.yaml is committed with this phase; every path the remediation edits is declared in this phase's scope, with nothing outside it; the merge-key probes are re-run and recorded in a pm-notes note, and the tree is handed to review iteration 3; plan validate GH-418 returns valid; the phase is ONE commit through the commit primitive, and the phase-completion commit follows"

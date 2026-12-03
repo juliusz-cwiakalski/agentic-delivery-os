@@ -4,8 +4,9 @@
  *
  * The delivered-tree arms assert the moved layout, the empty V1 key set and the
  * applied V2 fields; the mutation arms assert determinism, the two-finding
- * injection, the six layout arms, and the per-key table with its negative
- * controls. Every temp tree lives under the session temp root.
+ * injection, the six layout arms, the four YAML merge-key spellings with their
+ * untouched control, and the per-key table with its negative controls. Every
+ * temp tree lives under the session temp root.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -211,6 +212,90 @@ describe("TC-GH418-012 the unparseable block is a layout finding", () => {
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
+    }
+  });
+});
+
+describe("TC-GH418-013 a V1 key introduced through a YAML merge key", () => {
+  const arms: readonly {
+    readonly name: string;
+    readonly frontmatter: string;
+    readonly directory: string;
+    readonly key: string;
+    readonly line: number;
+  }[] = [
+    {
+      name: "an agent key merged from a named alias",
+      frontmatter: "description: d\nanchors: &a\n  tools:\n    webfetch: false\n<<: *a",
+      directory: AGENT_ROOT,
+      key: "tools",
+      line: 6,
+    },
+    {
+      name: "an agent key merged from a directly anchored map",
+      frontmatter: "description: d\n<<: &a\n  tools:\n    webfetch: false",
+      directory: AGENT_ROOT,
+      key: "tools",
+      line: 3,
+    },
+    {
+      name: "an agent key merged from a sequence of aliases",
+      frontmatter:
+        "description: d\na: &a\n  tools:\n    webfetch: false\nb: &b\n  mode: all\n<<: [*a, *b]",
+      directory: AGENT_ROOT,
+      key: "tools",
+      line: 8,
+    },
+    {
+      name: "a command key merged from a named alias",
+      frontmatter: "description: d\nanchors: &a\n  subtask: true\n<<: *a",
+      directory: COMMAND_ROOT,
+      key: "subtask",
+      line: 5,
+    },
+  ];
+
+  test("each merge spelling names the merged key at its merge line and the merge key itself", () => {
+    for (const arm of arms) {
+      const root = withTree((directory) => {
+        write(directory, `${arm.directory}/subject.md`, agentFile(arm.frontmatter));
+        const other = arm.directory === AGENT_ROOT ? COMMAND_ROOT : AGENT_ROOT;
+        write(directory, `${other}/ok.md`, agentFile("description: d"));
+      });
+      try {
+        const report = scanFrontmatter(root);
+        expect(report.keys, arm.name).toEqual([
+          { path: `${arm.directory}/subject.md`, line: arm.line, key: arm.key },
+        ]);
+        const merge = report.layout.find(
+          (finding) => finding.path === `${arm.directory}/subject.md`,
+        );
+        expect(merge?.detail, arm.name).toContain("YAML merge key");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
+  test("an untouched copy of the delivered definitions stays green", () => {
+    const root = withTree((directory) => {
+      write(
+        directory,
+        `${AGENT_ROOT}/coder.md`,
+        readFileSync(join(ROOT, AGENT_ROOT, "coder.md"), "utf8"),
+      );
+      write(
+        directory,
+        `${COMMAND_ROOT}/check.md`,
+        readFileSync(join(ROOT, COMMAND_ROOT, "check.md"), "utf8"),
+      );
+    });
+    try {
+      const report = scanFrontmatter(root);
+      expect(report.keys).toEqual([]);
+      expect(report.layout).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

@@ -4,8 +4,9 @@
  * Six distinct failing arms, each a different comparator path, plus one passing
  * corner: a removed rule, the V1-fields-ignored skeleton, a dropped file, an
  * ambient id, a changed mode and a changed body; the corner is an agent that
- * declares nothing and resolves exactly the control block. No implementation
- * shape (a slice expression, a function name) is asserted.
+ * declares nothing and resolves exactly the control block. The runner's
+ * argument, golden, roster and rule guards are proven on stub harnesses. No
+ * implementation shape (a slice expression, a function name) is asserted.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -220,6 +221,60 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
     expect(duplicateIds(["reviewer", "coder"])).toEqual([]);
   });
 
+  test("a roster element or a rule element that would be dropped exits 3 naming it", () => {
+    const base = join(ROOT, "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    const stub = mkdtempSync(join(base, "gh418-roster-"));
+    const arms: readonly {
+      readonly name: string;
+      readonly roster: string;
+      readonly names: string;
+    }[] = [
+      {
+        name: "a roster element that is not an object",
+        roster: '[{"id":"control","mode":"all","permissions":[]},"not-an-object"]',
+        names: "roster element 1 is not an object",
+      },
+      {
+        name: "a roster element with no id",
+        roster: '[{"mode":"all","permissions":[]}]',
+        names: "roster element 0 carries no string id",
+      },
+      {
+        name: "a malformed rule element",
+        roster: '[{"id":"reviewer","mode":"all","permissions":["not-a-rule"]}]',
+        names: "the roster agent reviewer carries a non-object rule at index 0",
+      },
+    ];
+    try {
+      for (const arm of arms) {
+        const roster = join(stub, `${arm.name.replaceAll(" ", "-")}.json`);
+        writeFileSync(roster, arm.roster);
+        writeFileSync(
+          join(stub, "opencode"),
+          `#!/bin/sh\ncase "$*" in\n  *--version*) echo "v2.3.2" ;;\n  *) exec /bin/cat "${roster}" ;;\nesac\n`,
+          { mode: 0o755 },
+        );
+        const run = spawnSync(
+          process.execPath,
+          ["run", join(ROOT, "scripts/checks/agent-resolution/fixture.ts")],
+          {
+            encoding: "utf8",
+            env: { PATH: stub, TMPDIR: "/tmp" },
+            timeout: 60_000,
+          },
+        );
+        const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+        expect(run.status, arm.name).toBe(3);
+        expect(output, arm.name).toContain(arm.names);
+        expect(output, arm.name).not.toMatch(/^\s+at /mu);
+        expect(output.trim().split("\n"), arm.name).toHaveLength(1);
+      }
+    } finally {
+      rmSync(stub, { recursive: true, force: true });
+    }
+  });
+
   test("a malformed or an empty golden is an infrastructure failure, never a mismatch", () => {
     const base = join(ROOT, "tmp", "tmpdir");
     mkdirSync(base, { recursive: true });
@@ -262,17 +317,33 @@ describe("TC-GH418-018 the runner's argument, golden and roster guards", () => {
 });
 
 describe("TC-GH418-022 the comparator is pure and outside the gates", () => {
+  /**
+   * Every module reference in a source: static imports and re-exports (bare or
+   * indented, named or star) and dynamic `import()` calls.
+   */
+  const importSpecifiers = (source: string): string[] => [
+    ...[...source.matchAll(/^[ \t]*(?:import|export)\s[^;\n]*?\bfrom\s+["']([^"']+)["']/gmu)].map(
+      (match) => match[1] ?? "",
+    ),
+    ...[...source.matchAll(/^[ \t]*import\s+["']([^"']+)["']/gmu)].map((match) => match[1] ?? ""),
+    ...[...source.matchAll(/import\s*\(\s*["']([^"']+)["']\s*\)/gu)].map((match) => match[1] ?? ""),
+  ];
+
   test("its source imports nothing: the allow-list is empty", () => {
     const source = readFileSync(join(ROOT, "scripts/checks/agent-resolution/compare.ts"), "utf8");
-    const allowedImports: string[] = [];
-    const named = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gmsu)].map(
-      (match) => match[1] ?? "",
-    );
-    const bare = [...source.matchAll(/^import\s+"([^"]+)";/gmu)].map((match) => match[1] ?? "");
-    expect([...named, ...bare]).toEqual(allowedImports);
+    expect(importSpecifiers(source)).toEqual([]);
     expect(source).not.toContain("require(");
     expect(source).not.toContain("Bun.");
     expect(source).not.toContain("fetch(");
+  });
+
+  test("the extraction sees re-exports, dynamic imports and indented imports", () => {
+    expect(importSpecifiers('import { a } from "node:fs";')).toEqual(["node:fs"]);
+    expect(importSpecifiers('export { a } from "node:fs";')).toEqual(["node:fs"]);
+    expect(importSpecifiers('export * from "node:path";')).toEqual(["node:path"]);
+    expect(importSpecifiers('const m = await import("node:fs");')).toEqual(["node:fs"]);
+    expect(importSpecifiers('  import { a } from "node:fs";')).toEqual(["node:fs"]);
+    expect(importSpecifiers('\timport "node:os";')).toEqual(["node:os"]);
   });
 
   test("neither file is wired into the aggregate chain or a CI job", () => {

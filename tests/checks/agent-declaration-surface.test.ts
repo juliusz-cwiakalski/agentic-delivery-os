@@ -94,10 +94,9 @@ const splitFrontmatter = (
 };
 
 const frontmatterOf = (path: string): Record<string, unknown> =>
-  parseYaml(splitFrontmatter(readFileSync(join(ROOT, path), "utf8")).frontmatter) as Record<
-    string,
-    unknown
-  >;
+  parseYaml(splitFrontmatter(readFileSync(join(ROOT, path), "utf8")).frontmatter, {
+    merge: true,
+  }) as Record<string, unknown>;
 
 const bodyOf = (path: string): string =>
   splitFrontmatter(readFileSync(join(ROOT, path), "utf8")).body;
@@ -139,7 +138,9 @@ export const validate = (root: string, golden: Golden = readGolden()): Validatio
       findings.push({ agent: agent.name, detail: "the definition file is missing" });
       continue;
     }
-    const frontmatter = parseYaml(splitFrontmatter(text).frontmatter) as Record<string, unknown>;
+    const frontmatter = parseYaml(splitFrontmatter(text).frontmatter, {
+      merge: true,
+    }) as Record<string, unknown>;
     const rules = asRules(frontmatter.permissions);
     if (frontmatter.mode !== agent.mode) {
       findings.push({
@@ -199,7 +200,9 @@ export const validate = (root: string, golden: Golden = readGolden()): Validatio
       findings.push({ agent: command.name, detail: "the command file is missing" });
       continue;
     }
-    const frontmatter = parseYaml(splitFrontmatter(text).frontmatter) as Record<string, unknown>;
+    const frontmatter = parseYaml(splitFrontmatter(text).frontmatter, {
+      merge: true,
+    }) as Record<string, unknown>;
     const agent = typeof frontmatter.agent === "string" ? frontmatter.agent : undefined;
     if (agent !== command.agent) {
       findings.push({
@@ -401,6 +404,22 @@ describe("TC-GH418-008/009 a copied tree fails by name on each mutation", () => 
       const removed = validate(root);
       const missing = removed.find((finding) => finding.agent === "runner");
       expect(missing?.detail).toContain("missing");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a permissions list merged into a non-declaring agent fails naming the agent", () => {
+    const root = withCopiedAgents();
+    try {
+      const path = join(root, AGENT_ROOT, "coder.md");
+      const { frontmatter, body } = splitFrontmatter(readFileSync(path, "utf8"));
+      const merged = `${frontmatter}\nbase: &base\n  permissions:\n    - action: read\n      resource: "*.env"\n      effect: allow\n<<: *base`;
+      writeFileSync(path, `---\n${merged}\n---\n${body}`);
+      const findings = validate(root).filter((finding) => finding.agent === "coder");
+      expect(findings.map((finding) => finding.detail).join("\n")).toContain(
+        "a non-declaring agent carries permissions",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

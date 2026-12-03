@@ -235,10 +235,10 @@ A new deterministic repository check, `scripts/checks/v1-frontmatter.ts`, is the
 | Scan roots | `.opencode/agents` and `.opencode/commands`, recursively, every `*.md` |
 | V1 key set (agents) | `tools`, `permission`, `prompt`, `disable`, `maxSteps`, `temperature`, `top_p`, `reasoningEffort`, `textVerbosity`, `effort`, `variant`, `subtask` |
 | V1 key set (commands) | `subtask`, `variant` |
-| Detection | Top-level frontmatter keys only; `claude.model` and similar nested keys are not keys of the file |
-| Non-vacuity | An absent or empty scan root is a finding; a singular `.opencode/agent/` or `.opencode/command/` directory is a finding |
+| Detection | Top-level frontmatter keys as the harness reads them: parsed with YAML merge keys (`<<`) expanded, so a bare, quoted, flow-mapping or merged key is a key of the file while `claude.model` and similar nested keys are not |
+| Non-vacuity | An absent or empty scan root is a finding; a singular `.opencode/agent/` or `.opencode/command/` directory is a finding; a definition frontmatter that carries a `<<` merge key is a finding, because it only hides a key |
 | Determinism | Findings sorted by path, then line, then key; two runs on the same tree are identical; no network, no harness binary |
-| Failure label (repo-internal) | `definition.frontmatter.v1-key` for a V1 key; `definition.layout` for a legacy directory or a missing/empty root |
+| Failure label (repo-internal) | `definition.frontmatter.v1-key` for a V1 key; `definition.layout` for a legacy directory, a missing/empty root, an unreadable frontmatter block, or a `<<` merge key |
 | Message shape | `definition.frontmatter.v1-key: <path>:<line>: <key> is a V1 frontmatter key; convert the file wholly to V2` and a final `v1-frontmatter: <n> violation(s)`; exit 1 |
 | Gate position | Once in the aggregate `pnpm check` chain adjacent to the prompt-conformance check, and as its own step in the CI `ts-invariants` job, with no bypass |
 | Mutation proof | A committed test copies the tree, injects one V1 key into one agent and one command, and asserts exactly those two findings by path and key; the delivered tree is green |
@@ -670,7 +670,7 @@ The single source for the phase-7 scan over the pages below. Historical decision
 | `feature-remote-code-review.md` | `".opencode/agent/"`, `".opencode/command/"`, `"subtask: true"` | `".opencode/agents/"`, `".opencode/commands/"`, `"subagent: true"` | engineering |
 | `feature-bootstrapper.md` | `".opencode/command/"`, `"subtask: false"` | `".opencode/commands/"`, `"subagent: false"` | engineering |
 | `feature-decision-making.md` | `".opencode/agent/"` | `".opencode/agents/"` | engineering |
-| `feature-delivery-lifecycle.md` | `".opencode/agent/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
+| `feature-delivery-lifecycle.md` | `".opencode/agent/"` | `".opencode/agents/"` | engineering |
 | `feature-external-researcher.md` | `".opencode/agent/"` | `".opencode/agents/"` | engineering |
 | `AGENTS.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"`, `"V1-frontmatter invariant"` | delivery |
 | `README.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | delivery |
@@ -862,6 +862,7 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 | 1.4 | 2026-12-03 | spec-writer | Readiness iteration-2 corrections: the uninstaller carve-out (AC-16, §5.1.11) and the installer-scoped install-lifecycle stale phrase; the mixed-format split (V1 `tools` + V2 key resolves and fails on the declared block; singular `permission:` array drops the agent); the independent `--scratch` root with the ancestor rejection; the body oracle restored to the copied definition body; six distinct comparator arms plus the N=0 corner; exit 3 for a non-matching `--mutate` target, absent `hidden` as false, and `control.md` always written into the selected project. |
 | 1.5 | 2026-12-03 | spec-writer | Readiness iteration-3 corrections: the third carve-out class for singular-layout test fixtures (`scripts/.tests/test-install.sh`); the surviving-process exit-3 cause and the runner's own-process exclusion; the doc-sync label rule keeping the invariant labels off `doc/spec/**`; the comparator's three control slices and never `slice(-N)`; the absent-`steps` wording. |
 | 1.6 | 2026-12-03 | pm | Code-review iteration-1 rulings: AC-13 and §5.1.9 state the plural global destinations only and that `--local` installs no OpenCode definition; the release note states global destinations only with "prior singular agent/ and command/ directories"; the §16.1.1 `feature-delivery-lifecycle.md` row drops its `.opencode/command/` phrase and the `feature-cli-entrypoint.md` row is removed (the page states no definition path and is not a required page); both dispositions are recorded in the pm-notes. |
+| 1.7 | 2026-12-03 | pm | Code-review iteration-2 corrections: §5.1.6 states detection of top-level keys as the harness reads them (merge keys expanded) and adds a `<<` merge key to the `definition.layout` class; the §16.1.1 `feature-delivery-lifecycle.md` row drops its `.opencode/commands/` phrase, because the page has never stated the command surface; the reason is recorded in the pm-notes. |
 
 ---
 

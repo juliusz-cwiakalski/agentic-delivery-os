@@ -7,17 +7,20 @@
  * key of the file. The closed key set is file-class specific.
  *
  * Detection is key-aware: each file's frontmatter is parsed with the `yaml`
- * package and the parsed top-level keys are tested against the closed set, so a
- * YAML-legal quoted spelling (`"tools":`, `'permission':`, `"subtask":`) is
- * caught exactly as the harness reads it. The line scan is used only to report
- * the line number of a key. A frontmatter block that does not parse as a YAML
- * mapping is a layout finding, never a silent pass.
+ * package under `{ merge: true }`, so a YAML-legal quoted spelling (`"tools":`,
+ * `'permission':`, `"subtask":`) and a key introduced through a `<<` merge key
+ * are caught exactly as the harness reads them. The line scan is used only to
+ * report the line number of a key. A frontmatter block that does not parse as a
+ * YAML mapping is a layout finding, never a silent pass, and so is a `<<` merge
+ * key: a definition file states each key directly, and a merge key only hides
+ * one.
  *
  * Two repository-check labels exist in this check's stderr and in its tests
  * only, never in the product error table or a result-contract page:
  * `definition.frontmatter.v1-key` for a V1 key, and `definition.layout` for a
- * legacy singular directory, a declared root that is absent or empty, or a
- * frontmatter block that cannot be read.
+ * legacy singular directory, a declared root that is absent or empty, a
+ * frontmatter block that cannot be read, or a frontmatter block that carries a
+ * YAML merge key.
  *
  * Deterministic, offline and read-only: findings sort by path, then line, then
  * key; two runs over the same tree are identical; no network module and no
@@ -103,25 +106,38 @@ const frontmatterBlock = (text: string): FrontmatterBlock | undefined => {
  */
 const KEY_LINE = /^(?:"([^"]*)"|'([^']*)'|([A-Za-z_][A-Za-z0-9_-]*))\s*:(?:\s|$)/u;
 
-/** The reported line of a parsed key, or the block's first line as a fallback. */
-const keyLine = (block: FrontmatterBlock, key: string): number => {
+/** A YAML merge key (`<<: *anchor` or `<<: [*a, *b]`), quoted or bare. */
+const MERGE_KEY_LINE = /^(?:"<<"|'<<'|<<)\s*:/u;
+
+/** The block's top-level merge-key line, if it carries one; a definition needs none. */
+const mergeKeyOf = (block: FrontmatterBlock): FrontmatterLine | undefined =>
+  block.lines.find((entry) => MERGE_KEY_LINE.test(entry.text));
+
+/**
+ * The reported line of a parsed key: its own line when written directly, else
+ * the line of the merge key that introduced it, else the block's first line.
+ */
+const keyLine = (block: FrontmatterBlock, key: string, mergeLine?: number): number => {
   for (const entry of block.lines) {
     const match = KEY_LINE.exec(entry.text);
     if (match === null) continue;
     const name = match[1] ?? match[2] ?? match[3];
     if (name === key) return entry.line;
   }
+  if (mergeLine !== undefined) return mergeLine;
   return block.lines[0]?.line ?? 1;
 };
 
 /**
  * The parsed top-level keys of a block, or undefined when the block is not a
- * YAML mapping. An empty block parses to no keys, not a layout failure.
+ * YAML mapping. `merge: true` expands `<<` keys exactly as the harness does, so
+ * a key merged into the map is a key of the file. An empty block parses to no
+ * keys, not a layout failure.
  */
 const parsedTopLevelKeys = (block: FrontmatterBlock): readonly string[] | undefined => {
   let parsed: unknown;
   try {
-    parsed = parseYaml(block.text);
+    parsed = parseYaml(block.text, { merge: true });
   } catch {
     return undefined;
   }
@@ -169,6 +185,13 @@ const scanClass = (
       layout.push({ path: file, detail: "the file has no closed frontmatter block" });
       continue;
     }
+    const merge = mergeKeyOf(block);
+    if (merge !== undefined) {
+      layout.push({
+        path: file,
+        detail: `the frontmatter carries a YAML merge key (<<) at line ${merge.line}; a definition states each key directly`,
+      });
+    }
     const keys = parsedTopLevelKeys(block);
     if (keys === undefined) {
       layout.push({ path: file, detail: "the frontmatter block does not parse as a YAML mapping" });
@@ -176,7 +199,7 @@ const scanClass = (
     }
     for (const key of keys) {
       if (!v1Keys.includes(key)) continue;
-      findings.push({ path: file, line: keyLine(block, key), key });
+      findings.push({ path: file, line: keyLine(block, key, merge?.line), key });
     }
   }
   return findings;

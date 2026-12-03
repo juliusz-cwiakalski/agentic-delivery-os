@@ -1,0 +1,432 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-418
+branch: feat/GH-418/harness-current-file-format
+base: main-tools@ece89cdad
+head: 9da938093
+previous:
+  iteration: 1
+  head: e1c66930f
+  status: FAIL
+  blocking: [F-1, F-2, F-3]
+  closed: 19 of 19 as specified
+status: FAIL
+summary: >-
+  Phase 8 (commit 029d1c256) closes every finding iteration 1 named, and each
+  one was re-verified here against its own evidence rather than the phase
+  record: the quoted V1 key is detected and named, the golden is gated
+  against its own V1 maps in CI, the forbidden-literal scan is green, and
+  the runner's exit contract, isolation and cleanup hold on 30 constructed
+  arms. One residual of the F-1 class blocks. The parsed-key path reads
+  frontmatter with the yaml package's default options, which do not expand
+  `<<` merge keys, while the harness's parser does. Reproduced on opencode
+  v2.3.2 in an isolated project: a V1 key, and likewise a V2 `permissions`
+  list, introduced through a merge key is applied by the harness while the
+  invariant exits 0 and the declaration suite passes. That contradicts AC-8
+  and section 5.1.8 as written. The fix is one parser option in three
+  frontmatter readers plus test arms; applied to scratch copies here it
+  closes every spelling with no false positive on the clean tree. A second
+  finding blocks: the aggregate `pnpm test` is red at the reviewed head.
+  Phase 3 changed the bytes of two files whose digests a structure test
+  pins (the path move AC-16 requires) without re-pinning them, so AC-20 is
+  not met. It was latent since phase 3; neither the lane nor the iteration-1
+  review ran the aggregate. Every other member of the 18-member `pnpm check`
+  chain exits 0. The other new findings are low or info. The plan was not
+  edited by this review; the ordered list below is for the PM to fold into
+  plan phase 9.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 2
+  info: 2
+spec_compliance: FAIL
+plan_compliance: PASS
+blocking: [F-20, F-25]
+findings:
+  - id: F-20
+    severity: high
+    confidence: high
+    category: security
+    location: scripts/checks/v1-frontmatter.ts:124
+    message: >-
+      The parsed-key path calls `parseYaml(block.text)` with the yaml
+      package's default options, which do not expand `<<` merge keys (the
+      block `x: &a` / `  tools:` / `<<: *a` parses to the keys `x` and
+      `<<`), while the harness reads frontmatter through gray-matter and
+      js-yaml, whose merge type is compiled into the binary
+      (`tag:yaml.org,2002:merge`). Reproduced on opencode v2.3.2 in an
+      isolated, definitions-only project with the unmutated control green:
+      with a merged `tools` block on coder.md the harness resolves
+      `webfetch|*|deny` for coder and the invariant exits 0. Three
+      spellings reproduce it (alias, direct anchor, and a merged
+      `permission` giving `read|*.env|allow`), and the sequence form
+      `<<: [*a, *b]` passes the invariant too. The same default sits in the
+      declaration suite's three file readers
+      (tests/checks/agent-declaration-surface.test.ts:97, :142, :202), so a
+      merged V2 `permissions` list also passes: with two rules merged into
+      coder.md the harness applies `read|*.env|allow` and `edit|*|deny`
+      while the invariant exits 0 and the declaration suite passes 29 of
+      29. The command class shares the parser path (a merged `subtask` on
+      check.md: 0 violations). This contradicts the source header ("caught
+      exactly as the harness reads it"), section 5.1.6 (detection of
+      top-level keys), AC-8 (a V1 key injected into any file exits 1) and
+      section 5.1.8 with AC-12 (the file's permissions compared as
+      declared). Likelihood is lower than the quoted form: no author or
+      emitter produces a merge key by accident, so this is a
+      deliberate-bypass residual rather than an accidental one. The impact
+      and the CI evidence are the same as F-1's, which is why it blocks.
+    suggestion: >-
+      Parse with `{ merge: true }` in the invariant
+      (`parseYaml(block.text, { merge: true })`) and in the declaration
+      suite's three frontmatter readers. Applied to scratch copies here,
+      the invariant names `tools` and `subtask` for every merge spelling,
+      the declaration suite names coder ("a non-declaring agent carries
+      permissions"), and the clean tree stays at 0 of 45. Preferably also
+      report a `<<` key in definition frontmatter as a `definition.layout`
+      finding, since it has no legitimate use here, and report the `<<:`
+      line for a merged key (today the fallback reports the block's first
+      line). Add arms for the alias, direct-anchor and sequence spellings
+      in each file class, and for a merged `permissions` on a
+      non-declaring agent. Through the doc-sync route, state the detection
+      scope on feature-agents-and-commands.md (top-level keys as the
+      harness reads them: bare, quoted, flow mapping or merged).
+    ac: [AC-8, AC-12, AC-2]
+    plan_phase: 8
+    spec_refs: [F-6, F-8, NFR-3, NFR-5, NFR-7, "section 5.1.6", "section 5.1.8"]
+    blocking: true
+    evidence: >-
+      Production resolution world (opencode v2.3.2, runner `--project` on
+      definitions-only copies; control-untouched `ok`, 33 resolved): quoted
+      `"tools":` -> invariant exit 1 naming coder.md:10 (F-1 closed); merge
+      alias, direct anchor and merged `permission` -> invariant exit 0 with
+      `webfetch|*|deny` or `read|*.env|allow` applied; merged V2
+      `permissions` -> invariant exit 0, declaration suite 29 pass,
+      `read|*.env|allow` and `edit|*|deny` applied. yaml 2.9.1: `parse(src)`
+      gives keys `[x, <<]`; `parse(src, { merge: true })` gives `[x,
+      tools]`. With the option on scratch copies: V1 alias, sequence
+      (`prompt` and `tools`), explicit `!!merge` tag and a command
+      `subtask` are each named; unmutated mirror 0 of 45 and 14 of 14. 20
+      further frontmatter constructs were tested (escaped key, explicit
+      key, anchor on a key, trailing spaces, inline comment, duplicate
+      keys, document end, tab indent, scalar document, empty block,
+      comment-only block): every non-clean form other than the merge family
+      is already a finding.
+    suppressed: false
+    published_url: null
+
+  - id: F-25
+    severity: high
+    confidence: high
+    category: gate-regression
+    location: tests/structure/provider-surface.test.ts:290
+    message: >-
+      `pnpm test` exits 1 at the reviewed head (14271 pass, 4 skip, 1 fail)
+      on TC-PROFILE-033, "the legacy hook and its regression suite are
+      byte-unchanged". That test pins SHA-256 digests of
+      `scripts/ceo-loop.sh` and `scripts/.tests/test-hook-regression.sh`.
+      Both pinned digests equal the blobs at the base `ece89cdad`, so the
+      test passed there. Phase-3 commit 74c834161 changed both files (three
+      tokens, `.opencode/agent/ceo.md` to `.opencode/agents/ceo.md`, which
+      AC-16 requires and phase 3's scope declares) and neither digest was
+      re-pinned: `scripts/ceo-loop.sh` is now `a2211428...` against the pin
+      `ca99df7e...`, and the regression suite is `a5f10f71...` against the
+      pin `67584d6f...`. The failure reproduces in isolation, the pinning
+      test is untouched by the branch, and CI runs the same `pnpm test`, so
+      `pnpm check` and CI are red and AC-20 is not met. The test was already
+      red at the iteration-1 head. Iteration 1 ran only the changed-suite
+      batch and phase 8 ran no aggregate by design, so the lane reached
+      review twice without it.
+    suggestion: >-
+      Re-pin both digests in `LEGACY_HOOK_FILES` to the delivered bytes,
+      after confirming as done here that the edits are path-only, and state
+      the sanctioned exception in the test's comment (the hook stays
+      byte-unchanged for the surface-rewiring work; this change's
+      definition-path move is the recorded exception). Do not revert the two
+      edits: AC-16 requires them. Add the test file to plan phase 9's scope
+      with a verify line for it, and run the full `pnpm test` (about 27
+      minutes on this host) before the phase's quality-gates step.
+    ac: [AC-20, AC-16]
+    plan_phase: 3
+    spec_refs: ["section 16.1", "section 16.2"]
+    rules: [".ai/rules/typescript.md section 9"]
+    blocking: true
+    evidence: >-
+      Pinned digests at HEAD and at the base: `ca99df7e1134d9dba...` and
+      `67584d6fccc79b5e02...`. Blob of `scripts/ceo-loop.sh`: `ca99df7e...`
+      at `ece89cdad`, `a2211428...` at HEAD and in the working tree. Blob
+      of `scripts/.tests/test-hook-regression.sh`: `67584d6f...` at
+      `ece89cdad`, `a5f10f71...` at HEAD. `git diff --stat ece89cdad..HEAD`
+      on the two files and the pinning test: two files changed (1 and 2
+      lines), the test untouched; the commit is 74c834161. Word diff: three
+      tokens, all `agent/ceo.md` to `agents/ceo.md`. Isolated run of the
+      test: 0 pass, 1 fail, Expected `ca99df7e...`, Received `a2211428...`.
+      Full `pnpm test` over the tree at head 9da938093: exit 1, 14271 pass,
+      4 skip, 1 fail across 1688 files in 1605 s. The other 17 members of
+      the `pnpm check` chain each exit 0 when run on their own.
+    suppressed: false
+    published_url: null
+
+  - id: F-21
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-spec.md:673
+    message: >-
+      After the F-11 correction the `feature-delivery-lifecycle.md` row of
+      section 16.1.1 still requires `.opencode/commands/`, but the page
+      states no command path: 0 occurrences at the base and at HEAD (it
+      carried `.opencode/agent/` 10 times, now `.opencode/agents/` 10
+      times). The rule's own sentence says a required phrase applies to a
+      page that states that surface, and AC-17 reads "contains its required
+      phrases", so TC-GH418-035 step 2 cannot pass for this row although
+      its section 10 row records Pass. Every other row that requires
+      `.opencode/commands/` has it on its page (3 to 6 occurrences).
+    suggestion: >-
+      Drop `".opencode/commands/"` from that row's required cell and extend
+      the pm-notes F-11 note with the reason: the page never stated the
+      command surface.
+    ac: [AC-17]
+    plan_phase: 8
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-22
+    severity: info
+    confidence: high
+    category: documentation
+    location: doc/spec/features/feature-agents-and-commands.md:221
+    message: >-
+      The corrected declaration-surface row ends "gated by the CI test
+      added with this change". "This change" has no referent on a
+      system-spec page once the change merges, so the sentence narrates
+      history instead of stating the current truth. Its substance is
+      accurate.
+    suggestion: >-
+      Through the doc-sync route: "gated by a CI test in the same suite".
+      It can ride the doc-sync edit F-20 asks for.
+    ac: [AC-17]
+    plan_phase: 7
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-23
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/checks/agent-resolution/fixture.ts:355
+    message: >-
+      `asRules` and `asRoster` skip an element that is not an object or
+      lacks a string field without a finding, so a malformed harness output
+      is neither exit 3 nor a mismatch. Reproduced with the real v2.3.2
+      roster captured and replayed through a stub: the faithful replay
+      exits 0; with one string and one id-less object appended the run
+      still exits 0 ("33 resolved", no finding); with a non-rule element
+      placed at the head of reviewer's permissions the run still exits 0.
+      The exit contract (section 5.1.7, AC-11, NFR-6) makes a parse
+      failure exit 3. The duplicate-id check is correct on the same roster
+      (exit 3 naming coder).
+    suggestion: >-
+      Fail with exit 3 naming the roster index or the agent when an element
+      is dropped, in both parsers, and add one stub arm. Low: only a harness
+      schema drift or a harness bug produces such an element.
+    ac: [AC-11, AC-22]
+    plan_phase: 4
+    spec_refs: [NFR-6, "section 5.1.7 exit contract"]
+    blocking: false
+    suppressed: false
+    published_url: null
+
+  - id: F-24
+    severity: info
+    confidence: high
+    category: testing
+    location: tests/checks/agent-resolution-fixture.test.ts:268
+    message: >-
+      The import allow-list matches `^import ... from "...";` and bare
+      `^import "...";` only. Run on the suite's own regexes,
+      `export { x } from "node:fs"`, `export * from "node:path"`,
+      `await import("node:fs")` and an indented `import` all give an empty
+      list, so each would pass "its source imports nothing". The comparator
+      imports nothing today. This is the residual of the F-16 allow-list.
+    suggestion: >-
+      Anchor on leading whitespace and both keywords (`import` and
+      `export`) and also refuse `import(`, or let Biome's `noNodejsModules`
+      own the rule. Optional.
+    rules: [".ai/rules/typescript.md section 9"]
+    plan_phase: 8
+    blocking: false
+    suppressed: false
+    published_url: null
+
+prior_findings:
+  note: >-
+    Iteration-1 findings re-verified on head 9da938093 against each one's
+    own evidence. CLOSED means every element the finding named is met; a
+    residual of the same class is listed as a new finding, never folded
+    into the closed one.
+  F-1: { status: CLOSED, residual: F-20, evidence: "Quoted tools, quoted permission and quoted subtask detected by the parsed-key path (unit arms and direct runs); unparseable blocks (unterminated flow, scalar document, duplicate key, document end, tab indent) are layout findings; live tree 45 files, 0 violations, identical twice; the probe on a copied coder.md exits 1 naming coder.md:10 and tools. Confirmed in the production resolution world: the quoted form is applied by the harness and flagged by the invariant." }
+  F-2: { status: CLOSED, evidence: "bun run scripts/checks/forbidden-literals.ts exit 0; pnpm check:forbidden-literals exit 0. Standalone brand-literal occurrences under doc/spec: 83 at the base, 84 at the iteration-1 head, 83 at HEAD, so the branch adds none. The doc-sync label rule now carries the brand literal beside the two invariant labels." }
+  F-3: { status: CLOSED, evidence: "Mutation in a copied tree: golden and file widened identically (equality confirmed independently) fails naming reviewer at the recompute gate, where iteration-1's PROBE-B passed; an agent file with no golden entry fails naming it; a rebound command agent and a flipped command subagent fail by name. The suite is discovered by CI (bunfig root, pnpm test). Section 10 rows for TC-005, TC-009 and the system-spec row state what the suites assert." }
+  F-4: { status: CLOSED, evidence: "run() maps a non-FixtureExit error to exit 3 with one line and no stack: ENOENT on a checkout without .opencode/agents and ENOTDIR for a file passed as --project, one line each. Malformed, empty, non-object, agent-less, declaring-less and entry-malformed goldens all exit 3 with one line. The mismatch code appeared only for genuine mismatches." }
+  F-5: { status: CLOSED, evidence: "AC-13, section 5.1.9 and section 16.2 state plural global destinations only and that --local installs no definition; the factual basis holds (the local copy lists carry no .opencode entry; agent_src and command_src are consumed only by install_global_files). Help row, TC-025, the changeset body and the spec page agree. The two local help assertions are replaced by one negative row check; test-install 64 of 64. Ruling recorded as a decision note." }
+  F-6: { status: CLOSED, evidence: "Session removed in a finally block. The count of gh418-agent-resolution-* trees under /tmp stayed at 30 (all pre-remediation, newest 2026-12-03T11:06Z) across about 45 runs of mine, including failing arms and --project arms." }
+  F-7: { status: CLOSED, evidence: "MAX_BUFFER of 64 MiB is passed to both spawnSync calls (the roster and the version call)." }
+  F-8: { status: CLOSED, residual: F-23, evidence: "A missing copied body is a finding (suite arm); malformed, empty and vacuous goldens exit 3 (direct runs); a duplicated resolved id exits 3 naming the id, verified on the real roster as well as the stub." }
+  F-9: { status: CLOSED, evidence: "Roots are realpath-resolved before the isolation checks: a symlink to the checkout passed as --project or as --scratch is refused with exit 3, as is a scratch under the checkout's .opencode. Environment allow-list verified from the child's own env dump: only HOME, OPENCODE_DB, PATH, TERM and the four scratch XDG roots arrived; ambient OPENCODE_CONFIG, OPENCODE_CONFIG_DIR, OPENCODE_DB, HOME, TMPDIR and a planted secret did not. --mutate stops at the first argument starting with -- (unit arm and full runs)." }
+  F-10: { status: CLOSED, evidence: "All eight listed sites are replaced (v1-frontmatter.ts 75 and 124, compare.ts 173, fixture.ts 116, 355 and 420, agent-declaration-surface.test.ts 67 and 143). No net-new casts: fixture.ts keeps the same six validate-once Record narrowings that iteration 1 did not list." }
+  F-11: { status: CLOSED, residual: F-21, evidence: "Both row dispositions are applied in the spec and recorded in a pm-notes note; the cli-entrypoint row is removed and the page is no longer required (it is unchanged on the branch); line 95 of the agents-and-commands page states the body comparison against the copied body; line 221 states the golden comparison." }
+  F-12: { status: CLOSED, evidence: "Ratified as a recorded amendment in a pm-notes decision note; the plan records the ruling." }
+  F-13: { status: CLOSED, evidence: "The premium-tier example shows its optional rules as commented items of the one permissions list; the file has 4 top-level permissions keys (its own plus three examples) and no commented second key. The plugin counterpart was regenerated in the same commit; test-build-claude-plugin 16 of 16 including the fresh-build comparison; 46 files." }
+  F-14: { status: CLOSED, evidence: "missingGovernedRoots is computed once inside scanRoot and returned in failures on all three exits; the CLI reads outcome.failures only; the suite asserts through scanRoot; vocabulary-prose 82 files, 0 occurrences." }
+  F-15: { status: CLOSED, evidence: "run_global_uninstall passes HOME under its scratch base and creates it; test-uninstall 37 of 37." }
+  F-16: { status: CLOSED, residual: F-24, evidence: "The passing corner carries a system and a body; the purity check is a positive import allow-list with an empty list; no Date.now remains in the four suites; the 5 s budget is kept by the test plan's duration-table row for TC-GH418-010 and TC-GH418-040." }
+  F-17: { status: NO_ACTION, evidence: "Info in iteration 1; the file and its reader are untouched by the branch." }
+  F-18: { status: NO_ACTION, evidence: "Info in iteration 1; recorded in the pm-notes; the range gate passes (30 commits, 0 offending)." }
+  F-19: { status: NO_ACTION, evidence: "Info in iteration 1; recorded in the pm-notes; the 17 files are the population F-20 applies to." }
+
+ac_mapping:
+  AC-1: { verdict: PASS, evidence: "Unchanged since iteration 1; 45 files scanned" }
+  AC-2: { verdict: PASS, findings: [F-20], evidence: "Delivered tree: 0 of 45, no V1 key; the gate that protects it has the merge-key residual" }
+  AC-3: { verdict: PASS, evidence: "Per-command equality; now also bound in CI: a rebound agent and a flipped subagent each fail by name" }
+  AC-4: { verdict: PASS, evidence: "CI asserts every golden expectedRules equals the recompute of its own maps; PROBE-B fails naming reviewer" }
+  AC-5: { verdict: PASS, evidence: "Unchanged" }
+  AC-6: { verdict: PASS, evidence: "Unchanged" }
+  AC-7: { verdict: PASS, evidence: "Unchanged" }
+  AC-8: { verdict: FAIL, findings: [F-20], evidence: "Bare, quoted, escaped, explicit-key, anchored-key and flow forms exit 1 with file, line and key; a V1 key introduced through a merge key exits 0 while the harness applies it" }
+  AC-9: { verdict: PASS, evidence: "Unchanged; the invariant is its own step in the ts-invariants job (ci.yml:287); ci-wiring suite green" }
+  AC-10: { verdict: PASS, evidence: "Acceptance arm exit 0 on opencode v2.3.2, reproduced several times today (33 resolved, 25 golden, 8 declaring)" }
+  AC-11: { verdict: PASS, findings: [F-23], evidence: "Exit contract holds on 30 constructed arms (0, 1, 2, 3); a malformed roster element is dropped silently instead of exiting 3" }
+  AC-12: { verdict: FAIL, findings: [F-20], evidence: "Golden gated against its own maps; files enumerated; commands bound; a merged permissions list on a non-declaring agent passes the suite while the harness applies it" }
+  AC-13: { verdict: PASS, evidence: "AC corrected per the F-5 ruling; help, suite and page agree; 64 of 64" }
+  AC-14: { verdict: PASS, evidence: "Unchanged" }
+  AC-15: { verdict: PASS, evidence: "Unchanged; fresh build equals the committed plugin; 46 files" }
+  AC-16: { verdict: PASS, findings: [F-25], evidence: "Unchanged; vocabulary root coverage now on one code path. The two consumer edits AC-16 requires are the ones F-25's stale pins were not updated for" }
+  AC-17: { verdict: PASS_WITH_GAP, findings: [F-21, F-22], evidence: "No stale phrase; one required phrase over-claimed on a page that does not state the surface" }
+  AC-18: { verdict: PASS, evidence: "Unchanged" }
+  AC-19: { verdict: PASS, evidence: "One permissions list per example; TC-036 green" }
+  AC-20: { verdict: FAIL, findings: [F-25], evidence: "Both forbidden-literal scans exit 0 and 17 of the 18 aggregate members are green on their own, but pnpm test exits 1 on the stale byte pins, so pnpm check and CI are red" }
+  AC-21: { verdict: PASS, evidence: "Unchanged; the phase-8 toolsmith edit stays inside its declared exception" }
+  AC-22: { verdict: PASS, findings: [F-23, F-24], evidence: "Comparator imports nothing; subdirectory outside the gates; exit contract holds except for a dropped roster element" }
+  AC-23: { verdict: PASS, evidence: "Unchanged" }
+  AC-24: { verdict: PASS, evidence: "37 of 37; the destructive call is safe by construction" }
+
+plan_mapping:
+  phase_1: { verdict: DONE, evidence: "Unchanged since iteration 1" }
+  phase_2: { verdict: DONE, evidence: "Unchanged since iteration 1" }
+  phase_3: { verdict: DONE_WITH_FINDINGS, findings: [F-25], evidence: "Executed as declared; the consumer sweep changed two byte-pinned files and the pinning test is in no phase's scope" }
+  phase_4: { verdict: DONE_WITH_FINDINGS, findings: [F-23], evidence: "Iteration-1 findings on this phase are closed; one new low on the harness-output parser" }
+  phase_5: { verdict: DONE, evidence: "Unchanged since iteration 1" }
+  phase_6: { verdict: DONE, evidence: "The phase-6 amendment is ratified (F-12)" }
+  phase_7: { verdict: DONE_WITH_FINDINGS, findings: [F-22], evidence: "Green now; F-2 closed; one info on wording" }
+  phase_8: { commit: "029d1c256, 701f52d2f, 9da938093", verdict: DONE_WITH_FINDINGS, findings: [F-20, F-21], evidence: "Every exit criterion of the phase is met as written; the remediation's parsed-key path is where the merge-key residual lives" }
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  scope_audit: "21 changed paths since the iteration-1 head; 20 inside the phase-8 declaration (19 files plus the .ados-claude folder); the 21st is the plan file that declares the phase, carried in the same commit and disclosed in the pm-notes as scopeDrift. plan diff answers input.value.rejected in this lane (as in iteration 1); a fallback matcher was used."
+  plan_validate: "valid, readyForDevelopment true"
+  lifecycle_state: "phases 1 to 7 complete; review_fix open (this iteration)"
+
+test_coverage_gaps:
+  - "No arm for a V1 key or a permissions list introduced through a YAML merge key, in either file class (F-20)"
+  - "No arm for a malformed element in the harness roster or in a rule list (F-23)"
+  - "The purity allow-list does not see re-exports, dynamic imports or indented imports (F-24)"
+  - "TC-GH418-040 (aggregate and CI): phase 8 ran no pnpm test or pnpm check by design; this review ran the aggregate for the first time on the branch and found F-25"
+  - "TC-GH418-029 CI half is post-merge evidence"
+
+verified_independently:
+  - "Invariant: live tree 45 files, 0 violations, byte-identical twice; 24 frontmatter constructs probed directly; quoted probe on a copied coder.md exits 1 naming coder.md:10 and tools"
+  - "Production resolution world on opencode v2.3.2 (binary unchanged, mtime 2026-11-18): acceptance arm exit 0; quoted form flagged and applied; three V1 merge spellings and one V2 merge applied by the harness and missed by both CI gates"
+  - "Declaration suite by mutation in a copied tree: PROBE-B, unlisted agent file, rebound command agent, flipped command subagent each fail by name"
+  - "Runner: 30 constructed arms with a stub harness (golden guards, argument errors, unexpected exceptions, isolation through symlinks, a child-environment dump, roster classification on the real roster, the missing binary with and without --allow-skip); the session count under /tmp never moved from 30"
+  - "Suites: the three new suites 43 of 43; the changed batch 41 of 41; test-build-claude-plugin 16 of 16; test-install 64 of 64; test-uninstall 37 of 37"
+  - "Static checks: v1-frontmatter, forbidden-literals (plain and pnpm), privacy-literals, prompt-conformance, vocabulary-prose, harness-seat-binding, ci-topology, ci-bindingness, script-surface, new-code-naming, namespace-tree, help-guide-coverage, changesets-group, changeset-precheck, pnpm lint, pnpm format:check, pnpm typecheck all exit 0; git diff --check clean; lint-commit-range PASS"
+  - "plan validate GH-418 valid; phase-8 scope audit 21 paths, 0 substantive deviations"
+  - "Full pnpm test over the tree at head 9da938093 (started 12:52Z from a clean tree, 1605 s): exit 1, 14271 pass, 4 skip, 1 fail (F-25); the five chain members that run after pnpm test (boundaries, allowlist-tripwire, memory, id-prefix-register, exports-parity) each exit 0, so all 17 other members are green"
+
+remediation:
+  note: >-
+    Ordered for the PM to fold into plan phase 9. The plan was not edited by
+    this review, as in iteration 1. Two steps block and both are small; the
+    rest can ride the same phase. Edits under .opencode are not needed.
+    doc/spec pages go through the doc-sync route; the spec row and the
+    phase-9 scope are PM edits. Scope note: at 13:22Z the working tree
+    already carried uncommitted phase-9 edits by the lane (the plan with
+    phase 9 appended, the invariant, the declaration suite and the
+    agents-and-commands page). They are outside the reviewed head, were not
+    reviewed here, and do not include the file F-25 names, so phase 9 as
+    drafted would still end at a red aggregate.
+  steps:
+    - order: 1
+      finding: F-25
+      owner: "pm, coder"
+      action: >-
+        PM: add `tests/structure/provider-surface.test.ts` to phase 9's
+        scope with a verify line for it. Coder: re-pin both digests in
+        `LEGACY_HOOK_FILES` to the delivered bytes and state the sanctioned
+        exception in the comment. Keep the two path edits.
+      verify: >-
+        `bun test tests/structure/provider-surface.test.ts` green, then the
+        full `pnpm test` green, before the phase's quality-gates step.
+    - order: 2
+      finding: F-20
+      owner: coder
+      action: >-
+        Pass `{ merge: true }` to the three frontmatter parsers that read
+        definition files as the harness does: `parsedTopLevelKeys` in
+        scripts/checks/v1-frontmatter.ts and `frontmatterOf` plus the two
+        `validate` sites in
+        tests/checks/agent-declaration-surface.test.ts. Optionally report a
+        `<<` key as a `definition.layout` finding and the `<<:` line for a
+        merged key. Add arms: alias, direct-anchor and sequence spellings
+        for an agent key and a command key, and a merged `permissions` on a
+        non-declaring agent named by the declaration suite.
+      verify: >-
+        The invariant and the three suites green on the clean tree (0 of
+        45); on scratch copies the invariant exits 1 for each merge
+        spelling in both classes and the declaration suite names the agent;
+        and, on the reference host, the runner's `--project` arm on a copy
+        with a merged `tools` block still shows the harness applying the
+        rule, so the closure is proven in the production resolution world,
+        not only against the parser.
+    - order: 3
+      finding: "F-20, F-22"
+      owner: doc-syncer
+      action: >-
+        On feature-agents-and-commands.md, state the invariant's detection
+        scope (top-level keys as the harness reads them: bare, quoted, flow
+        mapping or merged) and reword "the CI test added with this change"
+        to a current-state phrase. One doc-sync edit, landed by @coder.
+    - order: 4
+      finding: F-21
+      owner: pm
+      action: >-
+        Drop `".opencode/commands/"` from the required cell of the
+        feature-delivery-lifecycle.md row in section 16.1.1, and extend the
+        pm-notes F-11 note with the reason.
+    - order: 5
+      finding: F-23
+      owner: coder
+      action: >-
+        Make `asRules` and `asRoster` fail with exit 3, naming the roster
+        index or the agent, when an element would be dropped; add one stub
+        arm. Low; may ride the same phase or be recorded as a follow-up.
+    - order: 6
+      finding: F-24
+      owner: coder
+      action: >-
+        Widen the purity allow-list regex to leading whitespace, `export`
+        and `import(`. Info; optional.
+    - order: 7
+      finding: re-verify
+      owner: coder
+      action: >-
+        Re-run the pinning test, the three new suites, the changed-suite
+        batch, forbidden literals, privacy-literals, plan validate GH-418,
+        the merge-key probes and the full `pnpm test`, then hand over to
+        review iteration 3.
+next_step: CALL_CODER
+reviewed_at: 2026-12-03T13:27:00Z
