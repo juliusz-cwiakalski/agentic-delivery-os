@@ -907,3 +907,38 @@ notes:
       is not an object".
     type: info
     date: "2026-12-03"
+  - text: >-
+      PLAN PHASE 9 COMPLETE (Code Review Remediation, Iteration 2) — commit
+      a7715cbb1, one commit through the `commit` primitive, message subject
+      composed by the primitive ("docs(GH-418): update
+      doc/changes/2026-12/2026-12-02--GH-418--harness-cu…", the known
+      template-subject behaviour F-18 records). The commit also carries plan
+      revision 1.6, which appends phase 9, and the review artifact
+      `code-review/review-iter-2.yaml`; the primitive staged the plan and
+      reported it as scopeDrift (it is the plan that declares this phase). Every
+      other path is inside the phase's declared scope. VERIFY RESULTS, all 14
+      lines run on this tree: (1) the harness is opencode v2.3.2 inside the
+      pinned window; (2) the invariant reports 45 definition file(s) scanned, 0
+      violation(s); (3) the merge-key probe on a scratch copy exits 1 naming
+      coder.md, tools, check.md and subtask plus two `definition.layout` merge
+      findings, and the runner's `--project` arm on the same copy exits 1 naming
+      coder and `webfetch|*|deny`, so the harness applies the merged rule and the
+      invariant flags it; (4) the three new suites are 48/48 (v1-frontmatter,
+      agent-declaration-surface, agent-resolution-fixture); (5) the captured
+      v2.3.2 roster (33 resolved) replayed faithfully exits 0 and the same
+      roster with a string and an id-less object appended exits 3 naming roster
+      element 33; (6) `forbidden-literals` (plain and `pnpm
+      check:forbidden-literals`) and `privacy-literals` exit 0; (7)
+      `doc-conformance` is 66/66; (8) the page carries no "added with this
+      change" and its V1-frontmatter line states the merge scope; (9) the
+      §16.1.1 `feature-delivery-lifecycle.md` row no longer requires
+      ".opencode/commands/"; (10) `pnpm typecheck`, (11) `pnpm lint` and (12)
+      `pnpm format:check` exit 0 (lint's 149 warnings are pre-existing
+      repository-wide and the five changed files are clean); (13) `plan
+      validate GH-418` is `valid` with `readyForDevelopment: true`; (14) `git
+      diff --check` is clean. `jaiship lint GH-418` answers `conforms`. No
+      `pnpm test` or `pnpm check` ran inside this phase; no gate is bypassed,
+      skipped, loosened or allowlisted, and no workflow file or pin changed. The
+      tree is handed to review iteration 3.
+    type: info
+    date: "2026-12-03"
