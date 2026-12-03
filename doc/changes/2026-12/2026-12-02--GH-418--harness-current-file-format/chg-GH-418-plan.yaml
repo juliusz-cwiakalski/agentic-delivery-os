@@ -2,6 +2,70 @@
 # GH-418: M4-S47: Agent and command definitions move to the harness's current
 # file format
 #
+# Plan revision v1.3 (2026-12-03): the DoR iteration-2 remediation
+# (readiness-review/readiness-iter-2.md, NOT_READY; its findings 1 to 9 are
+# closed here, 7 being test-plan side and only recorded), aligned to
+# chg-GH-418-spec.md revision 1.4 (24 ACs, NFR-1..NFR-11, DEC-1..DEC-12) and
+# chg-GH-418-test-plan.md revision 1.4 (43 TCs; NFR-11 is TC-GH418-043's),
+# both read in the working tree at authoring time. Phase ids, order, kinds,
+# `dependsOn` edges, interactions and the 202 declared scope entries (201
+# files and 1 folder) are unchanged; no path is added or removed. Counts
+# after this revision: 24 ACs, 43 TCs, 202 scope entries. Changelog, each
+# row naming the finding it closes:
+#   - F1 (critical): THE UNINSTALLER CARVE-OUT. Phase 3 no longer applies
+#     the blanket "no singular destination" checks to `scripts/uninstall.sh`
+#     and `scripts/.tests/test-uninstall.sh`: both are excluded by basename
+#     from the widened sweep (phase 3 and phase 7), and a new check proves
+#     that every singular reference in `scripts/uninstall.sh` is a by-name
+#     removal target over `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES` from the
+#     prior singular `agent/`/`command/` directories, or documentation, and
+#     never a source read, directly or through a variable derived from it.
+#     The permitted carriers of a singular destination are stated once
+#     (DECLARATION DISCIPLINE): the invariant and its test (detectors) and
+#     the uninstaller pair (removal targets). The exit criterion's clause
+#     "carries no singular destination" and the "only files allowed"
+#     wording are replaced by the carve-out.
+#   - F2 (critical): THE MIXED-FORMAT SPLIT. Phase 6 runs two arms through
+#     `--project`: 3a, the singular `permission:` array, which the harness
+#     drops (exit 1 on the missing roster agent), and 3b, V1 `tools` beside
+#     a V2 key, which the harness reads as V2 with the V1 fields ignored
+#     (the agent resolves with the skeleton; exit 1 on the declared block
+#     naming `reviewer` and the first golden rule it did not load). Arm 3b
+#     also runs in the phase-4 smoke. O-10 is corrected. A non-matching
+#     `--mutate` target is exit 3 in the runner contract, with a smoke line.
+#   - F3 (major): THE SCRATCH ROOT. The runner takes `--scratch <dir>` with
+#     the fixed default `/tmp`, rejects with exit 3 any root inside the
+#     repository or under an ancestor `.opencode`, and never consults
+#     `os.tmpdir()` unchecked. Every phase-4 and phase-6 fixture line sets
+#     `TMPDIR=/tmp` and creates its scratch with `mktemp -d -p /tmp`,
+#     because this lane exports `TMPDIR` inside the checkout; a line proves
+#     the rejection with a root under the checkout. The ancestor check is in
+#     the phase-4 and phase-6 exit criteria.
+#   - F4 (minor): the comparator's FOURTH input is the definition bodies
+#     copied into the scratch project; the `system` oracle compares the
+#     trimmed copied body, never a golden body (the golden carries none).
+#   - F5 and F6 (minor): the comparator arms are SIX DISTINCT paths (a
+#     removed rule, the V1-fields-ignored skeleton, a dropped file, an
+#     ambient id, a changed mode, a changed body) plus the N = 0 passing
+#     corner; no implementation shape is asserted; NFR-11 is traced to
+#     TC-GH418-043 in the ledger and the phase-7 record.
+#   - F8 and F9 (nits): the duplicate `git diff --check` in phase 7 is
+#     removed; the nil delta of `id-prefix-register-binding` is "proven by
+#     the verify line"; the stale spec-slip bullet is gone (the spec's
+#     section 18 now says phase 5); phases 4 and 6 carry a verify line that
+#     no process with its working directory or command line under a scratch
+#     root survives the acceptance run, and the runner's post-run process
+#     check is in the contract; the exit-3 stub arm joins the phase-4 smoke;
+#     an absent resolved `hidden` counts as `false`; the runner always
+#     writes `control.md` into the selected project.
+#   - Sweep mechanics (a defect found while re-cutting the lines, not a
+#     finding): the widened sweep reads tracked and untracked-not-ignored
+#     files (`git grep --untracked` with pathspec excludes) instead of a
+#     filesystem grep, which also scanned the git-ignored
+#     `packages/*/dist/**` build output and would have failed on a stale
+#     build; the line passes only on grep's no-match exit and fails closed
+#     on an error.
+#
 # Plan revision v1.2 (2026-12-03): the DoR iteration-1 remediation
 # (readiness-review/readiness-iter-1.md, NOT_READY; findings 1 to 8, 10 and
 # the plan half of 11 are closed here, 9 and 12 are spec-side), aligned to
@@ -151,13 +215,17 @@
 #            evidence for the inventory, the permission mapping and the body
 #            comparison)
 #   phase 3  AC-13, AC-16, AC-24: TC-GH418-023..026 (bash), 030..033,
-#            TC-GH418-043 (bash), and the code half of TC-GH418-034
+#            TC-GH418-043 (bash; it is NFR-11's named case, the
+#            uninstaller's product-only removal), and the code half of
+#            TC-GH418-034
 #   phase 4  AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-12, AC-19, AC-22, AC-23:
 #            TC-GH418-001..022 (authored and run; TC-GH418-005's file half;
-#            TC-GH418-019..021 as six failures and one passing corner),
+#            TC-GH418-019..021 as six distinct arms and one passing corner),
 #            036, 041, 042; plus the smoke run of the runner (the
-#            acceptance, `--mutate`, missing-binary and `--allow-skip` arms
-#            of TC-GH418-017 and TC-GH418-018, as evidence, not as the case)
+#            acceptance, `--mutate`, missing-binary, `--allow-skip`,
+#            dropped-file, V1-fields-ignored, exit-3 stub, non-matching
+#            `--mutate` and scratch-rejection arms of TC-GH418-017 and
+#            TC-GH418-018, as evidence, not as the case)
 #   phase 5  AC-15: TC-GH418-028 and the local half of TC-GH418-029
 #   phase 6  AC-10, AC-11: TC-GH418-017, 018 (reference host: the full
 #            control-block oracle and the 0/1/2/3 exit contract)
@@ -274,6 +342,18 @@
 #     path (revision 1.2, finding 3); the readiness sweep of the tree found
 #     no other undeclared consumer once the pattern was widened to
 #     `opencode/(agent|command)([^a-zA-Z]|$)`.
+#   - THE CARVE-OUT, stated once (revision 1.3, iteration-2 finding 1; spec
+#     AC-16 and section 5.1.11): the sweep's "no consumer reads a singular
+#     root" forbids a SOURCE READ of a singular destination. The only
+#     permitted carriers of a singular destination are (a) the invariant and
+#     its own test, the DETECTORS of the legacy layout, and (b) the
+#     uninstaller pair, where every singular reference is a BY-NAME REMOVAL
+#     TARGET of a product file over `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES`
+#     from the prior singular `agent/`/`command/` directories, or its
+#     fixture, or documentation. Both classes are excluded from the sweep by
+#     basename, and phase 3 proves the uninstaller's shape by its own check
+#     (every singular reference sits in a `remove_*` function that loops
+#     over a product list, never on a read, directly or through a variable).
 #
 # PLACEMENT NOTES the coder needs (each is a test-plan or tree reading, not a
 # change):
@@ -391,11 +471,13 @@
 #     `subagent: false` sentence.
 #   - N8 (the comparator and the runner, F-7, AC-10, AC-11, AC-22, DEC-11;
 #     the verified harness skeleton of spec section 5.1.7, observed on the
-#     reference host 2026-12-03; revision 1.2, findings 1, 2 and 4):
+#     reference host 2026-12-03; revisions 1.2 and 1.3, the iteration-1
+#     findings 1, 2 and 4 and the iteration-2 findings 2, 3, 4, 6 and 9):
 #     COMPARATOR. `scripts/checks/agent-resolution/compare.ts` is pure (no
 #     `node:fs`, no `node:child_process`, no `Bun.spawn`, no `fetch(`, no
-#     harness call). It takes the resolved-agents JSON, the committed golden
-#     and the scratch home, and returns findings in this order. Roster
+#     harness call). Its FOUR inputs are the resolved-agents JSON, the
+#     committed golden, the scratch home, and the definition bodies copied
+#     into the scratch project; it returns findings in this order. Roster
 #     presence first: every golden id resolves, a missing one is named, so a
 #     file the harness dropped can never pass as a silent N = 0. The closed
 #     set: every resolved id is one of the 25 golden ids, the synthetic
@@ -412,47 +494,76 @@
 #     `expectedRules` element by element after the scratch home prefix is
 #     normalized to `~` on both sides (the harness expands `~/.kube/*` and
 #     `~/.config/gh/*`); for N = 0 the whole `resolved.permissions` equals
-#     `control.permissions`; never `slice(-N)`. `mode` and `hidden` equal the
-#     golden; `steps` equals the golden value or is `null`/undefined; the
-#     trimmed `system` equals the definition body. Effects compare as
-#     `effect` values.
+#     `control.permissions`; never `slice(-N)`. `mode` equals the golden;
+#     `hidden` equals the golden value and an ABSENT resolved `hidden`
+#     counts as `false` (the golden declares none); `steps` equals the
+#     golden value or is `null`/undefined; the trimmed resolved `system`
+#     equals the trimmed body of the definition file COPIED INTO THE
+#     SCRATCH PROJECT (the fourth input: the golden carries no body, and
+#     AC-21's manifest already covers base-commit body identity). Effects
+#     compare as `effect` values. A finding names the agent and the rule
+#     as `action|resource|effect`.
+#     The comparator's test (`tests/checks/agent-resolution-fixture.test.ts`,
+#     TC-GH418-019..022) proves SIX DISTINCT arms, each a different
+#     comparator path, plus one passing corner: (1) a removed rule, a
+#     declared block one rule short, a tail rule where a golden rule is
+#     expected; (2) the V1-fields-ignored skeleton, an agent that resolves
+#     with exactly the 6-rule control block although the golden declares
+#     N greater than 0; (3) a dropped file, a golden id absent from the
+#     resolved roster; (4) an ambient id, a resolved id outside the closed
+#     set; (5) a changed mode; (6) a changed body; and the corner (7) an
+#     N = 0 agent whose array equals the control's, which passes. No
+#     implementation shape (a slice expression, a function name) is
+#     asserted; the `slice(-0)` trap is guarded behaviourally by the corner.
 #     RUNNER. `scripts/checks/agent-resolution/fixture.ts`:
 #     `bun run scripts/checks/agent-resolution/fixture.ts [--golden <path>]
-#     [--project <dir>] [--allow-skip] [--mutate <agent> <action> [resource]
-#     [effect]]`. `--golden` defaults to the repository golden. With no
-#     `--project` the runner creates its own scratch project under the SYSTEM
-#     temp dir (never under `tmp/tmpdir`: an in-repository project has the
-#     checkout's `.opencode` as an ancestor and must fail isolation), copies
-#     `.opencode/agents` there and writes the synthetic `control.md` (mode
-#     `all`, no `permissions`); `--project` names that project instead.
-#     `--mutate` copies the definitions to a scratch project, removes exactly
-#     the named rule from the copied file (action, plus resource and effect
-#     when given; exactly one match, or the invocation fails), runs, and must
-#     exit 1 naming the agent and the rule while the committed golden is
-#     unchanged. The runner points `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
-#     `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `OPENCODE_DB` at scratch
+#     [--project <dir>] [--scratch <dir>] [--allow-skip] [--mutate <agent>
+#     <action> [resource] [effect]]`. `--golden` defaults to the repository
+#     golden. THE SCRATCH ROOT comes from `--scratch <dir>`, default the
+#     fixed POSIX `/tmp`, never from `os.tmpdir()` unchecked: this lane
+#     exports `TMPDIR` inside the checkout, and a project there has the
+#     checkout's `.opencode` (with its per-agent `tools`) as an ancestor.
+#     The runner creates its project, `HOME`, the four `XDG_*` roots and
+#     `OPENCODE_DB` under that root, and rejects with exit 3 (naming the
+#     offending ancestor) any root that is inside the repository or has an
+#     ancestor `.opencode`, whether it came from `--scratch` or from
+#     `--project`. With no `--project` the runner creates the project
+#     itself and copies `.opencode/agents` there; `--project` names a
+#     project instead; either way the runner ALWAYS writes the synthetic
+#     `control.md` (mode `all`, no `permissions`) into the selected
+#     project. `--mutate` copies the definitions to a scratch project,
+#     removes exactly the named rule from the copied file (action, plus
+#     resource and effect when given), runs, and must exit 1 naming the
+#     agent and the rule while the committed golden is unchanged; a target
+#     that matches no rule of that agent is an invocation failure, exit 3.
+#     The runner points `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+#     `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `OPENCODE_DB` at the scratch
 #     directories, invokes `opencode --standalone debug agents` (the flag
 #     before or after the subcommand; `--standalone` is the port mechanism,
-#     so the CLI starts and stops its own service and no process survives),
-#     parses the JSON array, calls the comparator and writes the artifact.
-#     Exit contract: 0 green; 1 mismatch; 2 only when the harness binary is
-#     missing, the only skippable arm (it prints `agent-resolution: harness
-#     binary not found`; `--allow-skip` prints a skip reason and exits 0); 3
-#     for a harness invocation, parse or timeout failure, never skippable
-#     and never reported as a mismatch. It resolves the repository
-#     root from `process.cwd()` and writes its artifact pair under
-#     `tmp/tmpdir/agent-resolution/` relative to that root (the approved,
-#     git-ignored temp root, created when absent); a repository check never
-#     writes a tracked file. Artifact JSON: `schemaVersion:
+#     so the CLI starts and stops its own service), parses the JSON array,
+#     then performs a POST-RUN PROCESS CHECK: a process whose working
+#     directory or command line is under a scratch root is waited for, and
+#     one that survives is named and reported as exit 3. It calls the
+#     comparator and writes the artifact. Exit contract: 0 green; 1
+#     mismatch; 2 only when the harness binary is missing, the only
+#     skippable arm (it prints `agent-resolution: harness binary not
+#     found`; `--allow-skip` prints a skip reason and exits 0); 3 for an
+#     invocation, isolation, parse, process or timeout failure, never
+#     skippable and never reported as a mismatch. It resolves the
+#     repository root from `process.cwd()` and writes its artifact pair
+#     under `tmp/tmpdir/agent-resolution/` relative to that root (the
+#     approved, git-ignored temp root, created when absent); a repository
+#     check never writes a tracked file. Artifact JSON: `schemaVersion:
 #     agent-resolution.v1`, `harnessVersion`, `runDate`, `invocation`,
-#     `roots` (a non-empty array), `control` (`id`, `rules`: the 6),
-#     `builtins` (the resolved built-in ids) and `agents` (25 objects: `id`,
-#     `mode`, `hidden`, `steps`, `declared`, the resolved declared block
-#     after `~` normalization, `prefixEqualsControl`, `tailEqualsControl`);
-#     the Markdown note names the harness version, the run date, the
-#     invocation and the control. Phase 4 smoke-runs the runner; phase 6
-#     preserves the acceptance run's pair and copies it into the change
-#     folder as the recorded evidence before any negative arm runs.
+#     `roots` (a non-empty array of the scratch roots), `control` (`id`,
+#     `rules`: the 6), `builtins` (the resolved built-in ids) and `agents`
+#     (25 objects: `id`, `mode`, `hidden`, `steps`, `declared`, the resolved
+#     declared block after `~` normalization, `prefixEqualsControl`,
+#     `tailEqualsControl`); the Markdown note names the harness version,
+#     the run date, the invocation and the control. Phase 4 smoke-runs the
+#     runner; phase 6 preserves the acceptance run's pair and copies it
+#     into the change folder as the recorded evidence before any negative
+#     arm runs.
 #   - N9 (the four non-vacuity guards, F-11, TC-GH418-030..033):
 #     `scripts/checks/prompt-conformance.ts` takes its roots from the
 #     inventory (`tests/fixtures/prompt-inventory/lifecycle.json`:
@@ -499,13 +610,22 @@
 #     that the two lists equal the delivered definition basenames (the
 #     phase-3 verify line below is the same check run from the repository).
 #     It claims no `install status` (#415, outstanding) or lifecycle
-#     behaviour.
+#     behaviour. Its singular references (the two `legacy_*_dir`
+#     assignments, the help text and the header comment) are removal
+#     targets and documentation, the carve-out of the declaration
+#     discipline: the uninstaller is the one consumer that NAMES a singular
+#     destination on purpose, and the phase-3 removal-target check, not the
+#     sweep, proves what those references are.
 #
 # GATE CONVENTION: narrow `bun test` over the changed suites, `pnpm typecheck`,
 # `pnpm lint`, `pnpm format:check` and the named static checks while working
 # and at every phase boundary. `bun test` lines that create temp roots run
 # with `TMPDIR="$PWD/tmp/tmpdir"` (the repository's approved temp root); the
-# phase-4 smoke lines and the phase-6 fixture lines do NOT, by N8. `pnpm test`
+# phase-4 smoke lines and the phase-6 fixture lines do the opposite, by N8:
+# each sets `TMPDIR=/tmp` explicitly and creates its scratch with
+# `mktemp -d -p /tmp`, and passes `--scratch` or `--project` under `/tmp`,
+# because this lane exports `TMPDIR` inside the checkout and a project there
+# has the checkout's `.opencode` as an ancestor. `pnpm test`
 # is the whole battery and
 # `pnpm check` contains it: neither runs inside a plan phase; `pnpm check`
 # runs once, at lifecycle phase 9 (quality_gates). `pnpm typecheck` covers the
@@ -557,17 +677,18 @@
 #     by-name lists (24 of 25, 17 of 20); spec revision 1.3 carries it as
 #     AC-24, DEC-12, NFR-11 and RSK-10, and test plan revision 1.3 as
 #     TC-GH418-043.
-#   - O-10 (N8, findings 1, 2 and 4): the harness frames every custom
-#     agent's declared rules with a 4-rule prefix and a 2-rule fixed tail,
-#     expands `~`, always resolves 7 built-ins, needs `--standalone` with
-#     scratch `HOME`/XDG/DB roots, and drops a mixed-format file with exit 0;
-#     a file-anchored tail comparison can therefore neither pass nor prove
-#     AC-11. Spec revision 1.3 carries the control-block, golden-anchored
-#     contract and DEC-11.
-#   - Spec slip to reconcile at the next spec touch: section 18 says "phase 3
-#     regenerates the plugin"; this plan regenerates in phase 5 (the spec's
-#     own transient sentence and the test plan agree the plugin is stale
-#     until then).
+#   - O-10 (N8, the iteration-1 findings 1, 2 and 4 and the iteration-2
+#     finding 2): the harness frames every custom agent's declared rules
+#     with a 4-rule prefix and a 2-rule fixed tail, expands `~`, always
+#     resolves 7 built-ins, and needs `--standalone` with scratch
+#     `HOME`/XDG/DB roots. It treats the two mixed-format forms differently:
+#     a file that keeps V1 `tools` beside a V2 key is READ AS V2 with the V1
+#     fields ignored (the agent resolves with the skeleton; the silent loss
+#     the change exists to prevent), while a file whose singular
+#     `permission:` key holds an array is DROPPED with exit 0 and only a log
+#     WARN. A file-anchored tail comparison can therefore neither pass nor
+#     prove AC-11. Spec revision 1.3 carries the control-block,
+#     golden-anchored contract, DEC-11 and both mixed-format behaviours.
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-418
@@ -586,7 +707,8 @@ tier:
     - "The reconciliation needs a documentation page outside the declared doc-update list (the phase-2 and phase-3 layout statements and the phase-7 doc-sync list), or an edit would rewrite a historical decision record or an old change folder (NG-8): stop and declare the path through `@pm` first."
     - "The `install status` definitions-revision report (#415, outstanding) is implemented or claimed anywhere in the change, the release notes or the PR, or the installer removes a destination entry outside the copied names, including a prior singular directory (DEC-1, NG-4, NG-7, TC-GH418-026, TC-GH418-027): stop and report."
     - "The harness binary is absent from the reference host for the phase-4 smoke run or the phase-6 acceptance run, its version is outside the pinned `2.3` plus `2.2` window, an acceptance run is made with `--allow-skip`, the resolved set carries an id outside the closed set (the 25 golden ids, the synthetic `control`, the 7 named built-ins), an ancestor `.opencode` or the developer's `HOME` or configuration is reachable from the scratch project, or a mismatch is retried until green (A-1, NFR-6, RSK-2, TC-GH418-017, TC-GH418-018): stop and report."
-    - "The harness departs from the verified skeleton of spec section 5.1.7 (a custom agent's resolved array is not the 4-rule default prefix, its declared block and the 2-rule fixed tail; `control` does not resolve exactly 6; `opencode --standalone debug agents` fails, writes stderr or leaves a process; a scratch `HOME` is not expanded for a `~` resource), or exit 3 is suppressed, skipped, coerced to 0 or 1, or reported as a mismatch (AC-10, AC-11, AC-22, NFR-6): stop and report. The skeleton is a harness fact; it is re-evaluated when the harness changes and is never patched around in the comparator."
+    - "The harness departs from the verified skeleton of spec section 5.1.7 (a custom agent's resolved array is not the 4-rule default prefix, its declared block and the 2-rule fixed tail; `control` does not resolve exactly 6; `opencode --standalone debug agents` fails, writes stderr or leaves a process; a scratch `HOME` is not expanded for a `~` resource; a file with V1 `tools` beside a V2 key is not read as V2, or a singular `permission:` array is not dropped), or exit 3 is suppressed, skipped, coerced to 0 or 1, or reported as a mismatch (AC-10, AC-11, AC-22, NFR-6): stop and report. The skeleton is a harness fact; it is re-evaluated when the harness changes and is never patched around in the comparator."
+    - "A scratch root is derived from the ambient `TMPDIR` or from `os.tmpdir()` without the ancestor check, a verify line creates scratch under the checkout, the runner accepts a `--scratch` or `--project` root inside the repository or under an ancestor `.opencode` instead of exiting 3, or a process with its working directory or command line under a scratch root survives a run (RSK-2, N8): stop and report."
     - "`scripts/uninstall.sh` removes a name outside `ADOS_AGENT_FILES` and `ADOS_COMMAND_FILES`, removes by glob, removes from a directory other than `agents/`, `commands/` and the prior singular `agent/` and `command/`, either list differs from the delivered 25 and 20 definition basenames, the installer gains any removal, or the uninstaller claims `install status` (#415, outstanding) or lifecycle behaviour (DEC-12, NG-7, AC-24, RSK-10): stop and report."
     - "A file this change creates or edits is declared by no phase's scope, or a phase writes outside its declared scope (the declaration discipline above): stop and declare it through `@pm` before committing, never after."
     - "`pnpm test`, `pnpm check`, or any whole-battery run is started inside a plan phase, or a case spawns the real battery (gate convention, test plan section 1.2): stop. The aggregate runs once, at lifecycle phase 9."
@@ -1051,13 +1173,23 @@ phases:
     # is rebuilt on plural fixtures with a prior singular pair and a
     # non-product file in every directory left byte-identical. The suite is
     # discovered by `scripts/run-bash-suites.sh` by pattern, so it rides the
-    # bash job with no edit there. The sweep pattern widens from
-    # `\.opencode/agent/` to `opencode/(agent|command)([^a-zA-Z]|$)` plus the
+    # bash job with no edit there. THE CARVE-OUT (revision 1.3, finding 1):
+    # the sweep pattern widens from `\.opencode/agent/` to
+    # `opencode/(agent|command)([^a-zA-Z]|$)` plus the
     # `${OPENCODE_GLOBAL_DIR}/agent` composition, so the installed
-    # `~/.config/opencode/agent` form and the uninstaller's destination are
-    # visible; the only files allowed to carry the legacy names are the
-    # invariant and its own test (the detectors, excluded by basename once
-    # phase 4 lands them).
+    # `~/.config/opencode/agent` form is visible; it forbids a SOURCE READ
+    # of a singular destination, and the only permitted carriers of one are
+    # (a) the invariant and its own test, the DETECTORS of the legacy
+    # layout (excluded by basename once phase 4 lands them), and (b) the
+    # uninstaller pair, excluded by basename, where every singular
+    # reference is a BY-NAME REMOVAL TARGET of a product file over
+    # `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES` from the prior singular
+    # `agent/`/`command/` directories, its fixture, or documentation. The
+    # uninstaller is the one consumer that names a singular destination on
+    # purpose (AC-24, DEC-12); the removal-target check below, not the
+    # sweep, proves what its references are. The sweep reads tracked and
+    # untracked-not-ignored files only (`git grep --untracked`), so the
+    # git-ignored `packages/*/dist/**` build output cannot fail it.
     # NOT RUN here (declared transient to phase 5): `scripts/.tests/test-build-claude-plugin.sh`
     # as a whole, because its committed-plugin arm compares the committed
     # `.ados-claude/` (regenerated in phase 5) with a fresh build. The
@@ -1154,17 +1286,50 @@ phases:
         if(agents===null)bad.push("ADOS_AGENT_FILES not found");if(commands===null)bad.push("ADOS_COMMAND_FILES not found");
         for(const [names,want,label] of [[agents,[...new Bun.Glob("*.md").scanSync(".opencode/agents")].map(e=>e.split("/").pop()).sort(),"ADOS_AGENT_FILES"],[commands,[...new Bun.Glob("*.md").scanSync(".opencode/commands")].map(e=>e.split("/").pop()).sort(),"ADOS_COMMAND_FILES"]]){if(names===null)continue;for(const w of want)if(!names.includes(w))bad.push(label+": missing the product file "+w);for(const n of names)if(!want.includes(n))bad.push(label+": names a non-product file "+n);if(new Set(names).size!==names.length)bad.push(label+": duplicate name")}
         console.log("uninstall-lists: agents="+(agents??[]).length+" commands="+(commands??[]).length+" problems="+bad.length);for(const b of bad)console.log("  - "+b);process.exit(bad.length?1:0);'
-      - '! grep -n -E "opencode/(agent|command)([^a-zA-Z]|$)|DIR}/(agent|command)([^a-zA-Z]|$)" scripts/uninstall.sh scripts/.tests/test-uninstall.sh && grep -c -E "/(agents|commands)(\"|/|$)" scripts/uninstall.sh | grep -q -E "^[1-9][0-9]*$"'
+      # The uninstaller carve-out (revision 1.3, finding 1): every singular
+      # reference in the uninstaller is a by-name removal target over a
+      # product list inside a remove_* function, or documentation; never a
+      # source read, directly or through a variable derived from it; and the
+      # prior singular agent/ and command/ removal targets both exist.
+      - >-
+        bun -e 'const fs=require("node:fs");const src=fs.readFileSync("scripts/uninstall.sh","utf8").split("\n");const bad=[];const targets={agent:0,command:0};
+        const sing=/opencode\/(agent|command)([^a-zA-Z]|$)|DIR}\/(agent|command)([^a-zA-Z]|$)/;const verb=/(^|[;&|(`]|do |then )\s*(cp|cat|source|install|mv|ln|tee|rsync)\b|\$\(/;
+        const head=/^([a-zA-Z_][a-zA-Z0-9_]*)\(\)\s*\{/;const fnAt=i=>{for(let j=i;j>=0;j--){const m=head.exec(src[j]);if(m)return m[1]}return ""};const spanOf=i=>{let s=i;while(s>0&&!head.test(src[s]))s--;let e=s;while(e+1<src.length&&src[e]!=="}")e++;return [s,e]};
+        const uses=(x,v)=>x.includes("${"+v+"}")||x.includes("$"+v+" ");
+        let n=0;const done=new Set();
+        src.forEach((l,i)=>{if(!sing.test(l))return;n++;const kind=/command/.test(l)?"command":"agent";const list="ADOS_"+kind.toUpperCase()+"_FILES";if(/^\s*#/.test(l))return;
+         const fn=fnAt(i);if(fn==="usage")return;
+         if(!/^remove_/.test(fn)){bad.push((i+1)+": a singular reference outside a remove_* function ("+(fn||"no function")+"), neither a removal target nor documentation: "+l.trim().slice(0,90));return}
+         if(verb.test(l)){bad.push((i+1)+": a singular reference on a possible source read in "+fn+": "+l.trim().slice(0,90));return}
+         const [s,e]=spanOf(i);const body=src.slice(s,e+1);
+         if(!body.some(x=>new RegExp("for\\s+\\w+\\s+in\\s+\"?\\$\\{"+list+"\\[@\\]\\}").test(x))){bad.push((i+1)+": "+fn+" does not loop over "+list);return}
+         if(!body.some(x=>/\b(remove_file|_rm|safe_rmdir)\b/.test(x))){bad.push((i+1)+": "+fn+" removes nothing");return}
+         if(/_dir=|remove_file|safe_rmdir|-d "/.test(l))targets[kind]++;else bad.push((i+1)+": neither a removal nor its directory in "+fn+": "+l.trim().slice(0,90));
+         if(done.has(fn))return;done.add(fn);
+         const sv=new Set(body.filter(x=>sing.test(x)).map(x=>((/^\s*(?:local\s+(?:-r\s+)?)?([a-zA-Z_][a-zA-Z0-9_]*)=/.exec(x))||[])[1]).filter(Boolean));
+         for(let grew=true;grew;){grew=false;for(const x of body){const m=/^\s*(?:for\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+(.*)|(?:local\s+(?:-r\s+)?)?([a-zA-Z_][a-zA-Z0-9_]*)=(.*))$/.exec(x);if(!m)continue;const v=m[1]??m[3],expr=m[2]??m[4]??"";if(sv.has(v))continue;if(sing.test(expr)||[...sv].some(w=>uses(expr,w))){sv.add(v);grew=true}}}
+         body.forEach((x,k)=>{if(sing.test(x)||/^\s*#/.test(x))return;const hit=[...sv].find(v=>uses(x,v));if(hit&&verb.test(x))bad.push((k+s+1)+": "+fn+" reads a singular directory through "+hit+": "+x.trim().slice(0,90))})});
+        if(n===0)bad.push("no singular reference at all: the prior singular removal targets are missing");if(targets.agent<1)bad.push("no by-name removal target for the prior singular agent/ directory");if(targets.command<1)bad.push("no by-name removal target for the prior singular command/ directory");
+        console.log("uninstall-removal-targets: references="+n+" agent-targets="+targets.agent+" command-targets="+targets.command+" problems="+bad.length);for(const b of bad)console.log("  - "+b);process.exit(bad.length?1:0);'
+      # The suite: its singular references are fixtures only, and no line carrying one copies, links or sources.
+      - '! grep -n -E "opencode/(agent|command)([^a-zA-Z]|$)" scripts/.tests/test-uninstall.sh | grep -E "^[0-9]+:[^#]*(\bcp\b|\bln\b|\bsource\b|\binstall\.sh\b)"'
       - 'TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-add-header-location.sh'
       - 'TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-ceo-loop.sh && TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-deliver-ticket-result-tuples.sh && TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-deliver-ticket-result-tuples-modes.sh && TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-inception-doc-consistency.sh && TMPDIR="$PWD/tmp/tmpdir" bash scripts/.tests/test-hook-regression.sh'
       # The remaining path-updated bun suites, the classification probes included.
       - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/checks/changeset-classification.test.ts tests/checks/changeset-lifecycle-guidance.test.ts tests/checks/agent-role-conformance.test.ts tests/checks/coordinator-sequence.test.ts tests/checks/dispatch-sync-tail-surfaces.test.ts tests/checks/lane-push-surfaces.test.ts tests/checks/milestone-prompts.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/prompt-secret-scan.test.ts tests/checks/provider-policy-adoption-prompt-scan.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/seat-binding-privacy.test.ts tests/behaviour/blockers-answer-adoption.test.ts tests/behaviour/provider-policy-adoption.test.ts tests/behaviour/seat-binding-hostile-env.test.ts tests/behaviour/seat-binding-pivot.test.ts tests/behaviour/seat-binding-set.test.ts tests/behaviour/seat-binding-spawn-env.test.ts tests/behaviour/seat-binding-status-basis.test.ts tests/golden/dispatch-status-seats.test.ts tests/golden/lanes-seat-bounds.test.ts tests/structure/memory-bootstrap-templates.test.ts tests/structure/plan-writer-prompt.test.ts tests/structure/provider-policy-adoption-reference.test.ts'
       # TC-GH418-033: the composition path and the roster count.
       - 'grep -c -F ".opencode/agents" packages/cli/src/production.ts | grep -q -E "^[1-9][0-9]*$" && ! grep -q -F ".opencode/agent\"" packages/cli/src/production.ts'
-      # TC-GH418-034, the code sweep with the WIDENED pattern: the singular root in any form (`\.opencode/agent/`, `~/.config/opencode/agent/`, the `${OPENCODE_GLOBAL_DIR}/agent` composition) has zero readers outside the historical folders; the only permitted carriers of the legacy names are the invariant and its own test, the detectors, excluded by basename.
-      - '! grep -rnE --exclude=v1-frontmatter.ts --exclude=v1-frontmatter.test.ts --include="*.ts" --include="*.sh" --include="*.json" --include="*.jsonc" --include="*.yml" -e "opencode/(agent|command)([^a-zA-Z]|$)" -e "DIR}/(agent|command)([^a-zA-Z]|$)" packages scripts tests .github .ai'
+      # TC-GH418-034, the code sweep with the WIDENED pattern: no tracked or
+      # untracked-not-ignored file under the code roots READS a singular
+      # destination in any form (`\.opencode/agent/`,
+      # `~/.config/opencode/agent/`, the `${OPENCODE_GLOBAL_DIR}/agent`
+      # composition). Excluded by basename, the carve-out: the invariant and
+      # its own test (detectors) and the uninstaller pair (removal targets).
+      # `git grep --untracked` skips git-ignored build output; the line
+      # passes only on the no-match exit (1) and fails closed on an error.
+      - 'git grep --untracked -nE -e "opencode/(agent|command)([^a-zA-Z]|$)" -e "DIR}/(agent|command)([^a-zA-Z]|$)" -- packages scripts tests .github .ai ":(exclude)**/*.md" ":(exclude)**/v1-frontmatter.ts" ":(exclude)**/v1-frontmatter.test.ts" ":(exclude)**/uninstall.sh" ":(exclude)**/test-uninstall.sh"; r=$?; [ "$r" = 1 ]'
       - '! grep -rn -e "\.opencode/agent/" -e "\.opencode/command/" -e "subtask: true" -e "subtask: false" -e "uses singular folders" AGENTS.md README.md .opencode/README.md doc/documentation-handbook.md .ai/agent'
-      - '! grep -n -E "opencode/(agent|command)([^a-zA-Z]|$)|DIR}/(agent|command)([^a-zA-Z]|$)" scripts/install.sh scripts/uninstall.sh scripts/add-header-location.sh scripts/build-claude-plugin.sh scripts/ceo-loop.sh scripts/spec-coverage-snapshot.sh scripts/checks/prompt-conformance.ts scripts/checks/vocabulary-prose.ts scripts/checks/harness-seat-binding.ts'
+      - '! grep -n -E "opencode/(agent|command)([^a-zA-Z]|$)|DIR}/(agent|command)([^a-zA-Z]|$)" scripts/install.sh scripts/add-header-location.sh scripts/build-claude-plugin.sh scripts/ceo-loop.sh scripts/spec-coverage-snapshot.sh scripts/checks/prompt-conformance.ts scripts/checks/vocabulary-prose.ts scripts/checks/harness-seat-binding.ts'
       # The help text names the plural destinations and no singular one (TC-GH418-025).
       - 'bash scripts/install.sh --help | grep -q -F "~/.config/opencode/agents/" && bash scripts/install.sh --help | grep -q -F "~/.config/opencode/commands/" && bash scripts/install.sh --help | grep -q -F "./.opencode/agents/" && bash scripts/install.sh --help | grep -q -F "./.opencode/commands/" && ! bash scripts/install.sh --help | grep -q -E "opencode/(agent|command)/"'
       - 'pnpm typecheck'
@@ -1176,8 +1341,8 @@ phases:
       - "the vocabulary check governs `.opencode/agents` and `.opencode/commands` and not the singular roots, a removed governed root is a finding, the baseline discipline is unchanged (TC-GH418-031); the seat-binding check reports a 25-identity roster from `.opencode/agents`, an absent or empty definitions directory is its `nothing-examined` finding, the committed seat-binding block is unchanged (TC-GH418-032); `packages/cli/src/production.ts` composes `.opencode/agents`, the roster test sees 25 identities and the admission suite keeps its empty-source arm (TC-GH418-033)"
       - "the installer suite is green: the global install creates `agents/` and `commands/` under the scratch destination and copies each file by name, a second run reports zero updates and changes no byte, one changed source yields exactly one update, both repository detections resolve on the plural roots and refuse a singular-only layout, the help text carries all four plural destination strings and no singular one, and a pre-seeded unrelated `agents/` entry and a prior singular `agent/` entry survive byte-identical with a zero removal counter (TC-GH418-023..026, AC-13, NFR-9, NG-7)"
       - "the header-script, CEO-loop, deliver-ticket, inception-doc and hook-regression bash suites are green; the classification probes name the plural paths and `tests/checks/changeset-classification.test.ts` is green; every other path-updated bun suite in the scope is green"
-      - "TC-GH418-034's code sweep, with the widened pattern `opencode/(agent|command)([^a-zA-Z]|$)` and the `DIR}/(agent|command)` composition, answers zero hits across `packages`, `scripts`, `tests`, `.github` and `.ai` once the two detector files are excluded by basename, and the layout statements `AGENTS.md`, `README.md`, `.opencode/README.md`, `doc/documentation-handbook.md` and `.ai/agent/*.md` carry no stale phrase; `AGENTS.md` names the `V1-frontmatter invariant`"
-      - "`scripts/uninstall.sh --global` removes the product's 25 agent and 20 command files by name from `agents/` and `commands/` and also from the prior singular `agent/` and `command/` when present, never a name outside the two lists, never by glob and never a non-product file; both lists equal the delivered definition basenames (the tree's 24 and 17 are completed to 25 and 20), the header comment and help line name the plural and the prior singular destinations, `scripts/.tests/test-uninstall.sh` is green on both layouts with a non-product file in every directory left byte-identical, the suite claims no `install status` (#415, outstanding) or lifecycle behaviour, and the uninstaller pair carries no singular destination (AC-24, DEC-12, NFR-11, RSK-10, TC-GH418-043)"
+      - "TC-GH418-034's code sweep, with the widened pattern `opencode/(agent|command)([^a-zA-Z]|$)` and the `DIR}/(agent|command)` composition, answers no match across every tracked and untracked-not-ignored file under `packages`, `scripts`, `tests`, `.github` and `.ai` once the carve-out files are excluded by basename (the two detectors and the uninstaller pair), and the layout statements `AGENTS.md`, `README.md`, `.opencode/README.md`, `doc/documentation-handbook.md` and `.ai/agent/*.md` carry no stale phrase; `AGENTS.md` names the `V1-frontmatter invariant`"
+      - "`scripts/uninstall.sh --global` removes the product's 25 agent and 20 command files by name from `agents/` and `commands/` and also from the prior singular `agent/` and `command/` when present, never a name outside the two lists, never by glob and never a non-product file; both lists equal the delivered definition basenames (the tree's 24 and 17 are completed to 25 and 20), the header comment and help line name the plural and the prior singular destinations, `scripts/.tests/test-uninstall.sh` is green on both layouts with a non-product file in every directory left byte-identical, the suite claims no `install status` (#415, outstanding) or lifecycle behaviour; and, by the carve-out, the uninstaller pair is excluded from the sweep by basename and the removal-target check proves that every singular reference in `scripts/uninstall.sh` is a by-name removal target of a product file over `ADOS_AGENT_FILES`/`ADOS_COMMAND_FILES` in a `remove_*` function (the prior singular `agent/` and `command/` targets both present), or documentation, never a source read directly or through a derived variable, and that the suite's singular references are fixtures only (AC-24, DEC-12, NFR-11, RSK-10, TC-GH418-043)"
       - "`scripts/.tests/test-build-claude-plugin.sh` was not run (declared transient to phase 5); no `install status` definitions-revision behaviour (#415, outstanding) was added or claimed; no `pnpm test` or `pnpm check` ran; the commit through the `commit` primitive touches only the declared paths"
 
   - id: 4
@@ -1221,45 +1386,66 @@ phases:
     # source, DEC-11; the golden-field half ran in phase 1).
     # THE COMPARATOR AND THE RUNNER take the control-block, golden-anchored
     # contract of spec section 5.1.7 and N8 (revision 1.2, findings 1, 2 and
-    # 4). `scripts/checks/agent-resolution/compare.ts` (NEW) is pure (no
+    # 4; revision 1.3, findings 2, 3, 4 and 6).
+    # `scripts/checks/agent-resolution/compare.ts` (NEW) is pure (no
     # `node:fs`, no `node:child_process`, no `Bun.spawn`, no `fetch(`, no
-    # harness call) and owns, in order: roster presence first; the closed set
-    # (the 25 golden ids, the synthetic `control`, the 7 named built-ins);
-    # the control block (exactly the 4-rule default prefix and the 2-rule
-    # harness-fixed tail `browser`, `skill browser`); per custom agent with
-    # N = the golden's `expectedRules` length, `resolved.slice(0,4)` equals
-    # `control.slice(0,4)`, `resolved.slice(4+N)` equals `control.slice(4)`,
-    # and `resolved.slice(4,4+N)` equals `expectedRules` after the scratch
-    # home prefix is normalized to `~` on both sides; for N = 0 the whole
-    # array equals the control's; never `slice(-N)`; mode, hidden and steps
-    # against the golden; the trimmed `system` against the definition body;
-    # effects compared as `effect` values. The declaration source is the
-    # GOLDEN, never the file under test, so a removed rule moves one side of
-    # the comparison only. `scripts/checks/agent-resolution/fixture.ts`
-    # (NEW) is the runner of N8: `--golden` (default the repository golden),
-    # `--project`, `--mutate <agent> <action> [resource] [effect]` and
-    # `--allow-skip`; a scratch project under the SYSTEM temp dir with copies
-    # of `.opencode/agents` and a synthetic `control.md`; scratch `HOME`, the
-    # four `XDG_*` roots and `OPENCODE_DB`; `opencode --standalone debug
-    # agents` (no surviving process); exit 0 green, 1 mismatch, 2 missing
-    # binary (the only skippable arm), 3 infrastructure (invocation, parse or
-    # timeout), never skippable. Both sit in the subdirectory so
-    # `ci-topology.ts` and the aggregate never require them, on the
-    # `scripts/checks/changeset/` precedent. `tests/checks/agent-resolution-fixture.test.ts`
-    # (NEW): TC-GH418-019..022, offline, six failing arms (a removed rule, a
-    # changed mode, a changed body, a missing roster entry, a mixed-format
-    # dropped agent, a truncated declared array) and one passing corner
-    # (N = 0 equals the control), all in `effect` vocabulary.
-    # THE SMOKE RUN (revision 1.2, finding 5): phase 4 EXECUTES the runner on
-    # the converted tree, on the reference host, for the acceptance arm
-    # (exit 0), the golden-anchored mutation arm (`--mutate reviewer webfetch
-    # '*' deny`, exit 1 naming the agent and the rule), the missing-binary
-    # arm (exit 2) and the `--allow-skip` arm (exit 0 with a skip reason), so
-    # a runner defect is found here and not after phases 5 and 6 have landed.
-    # This is evidence, not the case: TC-GH418-017 and TC-GH418-018 stay
-    # phase 6's, with the mixed-format and exit-3 arms. The smoke writes its
-    # artifact under `tmp/tmpdir/agent-resolution/` only; nothing is copied
-    # into the change folder before phase 6.
+    # harness call) and takes FOUR inputs: the resolved-agents JSON, the
+    # committed golden, the scratch home, and the definition bodies copied
+    # into the scratch project. It owns, in order: roster presence first;
+    # the closed set (the 25 golden ids, the synthetic `control`, the 7
+    # named built-ins); the control block (exactly the 4-rule default prefix
+    # and the 2-rule harness-fixed tail `browser`, `skill browser`); per
+    # custom agent with N = the golden's `expectedRules` length,
+    # `resolved.slice(0,4)` equals `control.slice(0,4)`,
+    # `resolved.slice(4+N)` equals `control.slice(4)`, and
+    # `resolved.slice(4,4+N)` equals `expectedRules` after the scratch home
+    # prefix is normalized to `~` on both sides; for N = 0 the whole array
+    # equals the control's; never `slice(-N)`; mode, hidden and steps
+    # against the golden (an absent resolved `hidden` is `false`); the
+    # trimmed `system` against the trimmed COPIED body; effects compared as
+    # `effect` values. The declaration source is the GOLDEN, never the file
+    # under test, so a removed rule moves one side of the comparison only.
+    # `scripts/checks/agent-resolution/fixture.ts` (NEW) is the runner of
+    # N8: `--golden` (default the repository golden), `--project`,
+    # `--scratch <dir>` (default `/tmp`; a root inside the repository or
+    # under an ancestor `.opencode` is exit 3 before anything is written),
+    # `--mutate <agent> <action> [resource] [effect]` (exit 1 naming the
+    # agent and the rule; a target matching no rule is exit 3) and
+    # `--allow-skip`; it always writes the synthetic `control.md` into the
+    # selected project; scratch `HOME`, the four `XDG_*` roots and
+    # `OPENCODE_DB`; `opencode --standalone debug agents` (no surviving
+    # process, checked after the run); exit 0 green, 1 mismatch, 2 missing
+    # binary (the only skippable arm), 3 infrastructure (invocation,
+    # isolation, parse, process or timeout), never skippable. Both sit in
+    # the subdirectory so `ci-topology.ts` and the aggregate never require
+    # them, on the `scripts/checks/changeset/` precedent.
+    # `tests/checks/agent-resolution-fixture.test.ts` (NEW): TC-GH418-019
+    # ..022, offline, SIX DISTINCT comparator arms (a removed rule on the
+    # declared block; the V1-fields-ignored skeleton, an agent resolving
+    # with exactly the control's six rules although N is greater than 0; a
+    # dropped file, a golden id missing from the roster; an ambient id
+    # outside the closed set; a changed mode; a changed body) and ONE
+    # passing corner (an N = 0 agent equals the control), all in `effect`
+    # vocabulary; no implementation shape (a slice expression, a function
+    # name) is asserted, and the `slice(-0)` trap is guarded behaviourally
+    # by the corner.
+    # THE SMOKE RUN (revision 1.2, finding 5; revision 1.3, findings 2, 3
+    # and 9): phase 4 EXECUTES the runner on the converted tree, on the
+    # reference host, for every arm that a later phase would otherwise be
+    # the first to exercise: the scratch-root rejection (exit 3), the
+    # acceptance arm (exit 0) with the process check, the golden-anchored
+    # mutation (exit 1), the non-matching `--mutate` target (exit 3), the
+    # two mixed-format arms through `--project` (3a, the dropped
+    # `permission:` array, exit 1 on the roster; 3b, V1 `tools` beside a
+    # V2 key read as V2, exit 1 on the declared block), the missing-binary
+    # arm (exit 2), the `--allow-skip` arm (exit 0) and the exit-3 stub
+    # arm. Every fixture line sets `TMPDIR=/tmp` and creates its scratch
+    # with `mktemp -d -p /tmp`: this lane exports `TMPDIR` inside the
+    # checkout, where the runner must refuse to work (N8). This is
+    # evidence, not the case: TC-GH418-017 and TC-GH418-018 stay phase
+    # 6's, with the full oracle on the committed evidence. The smoke writes
+    # its artifact under `tmp/tmpdir/agent-resolution/` only; nothing is
+    # copied into the change folder before phase 6.
     # THE WIRING (N1, N3): `package.json` gains one chain step at 0-based
     # index 15; `.github/workflows/ci.yml` gains one dedicated step in
     # `ts-invariants`. THE RE-PINS (N2): the exact deltas listed there, every
@@ -1321,21 +1507,47 @@ phases:
       # The nil delta of the membership suite (N2.7, TC-GH418-014 step 5): proven, not inspected.
       - 'git diff --exit-code ece89cdad -- tests/checks/id-prefix-register-binding.test.ts'
       # THE SMOKE RUN of the runner on the converted tree, on the reference
-      # host (revision 1.2, finding 5): no repository temp root as TMPDIR
-      # (N8). The harness is present and inside the window first.
+      # host (revision 1.2, finding 5; revision 1.3, findings 2, 3 and 9).
+      # Every fixture line sets TMPDIR=/tmp and creates its scratch with
+      # `mktemp -d -p /tmp`, because this lane exports TMPDIR inside the
+      # checkout and the runner rejects a root there (N8). The harness is
+      # present and inside the window first.
       - 'v=$(opencode --version 2>&1 | head -n 1) && echo "$v" && echo "$v" | grep -q -E "v?2\.(3|2)\.[0-9]+"'
+      # The scratch-root rule (finding 3), which needs no harness: a root
+      # inside the repository, and a project that is the checkout itself,
+      # are rejected with exit 3 before anything is written.
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --scratch "$PWD/tmp/tmpdir" >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ] && ! test -e .opencode/agents/control.md; s=$?; rm -rf "$p"; exit $s'
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$PWD" >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ] && ! test -e .opencode/agents/control.md; s=$?; rm -rf "$p"; exit $s'
       # The acceptance arm: exit 0 under the control-block oracle.
-      - 'bun run scripts/checks/agent-resolution/fixture.ts'
+      - 'TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts'
+      # No process under the acceptance run's scratch roots survives it
+      # (finding 9a); the roots come from the artifact the runner wrote.
+      - >-
+        r=$(TMPDIR=/tmp bun -e 'const j=JSON.parse(require("node:fs").readFileSync("tmp/tmpdir/agent-resolution/reference-host-resolution.json","utf8"));process.stdout.write((j.roots??[]).join("\n"))'); [ -n "$r" ] || { echo "no scratch roots recorded"; exit 1; }; bad=0; for x in $r; do find /proc/[0-9]* -maxdepth 1 -name cwd -lname "$x*" 2>/dev/null | grep -q . && bad=1; pgrep -f -- "$x" | grep -q . && bad=1; done; echo "scratch roots: $(printf "%s\n" $r | wc -l), survivors: $bad"; [ "$bad" = 0 ]
       # The golden-anchored mutation arm: exit 1 naming the agent and the rule.
-      - 'p=$(mktemp -d) && bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer webfetch "*" deny >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "reviewer" "$p/out" && grep -q "webfetch" "$p/out" && [ "$r" = 1 ]; s=$?; rm -rf "$p"; exit $s'
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer webfetch "*" deny >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "reviewer" "$p/out" && grep -q "webfetch" "$p/out" && [ "$r" = 1 ]; s=$?; rm -rf "$p"; exit $s'
+      # A non-matching --mutate target (reviewer declares no question rule): exit 3, an invocation failure, never skippable.
+      - 'p=$(TMPDIR=/tmp mktemp -d -p /tmp) && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --mutate reviewer question allow >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ]; s=$?; rm -rf "$p"; exit $s'
+      # Arm 3a through --project (finding 2): the copied reviewer.md carries the singular permission: array; the harness drops the file and the runner exits 1 naming the missing roster agent.
+      - >-
+        s=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$s/.opencode" && cp -r .opencode/agents "$s/.opencode/agents" && F="$s/.opencode/agents/reviewer.md" TMPDIR=/tmp bun -e 'const fs=require("node:fs");const Y=require("yaml");const f=process.env.F;const t=fs.readFileSync(f,"utf8");const o=t.indexOf("\n");const c=t.indexOf("\n---\n",o+1);const fm=Y.parse(t.slice(o+1,c));if(!("permissions" in fm))throw new Error("expected a V2 permissions key");fm.permission=fm.permissions;delete fm.permissions;fs.writeFileSync(f,"---\n"+Y.stringify(fm)+"---\n"+t.slice(c+5));' && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$s" >"$s/out" 2>&1; r=$?; cat "$s/out"; grep -q "reviewer" "$s/out" && [ "$r" = 1 ]; s2=$?; rm -rf "$s"; exit $s2
+      # Arm 3b through --project (finding 2): the base V1 reviewer.md plus one V2 key is read as V2 with its tools ignored; the agent resolves with the skeleton and the runner exits 1 on the declared block naming reviewer and the first golden rule it did not load.
+      - >-
+        s=$(TMPDIR=/tmp mktemp -d -p /tmp) && mkdir -p "$s/.opencode" && cp -r .opencode/agents "$s/.opencode/agents" && F="$s/.opencode/agents/reviewer.md" TMPDIR=/tmp bun -e 'const fs=require("node:fs");const {execFileSync}=require("node:child_process");const L=execFileSync("git",["show","ece89cdad:.opencode/agent/reviewer.md"],{encoding:"utf8"}).split("\n");let n=0,c=-1;for(let i=0;i<L.length;i++){if(L[i]==="---"){n++;if(n===2){c=i;break}}}if(c<0)throw new Error("no closing frontmatter in the base reviewer.md");L.splice(c,0,"request: {}");fs.writeFileSync(process.env.F,L.join("\n"));' && TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --project "$s" >"$s/out" 2>&1; r=$?; cat "$s/out"; grep -q "reviewer" "$s/out" && grep -qF "read|*|allow" "$s/out" && [ "$r" = 1 ]; s2=$?; rm -rf "$s"; exit $s2
       # The missing-binary arm: PATH holds only bun: exit 2 with the named reason.
       - >-
-        p=$(mktemp -d) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "agent-resolution: harness binary not found" "$p/out" && [ "$r" = 2 ]; s=$?; rm -rf "$p"; exit $s
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -q "agent-resolution: harness binary not found" "$p/out" && [ "$r" = 2 ]; s=$?; rm -rf "$p"; exit $s
       # The same with --allow-skip: exit 0 and a printed skip reason.
       - >-
-        p=$(mktemp -d) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -qi "skip" "$p/out" && [ "$r" = 0 ]; s=$?; rm -rf "$p"; exit $s
-      # The smoke leaves no evidence in the change folder: phase 6 records the acceptance run.
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out" 2>&1; r=$?; cat "$p/out"; grep -qi "skip" "$p/out" && [ "$r" = 0 ]; s=$?; rm -rf "$p"; exit $s
+      # The exit-3 stub arm (finding 9b; it needs no harness): a stub harness
+      # that fails without JSON gives exit 3, and again under --allow-skip.
+      - >-
+        p=$(TMPDIR=/tmp mktemp -d -p /tmp) && printf '#!/bin/sh\nexit 1\n' > "$p/opencode" && chmod +x "$p/opencode" && ln -s "$(command -v bun)" "$p/bun" && PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts >"$p/out" 2>&1; r=$?; cat "$p/out"; [ "$r" = 3 ]; s=$?; PATH="$p" TMPDIR=/tmp bun run scripts/checks/agent-resolution/fixture.ts --allow-skip >"$p/out2" 2>&1; r2=$?; cat "$p/out2"; [ "$r2" = 3 ]; s2=$?; rm -rf "$p"; [ "$s" = 0 ] && [ "$s2" = 0 ]
+      # The smoke leaves no evidence in the change folder (phase 6 records
+      # the acceptance run) and writes no control.md into the checkout.
       - '! ls doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.json doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.md 2>/dev/null | grep -q .'
+      - '! test -e .opencode/agents/control.md'
       # AC-23: the labels are repository-check labels only.
       - 'git diff --exit-code ece89cdad -- packages/core/src/contracts/error-table.ts'
       - '[ "$(grep -rl -E "definition\.frontmatter\.v1-key|definition\.layout" packages doc/spec scripts/checks tests/checks | sort | tr "\n" " ")" = "scripts/checks/v1-frontmatter.ts tests/checks/v1-frontmatter.test.ts " ]'
@@ -1349,11 +1561,11 @@ phases:
       - "TC-GH418-011, 012 and 013 are green: one injected agent key and one command key yield exactly two findings sorted by path, line and key with the declared message shape and a final `v1-frontmatter: 2 violation(s)`; absent, empty and legacy-singular roots each fail with `definition.layout` in all six arms; each of the 14 closed keys is detected in its own class and none of the 7 negative controls fires"
       - "TC-GH418-005..009 are green: the golden's recomputed sequence equals each of the 8 declaration-bearing files' `permissions` and all 25 modes; `capturedFrom` is `ece89cdad`; the `ceo-assistant` orderings hold; `image-generator` carries one `edit deny`; the mapping unit arms pass; a removed rule, a removed golden entry, an extra golden entry and each removed sentinel fail by name while the delivered tree passes (AC-4, AC-5, AC-6, AC-12, NFR-5, NFR-7)"
       - "TC-GH418-004 and TC-GH418-036 are green: no sampling key or commented sibling, no `request`, `steps: 150` kept; `toolsmith`'s body carries `permissions:` and no `tools:` example, no `temperature`, `reasoningEffort`, `textVerbosity` or `maxSteps`, the `subagent` rule, step phrase and all examples, the plural paths, and no field-name occurrence of `subtask` (AC-7, AC-19, F-14)"
-      - "TC-GH418-019..022 are green under the control-block oracle: the comparator names the agent and the delta for the six failing arms (a removed rule, a changed mode, a changed body, a missing roster entry, a mixed-format dropped agent, a truncated declared array) and passes the one corner (an N = 0 agent equals the control's six rules) and a clean fixture, all in `effect` vocabulary; roster presence is decided before any permission comparison; an id outside the 25 golden ids, `control` and the 7 named built-ins is named as an ambient leak with no host-specific id in the source; its source has no I/O or harness seam; the runner documents `bun run scripts/checks/agent-resolution/fixture.ts [--golden <path>] [--project <dir>] [--allow-skip] [--mutate <agent> <action> [resource] [effect]]` and the 0/1/2/3 exit contract; neither file appears in `package.json.scripts.check` or a CI job (AC-22, NFR-6, NFR-7)"
-      - "THE SMOKE RUN on the converted tree exits as the contract says before phase 5: the acceptance arm exits 0 under the control-block oracle with the synthetic `control` resolving the 4-rule prefix and the 2-rule fixed tail; `--mutate reviewer webfetch '*' deny` exits 1 naming `reviewer` and `webfetch` with the committed golden unchanged; the missing-binary arm exits 2 with `agent-resolution: harness binary not found`; the same with `--allow-skip` exits 0 and prints a skip reason; no run leaves a process behind; nothing is copied into the change folder (the evidence run is phase 6's); the four exit codes are recorded in a pm-notes `notes:` entry with the harness version (revision 1.2, finding 5)"
-      - "`tests/checks/id-prefix-register-binding.test.ts` is byte-identical to the base, which is its declared nil delta (N2.7, TC-GH418-014 step 5)"
+      - "TC-GH418-019..022 are green under the control-block oracle: the comparator's six arms are six DISTINCT paths and each fails by name, naming the agent and the delta, a rule as `action|resource|effect`: (1) a removed rule, a declared block with a tail rule where a golden rule is expected; (2) the V1-fields-ignored skeleton, an agent resolving with exactly the control's six rules although the golden declares N greater than 0; (3) a dropped file, a golden id absent from the roster, decided by roster presence before any permission comparison; (4) an ambient id, a resolved id outside the closed set of the 25 golden ids, `control` and the 7 named built-ins, with no host-specific id in the source; (5) a changed mode; (6) a changed body, compared against the definition body copied into the scratch project (the comparator's fourth input); and the one corner passes, an N = 0 agent whose array equals the control's, which is the behavioural guard of the `slice(-0)` trap; no implementation shape (a slice expression, a function name) is asserted; the comparator's source has no I/O or harness seam; the runner documents `bun run scripts/checks/agent-resolution/fixture.ts [--golden <path>] [--project <dir>] [--scratch <dir>] [--allow-skip] [--mutate <agent> <action> [resource] [effect]]` and the 0/1/2/3 exit contract; neither file appears in `package.json.scripts.check` or a CI job (AC-22, NFR-6, NFR-7)"
+      - "THE SMOKE RUN on the converted tree exits as the contract says before phase 5, every scratch under `/tmp`: a `--scratch` root inside the repository and a `--project` that is the checkout itself are each rejected with exit 3, nothing written and no `control.md` in the checkout (the ancestor check, finding 3); the acceptance arm exits 0 under the control-block oracle with the synthetic `control` resolving the 4-rule prefix and the 2-rule fixed tail, and no process with its working directory or command line under a scratch root survives it (finding 9a); `--mutate reviewer webfetch '*' deny` exits 1 naming `reviewer` and `webfetch` with the committed golden unchanged; a non-matching `--mutate` target exits 3; arm 3a (the singular `permission:` array) exits 1 on the missing roster agent and arm 3b (V1 `tools` beside a V2 key) exits 1 on the declared block naming `reviewer` and `read|*|allow`, the first golden rule the harness did not load (finding 2); the missing-binary arm exits 2 with `agent-resolution: harness binary not found`; the same with `--allow-skip` exits 0 and prints a skip reason; the stub harness exits 3 with and without `--allow-skip` (finding 9b); nothing is copied into the change folder (the evidence run is phase 6's); the exit codes are recorded in a pm-notes `notes:` entry with the harness version (revision 1.2, finding 5; revision 1.3, findings 2, 3 and 9)"
+      - "`tests/checks/id-prefix-register-binding.test.ts` is byte-identical to the base, PROVEN by the verify line, which is its declared nil delta (N2.7, TC-GH418-014 step 5)"
       - "`scripts.check` is 18 steps with exactly one `bun run scripts/checks/v1-frontmatter.ts` at 0-based index 15, immediately after `prompt-conformance.ts` and before `help-guide-coverage.ts`; `ci.yml` `ts-invariants` runs it as its own named step with no bypass; the chain carries no `scripts/gate/` substring and keeps its exports-parity tail; `ci-topology`, `ci-bindingness` and `script-surface` report no failure; the job set is unchanged (AC-9, TC-GH418-014, N1, N3)"
-      - "the pin surface moved by the exact delta and nothing else (N2): `gate-wiring-invariants` reads `steps.length).toBe(18)`; `changeset-precheck-wiring` reads 18, pins its sibling's literal at 18 and its live `without` list at 17 with the pre-check still at index 3; `milestone-gate`'s formula gains one term, its earlier indices are unchanged and its control arm fails on a synthetic insertion before `check:memory`; `ci-checks` differs from the base only in its main literal and its GH-422 `without` list; `license-ci-binding` and `privacy-ci-wiring` carry the same 18-step string; `ci-wiring` carries the invariant's own wiring block; `id-prefix-register-binding` is green and, by inspection, unedited; the three equality pins are identical to one another and to the manifest; `tests/fixtures/pins/workflow-topology.json` is byte-identical to the base (TC-GH418-015, 041, 042)"
+      - "the pin surface moved by the exact delta and nothing else (N2): `gate-wiring-invariants` reads `steps.length).toBe(18)`; `changeset-precheck-wiring` reads 18, pins its sibling's literal at 18 and its live `without` list at 17 with the pre-check still at index 3; `milestone-gate`'s formula gains one term, its earlier indices are unchanged and its control arm fails on a synthetic insertion before `check:memory`; `ci-checks` differs from the base only in its main literal and its GH-422 `without` list; `license-ci-binding` and `privacy-ci-wiring` carry the same 18-step string; `ci-wiring` carries the invariant's own wiring block; `id-prefix-register-binding` is green and proven unedited by the verify line; the three equality pins are identical to one another and to the manifest; `tests/fixtures/pins/workflow-topology.json` is byte-identical to the base (TC-GH418-015, 041, 042)"
       - "no `definition.*` row or identity was added to `packages/core/src/contracts/error-table.ts` or any `doc/spec/**` page; the two labels occur only in the check and its test (AC-23)"
 
   - id: 5
