@@ -2,12 +2,30 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.0 (2026-12-03). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.2 (76 ACs, 16 NFRs, 12 risks, 20 decisions, DM-1..9,
+# Plan revision: v1.1 (2026-12-03). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.3 (76 ACs, 16 NFRs, 12 risks, 20 decisions, DM-1..9,
 # three events, the sixteen `change` rows of Appendix F) and
-# `chg-GH-435-test-plan.md` v1.1 (80 TCs in 17 groups, each with its file, case
+# `chg-GH-435-test-plan.md` v1.2 (80 TCs in 17 groups, each with its file, case
 # name, command, expected exit and CI job). The spec is the truth where the two
 # differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.1 (spec v1.3), and nothing else:
+#   - D1 is CLOSED by spec v1.3 / AC-F9-1: `write-spec`, `write-test-plan` and
+#     `write-plan` retire because each binds a retired agent, `/write-contract`
+#     delegates to the contract author, no command definition binds a retired
+#     agent, and `AGENTS.md` and `.opencode/README.md` agree with
+#     `.opencode/commands/`. The requirement is an acceptance criterion of this
+#     change, so no separate decision record is required.
+#   - D2 is CLOSED by spec v1.3 / AC-F9-5: the milestone rule's carrier is
+#     `contract-author.md`, which writes the contract's optional `milestone`
+#     from the ticket's attached milestone when one is attached and never
+#     invents one; the milestone prompt check reads the new definition.
+#   - D4 is spec NG-11, out of scope: an installed host keeps the retired
+#     definitions because the installer copies by name and deletes nothing; the
+#     removal is proposed to the owner as a follow-up work item, never created
+#     autonomously.
+# The 13 phases, their order and the 76-AC / 80-TC ownership ledger are
+# unchanged.
 #
 # THE FOUR SURFACES THIS CHANGE MOVES, AS DERIVED ON THIS TREE (base aaf901ca6):
 #   (a) PROMPT-REQUIRED FAMILIES 34 -> 36. `PROMPT_REQUIRED_COMMANDS` in
@@ -64,8 +82,8 @@
 # the phase's READ-AND-CLASSIFY block with `access: read`. Prose after the
 # annotation is rationale only.
 #
-# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT. 344 declared entries,
-# 265 unique: 328 file entries (251 unique) and 16 folder entries (14 unique).
+# SHARED-FILE DECLARATION, MEASURED ON THIS DOCUMENT. 348 declared entries,
+# 269 unique: 332 file entries (255 unique) and 16 folder entries (14 unique).
 # 59 paths are declared by more than one phase, each because two phases edit
 # different pins in the same file or a module gains a hook in a later phase:
 # the 43-carrier prompt-required family (phases 4 and 8), the two module
@@ -93,7 +111,8 @@
 # joins the set in the phase that composes it, as GH-434 phase 4 did for `state`
 # and `decisions`. `contract` joins in phase 4 (34 -> 35, `contract` 34th,
 # `sync` 35th) and `preflight` in phase 8 (35 -> 36, `contract` 34th,
-# `preflight` 35th, `sync` 36th and last). The spec's final positions hold.
+# `preflight` 35th, `sync` 36th and last). Spec v1.3 states this two-step
+# membership in AC-F9-4; phases 4 and 8 already implement it.
 #
 # THE WHOLE-BATTERY EXCEPTION, STATED ONCE. For phases 1 to 12 the whole
 # repository battery is the lifecycle `quality_gates` obligation and is never
@@ -155,7 +174,14 @@
 #   (d) Contract surface and registration:
 #     ls packages/cli/src/commands packages/core/src/contracts packages/core/src/domain packages/adapters/src/file | grep -E '^(contract|preflight|lint-change|command-policy|change-migrate)'
 #     grep -rnE 'contracts: \[\]|scan\.contracts' doc/planning/concepts/id-prefix-register.yaml tests scripts
-#     grep -rnE 'id-prefix-register\.ts && bun run scripts/checks/harness-seat-binding|help-guide-coverage\.ts && bun run scripts/checks/exports-parity' tests package.json .github/workflows/ci.yml
+#     grep -oE 'bun run scripts/checks/[a-z-]+\.ts' package.json | sort -u
+#     grep -nF 'bun run scripts/checks/' .github/workflows/ci.yml
+#     grep -rlF 'bun run scripts/checks/exports-parity.ts' tests --include='*.ts'
+#     The three list the aggregate chain's members (17 today), the CI check
+#     lines with their line numbers (31 today, the ts-invariants block among
+#     them), and the suites that pin the chain as an exact string (three today:
+#     ci-checks, license-ci-binding and privacy-ci-wiring). A new check must
+#     appear in the first two and move the third.
 #     grep -rnE '"(contract|preflight)"' packages/cli/src scripts tests
 #     grep -rnE 'readFileSync\(join\(ROOT, "\.opencode/(agents|commands)/' tests --include='*.ts'
 #     The last command finds every suite that reads a definition by path and
@@ -203,6 +229,11 @@
 #     including "the small card is 222 lines stored today"): never edited.
 #   - doc/planning/oss-tooling/milestones/m1/backlog.md and m2/backlog.md:
 #     historical backlog rows.
+#   - doc/planning/concepts/structured-change-artifacts/19-vocabulary.md names
+#     `write-spec`, `write-plan`, `write-test-plan` and `write-contract` as
+#     design-pack vocabulary: imported material, never edited. The guides that
+#     teach or exemplify the retired commands are current truth and are phase
+#     12's.
 #
 # OWNERSHIP LEDGER. Every AC and every TC is named by exactly one phase.
 #   phase  1: AC  1 (AC-G1-14)                       TC  1 (TC-LINT-008)
@@ -229,43 +260,48 @@
 #   evidence for its two deferral rows from TC-LINT-007 (phase 6), which stays
 #   phase 6's in this ledger.
 #
-# OPEN QUESTIONS AND DECISIONS NEEDED (none blocks phases 1 to 9):
-#   - D1 (before phase 10) THE THREE `/write-*` COMMANDS. The spec is silent on
-#     `.opencode/commands/write-spec.md`, `write-plan.md` and `write-test-plan.md`,
-#     whose front matter binds `agent: spec-writer`, `agent: plan-writer` and
-#     `agent: test-plan-writer`. No check validates a command's agent target
-#     against the roster, so they would dangle silently. The declared shape is
-#     the spec-consistent one: `write-spec` and `write-plan` retire with their
-#     agents (DEC-13), `write-test-plan` retires because the acceptance author is
-#     invoked only by the `security` and `data` flags and ships no test-plan
-#     artifact (F-9), and `/write-contract` is added bound to `contract-author`.
-#     Decision needed: consult `@decision-advisor` (decision-record placeholder:
-#     an ODR under doc/decisions for the command-surface disposition). The
-#     alternative (retarget the three in place) edits the same four paths, so
-#     either outcome stays inside phase 10's declared scope; the command-count
-#     pins (tests/checks/prompt-conformance.test.ts line 90,
-#     tests/checks/v1-frontmatter.test.ts lines 67 to 72 and the `commands`
-#     array of tests/fixtures/agent-permissions/roster.json) move to whichever
-#     surface is delivered.
-#   - D2 (before phase 10) THE MILESTONE RULE'S HOME. tests/checks/milestone-prompts.test.ts
-#     reads `spec-writer.md` at module load and asserts the front-matter rule
-#     "`change.milestone` is required"; the contract header's `milestone` is
-#     optional free text (DM-1) and pm-notes already carries `milestone:`.
-#     Decision needed: consult `@decision-advisor` whether `contract-author.md`
-#     carries the milestone-first rule as required (recommended, PDR-0005) or the
-#     rule stays with `@pm`. Both outcomes edit only declared paths.
+# RESOLVED ITEMS AND OPEN QUESTIONS (none blocks any phase):
+#   - D1, CLOSED by spec v1.3 / AC-F9-1: THE THREE `/write-*` COMMANDS. The
+#     disposition is the one this plan declared.
+#     `.opencode/commands/write-spec.md`, `.opencode/commands/write-plan.md` and
+#     `.opencode/commands/write-test-plan.md` are retired because each binds a
+#     retired agent by `agent:` and no check validates that target;
+#     `write-test-plan` retires because the acceptance author ships no test-plan
+#     artifact and is invoked only by the `security` and `data` flags (F-9);
+#     `.opencode/commands/write-contract.md` is added and delegates to
+#     `contract-author`. No command definition binds a retired agent, and
+#     `AGENTS.md` and `.opencode/README.md` agree with `.opencode/commands/`.
+#     The requirement is an acceptance criterion of this change, so no separate
+#     durable record is required. Whichever way it had gone, the same four
+#     paths and the command-count pins would have moved:
+#     tests/checks/prompt-conformance.test.ts line 90 (20 command files to 18),
+#     tests/checks/v1-frontmatter.test.ts lines 67 to 72 and 120 (20 commands
+#     and 45 scanned definitions to 18 and 42), the `commands` array of
+#     tests/fixtures/agent-permissions/roster.json, and both name lists of
+#     scripts/uninstall.sh with the two count pins
+#     scripts/.tests/test-uninstall.sh holds at lines 531 to 534.
+#   - D2, CLOSED by spec v1.3 / AC-F9-5: THE MILESTONE RULE'S HOME. The carrier
+#     is `contract-author.md`. The rule is that the contract author writes the
+#     contract's optional `milestone` from the ticket's attached milestone when
+#     one is attached and never invents one; it is not a required front-matter
+#     key. tests/checks/milestone-prompts.test.ts is declared `edit: modify` in
+#     phase 10: it reads the retired definition at module load and would throw,
+#     so it reads `contract-author.md` instead and its generated-plugin
+#     assertion follows.
 #   - D3 `.opencode/opencode-github-copilot.jsonc` is a binding document outside
 #     the declared discovered configurations (pinned `not.toContain` in
 #     tests/checks/harness-seat-binding-invariant.test.ts line 173), so no check
 #     moves it. Phase 10 declares it so no binding document names a retired
 #     agent; it carries model literals by design and is a binding, not a
 #     definition.
-#   - D4 RETIRED DEFINITIONS IN USERS' GLOBAL DIRECTORIES. The installer copies
-#     by name and deletes nothing, so `spec-writer.md` and `plan-writer.md`
-#     remain in a user's global agent directory after an upgrade. The spec names
-#     no removal and this plan adds none: recorded for `@pm` as a follow-up work
-#     item, never as silent scope. `scripts/uninstall.sh` mirrors the delivered
-#     roster in its `ADOS_AGENT_FILES` list.
+#   - D4, spec NG-11 (out of scope): RETIRED DEFINITIONS ON AN INSTALLED HOST.
+#     The installer copies by name and deletes nothing, so `spec-writer`,
+#     `plan-writer` and `test-plan-writer` remain in a user's global agent
+#     directory after this change. This change does not remove them: the
+#     shipped inventory is authoritative, and the removal is proposed to the
+#     owner as a follow-up work item rather than created autonomously. Phase 10
+#     keeps `scripts/uninstall.sh`'s roster mirror, so both of its name lists
+#     reflect the shipped inventory.
 #   - AC-G1-2's artifact-line target is a post-merge observation (spec section
 #     4.1); this plan delivers its in-change mechanics (phase 2) and asserts no
 #     number for it.
@@ -279,7 +315,9 @@
 # rounds (T4); recorded runs, the vault, mutation and obligation statuses (T5);
 # `contract conflicts` (T6); `contextFor`; the second reviewer seat; any rename
 # of the `phase` family or of the eleven lifecycle names; any model, provider or
-# network call by the contract writes, the lint or the preflight.
+# network call by the contract writes, the lint or the preflight; and removing a
+# retired definition from an already-installed host (NG-11: proposed to the
+# owner as a follow-up work item, never created autonomously).
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-435
@@ -300,7 +338,8 @@ tier:
     - "A contract write or a classification commits or stages by any route but T1's transaction and the delivered `commit` primitive: a spawned `git`, a second staging path, a hand edit of a stored contract, or a write that skips the lock, the expected revision, the expected generation or the idempotency receipt (DEC-4, F-7, AC-F7-1): stop and report."
     - "A file this change creates or edits is declared by no phase's scope, or a phase writes outside its declared scope: stop and declare the path through `@pm` before committing, never after."
     - "The command-policy allowlist is widened beyond the standard gates this change declares, read from anything but the merge base, given an egress entry (OQ-2 default: none), or a cited command runs outside the policy runner (F-6, NFR-10, RSK-5): stop and report."
-    - "A command definition under `.opencode/commands/` is added, deleted, retargeted or renamed outside the four paths phase 10 declares, or D1 is decided without its decision record (AC-F9-5): stop and report."
+    - "A command definition under `.opencode/commands/` is added, deleted, retargeted or renamed outside the paths phase 10 declares, or a definition under `.opencode/commands/` binds an agent that is not in the delivered roster (AC-F9-1, NFR-13): stop and report."
+    - "A retired definition is removed from an installed host, `scripts/install.sh` is made to delete by name, or the NG-11 follow-up work item is created rather than proposed to the owner (NG-11): stop and report."
     - "A prompt-required family is composed but not listed at a phase boundary, the membership moves outside phases 4 and 8, `sync` is not last, the alias baseline's `capturedFrom` is advanced, or any alias-baseline cell other than the help Commands list changes by a byte (DEC-5, AC-F9-4, RSK-8): stop and report."
     - "A seat's model, pacing class or capability differs from the row it inherits (`contract-author` from `plan-writer`, `acceptance-author` from `test-plan-writer`), a seat map is incomplete, or a binding document still names a retired agent at a phase boundary (DEC-12, DM-9, NFR-13): stop and report."
     - "The compatibility reader is removed, given a delete path, or bounded by a date in this change; a change in flight on the earlier files cannot finish; or a migration changes a value or drops content (F-10, NFR-14, RSK-7): stop and report."
@@ -1353,7 +1392,8 @@ phases:
     # TC ownership (5): TC-INV-001 (`tests/checks/contract-agent-inventory.test.ts`),
     # TC-INV-002 (`tests/structure/contract-seat-inheritance.test.ts`),
     # TC-INV-003 (`tests/checks/contract-roster-pins.test.ts`), TC-INV-005
-    # (`tests/checks/contract-plugin-current.test.ts`), TC-INV-006
+    # (`tests/checks/contract-plugin-current.test.ts` and, since test plan
+    # v1.2, `tests/checks/milestone-prompts.test.ts`), TC-INV-006
     # (`tests/checks/prompt-conformance.test.ts`, extended).
     # NFR-13 and NFR-16 are guarded here. DM-9, DEC-12, DEC-13, RSK-2,
     # Appendix E.
@@ -1373,16 +1413,29 @@ phases:
     #     `preflight`: `pm.md`, `coder.md` and `.opencode/commands/run-plan.md`
     #     (admission re-runs the preflight). The remaining definitions that name
     #     the three earlier documents by file (`reviewer.md`, `doc-syncer.md`,
-    #     `sync-docs.md`, `review.md`, `review-deep.md`, `plan-change.md`,
-    #     `plan-decision.md`, `write-decision.md`) are declared CONDITIONAL:
+    #     `sync-docs.md`, `review.md`, `review-deep.md`, `plan-decision.md`,
+    #     `write-decision.md`) are declared CONDITIONAL:
     #     `@toolsmith` edits one only if it teaches the three-document shape as
     #     the only shape, and records the per-file classification in the exit
     #     evidence; the compatibility reader keeps every reader working on
     #     either shape.
-    #   - The commands (D1, decision needed before this phase starts): the
-    #     declared shape retires `.opencode/commands/write-spec.md`,
-    #     `write-plan.md` and `write-test-plan.md` and adds
-    #     `.opencode/commands/write-contract.md` bound to `contract-author`.
+    #   - The commands (AC-F9-1, closed by spec v1.3):
+    #     `.opencode/commands/write-spec.md`, `.opencode/commands/write-test-plan.md`
+    #     and `.opencode/commands/write-plan.md` are deleted because each binds
+    #     a retired agent and no check validates that target;
+    #     `.opencode/commands/write-contract.md` is added and delegates to
+    #     `contract-author`; afterwards no command definition binds a retired
+    #     agent. The command inventory agrees with `.opencode/commands/` (18
+    #     definitions): `AGENTS.md` and `.opencode/README.md` name
+    #     `/write-contract` and no retired command; `.opencode/commands/plan-change.md`
+    #     is a REQUIRED edit, not a conditional one, because its description and
+    #     its next-command steps name `/write-spec` and `/write-plan`;
+    #     `.opencode/commands/run-plan.md` names `/write-plan` once; the
+    #     command-count pins read 18 (`tests/checks/prompt-conformance.test.ts`
+    #     line 90; `tests/checks/v1-frontmatter.test.ts` lines 67 to 72 and 120:
+    #     18 commands and 42 scanned definitions); and the `commands` array of
+    #     `tests/fixtures/agent-permissions/roster.json` loses the three and
+    #     gains `write-contract`.
     #   - Bindings: `.opencode/opencode.jsonc` loses `spec-writer`,
     #     `plan-writer`, `test-plan-writer` and gains `contract-author` on
     #     `OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL` and `acceptance-author` on
@@ -1407,8 +1460,11 @@ phases:
     #     `required` phrases naming `contract` and `preflight` exactly as the
     #     authored prompts phrase them; `allowed-commands.json` lists `contract`
     #     and `preflight`.
-    #   - The uninstaller: `scripts/uninstall.sh` `ADOS_AGENT_FILES` mirrors the
-    #     delivered roster (D4) and `scripts/.tests/test-uninstall.sh` pins it.
+    #   - The uninstaller: `scripts/uninstall.sh` keeps its roster mirror (NG-11
+    #     is about an installed host, not the uninstaller): `ADOS_AGENT_FILES`
+    #     carries the 24 shipped agent names and `ADOS_COMMAND_FILES` the 18
+    #     shipped command names; `scripts/.tests/test-uninstall.sh` pins both
+    #     lists and their two counts at lines 531 to 534 (25 to 24, 20 to 18).
     #   - The goldens and pins (inventory (b), every live 25 and every retired
     #     literal): `tests/fixtures/agent-permissions/roster.json` (24 agents and
     #     the `commands` array for the delivered surface),
@@ -1422,9 +1478,9 @@ phases:
     #     79), `tests/checks/ci-checks.test.ts` (line 896, the roster length; its
     #     chain pins are phase 2's edit of the same file),
     #     `tests/checks/prompt-conformance.test.ts` (line 89: 24 agent files;
-    #     line 90: the delivered command count),
-    #     `tests/checks/v1-frontmatter.test.ts` (line 67: 24 agents and the
-    #     delivered command count; line 72 and line 120: the scanned total),
+    #     line 90: 18 command files),
+    #     `tests/checks/v1-frontmatter.test.ts` (line 67: 24 agents and 18
+    #     commands; line 72 and line 120: 42 scanned definitions),
     #     `tests/structure/harness-seat-binding-roster.test.ts` (line 35),
     #     `tests/structure/harness-seat-binding-config.test.ts` (`TOKENS` lines
     #     126, 133 and 134: `CONTRACT_AUTHOR`, `ACCEPTANCE_AUTHOR`; line 161: 24
@@ -1443,8 +1499,12 @@ phases:
     #     `contract-author.md` and asserted by TC-INV-001);
     #     `tests/checks/agent-role-conformance.test.ts` retargets its writer
     #     reads (`spec-writer.md` and `test-plan-writer.md`) to the two new
-    #     definitions; `tests/checks/milestone-prompts.test.ts` retargets
-    #     `SPEC_WRITER` and the plugin assertion per D2.
+    #     definitions; `tests/checks/milestone-prompts.test.ts` reads the
+    #     retired definition at module load and would throw, so its
+    #     `SPEC_WRITER` constant and its TC-PLUGIN-001 assertion read
+    #     `contract-author.md`, which carries the milestone rule (AC-F9-5): the
+    #     contract author writes the contract's optional `milestone` from the
+    #     ticket's attached milestone when one is attached and never invents one.
     #   - Comment-only: `scripts/pm-liveness.sh` and
     #     `scripts/.tests/test-pm-liveness.sh` name `@spec-writer` in an example
     #     comment; the example moves so no executable file under `scripts/`
@@ -1487,7 +1547,7 @@ phases:
         - .opencode/commands/sync-docs.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/commands/review.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/commands/review-deep.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
-        - .opencode/commands/plan-change.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
+        - .opencode/commands/plan-change.md  # access: write, edit: modify; required: its description and next-command steps name the retired /write-spec and /write-plan (AC-F9-1)
         - .opencode/commands/plan-decision.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/commands/write-decision.md  # access: write, edit: modify; conditional, read-and-classify by @toolsmith
         - .opencode/opencode.jsonc  # access: write, edit: modify
@@ -1583,7 +1643,8 @@ phases:
       - "the retired writer literals are in the retired and forbidden sets, a planted reintroduction of spec-writer fails the scan, the allowed-command and lifecycle lists name contract and preflight, and the agent-file count reads 24 with the command-file count equal to the delivered surface (TC-INV-006)"
       - "AGENTS.md and .opencode/README.md do not list the retired writers and do list the contract author and the acceptance author; no definition under .opencode delegates to a retired agent"
       - "the per-file classification of the conditional definitions is recorded in the phase's pm-notes evidence, naming each file edited and each left byte-unchanged"
-      - "D1 and D2 are decided with their decision records before this phase's commit, or the phase does not commit"
+      - "write-spec, write-test-plan and write-plan are retired, /write-contract delegates to contract-author, no command definition binds a retired agent, and AGENTS.md and .opencode/README.md agree with .opencode/commands/ at 18 definitions (AC-F9-1)"
+      - "the milestone prompt check reads contract-author.md, which writes the contract's optional milestone from the ticket's attached milestone when one is attached and never invents one, and no suite reads a retired definition by path (AC-F9-5)"
 
   - id: 11
     title: "Code review and the finalize/release declaration, including the doc-sync handoff"
@@ -1690,7 +1751,12 @@ phases:
     #     `opencode-agents-and-commands-guide.md`, `opencode-model-configuration.md`,
     #     `onboarding-existing-project.md`,
     #     `unified-change-convention-tracker-agnostic-specification.md`,
-    #     `delivery-modes.md` and `decision-records-management.md`;
+    #     `delivery-modes.md`, `decision-records-management.md`, and the four
+    #     guides that teach or exemplify the retired `/write-*` commands and
+    #     then name `/write-contract` or a shipped command instead:
+    #     `adding-tool-support.md` (its example commands tree),
+    #     `ados-processes.md` and `autonomous-batch-delivery.md` (their
+    #     manual-flow rows) and `claude-code-setup.md` (its smoke-test examples);
     #     `doc/quality/test-specs/test-spec-dispatch-engine.md` (24 seats per
     #     profile); `doc/templates/README.md`; and
     #     `doc/planning/oss-tooling/cli-command-registry.md`, whose planned
@@ -1746,6 +1812,10 @@ phases:
         - doc/guides/unified-change-convention-tracker-agnostic-specification.md  # access: write, edit: modify
         - doc/guides/delivery-modes.md  # access: write, edit: modify
         - doc/guides/decision-records-management.md  # access: write, edit: modify
+        - doc/guides/adding-tool-support.md  # access: write, edit: modify
+        - doc/guides/ados-processes.md  # access: write, edit: modify
+        - doc/guides/autonomous-batch-delivery.md  # access: write, edit: modify
+        - doc/guides/claude-code-setup.md  # access: write, edit: modify
         - doc/quality/test-specs/test-spec-dispatch-engine.md  # access: write, edit: modify
         - doc/templates/README.md  # access: write, edit: modify
         - doc/planning/oss-tooling/cli-command-registry.md  # access: write, edit: modify
