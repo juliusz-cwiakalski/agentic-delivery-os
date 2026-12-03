@@ -12,7 +12,7 @@ variant: full
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:26:27.501Z }
   specification: { started: null, completed: 2026-12-03T16:30:38.823Z }
-  test_planning: { started: null, completed: null }
+  test_planning: { started: null, completed: 2026-12-03T16:37:52.189Z }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -138,5 +138,41 @@ notes:
       still untracked/modified (outside the change folder). The delivery plan
       must declare both paths in a plan phase so the commit primitive stages
       them; the specification completion commit stages only the change folder.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Test plan accepted: chg-GH-415-test-plan.md, 64 test cases across nine
+      families (TC-DEF 14, TC-SRC 6, TC-STA 6, TC-DEST 7, TC-SHELL 11, TC-LIFE
+      6, TC-CON 7, TC-DOC 4, TC-GATE 3). All 22 acceptance criteria are covered
+      with no TODO rows and no orphan cases; the ticket's four acceptance
+      criteria and five required behaviours each have a traceability row;
+      F-1..F-11, NFR-1..NFR-11, DM-1..DM-7 and RSK-1..RSK-14 are mapped. The
+      spec Appendix D fixtures are all named, including the dirty-source,
+      moved-checkout, no-checkout, seeded-set, older-set, idempotent second run,
+      sentinel, blocked-name, rollback, uninstaller-durability,
+      shell-branch/seed/managed/ foreign/unresolvable, token-prefix and
+      zero-write dry-run arms. Six non-blocking open questions (TQ-1..TQ-6) are
+      declared, not hidden.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      retro: the first `phase complete specification` aborted three times with
+      `commit.atomic-abort / state.lock.busy` because the parallel A5 (#435)
+      lane shares the host state fence and writes frequently; the fence was
+      fresh and rotating (never stale), so recovery would have been wrong. A
+      bounded retry (3 s apart) landed on attempt 2. Lesson: on a host running
+      two lanes, a phase write needs a backoff/retry (the coordinator's
+      one-recover/one-retry pattern), or phase completion should adopt the same
+      retry inside the command. The retry cost was ~65 s, not a blocker.
+    type: retro
+    date: "2026-12-03"
+  - text: >-
+      Observed on the specification commit (923fbd378): the phase completion
+      staged the change folder plus doc/decisions/00-index.md (flagged
+      scopeDrift), but excluded the untracked TDR-0084 file, so the committed
+      index names a record that is still untracked. The delivery plan must
+      declare doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+      (and, harmlessly, the index) in a plan phase so the commit primitive lands
+      the record before the branch is pushed.
     type: info
     date: "2026-12-03"
