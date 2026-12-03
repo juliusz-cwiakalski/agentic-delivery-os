@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-02T22:51:25.820Z }
   specification: { started: null, completed: 2026-12-03T04:07:39.437Z }
   test_planning: { started: null, completed: 2026-12-03T04:08:11.499Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-03T04:08:54.428Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
