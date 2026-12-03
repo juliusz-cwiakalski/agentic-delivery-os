@@ -381,3 +381,28 @@ notes:
       write.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 5 complete (commit 356d3b09382342492e3613088d642c78fac4046d):
+      the shell installer's one declared default branch (`main-tools`, feeding the
+      clone and the raw URL), always-on branch and commit reporting, the
+      length-independent equal-artifact delegation (token commit part as a prefix
+      of the full HEAD, `-dirty` accepted), the seed gate's managed /
+      absent / launcher / unresolvable arms, the foreign-content withhold, the
+      help statements (default, selector, destination root, copy-by-name and
+      no-delete, selected harness), and the shell uninstaller's documentation-only
+      non-durability statement. Tests: bash scripts/.tests/test-install.sh 78/78;
+      bash scripts/.tests/test-uninstall.sh 39/39; bun test
+      install-launcher-installer + install-launcher + install-ownership-split 38
+      pass/0 fail (21/9/8); pnpm check:vocabulary-prose exit 0; vocabulary-
+      conformance + install-definitions-destination 23 pass/0 fail; pnpm
+      typecheck exit 0; pnpm lint exit 0; pnpm format:check exit 0; git diff
+      --check exit 0. Deviations declared: (a) the installer's header one-liner
+      became a derived reference to --help (a static comment cannot interpolate
+      the constant) so no second literal survives; (b) four
+      "the product" prose occurrences were reworded rather than adding
+      scripts/checks/vocabulary-prose.baseline.json entries (that baseline is
+      outside this phase's declared scope); (c) the delegation candidate is the
+      declared `dist/<binary-name>` layout whose name comes from
+      --print-install-path, never composed.
+    type: info
+    date: "2026-12-03"

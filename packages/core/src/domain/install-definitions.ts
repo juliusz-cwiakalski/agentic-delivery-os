@@ -38,8 +38,27 @@ export type DefinitionsDestination = {
   readonly outsideHome: boolean;
 };
 
-const inside = (home: string, path: string): boolean =>
-  path === home || path.startsWith(`${home.replace(/\/+$/u, "")}/`);
+/** Lexical normalisation: drop `.` segments and resolve `..` without I/O. */
+const normalizePath = (path: string): string => {
+  const absolute = path.startsWith("/");
+  const segments: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (segments.length > 0 && segments[segments.length - 1] !== "..") segments.pop();
+      else if (!absolute) segments.push("..");
+      continue;
+    }
+    segments.push(segment);
+  }
+  return `${absolute ? "/" : ""}${segments.join("/")}`;
+};
+
+const inside = (home: string, path: string): boolean => {
+  const normalizedHome = normalizePath(home);
+  const normalizedPath = normalizePath(path);
+  return normalizedPath === normalizedHome || normalizedPath.startsWith(`${normalizedHome}/`);
+};
 
 /**
  * Derive the destination from exactly two rungs (DEC-2, DEC-13).

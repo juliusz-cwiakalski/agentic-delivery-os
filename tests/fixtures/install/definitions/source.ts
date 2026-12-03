@@ -91,3 +91,43 @@ export const sourceNamesOf = (
     return [];
   }
 };
+
+/**
+ * A scratch checkout carrying the repository's own definitions names and
+ * content, so a case that pairs the lifecycle with the shell uninstaller's
+ * by-name list uses the delivered basenames.
+ */
+export const createProductNamedDefinitionsSource = (
+  label = "product-named",
+): DefinitionsSourceFixture => {
+  const base = mkdtempSync(join(ROOT, `tmp/tmpdir/gh415-source-${label}-`));
+  const checkout = join(base, "checkout");
+  const copied: Record<"agents" | "commands", string[]> = { agents: [], commands: [] };
+  for (const subdirectory of ["agents", "commands"] as const) {
+    const destination = join(checkout, ".opencode", subdirectory);
+    mkdirSync(destination, { recursive: true });
+    for (const name of readdirSync(join(ROOT, ".opencode", subdirectory))) {
+      if (!name.endsWith(".md")) continue;
+      writeFileSync(
+        join(destination, name),
+        readFileSync(join(ROOT, ".opencode", subdirectory, name)),
+      );
+      copied[subdirectory].push(name);
+    }
+    copied[subdirectory].sort();
+  }
+  return {
+    checkout,
+    agents: copied.agents,
+    commands: copied.commands,
+    read: (subdirectory, name) =>
+      readFileSync(join(checkout, ".opencode", subdirectory, name), "utf8"),
+    write: (subdirectory, name, content) =>
+      writeFileSync(join(checkout, ".opencode", subdirectory, name), content),
+    add: (subdirectory, name, content) =>
+      writeFileSync(join(checkout, ".opencode", subdirectory, name), content),
+    remove: (subdirectory, name) =>
+      rmSync(join(checkout, ".opencode", subdirectory, name), { force: true }),
+    dispose: () => rmSync(base, { recursive: true, force: true }),
+  };
+};
