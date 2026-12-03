@@ -2,6 +2,28 @@
 # GH-418: M4-S47: Agent and command definitions move to the harness's current
 # file format
 #
+# Plan revision v1.7 (2026-12-03): plan PHASE 10 APPENDED for the
+# iteration-2 full-suite blocker F-25 of the committed record
+# code-review/review-iter-2.yaml (high, gate regression, blocking;
+# reviewed at head 9da938093). Phases 1 to 9, their ids, order, kinds,
+# `dependsOn` edges and their 231 scope entries are unchanged, and the
+# tier's phases list stays [1..7]. Phase 10 (`kind: delivery`,
+# `dependsOn: [9]`) declares 2 files: the provider-surface suite, new to
+# the plan, and the pm-notes. Counts after this revision: 10 phases, 233
+# scope entries (207 distinct), 156 verify lines, 62 exit criteria; 24 ACs
+# and 43 TCs unchanged. F-25: `pnpm test` exits 1 at 9da938093 because
+# tests/structure/provider-surface.test.ts pins the SHA-256 digests of
+# scripts/ceo-loop.sh and scripts/.tests/test-hook-regression.sh, which the
+# phase-3 commit 74c834161 changed path-only (three tokens,
+# `.opencode/agent/ceo.md` to `.opencode/agents/ceo.md`, as AC-16 requires)
+# without re-pinning them; TC-PROFILE-033 is the one failure of the
+# aggregate (14271 pass, 4 skip, 1 fail). PM ruling the phase records: the
+# two path edits stay and only the two digests are re-pinned to the
+# delivered bytes; no other digest changes. The review record is already
+# committed and this phase does not touch it, so it is not declared. One
+# phase-10 commit through the commit primitive; the phase-completion commit
+# follows.
+#
 # Plan revision v1.6 (2026-12-03): plan PHASE 9 APPENDED, the code-review
 # remediation of iteration 2, on the record
 # code-review/review-iter-2.yaml (FAIL: 1 high blocking, 2 low, 2 info; all
@@ -333,9 +355,11 @@
 # code-review record of iteration 1) remediates that record's findings in
 # its order, and PHASE 9 (appended by revision 1.6 on the record of
 # iteration 2) remediates the residual of the next review the same way;
-# phases 1 to 8 are complete and are not reopened, the review_fix
-# convention applies (coder executes, reviewer re-reviews), and the tier's
-# phases list stays [1..7].
+# PHASE 10 (appended by revision 1.7 on the same record's full-suite
+# blocker F-25) re-pins the two legacy-hook digests the phase-3 path move
+# made stale. Phases 1 to 9 are complete and are not reopened, the
+# review_fix convention applies (coder executes, reviewer re-reviews), and
+# the tier's phases list stays [1..7].
 #
 # DECLARED TRANSIENTS (red by design inside a window; none is a battery run):
 #   - phase 2 -> phase 3: the existing prompt, vocabulary and seat-binding
@@ -406,6 +430,9 @@
 #            reason (F-24); it corrects one section 16.1.1 row (F-21) and
 #            makes the AC-8 and AC-12 proofs hold against a merge-key
 #            spelling as well
+#   phase 10 the full-suite blocker F-25: re-pins the two legacy-hook
+#            digests of TC-PROFILE-033 to the delivered bytes (AC-20 is
+#            not met while the aggregate is red; AC-16's path edits stay)
 #   total    AC 24 (each named by the phase that proves it)   TC 43
 #
 # DOC-UPDATE DECLARATION (the DoR facet plan_doc_update_coverage). Every
@@ -501,10 +528,11 @@
 #     `code-review/review-iter-1.yaml` (phase 8) and
 #     `code-review/review-iter-2.yaml` (phase 9), the review records each
 #     remediation closes; the test plan's section 10 log is declared in
-#     phase 7. The spec and the pm-notes are declared by phases 8 and 9
-#     only, because those phases edit them under the PM rulings; outside
-#     those phases they, and this plan, are added by the phase-completion
-#     commit and are not declared;
+#     phase 7. The spec and the pm-notes are declared by phases 8 and 9,
+#     which edit them under the PM rulings, and the pm-notes again by
+#     phase 10, which records its ruling; outside those phases they, and
+#     this plan, are added by the phase-completion commit and are not
+#     declared;
 #   - read, never edited, and therefore not declared: `.opencode/opencode.jsonc`
 #     and `packages/core/src/contracts/harness.ts` (AC-18: byte-identical),
 #     `packages/core/src/contracts/error-table.ts` (AC-23),
@@ -2612,3 +2640,87 @@ phases:
       - "F-24 is closed or recorded: either the purity allow-list regex in tests/checks/agent-resolution-fixture.test.ts anchors on leading whitespace and both keywords (import and export), refuses import(, and carries arms for export ... from, export * from, await import() and an indented import, or the reason it was not done is recorded in a pm-notes note"
       - "the tree is gate-ready: the three new suites and doc-conformance are green; the invariant reports 45 files and 0 violations; forbidden-literals and privacy-literals exit 0; pnpm typecheck, pnpm lint and pnpm format:check are green; no pnpm test or pnpm check ran inside this phase; no gate is bypassed, skipped, loosened or allowlisted, and no workflow file or pin changed"
       - "the review artifact code-review/review-iter-2.yaml is committed with this phase; every path the remediation edits is declared in this phase's scope, with nothing outside it; the merge-key probes are re-run and recorded in a pm-notes note, and the tree is handed to review iteration 3; plan validate GH-418 returns valid; the phase is ONE commit through the commit primitive, and the phase-completion commit follows"
+
+  # -----------------------------------------------------------------------
+  # Phase 10 — Provider-surface digest re-pin (the iteration-2 blocker
+  # F-25).
+  #
+  # Appended by @plan-writer for @coder on the record
+  # code-review/review-iter-2.yaml (F-25, high, gate regression, blocking;
+  # reviewed at head 9da938093). Phases 1 to 9 are complete and are not
+  # reopened; the tier's phases list stays [1..7]. One test file changes:
+  # the two digests of LEGACY_HOOK_FILES and the comment that states the
+  # sanctioned exception. Nothing here reverts a path edit, weakens, deletes,
+  # skips or loosens a delivered assertion, touches a workflow file, or
+  # edits a pin other than the two named.
+  # -----------------------------------------------------------------------
+  - id: 10
+    title: "Provider-surface digest re-pin (iteration-2 F-25): the two legacy-hook digests after the definition-path move"
+    kind: delivery
+    summary: "re-pin the two legacy-hook digests in the provider-surface suite to the delivered bytes after the path-only edits of phase 3"
+    # CAUSE. tests/structure/provider-surface.test.ts pins SHA-256 digests
+    # of scripts/ceo-loop.sh and scripts/.tests/test-hook-regression.sh
+    # (LEGACY_HOOK_FILES, lines 289-293; TC-PROFILE-033, "the legacy hook
+    # and its regression suite are byte-unchanged"). Both pins equal the
+    # blobs at the base ece89cdad. Phase-3 commit 74c834161 changed both
+    # files, path-only: three tokens, .opencode/agent/ceo.md to
+    # .opencode/agents/ceo.md, which AC-16 requires and phase 3's scope
+    # declared, and neither digest was re-pinned. The delivered digests are
+    # a22114281a021163aa50938957e83e5d38f07311e0d1717477942d232a44cf22 for
+    # scripts/ceo-loop.sh (pin ca99df7e...) and
+    # a5f10f717a6bd879a82384081de2b9d3eac714770f9683e0f19b68a16e877314 for
+    # scripts/.tests/test-hook-regression.sh (pin 67584d6f...).
+    #
+    # EVIDENCE (the record, re-confirmed while authoring this phase): pnpm
+    # test exits 1 at 9da938093 (14271 pass, 4 skip, 1 fail across 1688
+    # files), the one failure being TC-PROFILE-033; it reproduces in
+    # isolation (5 pass, 1 fail; expected ca99df7e..., received a2211428...);
+    # the pinning test is untouched by the branch; the other 17 members of
+    # the pnpm check chain exit 0. Latent since phase 3 and already red at
+    # the iteration-1 head: the lane ran the changed-suite batches and no
+    # aggregate, by the plan's own convention, so two reviews passed over
+    # it. CI runs the same pnpm test, so pnpm check and CI are red and
+    # AC-20 is not met.
+    #
+    # PM RULING, recorded here and as a pm-notes decision note: the two path
+    # edits STAY (AC-16 requires them; they are not reverted) and ONLY the
+    # two digests are re-pinned, to the delivered bytes; no other digest
+    # changes, and no assertion other than the two pinned values changes.
+    # The test's comment states the sanctioned exception: the legacy hook
+    # stays byte-unchanged for the surface-rewiring work, and this change's
+    # definition-path move is the recorded exception.
+    #
+    # THE AGGREGATE. The record asks for a full pnpm test before the
+    # quality-gates step; the plan's convention stands and is what makes
+    # that happen: no pnpm test or pnpm check runs inside a plan phase, and
+    # the aggregate runs once, at lifecycle phase 9 (quality_gates), which
+    # follows this phase. This phase leaves the tree gate-ready for it.
+    #
+    # COMMIT: one phase-10 commit through the commit primitive carrying the
+    # test file and the pm-notes; the phase-completion commit follows.
+    # Intent: `fix(GH-418): re-pin the provider-surface digests after the
+    # path move`.
+    dependsOn: [9]
+    scope:
+      files:
+        # The only code edit: the two digests and the exception comment.
+        - tests/structure/provider-surface.test.ts
+        # The PM ruling and the phase-10 record.
+        - doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-pm-notes.yaml
+    verify:
+      # TC-PROFILE-033 green in isolation (before this phase: 5 pass, 1 fail).
+      - 'TMPDIR="$PWD/tmp/tmpdir" bun test tests/structure/provider-surface.test.ts'
+      # Both pinned digests equal the delivered bytes, the file carries
+      # exactly those two digests, its non-comment content with the digests
+      # masked is the base's (no other pin, no unrelated assertion), and the
+      # two path edits are kept.
+      - >-
+        t=tests/structure/provider-surface.test.ts; b=$(git show ece89cdad:$t); m(){ sed -E 's/[0-9a-f]{64}/DIGEST/g' | grep -v -E '^[[:space:]]*(/\*|\*|//)'; }; diff <(printf '%s\n' "$b" | m) <(m < "$t") > /dev/null && [ "$(grep -o -E '[0-9a-f]{64}' "$t" | sort -u | wc -l)" = 2 ] && [ "$(grep -o -E '[0-9a-f]{64}' "$t" | sort -u)" = "$(sha256sum scripts/ceo-loop.sh scripts/.tests/test-hook-regression.sh | cut -d' ' -f1 | sort)" ] && ! grep -q -F '.opencode/agent/' scripts/ceo-loop.sh scripts/.tests/test-hook-regression.sh
+      # The plan gate and whitespace.
+      - 'pnpm exec jaiship plan validate GH-418'
+      - 'git diff --check'
+    exitCriteria:
+      - "TC-PROFILE-033 is green in isolation: bun test tests/structure/provider-surface.test.ts passes every test, including \"the legacy hook and its regression suite are byte-unchanged\", with the two pins equal to the delivered bytes"
+      - "the two path edits are kept: scripts/ceo-loop.sh and scripts/.tests/test-hook-regression.sh still name .opencode/agents/ceo.md and carry no singular path (AC-16); nothing in either file is reverted or otherwise changed"
+      - "no other digest or unrelated assertion changed: the test file holds exactly two 64-hex digests, both equal to the delivered bytes, and its non-comment content with the digests masked is identical to the base ece89cdad; the only other edit is the comment that states the sanctioned exception (the legacy hook stays byte-unchanged for the surface-rewiring work; this change's definition-path move is the recorded exception)"
+      - "the PM ruling is recorded as a pm-notes decision note (the two path edits stay; only the two digests are re-pinned; no other digest changes); the tree is gate-ready for the single pnpm check at lifecycle phase 9, where TC-PROFILE-033 and TC-GH418-040 run inside the aggregate; no pnpm test or pnpm check ran inside this phase; no gate is bypassed, skipped, loosened or allowlisted; plan validate GH-418 returns valid; the phase is ONE commit through the commit primitive, and the phase-completion commit follows"

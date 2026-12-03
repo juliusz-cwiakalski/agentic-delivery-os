@@ -942,3 +942,26 @@ notes:
       tree is handed to review iteration 3.
     type: info
     date: "2026-12-03"
+  - text: >-
+      PHASE-10 PM RULING, F-25 (the iteration-2 full-suite blocker, gate
+      regression), type decision. The PM RULES that the two phase-3 path
+      edits STAY: `scripts/ceo-loop.sh` and
+      `scripts/.tests/test-hook-regression.sh` keep
+      `.opencode/agents/ceo.md`, as AC-16 requires; they are not reverted.
+      ONLY the two `LEGACY_HOOK_FILES` digests in
+      `tests/structure/provider-surface.test.ts` (TC-PROFILE-033) are
+      re-pinned, to the delivered bytes: `scripts/ceo-loop.sh`
+      `a22114281a021163aa50938957e83e5d38f07311e0d1717477942d232a44cf22`
+      (was `ca99df7e...`) and `scripts/.tests/test-hook-regression.sh`
+      `a5f10f717a6bd879a82384081de2b9d3eac714770f9683e0f19b68a16e877314`
+      (was `67584d6f...`). No other digest changes and no assertion other
+      than the two pinned values changes; the only other edit is the
+      comment that states the sanctioned exception (the hook and its
+      regression suite stay byte-unchanged for the surface-rewiring work;
+      this change's definition-path move is the one recorded exception).
+      The aggregate is not run inside a plan phase by the plan's
+      convention; `pnpm check` at lifecycle phase 9 is where TC-PROFILE-033
+      and TC-GH418-040 run together, and this phase leaves the tree
+      gate-ready for it.
+    type: decision
+    date: "2026-12-03"

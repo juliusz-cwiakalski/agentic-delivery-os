@@ -285,11 +285,16 @@ import { createHash } from "node:crypto";
  * TC-PROFILE-033/058 (NG-6, GAP-T3, T-RSK-4) — the legacy bash hook is the
  * authoritative current spawn-surface executor and stays byte-unchanged while
  * M1-S9/M1-S20 own surface rewiring. The hashes pin the branch bytes.
+ *
+ * Sanctioned exception (GH-418): the hook and its regression suite stay
+ * byte-unchanged for the surface-rewiring work; this change's definition-path
+ * move, `.opencode/agent/` to `.opencode/agents/`, is the one recorded
+ * exception, and the hashes below pin the bytes it delivered.
  */
 const LEGACY_HOOK_FILES: Readonly<Record<string, string>> = {
-  "scripts/ceo-loop.sh": "ca99df7e1134d9dba5d971e9459fc3345a5d5651044652e688bd9ed23ce12e00",
+  "scripts/ceo-loop.sh": "a22114281a021163aa50938957e83e5d38f07311e0d1717477942d232a44cf22",
   "scripts/.tests/test-hook-regression.sh":
-    "67584d6fccc79b5e02bed541dce41a727a92ea6f27a60e5c698166b90259bab5",
+    "a5f10f717a6bd879a82384081de2b9d3eac714770f9683e0f19b68a16e877314",
 };
 
 describe("TC-PROFILE-033 legacy hook boundary", () => {
