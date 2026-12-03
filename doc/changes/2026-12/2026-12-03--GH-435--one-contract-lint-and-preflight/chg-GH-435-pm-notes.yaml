@@ -6,7 +6,7 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
-  specification: { started: null, completed: 2026-12-03T16:03:28.311Z }
+  specification: { started: null, completed: 2026-12-03T16:51:14.739Z }
   test_planning: { started: null, completed: 2026-12-03T16:08:46.177Z }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -307,6 +307,37 @@ notes:
       file survives, which store 'writes nothing' scopes, and where each input a
       check reads is declared; the test-plan author is the right first reader
       for those three questions, so the PM should route them before accepting."
+    type: retro
+    date: "2026-12-03"
+  - text: "Specification reopened a second time and re-completed at v1.3. Delivery
+      planning found two consequences the spec authorised implicitly but never
+      stated, so specification was reopened at 16:49:04.883Z and v1.3 states
+      them: the three slash commands write-spec, write-test-plan and write-plan
+      are retired because each binds a retired agent by agent: and no check
+      validates that target, a /write-contract command replaces them and
+      delegates to the contract author, and no command definition binds a
+      retired agent (AC-F9-1); the milestone rule's carrier moves from
+      spec-writer.md to contract-author.md, so the contract author writes the
+      contract's optional milestone from the ticket's attached milestone and
+      never invents one, and the milestone prompt check reads the new definition
+      (AC-F9-5); and AC-F9-4 now states that contract and preflight join the
+      prompt-required set in the phase that composes each, so the pins move
+      twice (34 to 35, then 35 to 36) with sync last. The installer's retention
+      of a retired definition on an installed host is recorded as NG-11 and an
+      out-of-scope bullet: this change does not delete them from a host, and the
+      removal is proposed to the owner as a follow-up work item rather than
+      created autonomously. No AC was added, removed or renumbered: the spec
+      keeps 76 ACs, so the test plan's 80-TC arithmetic still holds."
+    type: decision
+    date: "2026-12-03"
+  - text: "retro: two consecutive artifact phases each found one consequence the
+      spec did not state (a renamed file's roster arithmetic; a command that
+      binds a retiring agent; a test that reads a definition being deleted).
+      Both were implementation consequences, not new requirements, and both cost
+      a reopen. Lesson: an artifact that retires an agent must enumerate every
+      carrier of that agent's name at the same time (definitions, commands,
+      bindings, seats, fixtures, suites, pages), because a carrier found only at
+      plan time is a reopen."
     type: retro
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
