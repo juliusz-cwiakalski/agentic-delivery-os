@@ -350,3 +350,28 @@ notes:
       message must contain it.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 1 complete (commit e0a2481f6): baseline capture at
+      `ece89cdad`, before any `.opencode/**` file moved. The phase-1 verify ran
+      10/10 lines green: base reachable and the merge base (1), no
+      `.opencode`/`.ados-claude` diff from the base (2), the golden re-derivation
+      25 agents / 8 declaring / 114 expected rules / 20 commands / 13 `subagent`
+      / 0 problems (3), the body-manifest re-derivation 45 bodies / 3 exceptions
+      (4), the changeset additivity and pre-check suites 25 pass (5), the live
+      pre-check `satisfied: 1 changeset(s) added` (6), no other `.changeset/`
+      change (7), `.changeset/config.json` byte-identical (8), `pnpm
+      format:check` and `git diff --check` (9, 10). Captured counts match the
+      plan's goldens exactly: 22 `mode: all` / 3 `subagent`, the 8 declaring
+      agents at 69/9/7/1/7/7/7/7 rules, `ceo-assistant steps: 150` the only
+      `steps` key, 12 `subagent: true` plus `bootstrap: false`, 19 `agent`
+      values. The manifest keys are the extension-less stems, which is the form
+      both the phase-1 and the phase-2 re-derivation lines read (`<kind>/<name>.md`
+      is reconstructed by the line); the golden and the manifest are
+      biome-formatted. Deviation recorded: the plan's commit intent is
+      `test(GH-418): capture the pre-migration declaration golden and body
+      hashes, add the minor changeset`, while the `commit` primitive composed a
+      template subject (`chore(GH-418): update .changeset/...`); the primitive
+      owns the message, and the staging set was exactly the three declared
+      paths.
+    type: info
+    date: "2026-12-03"
