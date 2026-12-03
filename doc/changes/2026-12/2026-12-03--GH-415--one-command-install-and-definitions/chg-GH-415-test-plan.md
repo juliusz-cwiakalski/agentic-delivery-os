@@ -1,8 +1,9 @@
 ---
 id: chg-GH-415-test-plan
 status: Proposed
+version: 1.1
 created: 2026-12-03T17:10:00Z
-last_updated: 2026-12-03T17:10:00Z
+last_updated: 2026-12-03T18:55:00Z
 owners: ["Juliusz Ćwiąkalski"]
 service: "the install lifecycle family, the OpenCode definitions destination, the install record and status payload, and the shell installer"
 labels: [install, definitions, installer, cli, m4]
@@ -10,7 +11,7 @@ version_impact: minor
 summary: "Prove that one `install` installs the artifact and the 25 agent and 20 command definitions from the running build's verified and clean revision, records revision, names and rollup digest in the existing record, reports current/stale/modified/unknown/absent with a named remedy at read-only cost, never writes or removes a file the product does not ship, and that the shell installer follows main-tools, delegates only to an equal build by a length-independent token prefix, and seeds only before a product exists."
 links:
   change_spec: ./chg-GH-415-spec.md
-  implementation_plan: ./chg-GH-415-plan.yaml   # phase-4 artifact; not present when this plan was written
+  implementation_plan: ./chg-GH-415-plan.yaml
   testing_strategy: ../../../../.ai/rules/testing-strategy.md
 ---
 
@@ -41,14 +42,14 @@ The plan is a verification map, not an execution claim: nothing here was run aga
 
 ### 1.2 Out of Scope & Known Gaps
 
-- **Definitions transported inside the artifact** (embedded assets, a build-time sidecar) or downloaded from the network: out of scope (NG-3, TDR-0084 DC-6). No case claims it, and `SRC-002` asserts the binary installs while the definitions are `unavailable`.
-- **A `--no-definitions` opt-out** (deferred, spec §7.3): no flag exists, so no case exercises one; `CON-001` asserts no flag was added.
-- **The `XDG_CONFIG_HOME` rung** (deferred, DEC-13): `DEST-006` asserts **no** surface reads it, rather than testing a rung.
-- **Removing a destination entry, including a stale product name** (NG-4, NG-8): `DEF-012` asserts retention; removal is the shell uninstaller's act (`LIFE-004`).
-- **Rollback restoring definitions from a slot** (deferred, OQ-3): `LIFE-002` asserts definitions are untouched and status reads `stale`; no restoration is claimed.
-- **The definitions joining the uninstall removal matrix** (OQ-2 deferred): `LIFE-003` asserts the opposite of the delivered split.
-- **The generated Claude Code plugin and its content** (NG-7): `DEST-004`/`SHELL-010` assert the lifecycle never writes the Claude directory; no case regenerates or validates the plugin.
-- **A live harness loading the installed definitions.** No case invokes `opencode`; the harness's loader behaviour is the external contract (spec §8.4, A-1), proven by the file layout and by `DEST-001`/`DEST-005`, not by running the harness.
+- **Definitions transported inside the artifact** (embedded assets, a build-time sidecar) or downloaded from the network: out of scope (NG-3, TDR-0084 DC-6). No case claims it, and `TC-GH415-SRC-002` asserts the binary installs while the definitions are `unavailable`.
+- **A `--no-definitions` opt-out** (deferred, spec §7.3): no flag exists, so no case exercises one; `TC-GH415-CON-001` asserts no flag was added.
+- **The `XDG_CONFIG_HOME` rung** (deferred, DEC-13): `TC-GH415-DEST-006` asserts **no** surface reads it, rather than testing a rung.
+- **Removing a destination entry, including a stale product name** (NG-4, NG-8): `TC-GH415-DEF-012` asserts retention; removal is the shell uninstaller's act (`TC-GH415-LIFE-004`).
+- **Rollback restoring definitions from a slot** (deferred, OQ-3): `TC-GH415-LIFE-002` asserts definitions are untouched and status reads `stale`; no restoration is claimed.
+- **The definitions joining the uninstall removal matrix** (OQ-2 deferred): `TC-GH415-LIFE-003` asserts the opposite of the delivered split.
+- **The generated Claude Code plugin and its content** (NG-7): `TC-GH415-DEST-004`/`TC-GH415-SHELL-010` assert the lifecycle never writes the Claude directory; no case regenerates or validates the plugin.
+- **A live harness loading the installed definitions.** No case invokes `opencode`; the harness's loader behaviour is the external contract (spec §8.4, A-1), proven by the file layout and by `TC-GH415-DEST-001`/`TC-GH415-DEST-005`, not by running the harness.
 - **Goal-level adoption metrics** (spec §4.1): the plan asserts the mechanism (zero bytes, zero deletions, 5/5 conditions), not a fleet measurement.
 - **Historical decision records and old change folders** (NG-9): not edited, not tested.
 
@@ -57,17 +58,17 @@ The plan is a verification map, not an execution claim: nothing here was run aga
 The change is done when each of the following is judged from evidence, not assertion:
 
 1. **All 22 ACs proven by their mapped cases** (§3.1), and every NFR threshold in §3.3 has a named case.
-2. **The closed vocabularies hold exactly**: dispositions `installed`, `unchanged`, `adopted`, `unavailable`, `revision-mismatch`, `source-dirty`, `blocked`, `failed`; conditions `current`, `stale`, `modified`, `unknown`, `absent` (`CON-007`, `STA-001..005`).
-3. **The preservation guarantee is proven by name and by byte** (`DEST-001..003`), not by reading the copy loop.
-4. **The one-command contract is proven end to end by the real artifact once** (`LIFE-005`) and by the injectable seam on every other arm.
-5. **Gates green with recorded evidence**: `pnpm check` exit 0, one `minor` changeset for the five fixed packages added before the first gate run, the commit-range gate `PASS` or `SKIP` with its reason recorded, all under `TMPDIR=$PWD/tmp/tmpdir` (`GATE-001..003`).
-6. **Phase-7 pages reconciled** with no stale phrase and every required phrase present (`DOC-002`); the delivery-owned pages (`README.md`, `AGENTS.md`, the M4 reference page, the install model) landed by delivery, not phase 7 (`DOC-001`, `DOC-003`).
-7. **No new family, subcommand, flag, identity, or exit-code change** (`CON-001`, `CON-007`).
+2. **The closed vocabularies hold exactly**: dispositions `installed`, `unchanged`, `adopted`, `unavailable`, `revision-mismatch`, `source-dirty`, `blocked`, `failed`; conditions `current`, `stale`, `modified`, `unknown`, `absent` (`TC-GH415-CON-007`, `TC-GH415-STA-001..005`).
+3. **The preservation guarantee is proven by name and by byte** (`TC-GH415-DEST-001..003`), not by reading the copy loop.
+4. **The one-command contract is proven end to end by the real artifact once** (`TC-GH415-LIFE-005`) and by the injectable seam on every other arm.
+5. **Gates green with recorded evidence**: `pnpm check` exit 0, one `minor` changeset for the five fixed packages added before the first gate run, the commit-range gate `PASS` or `SKIP` with its reason recorded, all under `TMPDIR=$PWD/tmp/tmpdir` (`TC-GH415-GATE-001..003`).
+6. **Phase-7 pages reconciled** with no stale phrase and every required phrase present (`TC-GH415-DOC-002`); the delivery-owned pages (`README.md`, `AGENTS.md`, the M4 reference page, the install model) landed by delivery, not phase 7 (`TC-GH415-DOC-001`, `TC-GH415-DOC-003`).
+7. **No new family, subcommand, flag, identity, or exit-code change** (`TC-GH415-CON-001`, `TC-GH415-CON-007`).
 8. **Every plan phase complete with per-phase `notes:` evidence**; no AC met only by a TODO row (there are none).
 
 ## 2. References
 
-- **Change specification**: `./chg-GH-415-spec.md` (v1.4) — §4 goals and metrics, §5 F-1..F-11 and §5.1.1..§5.1.10, §6 flows, §7 scope boundaries, §8.3 DM-1..DM-7 and §8.5 backward compatibility, §9 NFR-1..NFR-11, §10 observability, §11 RSK-1..RSK-14, §16.1/§16.1.1 file and phrase inventory, §17 AC-1..AC-22, §19 migration/seeding, §22 maintenance, Appendix C contract summary, Appendix D fixtures, Appendix E decision linkage.
+- **Change specification**: `./chg-GH-415-spec.md` (v1.6) — §4 goals and metrics, §5 F-1..F-11 and §5.1.1..§5.1.10, §6 flows, §7 scope boundaries, §8.3 DM-1..DM-7 and §8.5 backward compatibility, §9 NFR-1..NFR-11, §10 observability, §11 RSK-1..RSK-14, §16.1/§16.1.1 file and phrase inventory, §17 AC-1..AC-22, §19 migration/seeding, §22 maintenance, Appendix C contract summary, Appendix D fixtures, Appendix E decision linkage.
 - **PM notes**: `./chg-GH-415-pm-notes.yaml` — intake evidence, the #418 prerequisite, the spec acceptance, the TDR-0084 record, and the delivery notes (changeset before the first gate run; only affected tests while working and the whole battery once; gate evidence `TMPDIR=$PWD/tmp/tmpdir`; PR targets `main-tools`).
 - **Testing strategy**: `.ai/rules/testing-strategy.md` — layers, module→suite mapping, invariant-test authoring (tree invariants, not branch diffs), fixture conventions, aggregate gate, evidence recording.
 - **TypeScript rules**: `.ai/rules/typescript.md` — strict patterns, ports and adapters, the error contract, `bun:test` authoring.
@@ -76,39 +77,39 @@ The change is done when each of the following is judged from evidence, not asser
 - **Delivered surfaces under test**: `packages/cli/src/commands/install.ts`, `packages/cli/src/output/install-text.ts`, `packages/cli/src/production.ts`, `packages/cli/src/help.ts`, `packages/core/src/contracts/install.ts`, `packages/core/src/domain/install-record.ts`, `packages/core/src/domain/install-status.ts`, `packages/core/src/domain/install-admission.ts`, `packages/adapters/src/file/install-record.ts`, `packages/adapters/src/file/install-destination.ts`, `scripts/install.sh`, `scripts/uninstall.sh`.
 - **Existing suites this plan extends**: `tests/behaviour/{install-record,install-replace,install-crash-matrix,install-compatibility,install-family-surface,install-admission}.test.ts`; `tests/checks/{install-lifecycle-dryrun,install-lifecycle-e2e,install-lifecycle-removal,install-lifecycle-docs,install-launcher-installer,install-error-domain}.test.ts`; `tests/structure/{install-ownership-split,install-launcher,install-conformance,install-composition-absence}.test.ts`; `tests/checks/{help-guide-coverage,doc-conformance}.test.ts`; `scripts/.tests/test-install.sh`, `scripts/.tests/test-uninstall.sh`.
 - **Existing fixtures this plan extends**: `tests/fixtures/install/{home,checkouts,destinations,records,artifact,daemon,state-roots}.ts`.
-- **Current-truth pages the change reconciles**: `doc/spec/features/feature-install-lifecycle.md`, `feature-agents-and-commands.md`, `feature-doc-distribution-marker.md`, `feature-cli-entrypoint.md`; `doc/guides/local-install.md`, `doc/guides/opencode-agents-and-commands-guide.md`; `doc/overview/glossary.md`; `doc/planning/oss-tooling/milestones/m4/commands/install.md` and `.../install-model.md`; `README.md`, `AGENTS.md`.
+- **Current-truth pages the change reconciles**: `doc/spec/features/feature-install-lifecycle.md`, `feature-agents-and-commands.md`, `feature-doc-distribution-marker.md`, `feature-cli-entrypoint.md`; `doc/guides/local-install.md`, `doc/guides/opencode-agents-and-commands-guide.md`, `doc/guides/onboarding-existing-project.md`; `doc/overview/glossary.md`; `doc/planning/oss-tooling/milestones/m4/commands/install.md` and `.../install-model.md`; `README.md`, `AGENTS.md`.
 - **Canonical test-case prior art**: `doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/chg-GH-418-test-plan.md` (delivered-tree invariants, negative register, layer table) and `doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit/chg-GH-416-test-plan.md` (fixture-first AC mapping, declared coverage boundaries).
 
 ## 3. Coverage Overview
 
-Every AC maps to at least one named case and every case traces to at least one AC, F-, NFR-, DM-, or RSK- item. The families are new in this plan and do not collide with the delivered `TC-INST-*` (GH-346 install lifecycle), `TC-BIN-*` (launcher/installer), or `TC-SYNC-*` (changeset) series. A grep over `tests/` for `TC-DEF-`, `TC-SRC-`, `TC-STA-`, `TC-DEST-`, `TC-SHELL-`, `TC-LIFE-`, `TC-CON-`, `TC-DOC-`, and `TC-GATE-` returns no file at authoring time.
+Every AC maps to at least one named case and every case traces to at least one AC, F-, NFR-, DM-, or RSK- item. Every case ID carries one change-scoped prefix, `TC-GH415-<FAMILY>-NNN`, so the family and the change are both visible and a future collision with a delivered suite is impossible. The scheme is proven unique against the delivered corpus: `grep -rn 'TC-GH415-' tests/ scripts/.tests/ tests/conformance/` returned **0 matches** (exit 1) on 2026-12-03. The delivered `TC-INST-*` (GH-346 install lifecycle), `TC-BIN-*` (launcher/installer), `TC-SYNC-*` (changeset), and the dispatch/daemon `TC-*` series are therefore untouched.
 
 ### 3.1 Functional Coverage (F-#, AC-#)
 
 | AC | Criterion (condensed) | TC(s) | Status |
 |---|---|---|---|
-| AC-1 | A built artifact at commit X installing into an empty destination writes the 25 agent and 20 command files, records revision X and the 45 names, and reports both revisions separately | TC-DEF-001, TC-DEF-002, TC-LIFE-005, TC-LIFE-006 | Covered |
-| AC-2 | An older seeded set plus a record group at that older revision reports `stale` with both revisions, exit `0`, and the repair command; the repair run writes X's set and the next status reads `current` | TC-STA-002, TC-DEF-003, TC-DEF-005, TC-LIFE-006 | Covered |
-| AC-3 | The identical second install changes zero destination bytes, performs zero record writes, and reports the definitions disposition `unchanged` | TC-DEF-009 | Covered |
-| AC-4 | Non-product files in `agents/` and `commands/` are byte-identical before and after; nothing outside the 45 names is opened, renamed, or removed | TC-DEST-001, TC-DEST-002 | Covered |
-| AC-5 | A symlink or directory at a product name is not followed or replaced, is reported `blocked` by name, the rest continue, and the group is not advanced | TC-DEST-003 | Covered |
-| AC-6 | `scripts/install.sh --help` and the local install guide state `main-tools`, the selector, the copy-by-name/no-delete rule, and the destination root | TC-SHELL-001, TC-DOC-001 | Covered |
-| AC-7 | A global run with no branch argument clones/updates `main-tools` and prints branch and commit; `--branch main` selects and prints `main` | TC-SHELL-002, TC-SHELL-003 | Covered |
-| AC-8 | The raw URL the documented one-liner fetches uses the same declared default branch as the clone | TC-SHELL-004 | Covered |
-| AC-9 | `current`, `stale`, `modified`, `unknown`, and `absent` are each reported with the declared destination and, for every non-`current` class, the repair command; no write, no network/build/harness/daemon call | TC-STA-001, TC-STA-002, TC-STA-003, TC-STA-004, TC-STA-005, TC-STA-006 | Covered |
-| AC-10 | A destination identical to the running set with no record group is adopted: no destination write, the set recorded in place, disposition `adopted`, next status `current` | TC-DEF-004, TC-LIFE-006 | Covered |
-| AC-11 | A checkout at another commit writes no definition file, reports `revision-mismatch` with both revisions, leaves the group unchanged, and keeps the delivered exit code | TC-SRC-001, TC-CON-007 | Covered |
-| AC-12 | A compiled artifact in a directory resolving to no stable checkout still installs the binary, reports `unavailable` with cause and bootstrap remedy, and keeps the exit code | TC-SRC-002, TC-CON-007 | Covered |
-| AC-13 | `install --dry-run` creates no directory, writes no file, touches no record, and the plan names the destination, source revision, file count, and would-be disposition | TC-LIFE-001 | Covered |
-| AC-14 | The Claude Code directory is byte-identical after any lifecycle install; only `--tool claude`/`--tool all` writes it | TC-DEST-004, TC-SHELL-010 | Covered |
-| AC-15 | Prompt-required families are 34, install rows are 10, no identity/flag/subcommand was added, and both `--json` payloads carry the new data additively | TC-CON-001, TC-CON-002, TC-DOC-003 | Covered |
-| AC-16 | An older record without the group and a newer record with it both read as a record, the absent group reports `unknown`, and the payload is deterministic across two runs | TC-CON-003, TC-CON-004 | Covered |
-| AC-17 | After an install, rollback leaves definitions untouched, preserves the group, and status reports `stale` with both revisions and the repair command | TC-LIFE-002 | Covered |
-| AC-18 | `install uninstall` removes no definition file and the residual set is unchanged; the shell uninstaller still removes the 45 by name with its suite green; a later install re-creates the set (removal is not durable) | TC-LIFE-003, TC-LIFE-004 | Covered |
-| AC-19 | The shell global mode delegates only to an artifact whose 7-character token commit part is a prefix of the full `HEAD` commit (length-independent, `-dirty` accepted); otherwise it installs no artifact and seeds only when no managed install is detected; managed content withholds the seed; an unresolvable probe seeds and reports "could not determine"; foreign content withholds the seed and is byte-untouched | TC-SHELL-005, TC-SHELL-006, TC-SHELL-007, TC-SHELL-008, TC-SHELL-009 | Covered |
-| AC-20 | One `minor` changeset for the five fixed packages precedes the first gate run, `pnpm check` is green, and every phase-7 page has no stale phrase and its required phrases | TC-GATE-001, TC-GATE-002, TC-DOC-002, TC-DOC-004 | Covered |
-| AC-21 | With `OPENCODE_GLOBAL_DIR` unset, the lifecycle, the shell seed, and the shell uninstaller all resolve `<home>/.config/opencode` with `agents/`/`commands/`; with it set, all three resolve it; no surface reads `XDG_CONFIG_HOME` | TC-DEST-005, TC-DEST-006 | Covered |
-| AC-22 | A checkout at X with one modified tracked and one untracked definition writes zero definition files, reports `source-dirty` naming both paths, leaves the group unchanged, still installs the binary at the delivered outcome and exit code, and status reports the destination's true condition; every other non-empty path-scoped status form (staged addition or rename, deletion, untracked, ignored) is the same outcome; after commit or revert the same command installs X's set and advances the group | TC-SRC-003, TC-SRC-004, TC-SRC-005, TC-CON-007 | Covered |
+| AC-1 | A built artifact at commit X installing into an empty destination writes the 25 agent and 20 command files, records revision X and the 45 names, and reports both revisions separately | TC-GH415-DEF-001, TC-GH415-DEF-002, TC-GH415-LIFE-005 | Covered |
+| AC-2 | An older seeded set plus a record group at that older revision reports `stale` with both revisions, exit `0`, and the repair command; the repair run writes X's set and the next status reads `current` | TC-GH415-STA-002, TC-GH415-DEF-003, TC-GH415-DEF-005, TC-GH415-LIFE-006 | Covered |
+| AC-3 | The identical second install changes zero destination bytes, performs zero record writes, and reports the definitions disposition `unchanged` | TC-GH415-DEF-009 | Covered |
+| AC-4 | Non-product files in `agents/` and `commands/` are byte-identical before and after; nothing outside the 45 names is opened, renamed, or removed | TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEF-008, TC-GH415-DEF-011, TC-GH415-DEF-012, TC-GH415-SHELL-011 | Covered |
+| AC-5 | A symlink or directory at a product name is not followed or replaced, is reported `blocked` by name, the rest continue, and the group is not advanced | TC-GH415-DEST-003 | Covered |
+| AC-6 | `scripts/install.sh --help` and the local install guide state `main-tools`, the selector, the copy-by-name/no-delete rule, and the destination root | TC-GH415-SHELL-001, TC-GH415-DOC-001 | Covered |
+| AC-7 | A global run with no branch argument clones/updates `main-tools` and prints branch and commit; `--branch main` selects and prints `main` | TC-GH415-SHELL-002, TC-GH415-SHELL-003 | Covered |
+| AC-8 | Every documented one-liner — in `README.md` and in `doc/guides/onboarding-existing-project.md` — fetches the script from the same declared default branch the clone uses (`main-tools`, with `--branch main` selecting the public baseline) | TC-GH415-SHELL-004, TC-GH415-DOC-001, TC-GH415-DOC-002 | Covered |
+| AC-9 | `current`, `stale`, `modified`, `unknown`, and `absent` are each reported with the declared destination and, for every non-`current` class, the repair command; no write, no network/build/harness/daemon call | TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003, TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006 | Covered |
+| AC-10 | A destination identical to the running set with no record group is adopted: no destination write, the set recorded in place, disposition `adopted`, next status `current` | TC-GH415-DEF-004, TC-GH415-LIFE-006 | Covered |
+| AC-11 | A checkout at another commit writes no definition file, reports `revision-mismatch` with both revisions, leaves the group unchanged, and keeps the delivered exit code | TC-GH415-SRC-001, TC-GH415-CON-007 | Covered |
+| AC-12 | A compiled artifact in a directory that resolves to no stable checkout, **or** whose commit or path-scoped status read cannot be performed, still installs the binary at the delivered outcome and exit code; the definitions disposition is `unavailable` with its reported cause (`no-source` or `git-unreadable`), carried in the output and the record; `install status` reports the destination's true condition (one of the five) with the remedy | TC-GH415-SRC-002, TC-GH415-CON-007 | Covered |
+| AC-13 | `install --dry-run` creates no directory, writes no file, touches no record, and the plan names the destination, source revision, file count, and would-be disposition | TC-GH415-LIFE-001 | Covered |
+| AC-14 | The Claude Code directory is byte-identical after any lifecycle install; only `--tool claude`/`--tool all` writes it | TC-GH415-DEST-004, TC-GH415-SHELL-010 | Covered |
+| AC-15 | Prompt-required families are 34, install rows are 10, no identity/flag/subcommand was added, and both `--json` payloads carry the new data additively | TC-GH415-CON-001, TC-GH415-CON-002, TC-GH415-DOC-003 | Covered |
+| AC-16 | An older record without the group and a newer record with it both read as a record, the absent group reports `unknown`, and the payload is deterministic across two runs | TC-GH415-CON-003, TC-GH415-CON-004 | Covered |
+| AC-17 | After an install, rollback leaves definitions untouched, preserves the group, and status reports `stale` with both revisions and the repair command | TC-GH415-LIFE-002 | Covered |
+| AC-18 | `install uninstall` removes no definition file and the residual set is unchanged; the shell uninstaller still removes the 45 by name with its suite green; a later install re-creates the set (removal is not durable) | TC-GH415-LIFE-003, TC-GH415-LIFE-004 | Covered |
+| AC-19 | The shell global mode delegates only to an artifact whose 7-character token commit part is a prefix of the full `HEAD` commit (length-independent, `-dirty` accepted); otherwise it installs no artifact and seeds only when no managed install is detected; managed content withholds the seed; an unresolvable probe seeds and reports "could not determine"; foreign content withholds the seed and is byte-untouched | TC-GH415-SHELL-005, TC-GH415-SHELL-006, TC-GH415-SHELL-007, TC-GH415-SHELL-008, TC-GH415-SHELL-009 | Covered |
+| AC-20 | One `minor` changeset for the five fixed packages precedes the first gate run, `pnpm check` is green, and every phase-7 page has no stale phrase and its required phrases | TC-GH415-GATE-001, TC-GH415-GATE-002, TC-GH415-DOC-002, TC-GH415-DOC-004 | Covered |
+| AC-21 | With `OPENCODE_GLOBAL_DIR` unset, the lifecycle, the shell seed, and the shell uninstaller all resolve `<home>/.config/opencode` with `agents/`/`commands/`; with it set, all three resolve it; no surface reads `XDG_CONFIG_HOME` | TC-GH415-DEST-005, TC-GH415-DEST-006 | Covered |
+| AC-22 | A checkout at X with one modified tracked and one untracked definition writes zero definition files, reports `source-dirty` naming both paths, leaves the group unchanged, still installs the binary at the delivered outcome and exit code, and status reports the destination's true condition; every other non-empty path-scoped status form (staged addition or rename, deletion, untracked, ignored) is the same outcome; **reverting** the edits so the source is clean at X lets the same artifact's `install` install X's set and advance the group; **committing** them as Y makes the same artifact report `revision-mismatch` naming X and Y, and a rebuilt artifact at Y installs Y's set and advances the group | TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005, TC-GH415-CON-007 | Covered |
 
 **Coverage: 22 of 22 ACs (100%) across 64 cases.** No AC is TODO.
 
@@ -116,17 +117,17 @@ Functional-capability roll-up:
 
 | F-# | Capability | TC(s) |
 |---|---|---|
-| F-1 | One command installs both artifact classes | TC-DEF-001, TC-DEF-002, TC-DEF-013, TC-LIFE-005, TC-LIFE-006 |
-| F-2 | Source resolution, revision verification, cleanliness | TC-SRC-001..006, TC-DEF-014 |
-| F-3 | Declared harness destination derivation | TC-DEST-005, TC-DEST-006, TC-DEST-007 |
-| F-4 | Copy by name, differences only, delete nothing | TC-DEF-008, TC-DEF-009, TC-DEF-011, TC-DEF-012, TC-DEST-001, TC-DEST-002, TC-DEST-003 |
-| F-5 | Record group in the existing record | TC-DEF-001, TC-DEF-003, TC-DEF-004, TC-CON-003, TC-CON-006 |
-| F-6 | Status report and named remedy | TC-STA-001..006, TC-LIFE-002 |
-| F-7 | Agreement repair, adoption, dry-run plan | TC-DEF-004, TC-DEF-005, TC-DEF-006, TC-LIFE-001 |
-| F-8 | Both revisions reported | TC-DEF-001, TC-DEF-002 |
-| F-9 | Shell installer follows and reports the branch | TC-SHELL-001..004 |
-| F-10 | Shell delegation, seed, and ownership arms | TC-SHELL-005..011 |
-| F-11 | A definitions condition never refuses a completed artifact install | TC-CON-007, TC-DEF-007, TC-SRC-001, TC-SRC-002, TC-SRC-003 |
+| F-1 | One command installs both artifact classes | TC-GH415-DEF-001, TC-GH415-DEF-002, TC-GH415-LIFE-005, TC-GH415-LIFE-006 |
+| F-2 | Source resolution, revision verification, cleanliness | TC-GH415-SRC-001..006, TC-GH415-DEF-014 |
+| F-3 | Declared harness destination derivation | TC-GH415-DEST-005, TC-GH415-DEST-006, TC-GH415-DEST-007 |
+| F-4 | Copy by name, differences only, delete nothing | TC-GH415-DEF-008, TC-GH415-DEF-009, TC-GH415-DEF-011, TC-GH415-DEF-012, TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEST-003 |
+| F-5 | Record group in the existing record | TC-GH415-DEF-001, TC-GH415-DEF-003, TC-GH415-DEF-004, TC-GH415-CON-003, TC-GH415-CON-006 |
+| F-6 | Status report and named remedy | TC-GH415-STA-001..006, TC-GH415-LIFE-002 |
+| F-7 | Agreement repair, adoption, dry-run plan | TC-GH415-DEF-004, TC-GH415-DEF-005, TC-GH415-DEF-006, TC-GH415-LIFE-001 |
+| F-8 | Both revisions reported | TC-GH415-DEF-001, TC-GH415-DEF-002 |
+| F-9 | Shell installer follows and reports the branch | TC-GH415-SHELL-001..004 |
+| F-10 | Shell delegation, seed, and ownership arms | TC-GH415-SHELL-005..011 |
+| F-11 | A definitions condition never refuses a completed artifact install | TC-GH415-CON-007, TC-GH415-DEF-007, TC-GH415-SRC-001, TC-GH415-SRC-002, TC-GH415-SRC-003 |
 
 ### 3.2 Interface Coverage (API-#, EVT-#, DM-#)
 
@@ -134,30 +135,30 @@ Functional-capability roll-up:
 
 | Element | Contract under test | TC(s) |
 |---|---|---|
-| DM-1 Installed definitions set | The product's `*.md` names under `agents/` and `commands/` with their content; 25 + 20 at this commit; names derived from the source, never hardcoded | TC-DEF-001, TC-DEF-008, TC-DEST-001 |
-| DM-2 Definitions source | A stable checkout whose current commit equals the running commit and whose path-scoped status over both source directories is empty, ignored files included; artifact directory first, recorded `sourceCheckout` second | TC-SRC-001..006 |
-| DM-3 Definitions record group | Optional additive `install.record.v1` group: `revision`, `agents`, `commands`, `digest`, `installedAt`; written only for a clean accepted source and a complete set | TC-DEF-001, TC-DEF-008, TC-CON-003, TC-CON-006 |
-| DM-4 Definitions status group | Additive `install.status.v1` group: condition, recorded and running revisions, destination root and subdirectories, counts, differing/blocked names, remedy | TC-STA-001..006, TC-CON-002 |
-| DM-5 Definitions outcome | Additive `install` outcome member: disposition, source revision, destination, counts, blocked names, offending paths, failure reason | TC-DEF-002, TC-CON-002 |
-| DM-6 Closed vocabularies | Dispositions and status conditions exactly as declared; no extra token; no `-dirty` confusion | TC-CON-007, TC-STA-001..005, TC-DEF-014 |
-| DM-7 Install git reads | The checkout's current commit and a path-scoped status read over both source directories, ignored files included, on the delivered port; one each per run; local only | TC-SRC-006, TC-CON-005 |
-| Harness directory convention (external) | The OpenCode harness loads `agents/` and `commands/` under the config root the shell installer already uses | TC-DEST-005, TC-DEST-006 |
+| DM-1 Installed definitions set | The product's `*.md` names under `agents/` and `commands/` with their content; 25 + 20 at this commit; names derived from the source, never hardcoded | TC-GH415-DEF-001, TC-GH415-DEF-008, TC-GH415-DEST-001 |
+| DM-2 Definitions source | A stable checkout whose current commit equals the running commit and whose path-scoped status over both source directories is empty, ignored files included; artifact directory first, recorded `sourceCheckout` second | TC-GH415-SRC-001..006 |
+| DM-3 Definitions record group | Optional additive `install.record.v1` group: `revision`, `agents`, `commands`, `digest`, `installedAt`; written only for a clean accepted source and a complete set | TC-GH415-DEF-001, TC-GH415-DEF-008, TC-GH415-CON-003, TC-GH415-CON-006 |
+| DM-4 Definitions status group | Additive `install.status.v1` group: condition, recorded and running revisions, destination root and subdirectories, counts, differing/blocked names, remedy | TC-GH415-STA-001..006, TC-GH415-CON-002 |
+| DM-5 Definitions outcome | Additive `install` outcome member: disposition, source revision, destination, counts, blocked names, offending paths, failure reason | TC-GH415-DEF-002, TC-GH415-CON-002 |
+| DM-6 Closed vocabularies | Dispositions and status conditions exactly as declared; no extra token; no `-dirty` confusion | TC-GH415-CON-007, TC-GH415-STA-001..005, TC-GH415-DEF-014 |
+| DM-7 Install git reads | The checkout's current commit and a path-scoped status read over both source directories, ignored files included, on the delivered port; at most once each per run (exactly once when a candidate resolves, zero when none does); local only | TC-GH415-SRC-006, TC-GH415-CON-005 |
+| Harness directory convention (external) | The OpenCode harness loads `agents/` and `commands/` under the config root the shell installer already uses | TC-GH415-DEST-005, TC-GH415-DEST-006 |
 
 ### 3.3 Non-Functional Coverage (NFR-#)
 
 | NFR | Threshold | How it is verified | TC(s) |
 |---|---|---|---|
-| NFR-1 | Second install: 0 bytes, 0 record writes, `unchanged` | Byte compare of the destination tree and the record file; disposition assertion | TC-DEF-009 |
-| NFR-2 | 0 non-product entries opened/renamed/unlinked/removed; sentinel byte-identical | Instrumented file port operation log plus byte hashes of both sentinels; shell seed arm | TC-DEST-001, TC-DEST-002, TC-SHELL-011 |
-| NFR-3 | ≤ 1 s for 45 files; one `list` per source directory, one `digest` per compared file, the two git reads once; no network/build/harness | Call-count spy over the file and git ports; timed run recorded; import scan | TC-SRC-006, TC-CON-005, TC-LIFE-001 |
-| NFR-4 | Status ≤ 2 s, zero writes, no network/build/harness/daemon call, reads record plus recorded destination entries | Full tree snapshot (paths, size, `mtimeNs`, mode), port/daemon call log, timed run | TC-STA-006 |
-| NFR-5 | Every file staged and renamed; no partial file; a failed write leaves previous bytes | Injected failing `copyStaged`/`writeStaged` at the Nth file; byte compare of every destination entry | TC-DEF-010 |
-| NFR-6 | Newer reader accepts older records and vice versa; only declared fields reconstructed; deterministic | Record fixture pair parsed and re-serialized; two-run byte equality | TC-CON-002, TC-CON-003 |
-| NFR-7 | Shell help and lifecycle help state the declared facts; help-coverage gate green | Captured `--help`; static inventory assertion; gate run | TC-SHELL-001, TC-DOC-001, TC-DOC-003 |
-| NFR-8 | Every write under home, config root, or destination; Claude directory never written; an explicit outside-home override is named | Operation-log path prefix assertions; Claude tree snapshot; output/status naming assertion | TC-DEST-004, TC-DEST-007 |
-| NFR-9 | 34 families, 10 install identities, declared identity table and allowlist counts unchanged, no new flag/subcommand | Static inventory and identity-table assertions | TC-CON-001 |
-| NFR-10 | 100% of recorded sets from a clean accepted source; 0 sets recorded from an unverified or dirty source | Disposition table over the record-advance rule; dirty/mismatch/absent arms | TC-CON-006, TC-SRC-001, TC-SRC-003, TC-SRC-004 |
-| NFR-11 | Same state produces byte-identical status and outcome groups; status invents no timestamp | Two-run byte equality of both payloads and their text renders | TC-CON-004 |
+| NFR-1 | Second install: 0 bytes, 0 record writes, `unchanged` | Byte compare of the destination tree and the record file; disposition assertion | TC-GH415-DEF-009 |
+| NFR-2 | 0 non-product entries opened/renamed/unlinked/removed; sentinel byte-identical | Instrumented file port operation log plus byte hashes of both sentinels; shell seed arm | TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-SHELL-011 |
+| NFR-3 | ≤ 1 s for 45 files; one `list` per source directory, one `digest` per compared file, the two git reads at most once each per run (exactly once when a candidate resolves, zero when none does); no network/build/harness | Call-count spy over the file and git ports; timed run recorded; import scan | TC-GH415-SRC-006, TC-GH415-CON-005, TC-GH415-LIFE-001 |
+| NFR-4 | Status ≤ 2 s, zero writes, no network/build/harness/daemon call, reads record plus recorded destination entries | Full tree snapshot (paths, size, `mtimeNs`, mode), port/daemon call log, timed run | TC-GH415-STA-006 |
+| NFR-5 | Every file staged and renamed; no partial file; a failed write leaves previous bytes | Injected failing `copyStaged`/`writeStaged` at the Nth file; byte compare of every destination entry | TC-GH415-DEF-010 |
+| NFR-6 | Newer reader accepts older records and vice versa; only declared fields reconstructed; deterministic | Record fixture pair parsed and re-serialized; two-run byte equality | TC-GH415-CON-002, TC-GH415-CON-003 |
+| NFR-7 | Shell help and lifecycle help state the declared facts; help-coverage gate green | Captured `--help`; static inventory assertion; gate run | TC-GH415-SHELL-001, TC-GH415-DOC-001, TC-GH415-DOC-003 |
+| NFR-8 | Every write under home, config root, or destination; Claude directory never written; an explicit outside-home override is named | Operation-log path prefix assertions; Claude tree snapshot; output/status naming assertion | TC-GH415-DEST-004, TC-GH415-DEST-007 |
+| NFR-9 | 34 families, 10 install identities, declared identity table and allowlist counts unchanged, no new flag/subcommand | Static inventory and identity-table assertions | TC-GH415-CON-001 |
+| NFR-10 | 100% of recorded sets from a clean accepted source; 0 sets recorded from an unverified or dirty source; a refused or failed artifact install performs no definitions write | Disposition table over the record-advance rule; dirty/mismatch/absent arms; refused-install arms | TC-GH415-CON-006, TC-GH415-SRC-001, TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005, TC-GH415-DEF-007 |
+| NFR-11 | Same state produces byte-identical status and outcome groups; status invents no timestamp | Two-run byte equality of both payloads and their text renders | TC-GH415-CON-004 |
 
 ### 3.4 Ticket Traceability (required behaviours 1..5 and the ticket's four ACs)
 
@@ -165,34 +166,34 @@ Spec Appendix A maps the ticket to the ACs; this table maps them to cases.
 
 | Ticket item | Spec criterion | TC(s) |
 |---|---|---|
-| **Required 1**: one command installs the product and its definitions from one build, reporting the revision of each | AC-1, AC-3, AC-10, AC-13 | **TC-DEF-001** (the one-command install), **TC-DEF-009** (the second run), **TC-DEF-004** (adoption), **TC-LIFE-001** (dry-run), TC-LIFE-005, TC-LIFE-006 |
-| **Required 2**: the global install follows `main-tools` and reports the branch; the public baseline stays selectable | AC-6, AC-7, AC-8 | **TC-SHELL-002**, **TC-SHELL-003**, TC-SHELL-001, TC-SHELL-004, TC-DOC-001 |
-| **Required 3**: a file the product does not ship is never removed or changed, and the help says so | AC-4, AC-5, AC-6 | **TC-DEST-001**, **TC-DEST-002**, TC-DEST-003, TC-SHELL-001, TC-DOC-001 |
-| **Required 4**: `install status` reports whether the definitions match the installed build and names the updating command | AC-2, AC-9, AC-10, AC-17 | **TC-STA-002**, **TC-STA-001..006**, TC-DEF-003, TC-LIFE-002 |
-| **Required 5**: another harness's directories are written only on request | AC-14, AC-19 | **TC-DEST-004**, **TC-SHELL-010**, TC-SHELL-001 |
-| **Ticket AC**: a mismatch is reported by revision and repaired by the documented command (fixture) | AC-2 | **TC-STA-002** + **TC-DEF-003** (the fixture's two halves) |
-| **Ticket AC**: running the install twice changes nothing the second time | AC-3 | **TC-DEF-009** |
-| **Ticket AC**: a global agent file the product does not ship is byte-identical | AC-4 | **TC-DEST-001** |
-| **Ticket AC**: the help states the default branch and how to select another | AC-6 | **TC-SHELL-001** and **TC-DOC-001** |
+| **Required 1**: one command installs the product and its definitions from one build, reporting the revision of each | AC-1, AC-3, AC-10, AC-13 | **TC-GH415-DEF-001** (the one-command install), **TC-GH415-DEF-009** (the second run), **TC-GH415-DEF-004** (adoption), **TC-GH415-LIFE-001** (dry-run), TC-GH415-LIFE-005, TC-GH415-LIFE-006 |
+| **Required 2**: the global install follows `main-tools` and reports the branch; the public baseline stays selectable | AC-6, AC-7, AC-8 | **TC-GH415-SHELL-002**, **TC-GH415-SHELL-003**, TC-GH415-SHELL-001, TC-GH415-SHELL-004, TC-GH415-DOC-001, TC-GH415-DOC-002 |
+| **Required 3**: a file the product does not ship is never removed or changed, and the help says so | AC-4, AC-5, AC-6 | **TC-GH415-DEST-001**, **TC-GH415-DEST-002**, TC-GH415-DEST-003, TC-GH415-SHELL-001, TC-GH415-DOC-001 |
+| **Required 4**: `install status` reports whether the definitions match the installed build and names the updating command | AC-2, AC-9, AC-10, AC-17 | **TC-GH415-STA-002**, **TC-GH415-STA-001..006**, TC-GH415-DEF-003, TC-GH415-LIFE-002 |
+| **Required 5**: another harness's directories are written only on request | AC-14, AC-19 | **TC-GH415-DEST-004**, **TC-GH415-SHELL-010**, TC-GH415-SHELL-001 |
+| **Ticket AC**: a mismatch is reported by revision and repaired by the documented command (fixture) | AC-2 | **TC-GH415-STA-002** + **TC-GH415-DEF-003** (the fixture's two halves) |
+| **Ticket AC**: running the install twice changes nothing the second time | AC-3 | **TC-GH415-DEF-009** |
+| **Ticket AC**: a global agent file the product does not ship is byte-identical | AC-4 | **TC-GH415-DEST-001** |
+| **Ticket AC**: the help states the default branch and how to select another | AC-6 | **TC-GH415-SHELL-001** and **TC-GH415-DOC-001** |
 
 ### 3.5 Risk-to-Test Mapping (RSK-1..RSK-14)
 
 | Risk | What could go wrong | Proving case(s) |
 |---|---|---|
-| RSK-1 | The binary runs outside any checkout, so no source resolves | TC-SRC-002 (the `unavailable` arm, bootstrap remedy), TC-SRC-006 (recorded-source fallback) |
-| RSK-2 | The checkout moved past the build, so definitions would come from another revision | TC-SRC-001 (mismatch, nothing written, both revisions named) |
-| RSK-3 | A definitions write fails part-way and a session loads a mixed set | TC-DEF-010 (staged rename, previous bytes, group not advanced), TC-STA-003 (`modified` reported) |
-| RSK-4 | A same-named entry is a symlink or directory | TC-DEST-003 (not followed, not replaced, `blocked` by name) |
-| RSK-5 | An adopter's hand-edited product file is overwritten | TC-DEF-011 (the overwrite is intended), TC-STA-003 (`modified` before the next install), TC-DEST-001 (non-product edits safe) |
-| RSK-6 | Three surfaces diverge on an XDG host | TC-DEST-005, TC-DEST-006 (one root, no XDG read) |
-| RSK-7 | The new default, delegation, or the unresolvable arm changes the bootstrap | TC-SHELL-002, TC-SHELL-003, TC-SHELL-006, TC-SHELL-008 |
-| RSK-8 | The shell delegates to a stale artifact and installs an older binary | TC-SHELL-005 (prefix test; mismatch installs nothing and names the rebuild) |
-| RSK-9 | The seed and the lifecycle disagree between a seed and the next install | TC-SHELL-006 (seed), TC-SHELL-007 (withheld behind a managed install), TC-DEF-004 (adoption), TC-STA-004 (`unknown` in the window) |
-| RSK-10 | The additive record/payload change breaks pinned shapes or older binaries | TC-CON-003 (both directions), TC-CON-002 (additive members), TC-GATE-002 (pinned suites green) |
-| RSK-11 | The CLI registry collides with #435 | TC-CON-001 (counts unchanged), TC-GATE-002 (merge keeps both; battery green) |
-| RSK-12 | Status is wrong because an edit leaves the digest matching | TC-DEF-008 (digest covers names and content; an added/removed name changes it), TC-STA-005 (emptied destination is `absent`) |
-| RSK-13 | A checkout carrying uncommitted definition edits cannot install its definitions | TC-SRC-003, TC-SRC-004, TC-SRC-005 (declared, reported with paths, repaired by commit or revert) |
-| RSK-14 | An operator expects the shell uninstaller's removal to be durable | TC-LIFE-004 (the next install re-creates the set; `install uninstall` runs first) |
+| RSK-1 | The binary runs outside any checkout, so no source resolves | TC-GH415-SRC-002 (the `unavailable` arm, bootstrap remedy), TC-GH415-SRC-006 (recorded-source fallback) |
+| RSK-2 | The checkout moved past the build, so definitions would come from another revision | TC-GH415-SRC-001 (mismatch, nothing written, both revisions named) |
+| RSK-3 | A definitions write fails part-way and a session loads a mixed set | TC-GH415-DEF-010 (staged rename, previous bytes, group not advanced), TC-GH415-STA-003 (`modified` reported) |
+| RSK-4 | A same-named entry is a symlink or directory | TC-GH415-DEST-003 (not followed, not replaced, `blocked` by name) |
+| RSK-5 | An adopter's hand-edited product file is overwritten | TC-GH415-DEF-011 (the overwrite is intended), TC-GH415-STA-003 (`modified` before the next install), TC-GH415-DEST-001 (non-product edits safe) |
+| RSK-6 | Three surfaces diverge on an XDG host | TC-GH415-DEST-005, TC-GH415-DEST-006 (one root, no XDG read) |
+| RSK-7 | The new default, delegation, or the unresolvable arm changes the bootstrap | TC-GH415-SHELL-002, TC-GH415-SHELL-003, TC-GH415-SHELL-006, TC-GH415-SHELL-008 |
+| RSK-8 | The shell delegates to a stale artifact and installs an older binary | TC-GH415-SHELL-005 (prefix test; mismatch installs nothing and names the rebuild) |
+| RSK-9 | The seed and the lifecycle disagree between a seed and the next install | TC-GH415-SHELL-006 (seed), TC-GH415-SHELL-007 (withheld behind a managed install), TC-GH415-DEF-004 (adoption), TC-GH415-STA-004 (`unknown` in the window) |
+| RSK-10 | The additive record/payload change breaks pinned shapes or older binaries | TC-GH415-CON-003 (both directions), TC-GH415-CON-002 (additive members), TC-GH415-GATE-002 (pinned suites green) |
+| RSK-11 | The CLI registry collides with #435 | TC-GH415-CON-001 (counts unchanged), TC-GH415-GATE-002 (merge keeps both; battery green) |
+| RSK-12 | Status is wrong because an edit leaves the digest matching | TC-GH415-DEF-008 (digest covers names and content; an added/removed name changes it), TC-GH415-STA-005 (emptied destination is `absent`) |
+| RSK-13 | A checkout carrying uncommitted definition edits cannot install its definitions | TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005 (declared, reported with paths; repaired by revert at X, or by commit plus a rebuild at Y) |
+| RSK-14 | An operator expects the shell uninstaller's removal to be durable | TC-GH415-LIFE-004 (the next install re-creates the set; `install uninstall` runs first) |
 
 ### 3.6 Delivery-Order Dependencies
 
@@ -200,13 +201,13 @@ Each ordering below is load-bearing and is proved by a named case, not assumed.
 
 | Ordering | Why it is load-bearing | Proving case |
 |---|---|---|
-| Source verified **before** any copy | A copy that precedes verification installs a working tree's edits as the build's definitions | TC-SRC-001, TC-SRC-003 (zero writes asserted after the decision) |
-| Destination final **before** the definitions step | A refused or failed artifact install must perform no definitions write | TC-DEF-007 |
-| Definitions step **before** the record write | The record written last must describe both what is at the destination and what is installed as definitions | TC-DEF-001 (the record names the set the destination holds) |
-| Record group advanced **only** on a complete set | A partial or blocked set recorded as success makes status lie | TC-DEF-010, TC-DEST-003, TC-CON-006 |
-| Changeset added **before** the first gate run | The pre-check refuses a battery run with no changeset (exit 1, no test spawned) | TC-GATE-001 |
-| Phase-7 docs **after** the field names settle | The pages quote the exact phrases and the record/status group names | TC-DOC-002, TC-DOC-004 |
-| Whole battery **once** at the quality gate | Only affected suites while iterating; one aggregate run with recorded evidence | TC-GATE-002 |
+| Source verified **before** any copy | A copy that precedes verification installs a working tree's edits as the build's definitions | TC-GH415-SRC-001, TC-GH415-SRC-003 (zero writes asserted after the decision) |
+| Destination final **before** the definitions step | A refused or failed artifact install must perform no definitions write | TC-GH415-DEF-007 |
+| Definitions step **before** the record write | The record written last must describe both what is at the destination and what is installed as definitions | TC-GH415-DEF-001 (the record names the set the destination holds) |
+| Record group advanced **only** on a complete set | A partial or blocked set recorded as success makes status lie | TC-GH415-DEF-010, TC-GH415-DEST-003, TC-GH415-CON-006 |
+| Changeset added **before** the first gate run | The pre-check refuses a battery run with no changeset (exit 1, no test spawned) | TC-GH415-GATE-001 |
+| Phase-7 docs **after** the field names settle | The pages quote the exact phrases and the record/status group names | TC-GH415-DOC-002, TC-GH415-DOC-004 |
+| Whole battery **once** at the quality gate | Only affected suites while iterating; one aggregate run with recorded evidence | TC-GH415-GATE-002 |
 
 ## 4. Test Types and Layers
 
@@ -228,74 +229,74 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 | TC ID | Title | Scenario type | Layer | Priority | AC |
 |---|---|---|---|---|---|
-| TC-DEF-001 | One command installs the 45 definitions and records revision X | Happy Path | behaviour | Critical | AC-1 |
-| TC-DEF-002 | The machine outcome and status payload carry the definitions additively | Happy Path | behaviour | High | AC-1, AC-15 |
-| TC-DEF-003 | An older recorded set is repaired by the one command and reads current | Happy Path | behaviour | Critical | AC-2 |
-| TC-DEF-004 | A seeded destination with no record group is adopted without a destination write | Corner Case | behaviour | Critical | AC-10 |
-| TC-DEF-005 | The agreement run repairs differing definitions and reconciles the record in place | Corner Case | behaviour | Critical | AC-2 |
-| TC-DEF-006 | An agreement run over a current recorded set writes nothing at all | Corner Case | behaviour | High | AC-2 |
-| TC-DEF-007 | A refused artifact install performs no definitions write | Negative | behaviour | Critical | F-11 (no AC; reverse direction of F-11) |
-| TC-DEF-008 | Installed definitions equal the source and the rollup digest is recomputable | Happy Path | behaviour | Critical | AC-1, AC-4 |
-| TC-DEF-009 | The identical second install writes zero bytes and zero records | Happy Path | behaviour | Critical | AC-3 |
-| TC-DEF-010 | A failed definitions write leaves previous bytes and advances no group | Negative | behaviour | Critical | AC-5, NFR-5 |
-| TC-DEF-011 | A hand-edited product file is overwritten; a non-product edit is reported first | Corner Case | behaviour | High | AC-4, AC-9 |
-| TC-DEF-012 | A stale product name is retained, never pruned | Edge Case | behaviour | High | AC-4 |
-| TC-DEF-013 | Only `install` touches definitions; rollback, uninstall, purge, migrate do not | Negative | behaviour | Critical | AC-17, AC-18 |
-| TC-DEF-014 | A source with no `*.md` is unavailable, never a vacuous success | Negative | behaviour | High | AC-12 |
-| TC-SRC-001 | A checkout at another commit reports revision-mismatch and writes nothing | Negative | behaviour | Critical | AC-11 |
-| TC-SRC-002 | No resolvable checkout reports unavailable and the binary still installs | Negative | behaviour | Critical | AC-12 |
-| TC-SRC-003 | A dirty definition source reports source-dirty naming both paths | Negative | behaviour | Critical | AC-22 |
-| TC-SRC-004 | Every non-empty path-scoped status form is source-dirty | Negative | behaviour | Critical | AC-22 |
-| TC-SRC-005 | A cleaned source installs at the same command and advances the group | Happy Path | behaviour | Critical | AC-22 |
-| TC-SRC-006 | The recorded source fallback and the two local git reads | Corner Case | behaviour | High | AC-12, NFR-3 |
-| TC-STA-001 | `current`: the recorded set matches the running build and the destination | Happy Path | behaviour | Critical | AC-9 |
-| TC-STA-002 | `stale`: both revisions and the repair command, exit 0 | Happy Path | behaviour | Critical | AC-2, AC-9 |
-| TC-STA-003 | `modified`: the destination differs from its record at the same revision | Negative | behaviour | Critical | AC-9 |
-| TC-STA-004 | `unknown`: no readable group, unattributed and remedied | Negative | behaviour | High | AC-9 |
-| TC-STA-005 | `absent` and the declared evaluation order | Negative | behaviour | Critical | AC-9 |
-| TC-STA-006 | Status is read-only, bounded, and silent on network, build, harness, daemon | Regression | behaviour | Critical | AC-9 |
-| TC-DEST-001 | Non-product entries are byte-identical in both subdirectories | Happy Path | behaviour | Critical | AC-4 |
-| TC-DEST-002 | No entry outside the 45 names is opened, renamed, or removed | Regression | behaviour | Critical | AC-4 |
-| TC-DEST-003 | A symlink or directory at a product name is blocked by name | Edge Case | behaviour | Critical | AC-5 |
-| TC-DEST-004 | The Claude Code directory is byte-identical and never written by the lifecycle | Regression | behaviour | Critical | AC-14 |
-| TC-DEST-005 | With the override unset, all three surfaces resolve the home default | Happy Path | behaviour | Critical | AC-21 |
-| TC-DEST-006 | With the override set, all three surfaces resolve it and none reads XDG | Corner Case | behaviour | Critical | AC-21 |
-| TC-DEST-007 | Every write lands under home, config root, or destination | Regression | behaviour | High | NFR-8 |
-| TC-SHELL-001 | The global install's help states the default, selector, destination, and copy rule | Happy Path | bash | Critical | AC-6 |
-| TC-SHELL-002 | The default global run clones/updates main-tools and reports branch and commit | Happy Path | bash | Critical | AC-7 |
-| TC-SHELL-003 | `--branch main` selects the public baseline and is reported | Happy Path | bash | High | AC-7 |
-| TC-SHELL-004 | The raw URL and the clone share one declared default branch | Regression | bash | High | AC-8 |
-| TC-SHELL-005 | Delegation compares the 7-character token prefix with full HEAD, not `--short` | Corner Case | bash | Critical | AC-19 |
-| TC-SHELL-006 | No equal artifact and no managed install seeds the bootstrap set | Happy Path | bash | Critical | AC-19 |
-| TC-SHELL-007 | A managed install withholds the seed and names `install` | Negative | bash | Critical | AC-19 |
-| TC-SHELL-008 | An unresolvable install-path probe seeds and reports "could not determine" | Negative | bash | Critical | AC-19 |
-| TC-SHELL-009 | Foreign content at the brand install path withholds the seed and is untouched | Negative | bash | Critical | AC-19 |
-| TC-SHELL-010 | Only the selected harness's directory is written | Regression | bash | Critical | AC-14, AC-19 |
-| TC-SHELL-011 | The seed copies by name, deletes nothing, and reports branch and commit | Happy Path | bash | High | AC-4, AC-19 |
-| TC-LIFE-001 | The definitions dry-run plans without writing | Happy Path | checks | Critical | AC-13 |
-| TC-LIFE-002 | Rollback leaves definitions untouched, preserves the group, and status reads stale | Corner Case | behaviour | Critical | AC-17 |
-| TC-LIFE-003 | `install uninstall` removes no definition file | Regression | checks | Critical | AC-18 |
-| TC-LIFE-004 | The shell uninstaller's by-name removal is not durable on a managed host | Corner Case | bash + checks | Critical | AC-18 |
-| TC-LIFE-005 | The real artifact installs both artifact classes in one run | Happy Path | E2E | Critical | AC-1 |
-| TC-LIFE-006 | A pre-change host gains recorded definitions on its next install | Regression | behaviour | Critical | AC-2, AC-10 |
-| TC-CON-001 | The command surface stays 34 families and 10 install identities | Regression | structure | Critical | AC-15 |
-| TC-CON-002 | Both machine payloads stay additive and deterministic | Regression | behaviour | High | AC-15, AC-16 |
-| TC-CON-003 | The record reads in both directions with and without the group | Corner Case | behaviour | Critical | AC-16 |
-| TC-CON-004 | Two reads of one state are byte-identical | Regression | behaviour | High | AC-16 |
-| TC-CON-005 | The lifecycle holds no network or build client | Regression | structure | Critical | NFR-3, DM-7 |
-| TC-CON-006 | The record group advances only for a complete clean set | Regression | behaviour | Critical | AC-1, AC-22 |
-| TC-CON-007 | A definitions condition never refuses a completed artifact install | Regression | behaviour | Critical | AC-11, AC-12, AC-22 |
-| TC-DOC-001 | The local install guide states the one command, status, and no-delete rule | Happy Path | inspection | High | AC-6 |
-| TC-DOC-002 | Every phase-7 page loses its stale phrase and carries its required one | Manual | inspection | Critical | AC-20 |
-| TC-DOC-003 | `install` and `install status` help state the step and the report | Happy Path | checks | High | AC-15, NFR-7 |
-| TC-DOC-004 | The ownership-split statement moves to the lifecycle | Regression | structure | High | AC-20 |
-| TC-GATE-001 | One minor changeset for the five fixed packages precedes the first gate | Happy Path | integration | High | AC-20 |
-| TC-GATE-002 | The aggregate battery is green with recorded evidence | Happy Path | integration | Critical | AC-20 |
-| TC-GATE-003 | The CI job set and the commit-range gate stay green | Happy Path | integration | High | AC-20 |
+| TC-GH415-DEF-001 | One command installs the 45 definitions and records revision X | Happy Path | behaviour | Critical | AC-1 |
+| TC-GH415-DEF-002 | The machine outcome and status payload carry the definitions additively | Happy Path | behaviour | High | AC-1, AC-15 |
+| TC-GH415-DEF-003 | An older recorded set is repaired by the one command and reads current | Happy Path | behaviour | Critical | AC-2 |
+| TC-GH415-DEF-004 | A seeded destination with no record group is adopted without a destination write | Corner Case | behaviour | Critical | AC-10 |
+| TC-GH415-DEF-005 | The agreement run repairs differing definitions and reconciles the record in place | Corner Case | behaviour | Critical | AC-2 |
+| TC-GH415-DEF-006 | An agreement run over a current recorded set writes nothing at all | Corner Case | behaviour | High | AC-2 |
+| TC-GH415-DEF-007 | A refused artifact install performs no definitions write | Negative | behaviour | Critical | NFR-10 (DoD union; reverse direction of F-11) |
+| TC-GH415-DEF-008 | Installed definitions equal the source and the rollup digest is recomputable | Happy Path | behaviour | Critical | AC-1, AC-4 |
+| TC-GH415-DEF-009 | The identical second install writes zero bytes and zero records | Happy Path | behaviour | Critical | AC-3 |
+| TC-GH415-DEF-010 | A failed definitions write leaves previous bytes and advances no group | Negative | behaviour | Critical | AC-5, NFR-5 |
+| TC-GH415-DEF-011 | A hand-edited product file is overwritten; a non-product edit is reported first | Corner Case | behaviour | High | AC-4, AC-9 |
+| TC-GH415-DEF-012 | A stale product name is retained, never pruned | Edge Case | behaviour | High | AC-4 |
+| TC-GH415-DEF-013 | Only `install` touches definitions; rollback, uninstall, purge, migrate do not | Negative | behaviour | Critical | AC-17, AC-18 |
+| TC-GH415-DEF-014 | A source with no `*.md` is unavailable, never a vacuous success | Negative | behaviour | High | AC-12 |
+| TC-GH415-SRC-001 | A checkout at another commit reports revision-mismatch and writes nothing | Negative | behaviour | Critical | AC-11 |
+| TC-GH415-SRC-002 | No resolvable checkout or an unperformable read reports unavailable and the binary still installs | Negative | behaviour | Critical | AC-12 |
+| TC-GH415-SRC-003 | A dirty definition source reports source-dirty naming both paths | Negative | behaviour | Critical | AC-22 |
+| TC-GH415-SRC-004 | Every non-empty path-scoped status form is source-dirty | Negative | behaviour | Critical | AC-22 |
+| TC-GH415-SRC-005 | A reverted source installs X; a committed source needs a rebuilt artifact | Happy Path | behaviour | Critical | AC-22 |
+| TC-GH415-SRC-006 | The recorded source fallback and the two local git reads | Corner Case | behaviour | High | AC-12, NFR-3 |
+| TC-GH415-STA-001 | `current`: the recorded set matches the running build and the destination | Happy Path | behaviour | Critical | AC-9 |
+| TC-GH415-STA-002 | `stale`: both revisions and the repair command, exit 0 | Happy Path | behaviour | Critical | AC-2, AC-9 |
+| TC-GH415-STA-003 | `modified`: the destination differs from its record at the same revision | Negative | behaviour | Critical | AC-9 |
+| TC-GH415-STA-004 | `unknown`: no readable group, unattributed and remedied | Negative | behaviour | High | AC-9 |
+| TC-GH415-STA-005 | `absent` and the declared evaluation order | Negative | behaviour | Critical | AC-9 |
+| TC-GH415-STA-006 | Status is read-only, bounded, and silent on network, build, harness, daemon | Regression | behaviour | Critical | AC-9 |
+| TC-GH415-DEST-001 | Non-product entries are byte-identical in both subdirectories | Happy Path | behaviour | Critical | AC-4 |
+| TC-GH415-DEST-002 | No entry outside the 45 names is opened, renamed, or removed | Regression | behaviour | Critical | AC-4 |
+| TC-GH415-DEST-003 | A symlink or directory at a product name is blocked by name | Edge Case | behaviour | Critical | AC-5 |
+| TC-GH415-DEST-004 | The Claude Code directory is byte-identical and never written by the lifecycle | Regression | behaviour | Critical | AC-14 |
+| TC-GH415-DEST-005 | With the override unset, all three surfaces resolve the home default | Happy Path | behaviour | Critical | AC-21 |
+| TC-GH415-DEST-006 | With the override set, all three surfaces resolve it and none reads XDG | Corner Case | behaviour | Critical | AC-21 |
+| TC-GH415-DEST-007 | Every write lands under home, config root, or destination | Regression | behaviour | High | NFR-8 |
+| TC-GH415-SHELL-001 | The global install's help states the default, selector, destination, and copy rule | Happy Path | bash | Critical | AC-6 |
+| TC-GH415-SHELL-002 | The default global run clones/updates main-tools and reports branch and commit | Happy Path | bash | Critical | AC-7 |
+| TC-GH415-SHELL-003 | `--branch main` selects the public baseline and is reported | Happy Path | bash | High | AC-7 |
+| TC-GH415-SHELL-004 | The raw URL and the clone share one declared default branch | Regression | bash | High | AC-8 |
+| TC-GH415-SHELL-005 | Delegation compares the 7-character token prefix with full HEAD, not `--short` | Corner Case | bash | Critical | AC-19 |
+| TC-GH415-SHELL-006 | No equal artifact and no managed install seeds the bootstrap set | Happy Path | bash | Critical | AC-19 |
+| TC-GH415-SHELL-007 | A managed install withholds the seed and names `install` | Negative | bash | Critical | AC-19 |
+| TC-GH415-SHELL-008 | An unresolvable install-path probe seeds and reports "could not determine" | Negative | bash | Critical | AC-19 |
+| TC-GH415-SHELL-009 | Foreign content at the brand install path withholds the seed and is untouched | Negative | bash | Critical | AC-19 |
+| TC-GH415-SHELL-010 | Only the selected harness's directory is written | Regression | bash | Critical | AC-14, AC-19 |
+| TC-GH415-SHELL-011 | The seed copies by name, deletes nothing, and reports branch and commit | Happy Path | bash | High | AC-4, AC-19 |
+| TC-GH415-LIFE-001 | The definitions dry-run plans without writing | Happy Path | checks | Critical | AC-13 |
+| TC-GH415-LIFE-002 | Rollback leaves definitions untouched, preserves the group, and status reads stale | Corner Case | behaviour | Critical | AC-17 |
+| TC-GH415-LIFE-003 | `install uninstall` removes no definition file | Regression | checks | Critical | AC-18 |
+| TC-GH415-LIFE-004 | The shell uninstaller's by-name removal is not durable on a managed host | Corner Case | bash + checks | Critical | AC-18 |
+| TC-GH415-LIFE-005 | The real artifact installs both artifact classes in one run | Happy Path | E2E | Critical | AC-1 |
+| TC-GH415-LIFE-006 | A pre-change host gains recorded definitions on its next install | Regression | behaviour | Critical | AC-2, AC-10 |
+| TC-GH415-CON-001 | The command surface stays 34 families and 10 install identities | Regression | structure | Critical | AC-15 |
+| TC-GH415-CON-002 | Both machine payloads stay additive and deterministic | Regression | behaviour | High | AC-15, AC-16 |
+| TC-GH415-CON-003 | The record reads in both directions with and without the group | Corner Case | behaviour | Critical | AC-16 |
+| TC-GH415-CON-004 | Two reads of one state are byte-identical | Regression | behaviour | High | AC-16 |
+| TC-GH415-CON-005 | The lifecycle holds no network or build client | Regression | structure | Critical | NFR-3, DM-7 |
+| TC-GH415-CON-006 | The record group advances only for a complete clean set | Regression | behaviour | Critical | AC-1, AC-22 |
+| TC-GH415-CON-007 | A definitions condition never refuses a completed artifact install | Regression | behaviour | Critical | AC-11, AC-12, AC-22 |
+| TC-GH415-DOC-001 | The install guides state the one command, status, no-delete rule, and the declared one-liners | Happy Path | inspection | High | AC-6, AC-8 |
+| TC-GH415-DOC-002 | Every phase-7 page loses its stale phrase and carries its required one | Manual | inspection | Critical | AC-8, AC-20 |
+| TC-GH415-DOC-003 | `install` and `install status` help state the step and the report | Happy Path | checks | High | AC-15, NFR-7 |
+| TC-GH415-DOC-004 | The ownership-split statement moves to the lifecycle | Regression | structure | High | AC-20 |
+| TC-GH415-GATE-001 | One minor changeset for the five fixed packages precedes the first gate | Happy Path | integration | High | AC-20 |
+| TC-GH415-GATE-002 | The aggregate battery is green with recorded evidence | Happy Path | integration | Critical | AC-20 |
+| TC-GH415-GATE-003 | The CI job set and the commit-range gate stay green | Happy Path | integration | High | AC-20 |
 
 ### 5.2 Scenario Details
 
-#### TC-DEF-001 - One command installs the 45 definitions and records revision X
+#### TC-GH415-DEF-001 - One command installs the 45 definitions and records revision X
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -323,7 +324,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The source tree listing and content hashes; the record group's names and digest recomputed from the destination.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the record JSON and the captured text lines.
 
-#### TC-DEF-002 - The machine outcome and status payload carry the definitions additively
+#### TC-GH415-DEF-002 - The machine outcome and status payload carry the definitions additively
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -348,7 +349,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The delivered payload shapes at the base commit compared key-by-key; the spec's DM-4/DM-5 field lists.
 **Evidence**: Captured JSON for both commands plus a key-set diff of old vs new.
 
-#### TC-DEF-003 - An older recorded set is repaired by the one command and reads current
+#### TC-GH415-DEF-003 - An older recorded set is repaired by the one command and reads current
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -374,7 +375,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: X's source content hashes; the record group; the status condition.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts` with the before/after listing.
 
-#### TC-DEF-004 - A seeded destination with no record group is adopted without a destination write
+#### TC-GH415-DEF-004 - A seeded destination with no record group is adopted without a destination write
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -401,7 +402,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination snapshot and the file port's operation log; the record group; the status condition.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the snapshot diff and record JSON.
 
-#### TC-DEF-005 - The agreement run repairs differing definitions and reconciles the record in place
+#### TC-GH415-DEF-005 - The agreement run repairs differing definitions and reconciles the record in place
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -427,7 +428,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The file and daemon port logs; the record's in-place reconciliation report.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the operation log.
 
-#### TC-DEF-006 - An agreement run over a current recorded set writes nothing at all
+#### TC-GH415-DEF-006 - An agreement run over a current recorded set writes nothing at all
 
 **Scenario Type**: Corner Case
 **Impact Level**: High
@@ -453,7 +454,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: Byte equality of the record and the destination snapshot.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the snapshot equality assertion.
 
-#### TC-DEF-007 - A refused artifact install performs no definitions write
+#### TC-GH415-DEF-007 - A refused artifact install performs no definitions write
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -478,7 +479,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination/record snapshots and the port log; the delivered error code.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts` with the four arm names.
 
-#### TC-DEF-008 - Installed definitions equal the source and the rollup digest is recomputable
+#### TC-GH415-DEF-008 - Installed definitions equal the source and the rollup digest is recomputable
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -505,7 +506,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The spec's DM-3 definition of the rollup digest.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; per-file hashes and the three digest arms.
 
-#### TC-DEF-009 - The identical second install writes zero bytes and zero records
+#### TC-GH415-DEF-009 - The identical second install writes zero bytes and zero records
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -517,7 +518,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Tags**: @backend, @install, @idempotence
 
 **Preconditions**:
-- TC-DEF-001 completed once into the same runtime.
+- TC-GH415-DEF-001 completed once into the same runtime.
 
 **Steps**:
 1. Snapshot the destination (paths, sizes, `mtimeNs`, modes) and the record bytes.
@@ -531,7 +532,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The full-tree snapshot and the record bytes.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the snapshot equality and the disposition.
 
-#### TC-DEF-010 - A failed definitions write leaves previous bytes and advances no group
+#### TC-GH415-DEF-010 - A failed definitions write leaves previous bytes and advances no group
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -558,7 +559,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: Byte comparison of every destination entry before and after; the record bytes.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the fault arm name and the destination diff.
 
-#### TC-DEF-011 - A hand-edited product file is overwritten; a non-product edit is reported first
+#### TC-GH415-DEF-011 - A hand-edited product file is overwritten; a non-product edit is reported first
 
 **Scenario Type**: Corner Case
 **Impact Level**: High
@@ -584,7 +585,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The content of the named product file and the sentinel hash.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the status condition and the after-hashes.
 
-#### TC-DEF-012 - A stale product name is retained, never pruned
+#### TC-GH415-DEF-012 - A stale product name is retained, never pruned
 
 **Scenario Type**: Edge Case
 **Impact Level**: High
@@ -610,7 +611,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The sentinel's bytes and the port's removal log.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the sentinel hash.
 
-#### TC-DEF-013 - Only `install` touches definitions; rollback, uninstall, purge, migrate do not
+#### TC-GH415-DEF-013 - Only `install` touches definitions; rollback, uninstall, purge, migrate do not
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -636,7 +637,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The operation log and the destination snapshot per command.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts` and the family-surface suite.
 
-#### TC-DEF-014 - A source with no `*.md` is unavailable, never a vacuous success
+#### TC-GH415-DEF-014 - A source with no `*.md` is unavailable, never a vacuous success
 
 **Scenario Type**: Negative
 **Impact Level**: High
@@ -662,7 +663,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The disposition and the destination listing.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`.
 
-#### TC-SRC-001 - A checkout at another commit reports revision-mismatch and writes nothing
+#### TC-GH415-SRC-001 - A checkout at another commit reports revision-mismatch and writes nothing
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -689,34 +690,35 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The fake git commit read; the destination snapshot; the record bytes.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; the captured lines naming both revisions.
 
-#### TC-SRC-002 - No resolvable checkout reports unavailable and the binary still installs
+#### TC-GH415-SRC-002 - No resolvable checkout or an unperformable read reports unavailable and the binary still installs
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
 **Priority**: Critical
-**Related IDs**: AC-12, F-2, F-11, DEC-4, RSK-1, DM-2
+**Related IDs**: AC-12, F-2, F-11, DEC-4, RSK-1, DM-2, DM-6
 **Test Type(s)**: E2E (in-process seam) + Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/behaviour/install-definitions-source.test.ts`; fixture "no checkout"; `tests/checks/install-lifecycle-e2e.test.ts` for the copied-artifact arm
+**Target Layer / Location**: `tests/behaviour/install-definitions-source.test.ts`; fixtures "no checkout" and "git unreadable"; `tests/checks/install-lifecycle-e2e.test.ts` for the copied-artifact arm
 **Tags**: @backend, @source, @negative
 
 **Preconditions**:
-- The running artifact lives in a scratch directory with no git metadata; the record names no usable `sourceCheckout`.
+- Arm A (no checkout): the running artifact lives in a scratch directory with no git metadata; the record names no usable `sourceCheckout`.
+- Arm B (read cannot be performed): a stable candidate would resolve, but the read mechanism is absent or errors (no `git` on `PATH`, or a command that exits non-zero), injected through the git port.
 
 **Steps**:
-1. Run `install`.
-2. Assert the binary is installed at the brand install path with a `current` artifact record.
-3. Assert the definitions disposition is `unavailable`, the output names the cause and the bootstrap remedy (`scripts/install.sh --global` from a clone, then rebuild and install), and the exit code is 0.
-4. Run `install status`; assert the definitions group reports `unavailable` (or the destination's true condition) with the remedy.
+1. Arm A: run `install`.
+2. Arm A: assert the binary is installed at the brand install path with a `current` artifact record; assert the definitions disposition is `unavailable` with cause `no-source`, the output names the cause and the bootstrap remedy (`scripts/install.sh --global` from a clone, then rebuild and install), and the exit code is 0.
+3. Arm B: run `install`; assert the binary installs at the delivered outcome and exit code, the definitions disposition is `unavailable` with cause `git-unreadable`, nothing is written to the destination, and the report is terminal (no later candidate read).
+4. In both arms, run `install status`; assert it reports the destination's true condition — one of `current`, `stale`, `modified`, `unknown`, or `absent` — with the remedy, never `unavailable`.
 
 **Expected Outcome**:
-- The binary installs as delivered; the definitions are `unavailable` with the bootstrap remedy; no refusal, no new identity.
-- A run that refuses the artifact install because the definitions are unavailable fails.
+- The binary installs as delivered in both arms; the definitions are `unavailable` with the correct cause (`no-source` / `git-unreadable`), nothing written, no refusal, no new identity.
+- `unavailable` appears only as an install disposition, never as a status condition; a run that refuses the artifact install, or a status that reports `unavailable`, fails.
 
-**Oracle**: The artifact destination and record; the disposition and remedy text; the exit code.
-**Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts tests/checks/install-lifecycle-e2e.test.ts`.
+**Oracle**: The artifact destination and record; the disposition and cause; the status condition; the exit code.
+**Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts tests/checks/install-lifecycle-e2e.test.ts`; the two arm results.
 
-#### TC-SRC-003 - A dirty definition source reports source-dirty naming both paths
+#### TC-GH415-SRC-003 - A dirty definition source reports source-dirty naming both paths
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -744,7 +746,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The real `git status --porcelain --ignored` over the two source directories; the destination snapshot; the record bytes.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; the two named paths and the status condition.
 
-#### TC-SRC-004 - Every non-empty path-scoped status form is source-dirty
+#### TC-GH415-SRC-004 - Every non-empty path-scoped status form is source-dirty
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -770,7 +772,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The real path-scoped `git status` output per arm; the destination snapshot.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; one named assertion per arm.
 
-#### TC-SRC-005 - A cleaned source installs at the same command and advances the group
+#### TC-GH415-SRC-005 - A reverted source installs X; a committed source needs a rebuilt artifact
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -778,26 +780,30 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Related IDs**: AC-22, F-2, F-5, NFR-10, RSK-13
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/behaviour/install-definitions-source.test.ts`; fixture "clean-then-rerun"
+**Target Layer / Location**: `tests/behaviour/install-definitions-source.test.ts`; fixtures "clean-then-rerun (revert arm)" and "commit arm"
 **Tags**: @backend, @source, @happy
 
 **Preconditions**:
-- The dirty-source fixture from TC-SRC-003 (or a copy), at X with the edits still present.
+- The dirty-source fixture from TC-GH415-SRC-003 (or a fresh copy), at X with one modified tracked and one untracked definition.
 
 **Steps**:
-1. Run `install`; assert `source-dirty` and zero writes.
-2. Commit the modified file and remove the untracked file (or `git checkout -- .` and delete), so the path-scoped status is empty.
-3. Re-run the same command with the same artifact.
+1. **Revert arm.** Run `install`; assert `source-dirty` and zero writes.
+2. Revert the modified file and remove the untracked file so the path-scoped status is empty and `HEAD` is still X (for example `git checkout -- .` plus deleting the untracked file).
+3. Re-run the **same artifact's** `install`.
 4. Assert X's set is installed, the record group advances to X, and status reads `current`.
+5. **Commit arm** (a fresh copy of the dirty fixture). Run `install`; assert `source-dirty` and zero writes. Commit the edits as a new commit Y, so `HEAD` moves from X to Y.
+6. Run the **same artifact's** `install`; assert `revision-mismatch` naming X and Y, zero definition files written, and the group unchanged.
+7. Rebuild at Y (`bun run build:binary`) and run the **new build's** `install`.
+8. Assert Y's set is installed, the record group advances to Y, and status reads `current`.
 
 **Expected Outcome**:
-- The identical command succeeds after the cleanup and records X; the earlier run wrote nothing.
-- A run that needs a different command or flag, or that records the set before cleanliness, fails.
+- The revert arm succeeds at X with the same artifact; the commit arm correctly reports `revision-mismatch` for the same artifact and succeeds only with a rebuilt artifact at Y.
+- A case that expects the same artifact to install after a commit fails the commit equality; a run that needs a different command or flag fails both arms.
 
-**Oracle**: The path-scoped status after cleanup; the destination content; the record group.
-**Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; the before/after record and status.
+**Oracle**: The path-scoped status and `HEAD` per arm; the destination content; the record group; the two artifact identities.
+**Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; the two arm results and the two record revisions.
 
-#### TC-SRC-006 - The recorded source fallback and the two local git reads
+#### TC-GH415-SRC-006 - The recorded source fallback and the two local git reads
 
 **Scenario Type**: Corner Case
 **Impact Level**: High
@@ -817,16 +823,16 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 1. In arm 1, run `install`; assert the source is accepted from the record and the set is installed at X.
 2. In arm 2, assert `unavailable` and zero writes.
 3. In arm 3, assert X is used and no Y content is written.
-4. In every arm, assert the git port's commit read and path-scoped status read were each issued exactly once per run; assert no remote/network invocation exists on the port.
+4. In every arm, assert the git port's commit read and path-scoped status read were issued **at most once each per run**: exactly once each when a candidate checkout resolves, zero when none does, and **no candidate is read after a resolved candidate has been judged** (arm 3 reads the artifact directory and never the recorded Y). Assert no remote/network invocation exists on the port.
 
 **Expected Outcome**:
-- Artifact directory first, recorded checkout second; the two reads issued once; local only.
-- A second commit read, a status read without the ignored flag, or a network call fails.
+- Artifact directory first, recorded checkout second; only a non-resolving candidate falls through; at most one commit read and one path-scoped status read per run; local only.
+- A read of the recorded checkout after the artifact directory resolved, a second read of either kind, a status read without the ignored flag, or a network call fails.
 
 **Oracle**: The fake git port's call log and the resolved source path.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts`; the call counts.
 
-#### TC-STA-001 - `current`: the recorded set matches the running build and the destination
+#### TC-GH415-STA-001 - `current`: the recorded set matches the running build and the destination
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -852,7 +858,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The record group and the recomputed destination digest.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the captured line and JSON group.
 
-#### TC-STA-002 - `stale`: both revisions and the repair command, exit 0
+#### TC-GH415-STA-002 - `stale`: both revisions and the repair command, exit 0
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -870,7 +876,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 1. Run `install status`.
 2. Assert `stale`, both W and X named, the destination named, and one remedy line naming `<invoked identity> install`.
 3. Assert exit 0.
-4. Run the remedy command and then status; assert `current` (this is the AC-2 repair proof, shared with TC-DEF-003).
+4. Run the remedy command and then status; assert `current` (this is the AC-2 repair proof, shared with TC-GH415-DEF-003).
 
 **Expected Outcome**:
 - `stale`, both revisions, one remedy, exit 0; after the repair, `current`.
@@ -879,7 +885,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The record revision vs the running identity; the destination digest.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the two status captures.
 
-#### TC-STA-003 - `modified`: the destination differs from its record at the same revision
+#### TC-GH415-STA-003 - `modified`: the destination differs from its record at the same revision
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -906,7 +912,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The recomputed digest over the recorded names.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the differing name list.
 
-#### TC-STA-004 - `unknown`: no readable group, unattributed and remedied
+#### TC-GH415-STA-004 - `unknown`: no readable group, unattributed and remedied
 
 **Scenario Type**: Negative
 **Impact Level**: High
@@ -932,7 +938,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The record's parsed shape and the destination listing.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the three arm results.
 
-#### TC-STA-005 - `absent` and the declared evaluation order
+#### TC-GH415-STA-005 - `absent` and the declared evaluation order
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -962,7 +968,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination listing against the recorded names; the declared evaluation order (spec §5.1.6).
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the three arm conditions.
 
-#### TC-STA-006 - Status is read-only, bounded, and silent on network, build, harness, and daemon
+#### TC-GH415-STA-006 - Status is read-only, bounded, and silent on network, build, harness, and daemon
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -990,7 +996,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The full-tree snapshot, the port logs, the import scan, and the recorded duration.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the duration in §10.
 
-#### TC-DEST-001 - Non-product entries are byte-identical in both subdirectories
+#### TC-GH415-DEST-001 - Non-product entries are byte-identical in both subdirectories
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1017,7 +1023,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: SHA-256 and `stat` facts of both sentinels.
 **Evidence**: `bun test tests/behaviour/install-definitions-destination.test.ts`; the four hashes/stat lines.
 
-#### TC-DEST-002 - No entry outside the 45 names is opened, renamed, or removed
+#### TC-GH415-DEST-002 - No entry outside the 45 names is opened, renamed, or removed
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1044,7 +1050,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The port's operation log filtered to the destination prefixes.
 **Evidence**: `bun test tests/behaviour/install-definitions-destination.test.ts`; the filtered log.
 
-#### TC-DEST-003 - A symlink or directory at a product name is blocked by name
+#### TC-GH415-DEST-003 - A symlink or directory at a product name is blocked by name
 
 **Scenario Type**: Edge Case
 **Impact Level**: Critical
@@ -1071,7 +1077,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: `lstat` of both entries, the foreign target's bytes, the record bytes.
 **Evidence**: `bun test tests/behaviour/install-definitions-destination.test.ts`; the blocked names and the lstat assertions.
 
-#### TC-DEST-004 - The Claude Code directory is byte-identical and never written by the lifecycle
+#### TC-GH415-DEST-004 - The Claude Code directory is byte-identical and never written by the lifecycle
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1092,13 +1098,13 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 4. Assert the same for the shell installer with `--tool opencode` (default).
 
 **Expected Outcome**:
-- Byte-identical Claude tree; only `--tool claude`/`--tool all` writes it (asserted in TC-SHELL-010).
+- Byte-identical Claude tree; only `--tool claude`/`--tool all` writes it (asserted in TC-GH415-SHELL-010).
 - Any write under `.claude` from the lifecycle fails by path.
 
 **Oracle**: The Claude tree snapshot and the operation log.
 **Evidence**: `bun test tests/behaviour/install-definitions-destination.test.ts` and `bash scripts/.tests/test-install.sh`.
 
-#### TC-DEST-005 - With the override unset, all three surfaces resolve the home default
+#### TC-GH415-DEST-005 - With the override unset, all three surfaces resolve the home default
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1125,7 +1131,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The three resolved strings compared for equality.
 **Evidence**: `bun test tests/checks/install-destination-equality.test.ts`; `bash scripts/.tests/test-install.sh`; `bash scripts/.tests/test-uninstall.sh`.
 
-#### TC-DEST-006 - With the override set, all three surfaces resolve it and none reads XDG
+#### TC-GH415-DEST-006 - With the override set, all three surfaces resolve it and none reads XDG
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -1152,7 +1158,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The three resolved strings; the XDG tree snapshot; the source scan.
 **Evidence**: The three suite runs plus the grep output.
 
-#### TC-DEST-007 - Every write lands under home, config root, or destination
+#### TC-GH415-DEST-007 - Every write lands under home, config root, or destination
 
 **Scenario Type**: Regression
 **Impact Level**: High
@@ -1178,7 +1184,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The operation log's absolute paths.
 **Evidence**: `bun test tests/behaviour/install-definitions-destination.test.ts`; the logged path set.
 
-#### TC-SHELL-001 - The global install's help states the default, selector, destination, and copy rule
+#### TC-GH415-SHELL-001 - The global install's help states the default, selector, destination, and copy rule
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1205,7 +1211,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The printed help block.
 **Evidence**: `bash scripts/.tests/test-install.sh`; the captured help in the test.
 
-#### TC-SHELL-002 - The default global run clones/updates main-tools and reports branch and commit
+#### TC-GH415-SHELL-002 - The default global run clones/updates main-tools and reports branch and commit
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1232,7 +1238,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The mocked `git` argv log and the run's stdout.
 **Evidence**: `bash scripts/.tests/test-install.sh`; the argv capture.
 
-#### TC-SHELL-003 - `--branch main` selects the public baseline and is reported
+#### TC-GH415-SHELL-003 - `--branch main` selects the public baseline and is reported
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -1258,7 +1264,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The argv log and stdout.
 **Evidence**: `bash scripts/.tests/test-install.sh`.
 
-#### TC-SHELL-004 - The raw URL and the clone share one declared default branch
+#### TC-GH415-SHELL-004 - The raw URL and the clone share one declared default branch
 
 **Scenario Type**: Regression
 **Impact Level**: High
@@ -1266,25 +1272,26 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Related IDs**: AC-8, F-9, DEC-7
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `scripts/.tests/test-install.sh`; source scan of `scripts/install.sh`
+**Target Layer / Location**: `scripts/.tests/test-install.sh`; source/doc scan of `scripts/install.sh`, `README.md`, and `doc/guides/onboarding-existing-project.md`
 **Tags**: @bash, @installer, @help
 
 **Preconditions**:
-- None beyond the delivered script.
+- None beyond the delivered script and the two documentation files.
 
 **Steps**:
 1. Assert the script declares exactly one default-branch value and that both the clone and the raw URL derive from it (no duplicated `main`/`main-tools` literal).
-2. Capture the help's one-liner and assert the raw URL path segment is the declared default.
-3. Assert the `-b feat/...` example still overrides the branch.
+2. Capture the help's one-liner and the documented one-liners in `README.md` and `doc/guides/onboarding-existing-project.md`; assert **every** raw URL path segment is the declared default (`main-tools`), allowing both files.
+3. Assert both documents state `--branch main` as the public-baseline selector.
+4. Assert the `-b feat/...` example still overrides the branch.
 
 **Expected Outcome**:
-- One declaration feeds both; the documented one-liner fetches the script from `main-tools`.
-- A second hardcoded `main` in the raw URL fails the single-declaration assertion.
+- One declaration feeds the clone and every documented one-liner; all documented one-liners fetch the script from `main-tools`; `main` is documented as selectable.
+- A second hardcoded `main` in the raw URL, or a documented one-liner left at `main`, fails the single-declaration/one-liner assertion.
 
-**Oracle**: The script's declaration and the printed one-liner.
-**Evidence**: `bash scripts/.tests/test-install.sh`; the grep/argv assertions.
+**Oracle**: The script's declaration, the printed help, and the two documents' one-liners.
+**Evidence**: `bash scripts/.tests/test-install.sh`; the grep/argv assertions across the three files.
 
-#### TC-SHELL-005 - Delegation compares the 7-character token prefix with full HEAD, not `--short`
+#### TC-GH415-SHELL-005 - Delegation compares the 7-character token prefix with full HEAD, not `--short`
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -1313,7 +1320,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The marker file, the argv log, and the artifact stub's `--version` output.
 **Evidence**: `bash scripts/.tests/test-install.sh`; five named arms.
 
-#### TC-SHELL-006 - No equal artifact and no managed install seeds the bootstrap set
+#### TC-GH415-SHELL-006 - No equal artifact and no managed install seeds the bootstrap set
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1340,7 +1347,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination tree, the marker absence, and stdout.
 **Evidence**: `bash scripts/.tests/test-install.sh`.
 
-#### TC-SHELL-007 - A managed install withholds the seed and names `install`
+#### TC-GH415-SHELL-007 - A managed install withholds the seed and names `install`
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -1368,7 +1375,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination tree and the detection source (the self-description probe).
 **Evidence**: `bash scripts/.tests/test-install.sh`; the three arm assertions.
 
-#### TC-SHELL-008 - An unresolvable install-path probe seeds and reports "could not determine"
+#### TC-GH415-SHELL-008 - An unresolvable install-path probe seeds and reports "could not determine"
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -1395,7 +1402,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: stdout and the seeded destination.
 **Evidence**: `bash scripts/.tests/test-install.sh`; the two arms.
 
-#### TC-SHELL-009 - Foreign content at the brand install path withholds the seed and is untouched
+#### TC-GH415-SHELL-009 - Foreign content at the brand install path withholds the seed and is untouched
 
 **Scenario Type**: Negative
 **Impact Level**: Critical
@@ -1422,7 +1429,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The path's lstat/bytes and the destination tree.
 **Evidence**: `bash scripts/.tests/test-install.sh`; four arms.
 
-#### TC-SHELL-010 - Only the selected harness's directory is written
+#### TC-GH415-SHELL-010 - Only the selected harness's directory is written
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1441,7 +1448,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 2. Run with `--tool opencode`; assert the same.
 3. Run with `--tool claude`; assert only the Claude directory is written.
 4. Run with `--tool all`; assert both.
-5. Assert the lifecycle never writes the Claude directory (shared with TC-DEST-004).
+5. Assert the lifecycle never writes the Claude directory (shared with TC-GH415-DEST-004).
 
 **Expected Outcome**:
 - The default and `--tool opencode` write only the OpenCode directory; the Claude directory is written only on explicit request.
@@ -1450,7 +1457,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: Both destination trees per arm.
 **Evidence**: `bash scripts/.tests/test-install.sh`.
 
-#### TC-SHELL-011 - The seed copies by name, deletes nothing, and reports branch and commit
+#### TC-GH415-SHELL-011 - The seed copies by name, deletes nothing, and reports branch and commit
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -1477,7 +1484,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination listing, sentinel hashes, and stdout.
 **Evidence**: `bash scripts/.tests/test-install.sh`.
 
-#### TC-LIFE-001 - The definitions dry-run plans without writing
+#### TC-GH415-LIFE-001 - The definitions dry-run plans without writing
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1505,7 +1512,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The full-tree snapshot and the printed plan lines.
 **Evidence**: `bun test tests/checks/install-lifecycle-dryrun.test.ts`; the snapshot equality and the plan capture.
 
-#### TC-LIFE-002 - Rollback leaves definitions untouched, preserves the group, and status reads stale
+#### TC-GH415-LIFE-002 - Rollback leaves definitions untouched, preserves the group, and status reads stale
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -1531,7 +1538,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination snapshot and the record bytes; the status condition.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-replace.test.ts`.
 
-#### TC-LIFE-003 - `install uninstall` removes no definition file
+#### TC-GH415-LIFE-003 - `install uninstall` removes no definition file
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1558,7 +1565,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination snapshot and the reported removal list.
 **Evidence**: `bun test tests/checks/install-lifecycle-removal.test.ts`.
 
-#### TC-LIFE-004 - The shell uninstaller's by-name removal is not durable on a managed host
+#### TC-GH415-LIFE-004 - The shell uninstaller's by-name removal is not durable on a managed host
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -1585,7 +1592,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The destination before/after, the test suite result, and the record after the re-install.
 **Evidence**: `bash scripts/.tests/test-uninstall.sh` + `bun test tests/checks/install-lifecycle-removal.test.ts`.
 
-#### TC-LIFE-005 - The real artifact installs both artifact classes in one run
+#### TC-GH415-LIFE-005 - The real artifact installs both artifact classes in one run
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1612,7 +1619,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The compiled artifact's bytes, the checkout's definition hashes, and the two status groups.
 **Evidence**: `bun test tests/checks/install-lifecycle-e2e.test.ts`; the recorded invocation and tree listing.
 
-#### TC-LIFE-006 - A pre-change host gains recorded definitions on its next install
+#### TC-GH415-LIFE-006 - A pre-change host gains recorded definitions on its next install
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1639,7 +1646,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The record group and the status condition on both arms.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the two arm results.
 
-#### TC-CON-001 - The command surface stays 34 families and 10 install identities
+#### TC-GH415-CON-001 - The command surface stays 34 families and 10 install identities
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1666,7 +1673,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The registry, the help inventory, and `INSTALL_DOMAIN_CODES`.
 **Evidence**: `bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts`.
 
-#### TC-CON-002 - Both machine payloads stay additive and deterministic
+#### TC-GH415-CON-002 - Both machine payloads stay additive and deterministic
 
 **Scenario Type**: Regression
 **Impact Level**: High
@@ -1693,7 +1700,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The captured payloads and the base-shape key set.
 **Evidence**: `bun test tests/behaviour/install-status-definitions.test.ts`; the four captures.
 
-#### TC-CON-003 - The record reads in both directions with and without the group
+#### TC-GH415-CON-003 - The record reads in both directions with and without the group
 
 **Scenario Type**: Corner Case
 **Impact Level**: Critical
@@ -1709,7 +1716,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Steps**:
 1. Parse both with the current reader; assert both are readable records.
-2. Assert the older record's absent group yields `unknown` at status (shared with TC-STA-004).
+2. Assert the older record's absent group yields `unknown` at status (shared with TC-GH415-STA-004).
 3. Serialize the older field set with the current writer; assert the output is `install.record.v1` with no invented group.
 4. Assert a newer-record write read by an older reader's tolerant parse (simulated by parsing with the declared-field reader) ignores the unknown group rather than failing.
 
@@ -1720,7 +1727,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The two fixtures and the tolerant reader's declared-field reconstruction.
 **Evidence**: `bun test tests/behaviour/install-record.test.ts`.
 
-#### TC-CON-004 - Two reads of one state are byte-identical
+#### TC-GH415-CON-004 - Two reads of one state are byte-identical
 
 **Scenario Type**: Regression
 **Impact Level**: High
@@ -1746,7 +1753,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The two captured payloads and plans.
 **Evidence**: `bun test tests/behaviour/install-compatibility.test.ts tests/behaviour/install-status-definitions.test.ts`.
 
-#### TC-CON-005 - The lifecycle holds no network or build client
+#### TC-GH415-CON-005 - The lifecycle holds no network or build client
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1754,17 +1761,19 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Related IDs**: NFR-3, DM-7, §13, §21
 **Test Type(s)**: Unit (structure)
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/structure/install-composition-absence.test.ts` (extend the scan list to the definitions source/destination modules)
+**Target Layer / Location**: `tests/structure/install-composition-absence.test.ts` (extend the scan list to the definitions source module: `packages/adapters/src/git/install-source.ts` when present, otherwise its declared fallback `packages/adapters/src/git/index.ts`)
 **Tags**: @backend, @structure, @security
 
 **Preconditions**:
 - The scanned file list includes every file the definitions step touches.
+- The two added git reads live in the new adapters sibling `packages/adapters/src/git/install-source.ts`, which takes the delivered runner by injection and whose own text carries no spawn or `execFile` token. When the delivery keeps the reads in `packages/adapters/src/git/index.ts`, that file is the scan target instead; the sibling is preferred and is the target whenever it exists.
 
 **Steps**:
-1. Scan the install handler, the text renderer, the record/status domain, the file adapter, the git adapter, and any new definitions source/destination module for `node:http`, `node:https`, client constructors, `fetch(`, `execFile`, `spawn(`, `child_process`, `pnpm`, `npm install`, `bun build`.
+1. Scan the install handler, the text renderer, the record/status domain, the file adapter, and the definitions source module (`packages/adapters/src/git/install-source.ts`, conditional; `packages/adapters/src/git/index.ts` fallback) for `node:http`, `node:https`, client constructors, `fetch(`, `execFile`, `spawn(`, `child_process`, `pnpm`, `npm install`, `bun build`.
 2. Assert the composition block supplies no network or build client.
 3. Assert the git port exposes only local reads (commit and path-scoped status) and no remote/network method.
-4. Plant a control: a temp copy containing `fetch(` and one containing `execFile` fail by name.
+4. Assert the source sibling takes its runner by injection and names no `execFile`-shaped default; the runner's own `packages/adapters/src/git/index.ts` is not the scan target when the sibling exists.
+5. Plant a control: a temp copy containing `fetch(` and one containing `execFile` fail by name.
 
 **Expected Outcome**:
 - Zero forbidden tokens across the scanned surface; the control fails by name.
@@ -1773,7 +1782,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The scanner's findings and the planted controls.
 **Evidence**: `bun test tests/structure/install-composition-absence.test.ts`.
 
-#### TC-CON-006 - The record group advances only for a complete clean set
+#### TC-GH415-CON-006 - The record group advances only for a complete clean set
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1800,7 +1809,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The record bytes per arm and the declared disposition set.
 **Evidence**: `bun test tests/behaviour/install-definitions.test.ts`; the eight-arm table.
 
-#### TC-CON-007 - A definitions condition never refuses a completed artifact install
+#### TC-GH415-CON-007 - A definitions condition never refuses a completed artifact install
 
 **Scenario Type**: Regression
 **Impact Level**: Critical
@@ -1827,38 +1836,40 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The exit code, the error register, and the record bytes per arm.
 **Evidence**: `bun test tests/behaviour/install-definitions-source.test.ts tests/checks/install-error-domain.test.ts`.
 
-#### TC-DOC-001 - The local install guide states the one command, status, and no-delete rule
+#### TC-GH415-DOC-001 - The install guides state the one command, status, no-delete rule, and the declared one-liners
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
 **Priority**: High
-**Related IDs**: AC-6, NFR-7, F-9
+**Related IDs**: AC-6, AC-8, NFR-7, F-9
 **Test Type(s)**: Integration
 **Automation Level**: Automated
-**Target Layer / Location**: `tests/checks/install-lifecycle-docs.test.ts` (extend `TC-INST-110`)
+**Target Layer / Location**: `tests/checks/install-lifecycle-docs.test.ts` (extend `TC-INST-110`); the onboarding guide asserted by grep in the same suite
 **Tags**: @docs, @install
 
 **Preconditions**:
-- The phase-7 guide (`doc/guides/local-install.md`) and the delivery-owned pages are written.
+- The phase-7 pages (`doc/guides/local-install.md` and `doc/guides/onboarding-existing-project.md`) and the delivery-owned pages are written.
 
 **Steps**:
-1. Assert the guide states the one command, `install status`, the repair command, the copy-by-name/no-delete rule, and the destination root (`OPENCODE_GLOBAL_DIR`, else `<home>/.config/opencode`).
+1. Assert `doc/guides/local-install.md` states the one command, `install status`, the repair command, the copy-by-name/no-delete rule, and the destination root (`OPENCODE_GLOBAL_DIR`, else `<home>/.config/opencode`).
 2. Assert it no longer states that the shell installer refreshes the definitions.
 3. Assert the cadence is pull, build, run that artifact's `install`.
+4. Assert the two documented one-liners in `doc/guides/onboarding-existing-project.md` (`:85` and `:159`) fetch the declared default branch (`main-tools`), with `--branch main` documented as the public-baseline selector.
+5. Assert `:87`'s "installs all agent and command definitions globally" is replaced by the gated seed/one-command language: the product's `install` installs the definitions, and the shell seed runs only before a product exists.
 
 **Expected Outcome**:
-- The guide states the one command and every declared fact; no stale two-step cadence.
-- A stale sentence fails by line.
+- Both guides state the one command and every declared fact; no stale two-step cadence; both onboarding one-liners fetch `main-tools`; the unconditional definitions claim is gone.
+- A stale sentence, a frozen-`main` one-liner, or the unconditional claim fails by file and line.
 
-**Oracle**: The guide text against the spec §16.1.1 row.
-**Evidence**: `bun test tests/checks/install-lifecycle-docs.test.ts`; the grep output.
+**Oracle**: The two guides against the spec §16.1.1 rows (local install and onboarding).
+**Evidence**: `bun test tests/checks/install-lifecycle-docs.test.ts`; the grep output for both files.
 
-#### TC-DOC-002 - Every phase-7 page loses its stale phrase and carries its required one
+#### TC-GH415-DOC-002 - Every phase-7 page loses its stale phrase and carries its required one
 
 **Scenario Type**: Manual
 **Impact Level**: Critical
 **Priority**: Critical
-**Related IDs**: AC-20, §16.1.1, DOC-004
+**Related IDs**: AC-8, AC-20, §16.1.1, DOC-004
 **Test Type(s)**: Manual
 **Automation Level**: Manual
 **Target Layer / Location**: Inspection per the §16.1.1 table; `tests/checks/doc-conformance.test.ts` where a phrase is machine-checkable
@@ -1868,8 +1879,8 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 - Phase 7 (`@doc-syncer`) is complete; the delivery-owned pages have landed.
 
 **Steps**:
-1. For each §16.1.1 page, run the stale-phrase check and require zero hits: `"the shell installers own repository artifacts"` (definitions clause only), `"belongs to #415 and is outstanding"`, the §4.1 group list without definitions, `"seven-step replace"` where it excludes the definitions step, any XDG destination statement, and the agreement-run `"nothing is written"` / `"no step-7 write"`.
-2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, and the two-rung destination sentence.
+1. For each §16.1.1 page, run the stale-phrase check and require zero hits: `"the shell installers own repository artifacts"` (definitions clause only), `"belongs to #415 and is outstanding"`, the §4.1 group list without definitions, `"seven-step replace"` where it excludes the definitions step, any XDG destination statement, the agreement-run `"nothing is written"` / `"no step-7 write"`, and, on `doc/guides/onboarding-existing-project.md`, the frozen-`main` raw URL (`.../agentic-delivery-os/main/scripts/install.sh` at `:85` and `:159`) and `"installs all agent and command definitions globally"` (`:87`).
+2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, the two-rung destination sentence, and, on the onboarding guide, `"main-tools"`, `"--branch main selects the public baseline"`, `"the product install installs the definitions"`, and `"the shell seed runs only before a product exists"`.
 3. Read the agreement-run sentence on every page that states it; require "writes only the definitions that differ and reconciles the record in place".
 4. Assert `AGENTS.md`, `README.md`, and the M4 reference page were landed by delivery (they cannot land in phase 7) and state the one command and the declared default branch.
 5. Run `bun test tests/checks/doc-conformance.test.ts tests/checks/forbidden-literals.test.ts` where the phrases are registered.
@@ -1881,7 +1892,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The §16.1.1 table row by row, plus the delivered chain for machine-checked phrases.
 **Evidence**: The grep outputs and a per-row checklist in the change folder.
 
-#### TC-DOC-003 - `install` and `install status` help state the step and the report
+#### TC-GH415-DOC-003 - `install` and `install status` help state the step and the report
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -1908,7 +1919,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The static inventory and the coverage gate.
 **Evidence**: `bun test tests/structure/install-conformance.test.ts tests/checks/help-guide-coverage.test.ts` plus the gate run.
 
-#### TC-DOC-004 - The ownership-split statement moves to the lifecycle
+#### TC-GH415-DOC-004 - The ownership-split statement moves to the lifecycle
 
 **Scenario Type**: Regression
 **Impact Level**: High
@@ -1935,7 +1946,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The structure test's declared statement and the two script texts.
 **Evidence**: `bun test tests/structure/install-ownership-split.test.ts`.
 
-#### TC-GATE-001 - One minor changeset for the five fixed packages precedes the first gate
+#### TC-GH415-GATE-001 - One minor changeset for the five fixed packages precedes the first gate
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -1962,7 +1973,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The pre-check verdict, the additivity invariant, and the changeset content.
 **Evidence**: `bun run scripts/checks/changeset-precheck.ts` + `bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts`; the file content.
 
-#### TC-GATE-002 - The aggregate battery is green with recorded evidence
+#### TC-GH415-GATE-002 - The aggregate battery is green with recorded evidence
 
 **Scenario Type**: Happy Path
 **Impact Level**: Critical
@@ -1989,7 +2000,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Oracle**: The aggregate exit code and the battery table.
 **Evidence**: The captured table and exit code in §10 and the change folder.
 
-#### TC-GATE-003 - The CI job set and the commit-range gate stay green
+#### TC-GH415-GATE-003 - The CI job set and the commit-range gate stay green
 
 **Scenario Type**: Happy Path
 **Impact Level**: High
@@ -2032,30 +2043,31 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 - Every TypeScript case uses the delivered `createInstallScratch`/`createFixtureCheckouts` helpers under `tmp/tmpdir/` and disposes in `finally`. No case touches the operator's real `~/.config/opencode`, `~/.claude`, `~/.jaiship`, or `~/.ados`.
 - Shell cases set `HOME`, `OPENCODE_GLOBAL_DIR`, `CLAUDE_GLOBAL_DIR`, `ADOS_HOME`, and `ADOS_REPO_DIR` into the `mktemp -d` root and trap removal. A stub `git`, `bun`, and artifact live on a prepended `PATH`; no real clone, network, or build runs.
-- The shell delegation and seed arms never install a real artifact: the stub artifact writes a marker when its `install` runs, so delegation is observable without a 120 s build. The one real build runs once in `TC-LIFE-005`.
+- The shell delegation and seed arms never install a real artifact: the stub artifact writes a marker when its `install` runs, so delegation is observable without a 120 s build. The one real build runs once in `TC-GH415-LIFE-005`.
 - Gate evidence is captured with `TMPDIR=$PWD/tmp/tmpdir`; the whole battery runs once at the quality gate (testing-strategy "Battery reporting and affected selection"); only affected suites run while iterating.
 
 ### 6.3 Fixtures (spec Appendix D plus three declared additions)
 
 | Fixture | Shape | Proves |
 |---|---|---|
-| F1 One-command install | Scratch home, scratch harness destination, artifact built from a scratch checkout | TC-DEF-001, TC-LIFE-005 |
-| F2 Older set | Record group at an older commit, destination set at that commit | TC-STA-002, TC-DEF-003 |
-| F3 Idempotent second run | F1 run twice | TC-DEF-009, TC-DEF-006 |
-| F4 Non-product sentinel | One non-product `agents/*.md`, one `commands/*.md`, a symlink and a directory at product names | TC-DEST-001, TC-DEST-002, TC-DEST-003, TC-DEF-012 |
-| F5 Moved checkout | Artifact built at X, checkout at Y | TC-SRC-001 |
-| F6 Dirty source | Checkout at X with one modified tracked and one untracked definition | TC-SRC-003 |
-| F7 Clean-then-rerun | F6 with the edits committed or reverted | TC-SRC-005 |
-| F8 No checkout | Artifact copied to a scratch directory with no git metadata | TC-SRC-002 |
-| F9 Seeded set | Destination set at X and no record group | TC-DEF-004, TC-LIFE-006 |
-| F10 Edited set | Destination set at X with one file edited | TC-STA-003, TC-DEF-011 |
-| F11 Shell branches | Mock checkout with/without an equal artifact, with/without a managed install, an unresolvable probe, and foreign content | TC-SHELL-005..009 |
-| F12 Destination equality | Scratch home with the override unset and set; the three resolved roots | TC-DEST-005, TC-DEST-006 |
-| F13 Rollback | An install, then a rollback | TC-LIFE-002 |
-| F14 Uninstaller durability | Shell uninstall then install again | TC-LIFE-004 |
-| F15 Record pair (addition) | A base-field-set record without the group and a newer record with it | TC-CON-003, TC-STA-004 |
-| F16 Source tree (addition) | 25 agent and 20 command `*.md` files under a scratch checkout, with a controllable git status and commit | TC-DEF-001..014, TC-SRC-001..006 |
-| F17 Port spies (addition) | An instrumented `InstallFilePort` and an `InstallGitRead` fake recording every call, path, and target | TC-DEST-002, TC-DEST-007, TC-DEF-010, TC-SRC-006, TC-CON-005 |
+| F1 One-command install | Scratch home, scratch harness destination, artifact built from a scratch checkout | TC-GH415-DEF-001, TC-GH415-LIFE-005 |
+| F2 Older set | Record group at an older commit, destination set at that commit | TC-GH415-STA-002, TC-GH415-DEF-003 |
+| F3 Idempotent second run | F1 run twice | TC-GH415-DEF-009, TC-GH415-DEF-006 |
+| F4 Non-product sentinel | One non-product `agents/*.md`, one `commands/*.md`, a symlink and a directory at product names | TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEST-003, TC-GH415-DEF-012 |
+| F5 Moved checkout | Artifact built at X, checkout at Y | TC-GH415-SRC-001 |
+| F6 Dirty source | Checkout at X with one modified tracked and one untracked definition | TC-GH415-SRC-003 |
+| F7 Clean-then-rerun (revert arm) | F6 with the edits reverted at X; the same artifact installs X's set | TC-GH415-SRC-005 |
+| F7b Commit arm | F6 with the edits committed as Y: the same artifact reports `revision-mismatch`, then a rebuilt artifact at Y installs Y's set | TC-GH415-SRC-005 |
+| F8 No checkout / unreadable read | Artifact copied to a scratch directory with no git metadata; and a resolvable candidate whose git read is absent or errors | TC-GH415-SRC-002 |
+| F9 Seeded set | Destination set at X and no record group | TC-GH415-DEF-004, TC-GH415-LIFE-006 |
+| F10 Edited set | Destination set at X with one file edited | TC-GH415-STA-003, TC-GH415-DEF-011 |
+| F11 Shell branches | Mock checkout with/without an equal artifact, with/without a managed install, an unresolvable probe, and foreign content | TC-GH415-SHELL-005..009 |
+| F12 Destination equality | Scratch home with the override unset and set; the three resolved roots | TC-GH415-DEST-005, TC-GH415-DEST-006 |
+| F13 Rollback | An install, then a rollback | TC-GH415-LIFE-002 |
+| F14 Uninstaller durability | Shell uninstall then install again | TC-GH415-LIFE-004 |
+| F15 Record pair (addition) | A base-field-set record without the group and a newer record with it | TC-GH415-CON-003, TC-GH415-STA-004 |
+| F16 Source tree (addition) | 25 agent and 20 command `*.md` files under a scratch checkout, with a controllable git status and commit | TC-GH415-DEF-001..014, TC-GH415-SRC-001..006 |
+| F17 Port spies (addition) | An instrumented `InstallFilePort` and an `InstallGitRead` fake recording every call, path, and target | TC-GH415-DEST-002, TC-GH415-DEST-007, TC-GH415-DEF-010, TC-GH415-SRC-006, TC-GH415-CON-005 |
 
 Fixture file names (new): `tests/fixtures/install/definitions/source.ts`, `destination.ts`, `record.ts`, `git.ts`, `spies.ts`. Existing helpers (`home.ts`, `checkouts.ts`, `destinations.ts`, `records.ts`, `faults.ts`) are extended, not replaced.
 
@@ -2063,43 +2075,43 @@ Fixture file names (new): `tests/fixtures/install/definitions/source.ts`, `desti
 
 | Case | Bound | How recorded |
 |---|---|---|
-| TC-SRC-006 / TC-CON-005 (definitions step cost) | ≤ 1 s for 45 files (NFR-3) | Timed run; recorded in §10 and the change folder; no CI assertion (a host-timing assertion would flake) |
-| TC-STA-006 (status cost) | ≤ 2 s (NFR-4) | Timed run; recorded |
-| TC-LIFE-005 (real artifact) | The delivered e2e budget (120 s process timeout) | Recorded |
+| TC-GH415-SRC-006 / TC-GH415-CON-005 (definitions step cost) | ≤ 1 s for 45 files (NFR-3) | Timed run; recorded in §10 and the change folder; no CI assertion (a host-timing assertion would flake) |
+| TC-GH415-STA-006 (status cost) | ≤ 2 s (NFR-4) | Timed run; recorded |
+| TC-GH415-LIFE-005 (real artifact) | The delivered e2e budget (120 s process timeout) | Recorded |
 | Port-call counts | One `list` per source directory, one `digest` per compared file, one commit read, one status read | Asserted in the suite (deterministic), not timed |
 
 ## 7. Automation Plan and Implementation Mapping
 
 | TC | Test file to create or update | Command | Status |
 |---|---|---|---|
-| TC-DEF-001..014 | `tests/behaviour/install-definitions.test.ts` (new); fixtures `tests/fixtures/install/definitions/{source,destination,spies}.ts` (new) | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
-| TC-SRC-001..006 | `tests/behaviour/install-definitions-source.test.ts` (new); fixture `.../git.ts` (new) | `bun test tests/behaviour/install-definitions-source.test.ts` | To Implement |
-| TC-STA-001..006 | `tests/behaviour/install-status-definitions.test.ts` (new); fixture `.../record.ts` (new) | `bun test tests/behaviour/install-status-definitions.test.ts` | To Implement |
-| TC-DEST-001..004, TC-DEST-007 | `tests/behaviour/install-definitions-destination.test.ts` (new); fixtures `.../destination.ts` and `.../spies.ts` | `bun test tests/behaviour/install-definitions-destination.test.ts` | To Implement |
-| TC-DEST-005..006 | `tests/checks/install-destination-equality.test.ts` (new); `scripts/.tests/{test-install,test-uninstall}.sh` (extend) | `bun test tests/checks/install-destination-equality.test.ts` + the two bash suites | To Implement |
-| TC-SHELL-001..011 | `scripts/.tests/test-install.sh` (extend); `tests/checks/install-launcher-installer.test.ts` (extend) | `bash scripts/.tests/test-install.sh` | Existing – Update |
-| TC-LIFE-001 | `tests/checks/install-lifecycle-dryrun.test.ts` (extend `TC-INST-060`) | `bun test tests/checks/install-lifecycle-dryrun.test.ts` | Existing – Update |
-| TC-LIFE-002 | `tests/behaviour/install-definitions.test.ts` + `tests/behaviour/install-replace.test.ts` (extend the rollback arm) | `bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-replace.test.ts` | Existing – Update |
-| TC-LIFE-003 | `tests/checks/install-lifecycle-removal.test.ts` (extend) | `bun test tests/checks/install-lifecycle-removal.test.ts` | Existing – Update |
-| TC-LIFE-004 | `scripts/.tests/test-uninstall.sh` (extend the by-name arm) + `tests/checks/install-lifecycle-removal.test.ts` | `bash scripts/.tests/test-uninstall.sh` + the suite | Existing – Update |
-| TC-LIFE-005 | `tests/checks/install-lifecycle-e2e.test.ts` (extend `TC-INST-020`) | `bun test tests/checks/install-lifecycle-e2e.test.ts` | Existing – Update |
-| TC-LIFE-006 | `tests/behaviour/install-definitions.test.ts` | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
-| TC-CON-001 | `tests/structure/install-conformance.test.ts`, `tests/checks/install-error-domain.test.ts` (extend) | `bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts` | Existing – Update |
-| TC-CON-002 | `tests/behaviour/install-status-definitions.test.ts`; any text golden | `bun test tests/behaviour/install-status-definitions.test.ts` | To Implement |
-| TC-CON-003 | `tests/behaviour/install-record.test.ts` (extend); fixture `.../record.ts` | `bun test tests/behaviour/install-record.test.ts` | Existing – Update |
-| TC-CON-004 | `tests/behaviour/install-compatibility.test.ts` (extend `TC-INST-046`) + status suite | `bun test tests/behaviour/install-compatibility.test.ts tests/behaviour/install-status-definitions.test.ts` | Existing – Update |
-| TC-CON-005 | `tests/structure/install-composition-absence.test.ts` (extend the scan list) | `bun test tests/structure/install-composition-absence.test.ts` | Existing – Update |
-| TC-CON-006 | `tests/behaviour/install-definitions.test.ts` | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
-| TC-CON-007 | `tests/behaviour/install-definitions-source.test.ts`; `tests/checks/install-error-domain.test.ts` | `bun test tests/behaviour/install-definitions-source.test.ts tests/checks/install-error-domain.test.ts` | Existing – Update |
-| TC-DOC-001 | `tests/checks/install-lifecycle-docs.test.ts` (extend `TC-INST-110`) | `bun test tests/checks/install-lifecycle-docs.test.ts` | Existing – Update |
-| TC-DOC-002 | none (inspection) + `tests/checks/doc-conformance.test.ts` where registered | see TC-DOC-002 | Manual Only |
-| TC-DOC-003 | `tests/structure/install-conformance.test.ts` (extend `TC-INST-101`); `tests/checks/help-guide-coverage.test.ts` | `bun test tests/structure/install-conformance.test.ts tests/checks/help-guide-coverage.test.ts` | Existing – Update |
-| TC-DOC-004 | `tests/structure/install-ownership-split.test.ts` (extend `TC-INST-093`) | `bun test tests/structure/install-ownership-split.test.ts` | Existing – Update |
-| TC-GATE-001 | one new `.changeset/*.md`; existing pre-check and additivity suites | `bun run scripts/checks/changeset-precheck.ts` + `bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts` | Existing – Update |
-| TC-GATE-002 | none (aggregate) | `TMPDIR=$PWD/tmp/tmpdir pnpm check` | Existing – No Change |
-| TC-GATE-003 | `.github/workflows/ci.yml` (unchanged job set); `./scripts/lint-commit-range.sh` | CI run + the gate script | Semi-automated |
+| TC-GH415-DEF-001..014 | `tests/behaviour/install-definitions.test.ts` (new); fixtures `tests/fixtures/install/definitions/{source,destination,spies}.ts` (new) | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
+| TC-GH415-SRC-001..006 | `tests/behaviour/install-definitions-source.test.ts` (new); fixture `.../git.ts` (new) | `bun test tests/behaviour/install-definitions-source.test.ts` | To Implement |
+| TC-GH415-STA-001..006 | `tests/behaviour/install-status-definitions.test.ts` (new); fixture `.../record.ts` (new) | `bun test tests/behaviour/install-status-definitions.test.ts` | To Implement |
+| TC-GH415-DEST-001..004, TC-GH415-DEST-007 | `tests/behaviour/install-definitions-destination.test.ts` (new); fixtures `.../destination.ts` and `.../spies.ts` | `bun test tests/behaviour/install-definitions-destination.test.ts` | To Implement |
+| TC-GH415-DEST-005..006 | `tests/checks/install-destination-equality.test.ts` (new); `scripts/.tests/{test-install,test-uninstall}.sh` (extend) | `bun test tests/checks/install-destination-equality.test.ts` + the two bash suites | To Implement |
+| TC-GH415-SHELL-001..011 | `scripts/.tests/test-install.sh` (extend); `tests/checks/install-launcher-installer.test.ts` (extend) | `bash scripts/.tests/test-install.sh` | Existing – Update |
+| TC-GH415-LIFE-001 | `tests/checks/install-lifecycle-dryrun.test.ts` (extend `TC-INST-060`) | `bun test tests/checks/install-lifecycle-dryrun.test.ts` | Existing – Update |
+| TC-GH415-LIFE-002 | `tests/behaviour/install-definitions.test.ts` + `tests/behaviour/install-replace.test.ts` (extend the rollback arm) | `bun test tests/behaviour/install-definitions.test.ts tests/behaviour/install-replace.test.ts` | Existing – Update |
+| TC-GH415-LIFE-003 | `tests/checks/install-lifecycle-removal.test.ts` (extend) | `bun test tests/checks/install-lifecycle-removal.test.ts` | Existing – Update |
+| TC-GH415-LIFE-004 | `scripts/.tests/test-uninstall.sh` (extend the by-name arm) + `tests/checks/install-lifecycle-removal.test.ts` | `bash scripts/.tests/test-uninstall.sh` + the suite | Existing – Update |
+| TC-GH415-LIFE-005 | `tests/checks/install-lifecycle-e2e.test.ts` (extend `TC-INST-020`) | `bun test tests/checks/install-lifecycle-e2e.test.ts` | Existing – Update |
+| TC-GH415-LIFE-006 | `tests/behaviour/install-definitions.test.ts` | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
+| TC-GH415-CON-001 | `tests/structure/install-conformance.test.ts`, `tests/checks/install-error-domain.test.ts` (extend) | `bun test tests/structure/install-conformance.test.ts tests/checks/install-error-domain.test.ts` | Existing – Update |
+| TC-GH415-CON-002 | `tests/behaviour/install-status-definitions.test.ts`; any text golden | `bun test tests/behaviour/install-status-definitions.test.ts` | To Implement |
+| TC-GH415-CON-003 | `tests/behaviour/install-record.test.ts` (extend); fixture `.../record.ts` | `bun test tests/behaviour/install-record.test.ts` | Existing – Update |
+| TC-GH415-CON-004 | `tests/behaviour/install-compatibility.test.ts` (extend `TC-INST-046`) + status suite | `bun test tests/behaviour/install-compatibility.test.ts tests/behaviour/install-status-definitions.test.ts` | Existing – Update |
+| TC-GH415-CON-005 | `tests/structure/install-composition-absence.test.ts` (extend the scan list) | `bun test tests/structure/install-composition-absence.test.ts` | Existing – Update |
+| TC-GH415-CON-006 | `tests/behaviour/install-definitions.test.ts` | `bun test tests/behaviour/install-definitions.test.ts` | To Implement |
+| TC-GH415-CON-007 | `tests/behaviour/install-definitions-source.test.ts`; `tests/checks/install-error-domain.test.ts` | `bun test tests/behaviour/install-definitions-source.test.ts tests/checks/install-error-domain.test.ts` | Existing – Update |
+| TC-GH415-DOC-001 | `tests/checks/install-lifecycle-docs.test.ts` (extend `TC-INST-110`, including the onboarding-guide greps) | `bun test tests/checks/install-lifecycle-docs.test.ts` | Existing – Update |
+| TC-GH415-DOC-002 | none (inspection) + `tests/checks/doc-conformance.test.ts` where registered | see TC-GH415-DOC-002 | Manual Only |
+| TC-GH415-DOC-003 | `tests/structure/install-conformance.test.ts` (extend `TC-INST-101`); `tests/checks/help-guide-coverage.test.ts` | `bun test tests/structure/install-conformance.test.ts tests/checks/help-guide-coverage.test.ts` | Existing – Update |
+| TC-GH415-DOC-004 | `tests/structure/install-ownership-split.test.ts` (extend `TC-INST-093`) | `bun test tests/structure/install-ownership-split.test.ts` | Existing – Update |
+| TC-GH415-GATE-001 | one new `.changeset/*.md`; existing pre-check and additivity suites | `bun run scripts/checks/changeset-precheck.ts` + `bun test tests/checks/changeset-precheck.test.ts tests/structure/changeset-additivity.test.ts` | Existing – Update |
+| TC-GH415-GATE-002 | none (aggregate) | `TMPDIR=$PWD/tmp/tmpdir pnpm check` | Existing – No Change |
+| TC-GH415-GATE-003 | `.github/workflows/ci.yml` (unchanged job set); `./scripts/lint-commit-range.sh` | CI run + the gate script | Semi-automated |
 
-Additional updates this plan expects but does not own as a case (they are forced by the new record/status member and must be green before TC-GATE-002): `tests/fixtures/pins/**` if a status payload shape is pinned, `tests/behaviour/install-family-surface.test.ts` (help text), and any `tests/golden/` text golden for the install renderer. Each is a documented update, never a bypass (spec §18).
+Additional updates this plan expects but does not own as a case (they are forced by the new record/status member and must be green before TC-GH415-GATE-002): `tests/fixtures/pins/**` if a status payload shape is pinned, `tests/behaviour/install-family-surface.test.ts` (help text), and any `tests/golden/` text golden for the install renderer. Each is a documented update, never a bypass (spec §18).
 
 ### 7.1 Negative and Mutation Control Register
 
@@ -2107,24 +2119,24 @@ Every new guard has a control that fails by name, not by count:
 
 | Guard / property | Control | Expected failure text |
 |---|---|---|
-| Source acceptance | TC-SRC-001 (moved checkout), TC-SRC-003/004 (every dirty form), TC-SRC-006 (no source) | the disposition (`revision-mismatch` / `source-dirty` / `unavailable`) and the named revisions or paths |
-| Copy rule | TC-DEST-002 (operation on a non-product path), TC-DEST-003 (followed symlink/replaced directory), TC-DEF-012 (pruned name) | the offending path/name |
-| Record advancement | TC-CON-006 (eight-arm table), TC-DEF-010 (fault mid-set) | the arm's disposition and the record bytes |
-| Status conditions | TC-STA-002/003/004/005 (each condition), TC-STA-006 (a write/call in status) | the condition and the differing line |
-| Destination equality | TC-DEST-005/006 (one surface resolving another root) | the surface name and the two roots |
-| Shell delegation | TC-SHELL-005 (nine-character `--short`; mismatched token; `-dirty`) | the delegation verdict and the marker |
-| Seed gate | TC-SHELL-007 (managed), TC-SHELL-008 (unresolvable), TC-SHELL-009 (foreign content) | `install` named / "could not determine" / the untouched path |
-| Composition absence | TC-CON-005 (planted `fetch(` and `execFile`) | the file and token |
-| Surface stability | TC-CON-001 (a new family/identity/flag) | the new name |
-| Ownership statement | TC-DOC-004 (a surviving "shell installers own" clause) | the statement and the file |
+| Source acceptance | TC-GH415-SRC-001 (moved checkout), TC-GH415-SRC-003/004 (every dirty form), TC-GH415-SRC-006 (no source) | the disposition (`revision-mismatch` / `source-dirty` / `unavailable`) and the named revisions or paths |
+| Copy rule | TC-GH415-DEST-002 (operation on a non-product path), TC-GH415-DEST-003 (followed symlink/replaced directory), TC-GH415-DEF-012 (pruned name) | the offending path/name |
+| Record advancement | TC-GH415-CON-006 (eight-arm table), TC-GH415-DEF-010 (fault mid-set) | the arm's disposition and the record bytes |
+| Status conditions | TC-GH415-STA-002/003/004/005 (each condition), TC-GH415-STA-006 (a write/call in status) | the condition and the differing line |
+| Destination equality | TC-GH415-DEST-005/006 (one surface resolving another root) | the surface name and the two roots |
+| Shell delegation | TC-GH415-SHELL-005 (nine-character `--short`; mismatched token; `-dirty`) | the delegation verdict and the marker |
+| Seed gate | TC-GH415-SHELL-007 (managed), TC-GH415-SHELL-008 (unresolvable), TC-GH415-SHELL-009 (foreign content) | `install` named / "could not determine" / the untouched path |
+| Composition absence | TC-GH415-CON-005 (planted `fetch(` and `execFile`) | the file and token |
+| Surface stability | TC-GH415-CON-001 (a new family/identity/flag) | the new name |
+| Ownership statement | TC-GH415-DOC-004 (a surviving "shell installers own" clause) | the statement and the file |
 
 ### 7.2 Not Covered in CI
 
 | Case | Why not in CI | Where it runs instead |
 |---|---|---|
-| TC-DOC-002 | A phrase-table inspection over prose; a permanent pin would need a register that does not exist for every phrase | Recorded grep outputs and a per-row checklist in the change folder |
-| TC-DOC-001 (the prose half) | The suite asserts the machine-checkable facts; the cadence sentence is read | Suite + inspection |
-| TC-GATE-003 (CI half) | The CI verdict is the CI run | CI, post-merge evidence |
+| TC-GH415-DOC-002 | A phrase-table inspection over prose; a permanent pin would need a register that does not exist for every phrase | Recorded grep outputs and a per-row checklist in the change folder |
+| TC-GH415-DOC-001 (the prose half) | The suite asserts the machine-checkable facts; the cadence sentences and both guides' one-liners are read | Suite + inspection |
+| TC-GH415-GATE-003 (CI half) | The CI verdict is the CI run | CI, post-merge evidence |
 | Timing bounds | A host-timing assertion flakes on a loaded runner | Recorded evidence in §10, reviewed at the quality gate |
 
 ## 8. Risks, Assumptions, and Open Questions
@@ -2133,12 +2145,12 @@ Every new guard has a control that fails by name, not by count:
 
 | Risk | Effect on this plan | Mitigation |
 |---|---|---|
-| The port spies prove the port's behaviour, not the OS's file operations | A write outside the port would be invisible | Byte and `mtimeNs` snapshots of the whole destination and the Claude tree complement the operation log (TC-DEST-001, TC-DEST-004, TC-STA-006) |
+| The port spies prove the port's behaviour, not the OS's file operations | A write outside the port would be invisible | Byte and `mtimeNs` snapshots of the whole destination and the Claude tree complement the operation log (TC-GH415-DEST-001, TC-GH415-DEST-004, TC-GH415-STA-006) |
 | A hardcoded 25/20 count ages as the inventory grows | The suite fails for a correct future inventory change | Names are derived from the source and compared; the 25/20 assertion is scoped to this commit with a non-vacuity floor, per testing-strategy §"Invariant-test authoring" |
-| The shell suite's stub artifact diverges from the real build token | A delegation arm passes that the real artifact would fail | TC-LIFE-005 runs the real artifact once; the stub's token shape is asserted to match the delivered `--version` format |
+| The shell suite's stub artifact diverges from the real build token | A delegation arm passes that the real artifact would fail | TC-GH415-LIFE-005 runs the real artifact once; the stub's token shape is asserted to match the delivered `--version` format |
 | A fixture checkout's git behaviour depends on the host's git config | A dirty-source arm could pass or fail for the wrong reason | The fixture sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_SYSTEM=/dev/null`, as `createFixtureCheckouts` already does; the `--short` length is stubbed, never host-read |
-| The phase-7 phrase table is large and prose drifts | A stale phrase survives | TC-DOC-002 is a per-row checklist with captured greps, not a reading |
-| The battery is long | Feedback is slow while iterating | Only affected suites while working; one full run at the gate (TC-GATE-002) |
+| The phase-7 phrase table is large and prose drifts | A stale phrase survives | TC-GH415-DOC-002 is a per-row checklist with captured greps, not a reading |
+| The battery is long | Feedback is slow while iterating | Only affected suites while working; one full run at the gate (TC-GH415-GATE-002) |
 
 ### 8.2 Assumptions
 
@@ -2157,16 +2169,17 @@ Every new guard has a control that fails by name, not by count:
 |---|---|---|
 | TQ-1 | The spec names "one optional additive group" and "the definitions group" but does not fix the literal record/status member key. The record group's literal name is `definitions` in this plan (DM-3/DM-4); the delivery plan fixes the exact key and field names. | Assumed `definitions`; if the plan chooses another literal, the assertions follow the plan and the ACs are unchanged. Not blocking. |
 | TQ-2 | "No entry outside the 45 names is opened for writing" is proven at the injected `InstallFilePort` seam plus byte/`mtimeNs` snapshots. A host-level audit (`strace`, inotify) is not used. | Declared coverage boundary; the port is the composition's declared I/O edge and the snapshots cross-check it. |
-| TQ-3 | AC-19's "independent of the host's `--short` length" must not depend on the test host's git configuration. | Resolved by the plan: a stub `git` returns a nine-character `--short` and the full 40-character `HEAD`; the suite asserts both arms (TC-SHELL-005). |
+| TQ-3 | AC-19's "independent of the host's `--short` length" must not depend on the test host's git configuration. | Resolved by the plan: a stub `git` returns a nine-character `--short` and the full 40-character `HEAD`; the suite asserts both arms (TC-GH415-SHELL-005). |
 | TQ-4 | The exact text of the printed remedy lines is prose. The suites assert the **named command** and the **distinguishable remedy class**, not a byte-exact sentence; the spec fixes the distinction (`unavailable` = bootstrap path, `revision-mismatch` = rebuild, `source-dirty` = commit-or-revert then re-run). | Resolved by asserting the command token and the class, so a wording improvement does not fail the suite. |
-| TQ-5 | The dry-run plan's "source revision" when the source is `unavailable` or `source-dirty`. The plan prints the would-be disposition and the revision when one is resolved; when none resolved it prints the disposition and the reason. | Assumed; TC-LIFE-001 asserts the fields that exist per arm, not a revision that cannot exist. |
-| TQ-6 | The record's `installedAt` value comes from the injected clock; the status read must not invent one. | Resolved by TC-DEF-001 asserting the install clock and TC-CON-004 asserting status adds no timestamp. |
+| TQ-5 | The dry-run plan's "source revision" when the source is `unavailable` or `source-dirty`. The plan prints the would-be disposition and the revision when one is resolved; when none resolved it prints the disposition and the reason. | Assumed; TC-GH415-LIFE-001 asserts the fields that exist per arm, not a revision that cannot exist. |
+| TQ-6 | The record's `installedAt` value comes from the injected clock; the status read must not invent one. | Resolved by TC-GH415-DEF-001 asserting the install clock and TC-GH415-CON-004 asserting status adds no timestamp. |
 
 ## 9. Plan Revision Log
 
 | Version | Date | Author | Changes |
 |---|---|---|---|
-| 1.0 | 2026-12-03 | test-plan-writer | Initial plan against spec v1.4: 22/22 AC coverage across 64 cases in nine new families (`TC-DEF`, `TC-SRC`, `TC-STA`, `TC-DEST`, `TC-SHELL`, `TC-LIFE`, `TC-CON`, `TC-DOC`, `TC-GATE`); Appendix D fixtures F1..F14 plus the record pair, source tree, and port spies; the ticket's four ACs and five required behaviours traced in §3.4; RSK-1..RSK-14 mapped in §3.5; the two added git reads and the composition-absence guard named; the shell token-prefix comparison made hermetic on a host whose `--short` is nine characters; delivery-order dependencies and the gate-evidence convention recorded. |
+| 1.0 | 2026-12-03 | test-plan-writer | Initial plan against spec v1.4: 22/22 AC coverage across 64 cases in nine families (since re-prefixed to `TC-GH415-<FAMILY>-NNN` in 1.1); Appendix D fixtures F1..F14 plus the record pair, source tree, and port spies; the ticket's four ACs and five required behaviours traced in §3.4; RSK-1..RSK-14 mapped in §3.5; the two added git reads and the composition-absence guard named; the shell token-prefix comparison made hermetic on a host whose `--short` is nine characters; delivery-order dependencies and the gate-evidence convention recorded. |
+| 1.1 | 2026-12-03 | test-plan-writer | DoR iteration-1 remediation against spec v1.6, eight findings. (1) Every case re-prefixed to `TC-GH415-<FAMILY>-NNN` across the index, details, all maps, fixtures, §10 and the §3 claim; the change-unique grep (`grep -rn 'TC-GH415-' tests/ scripts/.tests/ tests/conformance/` = 0 matches) replaces the false "no file" claim. (2) `TC-GH415-SRC-005` split into a revert arm (X, same artifact) and a commit arm (same artifact reports `revision-mismatch` X→Y; a rebuilt artifact at Y installs Y's set), aligned to AC-22 v1.6. (3) `doc/guides/onboarding-existing-project.md` added to the references, `TC-GH415-DOC-001` (`:85`/`:159` one-liners, `:87` claim), `TC-GH415-DOC-002` (phase-7 phrase rows), and `TC-GH415-SHELL-004` (both documented one-liners allowed). (4) `TC-GH415-DEF-007` mapped under NFR-10's §3.3 row (inside the DoD union; "no AC" removed). (5) `TC-GH415-SRC-006` read bound is at most once each per run. (6) `TC-GH415-SRC-002` gains the unperformable-read arm (`unavailable`, cause `git-unreadable`) and its status step now requires the destination's true condition (one of the five), never `unavailable`. (7) `TC-GH415-CON-005` scans `packages/adapters/src/git/install-source.ts` (conditional `index.ts` fallback), not the runner module. (8) AC-1/AC-4/F-1 rows aligned with the index; AC-8/AC-12/AC-22 wording updated to v1.6. Total remains 64 cases, 22/22 ACs. |
 
 ## 10. Test Execution Log
 
@@ -2174,12 +2187,12 @@ Populated during delivery. One row per case; `Result` is `Pass`, `Fail`, `Skip`,
 
 | TC ID | Run Date | Result | Notes |
 |---|---|---|---|
-| TC-DEF-001..014 | | Not run | |
-| TC-SRC-001..006 | | Not run | |
-| TC-STA-001..006 | | Not run | |
-| TC-DEST-001..007 | | Not run | |
-| TC-SHELL-001..011 | | Not run | |
-| TC-LIFE-001..006 | | Not run | |
-| TC-CON-001..007 | | Not run | |
-| TC-DOC-001..004 | | Not run | |
-| TC-GATE-001..003 | | Not run | |
+| TC-GH415-DEF-001..014 | | Not run | |
+| TC-GH415-SRC-001..006 | | Not run | |
+| TC-GH415-STA-001..006 | | Not run | |
+| TC-GH415-DEST-001..007 | | Not run | |
+| TC-GH415-SHELL-001..011 | | Not run | |
+| TC-GH415-LIFE-001..006 | | Not run | |
+| TC-GH415-CON-001..007 | | Not run | |
+| TC-GH415-DOC-001..004 | | Not run | |
+| TC-GH415-GATE-001..003 | | Not run | |
