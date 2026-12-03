@@ -18,7 +18,7 @@ phases:
   delivery: { started: null, completed: 2026-12-03T11:15:47.587Z }
   system_spec_update: { started: null, completed: 2026-12-03T11:26:42.423Z }
   review_fix: { started: null, completed: 2026-12-03T14:08:03.568Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-03T14:40:02.730Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 
@@ -1014,5 +1014,26 @@ notes:
       `plan validate`, plus tests/checks 1958/0, tests/structure 2148/0 and
       tests/gate 124/0; the full `pnpm test` is the lifecycle quality-gates
       step. The low/info findings are non-blocking; F-28 is closeout hygiene.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      LIFECYCLE QUALITY GATES (phase 9) — PASS on HEAD 514a66c7d. Commit-range
+      gate: `./scripts/lint-commit-range.sh --base origin/main-tools` →
+      `VERDICT: PASS — 35 commits in range; all satisfy the configuration`;
+      outcome PASS, commit count 35, offending count 0, remediation mode none,
+      commitlint binary `node_modules/.bin/commitlint`, origin repository-local,
+      base `origin/main-tools`, merge-base `ece89cdad`. Aggregate:
+      `TMPDIR="$PWD/tmp/tmpdir" pnpm check` exit 0 in 26m40s; the battery `14277
+      pass, 4 skip, 0 fail` across 1681 files; lint 0 errors (149 pre-existing
+      warnings), format, typecheck, changeset pre-check `satisfied: 1
+      changeset(s) added`, boundaries (0 dependency violations, 562 modules),
+      allowlist-tripwire, memory-lint, forbidden-literals (7/7 classes),
+      new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register,
+      harness-seat-binding (25 roster agents), prompt-conformance (7 clean),
+      v1-frontmatter (45 files/0), help-guide coverage and exports-parity all
+      green. No isolated re-run was needed; the tree was clean before and after.
+      The full log is `tmp/tmpdir/opencode/gh418-pnpm-check.log`; the runner's
+      ANSI-stripped log is
+      `tmp/run-logs-runner/2026-12-03/150922-pnpm-check.log`.
     type: info
     date: "2026-12-03"
