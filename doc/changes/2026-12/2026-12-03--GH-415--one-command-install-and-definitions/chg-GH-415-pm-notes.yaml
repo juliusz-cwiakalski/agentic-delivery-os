@@ -18,7 +18,7 @@ phases:
   delivery: { started: null, completed: 2026-12-03T19:33:47.390Z }
   system_spec_update: { started: null, completed: 2026-12-03T19:36:03.124Z }
   review_fix: { started: null, completed: 2026-12-03T19:42:30.205Z }
-  quality_gates: { started: null, completed: null }
+  quality_gates: { started: null, completed: 2026-12-03T20:59:24.898Z }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 
@@ -625,23 +625,24 @@ notes:
       The test stage aborts the chain (stages 6-18 not run). Four defects, all
       introduced in this range: (A) error-table sync, 35 failures —
       packages/cli/src/commands/install.ts:435-436 reads `input.running.commit`,
-      `input.running.dirty`, `input.record.kind`, `input.record.record`, which the
-      check recognises as error codes without table entries; restructure the
-      reads (destructure `input` so the `input.<x>` token does not appear) or add
-      entries (but no new identity is allowed, so restructure). (B) privacy
+      `input.running.dirty`, `input.record.kind`, `input.record.record`, which
+      the check recognises as error codes without table entries; restructure the
+      reads (destructure `input` so the `input.<x>` token does not appear) or
+      add entries (but no new identity is allowed, so restructure). (B) privacy
       literals, 128 `private.absolute-user-path` findings on 21 lines of
       scripts/.tests/test-install.sh (e.g. fixture paths under a `home`
       directory); rewrite the fixture paths so the absolute user-home prefix
       does not appear. (C) branding seam, 2 failures:
-      packages/core/src/domain/install-definitions.ts exports module-level string
-      constants DEFINITIONS_DESTINATION_OVERRIDE and
+      packages/core/src/domain/install-definitions.ts exports module-level
+      string constants DEFINITIONS_DESTINATION_OVERRIDE and
       DEFINITIONS_DEFAULT_CONFIG_DIRECTORY, which the seam forbids; make them
       non-exported or derive from the identity seam. (D) alias help baseline, 2
-      failures: the install help cell gained the definitions sentence; update the
-      provider-alias baseline fixture and the entrypoint-two-bins TC-BIN-002
+      failures: the install help cell gained the definitions sentence; update
+      the provider-alias baseline fixture and the entrypoint-two-bins TC-BIN-002
       expected text. Range gate: PASS, 31 commits, 0 offending, 0 rules hit,
-      binary node_modules/.bin/commitlint, ref origin/main-tools, source=explicit,
-      exit 0. Tree clean. Fix via @fixer, then re-run the gates.
+      binary node_modules/.bin/commitlint, ref origin/main-tools,
+      source=explicit, exit 0. Tree clean. Fix via @fixer, then re-run the
+      gates.
     type: decision
     date: "2026-12-03"
   - text: >-
@@ -649,8 +650,32 @@ notes:
       invariant checks failed only in the aggregate battery (error-table sync,
       privacy literals, the branding seam, the help baseline). The targeted runs
       did not include these invariant suites. Lesson: when a change adds a
-      handler read, a test fixture with paths, a domain constant, or a help cell,
-      run the specific invariant suite for each in the working loop, not only at
-      the aggregate gate.
+      handler read, a test fixture with paths, a domain constant, or a help
+      cell, run the specific invariant suite for each in the working loop, not
+      only at the aggregate gate.
     type: retro
+    date: "2026-12-03"
+  - text: >-
+      Quality gates attempt 2: PASS. The fixer commit f92589d93 resolved A-D
+      (install.ts destructured reads; test-install.sh fixture root renamed to a
+      neutral uhome; the two install-definitions constants made module-local and
+      removed from the public export list; the alias baseline fixture replaced
+      with the captured delivered --help cell). pnpm check exit 0: 14371 pass, 4
+      skip, 0 fail, 14375 tests across 1693 files (1718.43s). Every stage green:
+      lint, format:check, build, typecheck, changeset-precheck (satisfied: 1
+      changeset, 69 changed paths), test, boundaries (564 modules, 1851 deps),
+      ambient-globals 287, workspace-entrypoints, secret-read-boundary 529,
+      allowlist-tripwire 111/0, memory 0 errors, forbidden-literals 7/7 0
+      violations, new-code-naming 2753/0, vocabulary-prose 82/0, namespace-tree,
+      id-prefix-register 0 findings, harness-seat-binding 0, prompt-conformance
+      7 clean, v1-frontmatter 45/0, help-guide all covered, exports-parity 5
+      pass. Commit-range gate: VERDICT PASS, base origin/main-tools
+      (aaf901ca60b771c024b3d7c541d8363078b2d88b), head
+      f92589d9383f5dc14c0b69c14ed6e4546a07ff71, 32 commits in range, 0 offending
+      commits, 0 distinct rules hit, mode none (no remediation), resolved binary
+      node_modules/.bin/commitlint, origin repository-local, ref
+      origin/main-tools, source=explicit, exit 0. Tree clean before and after.
+      Non-blocking advisory: 25 duration-target rows over target (no failure).
+      Quality gates cleared.
+    type: info
     date: "2026-12-03"
