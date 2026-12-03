@@ -1,0 +1,125 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-415
+branch: feat/GH-415/one-command-install-and-definitions
+status: PASS
+summary: >-
+  Iteration-1's five findings are closed and no new functional defect is introduced.
+  F-1: scripts/install.sh now computes want_claude/want_opencode once from TOOL and runs the
+  Claude projection before both the delegation and managed-install returns (install_claude_files
+  scoped to CLAUDE_GLOBAL_DIR), gates only the OpenCode seed on the managed state, and runs a
+  delegated artifact `install` only when OpenCode is selected; verified by TC-GH415-SHELL-012/013
+  (shell 82/82, launcher-installer 25/25, structural scan 11/11). F-2: the revision-mismatch
+  outcome carries sourceRevision and the dry-run plan reads "at <actual>, running <expected>"
+  (TC-GH415-LIFE-007). F-3: outsideHome is surfaced as "(destination outside home)" on the install
+  line and status group with an additive member (TC-GH415-DEF-015). F-4: with a readable group the
+  status read uses recorded names and lists no destination directory (TC-GH415-STA-007). F-5: the
+  help states the true contract (SHELL-014). No regression: `--tool all` delegated writes Claude and
+  runs the artifact install, `--tool claude` writes only Claude and no OpenCode destination, the
+  additive member keeps the dry-run byte-compare deterministic, and the no-source arm still reads
+  "none resolved (<cause>)". All 22 ACs remain traced through the original TCs; the six new TCs are
+  executed and green. One medium documentation gap remains (six new TCs absent from the test plan's
+  case catalogue/matrices), plus one low and one info clarity note; none is blocking.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 1
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: documentation
+    location: doc/changes/2026-12/2026-12-03--GH-415--one-command-install-and-definitions/chg-GH-415-test-plan.md:2201-2205
+    message: >-
+      The six remediation TCs (SHELL-012/013/014, LIFE-007, DEF-015, STA-007) appear only as
+      section-10 execution rows; there is no `#### TC-GH415-... - <title>` case-definition section
+      for any of them, and none is added to the case catalogue (the id/priority/type/AC rows around
+      lines 240-281) or to the AC / requirement / NFR traceability tables (AC rows 91-109, NFR-4 row
+      154). Plan phase 9 states "the test plan gains the six case rows and their section 10 execution
+      rows"; only the section-10 rows landed (the pm-notes notes entry acknowledges this deviation).
+      AC traceability itself is intact because the 22 ACs remain mapped through the original TCs and
+      the six new cases' AC links are named in the plan phase-9 comment, so this is a completeness gap
+      in the test plan, not a lost AC. An auditor reading the test plan's case catalogue cannot see
+      the new cases' definition, priority, type, or AC link without going to the plan or the section-10
+      log.
+    suggestion: >-
+      Add the six case-definition sections and their catalogue rows (with priority, type and AC
+      reference) and add each new id to the AC-6/AC-9/AC-13/AC-14/AC-19 rows and the NFR-4 row; or, if
+      the section-10 execution rows are the intended trace for supplementary regression pins, record
+      that as an accepted decision so the plan's "six case rows" claim and the test plan agree.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: correctness
+    location: scripts/install.sh:752-753
+    message: >-
+      On the delegated-equal-artifact arm with `--tool claude`, the else-branch prints
+      "Delegating to the checkout's compiled artifact: ${artifact}" (line 752) immediately followed
+      by "the equal artifact was not run" (line 753). The first line asserts a delegation that the
+      second line contradicts; the artifact is in fact not run. This is operator-facing message
+      clarity only (behaviour and the SHELL-012/013 assertions are correct), introduced by the F-1
+      fix that moved the delegation log outside the want_opencode branch.
+    suggestion: >-
+      Print the "Delegating to the checkout's compiled artifact" line only inside the want_opencode
+      branch that actually runs it; on the claude-only arm print only the "OpenCode install was not
+      requested" line.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    severity: info
+    confidence: medium
+    category: documentation
+    location: packages/cli/src/commands/install.ts:468-476
+    message: >-
+      Setting sourceRevision on the revision-mismatch outcome (F-2) also changes the real install
+      outcome line: a real revision-mismatch run now renders "... (0 agents, 0 commands, revision
+      <actual-short>)" through definitionsOutcomeLine, where before it printed no revision. The named
+      revision is the resolved source's actual commit (not the running build) and nothing was
+      installed, so a reader could misread it as the installed revision. The remedy line names both
+      commits and the disposition is `revision-mismatch`, so this is acceptable; noted for
+      completeness only.
+    suggestion: >-
+      No action required. If the outcome line should not imply an installed revision on a mismatch,
+      omit the revision suffix when disposition is revision-mismatch (the dry-run plan already names
+      both via definitionsPlanSourceLine).
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+ac_coverage:
+  confirmed:
+    - "AC-6 shell help states the true contract (selected harness only, seed gated, delegation conditional) — TC-GH415-SHELL-014; green"
+    - "AC-9 status group carries the outside-home fact and the same five conditions — TC-GH415-DEF-015 (status group), TC-GH415-STA-007; green"
+    - "AC-13 dry-run revision-mismatch plan names 'at <actual>, running <expected>', zero writes — TC-GH415-LIFE-007; green"
+    - "AC-14 Claude directory written only on request; --tool claude writes Claude only, --tool all writes both as selected — TC-GH415-SHELL-012/013, TC-GH415-DEST-004; green"
+    - "AC-19 delegated artifact install runs only when OpenCode is selected — TC-GH415-SHELL-013; green"
+    - "AC-1..AC-5, AC-7, AC-8, AC-10..AC-12, AC-15..AC-18, AC-20..AC-22 — unchanged from iteration 1; owning suites re-run green (test-install 82/82, launcher-installer 25/25, dryrun 11/11, definitions+status-source+dryrun 53/53, uninstall 39/39, conformance/error-domain/composition/vocabulary/reference-parity/destination 44/44)"
+  untraced: []
+plan_compliance_note: >-
+  Plan validates (plan validate GH-415: verdict=valid, tier=full, readyForDevelopment=true) and phase
+  9 is appended with its declared scope; all touched paths fall inside the phase-9 scope.files. The
+  phase-9 pm-notes entry names commit e73024b91 and the suite results (test-install 82/82,
+  test-uninstall 39/39, launcher 25+11, dryrun 11/11, definitions 17/17, status 14/14, etc.) with the
+  documented deviation that only the test plan's section-10 rows landed. Exit criteria met: prior 64
+  case ids unchanged, the six new ids owned by phase 9, all 22 ACs still mapped. The only residual is
+  the case-catalogue completeness recorded as F-1 (medium).
+remediation:
+  - "F-1 (medium, non-blocking): add the six case-definition rows and their AC/NFR matrix entries to chg-GH-415-test-plan.md, or record the section-10-only trace as an accepted decision."
+  - "F-2 (low, non-blocking): print the delegation line only on the arm that runs the artifact."
+  - "F-3 (info): optional — suppress the revision suffix on a revision-mismatch outcome line."
+reviewed_at: 2026-12-03T19:41:16Z
+next_step: PROCEED

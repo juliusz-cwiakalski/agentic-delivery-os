@@ -17,7 +17,7 @@ phases:
   dor_check: { started: null, completed: 2026-12-03T18:13:57.877Z }
   delivery: { started: null, completed: 2026-12-03T19:33:47.390Z }
   system_spec_update: { started: null, completed: 2026-12-03T19:36:03.124Z }
-  review_fix: { started: null, completed: null }
+  review_fix: { started: null, completed: 2026-12-03T19:42:30.205Z }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
@@ -597,4 +597,24 @@ notes:
       install-definitions.ts change is a doc comment only (outsideHome already
       existed and is consumed in install.ts). No spec/plan gap found.
     type: info
+    date: "2026-12-03"
+  - text: >-
+      Review iteration 2: PASS (code-review/review-iter-2.yaml; 0 critical, 0
+      high, 1 medium, 1 low, 1 info; spec_compliance PASS, plan_compliance
+      PASS). F-1..F-5 are all closed; no new defect (delegated `--tool all`
+      writes Claude and runs the artifact install; `--tool claude` writes only
+      Claude and no OpenCode; outsideHome stays additive/deterministic; the
+      no-source dry-run arm still reads "none resolved"). Non-blocking findings
+      accepted and recorded, not remediated: F-1 medium — the test plan's case
+      catalogue and AC/NFR matrices omit the six new phase-9 TCs (they are in
+      the plan ledger and the §10 execution rows; AC traceability is intact via
+      the original 64 TCs); F-2 low — a delegated `--tool claude` prints
+      "Delegating to…" then "the equal artifact was not run", a cosmetic
+      sequence; F-3 info — the revision-mismatch outcome line now appends the
+      source revision. Evidence: test-install 82/82, launcher-installer 25/25,
+      structural scan 11/11, dryrun 11/11, definitions/status/source 53/53,
+      uninstall 39/39,
+      conformance/error-domain/composition/vocabulary/reference-parity/destination
+      44/44. review_fix is cleared.
+    type: decision
     date: "2026-12-03"
