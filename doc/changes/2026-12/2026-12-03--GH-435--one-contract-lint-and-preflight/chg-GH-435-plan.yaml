@@ -2,12 +2,39 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.2 (2026-12-03). Authored in lifecycle phase 4 from
-# `chg-GH-435-spec.md` v1.4 (78 ACs: 77 in-change and the post-merge AC-G1-2;
-# 16 NFRs, 12 risks, 21 decisions, DM-1..10, three events, the sixteen `change`
-# rows of Appendix F) and `chg-GH-435-test-plan.md` v1.3 (82 TCs in 17 groups,
+# Plan revision: v1.3 (2026-12-03). Authored in lifecycle phase 4 from
+# `chg-GH-435-spec.md` v1.5 (78 ACs: 77 in-change and the post-merge AC-G1-2;
+# 16 NFRs, 12 risks, 22 decisions, DM-1..10, three events, the sixteen `change`
+# rows of Appendix F) and `chg-GH-435-test-plan.md` v1.4 (82 TCs in 17 groups,
 # each with its file, case name, command, expected exit and CI job). The spec is
 # the truth where the two differ; this plan declares phases and scope only.
+#
+# WHAT MOVED AT v1.3 (spec v1.5, test plan v1.4; DoR iteration 2,
+# `readiness-review/readiness-iter-2.md`, findings 1, 2, 4, 5, 6, 11, 16 and
+# 17), and nothing else:
+#   - DEC-22 governs phase 5: the contract projection is the plan source at
+#     the delivered `plan-artifact` seam, with the synthesized read model, and
+#     once a contract exists it wins, so a migrated change's leftover plan is
+#     never its scope source. Phase 6 therefore depends on phase 5.
+#   - Finding 1: `packages/core/src/contracts/commit.ts` is the home of the
+#     scope-source enum and the `degradedScope` disclosure, and the ceremony
+#     tier's plan read is `packages/adapters/src/file/ceremony-tier-context.ts`;
+#     both are declared in phase 5 and the inventory is re-derived from the
+#     seam's consumers. Finding 2: `tests/fixtures/ports/v1-contract-inventory.json`
+#     is declared wherever a contracts module or export is added.
+#   - Finding 4: the five prompt surfaces (`pm.md` DoD step 9, `coder.md`,
+#     `run-plan.md`, `reviewer.md`, `doc-syncer.md`) are required edits in
+#     phase 11 through `@toolsmith`, with `tests/checks/contract-prompt-surfaces.test.ts`.
+#     `dod_check` is that prompt rule, not a tool projection.
+#   - Finding 6: five pages that state the commit and phase contract join
+#     phase 13. Finding 11: the registration split of AC-F12-2 is stated in
+#     phases 4, 9 and 13. Finding 16: the modify rule is amended. Finding 17:
+#     the v1.1 bullet points at DEC-21.
+#   - AC-G1-8 moves from phase 4 to phase 5 by the ledger's last-named-component
+#     rule, because spec v1.5 names AC-F7-5 among its components.
+#   - Where the plan restates spec v1.5: the recorded role is the commit
+#     primitive's `Role:` trailer; the mechanical `RFIND-` derivation and
+#     collision rule of DM-4; AC-G1-13 is a traceability roll-up.
 #
 # WHAT MOVED AT v1.2 (spec v1.4, test plan v1.3; DoR iteration 1,
 # `readiness-review/readiness-iter-1.md`, findings 3, 4, 8, 10, 12, 13, 14, 18,
@@ -33,8 +60,8 @@
 #     added, so no phase declares `packages/core/src/contracts/capsule.ts`.
 #   - The `readiness-review/` folder is declared in phase 12.
 #   - Where the plan had restated spec text that v1.4 changed, it now restates
-#     v1.4: the contract `milestone` keeps the delivered rule (DEC-21; the
-#     v1.1 bullet below is the record of that revision, not the current rule);
+#     v1.4: the contract `milestone` keeps the delivered rule (DEC-21, which
+#     the v1.1 bullet below now points at instead of restating a rule);
 #     the lint and the preflight return a deterministic mechanical `RFIND-` in
 #     the command envelope and write no finding store (NG-12); every contract
 #     write carries `--role` and the writer-role enum gains `contract-author`
@@ -52,9 +79,9 @@
 #     `.opencode/commands/`. The requirement is an acceptance criterion of this
 #     change, so no separate decision record is required.
 #   - D2 is CLOSED by spec v1.3 / AC-F9-5: the milestone rule's carrier is
-#     `contract-author.md`, which writes the contract's optional `milestone`
-#     from the ticket's attached milestone when one is attached and never
-#     invents one; the milestone prompt check reads the new definition.
+#     `contract-author.md` and the milestone prompt check reads the new
+#     definition. The rule itself is DEC-21 (the delivered rule, kept, not
+#     weakened); this bullet states no rule of its own.
 #   - D4 is spec NG-11, out of scope: an installed host keeps the retired
 #     definitions because the installer copies by name and deletes nothing; the
 #     removal is proposed to the owner as a follow-up work item, never created
@@ -121,8 +148,20 @@
 # DECLARATION DISCIPLINE. Every phase lists every file or folder it edits. This
 # plan holds no task list and no progress: progress is a pm-notes `notes:`
 # entry. Every `scope.files` entry carries a computable annotation,
-# `# access: write, edit: add|modify|delete`: an `add` path does not exist at
-# the base, a `modify` or `delete` path does. A `scope.folders` entry carries
+# `# access: write, edit: add|modify|delete`. The rule (amended at v1.3 for
+# DoR finding 16, stated once here): an `add` path does not exist at the base
+# and no phase adds it twice; a `modify` or `delete` path exists at the base OR
+# is an earlier phase's `add`, so a later phase may modify or delete what an
+# earlier phase added. Eight entries ride that clause, each a later phase
+# editing a file the change itself creates:
+# `tests/behaviour/contract-compatibility.test.ts` (3, 4),
+# `packages/core/src/domain/command-policy.ts` (7, 8),
+# `packages/core/src/domain/contract-write.ts` (4, 8),
+# `tests/behaviour/contract-events.test.ts` (4, 9),
+# `packages/cli/src/commands/contract.ts` (4, 10),
+# `packages/cli/src/output/contract-text.ts` (4, 10), and the folders
+# `tests/fixtures/contract/inventory` (9, 11) and
+# `tests/fixtures/contract/negative` (2, 11). A `scope.folders` entry carries
 # the same annotation over its contents: `add` means the phase adds new entries
 # under it and modifies none, `modify` means it edits entries already there.
 # A path the phase only reads or runs is never a scope entry; it is named in
@@ -195,23 +234,28 @@
 # rows (phase 1, so `change.budget.exceeded` exists before the cap refusal that
 # raises it) and the types, schema, compact form and examples (phase 2); step 2
 # is phase 3; step 3 is phase 4, which also carries the first membership half;
-# phase 5 is the contract-as-scope bridge (AC-F7-5, DM-10), which the spec
-# added after DoR iteration 1 and which sits in its F-7 write-transaction
-# section, directly after the write path it reads; `state migrate` (DEC-16,
-# outside the eight steps) is phase 6 because it needs the projection and the
-# write path; step 4 is phase 7; step 5 is phase 8 (the policy) and phase 9
+# phase 5 is the contract projection as the plan source (AC-F7-5, DM-10,
+# DEC-22), which the spec added after DoR iteration 1 and which sits in its
+# F-7 write-transaction section, directly after the write path it reads;
+# `state migrate` (DEC-16, outside the eight steps) is phase 6 because it
+# needs the read projection, the write path and the bridge: a converted change
+# is contract-only from its conversion commit onward, so the leftover plan must
+# already yield to the contract (DEC-22) before any migration runs; step 4 is
+# phase 7; step 5 is phase 8 (the policy) and phase 9
 # (`preflight`, with the second membership half), because `preflight` consumes
 # the policy runner and both must exist before either joins the set; step 6 is
 # phase 10; step 7 is phase 11; step 8 is phase 13.
 #
-# WHY THE BRIDGE IS ITS OWN PHASE. It is a read-side projection with six
-# consumers (`packages/adapters/src/file/plan-artifact.ts`, the commit
-# primitive, `phase complete`, `lint plan`, the ceremony tier and the `dod_check`
-# read), none of which the write path edits except the composition, and its
-# proof is an end-to-end rehearsal in a temporary repository that needs a
-# contract the family has already written. Phase 4 was already the largest
-# phase (70 scope entries); folding a second, cross-cutting property into it
-# is the shape that hid red suites in T1's delivery.
+# WHY THE PROJECTION IS ITS OWN PHASE. It is a read-side projection at the one
+# seam every consumer already reads, with consumers the write path does not
+# edit except the composition: the commit primitive's scope source, `phase
+# complete`, `lint plan` and the plan verdicts, the ceremony tier, and the
+# scheduler and queue reads (DEC-22). Its proof is an end-to-end rehearsal in
+# a temporary repository that needs a contract the family has already written.
+# Phase 4 was already the largest phase; folding a second, cross-cutting
+# property into it is the shape that hid red suites in T1's delivery. The
+# prompt half of the same rule is phase 11's: `dod_check` is `pm.md` step 9, a
+# prompt act and not a tool projection.
 #
 # THE TAIL, IN LIFECYCLE ORDER (finding 24). Phase 12 is declaration-only and
 # needs no verdict. Phase 13 is the doc-sync's own commit and lands in
@@ -282,14 +326,31 @@
 #     grep -nE 'commands\.[a-z-]+ = create[A-Za-z]+CommandDefinition' packages/cli/src/edge.ts
 #     grep -nE '^} from "\./domain/index\.js";|^\s+(runChangeWrite|acquireChangeLock),' packages/core/src/index.ts
 #     grep -nE '"\./[a-z-]+"\s*:' packages/core/package.json
+#     grep -cE '^\s+"[a-z-]+\.ts": \[' tests/fixtures/ports/v1-contract-inventory.json
+#     grep -nE 'unexpected contract module|unexpected export' tests/structure/port-contract-inventory.test.ts
+#     grep -rlE 'readPlanArtifact|plan-absent|planPresent|planPhasesOf|-plan\.yaml|planTier' packages/core/src packages/adapters/src packages/cli/src --include='*.ts'
 #     grep -rnE 'readFileSync\(join\(ROOT, "\.opencode/(agents|commands)/' tests --include='*.ts'
-#     The four commands after it find the families `packages/cli/src/edge.ts`
+#     The three chain commands list the aggregate chain's members (17 today),
+#     the CI check lines with their line numbers (31 today, the ts-invariants
+#     block among them), and the suites that pin the chain as an exact string
+#     (three today: ci-checks, license-ci-binding and privacy-ci-wiring). A new
+#     check must appear in the first two and move the third.
+#     The commands after them find any existing use of the two family names
+#     (none today, so no collision), the families `packages/cli/src/edge.ts`
 #     registers by hand (36 today; a family missing there throws "is not
 #     composed"), the explicit root barrel `packages/core/src/index.ts` (the
 #     CLI and the adapters import domain symbols only through it), the core
 #     package's subpath exports (four today and no `./domain`, which is why
-#     that barrel must re-export every new core symbol), and every suite that
-#     reads a definition by path and would throw when a definition is deleted.
+#     that barrel must re-export every new core symbol), the third registration
+#     surface `tests/fixtures/ports/v1-contract-inventory.json` (58 contract
+#     modules today; `tests/structure/port-contract-inventory.test.ts` fails
+#     "unexpected contract module" or "unexpected export" for any name the
+#     fixture lacks), every module that reads the plan artifact or its
+#     derivations (14 today, the inventory phase 5 is re-derived from; the
+#     ceremony tier's own reader
+#     `packages/adapters/src/file/ceremony-tier-context.ts` is among them), and
+#     every suite that reads a definition by path and would throw when a
+#     definition is deleted.
 #
 # CLASSIFIED NOT-LIVE (found by grep, judged by content, never edited):
 #   - tests/behaviour/projects-performance.test.ts lines 77 and 90: 25 perf
@@ -346,9 +407,9 @@
 #   phase  1: AC  0                                   TC  1 (TC-LINT-008)
 #   phase  2: AC 13 (AC-F1-1..011, AC-G1-13, AC-G1-2) TC 13 (TC-CONTRACT-001..010, TC-EXAMPLES-001..003)
 #   phase  3: AC  6 (AC-F3-1..004, AC-F10-2, AC-F10-4) TC 6 (TC-ID-001..004, TC-MIGRATE-002, TC-MIGRATE-004)
-#   phase  4: AC 15 (AC-F2-1..007, AC-F7-1..004, AC-F10-1, AC-F10-5, AC-G1-6, AC-G1-8)
+#   phase  4: AC 14 (AC-F2-1..007, AC-F7-1..004, AC-F10-1, AC-F10-5, AC-G1-6)
 #             TC 18 (TC-CLI-001..007, TC-WRITE-001..005, TC-EVT-001, TC-EVT-002, TC-NFR-001, TC-NFR-002, TC-MIGRATE-001, TC-MIGRATE-005)
-#   phase  5: AC  1 (AC-F7-5)                         TC  1 (TC-WRITE-006)
+#   phase  5: AC  2 (AC-F7-5, AC-G1-8)               TC  1 (TC-WRITE-006)
 #   phase  6: AC  2 (AC-F10-3, AC-G1-10)             TC  1 (TC-MIGRATE-003)
 #   phase  7: AC  7 (AC-F4-1..006, AC-G1-14)         TC  7 (TC-LINT-001..007)
 #   phase  8: AC  3 (AC-F6-1..003)                   TC  4 (TC-POLICY-001..004)
@@ -361,14 +422,17 @@
 #   phase 13: AC  6 (AC-F3-5, AC-F12-2, AC-F12-3, AC-G1-1, AC-G1-5, AC-G1-12)
 #             TC  5 (TC-ID-005, TC-DOCS-002, TC-DOCS-003, TC-DOD-001, TC-LIFE-001)
 #   phase 14: AC  0  TC  0 (the review verdict and the battery; repairs nothing it does not re-declare)
-#   Arithmetic: AC 0+13+6+15+1+2+7+3+14+4+7+0+6+0 = 78;
+#   Arithmetic: AC 0+13+6+14+2+2+7+3+14+4+7+0+6+0 = 78;
 #               TC 1+13+6+18+1+1+7+4+17+4+5+0+5+0 = 82.
 #   78 = 77 in-change criteria plus AC-G1-2, the post-merge observation the
-#   spec excludes from the definition of done. AC-G1-3 through AC-G1-11 are
-#   the spec's traceability roll-ups; this ledger still places each once, in
-#   the phase where its LAST named component lands, and counts it once.
-#   AC-G1-14 is phase 7's by that rule (finding 18): its two deferral rows are
-#   proven by TC-LINT-007's verified-empty map read, which lands with the lint.
+#   spec excludes from the definition of done. AC-G1-3 through AC-G1-11 and
+#   AC-G1-13 are the spec's traceability roll-ups; this ledger still places
+#   each once, in the phase where its LAST named component lands, and counts
+#   it once. AC-G1-14 is phase 7's by that rule (finding 18): its two
+#   deferral rows are proven by TC-LINT-007's verified-empty map read, which
+#   lands with the lint. AC-G1-8 is phase 5's by the same rule (v1.3): spec
+#   v1.5 names AC-F7-5 among the write-transaction roll-up's components, so
+#   the roll-up follows its last component to the projection phase.
 #   Phase 1 still authors TC-LINT-008, the 25-row table's exactness, and that
 #   case is phase 1's own exit evidence; it stays phase 1's in this ledger.
 #
@@ -456,7 +520,7 @@ tier:
     - "A `scripts/checks/*.ts` lands unnamed by the aggregate `pnpm check` chain and a CI job, the member is not inserted immediately before `bun run scripts/checks/exports-parity.ts` in the chain, or the `ts-invariants` step list drifts from its pins (spec section 18): stop and report."
     - "A bypass construct appears (`|| true`, `set +e`, `continue-on-error`, an `exit 0` wrap, `if: always()`, a skipped case), or a CI job is added, removed or renamed: stop and report."
     - "A secret, a credential value or an absolute host path reaches a committed file, a contract, a finding or an event; a refusal echoes a secret's value instead of naming its field; or a second privacy vocabulary is declared beside the delivered one (NFR-11, RSK-11): stop and report."
-    - "A new or changed current-truth page lands without its `scripts/checks/forbidden-literals.registry.json` entry and its `doc/00-index.md` row in the same commit, a registry entry names an absent page, the registration step writes a page body, or the commit lands after `phase complete system_spec_update` (AC-F12-2, F-12): stop and report."
+    - "A new or changed current-truth page under doc/spec lands without its `scripts/checks/forbidden-literals.registry.json` entry and its `doc/00-index.md` row in the same commit, an M6 command reference page lands without its registry entry or its help-coverage inventory row in the phase that adds it, a reference page is given an index row it does not owe as current truth, a registry entry names an absent page, the registration step writes a page body, or the commit lands after `phase complete system_spec_update` (AC-F12-2, F-12): stop and report."
     - "A contract write or a classification commits or stages by any route but T1's transaction and the delivered `commit` primitive: a spawned `git`, a second staging path, a hand edit of a stored contract, or a write that skips the lock, the expected revision, the expected generation or the idempotency receipt (DEC-4, F-7, AC-F7-1): stop and report."
     - "A file this change creates or edits is declared by no phase's scope, or a phase writes outside its declared scope: stop and declare the path through `@pm` before committing, never after."
     - "The command-policy allowlist is widened beyond the standard gates this change declares, read from anything but the merge base, given an egress entry (OQ-2 default: none), or a cited command runs outside the policy runner (F-6, NFR-10, RSK-5): stop and report."
@@ -467,7 +531,9 @@ tier:
     - "The compatibility reader is removed, given a delete path, or bounded by a date in this change; a change in flight on the earlier files cannot finish; or a migration changes a value or drops content (F-10, NFR-14, RSK-7): stop and report."
     - "A capsule kind, an envelope version or an alias is added, or the lint and preflight runs are recorded under any name but the delivered `gate.outcome` with its delivered gateSet, headSha and gates payload under the `verify` writer (EVT-GATE-OUTCOME): stop and report."
     - "A finding store, a `review.finding` event or any durable finding record is written by the lint, the preflight or a contract write instead of the deterministic mechanical `RFIND-` in the command envelope (NG-12, DM-4): stop and report."
-    - "A contract-only change's declared scope is resolved from anything but the contract's `work` paths with their `edit` values, one of the consumers (the scope source, the commit primitive, `phase complete`, `lint plan`, the ceremony tier, `dod_check`) reads a different projection, or the contract-origin disclosure is dropped (AC-F7-5, DM-10): stop and report."
+    - "A contract-only change's declared scope is resolved from anything but the contract projection at the delivered plan-artifact seam, one of the consumers (the commit primitive, `phase complete`, `lint plan` and the plan verdicts, the ceremony tier, the scheduler and queue reads) reads a different projection, the contract-origin disclosure is dropped, the scope-source enum or its disclosure is declared outside `packages/core/src/contracts/commit.ts`, or the plan artifact is read as a scope source while a contract exists, so that a migrated change's leftover plan wins (AC-F7-5, DM-10, DEC-22): stop and report."
+    - "A phase-11 prompt surface (`pm.md` DoD step 9, `coder.md`, `run-plan.md`, `reviewer.md`, `doc-syncer.md`) still locates `chg-<ref>-plan.yaml` by name instead of reading the contract through the plan-source projection, or one of the five is edited outside `@toolsmith` (AC-F7-5): stop and report."
+    - "A contracts module or export lands without its `tests/fixtures/ports/v1-contract-inventory.json` entry, so that `tests/structure/port-contract-inventory.test.ts` reports an unexpected module or export: stop and report."
     - "An `executor` value outside `coder`, `doc-syncer` and `acceptance-author` is accepted, the default is stored into a canonical file that omitted it, or a contract write runs without `--role` or with a role outside the writer-role enum (AC-F1-11, AC-F2-6): stop and report."
     - "The contract `milestone` rule is weakened: a milestone is invented, the title is not the tracker's verbatim, it differs from the pm-notes value, or `none` is written outside the existing exemption (DEC-21, AC-F1-1, AC-F9-5): stop and report."
     - "`.gitattributes` marks anything but the contract and the two stored contract examples, in particular the capsule event log, the open-items file or the memory candidates (AC-F8-2): stop and report."
@@ -714,6 +780,7 @@ phases:
         - tests/fixtures/contract/examples/line-counts.json  # access: write, edit: add
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
+        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the third registration surface: the new contracts module and its exports join it, or `tests/structure/port-contract-inventory.test.ts` reports an unexpected entry)
       folders:
         - tests/fixtures/contract/valid  # access: write, edit: add
         - tests/fixtures/contract/malformed  # access: write, edit: add
@@ -828,6 +895,7 @@ phases:
         - tests/behaviour/contract-compatibility.test.ts  # access: write, edit: add
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
+        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the writer-role enum's new exports join the contract inventory)
       folders:
         - tests/fixtures/contract/migrate  # access: write, edit: add
     interactions:
@@ -1062,6 +1130,7 @@ phases:
         - doc/quality/test-specs/test-spec-loop-supervision.md  # access: write, edit: modify
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
+        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the contract family's new exports join the contract inventory)
       folders:
         - tests/fixtures/contract/write  # access: write, edit: add
         - tests/fixtures/contract/events  # access: write, edit: add
@@ -1141,8 +1210,10 @@ phases:
     #     against `plan`. It reads no filesystem.
     #   - `packages/adapters/src/file/plan-artifact.ts`: the phase-centric
     #     scope source resolves the contract projection when a change folder
-    #     holds a contract and no plan artifact; a folder holding both keeps
-    #     the plan; a folder holding neither stays `plan-absent`.
+    #     holds a contract; once a contract exists it wins, so a folder holding
+    #     both reads the contract and a migrated change's leftover plan is never
+    #     its scope source (DEC-22); a folder holding neither stays
+    #     `plan-absent`.
     #   - The consumers read the same projection and disclose its origin: the
     #     commit primitive (`packages/cli/src/commands/commit.ts`, lines 154
     #     and 388 to 433: `degradedScope` gains the contract origin beside
@@ -1150,9 +1221,11 @@ phases:
     #     `lint plan` (`packages/cli/src/commands/lint.ts` and
     #     `packages/core/src/domain/plan-validate.ts`, which answers
     #     `plan.artifact.missing` for a folder without a plan today), the
-    #     ceremony tier (`packages/core/src/domain/ceremony-tier.ts`), and
-    #     dod_check, whose read is the `phase` family's projection. The
-    #     disclosure shape is declared once in `packages/core/src/contracts/plan.ts`.
+    #     ceremony tier (`packages/core/src/domain/ceremony-tier.ts` and its
+    #     plan read in `packages/adapters/src/file/ceremony-tier-context.ts`),
+    #     and dod_check, whose read is the `phase` family's projection. The
+    #     disclosure shape is declared once in
+    #     `packages/core/src/contracts/commit.ts`.
     #   - `packages/cli/src/edge.ts` composes the scope source
     #     (`readPlanArtifact` at lines 921 and 3758); `packages/core/src/index.ts`
     #     re-exports the projection and the disclosure type.
@@ -1175,6 +1248,8 @@ phases:
       files:
         - packages/core/src/domain/contract-scope.ts  # access: write, edit: add
         - packages/core/src/contracts/plan.ts  # access: write, edit: modify
+        - packages/core/src/contracts/commit.ts  # access: write, edit: modify (the scope-source enum and the `degradedScope` disclosure live here, not in the plan contract)
+        - packages/adapters/src/file/ceremony-tier-context.ts  # access: write, edit: modify (the ceremony tier's plan read)
         - packages/core/src/domain/plan-validate.ts  # access: write, edit: modify
         - packages/core/src/domain/ceremony-tier.ts  # access: write, edit: modify
         - packages/core/src/domain/index.ts  # access: write, edit: modify
@@ -1187,6 +1262,7 @@ phases:
         - tests/behaviour/contract-scope-bridge.test.ts  # access: write, edit: add
         - tests/structure/inventory.json  # access: write, edit: modify
         - tests/structure/content-inventory.test.ts  # access: write, edit: modify
+        - tests/fixtures/ports/v1-contract-inventory.json  # access: write, edit: modify (the projection's contract exports join the contract inventory)
       folders:
         - tests/fixtures/contract/bridge  # access: write, edit: add
     interactions:
@@ -1252,7 +1328,11 @@ phases:
     #   - No command converts a change behind its lane: `state migrate` runs at
     #     the state boundary the PM chooses, and this change's own folder is
     #     never converted (DEC-20).
-    dependsOn: [4]
+    #   - The migration depends on the bridge (phase 5) because a migrated
+    #     change leaves its plan behind: once a contract exists the contract
+    #     wins, so the conversion is only coherent where the projection already
+    #     reads it (DEC-22, DoR iteration 2 finding 5).
+    dependsOn: [4, 5]
     scope:
       files:
         - packages/core/src/domain/change-migrate.ts  # access: write, edit: add
@@ -2243,6 +2323,10 @@ phases:
         - doc/guides/definition-of-done.md  # access: write, edit: modify
         - doc/guides/ceremony-runner.md  # access: write, edit: modify
         - doc/planning/oss-tooling/milestones/m1/commands/plan.md  # access: write, edit: modify
+        - doc/planning/oss-tooling/milestones/m1/commands/commit.md  # access: write, edit: modify (the commit scope source gains the contract projection)
+        - doc/planning/oss-tooling/milestones/m1/commands/phase.md  # access: write, edit: modify (the completion's staging scope gains the contract projection)
+        - doc/planning/oss-tooling/milestones/m1/man-page.md  # access: write, edit: modify (the top-level description of the scope source)
+        - doc/spec/features/feature-commit-primitive.md  # access: write, edit: modify (the scope source resolves the contract when no plan exists; `plan-absent` keeps its meaning)
         - README.md  # access: write, edit: modify
         - doc/planning/concepts/memory-autonomy-and-visibility.md  # access: write, edit: modify
         - doc/planning/oss-tooling/cli-command-registry.md  # access: write, edit: modify

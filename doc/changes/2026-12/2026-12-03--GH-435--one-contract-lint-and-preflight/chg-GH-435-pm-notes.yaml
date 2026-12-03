@@ -6,9 +6,9 @@ milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
-  specification: { started: null, completed: 2026-12-03T18:15:27.170Z }
-  test_planning: { started: null, completed: 2026-12-03T18:17:32.803Z }
-  delivery_planning: { started: null, completed: 2026-12-03T18:19:23.321Z }
+  specification: { started: null, completed: 2026-12-03T18:57:50.429Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -449,6 +449,60 @@ notes:
       documents and the impossible phase-12 dependency all fixed; plan validate
       valid/readyForDevelopment and lint plan valid)."
     type: info
+    date: "2026-12-03"
+  - text: "Deviation recorded: the plan-writer's provider limit was exhausted
+      mid-run during the DoR iteration-2 remediation ('Weekly/Monthly Limit
+      Exhausted', reset 2026-12-08), after it had rewritten the plan header and
+      part of phase 5 but before it finished. Its documented edits landed: the
+      v1.3 header, the corrected ceremony-tier path, the port-inventory
+      discovery entry and the finding 4/11/16/17 narrative. The PM completed the
+      remaining bounded, mechanical edits itself rather than stall the lane for
+      five days: phase 5 declares packages/core/src/contracts/commit.ts and
+      packages/adapters/src/file/ceremony-tier-context.ts; phase 5 states the
+      contract-wins rule at the plan-artifact seam instead of 'a folder holding
+      both keeps the plan'; phase 6 depends on [4, 5]; the port inventory
+      fixture is declared in phases 2, 3, 4 and 5, the four phases that touch a
+      contracts module or its exports; and phase 13 declares
+      feature-commit-primitive.md and the M1 commit, phase and man pages. No
+      phase, AC or TC was added, removed, renumbered or reordered. A plan
+      artifact authored by the PM rather than its author is a defect to review,
+      and iteration 3 of the gate is asked to judge these five edits without
+      giving them the author's benefit of the doubt."
+    type: risk
+    date: "2026-12-03"
+  - text: "DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 7 major, 5 minor, 7 nit, 19 open findings; Pause Required:
+      no). Facets PASS: decision_capture, dod_defined. FAIL: spec_completeness,
+      ac_quality, plan_coverage, test_traceability, cross_artifact_consistency,
+      system_spec_consistency, plan_doc_update_coverage,
+      plan_code_area_coverage. 26 of the 28 iteration-1 findings are closed; two
+      persist (finding 2 partially: the tool half closed, the prompt half open;
+      finding 11: the test plan still cited the wrong phase). The majors were
+      all about the bridge's read model: the projection was defined only for
+      scope paths while lint plan, the ceremony tier and dod_check need tier,
+      kind and ordinal fields; dod_check and four prompts read the plan by name
+      with no AC and no edit; a folder holding both would have frozen a migrated
+      change on its stale plan; five pages that state the rule the bridge
+      changes were undeclared; and phase 5's scope missed contracts/commit.ts
+      and ceremony-tier-context.ts while the port contract inventory was
+      declared nowhere."
+    type: decision
+    date: "2026-12-03"
+  - text: "Iteration-2 remediation design accepted: the contract projection IS the
+      plan source when no plan artifact exists (DEC-22). The delivered
+      plan-artifact seam resolves the contract's work section plus a declared
+      default set — the numeric phase ordinal from PH-<nn>, kind delivery,
+      tier.name full with the contract's phases, weightClass standard, no
+      leases, paths with access and edit, step paths inherited, read
+      declarations passed through — and discloses the contract origin. It is
+      therefore not a third source, the delivered exactly-two-sources pin does
+      not move, and no decision record is routed to the decision advisor. Once a
+      contract exists it wins over a leftover plan, so a migrated change is
+      never scoped by its stale plan. AC-F7-5 now also names the five prompt
+      surfaces (pm.md DoD step 9, coder.md, run-plan.md, reviewer.md,
+      doc-syncer.md) that read through the projection and are edited in phase 11
+      through the toolsmith."
+    type: decision
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
