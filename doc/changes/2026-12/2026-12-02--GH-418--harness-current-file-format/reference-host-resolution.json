@@ -4,8 +4,8 @@
   "runDate": "2026-12-03",
   "invocation": "opencode --standalone debug agents",
   "roots": [
-    "/tmp/gh418-agent-resolution-m1SyBp/project",
-    "/tmp/gh418-agent-resolution-m1SyBp"
+    "/tmp/gh418-agent-resolution-iPrHdh/project",
+    "/tmp/gh418-agent-resolution-iPrHdh"
   ],
   "control": {
     "id": "control",
@@ -251,22 +251,22 @@
         },
         {
           "action": "read",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/gh/*",
+          "resource": "~/.config/gh/*",
           "effect": "deny"
         },
         {
           "action": "read",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.kube/*",
+          "resource": "~/.kube/*",
           "effect": "deny"
         },
         {
           "action": "read",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/opencode/service.json",
+          "resource": "~/.config/opencode/service.json",
           "effect": "deny"
         },
         {
           "action": "read",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.local/share/opencode/auth.json",
+          "resource": "~/.local/share/opencode/auth.json",
           "effect": "deny"
         },
         {
@@ -396,22 +396,22 @@
         },
         {
           "action": "edit",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/gh/*",
+          "resource": "~/.config/gh/*",
           "effect": "deny"
         },
         {
           "action": "edit",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.kube/*",
+          "resource": "~/.kube/*",
           "effect": "deny"
         },
         {
           "action": "edit",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/opencode/service.json",
+          "resource": "~/.config/opencode/service.json",
           "effect": "deny"
         },
         {
           "action": "edit",
-          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.local/share/opencode/auth.json",
+          "resource": "~/.local/share/opencode/auth.json",
           "effect": "deny"
         },
         {

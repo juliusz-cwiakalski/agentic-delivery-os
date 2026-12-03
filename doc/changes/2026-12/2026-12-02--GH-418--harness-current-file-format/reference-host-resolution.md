@@ -3,7 +3,7 @@
 - harness version: v2.3.2
 - run date: 2026-12-03
 - invocation: opencode --standalone debug agents
-- scratch roots: /tmp/gh418-agent-resolution-m1SyBp/project, /tmp/gh418-agent-resolution-m1SyBp
+- scratch roots: /tmp/gh418-agent-resolution-iPrHdh/project, /tmp/gh418-agent-resolution-iPrHdh
 
 ## control
 
