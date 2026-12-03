@@ -11,7 +11,7 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:26:27.501Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-03T16:30:38.823Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -89,4 +89,54 @@ notes:
       the file system outside the checkout and this change folder; gate evidence
       uses TMPDIR=$PWD/tmp/tmpdir.
     type: decision
+    date: "2026-12-03"
+  - text: >-
+      Specification accepted at PM validation (v1.4, chg-GH-415-spec.md): 25
+      sections, 11 functional capabilities, 22 acceptance criteria, 13
+      decisions, 14 risks, 4 open questions (OQ-1/OQ-4 resolved by TDR-0084;
+      OQ-2/OQ-3 deferred with defaults). The one command is the product's own
+      `install` (and its artifact-agreement run); the definitions source is the
+      running build's checkout verified at the running commit and clean against
+      HEAD (path-scoped status empty, ignored files included); the installed set
+      is recorded in the existing install.record.v1 under one optional additive
+      group; install status gains one five-condition definitions group with a
+      named remedy; the shell installer defaults to main-tools, reports the
+      branch, delegates to an equal artifact by a length-independent token
+      prefix test, and seeds only with no managed install. No new family (34),
+      no new flag or subcommand, no new error identity, exit codes unchanged.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Decision record authored: doc/decisions/TDR-0084-definitions-ownership-
+      and-build-boundary.md (Proposed, decision_date null, amendment form) plus
+      three additive index lines in doc/decisions/00-index.md. It records the
+      definitions' installed authority moving to the lifecycle family, the build
+      carrying no definitions, the seed rule, the removal/rollback boundary, no
+      new error identity, and it amends TDR-0048 C-8's definitions clause, its
+      section-9 ownership row, and the agreement-run write statements for the
+      definitions only; TDR-0048 is not edited or superseded. OQ-1 answered
+      (keep the seed, gated on no managed install) and OQ-4 answered (no
+      build-carried definitions until a release channel exists).
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Independent @decision-critic challenge: first verdict REWORK (B1 source
+      cleanliness beyond HEAD, B2 under-declared TDR-0048 agreement-run clauses,
+      B3 conditional C-8 destination derivation). Reworked; second verdict
+      PASS_WITH_RISKS with one required token-comparison correction (fixed
+      seven-character token vs host --short length). Corrected in the record and
+      the spec (prefix of full HEAD, independent of --short; total cleanliness
+      rule, ignored files included; TDR-0048 :211/:482 rows; index paragraph).
+      Accepted risks recorded: a dirty source installs no definitions while the
+      binary installs; an XDG host is served only via OPENCODE_GLOBAL_DIR; a
+      hand-edited product-named definition is overwritten; the lane adds two
+      reads to the install git port.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      Staging note: TDR-0084 and doc/decisions/00-index.md are authored but
+      still untracked/modified (outside the change folder). The delivery plan
+      must declare both paths in a plan phase so the commit primitive stages
+      them; the specification completion commit stages only the change folder.
+    type: info
     date: "2026-12-03"
