@@ -455,7 +455,12 @@ const writeArtifact = (
   runDate: string,
   outcome: RunOutcome,
   controlRules: readonly Rule[],
+  home: string,
 ): void => {
+  const normalize = (rule: Rule): Rule => ({
+    ...rule,
+    resource: rule.resource.split(home).join("~"),
+  });
   const directory = join(repositoryRoot, ARTIFACT_DIRECTORY);
   mkdirSync(directory, { recursive: true });
   const body: {
@@ -473,7 +478,7 @@ const writeArtifact = (
   for (const goldenAgent of golden.agents) {
     const agent = resolvedById.get(goldenAgent.name);
     if (agent === undefined) continue;
-    const rules = agent.permissions ?? [];
+    const rules = (agent.permissions ?? []).map(normalize);
     const count = goldenAgent.expectedRules.length;
     const declared = rules.slice(4, 4 + count);
     const prefixEqualsControl =
@@ -500,7 +505,7 @@ const writeArtifact = (
     runDate,
     invocation: INVOCATION,
     roots: outcome.roots,
-    control: { id: CONTROL_ID, rules: control?.permissions ?? [] },
+    control: { id: CONTROL_ID, rules: (control?.permissions ?? []).map(normalize) },
     builtins: resolvedBuiltins(outcome.resolved),
     agents: body,
   };
@@ -588,7 +593,15 @@ const main = (): void => {
       bodies,
     });
     const control = outcome.resolved.find((agent) => agent.id === CONTROL_ID);
-    writeArtifact(repositoryRoot, golden, version, runDate, outcome, control?.permissions ?? []);
+    writeArtifact(
+      repositoryRoot,
+      golden,
+      version,
+      runDate,
+      outcome,
+      control?.permissions ?? [],
+      join(session, "home"),
+    );
 
     if (findings.length > 0) {
       for (const finding of findings) {

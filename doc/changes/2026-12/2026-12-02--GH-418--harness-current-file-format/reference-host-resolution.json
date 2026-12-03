@@ -1,0 +1,835 @@
+{
+  "schemaVersion": "agent-resolution.v1",
+  "harnessVersion": "v2.3.2",
+  "runDate": "2026-12-03",
+  "invocation": "opencode --standalone debug agents",
+  "roots": [
+    "/tmp/gh418-agent-resolution-m1SyBp/project",
+    "/tmp/gh418-agent-resolution-m1SyBp"
+  ],
+  "control": {
+    "id": "control",
+    "rules": [
+      {
+        "action": "*",
+        "resource": "*",
+        "effect": "allow"
+      },
+      {
+        "action": "read",
+        "resource": "*.env",
+        "effect": "ask"
+      },
+      {
+        "action": "read",
+        "resource": "*.env.*",
+        "effect": "ask"
+      },
+      {
+        "action": "read",
+        "resource": "*.env.example",
+        "effect": "allow"
+      },
+      {
+        "action": "browser",
+        "resource": "*",
+        "effect": "deny"
+      },
+      {
+        "action": "skill",
+        "resource": "browser",
+        "effect": "deny"
+      }
+    ]
+  },
+  "builtins": [
+    "build",
+    "compaction",
+    "explore",
+    "general",
+    "plan",
+    "summary",
+    "title"
+  ],
+  "agents": [
+    {
+      "id": "bootstrapper",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "ceo",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "ceo-assistant",
+      "mode": "subagent",
+      "hidden": false,
+      "steps": 150,
+      "declared": [
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "web-search*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "web_search*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "sudo *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "doas *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "su *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "pkexec *",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "external-researcher",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.envrc*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_rsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_ed25519*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_ecdsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*_ed25519",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.ppk",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.p12",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pfx",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.jks",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.keystore",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.netrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pgpass",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.htpasswd",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.rdp",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*keys-env.sh",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*git-credentials",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.tfstate*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.aws/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/gh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.kube/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/opencode/service.json",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.local/share/opencode/auth.json",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.example",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.envrc*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_rsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_ed25519*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_ecdsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*_ed25519",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.ppk",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.p12",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pfx",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.jks",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.keystore",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.netrc",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pgpass",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.htpasswd",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.rdp",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*keys-env.sh",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*git-credentials",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.tfstate*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.aws/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/gh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.kube/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.config/opencode/service.json",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "/tmp/gh418-agent-resolution-m1SyBp/home/.local/share/opencode/auth.json",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.example",
+          "effect": "allow"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "coder",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "committer",
+      "mode": "subagent",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "decision-advisor",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "decision-critic",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "designer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "doc-syncer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "editor",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "external-researcher",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "context7*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "perplexity*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "web-search*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "deepwiki*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "fixer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "image-generator",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "image-reviewer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "meeting-organizer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "plan-writer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "pm",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "pr-manager",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "github*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "readiness-reviewer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "review-feedback-applier",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "reviewer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "runner",
+      "mode": "subagent",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "spec-writer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "test-plan-writer",
+      "mode": "all",
+      "hidden": false,
+      "declared": [],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    },
+    {
+      "id": "toolsmith",
+      "mode": "all",
+      "hidden": false,
+      "declared": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ],
+      "prefixEqualsControl": true,
+      "tailEqualsControl": true
+    }
+  ]
+}

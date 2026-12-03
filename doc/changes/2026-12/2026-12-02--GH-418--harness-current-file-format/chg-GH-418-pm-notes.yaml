@@ -519,3 +519,28 @@ notes:
       artifacts.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 5 complete (commit 9bf9682aa): the Claude Code plugin
+      regenerated from the plural sources by `./scripts/build-claude-plugin.sh`
+      and committed, 45 generated counterparts (25 agents + 20 skills) plus this
+      ledger; `.claude-plugin/plugin.json` needed no change. The phase-5 verify
+      ran 6/6 lines green: two builds are byte-identical and
+      `git status --porcelain -- .ados-claude` is empty; the tree holds exactly
+      46 files (25 agents, 20 skills, the manifest); no generated file names a
+      singular path; all 45 generated files name their plural source; and
+      `scripts/.tests/test-build-claude-plugin.sh` is green in full, including
+      `test_committed_plugin_matches_fresh_build`. Order note: line 5.1's clean
+      status assertion is satisfiable only after the phase's own commit, so the
+      regeneration was committed and 5.1 was then re-run green (the byte
+      identity half already held before the commit).
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      The phase-3 deviation is CLOSED by compensation. On the committed tree,
+      phase-3 verify line 3.11 re-ran green (284 tests across 24 files, 0
+      failures), so the three `.ados-claude` freshness arms (TC-PLUGIN-001
+      "each changed prompt has a generated counterpart", TC-PLUGIN-001 "a
+      second build is a no-op", TC-POL-SCAN-006 "a second generator run changes
+      nothing") now pass, and phase 3's line reads 20/20.
+    type: info
+    date: "2026-12-03"
