@@ -11,9 +11,9 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:26:27.501Z }
-  specification: { started: null, completed: 2026-12-03T17:18:08.446Z }
-  test_planning: { started: null, completed: 2026-12-03T17:22:58.126Z }
-  delivery_planning: { started: null, completed: 2026-12-03T17:35:42.757Z }
+  specification: { started: null, completed: 2026-12-03T17:56:50.935Z }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -241,23 +241,24 @@ notes:
   - text: >-
       DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
       0 critical, 2 major blocking, 5 minor, 4 nit, 1 info). Both blocking
-      findings were introduced by the iteration-1 remediation. B1: plan phase 3's
-      `install status` remedy bullet told the coder that status states the
-      two-arm `source-dirty` remedy, but status cannot know it — a `source-dirty`
-      run writes nothing to the record group (spec §5.1.5, AC-22, TDR C-2), the
-      group has no disposition/cause member (DM-3), and status reads the record
-      and destination only (§5.1.6, NFR-4, DC-5). Fix: delete that sentence; the
-      two arms stay on the install run's `source-dirty` line (phase 2 step 6);
-      align TQ-4. B2: spec AC-12 said `unavailable` is "carried in the install
-      output and the record"; the record must stay byte-identical (§5.1.5, DM-3,
-      TDR C-2, TC-GH415-CON-006). Fix: "carried in the install outcome and its
-      text; the record keeps its previous claim"; align the test plan AC-12 row.
-      Minors: TDR-0084 has been tracked since 6adf39061, so the plan's "untracked,
-      staged in phase 1" narrative is stale; the phrase table lacks the
-      `feature-install-lifecycle.md` §5 "only the delivered git read" sentence
-      row; AC-6's onboarding-guide half has no assertion; editorial residues.
-      Reopened phases: specification, test_planning, delivery_planning. Iteration
-      3 is the last before a stalemate goes to the human.
+      findings were introduced by the iteration-1 remediation. B1: plan phase
+      3's `install status` remedy bullet told the coder that status states the
+      two-arm `source-dirty` remedy, but status cannot know it — a
+      `source-dirty` run writes nothing to the record group (spec §5.1.5, AC-22,
+      TDR C-2), the group has no disposition/cause member (DM-3), and status
+      reads the record and destination only (§5.1.6, NFR-4, DC-5). Fix: delete
+      that sentence; the two arms stay on the install run's `source-dirty` line
+      (phase 2 step 6); align TQ-4. B2: spec AC-12 said `unavailable` is
+      "carried in the install output and the record"; the record must stay
+      byte-identical (§5.1.5, DM-3, TDR C-2, TC-GH415-CON-006). Fix: "carried in
+      the install outcome and its text; the record keeps its previous claim";
+      align the test plan AC-12 row. Minors: TDR-0084 has been tracked since
+      6adf39061, so the plan's "untracked, staged in phase 1" narrative is
+      stale; the phrase table lacks the `feature-install-lifecycle.md` §5 "only
+      the delivered git read" sentence row; AC-6's onboarding-guide half has no
+      assertion; editorial residues. Reopened phases: specification,
+      test_planning, delivery_planning. Iteration 3 is the last before a
+      stalemate goes to the human.
     type: decision
     date: "2026-12-03"
   - text: >-
@@ -265,7 +266,8 @@ notes:
       copying a run-level remedy onto the status surface and a disposition onto
       the record, without re-checking each surface's read posture and write set.
       Lesson: before a sentence moves across surfaces in a remediation, restate
-      what that surface can read and what it may write; a status surface reads the
-      record and destination only, and a group is written only on a completed set.
+      what that surface can read and what it may write; a status surface reads
+      the record and destination only, and a group is written only on a
+      completed set.
     type: retro
     date: "2026-12-03"

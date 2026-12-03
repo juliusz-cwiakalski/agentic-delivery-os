@@ -1,9 +1,9 @@
 ---
 id: chg-GH-415-test-plan
 status: Proposed
-version: 1.1
+version: 1.2
 created: 2026-12-03T17:10:00Z
-last_updated: 2026-12-03T18:55:00Z
+last_updated: 2026-12-03T19:30:00Z
 owners: ["Juliusz Ćwiąkalski"]
 service: "the install lifecycle family, the OpenCode definitions destination, the install record and status payload, and the shell installer"
 labels: [install, definitions, installer, cli, m4]
@@ -88,28 +88,28 @@ Every AC maps to at least one named case and every case traces to at least one A
 
 | AC | Criterion (condensed) | TC(s) | Status |
 |---|---|---|---|
-| AC-1 | A built artifact at commit X installing into an empty destination writes the 25 agent and 20 command files, records revision X and the 45 names, and reports both revisions separately | TC-GH415-DEF-001, TC-GH415-DEF-002, TC-GH415-LIFE-005 | Covered |
-| AC-2 | An older seeded set plus a record group at that older revision reports `stale` with both revisions, exit `0`, and the repair command; the repair run writes X's set and the next status reads `current` | TC-GH415-STA-002, TC-GH415-DEF-003, TC-GH415-DEF-005, TC-GH415-LIFE-006 | Covered |
+| AC-1 | A built artifact at commit X installing into an empty destination writes the 25 agent and 20 command files, records revision X and the 45 names, and reports both revisions separately | TC-GH415-DEF-001, TC-GH415-DEF-002, TC-GH415-DEF-008, TC-GH415-LIFE-005, TC-GH415-CON-006 | Covered |
+| AC-2 | An older seeded set plus a record group at that older revision reports `stale` with both revisions, exit `0`, and the repair command; the repair run writes X's set and the next status reads `current` | TC-GH415-DEF-003, TC-GH415-DEF-005, TC-GH415-DEF-006, TC-GH415-STA-002, TC-GH415-LIFE-006 | Covered |
 | AC-3 | The identical second install changes zero destination bytes, performs zero record writes, and reports the definitions disposition `unchanged` | TC-GH415-DEF-009 | Covered |
-| AC-4 | Non-product files in `agents/` and `commands/` are byte-identical before and after; nothing outside the 45 names is opened, renamed, or removed | TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEF-008, TC-GH415-DEF-011, TC-GH415-DEF-012, TC-GH415-SHELL-011 | Covered |
-| AC-5 | A symlink or directory at a product name is not followed or replaced, is reported `blocked` by name, the rest continue, and the group is not advanced | TC-GH415-DEST-003 | Covered |
-| AC-6 | `scripts/install.sh --help` and the local install guide state `main-tools`, the selector, the copy-by-name/no-delete rule, and the destination root | TC-GH415-SHELL-001, TC-GH415-DOC-001 | Covered |
+| AC-4 | Non-product files in `agents/` and `commands/` are byte-identical before and after; nothing outside the 45 names is opened, renamed, or removed | TC-GH415-DEF-008, TC-GH415-DEF-011, TC-GH415-DEF-012, TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-SHELL-011 | Covered |
+| AC-5 | A symlink or directory at a product name is not followed or replaced, is reported `blocked` by name, the rest continue, and the group is not advanced | TC-GH415-DEF-010, TC-GH415-DEST-003 | Covered |
+| AC-6 | `scripts/install.sh --help` and the install guides (`doc/guides/local-install.md`, `doc/guides/onboarding-existing-project.md`) state the default branch `main-tools` and how to select another (`--branch`/`ADOS_BRANCH`, with `main` as the public baseline), the copy-by-name/no-delete rule, and the destination root | TC-GH415-SHELL-001, TC-GH415-DOC-001, TC-GH415-DOC-002 | Covered |
 | AC-7 | A global run with no branch argument clones/updates `main-tools` and prints branch and commit; `--branch main` selects and prints `main` | TC-GH415-SHELL-002, TC-GH415-SHELL-003 | Covered |
 | AC-8 | Every documented one-liner — in `README.md` and in `doc/guides/onboarding-existing-project.md` — fetches the script from the same declared default branch the clone uses (`main-tools`, with `--branch main` selecting the public baseline) | TC-GH415-SHELL-004, TC-GH415-DOC-001, TC-GH415-DOC-002 | Covered |
-| AC-9 | `current`, `stale`, `modified`, `unknown`, and `absent` are each reported with the declared destination and, for every non-`current` class, the repair command; no write, no network/build/harness/daemon call | TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003, TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006 | Covered |
+| AC-9 | `current`, `stale`, `modified`, `unknown`, and `absent` are each reported with the declared destination and, for every non-`current` class, the repair command; no write, no network/build/harness/daemon call | TC-GH415-DEF-011, TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003, TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006 | Covered |
 | AC-10 | A destination identical to the running set with no record group is adopted: no destination write, the set recorded in place, disposition `adopted`, next status `current` | TC-GH415-DEF-004, TC-GH415-LIFE-006 | Covered |
 | AC-11 | A checkout at another commit writes no definition file, reports `revision-mismatch` with both revisions, leaves the group unchanged, and keeps the delivered exit code | TC-GH415-SRC-001, TC-GH415-CON-007 | Covered |
-| AC-12 | A compiled artifact in a directory that resolves to no stable checkout, **or** whose commit or path-scoped status read cannot be performed, still installs the binary at the delivered outcome and exit code; the definitions disposition is `unavailable` with its reported cause (`no-source` or `git-unreadable`), carried in the output and the record; `install status` reports the destination's true condition (one of the five) with the remedy | TC-GH415-SRC-002, TC-GH415-CON-007 | Covered |
+| AC-12 | A compiled artifact in a directory that resolves to no stable checkout, **or** whose commit or path-scoped status read cannot be performed, still installs the binary at the delivered outcome and exit code; the definitions disposition is `unavailable` with its reported cause (`no-source` or `git-unreadable`), carried in the install outcome and its text; the record keeps its previous claim (byte-identical); `install status` reports the destination's true condition (one of the five) with the remedy | TC-GH415-DEF-014, TC-GH415-SRC-002, TC-GH415-SRC-006, TC-GH415-CON-007 | Covered |
 | AC-13 | `install --dry-run` creates no directory, writes no file, touches no record, and the plan names the destination, source revision, file count, and would-be disposition | TC-GH415-LIFE-001 | Covered |
 | AC-14 | The Claude Code directory is byte-identical after any lifecycle install; only `--tool claude`/`--tool all` writes it | TC-GH415-DEST-004, TC-GH415-SHELL-010 | Covered |
-| AC-15 | Prompt-required families are 34, install rows are 10, no identity/flag/subcommand was added, and both `--json` payloads carry the new data additively | TC-GH415-CON-001, TC-GH415-CON-002, TC-GH415-DOC-003 | Covered |
-| AC-16 | An older record without the group and a newer record with it both read as a record, the absent group reports `unknown`, and the payload is deterministic across two runs | TC-GH415-CON-003, TC-GH415-CON-004 | Covered |
-| AC-17 | After an install, rollback leaves definitions untouched, preserves the group, and status reports `stale` with both revisions and the repair command | TC-GH415-LIFE-002 | Covered |
-| AC-18 | `install uninstall` removes no definition file and the residual set is unchanged; the shell uninstaller still removes the 45 by name with its suite green; a later install re-creates the set (removal is not durable) | TC-GH415-LIFE-003, TC-GH415-LIFE-004 | Covered |
-| AC-19 | The shell global mode delegates only to an artifact whose 7-character token commit part is a prefix of the full `HEAD` commit (length-independent, `-dirty` accepted); otherwise it installs no artifact and seeds only when no managed install is detected; managed content withholds the seed; an unresolvable probe seeds and reports "could not determine"; foreign content withholds the seed and is byte-untouched | TC-GH415-SHELL-005, TC-GH415-SHELL-006, TC-GH415-SHELL-007, TC-GH415-SHELL-008, TC-GH415-SHELL-009 | Covered |
-| AC-20 | One `minor` changeset for the five fixed packages precedes the first gate run, `pnpm check` is green, and every phase-7 page has no stale phrase and its required phrases | TC-GH415-GATE-001, TC-GH415-GATE-002, TC-GH415-DOC-002, TC-GH415-DOC-004 | Covered |
+| AC-15 | Prompt-required families are 34, install rows are 10, no identity/flag/subcommand was added, and both `--json` payloads carry the new data additively | TC-GH415-DEF-002, TC-GH415-CON-001, TC-GH415-CON-002, TC-GH415-DOC-003 | Covered |
+| AC-16 | An older record without the group and a newer record with it both read as a record, the absent group reports `unknown`, and the payload is deterministic across two runs | TC-GH415-CON-002, TC-GH415-CON-003, TC-GH415-CON-004 | Covered |
+| AC-17 | After an install, rollback leaves definitions untouched, preserves the group, and status reports `stale` with both revisions and the repair command | TC-GH415-DEF-013, TC-GH415-LIFE-002 | Covered |
+| AC-18 | `install uninstall` removes no definition file and the residual set is unchanged; the shell uninstaller still removes the 45 by name with its suite green; a later install re-creates the set (removal is not durable) | TC-GH415-DEF-013, TC-GH415-LIFE-003, TC-GH415-LIFE-004 | Covered |
+| AC-19 | The shell global mode delegates only to an artifact whose 7-character token commit part is a prefix of the full `HEAD` commit (length-independent, `-dirty` accepted); otherwise it installs no artifact and seeds only when no managed install is detected; managed content withholds the seed; an unresolvable probe seeds and reports "could not determine"; foreign content withholds the seed and is byte-untouched | TC-GH415-SHELL-005, TC-GH415-SHELL-006, TC-GH415-SHELL-007, TC-GH415-SHELL-008, TC-GH415-SHELL-009, TC-GH415-SHELL-010, TC-GH415-SHELL-011 | Covered |
+| AC-20 | One `minor` changeset for the five fixed packages precedes the first gate run, `pnpm check` is green, and every phase-7 page has no stale phrase and its required phrases | TC-GH415-DOC-002, TC-GH415-DOC-004, TC-GH415-GATE-001, TC-GH415-GATE-002, TC-GH415-GATE-003 | Covered |
 | AC-21 | With `OPENCODE_GLOBAL_DIR` unset, the lifecycle, the shell seed, and the shell uninstaller all resolve `<home>/.config/opencode` with `agents/`/`commands/`; with it set, all three resolve it; no surface reads `XDG_CONFIG_HOME` | TC-GH415-DEST-005, TC-GH415-DEST-006 | Covered |
-| AC-22 | A checkout at X with one modified tracked and one untracked definition writes zero definition files, reports `source-dirty` naming both paths, leaves the group unchanged, still installs the binary at the delivered outcome and exit code, and status reports the destination's true condition; every other non-empty path-scoped status form (staged addition or rename, deletion, untracked, ignored) is the same outcome; **reverting** the edits so the source is clean at X lets the same artifact's `install` install X's set and advance the group; **committing** them as Y makes the same artifact report `revision-mismatch` naming X and Y, and a rebuilt artifact at Y installs Y's set and advances the group | TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005, TC-GH415-CON-007 | Covered |
+| AC-22 | A checkout at X with one modified tracked and one untracked definition writes zero definition files, reports `source-dirty` naming both paths, leaves the group unchanged, still installs the binary at the delivered outcome and exit code, and status reports the destination's true condition; every other non-empty path-scoped status form (staged addition or rename, deletion, untracked, ignored) is the same outcome; **reverting** the edits so the source is clean at X lets the same artifact's `install` install X's set and advance the group; **committing** them as Y makes the same artifact report `revision-mismatch` naming X and Y, and a rebuilt artifact at Y installs Y's set and advances the group | TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005, TC-GH415-CON-006, TC-GH415-CON-007 | Covered |
 
 **Coverage: 22 of 22 ACs (100%) across 64 cases.** No AC is TODO.
 
@@ -117,17 +117,17 @@ Functional-capability roll-up:
 
 | F-# | Capability | TC(s) |
 |---|---|---|
-| F-1 | One command installs both artifact classes | TC-GH415-DEF-001, TC-GH415-DEF-002, TC-GH415-LIFE-005, TC-GH415-LIFE-006 |
-| F-2 | Source resolution, revision verification, cleanliness | TC-GH415-SRC-001..006, TC-GH415-DEF-014 |
-| F-3 | Declared harness destination derivation | TC-GH415-DEST-005, TC-GH415-DEST-006, TC-GH415-DEST-007 |
+| F-1 | One command installs both artifact classes | TC-GH415-DEF-001, TC-GH415-LIFE-005, TC-GH415-LIFE-006 |
+| F-2 | Source resolution, revision verification, cleanliness | TC-GH415-DEF-001, TC-GH415-DEF-014, TC-GH415-SRC-001, TC-GH415-SRC-002, TC-GH415-SRC-003, TC-GH415-SRC-004, TC-GH415-SRC-005, TC-GH415-SRC-006, TC-GH415-LIFE-005 |
+| F-3 | Declared harness destination derivation | TC-GH415-DEST-004, TC-GH415-DEST-005, TC-GH415-DEST-006, TC-GH415-DEST-007 |
 | F-4 | Copy by name, differences only, delete nothing | TC-GH415-DEF-008, TC-GH415-DEF-009, TC-GH415-DEF-011, TC-GH415-DEF-012, TC-GH415-DEST-001, TC-GH415-DEST-002, TC-GH415-DEST-003 |
-| F-5 | Record group in the existing record | TC-GH415-DEF-001, TC-GH415-DEF-003, TC-GH415-DEF-004, TC-GH415-CON-003, TC-GH415-CON-006 |
-| F-6 | Status report and named remedy | TC-GH415-STA-001..006, TC-GH415-LIFE-002 |
-| F-7 | Agreement repair, adoption, dry-run plan | TC-GH415-DEF-004, TC-GH415-DEF-005, TC-GH415-DEF-006, TC-GH415-LIFE-001 |
+| F-5 | Record group in the existing record | TC-GH415-DEF-001, TC-GH415-DEF-003, TC-GH415-DEF-004, TC-GH415-DEF-008, TC-GH415-SRC-003, TC-GH415-SRC-005, TC-GH415-LIFE-005, TC-GH415-CON-006 |
+| F-6 | Status report and named remedy | TC-GH415-DEF-003, TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003, TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006, TC-GH415-LIFE-002 |
+| F-7 | Agreement repair, adoption, dry-run plan | TC-GH415-DEF-003, TC-GH415-DEF-004, TC-GH415-DEF-005, TC-GH415-DEF-006, TC-GH415-LIFE-001 |
 | F-8 | Both revisions reported | TC-GH415-DEF-001, TC-GH415-DEF-002 |
-| F-9 | Shell installer follows and reports the branch | TC-GH415-SHELL-001..004 |
-| F-10 | Shell delegation, seed, and ownership arms | TC-GH415-SHELL-005..011 |
-| F-11 | A definitions condition never refuses a completed artifact install | TC-GH415-CON-007, TC-GH415-DEF-007, TC-GH415-SRC-001, TC-GH415-SRC-002, TC-GH415-SRC-003 |
+| F-9 | Shell installer follows and reports the branch | TC-GH415-SHELL-001, TC-GH415-SHELL-002, TC-GH415-SHELL-003, TC-GH415-SHELL-004, TC-GH415-DOC-001, TC-GH415-DOC-003 |
+| F-10 | Shell delegation, seed, and ownership arms | TC-GH415-DEST-004, TC-GH415-SHELL-005, TC-GH415-SHELL-006, TC-GH415-SHELL-007, TC-GH415-SHELL-008, TC-GH415-SHELL-009, TC-GH415-SHELL-010, TC-GH415-SHELL-011 |
+| F-11 | A definitions condition never refuses a completed artifact install | TC-GH415-DEF-007, TC-GH415-DEF-010, TC-GH415-SRC-001, TC-GH415-SRC-002, TC-GH415-SRC-003, TC-GH415-CON-007 |
 
 ### 3.2 Interface Coverage (API-#, EVT-#, DM-#)
 
@@ -287,7 +287,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 | TC-GH415-CON-006 | The record group advances only for a complete clean set | Regression | behaviour | Critical | AC-1, AC-22 |
 | TC-GH415-CON-007 | A definitions condition never refuses a completed artifact install | Regression | behaviour | Critical | AC-11, AC-12, AC-22 |
 | TC-GH415-DOC-001 | The install guides state the one command, status, no-delete rule, and the declared one-liners | Happy Path | inspection | High | AC-6, AC-8 |
-| TC-GH415-DOC-002 | Every phase-7 page loses its stale phrase and carries its required one | Manual | inspection | Critical | AC-8, AC-20 |
+| TC-GH415-DOC-002 | Every phase-7 page loses its stale phrase and carries its required one | Manual | inspection | Critical | AC-6, AC-8, AC-20 |
 | TC-GH415-DOC-003 | `install` and `install status` help state the step and the report | Happy Path | checks | High | AC-15, NFR-7 |
 | TC-GH415-DOC-004 | The ownership-split statement moves to the lifecycle | Regression | structure | High | AC-20 |
 | TC-GH415-GATE-001 | One minor changeset for the five fixed packages precedes the first gate | Happy Path | integration | High | AC-20 |
@@ -616,7 +616,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Scenario Type**: Negative
 **Impact Level**: Critical
 **Priority**: Critical
-**Related IDs**: AC-17, AC-18, DEC-8, F-1
+**Related IDs**: AC-17, AC-18, DEC-8
 **Test Type(s)**: Contract
 **Automation Level**: Automated
 **Target Layer / Location**: `tests/behaviour/install-definitions.test.ts`; delivered family entry points via `tests/behaviour/install-family-surface.test.ts`
@@ -1281,7 +1281,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Steps**:
 1. Assert the script declares exactly one default-branch value and that both the clone and the raw URL derive from it (no duplicated `main`/`main-tools` literal).
 2. Capture the help's one-liner and the documented one-liners in `README.md` and `doc/guides/onboarding-existing-project.md`; assert **every** raw URL path segment is the declared default (`main-tools`), allowing both files.
-3. Assert both documents state `--branch main` as the public-baseline selector.
+3. Assert both documents state `--branch main` and `ADOS_BRANCH` as the selectors for the public baseline.
 4. Assert the `-b feat/...` example still overrides the branch.
 
 **Expected Outcome**:
@@ -1854,7 +1854,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 1. Assert `doc/guides/local-install.md` states the one command, `install status`, the repair command, the copy-by-name/no-delete rule, and the destination root (`OPENCODE_GLOBAL_DIR`, else `<home>/.config/opencode`).
 2. Assert it no longer states that the shell installer refreshes the definitions.
 3. Assert the cadence is pull, build, run that artifact's `install`.
-4. Assert the two documented one-liners in `doc/guides/onboarding-existing-project.md` (`:85` and `:159`) fetch the declared default branch (`main-tools`), with `--branch main` documented as the public-baseline selector.
+4. Assert `doc/guides/onboarding-existing-project.md` states the default branch `main-tools` and how to select the public baseline `main` (`--branch main` and `ADOS_BRANCH`), and that its two documented one-liners (`:85` and `:159`) fetch `main-tools`.
 5. Assert `:87`'s "installs all agent and command definitions globally" is replaced by the gated seed/one-command language: the product's `install` installs the definitions, and the shell seed runs only before a product exists.
 
 **Expected Outcome**:
@@ -1869,7 +1869,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 **Scenario Type**: Manual
 **Impact Level**: Critical
 **Priority**: Critical
-**Related IDs**: AC-8, AC-20, §16.1.1, DOC-004
+**Related IDs**: AC-6, AC-8, AC-20, §16.1.1, DOC-004
 **Test Type(s)**: Manual
 **Automation Level**: Manual
 **Target Layer / Location**: Inspection per the §16.1.1 table; `tests/checks/doc-conformance.test.ts` where a phrase is machine-checkable
@@ -1880,7 +1880,7 @@ Type mapping used in §5.2: `Unit` and `Contract` for structure/unit suites, `In
 
 **Steps**:
 1. For each §16.1.1 page, run the stale-phrase check and require zero hits: `"the shell installers own repository artifacts"` (definitions clause only), `"belongs to #415 and is outstanding"`, the §4.1 group list without definitions, `"seven-step replace"` where it excludes the definitions step, any XDG destination statement, the agreement-run `"nothing is written"` / `"no step-7 write"`, and, on `doc/guides/onboarding-existing-project.md`, the frozen-`main` raw URL (`.../agentic-delivery-os/main/scripts/install.sh` at `:85` and `:159`) and `"installs all agent and command definitions globally"` (`:87`).
-2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, the two-rung destination sentence, and, on the onboarding guide, `"main-tools"`, `"--branch main selects the public baseline"`, `"the product install installs the definitions"`, and `"the shell seed runs only before a product exists"`.
+2. Verify the required phrases per row: `"the lifecycle installs the OpenCode definitions"`, `"the running build's revision"`, `"the source's path-scoped status is empty, ignored files included"`, `"source-dirty"`, `"copies by name and deletes nothing"`, `"definitions group"`, `"install status reports the definitions condition"`, `"the shell installer seeds only before a product exists"`, the two-rung destination sentence, and, on the onboarding guide, `"main-tools"`, `"--branch main"`, `"ADOS_BRANCH"`, `"the product install installs the definitions"`, and `"the shell seed runs only before a product exists"`.
 3. Read the agreement-run sentence on every page that states it; require "writes only the definitions that differ and reconciles the record in place".
 4. Assert `AGENTS.md`, `README.md`, and the M4 reference page were landed by delivery (they cannot land in phase 7) and state the one command and the declared default branch.
 5. Run `bun test tests/checks/doc-conformance.test.ts tests/checks/forbidden-literals.test.ts` where the phrases are registered.
@@ -2170,7 +2170,7 @@ Every new guard has a control that fails by name, not by count:
 | TQ-1 | The spec names "one optional additive group" and "the definitions group" but does not fix the literal record/status member key. The record group's literal name is `definitions` in this plan (DM-3/DM-4); the delivery plan fixes the exact key and field names. | Assumed `definitions`; if the plan chooses another literal, the assertions follow the plan and the ACs are unchanged. Not blocking. |
 | TQ-2 | "No entry outside the 45 names is opened for writing" is proven at the injected `InstallFilePort` seam plus byte/`mtimeNs` snapshots. A host-level audit (`strace`, inotify) is not used. | Declared coverage boundary; the port is the composition's declared I/O edge and the snapshots cross-check it. |
 | TQ-3 | AC-19's "independent of the host's `--short` length" must not depend on the test host's git configuration. | Resolved by the plan: a stub `git` returns a nine-character `--short` and the full 40-character `HEAD`; the suite asserts both arms (TC-GH415-SHELL-005). |
-| TQ-4 | The exact text of the printed remedy lines is prose. The suites assert the **named command** and the **distinguishable remedy class**, not a byte-exact sentence; the spec fixes the distinction (`unavailable` = bootstrap path, `revision-mismatch` = rebuild, `source-dirty` = commit-or-revert then re-run). | Resolved by asserting the command token and the class, so a wording improvement does not fail the suite. |
+| TQ-4 | The exact text of the printed remedy lines is prose. The suites assert the **named command** and the **distinguishable remedy class**, not a byte-exact sentence. The remedy line is on the **install run's** `source-dirty` line, never on `install status` (status cannot observe a run-time source condition). The spec fixes the distinction: `unavailable` = the bootstrap path; `revision-mismatch` = rebuild; `source-dirty` = **revert and re-run the same artifact** (installs X's set), **or commit as Y, rebuild at Y, and run the new build's `install`** (installs Y's set) — a same-artifact re-run after a commit correctly reports `revision-mismatch`. | Resolved by asserting the command token and the class, so a wording improvement does not fail the suite; the two-arm distinction is asserted by `TC-GH415-SRC-005`. |
 | TQ-5 | The dry-run plan's "source revision" when the source is `unavailable` or `source-dirty`. The plan prints the would-be disposition and the revision when one is resolved; when none resolved it prints the disposition and the reason. | Assumed; TC-GH415-LIFE-001 asserts the fields that exist per arm, not a revision that cannot exist. |
 | TQ-6 | The record's `installedAt` value comes from the injected clock; the status read must not invent one. | Resolved by TC-GH415-DEF-001 asserting the install clock and TC-GH415-CON-004 asserting status adds no timestamp. |
 
@@ -2180,6 +2180,7 @@ Every new guard has a control that fails by name, not by count:
 |---|---|---|---|
 | 1.0 | 2026-12-03 | test-plan-writer | Initial plan against spec v1.4: 22/22 AC coverage across 64 cases in nine families (since re-prefixed to `TC-GH415-<FAMILY>-NNN` in 1.1); Appendix D fixtures F1..F14 plus the record pair, source tree, and port spies; the ticket's four ACs and five required behaviours traced in §3.4; RSK-1..RSK-14 mapped in §3.5; the two added git reads and the composition-absence guard named; the shell token-prefix comparison made hermetic on a host whose `--short` is nine characters; delivery-order dependencies and the gate-evidence convention recorded. |
 | 1.1 | 2026-12-03 | test-plan-writer | DoR iteration-1 remediation against spec v1.6, eight findings. (1) Every case re-prefixed to `TC-GH415-<FAMILY>-NNN` across the index, details, all maps, fixtures, §10 and the §3 claim; the change-unique grep (`grep -rn 'TC-GH415-' tests/ scripts/.tests/ tests/conformance/` = 0 matches) replaces the false "no file" claim. (2) `TC-GH415-SRC-005` split into a revert arm (X, same artifact) and a commit arm (same artifact reports `revision-mismatch` X→Y; a rebuilt artifact at Y installs Y's set), aligned to AC-22 v1.6. (3) `doc/guides/onboarding-existing-project.md` added to the references, `TC-GH415-DOC-001` (`:85`/`:159` one-liners, `:87` claim), `TC-GH415-DOC-002` (phase-7 phrase rows), and `TC-GH415-SHELL-004` (both documented one-liners allowed). (4) `TC-GH415-DEF-007` mapped under NFR-10's §3.3 row (inside the DoD union; "no AC" removed). (5) `TC-GH415-SRC-006` read bound is at most once each per run. (6) `TC-GH415-SRC-002` gains the unperformable-read arm (`unavailable`, cause `git-unreadable`) and its status step now requires the destination's true condition (one of the five), never `unavailable`. (7) `TC-GH415-CON-005` scans `packages/adapters/src/git/install-source.ts` (conditional `index.ts` fallback), not the runner module. (8) AC-1/AC-4/F-1 rows aligned with the index; AC-8/AC-12/AC-22 wording updated to v1.6. Total remains 64 cases, 22/22 ACs. |
+| 1.2 | 2026-12-03 | test-plan-writer | DoR iteration-2 remediation. (1) TQ-4 now states the two-arm `source-dirty` remedy (revert then re-run the same artifact installs X's set; commit as Y, rebuild at Y and run the new build's `install` installs Y's set; a same-artifact re-run after a commit reports `revision-mismatch`) and that the remedy line belongs to the install run, never `install status`. (2) AC-12 row corrected: `unavailable` is carried in the install outcome and its text, and the record keeps its previous claim (byte-identical; `TC-GH415-CON-006` added). (3) AC-6's guide half extended: `TC-GH415-DOC-001` and `TC-GH415-DOC-002` now require `doc/guides/onboarding-existing-project.md` to state `main-tools` and the `--branch main`/`ADOS_BRANCH` selectors; `TC-GH415-SHELL-004` covers both selectors. (4) The §3.1 AC rows and the F roll-up are now generated from the per-case AC and F memberships, removing the re-prefix residues; `TC-GH415-DEF-013` no longer claims F-1. Counts unchanged: 64 unique cases, 22/22 ACs. |
 
 ## 10. Test Execution Log
 

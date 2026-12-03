@@ -2,6 +2,58 @@
 # GH-415: M4-S44: One command installs the product and its agent definitions,
 # and the global install follows the integration branch (M4)
 #
+# Plan revision v1.2 (2026-12-03): the DoR iteration-2 remediation
+# (readiness-review/readiness-iter-2.md, NOT_READY; the delivery-planning
+# items the PM assigned are applied here, against spec v1.6 and test plan
+# v1.1, both unchanged since revision 1.1). Phase ids, order, kinds, scope
+# entries and the 22/22 AC and 64/64 TC mapping are unchanged. Changelog,
+# each row naming the finding it closes:
+#   - 1 (major, blocking): THE TWO-ARM SOURCE-DIRTY REMEDY LEAVES
+#     `install status`. Revision 1.1 put it into phase 3's remedy bullet
+#     "when the condition was produced by a source-dirty install", which
+#     `install status` cannot know: a `source-dirty` run writes nothing to
+#     the record group, the group carries no disposition or cause member,
+#     and status reads the record and the destination only. The sentence is
+#     deleted; the single-remedy rule (the one command, else the bootstrap
+#     path) and the "never conditions" paragraph stay, and the bullet now
+#     says in one clause why the two arms live on the INSTALL run's line
+#     only. The two arms remain where they belong: phase 2 step 6, N2, N4,
+#     the AC-22 exit criterion, escalation trigger 2, and the documentation
+#     pages that state the remedy (the reference page, the install model,
+#     the local install guide's reconciliation).
+#   - 5 (minor): THE STALE "UNTRACKED TDR-0084" NARRATIVE IS CORRECTED.
+#     The record is tracked: commit `6adf39061` added it to the change
+#     branch before revision 1.1 was authored, and the index carried its
+#     row from `923fbd378`. Every "untracked"/"staged in phase 1 because
+#     untracked" statement is replaced (PHASE ORDER, the declaration
+#     discipline, phase 1's summary, narrative, conditional list and exit
+#     criterion, phase 8's register note and Definition-of-Done line, N1,
+#     escalation trigger 11): the record is committed and Proposed, phase 1
+#     declares it in scope for a later edit only (conditional, like the
+#     index), and the index is tracked and clean. The staging blocker
+#     revision 1.0 existed for is closed; the changeset is now the one
+#     pre-gate obligation phase 1 carries.
+#   - 9 and 11 (nits, the plan halves): THE SITE LIST AND THE RANGE-ONLY ID.
+#     N6 and phase 5's branch bullet name `scripts/install.sh:43`, the
+#     header comment's one-liner at the frozen URL that the
+#     single-declaration scan meets. TC-GH415-STA-003, the one id that
+#     appeared only inside a range, is named in full in phase 3's ownership
+#     block, so every one of the 64 ids now has a full mention and a
+#     per-id grep finds its owner.
+#   - 3 (minor, the citation half only): phase 2's no-fall-through exit
+#     criterion cited TC-GH415-SRC-002 arm B as its proof; that arm proves
+#     the terminal read only. The citation now says so and names the
+#     resolved-candidate arm as TC-GH415-SRC-006's, pending in the test
+#     plan (the PM's route). No scope or mapping changes.
+# Not applied here, by the PM's assignment: finding 4 (landing the
+# onboarding guide's statements in plan phase 7 is optional and the guide
+# stays `@doc-syncer`'s, the declared transient standing as bounded),
+# findings 2, 6, 7 and 10 (specification and decision record), and the
+# test-plan halves of 3, 7, 8 and 9.
+# Counts after this revision: 8 phases, 22 ACs, 64 TCs (owners unchanged:
+# phase 1 two, phase 2 twenty-three, phase 3 eleven, phase 4 six, phase 5
+# twelve, phase 6 five, phase 7 none, phase 8 five).
+#
 # Plan revision v1.1 (2026-12-03): the DoR iteration-1 remediation
 # (readiness-review/readiness-iter-1.md, NOT_READY; its delivery-planning
 # findings 1, 2, 3, 10 and 15 and its advisory finding 7 are closed here, and
@@ -94,13 +146,12 @@
 #   1 contracts first, additively (TDR-0084 step 1): the optional record
 #     group, the status group, the outcome member, the two closed
 #     vocabularies, the install git port's two declared local reads, the pure
-#     five-condition computation, AND the two staging blockers this plan must
-#     carry: the decision record TDR-0084 with its index row (step 8: the
-#     record's commit stages the record and the index only), and the one
-#     `minor` changeset (step 7: before the first gate run). Every later
-#     phase consumes the contracts; no gate can run before the changeset
-#     exists; the branch must not be pushed while the committed index names an
-#     untracked record.
+#     five-condition computation, AND the changeset, which must exist before
+#     any gate runs (step 7). The decision record TDR-0084 (step 8) is
+#     already committed on the change branch (`6adf39061`, beside its index
+#     row), so phase 1 declares it in scope for a later edit only. Every
+#     later phase consumes the contracts; no gate can run before the
+#     changeset exists.
 #   2 the definitions step on a replacing install (step 2): source resolution
 #     in the declared order, accepted only at the running commit AND clean
 #     against it, the two-rung destination, the by-name staged-rename copy
@@ -170,7 +221,8 @@
 #            TC-GH415-CON-005, TC-GH415-CON-006, TC-GH415-CON-007
 #   phase 3  AC-2 (the `stale` report), AC-9, AC-15 (the `install status
 #            --json` half), AC-16 (the absent group reads `unknown`), AC-17,
-#            NFR-4, NFR-11: TC-GH415-STA-001 to 006; TC-GH415-CON-002; TC-GH415-CON-004;
+#            NFR-4, NFR-11: TC-GH415-STA-001 to 006 (TC-GH415-STA-003 named
+#            in full in phase 3's ownership block); TC-GH415-CON-002; TC-GH415-CON-004;
 #            TC-GH415-DEF-011 (its status step completes it); TC-GH415-LIFE-002;
 #            TC-GH415-DOC-003
 #   phase 4  AC-2 (the agreement-run repair), AC-3, AC-10, AC-13 (the
@@ -273,16 +325,19 @@
 #
 # DECLARATION DISCIPLINE (the commit primitive stages a NEW file only under a
 # declared scope and discloses a tracked edit outside scope as drift):
-#   - THE STAGING BLOCKER (pm-notes, two entries): doc/decisions/
-#     TDR-0084-definitions-ownership-and-build-boundary.md is untracked at
-#     authoring time, while the specification completion commit `923fbd378`
-#     already landed doc/decisions/00-index.md carrying its row (the table
-#     row and the index paragraph). Phase 1 declares the record by exact
-#     path, so it lands in phase 1's one commit and no commit on the pushed
-#     branch names an untracked record. The index is tracked and clean
-#     today: it is declared CONDITIONALLY (DoR finding 15), for the one case
-#     its row needs a correction, and is otherwise an `undeclared-missing`
-#     observation, never a failure.
+#   - THE DECISION RECORD AND ITS INDEX (both tracked; DoR iteration-2
+#     finding 5): doc/decisions/
+#     TDR-0084-definitions-ownership-and-build-boundary.md was untracked when
+#     this plan's revision 1.0 was authored, which is why that revision
+#     staged it in phase 1. It is committed on the change branch since
+#     `6adf39061` (2026-12-03), and doc/decisions/00-index.md carried its row
+#     before that (`923fbd378`: the table row and the index paragraph) and is
+#     clean. Phase 1 therefore declares the record CONDITIONALLY, for a later
+#     edit only (the logic of iteration-1 finding 15 applied to the record),
+#     and the index CONDITIONALLY, for the one case its row needs a
+#     correction; an untouched file is an `undeclared-missing` observation,
+#     never a failure. The staging gap revision 1.0 existed to close is
+#     closed.
 #   - THE CHANGESET (TC-GH415-GATE-001): .changeset/
 #     gh-415-one-command-install-and-definitions-minor.md, exactly one new
 #     file, the five fixed-group packages at `minor`, `@delivery-os/testkit`
@@ -382,7 +437,8 @@
 #
 # PLACEMENT NOTES the coder needs (each is a test-plan, spec or tree reading,
 # not a change):
-#   - N1 (the decision record): the record is `Proposed` with
+#   - N1 (the decision record): the record is tracked (committed in
+#     `6adf39061`, its index row in `923fbd378`), `Proposed` with
 #     `decision_date: null`; the delivery does not accept it, and the owner
 #     accepts or rejects it at the pull-request review. It amends TDR-0048's
 #     definitions clause, its section 9 row and its agreement-run write
@@ -469,7 +525,11 @@
 #     Five named arms; the stub artifact's `install` writes a marker file so
 #     delegation is observable without a build.
 #   - N6 (the shell installer sites, as TDR-0084 read them on 2026-12-03):
-#     `:35` and `:192` the `ADOS_BRANCH` default, `:182` the raw URL default,
+#     `:43` the header comment's one-liner at the frozen public-baseline
+#     URL (DoR iteration-2 finding 11: the single-declaration scan of
+#     TC-GH415-SHELL-004 step 1 meets it, so it moves with the help's
+#     one-liner), `:35` and `:192` the `ADOS_BRANCH` default, `:182` the raw
+#     URL default,
 #     `:185` `OPENCODE_GLOBAL_DIR`, `:476` to `:511` `install_global_files`
 #     (sources `:477` to `:478`, destinations `:482` to `:483`, the by-name
 #     copy `:490` to `:511`), `:587` and `:1107` the branch printed only when
@@ -619,7 +679,7 @@ tier:
     - "The shell installer delegates to an artifact whose build-token commit part is not a prefix of the checkout's full HEAD commit, compares the token against a rev-parse --short value, seeds behind a managed install or behind foreign content at the brand install path, fails the bootstrap on an unresolvable probe, or claims that no managed install exists when the probe did not resolve (TDR-0084 C-5, DEC-9, RSK-7, RSK-8, AC-19, TC-GH415-SHELL-005 to TC-GH415-SHELL-009): stop and report."
     - "The shell installer's declared default branch is not main-tools, the raw URL and the clone derive from two literals, main stops being selectable, a global run is silent about the branch it used, or the default moves by a bare constant edit instead of the one declared constant (DEC-7, AC-7, AC-8, TC-GH415-SHELL-002 to TC-GH415-SHELL-004): stop and report."
     - "scripts/uninstall.sh changes behaviour, removes a name outside its two by-name lists, removes by glob, or the lifecycle's removal matrix gains the definitions (DEC-8, AC-18, RSK-14): stop and report; the shell uninstaller is declared for documentation only."
-    - "TDR-0048 or any other historical decision record is edited, TDR-0084 is committed without its index row or the index without the record, TDR-0084 is marked accepted by the delivery, or the record lands in a phase later than the first commit that consumes it (NG-9, DEC-12, TDR-0084 Implementation Plan step 8): stop and report."
+    - "TDR-0048 or any other historical decision record is edited, TDR-0084's record and its index row disagree (one committed without the other), TDR-0084 is marked accepted by the delivery, or its substance is edited outside the decision advisor's route through the PM (NG-9, DEC-12, TDR-0084 Implementation Plan step 8): stop and report."
     - "The full battery (pnpm test, pnpm check) is started before the change's changeset exists or inside a plan phase, a gate is reported green while a check was skipped, disabled or made vacuous, or a pinned shape, help, record or payload suite is bypassed, deleted, loosened or skipped instead of updated (spec section 18, TC-GH415-GATE-001, TC-GH415-GATE-002, RSK-10): stop and report; the changeset lands in phase 1 and the aggregate runs once at lifecycle phase 9."
     - "The changeset is patch or major, names a package outside the five fixed-group packages, a second changeset is added, or a pre-existing changeset, .changeset/config.json, a package.json version or the lockfile is edited (A-7, spec section 16.2, TC-GH415-GATE-001): stop and report."
     - "A new suite, fixture, module or page lands outside the declared scope, so a commit is green locally and red on a fresh checkout, or a conditional file is edited without its condition (the staging rule of packages/core/src/domain/commit-staging.ts): stop and declare it through the PM before committing, never after."
@@ -637,7 +697,7 @@ phases:
   - id: 1
     title: "Contracts, the record group, the two git reads, the decision record, and the changeset"
     kind: delivery
-    summary: "declare the contracts every later phase consumes, additively: the optional definitions group on the install record with its tolerant read, staged write and rollup digest, the definitions status group with its five-condition computation, the additive outcome member, the two closed vocabularies and the git port's two local reads; stage TDR-0084 with its index row and the minor changeset first"
+    summary: "declare the contracts every later phase consumes, additively: the optional definitions group on the install record with its tolerant read, staged write and rollup digest, the definitions status group with its five-condition computation, the additive outcome member, the two closed vocabularies and the git port's two local reads; add the minor changeset first and keep the already-committed TDR-0084 and its index in scope for a later edit"
     # AC: AC-16 (the record reads in both directions with and without the
     # group), AC-15 (contract basis: the closed vocabularies, the unchanged
     # schema identifiers, no identity), AC-20 (the changeset half).
@@ -650,21 +710,7 @@ phases:
     # Implementation Plan steps 1, 7 and 8; test plan section 3.2 (DM-3 to
     # DM-7), TC-GH415-CON-003, TC-GH415-GATE-001.
     #
-    # THE TWO STAGING BLOCKERS first, because nothing else in this plan can be
-    # trusted until they land.
-    #   - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
-    #     (NEW, untracked) beside doc/decisions/00-index.md (tracked and
-    #     clean; its row landed in commit 923fbd378). The commit primitive
-    #     stages an untracked file only under a declared scope, which is why
-    #     the specification completion commit could not carry the record. The
-    #     record is declared unconditionally and lands in this phase's ONE
-    #     commit (N1). The index is declared CONDITIONALLY (DoR finding 15):
-    #     it is edited only if its row needs a correction, and an untouched
-    #     index is an `undeclared-missing` observation, never a failure. The
-    #     record is committed exactly as authored: Proposed, decision_date
-    #     null, supersedes empty, TDR-0048 unedited. The delivery edits
-    #     neither the record's substance nor its status; a typo fix is the
-    #     decision advisor's, routed through the PM.
+    # THE CHANGESET FIRST, and the decision record's state stated as it is:
     #   - .changeset/gh-415-one-command-install-and-definitions-minor.md
     #     (NEW): exactly one new file, `@delivery-os/core`, `@delivery-os/adapters`,
     #     `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode`
@@ -673,6 +719,21 @@ phases:
     #     pre-check (TC-GH415-GATE-001; test plan section 3.6: the pre-check refuses
     #     a battery run with no changeset). Never `patch`: the additivity
     #     suite fails it with `changeset.bump.not-minor`.
+    #   - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
+    #     is TRACKED: commit `6adf39061` (2026-12-03) added it to the change
+    #     branch, and doc/decisions/00-index.md carried its row before that
+    #     (`923fbd378`: the table row and the index paragraph). The staging
+    #     gap revision 1.0 of this plan existed to close (an untracked record
+    #     beside a committed index row) is closed (DoR iteration-2 finding
+    #     5). Both files stay in this phase's scope CONDITIONALLY, for a later
+    #     edit only: the record if the decision advisor's correction reaches
+    #     it during delivery, the index if its row needs one; an untouched
+    #     file is an `undeclared-missing` observation, never a failure. The
+    #     record is committed exactly as authored: Proposed, decision_date
+    #     null, supersedes empty, TDR-0048 unedited. The delivery edits
+    #     neither the record's substance nor its status, and never marks it
+    #     accepted; a typo fix is the decision advisor's, routed through the
+    #     PM.
     #
     # The contracts (packages/core/src/contracts/install.ts), each additive:
     #   - the optional record group of DM-3 as one type (revision, agents,
@@ -740,6 +801,10 @@ phases:
     # boundary (RSK-10).
     #
     # Conditional, ONLY IF the named change happens:
+    #   - doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md,
+    #     only if the decision advisor's correction reaches the record during
+    #     delivery (it is tracked, committed in `6adf39061`; DoR iteration-2
+    #     finding 5);
     #   - doc/decisions/00-index.md, only if the record's index row needs a
     #     correction (it is tracked and clean; DoR finding 15);
     #   - packages/adapters/src/git/install-source.ts, when the two reads get
@@ -778,12 +843,12 @@ phases:
     # Verify: git diff --check
     # Exit criteria:
     #   - every verify line exits 0;
-    #   - after the phase-1 commit, git ls-files --error-unmatch names
+    #   - the decision record remains as committed: git ls-files
+    #     --error-unmatch names
     #     doc/decisions/TDR-0084-definitions-ownership-and-build-boundary.md
-    #     and git status --porcelain -- doc/decisions/ is empty: the record
-    #     is committed beside the index row that `923fbd378` already landed
-    #     (the index file itself is edited only if its row needs a
-    #     correction), the record is Proposed with a null decision date, and
+    #     (tracked since `6adf39061`, beside the index row `923fbd378`
+    #     landed), git status --porcelain -- doc/decisions/ is empty after
+    #     the commit, the record is Proposed with a null decision date, and
     #     TDR-0048 is byte-unchanged (N1);
     #   - exactly one changeset is added, five packages, all minor, testkit
     #     absent, the body of N2, the pre-check satisfied, .changeset/
@@ -1092,7 +1157,11 @@ phases:
     #     after the artifact's directory resolved; only a non-resolving
     #     candidate falls through; a read that cannot be performed is
     #     unavailable with cause git-unreadable, terminal, with the binary
-    #     installed at the delivered exit code (TC-GH415-SRC-002 arm B);
+    #     installed at the delivered exit code (TC-GH415-SRC-002 arm B proves
+    #     the terminal read; the resolved-candidate arm, a recorded
+    #     sourceCheckout that would have matched and is neither read nor
+    #     tried, is TC-GH415-SRC-006's and is not yet in test plan v1.1: DoR
+    #     iteration-2 finding 3, routed to test_planning);
     #   - no resolvable source reports unavailable with cause no-source and
     #     the bootstrap remedy, and the binary still installs
     #     (TC-GH415-SRC-002 arm A); the recorded sourceCheckout is the
@@ -1187,7 +1256,10 @@ phases:
     # AC-9, AC-15 (the `install status --json` half), AC-16 (the absent group
     # reads unknown), AC-17 (status reads stale after a rollback), DM-4,
     # NFR-4, NFR-11, NFR-7 (the status help).
-    # TC ownership: TC-GH415-STA-001 to TC-GH415-STA-006; TC-GH415-CON-002; TC-GH415-CON-004;
+    # TC ownership: TC-GH415-STA-001, TC-GH415-STA-002, TC-GH415-STA-003,
+    # TC-GH415-STA-004, TC-GH415-STA-005, TC-GH415-STA-006 (each named once
+    # so a per-id grep finds its owner; DoR iteration-2 finding 9);
+    # TC-GH415-CON-002; TC-GH415-CON-004;
     # TC-GH415-DEF-011 (its status step completes it); TC-GH415-LIFE-002; TC-GH415-DOC-003.
     # Scope: spec F-6, section 5.1.6, section 6 (flow 2), DEC-3, DEC-4,
     # DEC-8, DEC-10, NFR-4, NFR-11, RSK-9, RSK-12, section 10, section 16.1
@@ -1218,15 +1290,12 @@ phases:
     #     is available to the installed binary, the bootstrap path. The
     #     remedy is text, never an action; the suites assert the named
     #     command and the remedy class, not a byte-exact sentence (TQ-4).
-    #     When the condition was produced by a `source-dirty` install, the
-    #     remedy line states the TWO ARMS of spec v1.6 (DoR finding 2):
-    #     revert the named paths so the source is clean at the running commit
-    #     X, then re-run the same artifact's `install` (it installs X's set);
-    #     or commit them as a new commit Y and rebuild at Y
-    #     (`bun run build:binary`), then run the new build's `install` (it
-    #     installs Y's set), because the pre-commit artifact reports
-    #     `revision-mismatch` at Y. A same-artifact re-run after a commit is
-    #     never offered;
+    #     It is ONE remedy for every condition: `install status` reads the
+    #     record and the destination only and cannot know which disposition
+    #     produced the state it reports (a `source-dirty` or `unavailable`
+    #     run writes nothing to the record group, and the group carries no
+    #     disposition or cause member), so the two-arm `source-dirty` remedy
+    #     lives on the INSTALL run's line (phase 2 step 6) and never here;
     #   - the exit code is unchanged: 0 for a judged report, 1 only for the
     #     delivered `install.state.incompatible` verdict (DEC-4);
     #   - no timestamp is invented by a status read: the group carries only
@@ -1493,7 +1562,9 @@ phases:
     # never through a build.
     #   - ONE declared default-branch constant, `main-tools`, feeding the
     #     clone and the update AND the raw URL the documented one-liner
-    #     fetches; `--branch` and `ADOS_BRANCH` select another and `main`
+    #     fetches (the header comment's one-liner at `:43` and the help's at
+    #     `:1210` both derive from it, so neither keeps a second literal);
+    #     `--branch` and `ADOS_BRANCH` select another and `main`
     #     selects the public baseline (DEC-7). No second literal
     #     (TC-GH415-SHELL-004's script arm, step 1).
     #   - every global run reports the branch it used and the resulting
@@ -2112,9 +2183,10 @@ phases:
     #     step replace with its artifact-agreement no-op" gains the
     #     definitions step; the CLI entrypoint row's install clause.
     # The decision register needs no topic row (TDR-0084's recommended
-    # default, finding I-7); the index already carries the record's row and
-    # paragraph (landed in `923fbd378`; the record itself lands in phase 1,
-    # and the index file is edited again only if its row needs a correction).
+    # default, finding I-7); the index carries the record's row and paragraph
+    # (the row from `923fbd378`, the record from `6adf39061`; both are
+    # declared by phase 1 for a later edit only, so the register needs no
+    # page from this change).
     # Conditional, ONLY IF the reconciliation reaches it:
     #   - doc/quality/test-specs/**: no install page exists (finding I-3); one
     #     is declared through `@pm` first, never created undeclared;
@@ -2178,9 +2250,10 @@ phases:
     #   - every plan phase is complete with its pm-notes `notes:` evidence
     #     (phase id, commit hash, test result), and no AC is met only by a
     #     TODO row (there are none);
-    #   - the decision record has landed: TDR-0084 exists at its declared
-    #     path as Proposed with its index row, and TDR-0048 is byte-unchanged
-    #     (phase 1);
+    #   - the decision record stands as committed: TDR-0084 exists at its
+    #     declared path, tracked (`6adf39061`), as Proposed with a null
+    #     decision date and its index row, never marked accepted by the
+    #     delivery, and TDR-0048 is byte-unchanged;
     #   - the changeset is present: exactly one new lockstep changeset, five
     #     packages, all minor, added before the first gate run (phase 1);
     #   - the gate battery is green with every suite executed
