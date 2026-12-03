@@ -20,7 +20,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-03T19:42:30.205Z }
   quality_gates: { started: null, completed: 2026-12-03T20:59:24.898Z }
   dod_check: { started: null, completed: 2026-12-03T21:01:18.860Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-03T21:04:01.433Z }
 
 notes:
   - text: >-
@@ -694,4 +694,15 @@ notes:
       pr_creation are still pending, which is expected at this point. dod_check
       is cleared.
     type: decision
+    date: "2026-12-03"
+  - text: >-
+      Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/459 (number
+      459, base main-tools, head
+      feat/GH-415/one-command-install-and-definitions, pushed at ae613c44d).
+      Title feat(GH-415): install the product and its definitions in one
+      command. Merge authority stays with the owner; the lane does not merge,
+      enable auto-merge, or reopen a phase. The owner also decides TDR-0084
+      (Proposed) at this PR.
+    type: info
     date: "2026-12-03"
