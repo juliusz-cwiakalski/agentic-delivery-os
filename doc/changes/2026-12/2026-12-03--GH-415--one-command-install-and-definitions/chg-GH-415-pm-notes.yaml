@@ -432,3 +432,69 @@ notes:
       the contracts barrel).
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 7 complete (commit 53afe848c84826032d4eebfe65d33d0d8a58bbc1):
+      the delivery-owned documentation — the install reference page's definitions
+      section (source, destination, copy rule, record group, dispositions,
+      remedies, the report, the shell installer's part, the removal boundary), the
+      install model's one-command flow and ownership, README.md's `main-tools`
+      one-liner plus `--branch main` and the one-command paragraph, AGENTS.md's
+      install cadence, and doc/guides/local-install.md's pinned cadence lines —
+      plus the test plan's §10 execution log and the two suites' document arms.
+      Tests: bun test reference-page-parity + help-guide-coverage +
+      install-conformance 19 pass/0 fail; pnpm check:help exit 0; pnpm
+      check:forbidden-literals exit 0; forbidden-literals + doc-conformance
+      suites 106 pass/0 fail; pnpm check:vocabulary-prose exit 0; vocabulary-
+      conformance 17 pass/0 fail; bash scripts/.tests/test-doc-distribution.sh
+      exit 0; pnpm format:check exit 0; git diff --check exit 0. NOT RUN here, by
+      declaration: bash scripts/.tests/test-install.sh (79 cases, 78 pass, 1
+      fail on TC-GH415-SHELL-004's onboarding-guide arm) and bun test
+      tests/checks/install-lifecycle-docs.test.ts (9 pass, 1 fail on
+      TC-GH415-DOC-001's onboarding arm) — both are the declared transients and
+      both enumerate the onboarding-guide assertions the lifecycle's
+      documentation reconciliation must satisfy. Deviations declared: (a) the
+      two docs name the branch selector as `--branch` and "the installer's
+      environment override its --help names" rather than the ADOS_ literal,
+      because `check:forbidden-literals` forbids that seed token in registered
+      user-facing docs and offers no per-line exemption; the literal remains in
+      scripts/install.sh, whose `--help` is the authority; (b) `pnpm
+      check:vocabulary-prose` flagged "the product" in the guide, reworded to
+      "the build".
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Plan phase 8 (finalize and release) evidence, declaration only — the
+      delivery authors no phase-8 file. Spec-reconciliation input handed over to
+      `@doc-syncer` (lifecycle phase 7) exactly as the plan names it: the
+      feature-install-lifecycle.md sections (3.4, 3.5, 3.6, 3.7, 3.9, 3.13,
+      3.14, 4.1, 5, 6, 7, 8) with their §16.1.1 phrase rows; the
+      feature-agents-and-commands.md, feature-doc-distribution-marker.md and
+      feature-cli-entrypoint.md clauses; the local-install guide's remainder;
+      the onboarding guide's two one-liners and its unconditional definitions
+      claim; the opencode-agents-and-commands guide; the glossary; the 00-index
+      (the decision register needs no topic row). Changeset confirmation:
+      `bun run scripts/checks/changeset-precheck.ts` answers satisfied (1 added
+      changeset against origin/main-tools, 57 changed paths); exactly one
+      changeset exists, the five fixed packages at minor, testkit absent, and
+      `tests/checks/changeset-precheck.test.ts` + `tests/structure/
+      changeset-additivity.test.ts` are 25 pass / 0 fail. Plan verdict:
+      `jaiship plan validate GH-415` reads verdict=valid with
+      readyForDevelopment=true; `jaiship lint plan GH-415` reads valid with no
+      errors. Scope audit: zero outside-declared product paths (the mechanical
+      `git diff --name-only aaf901ca6` fallback; the recorded deviation is the
+      contracts barrel only). Definition of Done evidence: all 22 ACs are mapped
+      and proven by the named cases recorded in the test plan §10; the NFR
+      thresholds each have a named case; the closed vocabularies are exactly
+      eight dispositions and five conditions; the preservation guarantee is
+      proven by name and by byte; the one-command contract is proven end to end
+      by the real artifact once (TC-GH415-LIFE-005) and by the seam elsewhere;
+      TDR-0084 stands as committed (Proposed, null decision date, index row
+      present, TDR-0048 unedited); the changeset predates the first gate run; the
+      declared transient is enumerated by the two suites and closes at the
+      reconciliation; the aggregate battery and the commit-range gate are the
+      lifecycle quality_gates phase's (not run here, never claimed). Release:
+      the pull request against main-tools belongs to lifecycle phase 11 and is
+      not created by this phase; TDR-0084 stays Proposed for the owner's
+      acceptance at that pull request.
+    type: info
+    date: "2026-12-03"
