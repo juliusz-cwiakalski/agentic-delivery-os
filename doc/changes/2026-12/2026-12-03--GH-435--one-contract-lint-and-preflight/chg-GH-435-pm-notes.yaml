@@ -829,3 +829,36 @@ notes:
       space the identifier lint scans."
     type: info
     date: "2026-12-03"
+  - text: "Plan phase 3 complete (delivery): commit
+      af0f48aea3b54fe1acdd9bf65e482aa07170606d. Identifier allocation lands
+      pure in packages/core/src/domain/contract-identifiers.ts (the injected
+      grammar is the only catalog; a creation carries no durable identifier; one
+      atomic mapping; an alias lives inside one write; two digits; `PH-<nn>-S<nn>`
+      with parent and group as fields; `VFACT-` and `RFIND-` allocated; an
+      idempotent replay returns the same mapping; an update names an existing id
+      and a stale id names the ids that exist). The register's one read widens in
+      place: ChangeRegisterGrammarRow gains optional `homes` (the scope values),
+      `allocationWidth`, `status` and `allocatable`, and
+      packages/cli/src/production.ts projects them from the same parsed document
+      - no second read and no second parser. The compatibility read side lands as
+      packages/core/src/domain/contract-compatibility.ts (a read-only earlier-shape
+      projection into the one read model, the open-legacy fold, a zero report as
+      the only removal gate and a refusal to remove here) and
+      packages/adapters/src/file/contract-legacy.ts (bytes only, an ambiguous or
+      absent folder refused, never chosen). The functions are named
+      `mapLegacyChangeToReadModel` and `LegacyChangeReadModel` because the
+      new-code naming fence retires the identifier segment `project`.
+      Verify: the three identifier suites plus the compatibility suite 19 pass/0
+      fail; id-prefix-register 27 rows / 33 grandfathered / 24 exemptions / 0
+      findings and its two suites 40 pass/0 fail; content-inventory 12 pass/0
+      fail; bun test tests/structure 2,148 pass/0 fail over 224 files; pnpm
+      typecheck exit 0; pnpm check:boundaries exit 0 (568 modules);
+      exports-parity OK; pnpm format:check exit 0; pnpm lint exit 0 (warnings
+      only); new-code-naming 2,759 files / 0 violations; git diff --check clean;
+      plan validate valid. The only disclosed scope entry is the phase ledger in
+      the change folder. `scan.contracts` is untouched: the identifier register's
+      27-row and 26-baseline pins are unchanged and
+      tests/checks/id-prefix-register.test.ts line 298 still reads empty, which is
+      phase 13's population."
+    type: info
+    date: "2026-12-03"
