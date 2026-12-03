@@ -62,7 +62,7 @@ Read-only inventory and harness probes were taken on 2026-12-02 against the chec
 | Harness resolution | `opencode debug agents` resolves all 25 repository agents and exposes `permissions`, `request.body`, `mode`, `hidden`, `steps`, and `system`; V1 `tools`/`permission` are translated to permission rules and V1 sampling is preserved in the inert `request.body` |
 | Ambient probe | the same probe listed 64 agents (25 repository, 7 built-in, 32 ambient) and every repository rule appeared twice, because the global and project definition copies both load; `opencode debug config` lists the global, workspace, and checkout configuration documents |
 | Installed layout | the global install lands in `~/.config/opencode/agent/` and `~/.config/opencode/command/`; the plural `agents/`/`commands/` directories do not exist there |
-| Path-reference sweep | 31 test files / 87 references, 16 script files / 63 references, 3 package files / 8 references, 46 generated plugin files / 99 references, 14 spec pages / 90 references, 8 guides / 17 direct references plus the onboarding guide named by the doc register, plus root and handbook references (see §16.1) |
+| Path-reference sweep | 31 test files / 87 references, 16 script files / 63 references, 1 package file (`packages/cli/src/production.ts`) / 4 literals, 46 generated plugin files / 99 references, 14 spec pages / 90 references, 8 guides / 17 direct references plus the onboarding guide named by the doc register, plus root and handbook references (see §16.1) |
 
 Cross-check against the delivered current truth:
 
@@ -103,7 +103,7 @@ Because the repository's agent and command definitions are written in a deprecat
 | Definition files in the current layout | 25/25 agents and 20/20 commands; zero files under the singular roots |
 | Files with a V1 frontmatter key under the new roots | 0 |
 | Declared permission rules preserved | 100% of the pre-migration declaration surface, recomputed rule-for-rule |
-| Harness-loaded effects equal to declarations | 25/25 agents resolve; every declaration-bearing agent's rule tail equals its file |
+| Harness-loaded effects equal to declarations | 25/25 agents resolve; the declared block between the verified prefix and tail equals the golden |
 | Path consumers still reading a singular root | 0 across scripts, package sources, tests, fixtures, and docs named in §16 |
 | Generated plugin freshness | Rebuild is byte-identical; CI freshness gate green |
 | Gate determinism | Two runs over the same tree produce identical findings |
@@ -117,7 +117,7 @@ Because the repository's agent and command definitions are written in a deprecat
 - **NG-4**: No `install status` definitions-revision work and no binary-install work (ruling C1; #415).
 - **NG-5**: No conversion of `.opencode/opencode.jsonc` to the native V2 `agents`/`providers` shape.
 - **NG-6**: No change to the two-layer model mechanism, the per-agent `{env:...}` references, the `claude.model` hints, or the supported harness window.
-- **NG-7**: No deletion of files from an adopter's global configuration directory, including the prior singular directories.
+- **NG-7**: No deletion of files from an adopter's global configuration directory by the installer, including the prior singular directories; the explicit uninstaller may remove only the product's known files (DEC-12).
 - **NG-8**: No rewrite of historical decision records or old change folders.
 - **NG-9**: No change to the generated plugin's transformation contract beyond source paths and regenerated content.
 - **NG-10**: No new network dependency in any gate.
@@ -134,7 +134,7 @@ Because the repository's agent and command definitions are written in a deprecat
 | F-6 | V1-frontmatter invariant in the aggregate and CI gates | Prevents the next author from reintroducing V1 keys |
 | F-7 | Reference-host harness-resolution fixture (`scripts/checks/agent-resolution/`) | Proves the loader actually applies the declarations |
 | F-8 | CI-visible static declaration test | Proves the declaration surface without a harness binary |
-| F-9 | Installer current layout, copy by name, delete nothing | Adopter-facing edge; the #415 split is explicit |
+| F-9 | Installer and uninstaller current layout; installer copies by name and deletes nothing, uninstaller removes only product files | Adopter-facing edge; the #415 split is explicit |
 | F-10 | Generated plugin regenerated and fresh | The 1:1 invariant |
 | F-11 | Path-reference sweep and non-vacuity guards | A stale path must fail a gate, not silently disable one |
 | F-12 | Current-truth documentation reconciliation | The docs are the next author's source |
@@ -251,30 +251,32 @@ The check complements, and does not replace, the existing prompt-conformance and
 
 The fixture proves what the invariant and the static test cannot: that the harness's own loader applies the declarations. It is delivered in three parts:
 
-- `scripts/checks/agent-resolution/compare.ts` — the pure comparator/validator. It takes the resolved-agents JSON and the definition file list and returns findings. No I/O, no harness invocation.
-- `scripts/checks/agent-resolution/fixture.ts` — the runner. It isolates a scratch project, home, and configuration root, copies `.opencode/agents`, invokes `opencode debug agents`, parses the output, calls the comparator, writes the filtered evidence artifact, and implements the exit contract. Invocation: `bun run scripts/checks/agent-resolution/fixture.ts [--allow-skip]`.
-- `tests/checks/agent-resolution-fixture.test.ts` — the CI-visible mutation proof for the comparator. It covers a removed rule, a changed mode, a changed body, a missing roster entry, an ambient-only id, an undeclared agent (*N* = 0) against a base-policy-only resolved array, and a declared agent whose resolved rules were truncated; each fails by name, and a clean fixture passes. No harness binary, no network.
+- `scripts/checks/agent-resolution/compare.ts` — the pure comparator/validator. It takes the resolved-agents JSON, the committed golden, and the scratch home, and returns findings. No I/O, no harness invocation.
+- `scripts/checks/agent-resolution/fixture.ts` — the runner. It creates its own scratch project under the system temp directory, points `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, and `OPENCODE_DB` at scratch directories, copies `.opencode/agents`, adds a synthetic `control.md` (mode `all`, no `permissions`), invokes `opencode --standalone debug agents`, parses the output, calls the comparator, writes the filtered evidence artifact, and implements the exit contract. Arguments: `--golden <path>` (default the repository golden `tests/fixtures/agent-permissions/roster.json`), `--project <dir>`, `--allow-skip`, and `--mutate <agent> <action> [resource] [effect]`. Invocation: `bun run scripts/checks/agent-resolution/fixture.ts [--golden <path>] [--project <dir>] [--allow-skip] [--mutate <agent> <action> [resource] [effect]]`.
+- `tests/checks/agent-resolution-fixture.test.ts` — the CI-visible mutation proof for the comparator. It proves six failing arms (removed rule, changed mode, changed body, missing roster entry, mixed-format dropped agent, truncated declared array) and one passing corner (*N* = 0 equals control); a clean fixture passes. No harness binary, no network.
 
 The runner sits in a subdirectory so `scripts/checks/ci-topology.ts`'s top-level scan and the aggregate chain do not require it, exactly as the `scripts/checks/changeset/` classifier subdirectory is outside that scan. It is still a repository check, and its comparator test runs under `bun test` in CI.
 
+**Verified harness skeleton (2026-12-03).** On the reference host (`opencode v2.3.2`), `opencode --standalone debug agents` works both before and after the subcommand, exits 0, writes no stderr, and leaves no process. A native-V2 synthetic agent declaring 3 rules resolved 9: the 4-rule default prefix (`*|*|allow`, `read|*.env|ask`, `read|*.env.*|ask`, `read|*.env.example|allow`), the 3 declared rules in order, then the 2-rule harness-fixed tail (`browser|*|deny`, `skill|browser|deny`). A control agent with no permissions resolved exactly the 6 prefix+tail rules. `~/.kube/*` resolved to `<scratch HOME>/.kube/*`. The isolated resolved id set for a scratch project holding the 25 definitions is the 25 plus the 7 built-ins (`build`, `compaction`, `explore`, `general`, `plan`, `summary`, `title`); the fixture adds the synthetic `control` to that set. `build` and `plan` carry extra rules, so the prefix/tail assertion applies only to custom agents. A `permission:` singular key holding an array drops the whole file with exit 0 and only a log WARN. This skeleton is a verified harness fact and is re-evaluated whenever the harness changes.
+
 | Property | Contract |
 |---|---|
-| Invocation | `opencode debug agents`, parsed as a JSON array; read-only; it makes no model request |
-| Isolation | A scratch project containing copies of the checkout's `.opencode/agents` definitions, a scratch global configuration with no definitions and no ambient agent entries, and no ancestor `.opencode` reachable from the scratch project. The fixture must not read the developer's global configuration or the checkout's own configuration, and it asserts that a known ambient-only agent id is absent from the resolved set |
-| Parsed fields | `id`, `mode`, `hidden`, `steps`, `system`, `permissions`; `description` for roster identity. Model resolution is ignored |
-| Roster oracle | Every `.opencode/agents/<name>.md` resolves to an entry with `id` `<name>`; no repository file is missing; ambient-only ids are irrelevant |
-| Declaration oracle | When a file declares no `permissions` key (*N* = 0), the comparator records no declared-permissions expectation and compares no tail; it asserts only that the agent resolves. When *N* > 0, it compares `resolved.slice(resolved.length - N)` only, never `resolved.slice(-N)`, because `slice(-0)` returns the whole array. For every declared action with resource `*`, the final matching effect equals the declaration (`false`→deny, `true`→allow, explicit effect preserved) |
-| Body oracle | The resolved `system` equals the file body after trimming |
-| Steps oracle | The resolved `steps` equals the declared value when the file declares it (`ceo-assistant` resolves `150`); when the file does not declare it, the resolved value is `null` or absent, and both are accepted |
-| Mode oracle | The resolved `mode` equals the file `mode`; `hidden` equals the file value or `false` |
-| Evidence | A filtered artifact for the 25 repository agents (id, mode, hidden, steps, permission tail) is recorded in the change folder with the harness version, date, and command |
-| Without the harness | Exits 2 with a named reason (`agent-resolution: harness binary not found`) unless `--allow-skip` is passed; `--allow-skip` prints a skip reason and exits 0; a mismatch always exits 1 |
+| Invocation | `opencode --standalone debug agents`, parsed as a JSON array; read-only; it makes no model request. `--standalone` is the port mechanism, so the CLI starts and stops its own service and no stray process survives |
+| Isolation | The scratch project is under the system temp directory with no ancestor `.opencode`. `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, and `OPENCODE_DB` point at scratch directories; the fixture must not read the developer's global configuration or the checkout's own configuration |
+| Declaration source | The committed golden `tests/fixtures/agent-permissions/roster.json`, never the file under test. `--golden` defaults to the repository golden; `--project` selects the scratch project, and the acceptance run creates its own |
+| Parsed fields | `id`, `mode`, `hidden`, `steps`, `system`, `permissions`, and `description` for roster identity. Model resolution is ignored |
+| Roster oracle | The resolved id set is a subset of the 25 golden ids, the 7 named built-ins, and the synthetic `control`; any other id is an ambient leak and fails. The control is excluded from the roster comparison. Presence is asserted first, so a dropped file can never pass as a silent *N* = 0 |
+| Control oracle | The synthetic `control.md` (mode `all`, no `permissions`) resolves exactly the 4-rule default prefix plus the 2-rule fixed tail; the tail names `browser` and `skill browser` |
+| Declaration oracle | For a custom agent with *N* > 0 declared rules: `resolved.slice(0, 4)` equals `control.slice(0, 4)`; `resolved.slice(4 + N)` equals `control.slice(4)`; and `resolved.slice(4, 4 + N)` equals the golden's `expectedRules` after normalizing the scratch home prefix to `~` on both sides. For *N* = 0, `resolved.permissions` equals `control.permissions`. Never `slice(-N)`, because `slice(-0)` returns the whole array. Effects are compared as `effect` values (`allow`, `deny`, `ask`), not V1 booleans |
+| Body oracle | The resolved `system` equals the golden body after trimming |
+| Steps oracle | The resolved `steps` equals the golden value when the golden declares it (`ceo-assistant` resolves `150`); when the golden does not declare it, the resolved value is `null` or undefined, and both are accepted |
+| Mode oracle | The resolved `mode` equals the golden `mode`; `hidden` equals the golden value or `false` |
+| Mutation mode | `--mutate <agent> <action> [resource] [effect]` copies the repository definitions to a scratch project, removes exactly that rule from the named file, runs, and must exit 1 naming the agent and the rule; the golden is unchanged. A mixed-format arm (a file that keeps V1 `tools` and gains a V2 key, or a singular `permission:` array) is dropped by the harness and must fail on the missing roster agent before any comparison |
+| Exit contract | 0 green; 1 mismatch; 2 harness binary missing (the only skippable arm: `--allow-skip` prints a skip reason and exits 0); 3 harness invocation, parse, or timeout failure, never skippable |
+| Evidence | A filtered artifact for the 25 repository agents (id, mode, hidden, steps, prefix/tail skeleton, declared block) is recorded in the change folder with the harness version, date, and command |
 | Not in the aggregate gate | The fixture is a reference-host acceptance step, not part of `bun test` discovery or `pnpm check`, because CI carries no harness binary |
-| Mutation proof | Removing one declared rule from a copied file makes the fixture exit 1 naming the agent and the missing rule; the comparator test also proves the *N* = 0 and truncated-resolved-array cases |
 
-A later probe on 2026-12-03 confirmed that `opencode debug agents` exposes `steps` when declared (`ceo-assistant` resolves `150`) and reports `steps: null` when an agent does not declare it.
-
-The fixture covers agents only. `opencode debug agents` exposes no command resolution surface, so command `subagent` equivalence is proven by the static test and the harness migration contract, not by this fixture.
+The fixture covers agents only. `opencode --standalone debug agents` exposes no command resolution surface, so command `subagent` equivalence is proven by the static test and the harness migration contract, not by this fixture.
 
 #### 5.1.8 The static declaration test (F-8)
 
@@ -301,6 +303,7 @@ The documented install path today is `scripts/install.sh --global`.
 - Help text names the plural destinations for `--global` and `--local`.
 - Files are copied by name over the same-named destination. No other destination entry is removed, no stale definition is pruned, and the prior singular directories are left untouched.
 - A second run over unchanged sources reports no updates and changes no bytes.
+- `scripts/uninstall.sh` removes the product's known 25 agent and 20 command files by name from `~/.config/opencode/agents/` and `commands/`, and also from the prior singular `agent/` and `command/` directories when present. This is an explicit uninstall, not the installer's no-delete rule. It never removes a non-product file, and it removes nothing from a directory it cannot identify as the product's destination. `scripts/.tests/test-uninstall.sh` proves both layouts, a non-product file left untouched, and the bash suite green.
 
 The `install status` definitions-revision clause is **not delivered**. It belongs to #415, which is open. The same split is recorded in §18 and in the phase-7 doc reconciliation.
 
@@ -320,6 +323,7 @@ Every in-repository consumer of the singular roots moves. The sweep covers the f
 - Vocabulary conformance: its governed markdown roots point at the plural directories, with the same absent-root protection.
 - Seat binding: the checkout roster reads `.opencode/agents` and reports 25 identities; an absent or empty definitions directory is a finding, not an empty roster.
 - CLI checkout roster: the dispatch admission read points at `.opencode/agents`; the existing behaviour that a missing directory is an empty source stays, but the composition path is the new directory, and a structure test asserts the 25 identities are seen.
+- The sweep pattern is widened to `opencode/(agent|command)([^a-zA-Z]|$)` as well as `.opencode/agent/`, so the global-directory form in the installer, uninstaller, and their suites is visible rather than silently clean.
 - Body and prose references: `bootstrap.md`'s `subtask: false` sentence, `.opencode/README.md`'s “prefer `subtask: true`”, `doc/guides/adding-tool-support.md`'s `subtask: true` example, `feature-remote-code-review.md` and `feature-bootstrapper.md`'s statements, and `toolsmith`'s rule, step phrase, and two examples all move to `subagent`; `ceo.md`'s two protected-path literals move to the plural layout; a generic “subagents/subtasks” mention that names no field may stay.
 
 #### 5.1.12 Documentation reconciliation (F-12)
@@ -349,11 +353,11 @@ Author edits a definition
 
 ```
 Reference-host verification (acceptance step, not CI)
-  → copy .opencode/agents into a scratch project
-  → point the scratch home and configuration root at empty directories
-  → opencode debug agents
+  → create a scratch project under the system temp dir, copy .opencode/agents, add control.md
+  → point HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, OPENCODE_DB at scratch dirs
+  → opencode --standalone debug agents
   → for every repository agent: id/mode/hidden/steps/system/permissions
-  → resolved rule tail == file declaration
+  → control = 4 prefix + 2 tail; declared block sits between them and equals the golden
   → record the filtered artifact in the change folder
 ```
 
@@ -371,7 +375,7 @@ Failure the change exists to prevent
   → harness reads the file as V2 and ignores `tools`
   → v1-frontmatter invariant fails on `tools` before merge
   → if the invariant were bypassed, the static test fails on the missing `webfetch deny`
-  → if both were bypassed, the reference-host fixture fails on the resolved tail
+  → if both were bypassed, the reference-host fixture fails on the missing roster entry (the mixed-format file is dropped) or on the declared block between the verified prefix and tail
 ```
 
 ## 7. SCOPE & BOUNDARIES
@@ -384,6 +388,7 @@ Failure the change exists to prevent
 - The new V1-frontmatter invariant and its aggregate-chain and CI wiring, with the pinned-string updates it requires.
 - The reference-host fixture under `scripts/checks/agent-resolution/` (pure comparator and isolated runner), its CI-visible comparator mutation test, the CI-visible static declaration test, and the committed pre-migration declaration golden.
 - The shell installer's sources, destinations, repository detection, and help text; no deletion.
+- The uninstaller's product-only removal by name from the plural and prior singular destinations, and its bash suite.
 - The plugin generator's source paths and source-of-truth headers; the regenerated plugin.
 - The CLI checkout roster path, the prompt/vocabulary/seat-binding scan roots and their non-vacuity guards, and all test and fixture path updates.
 - `.opencode/README.md`, `AGENTS.md` (with its `CLAUDE.md` symlink), `README.md`, the spec pages, the guides, the handbook, the index, and the glossary named in §16.1.
@@ -395,7 +400,7 @@ Failure the change exists to prevent
 - [OUT] Converting `.opencode/opencode.jsonc` to the native V2 `agents`/`providers` shape (NG-5).
 - [OUT] Restoring sampling as a model variant (NG-3).
 - [OUT] `install status` definitions-revision reporting, binary install, rollback, and the #415 surface (NG-4).
-- [OUT] Deleting or migrating files in an adopter's global configuration directory, including the prior singular directories (NG-7).
+- [OUT] Deleting or migrating files in an adopter's global configuration directory by the installer, including the prior singular directories (NG-7); the explicit uninstaller's product-only removal is in scope (AC-24).
 - [OUT] Changing any agent's authority, instructions, tool grant, model binding, or permission semantics (NG-1, NG-2, NG-6).
 - [OUT] Adding or removing an agent or command.
 - [OUT] Rewriting historical decision records or old change folders (NG-8).
@@ -425,7 +430,7 @@ N/A. This change adds no event or message.
 | DM-2 | Command definition file | Markdown under `.opencode/commands/<name>.md`; V2 frontmatter (`description`, `agent`, `subagent`, `claude`) and the template body |
 | DM-3 | Pre-migration declaration golden | Committed per-agent record of the delivered V1 `mode`, `tools`, `permission`, and the expected ordered V2 rules; the static test's oracle |
 | DM-4 | V1-key set | The closed list in §5.1.6; the invariant's input |
-| DM-5 | Reference-host resolution evidence | Filtered 25-agent record of id, mode, hidden, steps, and permission tail, with harness version, date, and command; a change artifact, not current truth |
+| DM-5 | Reference-host resolution evidence | Filtered 25-agent record of id, mode, hidden, steps, prefix/tail skeleton, and declared block, with harness version, date, and command; a change artifact, not current truth |
 
 ### 8.4 External Integrations
 
@@ -439,7 +444,7 @@ N/A. This change adds no event or message.
 
 - The harness continues to discover the singular directories, so an adopter's existing installation keeps working.
 - The repository itself stops shipping the singular directories; any external script that hardcodes a raw GitHub URL into this repository's `.opencode/agent/` or `.opencode/command/` will need the plural path. This is a repository-layout change, not a product API change.
-- The installer creates the plural directories and leaves the singular ones in place, so an adopter who reinstalls has both copies until they remove the old one. The harness merges definitions by ID, so the duplicate copy contributes duplicate permission rules; the effect stays deny where a deny is declared. The fixture isolates this condition rather than depending on it (§11 RSK-1).
+- The installer creates the plural directories and leaves the singular ones in place, so an adopter who reinstalls has both copies until they remove the old one. The observed ambient run concatenates the global and project blocks for the same agent id; the deny effect survives only while the two copies are identical. Once the stale singular copy diverges, its rules are appended after the new file's rules and the last match can change the effect. The fixture isolates this condition rather than depending on it (§11 RSK-1), and the reference-host cleanup after merge is a §18 obligation.
 - Agent and command IDs, modes, descriptions, and bodies are unchanged, so dispatch, seat binding, and command invocation see the same identities.
 - The generated plugin's consumer-facing shape (agent files, skill directories, manifest) is unchanged.
 
@@ -452,11 +457,12 @@ N/A. This change adds no event or message.
 | NFR-3 | Invariant coverage | 25/25 agent files and 20/20 command files scanned; zero V1 keys; an absent or empty root fails |
 | NFR-4 | Behaviour preservation | 25/25 agent IDs and modes, 20/20 command names/agents, and every system body and template body unchanged except the `toolsmith` example edit and path references |
 | NFR-5 | Permission preservation | The recomputed rule sequence equals the delivered V1 declaration for every declaration-bearing agent; zero broadenings |
-| NFR-6 | Fixture bound | The reference-host fixture completes in ≤ 120 s; a mismatch exits non-zero; a missing binary exits 2 without `--allow-skip` |
+| NFR-6 | Fixture bound | The reference-host fixture completes in ≤ 120 s; exit 0 green, 1 mismatch, 2 missing binary (the only skippable arm), 3 invocation/parse/timeout failure |
 | NFR-7 | Static-test cost | The CI-visible declaration test and the comparator mutation test complete in ≤ 5 s under `bun test`, offline |
 | NFR-8 | Plugin freshness | A rebuild from unchanged sources is byte-identical; the freshness gate is green |
 | NFR-9 | Installer idempotence | A second `--global` run over unchanged sources reports zero updates and changes zero bytes; zero destination entries outside the copied names are removed |
 | NFR-10 | Harness window | `HARNESS_SUPPORTED_VERSION_WINDOW` remains `2.3` plus `2.2`; no new minimum or maximum is introduced |
+| NFR-11 | Uninstaller safety | Removes exactly the product's 25 agent and 20 command files by name from both layouts, removes no non-product entry, and `scripts/.tests/test-uninstall.sh` is green |
 
 ## 10. TELEMETRY & OBSERVABILITY REQUIREMENTS
 
@@ -464,20 +470,22 @@ This change adds no production telemetry, metric, or trace. The observable surfa
 
 - The invariant writes one line per finding to stderr and a final count, and exits 1 on any finding; it writes nothing on success except a one-line clean count naming the scanned files.
 - The static test fails with the agent id and the missing or extra rule.
-- The reference-host fixture writes its filtered resolution artifact into the change folder, together with a short note naming the harness version (`v2.3.2`), the run date, the invocation, and the isolated roots. The artifact is evidence for this change, not current truth, and is not read by any gate.
+- The reference-host fixture writes its filtered resolution artifact into the change folder, together with a short note naming the harness version (`v2.3.2`), the run date, the invocation, the isolated roots, and the verified 4-prefix/2-tail skeleton. The artifact is evidence for this change, not current truth, and is not read by any gate.
 
 ## 11. RISKS & MITIGATIONS
 
 | ID | Risk | Impact | Probability | Mitigation | Residual Risk |
 |----|------|--------|-------------|------------|---------------|
 | RSK-1 | An adopter's global configuration keeps the singular `agent/` and `command/` directories alongside the new ones, so the harness loads both copies and duplicates every rule | M | H | The installer creates the plural directories, copies by name, and deletes nothing (an explicit non-goal); docs name the condition; the fixture isolates it so it cannot mask a lost declaration | The duplicate directories remain until the adopter removes them; `install status` reporting is #415's |
-| RSK-2 | An ambient global configuration or checkout configuration shadows the fixture and makes it read the wrong definitions | H | M | Scratch project, scratch home, scratch configuration root, no ancestor `.opencode`, and an assertion that ambient-only ids do not appear in the resolved set | A developer's non-standard harness configuration could still influence an unisolated manual run; the recorded invocation is the reproducible evidence |
+| RSK-2 | An ambient global configuration or checkout configuration shadows the fixture and makes it read the wrong definitions | H | M | Scratch project under the system temp dir, scratch `HOME`/XDG/`OPENCODE_DB`, no ancestor `.opencode`, and the roster oracle that the resolved id set is a subset of the 25 golden ids, the 7 built-ins, and the control | A developer's non-standard harness configuration could still influence an unisolated manual run; the recorded invocation is the reproducible evidence |
 | RSK-3 | Appending a model variant for sampling changes the binding and hits an unknown variant on an adopter's model | H | M | Ruling C2: drop the inert fields; keep the `{env:...}` references and the `claude.model` hints unchanged | Sampling remains absent, as it is effectively absent today |
 | RSK-4 | The move touches `ceo.md` and `ceo-assistant.md`, which the repository merge bar protects | H | M | The owner authorized a format-only migration after a hand review of the exact diff (CEO-D-171); the PR states the authorization and leaves merge authority with the owner | Merge still requires the owner's hand review |
 | RSK-5 | The native `subagent` name changes command background behaviour relative to V1 | M | L | The supported harness already translates `subtask: true` to background delegation; the rename keeps the same boolean; `bootstrap` keeps `subagent: false` | A harness regression outside the pinned window is out of contract |
 | RSK-6 | Adding an invariant to the aggregate chain and the CI job breaks pinned topology, chain, and count strings | M | H | The change updates the named pinned tests (`license-ci-binding`, `privacy-ci-wiring`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`, `harness-seat-binding-config`, `ci-wiring`), records `id-prefix-register-binding` as declared-but-nil, and leaves the `workflow-topology` `checkNames` pin unchanged | A missed pin fails CI visibly, not silently |
 | RSK-7 | A reader "fixes" `image-generator`'s `edit deny` to `allow` because the V1 file said `write: true` | H | M | The declaration golden records the observed resolved effect and the static test pins it; the spec states the collapse rule and the evidence | A deliberate broadening would still pass if the golden is edited with it; review must treat the golden as a security surface |
 | RSK-8 | A stale singular path survives in a less obvious consumer, silently disabling a gate | H | M | The §16.1 sweep, the four non-vacuity guards, and the current-truth phrase table | Some prose mention may remain; the phrase table's stale scan is scoped to the named pages |
+| RSK-9 | The harness skeleton (4 prefix + N + 2 tail) changes in a later harness release, making the fixture's slice boundaries wrong | H | M | The skeleton is a recorded, verified fact in §5.1.7 and Appendix C, dated 2026-12-03, and is re-evaluated whenever the harness changes; the control agent makes the skeleton observable in every run | A harness change inside the pinned window could still break the fixture; the failure is a named mismatch, not a silent pass |
+| RSK-10 | The uninstaller's by-name list drifts from the product's actual 45 files, or a non-product file is removed | M | M | The list is generated from the delivered 25 agent and 20 command names; the bash suite covers both layouts and a non-product entry; the installer remains delete-free | A future agent or command rename must update the list; the suite pins the current 45 |
 
 ## 12. ASSUMPTIONS
 
@@ -516,12 +524,14 @@ This change adds no production telemetry, metric, or trace. The observable surfa
 | DEC-2 | Drop `temperature`, `reasoningEffort`, `textVerbosity`, `effort`, and commented siblings; keep `steps`; state the inert equivalence | Under v2.3.2 the fields land in `request.body`, which is preserved but not sent; active sampling needs a model variant and would change the binding (ruling C2) | 2026-12-02 |
 | DEC-3 | Restate the ticket's "deny edit and shell" to "no declared restriction is silently lost", proven by a reference-host fixture and a CI-visible static test | The delivered reviewer, readiness-reviewer, and review-feedback-applier declare `write/edit/bash: true` and need them; the harness resolves edit/shell allow (ruling C3) | 2026-12-02 |
 | DEC-4 | Conversion preserves the **harness-resolved** effect, not the literal V1 map: `image-generator`'s `write: true` + `edit: false` becomes `edit deny`; two keys collapsing to one action with different effects take the last declared effect | The V1 translation already resolves `image-generator` as `edit deny` (observed 2026-12-02); widening to allow would grant a capability the loaded agent does not have | 2026-12-02 |
-| DEC-5 | Use a committed pre-migration declaration golden as the CI-visible oracle, and the resolved rule tail as the reference-host oracle | The static test can recompute every declaration without a harness binary; the live fixture proves the loader applies them | 2026-12-02 |
+| DEC-5 | Use a committed pre-migration declaration golden as both the CI-visible and the reference-host oracle; the live fixture compares the harness resolution with the unchanged golden | The static test can recompute every declaration without a harness binary; the live fixture proves the loader applies the committed declaration, and removing a rule from the file under test cannot move both sides of the comparison | 2026-12-02 |
 | DEC-6 | The invariant's V1 key set is closed and file-class specific; its scan roots are the plural directories; an absent/empty root and a legacy directory are findings | A gate that scans nothing must fail, not pass | 2026-12-02 |
 | DEC-7 | `.opencode/opencode.jsonc` stays in its supported V1 shape and is out of scope | The ticket scopes definition files; #422's carrier, invariant, and spec pin that document's `agent.<name>.model` shape | 2026-12-02 |
 | DEC-8 | The checkout moves the directories (no duplicate singular/plural copies); the installer copies by name and deletes nothing at the destination | A duplicate checkout would double-load; the adopter directory is not ours to prune | 2026-12-02 |
 | DEC-9 | Keep the `claude:` block in every file | It is ignored by the harness and consumed only by the plugin generator; removing it would change the generated plugin's model hints | 2026-12-02 |
 | DEC-10 | Convert `toolsmith`'s body examples as part of the migration | Otherwise the next authored tool is V1 again, which the invariant would then reject | 2026-12-02 |
+| DEC-11 | The fixture's declaration source is the committed golden, never the file under test; mutation removes a rule from a scratch copy and compares the harness resolution with the unchanged golden | A file-anchored oracle cannot fail when the same rule is removed from both sides, and a mixed-format file with no `permissions` key would pass as a silent N=0. Golden anchoring makes the proof "harness-resolved equals the committed declaration" and keeps the file-to-golden binding in CI | 2026-12-03 |
+| DEC-12 | The uninstaller removes the product's known 25 agent and 20 command files by name from the plural destinations and from the prior singular `agent/`/`command/` when present, and never removes a non-product file; the installer still deletes nothing | An explicit uninstall is the one place deletion is intended; leaving the prior singular copies would leave a reinstall's stale duplicate behind. This is the narrow exception to NG-7 and does not grant the installer a delete path | 2026-12-03 |
 
 ## 16. AFFECTED COMPONENTS (HIGH-LEVEL)
 
@@ -558,6 +568,8 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `CLAUDE.md` | Tracked symlink to `AGENTS.md`; its 14 reference surfaces are the same file, so no separate edit (delivery, consumer phase) |
 | `README.md` | Delivery (consumer phase): 21 links to `.opencode/agent/*` and `.opencode/command/*`; public landing page |
 | `scripts/install.sh` | 5 sites: global sources/destinations, two repository detections, help text |
+| `scripts/uninstall.sh` | Global removal by name from plural and prior singular directories; only product files |
+| `scripts/.tests/test-uninstall.sh` | Both layouts, non-product entry untouched, suite green |
 | `scripts/add-header-location.sh` | Default path list and examples |
 | `scripts/build-claude-plugin.sh` | Source globs, source-of-truth headers, git-ignore probes |
 | `scripts/ceo-loop.sh` | CEO prompt path |
@@ -575,13 +587,13 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `scripts/.tests/test-add-header-location.sh` | Default-path assertion and help text |
 | `scripts/.tests/test-build-claude-plugin.sh` | Temp source trees and source-header assertions |
 | `scripts/.tests/test-{ceo-loop,deliver-ticket-result-tuples,deliver-ticket-result-tuples-modes,inception-doc-consistency,hook-regression}.sh` | Prompt and definition path assertions |
-| `packages/cli/src/production.ts` | 3 sites / 8 references for the checkout roster read |
+| `packages/cli/src/production.ts` | 4 literals: the checkout roster read path and its composition/comment sites |
 | `tests/**` | 31 files / 87 references; path updates plus the new invariant and declaration tests |
 | `tests/fixtures/prompt-inventory/lifecycle.json` | `scanRoots` and each prompt's `path` |
-| `tests/fixtures/agent-permissions/roster.json` | New golden declaration fixture |
+| `tests/fixtures/agent-permissions/roster.json` | New golden declaration fixture; the CI static test's and the reference-host fixture's declaration source |
 | `tests/checks/v1-frontmatter.test.ts` | New mutation and non-vacuity test |
 | `tests/checks/agent-declaration-surface.test.ts` | New static declaration test |
-| `tests/checks/ci-checks.test.ts` | Literal-only: its describe/test names are the `workflow-topology` `checkNames` pin; the invariant's wiring block goes to `ci-wiring.test.ts` |
+| `tests/checks/ci-checks.test.ts` | Literal-only: its describe/test names are the `workflow-topology` `checkNames` pin; the invariant's wiring block goes to `ci-wiring.test.ts`; the `without` pin is at line 417 |
 | `tests/checks/license-ci-binding.test.ts` | Full aggregate-chain string |
 | `tests/checks/privacy-ci-wiring.test.ts` | Full aggregate-chain string |
 | `tests/checks/changeset-classification.test.ts` | Boundary probe paths and expected classifications |
@@ -600,7 +612,7 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `.ai/agent/pm-instructions.md` | Delivery (consumer phase): doc-syncer prompt reference |
 | `doc/spec/features/feature-agents-and-commands.md` | Required phase-7 page: layout, frontmatter, migration, inert sampling, invariant, fixture |
 | `doc/spec/features/feature-claude-plugin-generation.md` | Required phase-7 page: source paths and regenerated headers |
-| `doc/spec/features/feature-install-lifecycle.md` | Required phase-7 page §3.13: installer destinations, copy-by-name, #415 split |
+| `doc/spec/features/feature-install-lifecycle.md` | Required phase-7 page §3.13: installer destinations, copy-by-name, uninstaller by-name removal, duplicate-directory condition, #415 split |
 | `doc/spec/features/feature-local-code-review.md` | Required phase-7 page: reviewer/command paths |
 | `doc/spec/features/feature-remote-code-review.md` | Required phase-7 page: reviewer/feedback-applier/command paths; `subtask: true` → `subagent: true` |
 | `doc/spec/features/feature-bootstrapper.md` | Required phase-7 page: `bootstrap` path and `subtask: false` → `subagent: false` |
@@ -629,7 +641,7 @@ One line per path or glob. Counts are the read-only sweep of 2026-12-02.
 | `doc/overview/glossary.md` | 3 references; the “Aggregate check” entry moves seventeen→eighteen steps |
 | `doc/quality/test-specs/test-spec-autonomous-delivery.md` | Required phase-7 page: `.opencode/agent/ceo.md` → `.opencode/agents/ceo.md` |
 | `doc/planning/oss-tooling/milestones/{m1,m4}/commands/*.md` | Only where a definition path is stated |
-| `.ados-claude/**` | 46 generated files (25 agents + 20 skills + the manifest) / 99 source-path references; regenerated only, never hand-edited |
+| `.ados-claude/**` | 46 generated files (25 agents + 20 skills + the manifest) / 99 source-path references; regenerated only, never hand-edited. The phase-2 commit leaves it stale; the 2→3 transient names checks, suites, and the plugin, and phase 5 regenerates it |
 | `.changeset/<new>.md` | New changeset for the five fixed packages |
 | `doc/changes/2026-12/2026-12-02--GH-418--harness-current-file-format/reference-host-resolution.{json,md}` | New evidence artifacts |
 | `doc/decisions/**`, older `doc/changes/**` | Not rewritten; historical records keep their wording and date |
@@ -648,7 +660,7 @@ The single source for the phase-7 scan over the pages below. Historical decision
 |---|---|---|---|
 | `feature-agents-and-commands.md` | `".opencode/agent/"`, `".opencode/command/"`, `"V1 frontmatter"`, `"deprecated translation"` | `".opencode/agents/"`, `".opencode/commands/"`, `"V2 frontmatter"`, `"V1-frontmatter invariant"`, `"harness-resolution fixture"`, `"no declared restriction can be silently lost"` | engineering |
 | `feature-claude-plugin-generation.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"`, `"regenerated in the same change"` | engineering |
-| `feature-install-lifecycle.md` | `"~/.config/opencode/agent/"`, `"~/.config/opencode/command/"` | `"~/.config/opencode/agents"`, `"~/.config/opencode/commands"`, `"copies by name and deletes nothing"`, `"#415"` | engineering |
+| `feature-install-lifecycle.md` | `"~/.config/opencode/agent/"`, `"~/.config/opencode/command/"` | `"~/.config/opencode/agents"`, `"~/.config/opencode/commands"`, `"copies by name and deletes nothing"`, `"duplicate-directory condition"`, `"#415"` | engineering |
 | `feature-local-code-review.md` | `".opencode/agent/"`, `".opencode/command/"` | `".opencode/agents/"`, `".opencode/commands/"` | engineering |
 | `feature-remote-code-review.md` | `".opencode/agent/"`, `".opencode/command/"`, `"subtask: true"` | `".opencode/agents/"`, `".opencode/commands/"`, `"subagent: true"` | engineering |
 | `feature-bootstrapper.md` | `".opencode/command/"`, `"subtask: false"` | `".opencode/commands/"`, `"subagent: false"` | engineering |
@@ -676,7 +688,7 @@ The change edits release-affecting surfaces, so it adds one changeset before the
 
 ## 17. ACCEPTANCE CRITERIA
 
-Every criterion is mechanically checkable by the named test, fixture, command, or inspection. AC-13 and AC-14 are the explicit split of the ticket's installer criterion; AC-4, AC-5, AC-6, and AC-10 through AC-12 carry the restated permission criterion under ruling C3.
+Every criterion is mechanically checkable by the named test, fixture, command, or inspection. AC-13, AC-14 and AC-24 cover the installer and uninstaller split; AC-4, AC-5, AC-6, and AC-10 through AC-12 carry the restated permission criterion under ruling C3.
 
 | ID | Criterion | Linked |
 |----|-----------|--------|
@@ -689,20 +701,25 @@ Every criterion is mechanically checkable by the named test, fixture, command, o
 | AC-7 | **Given** the four sampling agents, **when** the converted files are read, **then** `temperature`, `reasoningEffort`, `textVerbosity`, `effort`, and their commented siblings are absent, `request` is not introduced, and `steps` is retained; the inert equivalence is stated in the spec and the reconciled page | F-5, NFR-5 |
 | AC-8 | **Given** a V1 key injected into any file under the new roots, **when** the invariant runs, **then** it exits 1 naming the file, line, and key; the delivered tree exits 0; two runs are identical; an absent/empty root or a singular directory fails; the mutation test asserts exactly the injected findings | F-6, NFR-1, NFR-3 |
 | AC-9 | **Given** the aggregate `check` chain and the CI `ts-invariants` job, **when** they are read, **then** the invariant is invoked by name exactly once in the chain, as its own step in the job, with no bypass; the pinned chain and count tests (`license-ci-binding`, `privacy-ci-wiring`, `changeset-precheck-wiring`, `gate-wiring-invariants`, `milestone-gate`) are updated by the exact step delta and green; `id-prefix-register-binding` is declared-but-nil; `ci-checks` stays literal-only and the `workflow-topology` `checkNames` pin is unchanged; `harness-seat-binding-config` moves its `.opencode/agent` read; `ci-wiring` gains the invariant's wiring block | F-6, NFR-2 |
-| AC-10 | **Given** the reference host with `opencode v2.3.2`, **when** the fixture runs against the isolated scratch project, **then** all 25 repository agents resolve, `mode`/`hidden` match, `steps` equals the declared value or is `null`/absent, `system` matches, and for every declaration-bearing agent (*N* > 0) the last *N* resolved rules equal the file's declared sequence; for the other 17 (*N* = 0) no tail is compared and only resolution is required | F-7, NFR-6 |
-| AC-11 | **Given** one declared rule removed from a copied agent file, **when** the fixture runs, **then** it exits 1 naming the agent and the rule; without the harness binary it exits 2 unless `--allow-skip`, and it never reports success on a mismatch | F-7, NFR-6 |
+| AC-10 | **Given** the reference host with `opencode v2.3.2` and the isolated scratch project, **when** the fixture runs, **then** the synthetic control resolves exactly the 4-rule default prefix plus the 2-rule fixed tail (`browser`, `skill browser`); all 25 golden ids resolve; the resolved id set is a subset of the 25 golden ids, the 7 named built-ins, and the control, with the control excluded from the roster; for each agent with N > 0 declared rules, `resolved.slice(0,4)` equals `control.slice(0,4)`, `resolved.slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization, and `resolved.slice(4+N)` equals `control.slice(4)`; for N = 0, `resolved.permissions` equals `control.permissions`; `mode`/`hidden` match; `steps` equals the golden value when declared, else `null`/undefined; `system` matches | F-7, NFR-6 |
+| AC-11 | **Given** `--mutate <agent> <action> [resource] [effect]` removing exactly one golden rule, **when** the fixture runs, **then** it exits 1 naming the agent and the rule with the golden unchanged; a mixed-format file (V1 `tools` plus a V2 key, or a singular `permission:` array) is dropped by the harness and fails on the missing roster agent before any comparison; exit 2 is only for a missing binary and is the only skippable arm; exit 3 is an invocation/parse/timeout failure and is never skippable | F-7, NFR-6 |
 | AC-12 | **Given** CI without a harness binary, **when** the static declaration test runs, **then** it recomputes every declaration from the golden, compares it with every agent file, fails by name on a removed rule or a removed/extra golden entry, and proves the golden is non-vacuous with the sentinel rules | F-8, NFR-7 |
 | AC-13 | **Given** `scripts/install.sh --global`, **when** it runs, **then** the agent source is `.opencode/agents`, the command source is `.opencode/commands`, the destinations are `~/.config/opencode/agents/` and `.../commands/`, files are copied by name, the detection probes the plural roots, the help text names them, and no destination entry outside the copied names is removed | F-9, NFR-9 |
 | AC-14 | **Given** the completed change, **when** the installer criterion is read, **then** no `install status` definitions-revision behaviour is claimed, and the outstanding clause is recorded with #415 in the spec, the plan, and the phase-7 docs | F-9, DEC-1 |
 | AC-15 | **Given** the moved sources, **when** the plugin is built, **then** `.ados-claude/` regenerates 25 agents, 20 skills, and the manifest with the new source headers; a second build is byte-identical; the CI freshness gate is green; the 1:1 invariant holds | F-10, NFR-8 |
-| AC-16 | **Given** the path sweep, **when** the named scripts, package sources, checks, tests, and fixtures are inspected, **then** no consumer reads a singular root; the prompt-conformance non-vacuity/coverage test asserts that every one of the 45 definition files under the plural roots is visited (a counted walk or a planted file in each root), while the check's own success line stays as delivered; vocabulary governs the plural roots; seat binding sees 25 checkout agents; the CLI checkout roster reads `.opencode/agents`; an absent/empty root fails rather than passes | F-11, NFR-3 |
-| AC-17 | **Given** phase 7, **when** the current-truth pages are reconciled, **then** every page in §16.1.1 contains no stale phrase and contains its required phrases, and the layout, invariant, fixture, sampling rule, installer split, and #415 status are stated | F-12 |
+| AC-16 | **Given** the path sweep, **when** the named scripts, package sources, checks, tests, and fixtures are inspected, **then** no consumer reads a singular root; the prompt-conformance non-vacuity/coverage test asserts that every one of the 45 definition files under the plural roots is visited (a counted walk or a planted file in each root), while the check's own success line stays as delivered; vocabulary governs the plural roots; seat binding sees 25 checkout agents; the CLI checkout roster reads `.opencode/agents` and keeps its documented empty-source behaviour, while an absent/empty scan root fails rather than passes | F-11, NFR-3 |
+| AC-17 | **Given** phase 7, **when** the current-truth pages are reconciled, **then** every page in §16.1.1 contains no stale phrase and contains its required phrases, and the layout, invariant, fixture, sampling rule, installer and uninstaller split, duplicate-directory condition, and #415 status are stated | F-12 |
 | AC-18 | **Given** the migration, **when** the configuration and bindings are compared, **then** `.opencode/opencode.jsonc` is byte-identical, the 25 `{env:...}` references and 25 `claude.model` hints are unchanged, no variant is appended, and `HARNESS_SUPPORTED_VERSION_WINDOW` is unchanged | F-13, NFR-10 |
 | AC-19 | **Given** `toolsmith`'s body, **when** read, **then** its authoring examples use `permissions`, `subagent`, the plural paths, and no sampling field or `maxSteps`; the rule, the “subtask usage” step phrase, and both examples name `subagent`, and no body text names the `subtask` field (the generic “subagents/subtasks” context rule may stay because it names no field) | F-14 |
 | AC-20 | **Given** the delivery, **when** the gates run, **then** one `minor` changeset for the five fixed packages is added before the first gate run, the changeset pre-check passes, and `pnpm check` plus CI (including the new invariant and declaration test) are green | F-6, F-8, §16.2 |
 | AC-21 | **Given** the 45 delivered bodies, **when** they are diffed against the pre-migration bodies, **then** 42/45 are byte-identical and exactly three exceptions exist: `toolsmith`'s authoring examples, `bootstrap.md`'s one `subtask: false` → `subagent: false` sentence, and `ceo.md`'s exact two protected-path literals (`.opencode/agents/ceo.md` and `.opencode/agents/ceo-assistant.md` in the `autonomous_merge_policy`); no other instruction, role, or template sentence is changed | F-2, F-3, NFR-4 |
-| AC-22 | **Given** the fixture code, **when** the tree is inspected and the comparator test runs, **then** `scripts/checks/agent-resolution/compare.ts` is a pure comparator with no I/O or harness call, `scripts/checks/agent-resolution/fixture.ts` implements the documented invocation and exit contract, and `tests/checks/agent-resolution-fixture.test.ts` proves a removed rule, a changed mode, a changed body, a missing roster entry, an ambient-only id, an *N* = 0 agent against a base-policy-only array, and a truncated declared-agent array each fail by name while a clean fixture passes; the subdirectory is not required by `ci-topology.ts` or the aggregate chain; all of it is offline | F-7, NFR-6, NFR-7 |
+| AC-22 | **Given** the fixture code, **when** the tree is inspected and the comparator test runs, **then** `scripts/checks/agent-resolution/compare.ts` is a pure comparator with no I/O or harness call, `scripts/checks/agent-resolution/fixture.ts` implements the documented `--golden`/`--project`/`--mutate`/`--allow-skip` invocation and the 0/1/2/3 exit contract, and `tests/checks/agent-resolution-fixture.test.ts` proves six failing arms (removed rule, changed mode, changed body, missing roster entry, mixed-format dropped agent, truncated declared array) and one passing corner (*N* = 0 equals control), all in `effect` vocabulary; the subdirectory is not required by `ci-topology.ts` or the aggregate chain; all of it is offline | F-7, NFR-6, NFR-7 |
 | AC-23 | **Given** the invariant's labels, **when** the product error table and result-contract pages are inspected, **then** `definition.frontmatter.v1-key` and `definition.layout` exist only as repository-check labels, no `definition.*` row or identity is added to `packages/core/src/contracts/error-table.ts`, and no result-contract page or declared identity count changes | F-6 |
+| AC-24 | **Given** `scripts/uninstall.sh --global` after a global install, **when** it runs, **then** it removes the product's 25 agent and 20 command files by name from `~/.config/opencode/agents/` and `commands/` and also from the prior singular `agent/`/`command/` directories when present, leaves a non-product entry untouched, and `scripts/.tests/test-uninstall.sh` is green; it claims no `install status` or lifecycle behaviour | F-9, NFR-11, DEC-12 |
+
+### 17.1 Definition of Done
+
+The change's Definition of Done is the union of the 24 acceptance criteria in this section and the NFR thresholds with their named test cases. `dod_check` reads that union. The `install status` definitions-revision report is explicitly outside the DoD: it belongs to #415 and is recorded as outstanding by AC-14, not delivered here.
 
 ## 18. ROLLOUT & CHANGE MANAGEMENT (HIGH-LEVEL)
 
@@ -710,6 +727,8 @@ Every criterion is mechanically checkable by the named test, fixture, command, o
 - Land before #435 (A5) and after #423; no other in-flight change edits the same definitions.
 - The move touches `ceo.md` and `ceo-assistant.md`, which the merge bar protects. The PR records the owner's authorization CEO-D-171 for a format-only migration after a hand review of the exact diff. The PR is left open for review; merge authority stays with the human owner.
 - Adopters re-run the documented shell install after the release; the new directories are created and the old ones are left in place. Release notes state the layout change and the duplicate-directory condition.
+- The reference host upgrades from `main-tools` immediately after merge, so its live harness double-loads the global singular and plural copies until `~/.config/opencode/agent` and `command` are removed by hand. The PR body records that post-merge cleanup as an obligation.
+- The phase-2 commit leaves `.ados-claude/` stale; the 2→3 transient names checks, suites, and the plugin, and phase 5 regenerates the plugin.
 - The `install status` definitions-revision report is not part of this release; it is #415's. Nothing in the release notes may claim it.
 - If a gate pin fails after the invariant is added, the fix is the documented pin update, not a bypass.
 
@@ -748,8 +767,8 @@ N/A for personal data. The fixture copies definition files into a temporary scra
 | Collapsed action | A V2 action that covers several V1 tools: `edit` covers edit, write, and patch; `shell` replaces `bash`; `subagent` replaces `task` |
 | Declaration golden | The committed per-agent record of the delivered V1 maps and the expected ordered V2 rules |
 | Repository-check label | A stable identifier printed by a `scripts/checks` invariant (for example `definition.frontmatter.v1-key`); it is not a product error identity and is never added to the product error table or a result-contract page |
-| Declared-permission length (*N*) | The number of rules in a file's `permissions` array; *N* = 0 means no declared tail is compared, and *N* > 0 compares exactly the last *N* resolved rules |
-| Reference-host fixture | The runnable verification that resolves agents through `opencode debug agents` in an isolated project |
+| Declared-permission length (*N*) | The number of rules in a custom agent's declared block; *N* = 0 means the resolved permissions are compared with control, and *N* > 0 compares `slice(4, 4+N)` with the golden rules between the verified prefix and tail |
+| Reference-host fixture | The runnable verification that resolves agents through `opencode --standalone debug agents` in an isolated project |
 | Scratch global configuration | An empty home/configuration root used by the fixture so ambient agents and rules cannot contribute |
 | Inert sampling | V1 sampling values placed in `request.body`, which the harness preserves but does not send |
 | Fixed group | The five workspace packages that `.changeset/config.json` bumps together |
@@ -780,12 +799,15 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 
 ### C. Fixture contract summary
 
-- Command: `opencode debug agents`, JSON array on stdout.
+- Command: `opencode --standalone debug agents`, JSON array on stdout; `--standalone` is the port mechanism and leaves no stray process.
 - Code: `scripts/checks/agent-resolution/compare.ts` (pure comparator/validator) and `scripts/checks/agent-resolution/fixture.ts` (isolated runner); `tests/checks/agent-resolution-fixture.test.ts` is the offline mutation proof. The subdirectory is outside `ci-topology.ts`'s top-level scan and the aggregate chain, on the `scripts/checks/changeset/` precedent.
-- Isolation: scratch project with copied `.opencode/agents`, scratch home and configuration root, no ancestor `.opencode`, no ambient definitions.
+- Isolation: scratch project under the system temp directory with no ancestor `.opencode`; `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, and `OPENCODE_DB` all point at scratch directories.
+- Declaration source: `tests/fixtures/agent-permissions/roster.json` by default, via `--golden`; `--project` selects the scratch project; the acceptance run creates its own.
 - Parsed: `id`, `mode`, `hidden`, `steps`, `system`, `permissions`.
-- Oracles: roster membership; `mode`/`hidden` equality; `steps` equals the declared value or is `null`/absent; trimmed `system` equality; when *N* = 0 no permission tail is compared, and when *N* > 0 `resolved.slice(resolved.length - N)` equals the file's `permissions` (never `slice(-N)`); final effect equality for each declared `*` resource.
-- Exit: 0 green; 1 mismatch; 2 missing binary without `--allow-skip`; 0 with an explicit skip only under `--allow-skip`.
+- Verified skeleton: 4 default prefix rules, the N declared rules, then 2 fixed tail rules (`browser * deny`, `skill browser deny`). Control with no permissions = 6 rules; native-V2 synthetic with 3 rules = 9.
+- Oracles: roster subset of the 25 golden ids, the 7 built-ins (`build`, `compaction`, `explore`, `general`, `plan`, `summary`, `title`), and the control, with `control` excluded from the roster comparison; for N > 0, `slice(0,4)` equals control's prefix, `slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization, and `slice(4+N)` equals control's tail; for N = 0, `resolved.permissions` equals `control.permissions`; `mode`/`hidden` equality; `steps` equals the golden when declared, else `null`/undefined; trimmed `system` equality; effects in `effect` vocabulary.
+- Mutation: `--mutate <agent> <action> [resource] [effect]` copies the repository definitions, removes exactly that rule from the named file, runs, exits 1 naming the agent and rule, and leaves the golden unchanged. A mixed-format file (V1 `tools` + a V2 key, or a singular `permission:` array) is dropped by the harness and fails on the missing roster agent.
+- Exit: 0 green; 1 mismatch; 2 missing binary (skippable only with `--allow-skip`); 3 invocation/parse/timeout failure, never skippable.
 - Evidence: `reference-host-resolution.json` plus `reference-host-resolution.md` in the change folder.
 
 ### D. Ticket traceability
@@ -795,18 +817,20 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 | Definitions in the current layout and format | AC-1, AC-2, AC-3, AC-15, AC-21 | None |
 | No agent loses its intended restriction | AC-4, AC-5, AC-6, AC-8, AC-10, AC-11, AC-12, AC-22 | Restated under C3 to "no declared restriction is silently lost"; the literal "deny edit and shell" contradicts the delivered reviewers |
 | Check labels stay out of the product error register | AC-23 | None |
-| Installer writes the current layout and reports the revision | AC-13 (in change) and AC-14 (outstanding) | C1 split; the revision clause is #415's |
+| Installer and uninstaller follow the current layout; the revision report is #415's | AC-13 (install), AC-24 (uninstaller), AC-14 (outstanding) | C1 split; the revision clause is #415's |
+| The harness applies the declared permission block | AC-10, AC-11, AC-12, AC-22 | Golden-anchored fixture; control skeleton 4 prefix + N + 2 tail; six failing arms and one passing corner |
 | Plugin regenerated and docs reconciled | AC-15, AC-16, AC-17, AC-18, AC-19, AC-20 | None |
 
-### E. Probe evidence (2026-12-02)
+### E. Probe evidence (2026-12-02 and 2026-12-03)
 
 - `opencode --version` → `v2.3.2`.
 - `opencode debug agents` in the checkout → 64 entries (25 repository, 7 built-in, 32 ambient); repository rules duplicated by the global and project copies.
 - `opencode debug config` → global, workspace, and checkout documents listed.
 - Resolved V1 effects: `reviewer`/`readiness-reviewer`/`review-feedback-applier` edit/shell allow; `image-generator` edit deny; `external-researcher` shell and edit deny; `toolsmith` skill allow; `ceo-assistant` web/question deny and subagent limited to `external-researcher`; sampling in `request.body`.
 - A later probe on 2026-12-03 confirmed `debug agents` exposes `steps`: `ceo-assistant` resolves `150`; an agent that declares none resolves `steps: null`.
+- Isolated probe (2026-12-03) with `HOME`, the four `XDG_*` variables, and `OPENCODE_DB` redirected and a scratch project under the system temp dir: `opencode --standalone debug agents` exits 0, writes no stderr, and leaves no process. A native-V2 agent declaring 3 rules resolved 9 (4 prefix, 3 declared, 2 tail); a control with no permissions resolved 6; the isolated id set is the 25 definitions plus the 7 built-ins; `~/.kube/*` resolves to `<scratch HOME>/.kube/*`; a singular `permission:` array drops the file with exit 0 and a log WARN.
 - `~/.config/opencode/agent` and `command` exist; `agents` and `commands` do not.
-- Path sweep: 31 test files / 87 references; 16 script files / 63; 3 package files / 8; 46 generated plugin files / 99; 14 spec pages / 90; 8 guides / 17; root docs and handbook as listed.
+- Path sweep: 31 test files / 87 references; 16 script files / 63; 1 package file (`packages/cli/src/production.ts`) / 4 references; 46 generated plugin files / 99; 14 spec pages / 90; 8 guides / 17; root docs and handbook as listed.
 
 ### F. Quality-assurance strategy
 
@@ -814,12 +838,12 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 |---|---|---|
 | CI | V1-frontmatter invariant | Green on the delivered tree; mutation test injects one agent key and one command key and asserts exactly those findings |
 | CI | Static declaration test | Recomputed golden rules equal each file's rules; sentinels present; no golden entry removed |
-| CI | Comparator mutation test | A removed rule, changed mode, changed body, missing roster entry, ambient-only id, *N* = 0 agent against a base-policy-only array, and truncated declared array each fail by name; a clean fixture passes; offline |
+| CI | Comparator mutation test | Six failing arms (removed rule, changed mode, changed body, missing roster entry, mixed-format dropped agent, truncated declared array) and one passing corner (*N* = 0 equals control); offline |
 | CI | Prompt, vocabulary, seat-binding scans | Plural roots, non-empty, 25 checkout identities |
 | CI | Plugin freshness | Rebuild byte-identical |
 | CI | Changeset pre-check | One changeset present before the first gate |
-| Reference host | Live harness fixture | Resolved tail equals declaration for all 25 agents; artifact recorded |
-| Inspection | Layout, docs, installer | Singular roots absent; help/detection plural; phrase table clean |
+| Reference host | Live harness fixture | Control = 4 prefix + 2 tail; every custom agent matches prefix/declared/tail; roster subset of 25 + 7 built-ins + control; artifact recorded |
+| Inspection | Layout, docs, installer/uninstaller | Singular roots absent; help/detection plural; uninstaller removes only product files; phrase table clean |
 
 ## 25. DOCUMENT HISTORY
 
@@ -828,6 +852,7 @@ The set is closed and file-class specific. A future V1 field with no V2 equivale
 | 1.0 | 2026-12-02 | spec-writer | Initial specification |
 | 1.1 | 2026-12-03 | spec-writer | Test-planning corrections: the changeset level is `minor` (the delivered additivity invariant); the aggregate pin surface names `gate-wiring-invariants` and `milestone-gate`; AC-16's 45-file scan is proven by a coverage test; 46 generated plugin files; the duplicate `feature-bootstrapper` row and the mistaken `workflow-topology` `checkNames` claim are removed; the pre-existing `origin/main-tools...HEAD` pin anchor is stated. |
 | 1.2 | 2026-12-03 | spec-writer | Plan-writer corrections: `ceo.md`'s two protected-path literals are the third body exception (42/45 bodies unchanged); the doc-sync write-root split marks `AGENTS.md`, `README.md`, `.opencode/README.md`, the handbook, and `.ai/agent/**` as delivery; the 18-step current-truth pages are added; the pin surface records `harness-seat-binding-config`, the nil `id-prefix-register-binding` delta, and the unchanged `workflow-topology` pin; historical/planning singular paths are reported, not edited. |
+| 1.3 | 2026-12-03 | spec-writer | Readiness iteration-1 corrections: the fixture is golden-anchored with a control agent (4-prefix/2-tail skeleton), N>0 slices, N=0 equals control, and exit 0/1/2/3; `--golden`/`--project`/`--mutate` and the mixed-format arm; the uninstaller policy (DEC-12, AC-24); the exact isolation environment, roster subset of 25 plus 7 built-ins, and no stray process; six failing comparator arms plus one passing corner; the Definition-of-Done section; the duplicate-directory condition and reference-host cleanup; the pin, sweep, and count corrections. |
 
 ---
 
