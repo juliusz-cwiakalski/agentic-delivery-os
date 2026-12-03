@@ -194,3 +194,47 @@ notes:
       read-only; no install test-spec page; AGENTS.md gains a cadence.
     type: info
     date: "2026-12-03"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      0 critical, 3 major blocking, 7 minor, 3 info, 2 nit). B1 major: ten test
+      case IDs collide with delivered suites — TC-SHELL-001..004,
+      TC-LIFE-001/004/005, TC-GATE-001/002/003 are already ownership/dod/execution
+      keys in delivered tests; the plan inherits them. B2 major: AC-22's
+      "committed" arm and the `source-dirty` remedy are unsatisfiable for the same
+      artifact — committing the edits moves HEAD off X, so the same binary reports
+      `revision-mismatch`; the remedy must split (revert → re-run install installs
+      X's set; commit → rebuild and install the new build's set), in AC-22,
+      RSK-13, seven remedy lines, the TDR DC-2, and TC-SRC-005. B3 major:
+      doc/guides/onboarding-existing-project.md carries the documented one-liner
+      at the frozen `main` URL twice and an "installs all definitions globally"
+      claim, and is in none of the three artifacts. Advisories: orphan TC-DEF-007;
+      TC-SRC-006 arm 2 "exactly once" unsatisfiable; the no-git-binary/failed-read
+      arm undeclared against the closed DM-6 vocabulary; the source-resolution
+      fall-through resolved only in the plan; AC-12 conflates the `unavailable`
+      disposition with a status condition; I-1 needs a §16.1 row and an explicit
+      injected-runner shape. Reopened phases: specification, test_planning,
+      delivery_planning (never delivery). Remediate in that order, then re-run
+      dor_check (iteration 2).
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      PM reading of the lane-surface question (DoR judgement request): adding
+      optional groups and two reads to packages/core/src/contracts/install.ts and
+      the install domain/status modules does NOT exceed the owner's "B7 edits none
+      of the lifecycle core" statement. The section-5 core is the delivery
+      lifecycle's state fold/write transaction and the contract/state/workflow/
+      step/brief/blockers/decisions command families and their prompts; the install
+      family's own contract module is B7's declared surface. Recorded for the
+      reviewer at the PR.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the test plan reused ID prefixes (TC-SHELL, TC-LIFE, TC-GATE) that
+      delivered suites already own, and the spec/tests/TDR all stated a
+      "commit or revert, then rerun install" remedy that a commit cannot satisfy
+      (a commit moves HEAD off the running build). Both were cheap for the DoR gate
+      to catch and expensive if carried into delivery. Lesson: a test-plan author
+      must grep the repository for each family prefix before allocating TC IDs, and
+      a "remedy" that changes HEAD must name the rebuild it implies.
+    type: retro
+    date: "2026-12-03"
