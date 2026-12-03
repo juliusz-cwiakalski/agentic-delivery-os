@@ -8,7 +8,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-03T15:38:24.395Z }
   specification: { started: null, completed: 2026-12-03T16:51:14.739Z }
   test_planning: { started: null, completed: 2026-12-03T17:04:33.624Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-03T17:05:43.978Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -339,6 +339,33 @@ notes:
       bindings, seats, fixtures, suites, pages), because a carrier found only at
       plan time is a reopen."
     type: retro
+    date: "2026-12-03"
+  - text: "Delivery plan accepted at PM validation: chg-GH-435-plan.yaml v1.1,
+      schema delivery.plan.v1, tier full with 13 phases and 21 escalation
+      triggers, 348 declared entries of which 269 are unique (332 file entries /
+      255 unique and 16 folder entries / 14 unique), 59 paths shared across
+      phases each for a distinct edit. Ownership is exact and additive to 76 and
+      80: AC 1+12+6+15+2+6+3+14+4+7+0+6+0 = 76 and TC
+      1+12+6+18+1+7+4+17+4+5+0+5+0 = 80, each named by exactly one phase. Four
+      surfaces were derived by grep and then verified by content: the
+      prompt-required families 34 to 36 across 43 carriers that move in two
+      steps under the membership rule (contract joins in phase 4 at 34,
+      preflight in phase 8 at 35, sync last at 36); the roster 25 to 24 across
+      30 live files, 10 generated plugin files and 16 pages, with the seat rows
+      copying their base rows verbatim per profile; the error rows 9 to 25 with
+      the totals moving 186 to 202; and the contract surface, including the
+      pinned-empty scan.contracts the spec never mentioned. Twelve greps found
+      fifteen '25' candidates that are repositories, budget points,
+      false-positive rows, synthetic counts or milliseconds, and each is named
+      and excluded by content rather than by a vanish set. Phase 10 is delegated
+      to @toolsmith; phase 13 exits on the whole battery (pnpm test and pnpm
+      check), which is the T1 lesson. Both validations are green: plan validate
+      valid/readyForDevelopment and lint plan valid. D1 and D2 are closed by
+      spec v1.3; D4 is spec NG-11 and out of scope, with the removal proposed to
+      the owner as a follow-up work item. Two adaptations of the spec's order
+      are accepted: the command policy's pure decision lands with lint change in
+      phase 6 because step 5 consumes it, and the two-step membership above."
+    type: info
     date: "2026-12-03"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
