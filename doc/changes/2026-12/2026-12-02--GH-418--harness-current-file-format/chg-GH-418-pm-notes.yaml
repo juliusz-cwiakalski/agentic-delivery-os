@@ -20,7 +20,7 @@ phases:
   review_fix: { started: null, completed: 2026-12-03T14:08:03.568Z }
   quality_gates: { started: null, completed: 2026-12-03T14:40:02.730Z }
   dod_check: { started: null, completed: 2026-12-03T14:42:19.826Z }
-  pr_creation: { started: null, completed: null }
+  pr_creation: { started: null, completed: 2026-12-03T14:50:03.076Z }
 
 notes:
   - text: >-
@@ -1058,5 +1058,31 @@ notes:
       row, the unreferenced review-remediation arms, and the §3 matrix's
       pre-delivery `Pending` statuses are corrected in the test plan. No phase
       is reopened: no gap was found in a completed phase.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      PULL REQUEST CREATED — GH-418 PR #457,
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/457, base
+      `main-tools`, head `feat/GH-418/harness-current-file-format` at
+      `33d0ba2f1177f67ddc00173e84602d7c7115b75e`, open and not merged; title
+      `feat(GH-418): move agent and command definitions to the harness's current
+      file format`. Merge authority stays with the owner. PR-tail evidence:
+      `sync GH-418` answered `outcome=up-to-date`, `behind=false`,
+      `consumed=false` with `baseHead=ece89cdad`, so the no-work arm applied —
+      no gate re-run, no synced-head push and no CI read were part of that arm.
+      The branch had no upstream, so its first publication was a prerequisite of
+      the PR: the delivered push seam refused twice with `lanePush=failed` /
+      `cause=unclassified` (the seam discards git stderr), and a diagnostic raw
+      push identified the server-side cause — the `gh` OAuth token has no
+      `workflow` scope while the range updates `.github/workflows/ci.yml`
+      (commit `250d65a6b`), so GitHub rejected the receive. The reviewed head
+      was published over the owner's SSH-authenticated identity (operator remedy
+      outside the seam) at the identical sha; the remote ref now exists at
+      `33d0ba2f1`. At that head the commit-range gate was re-run by the PR step:
+      `PASS — 37 commits in range; 0 offending`. Two follow-ups recorded, not
+      fixed here: the push seam should surface git's own stderr instead of
+      collapsing every non-zero push to `unclassified`, and the lane credential
+      needs `workflow` scope for the seam path to publish a workflow-touching
+      range.
     type: info
     date: "2026-12-03"
