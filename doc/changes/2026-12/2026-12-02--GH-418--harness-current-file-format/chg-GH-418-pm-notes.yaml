@@ -813,3 +813,16 @@ notes:
       run here; the tree is handed to review iteration 2.
     type: info
     date: "2026-12-03"
+  - text: >-
+      PHASE-8 EVIDENCE CLARIFICATION (F-16), so the "only assertions withdrawn"
+      statement is exact. The 5 s wall-clock assertion left TC-GH418-010 in
+      `tests/checks/v1-frontmatter.test.ts`, as F-16 directs; the test keeps its
+      determinism and 45-file non-vacuity assertions, and the 5 s budget stays
+      verified by the battery duration-table row for TC-GH418-010 at lifecycle
+      phase 9. This phase therefore changes exactly three delivered assertions:
+      the two `./.opencode/...` help assertions dropped under the F-5 ruling
+      (replaced by one negative local-row check) and the one wall-clock
+      assertion moved under F-16. Nothing is loosened, skipped or allowlisted,
+      and no bypass flag was added.
+    type: info
+    date: "2026-12-03"
