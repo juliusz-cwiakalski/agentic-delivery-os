@@ -24,10 +24,10 @@ import { installDefinitionsEntriesOf, installDefinitionsRollupDigest } from "./i
 export const DEFINITIONS_SOURCE_DIRECTORIES = [".opencode/agents", ".opencode/commands"] as const;
 
 /** The delivered destination override (DEC-2, DEC-13). */
-export const DEFINITIONS_DESTINATION_OVERRIDE = "OPENCODE_GLOBAL_DIR";
+const DEFINITIONS_DESTINATION_OVERRIDE = "OPENCODE_GLOBAL_DIR";
 
 /** The home default, exactly as the shell scripts resolve it (DEC-13). */
-export const DEFINITIONS_DEFAULT_CONFIG_DIRECTORY = ".config/opencode";
+const DEFINITIONS_DEFAULT_CONFIG_DIRECTORY = ".config/opencode";
 
 /** The declared definitions destination: one root, two subdirectories. */
 export type DefinitionsDestination = {

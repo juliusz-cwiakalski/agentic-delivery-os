@@ -1536,8 +1536,6 @@ export {
  * disposition, the record group and its rollup digest, and the remedies.
  */
 export {
-  DEFINITIONS_DEFAULT_CONFIG_DIRECTORY,
-  DEFINITIONS_DESTINATION_OVERRIDE,
   DEFINITIONS_SOURCE_DIRECTORIES,
   type DefinitionsCopy,
   type DefinitionsCopyPlan,

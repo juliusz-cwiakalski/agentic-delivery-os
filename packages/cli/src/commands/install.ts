@@ -427,13 +427,13 @@ const definitionsStep = (input: {
   readonly record: InstallRecordRead;
   readonly dryRun: boolean;
 }): DefinitionsStepResult => {
-  const { runtime } = input;
+  const { runtime, running, record } = input;
   const destination = definitionsDestinationOf({
     homeDirectory: runtime.homeDirectory,
     environment: runtime.environment,
   });
-  const runningRevision = { commit: input.running.commit, dirty: input.running.dirty };
-  const readable = input.record.kind === "record" ? input.record.record : undefined;
+  const runningRevision = { commit: running.commit, dirty: running.dirty };
+  const readable = record.kind === "record" ? record.record : undefined;
   const existing = recordedDefinitionsOf(readable);
   const base = {
     destination: destination.root,

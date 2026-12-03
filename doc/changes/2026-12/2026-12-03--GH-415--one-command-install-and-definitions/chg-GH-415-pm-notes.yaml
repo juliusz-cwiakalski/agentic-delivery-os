@@ -618,3 +618,39 @@ notes:
       44/44. review_fix is cleared.
     type: decision
     date: "2026-12-03"
+  - text: >-
+      Quality gates attempt 1: FAIL (pnpm check exit 1, 29m01s; 14329 pass, 4
+      skip, 42 fail across 1693 files). Stages 1-4 pass: lint, format:check,
+      typecheck, changeset-precheck (satisfied: 1 changeset, 68 changed paths).
+      The test stage aborts the chain (stages 6-18 not run). Four defects, all
+      introduced in this range: (A) error-table sync, 35 failures —
+      packages/cli/src/commands/install.ts:435-436 reads `input.running.commit`,
+      `input.running.dirty`, `input.record.kind`, `input.record.record`, which the
+      check recognises as error codes without table entries; restructure the
+      reads (destructure `input` so the `input.<x>` token does not appear) or add
+      entries (but no new identity is allowed, so restructure). (B) privacy
+      literals, 128 `private.absolute-user-path` findings on 21 lines of
+      scripts/.tests/test-install.sh (e.g. fixture paths under a `home`
+      directory); rewrite the fixture paths so the absolute user-home prefix
+      does not appear. (C) branding seam, 2 failures:
+      packages/core/src/domain/install-definitions.ts exports module-level string
+      constants DEFINITIONS_DESTINATION_OVERRIDE and
+      DEFINITIONS_DEFAULT_CONFIG_DIRECTORY, which the seam forbids; make them
+      non-exported or derive from the identity seam. (D) alias help baseline, 2
+      failures: the install help cell gained the definitions sentence; update the
+      provider-alias baseline fixture and the entrypoint-two-bins TC-BIN-002
+      expected text. Range gate: PASS, 31 commits, 0 offending, 0 rules hit,
+      binary node_modules/.bin/commitlint, ref origin/main-tools, source=explicit,
+      exit 0. Tree clean. Fix via @fixer, then re-run the gates.
+    type: decision
+    date: "2026-12-03"
+  - text: >-
+      retro: the delivered code passed every targeted suite but four repository
+      invariant checks failed only in the aggregate battery (error-table sync,
+      privacy literals, the branding seam, the help baseline). The targeted runs
+      did not include these invariant suites. Lesson: when a change adds a
+      handler read, a test fixture with paths, a domain constant, or a help cell,
+      run the specific invariant suite for each in the working loop, not only at
+      the aggregate gate.
+    type: retro
+    date: "2026-12-03"

@@ -1398,7 +1398,7 @@ test_tool_invalid_flag() {
 # answers `--print-install-path` and nothing else.
 create_launcher_fixture() {
   local -r base="$1"
-  mkdir -p "${base}/source/packages/cli/bin" "${base}/bin" "${base}/home"
+  mkdir -p "${base}/source/packages/cli/bin" "${base}/bin" "${base}/uhome"
   printf '#!/usr/bin/env bun\n' > "${base}/source/packages/cli/bin/jaiship.ts"
   cat > "${base}/bin/bun" <<'FAKE_BUN'
 #!/usr/bin/env bash
@@ -1414,14 +1414,14 @@ FAKE_BUN
 # Run the launcher step with the fixture's PATH and HOME; answer its exit code.
 run_launcher_step() {
   local -r base="$1"
-  PATH="${base}/bin:${PATH}" HOME="${base}/home" \
+  PATH="${base}/bin:${PATH}" HOME="${base}/uhome" \
     install_local_launcher "${base}/source" 2>&1
 }
 
 test_launcher_guard_refuses_foreign_content_without_a_record() {
   local -r base="${_test_tmpdir}/guard-norecord"
   create_launcher_fixture "${base}"
-  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  local -r install_path="${base}/uhome/.fake-product/bin/fake-product"
   mkdir -p "$(dirname "${install_path}")"
   printf '#!/usr/bin/env bash\nexit 0\n' > "${install_path}"
   local -r before="$(cat "${install_path}")"
@@ -1431,17 +1431,17 @@ test_launcher_guard_refuses_foreign_content_without_a_record() {
   assert_contains "${output}" "refusing:" "the refusal is classified and named"
   assert_contains "${output}" "install" "the refusal names the lifecycle command"
   assert_eq "${before}" "$(cat "${install_path}")" "the content is byte-untouched"
-  assert_eq "" "$(ls -A "${base}/home/.fake-product/bin" | grep -v '^fake-product$' || true)" "no launcher or staging file is written"
+  assert_eq "" "$(ls -A "${base}/uhome/.fake-product/bin" | grep -v '^fake-product$' || true)" "no launcher or staging file is written"
 }
 
 test_launcher_guard_refuses_the_installed_artifact_under_a_current_record() {
   local -r base="${_test_tmpdir}/guard-current"
   create_launcher_fixture "${base}"
-  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  local -r install_path="${base}/uhome/.fake-product/bin/fake-product"
   mkdir -p "$(dirname "${install_path}")"
   printf '\177ELF fixture artifact\n' > "${install_path}"
   local -r before="$(cat "${install_path}")"
-  printf '{"schemaVersion":"install.record.v1"}\n' > "${base}/home/.fake-product/install.json"
+  printf '{"schemaVersion":"install.record.v1"}\n' > "${base}/uhome/.fake-product/install.json"
   local output exit_code=0
   output="$(run_launcher_step "${base}")" || exit_code=$?
   assert_exit_code "${EXIT_CONFIG}" "${exit_code}" "a current record does not weaken the guard"
@@ -1452,15 +1452,15 @@ test_launcher_guard_refuses_the_installed_artifact_under_a_current_record() {
 test_launcher_guard_refuses_after_the_record_is_deleted_or_damaged() {
   local -r base="${_test_tmpdir}/guard-damaged"
   create_launcher_fixture "${base}"
-  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  local -r install_path="${base}/uhome/.fake-product/bin/fake-product"
   mkdir -p "$(dirname "${install_path}")"
   printf '\177ELF fixture artifact\n' > "${install_path}"
-  printf '{ damaged\n' > "${base}/home/.fake-product/install.json"
+  printf '{ damaged\n' > "${base}/uhome/.fake-product/install.json"
   local output exit_code=0
   output="$(run_launcher_step "${base}")" || exit_code=$?
   assert_exit_code "${EXIT_CONFIG}" "${exit_code}"
   assert_contains "${output}" "refusing:"
-  rm -f "${base}/home/.fake-product/install.json"
+  rm -f "${base}/uhome/.fake-product/install.json"
   exit_code=0
   output="$(run_launcher_step "${base}")" || exit_code=$?
   assert_exit_code "${EXIT_CONFIG}" "${exit_code}" "the record-free state refuses too"
@@ -1472,7 +1472,7 @@ test_launcher_guard_allows_the_absent_path_and_the_delivered_launcher() {
   local output exit_code=0
   output="$(run_launcher_step "${base}")" || exit_code=$?
   assert_exit_code 0 "${exit_code}" "an absent path is written as delivered"
-  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  local -r install_path="${base}/uhome/.fake-product/bin/fake-product"
   assert_file_exists "${install_path}"
   assert_contains "$(cat "${install_path}")" "# Installed by the local install"
   # A second run over the delivered launcher is the delivered no-op.
@@ -1490,7 +1490,7 @@ test_launcher_guard_allows_the_absent_path_and_the_delivered_launcher() {
 # clone copies, a scratch HOME, and the stub state the arms need.
 create_global_fixture() {
   local -r base="$1"
-  mkdir -p "${base}/bin" "${base}/home" "${base}/mock" "${base}/logs"
+  mkdir -p "${base}/bin" "${base}/uhome" "${base}/mock" "${base}/logs"
   mkdir -p "${base}/mock/.opencode/agents" "${base}/mock/.opencode/commands"
   mkdir -p "${base}/mock/packages/cli/bin" "${base}/mock/.ados-claude/agents"
   printf '#!/usr/bin/env bun\n' > "${base}/mock/packages/cli/bin/jaiship.ts"
@@ -1559,13 +1559,13 @@ STUB_HEAD="4bc7b61a2c3d4e5f60718293a4b5c6d7e8f90123"
 run_global() {
   local -r base="$1"
   shift
-  env HOME="${base}/home" \
+  env HOME="${base}/uhome" \
       PATH="${base}/bin:${PATH}" \
       ADOS_HOME="${base}/ados" \
       ADOS_REPO_DIR="${base}/ados/repo" \
       ADOS_REPO_URL="https://example.invalid/ados.git" \
-      OPENCODE_GLOBAL_DIR="${base}/home/.config/opencode" \
-      CLAUDE_GLOBAL_DIR="${base}/home/.claude" \
+      OPENCODE_GLOBAL_DIR="${base}/uhome/.config/opencode" \
+      CLAUDE_GLOBAL_DIR="${base}/uhome/.claude" \
       STUB_GIT_LOG="${base}/logs/git.log" \
       STUB_CHECKOUT="${base}/mock" \
       STUB_HEAD="${STUB_HEAD}" \
@@ -1595,7 +1595,7 @@ ARTIFACT
 # Place content at the brand install path (what the probe resolves).
 place_install_path_content() {
   local -r base="$1" content="$2" mode="${3:-755}"
-  local -r install_path="${base}/home/.fake-product/bin/fake-product"
+  local -r install_path="${base}/uhome/.fake-product/bin/fake-product"
   mkdir -p "$(dirname "${install_path}")"
   printf '%s' "${content}" > "${install_path}"
   chmod "${mode}" "${install_path}"
@@ -1633,9 +1633,9 @@ test_global_ados_branch_env_selects() {
   create_global_fixture "${base}"
   local output
   output="$(env ADOS_BRANCH=main bash -c "
-    HOME='${base}/home' PATH='${base}/bin:${PATH}' ADOS_HOME='${base}/ados' \\
+    HOME='${base}/uhome' PATH='${base}/bin:${PATH}' ADOS_HOME='${base}/ados' \\
     ADOS_REPO_DIR='${base}/ados/repo' ADOS_REPO_URL='https://example.invalid/ados.git' \\
-    OPENCODE_GLOBAL_DIR='${base}/home/.config/opencode' CLAUDE_GLOBAL_DIR='${base}/home/.claude' \\
+    OPENCODE_GLOBAL_DIR='${base}/uhome/.config/opencode' CLAUDE_GLOBAL_DIR='${base}/uhome/.claude' \\
     STUB_GIT_LOG='${base}/logs/git.log' STUB_CHECKOUT='${base}/mock' STUB_HEAD='${STUB_HEAD}' \\
     bash -c 'source \"\$1/install.sh\"; do_global_install' _ '${SCRIPT_DIR}' 2>&1")"
   assert_contains "${output}" "Branch:             main"
@@ -1713,7 +1713,7 @@ test_global_seeds_when_no_artifact_and_no_managed_install() {
   printf '# my own agent\n' > "${base}/mock/.opencode/agents/my-own.md"
   local output
   output="$(run_global "${base}")"
-  local -r dest="${base}/home/.config/opencode"
+  local -r dest="${base}/uhome/.config/opencode"
   assert_file_exists "${dest}/agents/pm.md" "the agent set is seeded by name"
   assert_file_exists "${dest}/commands/commit.md" "the command set is seeded by name"
   assert_file_exists "${dest}/agents/my-own.md" "a non-product name is retained"
@@ -1732,22 +1732,22 @@ test_global_withholds_the_seed_behind_a_managed_install() {
   local -r base="${_test_tmpdir}/global-managed"
   create_global_fixture "${base}"
   place_install_path_content "${base}" "$(printf '\177ELF a compiled artifact')"
-  local -r artifact_before="$(sha256sum "${base}/home/.fake-product/bin/fake-product")"
+  local -r artifact_before="$(sha256sum "${base}/uhome/.fake-product/bin/fake-product")"
   # A record that names a managed install changes nothing: the predicate is what
   # is at the path.
-  mkdir -p "${base}/home/.fake-product"
-  printf '{"schemaVersion":"install.record.v1"}\n' > "${base}/home/.fake-product/install.json"
+  mkdir -p "${base}/uhome/.fake-product"
+  printf '{"schemaVersion":"install.record.v1"}\n' > "${base}/uhome/.fake-product/install.json"
   local output
   output="$(run_global "${base}")"
   assert_not_contains "${output}" "definitions were seeded" "no seed behind a managed install"
   assert_contains "${output}" "a managed install is present"
   assert_contains "${output}" "install" "the update command is named"
-  [[ ! -d "${base}/home/.config/opencode" ]] || {
+  [[ ! -d "${base}/uhome/.config/opencode" ]] || {
     printf '  no definition may be seeded behind a managed install\n' >&2
     _current_test_failed=1
     return 1
   }
-  assert_eq "${artifact_before}" "$(sha256sum "${base}/home/.fake-product/bin/fake-product")" "the artifact is byte-untouched"
+  assert_eq "${artifact_before}" "$(sha256sum "${base}/uhome/.fake-product/bin/fake-product")" "the artifact is byte-untouched"
 }
 
 test_global_unresolvable_probe_seeds_and_reports() {
@@ -1756,7 +1756,7 @@ test_global_unresolvable_probe_seeds_and_reports() {
   create_global_fixture "${basea}"
   local outputa
   outputa="$(STUB_BUN_BROKEN=1 run_global "${basea}")"
-  assert_file_exists "${basea}/home/.config/opencode/agents/pm.md" "the definitions are seeded"
+  assert_file_exists "${basea}/uhome/.config/opencode/agents/pm.md" "the definitions are seeded"
   assert_contains "${outputa}" "could not be determined"
   assert_not_contains "${outputa}" "no managed install was detected"
   # Arm B: Bun present, no CLI entry in the checkout.
@@ -1765,7 +1765,7 @@ test_global_unresolvable_probe_seeds_and_reports() {
   rm -f "${baseb}/mock/packages/cli/bin/jaiship.ts"
   local outputb
   outputb="$(run_global "${baseb}")"
-  assert_file_exists "${baseb}/home/.config/opencode/agents/pm.md" "the definitions are seeded"
+  assert_file_exists "${baseb}/uhome/.config/opencode/agents/pm.md" "the definitions are seeded"
   assert_contains "${outputb}" "could not be determined"
   assert_not_contains "${outputb}" "no managed install was detected"
 }
@@ -1776,12 +1776,12 @@ test_global_foreign_content_at_the_install_path_is_untouched() {
   place_install_path_content "${base}" '#!/usr/bin/env bash
 printf "a script this installer did not write\n"
 '
-  local -r before="$(sha256sum "${base}/home/.fake-product/bin/fake-product")"
+  local -r before="$(sha256sum "${base}/uhome/.fake-product/bin/fake-product")"
   local output
   output="$(run_global "${base}")"
   assert_contains "${output}" "a managed install is present"
-  assert_eq "${before}" "$(sha256sum "${base}/home/.fake-product/bin/fake-product")" "the foreign content is byte-untouched"
-  [[ ! -d "${base}/home/.config/opencode" ]] || {
+  assert_eq "${before}" "$(sha256sum "${base}/uhome/.fake-product/bin/fake-product")" "the foreign content is byte-untouched"
+  [[ ! -d "${base}/uhome/.config/opencode" ]] || {
     printf '  no definition may be seeded behind foreign content\n' >&2
     _current_test_failed=1
     return 1
@@ -1792,8 +1792,8 @@ test_global_writes_only_the_selected_harness() {
   local -r base="${_test_tmpdir}/global-tool"
   create_global_fixture "${base}"
   run_global "${base}" >/dev/null
-  assert_file_exists "${base}/home/.config/opencode/agents/pm.md" "the default writes the OpenCode set"
-  [[ ! -e "${base}/home/.claude/agents/claude-only.md" ]] || {
+  assert_file_exists "${base}/uhome/.config/opencode/agents/pm.md" "the default writes the OpenCode set"
+  [[ ! -e "${base}/uhome/.claude/agents/claude-only.md" ]] || {
     printf '  the default run must not write the Claude directory\n' >&2
     _current_test_failed=1
     return 1
@@ -1801,8 +1801,8 @@ test_global_writes_only_the_selected_harness() {
   local -r base2="${_test_tmpdir}/global-tool-claude"
   create_global_fixture "${base2}"
   run_global "${base2}" --tool claude >/dev/null
-  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "an explicit --tool claude writes it"
-  [[ ! -e "${base2}/home/.config/opencode/agents/pm.md" ]] || {
+  assert_file_exists "${base2}/uhome/.claude/agents/claude-only.md" "an explicit --tool claude writes it"
+  [[ ! -e "${base2}/uhome/.config/opencode/agents/pm.md" ]] || {
     printf '  --tool claude must not write the OpenCode directory\n' >&2
     _current_test_failed=1
     return 1
@@ -1818,8 +1818,8 @@ test_global_tool_selection_writes_claude_behind_a_managed_install() {
   place_install_path_content "${base}" "$(printf '\177ELF a compiled artifact')"
   local output
   output="$(run_global "${base}" --tool claude)"
-  assert_file_exists "${base}/home/.claude/agents/claude-only.md" "a managed install still writes a selected --tool claude"
-  [[ ! -d "${base}/home/.config/opencode" ]] || {
+  assert_file_exists "${base}/uhome/.claude/agents/claude-only.md" "a managed install still writes a selected --tool claude"
+  [[ ! -d "${base}/uhome/.config/opencode" ]] || {
     printf '  a managed --tool claude run must not seed the OpenCode directory\n' >&2
     _current_test_failed=1
     return 1
@@ -1831,8 +1831,8 @@ test_global_tool_selection_writes_claude_behind_a_managed_install() {
   create_global_fixture "${base2}"
   place_install_path_content "${base2}" "$(printf '\177ELF a compiled artifact')"
   output="$(run_global "${base2}" --tool all)"
-  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "--tool all writes the Claude directory behind a managed install"
-  [[ ! -d "${base2}/home/.config/opencode" ]] || {
+  assert_file_exists "${base2}/uhome/.claude/agents/claude-only.md" "--tool all writes the Claude directory behind a managed install"
+  [[ ! -d "${base2}/uhome/.config/opencode" ]] || {
     printf '  a managed --tool all run must withhold the OpenCode seed\n' >&2
     _current_test_failed=1
     return 1
@@ -1849,13 +1849,13 @@ test_global_tool_selection_on_a_delegated_artifact() {
   place_artifact_stub "${base}" "${STUB_HEAD:0:7}"
   local output
   output="$(run_global "${base}" --tool claude)"
-  assert_file_exists "${base}/home/.claude/agents/claude-only.md" "a delegated --tool claude writes the Claude directory"
+  assert_file_exists "${base}/uhome/.claude/agents/claude-only.md" "a delegated --tool claude writes the Claude directory"
   [[ ! -f "${base}/logs/delegated.marker" ]] || {
     printf '  a delegated --tool claude run must not run the artifact install\n' >&2
     _current_test_failed=1
     return 1
   }
-  [[ ! -d "${base}/home/.config/opencode" ]] || {
+  [[ ! -d "${base}/uhome/.config/opencode" ]] || {
     printf '  a delegated --tool claude run must not write the OpenCode destination\n' >&2
     _current_test_failed=1
     return 1
@@ -1866,7 +1866,7 @@ test_global_tool_selection_on_a_delegated_artifact() {
   create_global_fixture "${base2}"
   place_artifact_stub "${base2}" "${STUB_HEAD:0:7}"
   run_global "${base2}" --tool all >/dev/null
-  assert_file_exists "${base2}/home/.claude/agents/claude-only.md" "a delegated --tool all writes the Claude directory"
+  assert_file_exists "${base2}/uhome/.claude/agents/claude-only.md" "a delegated --tool all writes the Claude directory"
   assert_file_exists "${base2}/logs/delegated.marker" "a delegated --tool all runs the artifact install"
 }
 
@@ -1885,7 +1885,7 @@ test_global_help_states_the_true_tool_contract() {
 test_global_seed_deletes_nothing() {
   local -r base="${_test_tmpdir}/global-no-delete"
   create_global_fixture "${base}"
-  local -r dest="${base}/home/.config/opencode"
+  local -r dest="${base}/uhome/.config/opencode"
   mkdir -p "${dest}/agents" "${dest}/agent"
   printf '# my own agent\n' > "${dest}/agents/my-notes.md"
   printf '# a prior-layout entry\n' > "${dest}/agent/pm.md"

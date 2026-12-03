@@ -4092,8 +4092,6 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "writeProfileText",
   ],
   "core/src/domain/install-definitions.ts": [
-    "DEFINITIONS_DEFAULT_CONFIG_DIRECTORY",
-    "DEFINITIONS_DESTINATION_OVERRIDE",
     "DEFINITIONS_SOURCE_DIRECTORIES",
     "definitionsDestinationOf",
     "definitionsDispositionOf",
