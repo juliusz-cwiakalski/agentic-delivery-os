@@ -38,7 +38,7 @@
 #     repository or under an ancestor `.opencode`, and never consults
 #     `os.tmpdir()` unchecked. Every phase-4 and phase-6 fixture line sets
 #     `TMPDIR=/tmp` and creates its scratch with `mktemp -d -p /tmp`,
-#     because this lane exports `TMPDIR` inside the checkout; a line proves
+#     because the delivery lane's gate convention sets `TMPDIR` inside the checkout (`TMPDIR=$PWD/tmp/tmpdir`, as the iteration-2 review observed); a line proves
 #     the rejection with a root under the checkout. The ancestor check is in
 #     the phase-4 and phase-6 exit criteria.
 #   - F4 (minor): the comparator's FOURTH input is the definition bodies
@@ -624,7 +624,7 @@
 # phase-4 smoke lines and the phase-6 fixture lines do the opposite, by N8:
 # each sets `TMPDIR=/tmp` explicitly and creates its scratch with
 # `mktemp -d -p /tmp`, and passes `--scratch` or `--project` under `/tmp`,
-# because this lane exports `TMPDIR` inside the checkout and a project there
+# because the delivery lane's gate convention sets `TMPDIR` inside the checkout (`TMPDIR=$PWD/tmp/tmpdir`, as the iteration-2 review observed) and a project there
 # has the checkout's `.opencode` as an ancestor. `pnpm test`
 # is the whole battery and
 # `pnpm check` contains it: neither runs inside a plan phase; `pnpm check`
@@ -1440,8 +1440,9 @@ phases:
     # V2 key read as V2, exit 1 on the declared block), the missing-binary
     # arm (exit 2), the `--allow-skip` arm (exit 0) and the exit-3 stub
     # arm. Every fixture line sets `TMPDIR=/tmp` and creates its scratch
-    # with `mktemp -d -p /tmp`: this lane exports `TMPDIR` inside the
-    # checkout, where the runner must refuse to work (N8). This is
+    # with `mktemp -d -p /tmp`: the delivery lane's gate convention sets
+    # `TMPDIR` inside the checkout (`TMPDIR=$PWD/tmp/tmpdir`), where the
+    # runner must refuse to work (N8). This is
     # evidence, not the case: TC-GH418-017 and TC-GH418-018 stay phase
     # 6's, with the full oracle on the committed evidence. The smoke writes
     # its artifact under `tmp/tmpdir/agent-resolution/` only; nothing is
@@ -1509,8 +1510,8 @@ phases:
       # THE SMOKE RUN of the runner on the converted tree, on the reference
       # host (revision 1.2, finding 5; revision 1.3, findings 2, 3 and 9).
       # Every fixture line sets TMPDIR=/tmp and creates its scratch with
-      # `mktemp -d -p /tmp`, because this lane exports TMPDIR inside the
-      # checkout and the runner rejects a root there (N8). The harness is
+      # `mktemp -d -p /tmp`, because the delivery lane's gate convention sets
+      # `TMPDIR` inside the checkout and the runner rejects a root there (N8). The harness is
       # present and inside the window first.
       - 'v=$(opencode --version 2>&1 | head -n 1) && echo "$v" && echo "$v" | grep -q -E "v?2\.(3|2)\.[0-9]+"'
       # The scratch-root rule (finding 3), which needs no harness: a root
@@ -1623,7 +1624,7 @@ phases:
     # phase-4 smoke run was evidence for every arm). No code is authored
     # here. The runner of N8 resolves `opencode --standalone debug agents`
     # in an isolated scratch project under the SCRATCH ROOT (`--scratch`,
-    # default `/tmp`; this lane exports `TMPDIR` inside the checkout, so
+    # default `/tmp`; the delivery lane's gate convention sets `TMPDIR` inside the checkout (`TMPDIR=$PWD/tmp/tmpdir`, as the iteration-2 review observed), so
     # every fixture line sets `TMPDIR=/tmp` and creates its scratch with
     # `mktemp -d -p /tmp`, and the runner rejects a root inside the
     # repository or under an ancestor `.opencode` with exit 3) against the
@@ -1754,7 +1755,7 @@ phases:
       - 'git diff --exit-code -- .opencode .ados-claude scripts tests packages .github package.json && ! test -e .opencode/agents/control.md'
       - 'git diff --check'
     exitCriteria:
-      - "the acceptance run exits 0 without `--allow-skip` on a harness inside the pinned `2.3` plus `2.2` window, with every scratch root under `/tmp` (no scratch is created under the checkout: this lane exports `TMPDIR` there), and the scratch-root rule holds: a `--scratch` root inside the repository and a `--project` that is the checkout are each rejected with exit 3 before anything is written, so no project ever has the checkout's `.opencode` as an ancestor; under the control-block oracle (AC-10 of the 24) the synthetic `control` resolves exactly the 4-rule default prefix and the 2-rule harness-fixed tail (`browser`, `skill browser`); all 25 golden ids resolve and the resolved id set is a subset of those 25, `control` and the 7 named built-ins; for each of the 8 declaration-bearing agents `resolved.slice(0,4)` and `resolved.slice(4+N)` equal the control's prefix and tail and `resolved.slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization; for the other 17 the whole array equals the control's; `mode` equals the golden, `hidden` equals the golden value or is absent and so `false`, `steps` equals the golden, and the trimmed `system` equals the trimmed body of the definition copied into the scratch project; no process with its working directory or command line under a scratch root survives the run (TC-GH418-017, RSK-2)"
+      - "the acceptance run exits 0 without `--allow-skip` on a harness inside the pinned `2.3` plus `2.2` window, with every scratch root under `/tmp` (no scratch is created under the checkout: the delivery lane's gate convention sets `TMPDIR` to `$PWD/tmp/tmpdir`), and the scratch-root rule holds: a `--scratch` root inside the repository and a `--project` that is the checkout are each rejected with exit 3 before anything is written, so no project ever has the checkout's `.opencode` as an ancestor; under the control-block oracle (AC-10 of the 24) the synthetic `control` resolves exactly the 4-rule default prefix and the 2-rule harness-fixed tail (`browser`, `skill browser`); all 25 golden ids resolve and the resolved id set is a subset of those 25, `control` and the 7 named built-ins; for each of the 8 declaration-bearing agents `resolved.slice(0,4)` and `resolved.slice(4+N)` equal the control's prefix and tail and `resolved.slice(4,4+N)` equals the golden's `expectedRules` after `~` normalization; for the other 17 the whole array equals the control's; `mode` equals the golden, `hidden` equals the golden value or is absent and so `false`, `steps` equals the golden, and the trimmed `system` equals the trimmed body of the definition copied into the scratch project; no process with its working directory or command line under a scratch root survives the run (TC-GH418-017, RSK-2)"
       - "the golden-anchored mutation `--mutate reviewer webfetch '*' deny` exits 1 naming `reviewer` and the rule with the committed golden byte-identical; a non-matching `--mutate` target exits 3; arm 3a (the singular `permission:` array) exits 1 naming the missing roster agent before any permission comparison, and arm 3b (the base V1 file with `tools` beside the V2 key `request`) exits 1 on the declared block naming `reviewer` and `read|*|allow`, because the harness read that file as V2 and ignored `tools`; the missing-binary arm exits 2 with `agent-resolution: harness binary not found`; with `--allow-skip` it exits 0 and prints a skip reason; the infrastructure arm exits 3, and exits 3 again under `--allow-skip`; no mismatch arm exits 0 and no infrastructure arm is reported as a mismatch (AC-11 of the 24, TC-GH418-018, NFR-6)"
       - "`reference-host-resolution.json` and `reference-host-resolution.md` are committed in the change folder and are exactly the acceptance run's output: the pair was preserved under `tmp/tmpdir/gh418-acceptance/` and copied from it immediately after the acceptance run and its process check, before the negative arms ran, and the closing `cmp` finds the committed pair byte-identical to that preserved copy; no other invocation's output is committed; the pair carries the harness version, the run date, the invocation (`opencode --standalone debug agents`), the scratch roots and the control block, its `builtins` are within the 7 named ids, and every recorded declared block equals the golden; the 25 ids equal the `.opencode/agents` basenames; the duration is recorded in a pm-notes `notes:` entry (DM-5)"
       - "no tracked file outside the two evidence files changed in this phase, the golden is untouched and the checkout never received a `control.md`; no fixture code was edited here (a defect found by the run is a phase-4 reopen through `@pm`, never a phase-6 patch); no `pnpm test` or `pnpm check` ran"
