@@ -4,7 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365"]
+  related_changes: ["GH-365", "GH-415"]
+  related_decisions: ["TDR-0084"]
 ---
 # Local Install, Delivery, and Re-Install
 
@@ -35,10 +36,11 @@ This guide describes the operator cadence the tool exists to make possible — *
    command installs both the binary and the OpenCode agent and command
    definitions from one verified revision. `jaiship install status` reports the
    definitions condition (`current`, `stale`, `modified`, `unknown`, or
-   `absent`) and names the command that updates them (`jaiship install` from the
-   build at the running revision). The definitions destination is
+   `absent`) and names the command that updates them: run `<binary> install`
+   from the build at the running revision (for example `jaiship install` from
+   the artifact you built). The definitions destination is
    `OPENCODE_GLOBAL_DIR` when set, otherwise `<home>/.config/opencode`, with
-   `agents/` and `commands/`. The step copies **by name and deletes nothing**:
+   `agents/` and `commands/`. The step copies by name and deletes nothing:
    each product file is compared with its same-named entry, only differing
    content is written (staged and renamed), and a file the build does not ship is
    never changed or removed. The source is accepted only when it is the
@@ -68,6 +70,8 @@ An install requires a running artifact that carries an **injected build identity
 ## Upgrade
 
 **Upgrade is installing a different compiled artifact.** You build (or receive) an artifact, run *it*, and the artifact installs itself. Nothing downloads, nothing builds, nothing mutates in place. Both identities are reported — the previous one from the record and the slot, the new one from the running artifact — and `jaiship --version` and `jaiship install status` agree afterwards. Re-installing the same artifact is a **no-op by artifact agreement**: the destination's *content* is compared with the running artifact's, and when they agree the run stops with no staged copy, no rename, no slot swap, and no daemon action. A rebuild of the same commit is a different artifact (a different build instant), so it is an upgrade, not a no-op.
+
+A host that installed before the definitions step existed gains the definitions on its next `install`: the run adopts or replaces a set the shell installer may have seeded and records its revision in the install record. `jaiship install status` then reports the definitions condition against the running build — `current`, `stale`, `modified`, `unknown`, or `absent` — and names the command that updates them. An artifact-agreement run that finds the destination definitions already `current` writes nothing; one that finds differing definitions writes only those and reconciles the record in place.
 
 The replace is atomic: the running artifact's bytes are staged beside the destination, verified as a complete executable copy, the displaced artifact is moved into the single rollback slot, the staged copy is renamed into place, and the record is written last. At every instant a runnable artifact exists at a known path. A failure leaves the previous install working and a re-run of `install` recovers.
 
@@ -119,7 +123,7 @@ One owner per artifact class:
 The shell installer's global mode follows the declared default branch
 `main-tools` and reports the branch and commit it used; `--branch main`
 selects the public baseline (the installer's environment override selects the
-same way; `scripts/install.sh --help` names it).
+same way; `scripts/install.sh --help` states the default branch main-tools and how to select main).
 
 The compatibility alias (`delivery-os`) keeps its delivered behaviour with one declared divergence: it composes the `install` family for parity and refuses every lifecycle entry point with `install.identity.not-owning` — the alias does not own installation; run the lifecycle through the installed product binary.
 

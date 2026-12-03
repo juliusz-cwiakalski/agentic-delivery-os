@@ -16,7 +16,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-03T17:59:01.383Z }
   dor_check: { started: null, completed: 2026-12-03T18:13:57.877Z }
   delivery: { started: null, completed: 2026-12-03T18:53:46.321Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-03T19:08:22.283Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -498,5 +498,34 @@ notes:
       the pull request against main-tools belongs to lifecycle phase 11 and is
       not created by this phase; TDR-0084 stays Proposed for the owner's
       acceptance at that pull request.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Phase 7 (system_spec_update) doc-sync outcome: 9 current-truth pages
+      reconciled — feature-install-lifecycle.md (§1, §3.4-3.7, §3.9, §3.13,
+      §3.14, §4.1, §4.2, §5-§8, including the agreement-run write, the two added
+      git reads, the git-unreadable arm, the one destination derivation without
+      XDG, the five conditions, the dispositions and the token-prefix
+      delegation), feature-agents-and-commands.md, feature-doc-distribution-
+      marker.md, feature-cli-entrypoint.md, doc/guides/local-install.md,
+      doc/guides/opencode-agents-and-commands-guide.md,
+      doc/guides/onboarding-existing-project.md (the transient: both one-liners
+      now main-tools, `--branch main` selects the baseline, the unconditional
+      definitions claim replaced by the gated seed/one-command language),
+      doc/overview/glossary.md, and doc/00-index.md. Focused gates green:
+      test-install 79/79, install-lifecycle-docs 10/0, doc-conformance 66/0,
+      vocabulary-prose 0 unlisted, forbidden-literals 0, doc-distribution no
+      drift, plus install-ownership-split/launcher-installer/dryrun/destination-
+      equality. No documentation gap remains.
+    type: info
+    date: "2026-12-03"
+  - text: >-
+      Non-doc residual surfaced by doc-sync, to fix before quality gates:
+      tests/checks/identity-docs.test.ts:69 hardcodes RAW_URL_DEFAULT as
+      .../agentic-delivery-os/main and asserts the installer help emits it; the
+      delivered scripts/install.sh now emits main-tools, so that suite reads 12
+      pass / 1 fail. It is a test pin, outside the doc-syncer write root; fix
+      the constant to main-tools (and any sibling `.../main/` raw-URL pin) and
+      re-run the suite.
     type: info
     date: "2026-12-03"
