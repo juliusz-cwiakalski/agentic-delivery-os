@@ -68,7 +68,7 @@ export type InstallDefinitionsDestinationRead = {
 };
 
 /** The one remedy a non-`current` condition names: the update command (DM-4). */
-export const definitionsRemedyOf = (invokedIdentity: string): string =>
+export const definitionsStatusRemedyOf = (invokedIdentity: string): string =>
   `run \`${invokedIdentity} install\` from the build at the running revision; when no ` +
   "definitions source is available to the installed binary, bootstrap with " +
   "`scripts/install.sh --global` from a clone, then rebuild and install";
@@ -95,7 +95,7 @@ export const definitionsConditionOf = (input: {
     ...destination.listedAgents.map((name) => `agents/${name}`),
     ...destination.listedCommands.map((name) => `commands/${name}`),
   ]);
-  const remedy = definitionsRemedyOf(input.invokedIdentity);
+  const remedy = definitionsStatusRemedyOf(input.invokedIdentity);
   const base = {
     recordedRevision: group?.revision ?? null,
     runningRevision,

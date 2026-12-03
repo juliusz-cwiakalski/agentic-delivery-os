@@ -7,12 +7,49 @@
  */
 import type {
   BrandIdentity,
+  InstallDefinitionsOutcome,
+  InstallDefinitionsStatusGroup,
   InstallOutcome,
   InstallStatusPayload,
 } from "@delivery-os/core/contracts";
 
 const pathLines = (label: string, paths: readonly string[]): readonly string[] =>
   paths.length === 0 ? [`${label}: none`] : paths.map((path) => `${label}: ${path}`);
+
+/** The short form of a revision: seven characters with a `-dirty` suffix. */
+const shortRevision = (commit: string, dirty: boolean): string =>
+  `${commit.slice(0, 7)}${dirty ? "-dirty" : ""}`;
+
+/** The one definitions line an outcome prints, beside the artifact's lines (F-8). */
+const definitionsOutcomeLine = (definitions: InstallDefinitionsOutcome): readonly string[] => [
+  `definitions: ${definitions.disposition} — ${definitions.destination} ` +
+    `(${String(definitions.agents)} agents, ${String(definitions.commands)} commands` +
+    `${definitions.sourceRevision === undefined ? "" : `, revision ${shortRevision(definitions.sourceRevision.commit, definitions.sourceRevision.dirty)}`})`,
+  ...(definitions.offending === undefined || definitions.offending.length === 0
+    ? []
+    : [`definitions-offending: ${definitions.offending.join(", ")}`]),
+  ...(definitions.blocked === undefined || definitions.blocked.length === 0
+    ? []
+    : [`definitions-blocked: ${definitions.blocked.join(", ")}`]),
+];
+
+/** The definitions group of a status report: one condition line, one remedy line. */
+const definitionsStatusLines = (definitions: InstallDefinitionsStatusGroup): readonly string[] => [
+  `definitions: ${definitions.condition} — ${definitions.destination} ` +
+    `(${String(definitions.agents)} agents, ${String(definitions.commands)} commands)`,
+  `definitions-revision: recorded ${
+    definitions.recordedRevision === null
+      ? "none"
+      : shortRevision(definitions.recordedRevision.commit, definitions.recordedRevision.dirty)
+  } running ${shortRevision(definitions.runningRevision.commit, definitions.runningRevision.dirty)}`,
+  ...(definitions.differing === undefined || definitions.differing.length === 0
+    ? []
+    : [`definitions-differing: ${definitions.differing.join(", ")}`]),
+  ...(definitions.blocked === undefined || definitions.blocked.length === 0
+    ? []
+    : [`definitions-blocked: ${definitions.blocked.join(", ")}`]),
+  ...(definitions.remedy === undefined ? [] : [`definitions-remedy: ${definitions.remedy}`]),
+];
 
 /** Render the `install status` report in its declared deterministic order. */
 export const renderInstallStatus = (payload: Record<string, unknown>): string => {
@@ -36,6 +73,7 @@ export const renderInstallStatus = (payload: Record<string, unknown>): string =>
     `path-block: ${
       report.pathBlock === null ? "none" : `${report.pathBlock.file} (${report.pathBlock.marker})`
     }`,
+    ...(report.definitions === undefined ? [] : definitionsStatusLines(report.definitions)),
   ];
   if (report.stateFormat !== undefined) {
     lines.push(`state-format: accepted ${report.stateFormat.accepted}`);
@@ -76,6 +114,7 @@ export const renderInstallOutcome = (outcome: InstallOutcome): string => {
           })`,
         ]),
     `daemon: ${outcome.daemon}`,
+    ...(outcome.definitions === undefined ? [] : definitionsOutcomeLine(outcome.definitions)),
     ...outcome.advisories,
     ...(outcome.pathBlock === undefined
       ? []

@@ -295,3 +295,23 @@ notes:
       lifecycle core" statement; it is surfaced for the reviewer at the PR.
     type: info
     date: "2026-12-03"
+  - text: >-
+      Plan phase 1 complete (commit fa16fa29f43a1d5a0355acf73f43fbf9c0e486a1):
+      contracts, the record group with its tolerant parse and rollup digest, the
+      five-condition status computation, the two local git reads, and one minor
+      changeset for the five fixed packages. Tests: pnpm typecheck exit 0;
+      bun test tests/behaviour/install-record.test.ts + install-compatibility +
+      install-replace 34 pass/0 fail; structure port-contract-inventory +
+      content-inventory + install-conformance + install-composition-absence +
+      checks/install-error-domain + checks/decision-record 60 pass/0 fail;
+      changeset-precheck scripts/checks/changeset-precheck.ts exit 0
+      (satisfied); changeset-precheck + changeset-additivity 25 pass/0 fail;
+      pnpm check:boundaries exit 0; scripts/checks/new-code-naming.ts exit 0;
+      pnpm lint exit 0; pnpm format:check exit 0; git diff --check exit 0. One
+      deviation, declared: packages/core/src/contracts/index.ts was edited (the
+      contracts subpath barrel) so the new contract types resolve for
+      @delivery-os/core/contracts consumers; it is the same barrel class the plan
+      declares conditionally for packages/core/src/index.ts, and the commit
+      primitive reported it as scopeDrift (a scope omission, not a new area).
+    type: info
+    date: "2026-12-03"

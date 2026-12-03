@@ -72,6 +72,8 @@ export type InstallRuntimeOptions = {
   readonly runningArtifactPath: string;
   readonly identity?: InstallArtifactIdentity;
   readonly git?: InstallGitRead;
+  /** A per-directory topology read (GH-415); wins over `git` when supplied. */
+  readonly checkoutRead?: (directory: string) => InstallGitRead;
   /** The injected current-commit read (GH-415 DM-7); absent is `unreadable`. */
   readonly commitRead?: (directory: string) => InstallGitCommitRead;
   /** The injected path-scoped status read (GH-415 DM-7); absent is `unreadable`. */
@@ -106,7 +108,10 @@ export const createInstallRuntime = (options: InstallRuntimeOptions): InstallRun
   clock: { nowIso: () => "2026-11-18T12:05:00.000Z" },
   fs: options.fs ?? createNodeInstallFilePort(),
   git: {
-    readCheckout: () => options.git ?? { kind: "unbound" },
+    readCheckout: (directory) =>
+      options.checkoutRead === undefined
+        ? (options.git ?? { kind: "unbound" })
+        : options.checkoutRead(directory),
     readCommit: (directory) =>
       options.commitRead === undefined
         ? { kind: "unreadable", reason: "no commit read is injected" }

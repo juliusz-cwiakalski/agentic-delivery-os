@@ -1530,6 +1530,32 @@ export {
   judgeStateRoot,
   type StateRootObservation,
 } from "./domain/install-compatibility.js";
+/**
+ * The definitions step's pure rules (GH-415 F-1..F-7, F-11; DM-1..DM-7): the
+ * two-rung destination, the source resolution order, the by-name copy plan, the
+ * disposition, the record group and its rollup digest, and the remedies.
+ */
+export {
+  DEFINITIONS_DEFAULT_CONFIG_DIRECTORY,
+  DEFINITIONS_DESTINATION_OVERRIDE,
+  DEFINITIONS_SOURCE_DIRECTORIES,
+  type DefinitionsCopy,
+  type DefinitionsCopyPlan,
+  type DefinitionsDestination,
+  type DefinitionsSourceResolution,
+  definitionsDestinationOf,
+  definitionsDispositionOf,
+  definitionsGroupMatches,
+  definitionsGroupOf,
+  definitionsRemedyOf,
+  definitionsSourceDirectoriesOf,
+  planDefinitionsCopy,
+  recordedDefinitionsOf,
+  resolveDefinitionsSource,
+  shortCommit,
+  shortRevisionOf,
+  stableCheckoutOf,
+} from "./domain/install-definitions.js";
 export {
   detectPriorNamespace,
   MIGRATION_ROOT_CLASSES,
@@ -1626,7 +1652,7 @@ export {
 export {
   assembleInstallStatus,
   definitionsConditionOf,
-  definitionsRemedyOf,
+  definitionsStatusRemedyOf,
   type InstallDefinitionsDestinationRead,
   identityOfRecord,
   recordStateOf,
