@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "pre-migration-body-hashes.v1",
+  "commit": "ece89cdad",
+  "algorithm": "sha256",
+  "capturedAt": "2026-12-03",
+  "method": "git show <commit>:<singular path>, parse the frontmatter after the first --- line up to the closing --- line, sha256 the text after that closing line",
+  "bodies": {
+    "agents": {
+      "bootstrapper": "8a27422ae5ce69ead0bdabc3809953b0ceb97400ac71801fd146859681113bf7",
+      "ceo": "683a0131ae854534938a66210116e98be43b074a475a9b05adab73d5bba2021f",
+      "ceo-assistant": "588fd4b5c5f8ce93900b6af262c65a97afe512222d9a235154b982fb3b4c898e",
+      "coder": "aed49abeca1487ef1745d5557e9f1ce3971a25e2d817ee42fa1ce10925836e3c",
+      "committer": "163aeb37a0bdc5bc2db64d1cef43e718640c8095c85658b270f6497d1435bf35",
+      "decision-advisor": "3a7b57aef7437ad37f3c7af93a383139a4a3a15a07761983c79f6ea852268b38",
+      "decision-critic": "d270bac6d663b296c1e3301e52eb0ab040a05e3f8672f97e9cad06eb04c833bb",
+      "designer": "a59a17076da83af90760e3c59999584d7f932c1a59ffbd6920b7fc21cf105665",
+      "doc-syncer": "a9bc8d08ec0dd1c19df76e3897c75f3f290323e997eb4b04a3657b1815229d8f",
+      "editor": "51a19c5d5e2e8f19fa614b2a1f5f4740e0a7839fb55eca6a8b38173784a3d8d8",
+      "external-researcher": "1243a33da345314df7db79d8d96aba5b72e5a8abf6c54a006cde9fb54c0acb66",
+      "fixer": "b474fd13030d7cf5a361c0214b9e0bc5eb8f16794a33ad4a07966798eda4d61c",
+      "image-generator": "555f905a3745cbb10ae34276b47db1b45df67a5fa2b5a3e39bc9b7bb7cb0f88c",
+      "image-reviewer": "01b195eefebd5399fd10fbccddc7d8d8ed0a6fe1671d95254c2816874857ef7c",
+      "meeting-organizer": "d8551dbc3a1c454924681267b42eb66f199b4c6e80d94dbdc9fe4ff17b684b22",
+      "plan-writer": "851f88d1eb70b78eb4acda98df8facd7acb7c4084f4ac5fe93c56b935244d951",
+      "pm": "e8baf0d3cac096ca81a357b06cc4407649e6af6d624380f2876b4a128d52b7b6",
+      "pr-manager": "51036d4c530eddc1c9a676479833303dff743dc5464b4c7656cbafc7b485ff81",
+      "readiness-reviewer": "31e4fe9ec2f93b0cb731d35c43be3c4264e7754477336aaabc239dc2d3b04f06",
+      "review-feedback-applier": "8e20d0a0d010e9d3df6c8082d2680f9afa2a1d697ffd1521ab341c0a46bb2308",
+      "reviewer": "7f19f651a66aef29ef956ca6b038af4113045199921673b8912a50e17b91dedc",
+      "runner": "065bcff8f238cc065792d20cb4c908a584e505000c6b3022cf78cf08f6607284",
+      "spec-writer": "66aa18cca50ac472bcfd1b893ace8031c3c5f64af57da2d4a5aa6543c6f5b0cd",
+      "test-plan-writer": "b9e354bcd501d2d40b427f2d43ff6c6cbb2bd9e0e8810e765d0ac5201eae61db",
+      "toolsmith": "0d091aedd45809e6261a4ad582e356fdefec3df1e4683c950b22a3b560ec9df9"
+    },
+    "commands": {
+      "apply-review-feedback": "48b761e3e0d6c548a0d5793a1a0a4d327b711e1d602841e4371865ed4f2324a2",
+      "bootstrap": "d52ca3dbf39fb58a6adcc1d6942c1fd2a26e3e4025e263ba60d0fd5e3c455754",
+      "check": "49d34e99d13791b1a29b532167b9f4a8f2362ebf50c0c9bb827088f8278d85c3",
+      "check-fix": "e8da4e0c51bb5708c854f82cf88790d0ed50e520487bf62e95d058d678bcebbc",
+      "check-readiness": "fd42d136a5cf208c5128ab91932c7f39208dc44f40046df48560f0740fdaa03a",
+      "commit": "2404fe110a65443d1d8f430c517204defaeec3ac0c876d22a3ce121107456228",
+      "design": "5c8d8bac6d1d670082e26a0f598b6ed223c1025cd899dc669eb9920db76ea22d",
+      "plan-change": "b7a27a27bb84466c532c01346b09c20e358edffd24de9f1a5febbb559b0122a7",
+      "plan-decision": "cb34cd5e0518b56a4c17da89409275eca2a76cb111ac7b84a66a54d35cfb3627",
+      "pr": "7d910f57cf97eee097039d562d74a9a6843bb782e4037e54881e2f246b22cb0a",
+      "review": "a704ef45d7d3388d3d1c7ba20bccf47596874c26b3e5e368320863578ebf615b",
+      "review-decision": "053fc834355d6cc3f2c83e718c9cbfa7e5e910c25c13f4b8788db12c6c90715d",
+      "review-deep": "16c3514514628b55ca2398acd836bb1cd8f3091f5d8ad17e0767cbb4680f6ee1",
+      "review-remote": "1bec0fb3e9d99938da9bc94baf9301aa68bc2c522470e766df717a7b08b67b16",
+      "run-plan": "75db9500d80e313f5c33c95b019a1aa362df396d66c1b92a355b2dc26952a9e0",
+      "sync-docs": "e59cbfbf6e880e3a7a89e86701a232376da5248ed4619a259b588c46b3e556cf",
+      "write-decision": "6852cc44122502f0bae4a8f76918cdcf4c523ea2c0078653c489402af2842943",
+      "write-plan": "8541f2481e6ce1b2008037a42011dcd1ce81db0c261a248e3b1d88bd76c36dc5",
+      "write-spec": "d72640ecf1f34a7e65933279a5b2a7650d263389188463cf06826c9ce6cff5bb",
+      "write-test-plan": "861ad202611fb3ca820aed0dbe1132edee6b5b5f2f74e23085640eb26cc21840"
+    }
+  },
+  "exceptions": [
+    "agents/ceo.md",
+    "agents/toolsmith.md",
+    "commands/bootstrap.md"
+  ]
+}

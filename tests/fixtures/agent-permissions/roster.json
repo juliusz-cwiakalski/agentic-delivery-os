@@ -1,0 +1,1027 @@
+{
+  "schemaVersion": "agent-declaration-golden.v1",
+  "capturedFrom": "ece89cdad",
+  "capturedAt": "2026-12-03",
+  "agents": [
+    {
+      "name": "bootstrapper",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "ceo",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "ceo-assistant",
+      "mode": "subagent",
+      "declares": true,
+      "tools": [
+        ["webfetch", false],
+        ["websearch", false],
+        ["web-search*", false],
+        ["web_search*", false],
+        ["question", false]
+      ],
+      "permission": [
+        ["bash", "sudo *", "deny"],
+        ["bash", "doas *", "deny"],
+        ["bash", "su *", "deny"],
+        ["bash", "pkexec *", "deny"],
+        ["task", "*", "deny"],
+        ["task", "external-researcher", "allow"],
+        ["read", "*.env", "deny"],
+        ["read", "*.env.*", "deny"],
+        ["read", "*.envrc*", "deny"],
+        ["read", "*.pem", "deny"],
+        ["read", "*.key", "deny"],
+        ["read", "*id_rsa*", "deny"],
+        ["read", "*id_ed25519*", "deny"],
+        ["read", "*id_ecdsa*", "deny"],
+        ["read", "*_ed25519", "deny"],
+        ["read", "*.ppk", "deny"],
+        ["read", "*.p12", "deny"],
+        ["read", "*.pfx", "deny"],
+        ["read", "*.jks", "deny"],
+        ["read", "*.keystore", "deny"],
+        ["read", "*.netrc", "deny"],
+        ["read", "*.npmrc", "deny"],
+        ["read", "*.pgpass", "deny"],
+        ["read", "*.htpasswd", "deny"],
+        ["read", "*.rdp", "deny"],
+        ["read", "*keys-env.sh", "deny"],
+        ["read", "*git-credentials", "deny"],
+        ["read", "*.tfstate*", "deny"],
+        ["read", "*/.aws/*", "deny"],
+        ["read", "*/.ssh/*", "deny"],
+        ["read", "~/.config/gh/*", "deny"],
+        ["read", "~/.kube/*", "deny"],
+        ["read", "~/.config/opencode/service.json", "deny"],
+        ["read", "~/.local/share/opencode/auth.json", "deny"],
+        ["read", "*.env.example", "allow"],
+        ["edit", "*.env", "deny"],
+        ["edit", "*.env.*", "deny"],
+        ["edit", "*.envrc*", "deny"],
+        ["edit", "*.pem", "deny"],
+        ["edit", "*.key", "deny"],
+        ["edit", "*id_rsa*", "deny"],
+        ["edit", "*id_ed25519*", "deny"],
+        ["edit", "*id_ecdsa*", "deny"],
+        ["edit", "*_ed25519", "deny"],
+        ["edit", "*.ppk", "deny"],
+        ["edit", "*.p12", "deny"],
+        ["edit", "*.pfx", "deny"],
+        ["edit", "*.jks", "deny"],
+        ["edit", "*.keystore", "deny"],
+        ["edit", "*.netrc", "deny"],
+        ["edit", "*.npmrc", "deny"],
+        ["edit", "*.pgpass", "deny"],
+        ["edit", "*.htpasswd", "deny"],
+        ["edit", "*.rdp", "deny"],
+        ["edit", "*keys-env.sh", "deny"],
+        ["edit", "*git-credentials", "deny"],
+        ["edit", "*.tfstate*", "deny"],
+        ["edit", "*/.aws/*", "deny"],
+        ["edit", "*/.ssh/*", "deny"],
+        ["edit", "~/.config/gh/*", "deny"],
+        ["edit", "~/.kube/*", "deny"],
+        ["edit", "~/.config/opencode/service.json", "deny"],
+        ["edit", "~/.local/share/opencode/auth.json", "deny"],
+        ["edit", "*.env.example", "allow"]
+      ],
+      "expectedRules": [
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "web-search*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "web_search*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "sudo *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "doas *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "su *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "pkexec *",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "external-researcher",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.envrc*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_rsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_ed25519*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*id_ecdsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*_ed25519",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.ppk",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.p12",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pfx",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.jks",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.keystore",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.netrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pgpass",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.htpasswd",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.rdp",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*keys-env.sh",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*git-credentials",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.tfstate*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.aws/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.config/gh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.kube/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.config/opencode/service.json",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.local/share/opencode/auth.json",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.example",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.envrc*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_rsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_ed25519*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*id_ecdsa*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*_ed25519",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.ppk",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.p12",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pfx",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.jks",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.keystore",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.netrc",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pgpass",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.htpasswd",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.rdp",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*keys-env.sh",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*git-credentials",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.tfstate*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.aws/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "~/.config/gh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "~/.kube/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "~/.config/opencode/service.json",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "~/.local/share/opencode/auth.json",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.example",
+          "effect": "allow"
+        }
+      ],
+      "steps": 150
+    },
+    {
+      "name": "coder",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "committer",
+      "mode": "subagent",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "decision-advisor",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "decision-critic",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "designer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "doc-syncer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "editor",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "external-researcher",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["bash", false],
+        ["read", true],
+        ["write", false],
+        ["edit", false],
+        ["glob", true],
+        ["grep", true],
+        ["context7*", true],
+        ["perplexity*", true],
+        ["web-search*", true],
+        ["deepwiki*", true]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "context7*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "perplexity*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "web-search*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "deepwiki*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    {
+      "name": "fixer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "image-generator",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["read", true],
+        ["glob", true],
+        ["grep", true],
+        ["write", true],
+        ["edit", false],
+        ["bash", true],
+        ["webfetch", false],
+        ["skill", false]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    {
+      "name": "image-reviewer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "meeting-organizer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "plan-writer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "pm",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "pr-manager",
+      "mode": "all",
+      "declares": true,
+      "tools": [["github*", true]],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "github*",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    {
+      "name": "readiness-reviewer",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["read", true],
+        ["glob", true],
+        ["grep", true],
+        ["write", true],
+        ["edit", true],
+        ["bash", true],
+        ["webfetch", false],
+        ["skill", false]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    {
+      "name": "review-feedback-applier",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["read", true],
+        ["glob", true],
+        ["grep", true],
+        ["write", true],
+        ["edit", true],
+        ["bash", true],
+        ["webfetch", false],
+        ["skill", false]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    {
+      "name": "reviewer",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["read", true],
+        ["glob", true],
+        ["grep", true],
+        ["write", true],
+        ["edit", true],
+        ["bash", true],
+        ["webfetch", false],
+        ["skill", false]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    {
+      "name": "runner",
+      "mode": "subagent",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "spec-writer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "test-plan-writer",
+      "mode": "all",
+      "declares": false,
+      "tools": [],
+      "permission": [],
+      "expectedRules": []
+    },
+    {
+      "name": "toolsmith",
+      "mode": "all",
+      "declares": true,
+      "tools": [
+        ["read", true],
+        ["glob", true],
+        ["grep", true],
+        ["write", true],
+        ["edit", true],
+        ["bash", true],
+        ["webfetch", false],
+        ["skill", true]
+      ],
+      "permission": [],
+      "expectedRules": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "apply-review-feedback",
+      "description": "Classify and apply accepted PR/MR review feedback.",
+      "agent": "review-feedback-applier",
+      "subagent": true
+    },
+    {
+      "name": "bootstrap",
+      "description": "Run ADOS project inception",
+      "agent": "bootstrapper",
+      "subagent": false
+    },
+    {
+      "name": "check",
+      "description": "Run this repo's quality gates script and summarize results via the run-logs-runner.",
+      "agent": "runner"
+    },
+    {
+      "name": "check-fix",
+      "description": "Execute quality gates, fix any issues found, and create a single high-quality Conventional Commit summarizing all changes made.",
+      "agent": "fixer",
+      "subagent": true
+    },
+    {
+      "name": "check-readiness",
+      "description": "Run the Definition of Ready gate.",
+      "agent": "readiness-reviewer",
+      "subagent": true
+    },
+    {
+      "name": "commit",
+      "description": "Create one Conventional Commit through the commit primitive.",
+      "agent": "committer",
+      "subagent": true
+    },
+    {
+      "name": "design",
+      "description": "Generate and update visual design assets per the project's design system.",
+      "agent": "designer"
+    },
+    {
+      "name": "plan-change",
+      "description": "Interactive change-planning session to prepare context for /write-spec."
+    },
+    {
+      "name": "plan-decision",
+      "description": "Interactive decision planning session to prepare canonical context, classification, rigor, and decision rights for /write-decision. Supports all decision types (ADR/PDR/TDR/BDR/ODR).",
+      "agent": "decision-advisor"
+    },
+    {
+      "name": "pr",
+      "description": "Create/update PR/MR title and description.",
+      "agent": "pr-manager",
+      "subagent": true
+    },
+    {
+      "name": "review",
+      "description": "Review change vs spec, plan, code quality heuristics, and repo rules; append remediation phase if needed.",
+      "agent": "reviewer",
+      "subagent": true
+    },
+    {
+      "name": "review-decision",
+      "description": "Review a decision record via @decision-critic for an independent challenge (read-only; returns PASS / PASS_WITH_RISKS / REWORK).",
+      "agent": "decision-critic"
+    },
+    {
+      "name": "review-deep",
+      "description": "Review change vs spec, plan, code quality heuristics, and repo rules; append remediation phase if needed.",
+      "agent": "reviewer",
+      "subagent": true
+    },
+    {
+      "name": "review-remote",
+      "description": "Review open PR/MR and publish findings.",
+      "agent": "reviewer"
+    },
+    {
+      "name": "run-plan",
+      "description": "Execute implementation plan phases for a change.",
+      "agent": "coder",
+      "subagent": true
+    },
+    {
+      "name": "sync-docs",
+      "description": "Update current system specification docs from an accepted change.",
+      "agent": "doc-syncer",
+      "subagent": true
+    },
+    {
+      "name": "write-decision",
+      "description": "Generate a Decision Record (ADR/PDR/TDR/BDR/ODR) from planning context, rendered proportionally by rigor.",
+      "agent": "decision-advisor"
+    },
+    {
+      "name": "write-plan",
+      "description": "Generate or update implementation plan",
+      "agent": "plan-writer",
+      "subagent": true
+    },
+    {
+      "name": "write-spec",
+      "description": "Generate canonical change specification",
+      "agent": "spec-writer",
+      "subagent": true
+    },
+    {
+      "name": "write-test-plan",
+      "description": "Generate or update change test plan",
+      "agent": "test-plan-writer",
+      "subagent": true
+    }
+  ]
+}
