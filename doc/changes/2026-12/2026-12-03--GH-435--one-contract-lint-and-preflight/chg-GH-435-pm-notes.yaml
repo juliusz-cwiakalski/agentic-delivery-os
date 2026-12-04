@@ -11,7 +11,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-03T20:36:23.093Z }
   dor_check: { started: null, completed: 2026-12-03T20:48:24.336Z }
   delivery: { started: null, completed: 2026-12-04T19:05:19.051Z }
-  system_spec_update: { started: null, completed: null }
+  system_spec_update: { started: null, completed: 2026-12-04T19:35:49.716Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -1774,5 +1774,81 @@ notes:
       exists, so this entry records the hash; it rides the delivery boundary,
       which stages the change folder including events.jsonl. No production file,
       suite or fixture was authored or changed in this phase."
+    type: info
+    date: "2026-12-04"
+  - text: "Plan phase 13 evidence (scan.contracts, the current-truth reconciliation
+      and the documentation registration): commit
+      6ffed1ebca88efb81473ac9bcc31c2c8e86dbf66, one standalone `jaiship commit
+      GH-435` with no --phase, landing before `phase complete
+      system_spec_update` (spec section 18, Documentation registration
+      ordering). It carried 59 files: the three new current-truth pages
+      @doc-syncer authored (`doc/spec/features/feature-contract.md`,
+      `feature-preflight.md`, `feature-command-policy.md`), the 46 reconciled
+      pages and guides, the register's populated `scan.contracts`, the moved
+      pin, the three registry entries (272 -> 275), the three `doc/00-index.md`
+      rows, the GH-435 doc-conformance block, and this phase's four suites. (1)
+      THE REGISTER. `doc/planning/concepts/id-prefix-register.yaml` now names
+      the two stored contract examples under `rules.scan.contracts`
+      (examples/large-GH-416/chg-GH-416-contract.yaml and
+      examples/small-GH-389/chg-GH-389-contract.yaml); `doc/changes/**` stays
+      excluded as historical evidence, no prefix row moved and no identifier was
+      renumbered, and the identifier lint reads 27 rows, 33 grandfathered, 24
+      exemptions, 0 findings. The empty-list pin in
+      `tests/checks/id-prefix-register.test.ts` moved to the populated list in
+      the same commit, and the two synthetic-tree helper suites that build a
+      workspace from the live register
+      (`tests/checks/id-prefix-register.test.ts` and
+      `tests/checks/id-prefix-register-mutants.test.ts`) empty the declared
+      contract corpus beside the scanned document they seed, because such a
+      workspace carries no contract file; the mutants suite is therefore the one
+      disclosed `scopeDrift` entry, a suite pinning the same seam, not a new
+      behaviour. (2) THE REGISTRATION. Three new `doc/spec/**` pages, three
+      registry entries, three index rows, one entry and one row each; no new M6
+      reference page exists in this change, so no help-coverage row was owed,
+      and `doc/00-index.md` gained rows and no registry entry (corpus baseline).
+      While there, its `feature-identifier-register` row's stale 'T2 contracts
+      seam' phrase and its `test-plan-template` row (which read as a current
+      per-change artifact) were corrected in the same commit. (3) THE THREE
+      CARRIER ENUMERATIONS were already reconciled by @doc-syncer as required
+      sentences, not only by scope: `feature-plan-schema.md` reserves
+      `plan.artifact.missing` for a folder holding neither a plan nor a contract
+      and names the projection for a contract-only ref;
+      `feature-commit-primitive.md` states the union staging set, the widened
+      `degradedScope: \"plan-absent\" | \"contract-projection\"`, the standalone
+      refusal `commit.staging-blocked-untracked` and the record-only completion;
+      `feature-pm-notes-lint-and-phase-transitions.md` states the union staging
+      set with the pm-notes transition always in it, the
+      `skipped-no-pending-work` record-only basis and the completion's optional
+      `commit.scopeSource`. Nothing had to be added by this phase. (4) THE TWO
+      TIER-SOURCE PAGES are reconciled the same way:
+      `feature-ceremony-runner.md` §3.8 names the plan source (the DM-10
+      projection whenever a contract exists) and `feature-scheduling-engine.md`
+      states that the queue's injected plan facts stay empty (`plans: {}`), so a
+      contract-only change still resolves `plan-absent` with weight `heavy`;
+      neither page claims a scheduler or queue read of the projection. (5)
+      VERIFY, on the committed tree 6ffed1ebc, every line exit 0: `bun test` of
+      the four new suites (6 tests, 1218 assertions, 0 fail); `bun run
+      scripts/checks/id-prefix-register.ts` (0 findings); `bun run
+      scripts/checks/forbidden-literals.ts` (7/7 scope classes, 275 registered
+      user-facing docs, 0 violations); `bun run
+      scripts/checks/error-table-sync.ts` (202/202, agree); `bun run
+      scripts/checks/namespace-tree.ts` (conforms, no prior-root path); `bun
+      test` of id-prefix-register, its mutants, doc-conformance and
+      engine-first-doc-reconciliation (125 tests, 1837 assertions, 0 fail);
+      `bash scripts/.tests/test-doc-distribution.sh` (no drift, 96 in-scope
+      docs); `git diff --check` (clean); `./node_modules/.bin/jaiship plan
+      validate GH-435` (verdict=valid, artifact yaml:chg-GH-435-plan.yaml,
+      tier=full); and `pnpm typecheck` (exit 0). The four suites the phase owns
+      map to their criteria: TC-ID-005 and TC-DOCS-003 in
+      `tests/checks/contract-register-seam.test.ts` (AC-F3-5, AC-F12-3, NFR-9),
+      TC-DOCS-002 in `tests/checks/contract-doc-registration.test.ts` (AC-F12-2,
+      four mutants), TC-DOD-001 in
+      `tests/checks/contract-delivery-mechanics.test.ts` (AC-G1-1, the
+      line-count target kept as an observation) and TC-LIFE-001 in
+      `tests/checks/contract-lifecycle-name.test.ts` (AC-G1-12, with the
+      planted-rename control). Observation, unchanged from phase 12: `preflight
+      GH-435` refuses `change.ref.unresolved` because this change's folder
+      carries no contract; it is on the earlier shape the compatibility reader
+      documents, and phase 13's verify lines name no preflight."
     type: info
     date: "2026-12-04"
