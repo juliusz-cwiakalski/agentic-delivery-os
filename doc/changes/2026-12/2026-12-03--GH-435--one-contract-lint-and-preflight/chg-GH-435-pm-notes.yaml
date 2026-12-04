@@ -946,3 +946,89 @@ notes:
       write with zero bytes and no event, which is the spec's F-7 guarantee."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 5 complete (delivery): commit 5f4e3a4f0e0b60a7a47e9fae2a057d5723dd672a. The contract-as-scope
+      bridge lands. packages/core/src/domain/contract-scope.ts is the pure DM-10
+      projection of a contract's work section onto the plan read model: the
+      declared work paths with their edit values, schemaVersion, workItemRef, the
+      recorded pm-notes variant as tier.name with canonical 1..11 tier.phases
+      (never the PH-<nn> work ordinals, and more than eleven work phases never
+      enlarge it), and each phase's numeric id, title, kind delivery,
+      leaseClass lease-taking and classified scope (a step-only phase projects
+      the union of its steps' paths), with leases, weightClass and doneArtifacts
+      passed through and no omitted optional field invented; it also emits the
+      synthesized plan text and the origin reading. The new-code naming fence
+      governs identifier segments, so the names read deriveContractPlan,
+      scopeOfContractPhase and planPhaseOfContract while the prose keeps the
+      spec's word projection. packages/cli/src/edge.ts composes the seam once
+      (resolvePlanRead) for the commit primitive, phase complete, lint plan,
+      plan validate and the ceremony tier, and once a change folder holds a
+      contract it wins, so a migrated change's leftover plan is never the scope
+      source. The disclosure rides its named carriers only: COMMIT_SCOPE_SOURCES
+      and CommitStagingPlan.scopeSource gain contract-projection (scopeDegraded
+      true for plan-absent and contract-projection, false for plan-phase and
+      plan-union), CommitEnvelopeData.degradedScope widens with no scopeSource on
+      the envelope, PhaseCommitData gains the optional scopeSource and a
+      completion discloses on that field (plan-phase and plan-absent included),
+      while lint plan and the ceremony tier read the projection and carry no
+      staging field. A completion's staging set is the mapped plan-phase scope
+      union the change folder: specification, test_planning and delivery_planning
+      add no plan phase and stage the change folder including their own pm-notes
+      transition, delivery stages the contract's work paths union the change
+      folder, an untracked path outside both is stray/untrackedNotStaged and a
+      tracked one is staged with scopeDrift; a standalone commit whose staging
+      set is empty is refused commit.staging-blocked-untracked, while a
+      phase-mode act returns no-pending-work and a completion with nothing left
+      stageable lands its transition alone as a record-only completion
+      (commitIntent record-only, commitSkipped skipped-no-pending-work, atomic
+      false). Declared paths the plan listed that needed no edit:
+      packages/core/src/domain/plan-validate.ts, ceremony-tier.ts and
+      packages/cli/src/commands/lint.ts, because each consumes the seam and
+      neither verdict carries a staging field. The projection is composed at the
+      edge rather than inside packages/adapters/src/file/plan-artifact.ts as the
+      plan's sentence reads, because adapters may not import the core package
+      root and the ./contracts subpath carries the shared language and not domain
+      code; the adapter stays the plain artifact reader that names plan-artifact
+      and every delivered suite over it is byte-unchanged. The check metadata the
+      plan declared: tests/structure/inventory.json gains
+      src/domain/contract-scope.ts, tests/structure/content-inventory.test.ts
+      gains the projection's six executable exports and the two new plan
+      constants, and tests/fixtures/ports/v1-contract-inventory.json gains
+      PLAN_ARTIFACT_ORIGINS, PLAN_ARTIFACT_DEFAULT_ORIGIN and PlanArtifactOrigin
+      in plan.ts and index.ts. The case is
+      tests/behaviour/contract-scope-bridge.test.ts (18 cases, four groups) with
+      tests/fixtures/contract/bridge/: a two-phase full contract (one path with
+      edit add and one bare modify-default path, plus a step-only phase) and a
+      twelve-phase lite contract; it covers the DM-10 field table, plan
+      validate's artifact echo, the lite twelve-phase tier, contract-wins, the
+      plan-artifact control, leases/weightClass/doneArtifacts pass-through, the
+      three planning lifecycles and delivery with its stray and drift, the
+      standalone refusal, the phase-mode no-pending-work, the record-only
+      completion, origin on readPlanContext and readPlanPhase, the scopeDegraded
+      table, lint plan, the ceremony tier, and the live tree/state-root/index
+      isolation (the rehearsal's own GIT_INDEX_FILE names the temporary
+      repository's index and the live index gains nothing). Verify: nine of the
+      ten declared lines exit 0: the bridge case 18/18, the commit, phase and
+      plan suites byte-unchanged and green, content-inventory 12/12,
+      the whole tests/behaviour tests/structure tests/checks battery
+      13,223 pass / 4 skip / 1 fail across 13,228 tests in 1,591 files with the single disclosed exception below, and typecheck,
+      check:boundaries (573 modules, 1882 dependencies), git diff --check and
+      plan validate (verdict=valid, artifact yaml:chg-GH-435-plan.yaml,
+      tier=full) clean. The exception, proven not to be this phase's: the
+      whole-battery line reports one failure,
+      tests/behaviour/seat-binding-admission.test.ts TC-SEATB-ADMIT-001 step 8
+      (expected exit 1, received 2). The composed dispatch refuses
+      provider.profile.unavailable because the live configuration's provider
+      peak windows are active at this hour (deepseek 01:00-10:00Z; zai with its
+      7200s buffer from 04:00Z), so nomination stops before the seat-coverage
+      gate the case asserts. The same assertion fails identically with the
+      phase-5 tree stashed, a HEAD dist build and no phase-5 byte present, and
+      the phase-4 boundary battery reported 0 fail and its commits sit at
+      00:18Z, outside both windows. It is a time-of-day property of the
+      delivered suite, not of the projection.
+      The three earlier battery failures were mine and are closed: the
+      naming-fence finding above, a tree snapshot that shifted because the case
+      was still being written, and a 5s changeset-precheck timeout under load
+      (18.05s isolated, green); privacy-literals and changeset-precheck are green
+      on the committed tree."
+    type: info
+    date: "2026-12-04"
