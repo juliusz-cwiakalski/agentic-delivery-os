@@ -1172,3 +1172,88 @@ notes:
       with 0 failures."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 8 complete (delivery): commit
+      72770704c9f599a5ad3ad27cb767d643a3eed502. The command policy lands.
+      .jaiship/config.yaml declares commandPolicy.allow with the six
+      argument-vector prefixes this change's gates cite (bun test; bun run
+      scripts/checks; pnpm typecheck; pnpm test; pnpm check:boundaries; git
+      diff), and declares no egress entry. The declaration is read at the MERGE
+      BASE through the delivered git read adapter, never from the working tree:
+      packages/adapters/src/host/command-policy-runner.ts carries
+      readCommandPolicyDeclaration (the committed blob at the caller's resolved
+      ref, the pinned parse, an absent file or key as the ordinary empty
+      allowlist that permits nothing, and a refusal naming the field for an
+      unparseable document, an undeclared key and an egress grant) beside
+      createCommandPolicyRunner, which runs one allowed vector exactly once
+      through the delivered spawn seam (never imported, so it appears on no
+      no-shell surface and the NO_SHELL_ALLOWLIST stays empty), in a cwd
+      resolved inside the worktree, in a minimal environment derived only from
+      PATH/HOME/TMPDIR plus the fixed deterministic set (TZ, LC_ALL, LANG,
+      GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_SYSTEM=/dev/null,
+      GIT_TERMINAL_PROMPT=0) so no tracker token, git credential or host secret
+      crosses the seam, with a 1 MiB send/capture cap and a bounded one-line
+      result. packages/core/src/domain/command-policy.ts is the policy's second
+      half over the same one decision: the eight declared facts are each a named
+      refusal (shell-vector, cwd-absolute/cwd-outside-worktree,
+      environment-credential, payload-over-cap, egress-denied, raw-api,
+      tracker-hint, not-on-allowlist) checked in the declared order so a change
+      that allowlists a hostile vector for itself is still refused by its own
+      reason; denialRecordOf returns the typed denial carrying the deterministic
+      policy decision id (cpol-<12 hex>, derived from verdict+origin+vector) and
+      the command origin; citedCommands plus refusedCitedCommand give the
+      whole-file well the hook consumes; commandReviewerBundle assembles every
+      command's origin, outcome, exit and bounded one-line result. The capsule
+      adds no kind: the denial is the command envelope's record and the
+      preflight's non-gating gate.outcome is the delivered event.
+      packages/core/src/domain/contract-write.ts gains the optional
+      commandPolicy facts in its runtime, and the write's whole-file validation
+      refuses change.command.not-allowed naming the citing field, before any
+      byte, when a cited command the write would persist fails the policy.
+      AC-F6-1, AC-F6-2 and AC-F6-3 are met (TC-POLICY-001..004) and NFR-10 is
+      guarded. Scope: five paths the plan does not declare were unavoidably
+      required and are disclosed with their reasons. (1)
+      packages/core/src/config/catalog.ts: the repository configuration is
+      validated by a closed schema, so an undeclared top-level key is
+      config.key.unknown and the repository's own configuration would be
+      invalid; the branch is additive (commandPolicy.allow as a list of string
+      lists, no egress key) and the tool's reader stays the merge-base read, not
+      this branch. (2)-(5) the four delivered pins that enumerate that key set
+      moved by exactly the one branch, authorised by DM-6 and AC-F6-1 and by no
+      other plan line: tests/behaviour/config-schema.test.ts,
+      tests/structure/config-contract.test.ts (both lists),
+      tests/structure/provider-policy-adoption-reference.test.ts (the top level
+      and its third-key control), tests/structure/harness-seat-binding-config.test.ts
+      and tests/fixtures/dispatch/operator/contract-baseline.ts
+      (configurationKeyCount 98 -> 100: the branch and its allow leaf). No other
+      delivered assertion moved and no assertion was weakened. Declared paths
+      the plan listed that needed no edit: packages/core/src/index.ts and
+      packages/core/src/domain/index.ts carry the new domain names (the root
+      barrel re-exports the domain barrel, so the CLI reaches the policy through
+      one barrel); tests/structure/inventory.json and content-inventory.test.ts
+      gained the one new adapter file and its seven executable exports. Known
+      inherited condition, not introduced here and not fixed here: pnpm
+      format:check is red on the inherited tree for eight phase-6/phase-7
+      artifacts (packages/cli/src/production.ts, core/src/domain/lint-change.ts,
+      core/src/domain/change-migrate.ts, tests/behaviour/lint-change.test.ts,
+      tests/behaviour/state-migrate.test.ts,
+      tests/checks/contract-lint-path-map.test.ts,
+      tests/fixtures/contract/lint/harness.ts and .../valid.yaml), which no
+      phase declares as a gate; this phase's own files are biome-clean and the
+      unrelated reformatting was reverted rather than swept in. Verify, every
+      declared line exit 0 on the committed tree: the three policy cases 3/3
+      (82 expects), lint-change-commands plus contract-write-transaction 3/3,
+      privacy-literals OK (27 allowlisted, 7 binary skipped, 1 excluded),
+      secret-read-boundary 542 files clean (5 allowlisted), no-shell-dispatch
+      plus harness-imports plus privacy-ci-wiring 34/34, the whole
+      tests/behaviour tests/checks battery 11,091 pass / 4 skip / 0 fail across
+      11,095 tests in 1,376 files (1,513.21s), content-inventory 12/12, the
+      whole tests/structure suite 2,148 pass / 0 fail across 224 files,
+      typecheck, check:boundaries (577 modules, 1,906 dependencies), git diff
+      --check and plan validate (verdict=valid, artifact yaml:chg-GH-435-plan.yaml,
+      tier=full) clean. The known environmental failure did not appear: both
+      batteries ran between about 12:26 and 13:15 UTC, outside both live provider
+      peak windows (01:00-04:00Z and 06:00-10:00Z with their 300s/600s grace),
+      and tests/behaviour/seat-binding-admission.test.ts TC-SEATB-ADMIT-001
+      passed with 0 failures."
+    type: info
+    date: "2026-12-04"
