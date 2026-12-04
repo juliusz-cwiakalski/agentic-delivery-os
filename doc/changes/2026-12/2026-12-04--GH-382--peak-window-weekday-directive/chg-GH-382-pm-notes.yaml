@@ -13,7 +13,7 @@ phases:
   clarify_scope: { started: null, completed: 2026-12-04T21:17:57.208Z }
   specification: { started: null, completed: 2026-12-04T22:53:46.843Z }
   test_planning: { started: null, completed: 2026-12-04T22:54:22.614Z }
-  delivery_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: 2026-12-04T23:22:29.339Z }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
   system_spec_update: { started: null, completed: null }
@@ -389,4 +389,45 @@ notes:
       prefixes this plan's verify lines use; that needs reconciling if GH-435
       lands first.
     type: risk
+    date: "2026-12-04"
+  - text: >-
+      Specification v1.2 closes S-1..S-3 without adding or removing an
+      acceptance criterion (still 28). It adds E-14..E-16 (the documentation
+      guard's closed eight-page set, the guide's daily-policy phrases, the
+      config-layer page and glossary stating a day-less window), G-7, NFR-10
+      (documentation-truth integrity, with the retired-claim count re-pinned to
+      exactly ten of the delivered twelve rather than relaxed), DEC-11 (the
+      ruling), the page-by-page section 22 obligations, and the corrected
+      section 18 order.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Test plan v1.2 absorbs T-1..T-11 and now carries 39 cases: the allowlist
+      surface widens to every reader and both count-pin suite sets, the two
+      delivered GH-374 arms (TC-POL-CFG-009 and TC-POL-NOM-002) are re-pinned to
+      the weekday truth as intended change rather than deleted, the export pins
+      and the boundary assertions get a home in
+      tests/boundaries/boundaries.test.ts, the hermetic child-process case stops
+      reading the environment, the adopter fixture gets a declared path, and
+      TC-WDAY-039 covers the documentation truth-table re-pin against NFR-10.
+      Coverage stays 28/28; the one case with no AC is TC-WDAY-039, which proves
+      NFR-10 by design.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the documentation-truth authoring conflict the plan surfaced
+      (verified in .opencode/agents/doc-syncer.md: its non-goals are "do not
+      modify source code" and its allowed write set is doc-only). The
+      truth-table re-pin is a test file, so @doc-syncer cannot author it, while
+      NFR-10 requires the table and the pages it pins to land in one commit.
+      Ruling: plan phase 7 becomes a delivery-kind phase executed by @coder,
+      which rewrites the pinned pages' phrases and re-pins
+      tests/checks/doc-conformance.test.ts in ONE commit; a new declaration-only
+      phase 8 gives @doc-syncer the residual pages the table does not pin
+      (glossary, dispatch-engine park descriptions, nonfunctional) plus
+      verification that the conformance suite and every pinning suite stay
+      green. The specification's "phase 7 re-pins" wording is corrected to "the
+      delivery phase re-pins" so the two documents agree, and NFR-10's
+      one-commit clause keeps its meaning.
+    type: decision
     date: "2026-12-04"

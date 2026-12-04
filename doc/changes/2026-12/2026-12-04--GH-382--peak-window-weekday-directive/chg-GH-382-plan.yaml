@@ -3,26 +3,29 @@
 # Milestone "M4: Jaiship-native delivery".
 # Branch feat/GH-382/peak-window-weekday-directive.
 #
-# Plan revision v1.0 (2026-12-04). Derived from chg-GH-382-spec.md revision
-# 1.1 (F-1..F-7, DEC-1..DEC-10, NFR-1..NFR-9, DM-1..DM-8, RSK-1..RSK-10, the
-# 28 ACs AC-F1-1..AC-F7-3, section 18 delivery order and merge-step
-# obligations), chg-GH-382-test-plan.md revision 1.1 (38 cases
-# TC-WDAY-001..038, the section 7.1 case-to-file map, the section 7.3 gate
+# Plan revision v1.2 (2026-12-05). Derived from chg-GH-382-spec.md revision
+# 1.3 (F-1..F-7, G-1..G-7, DEC-1..DEC-11, NFR-1..NFR-10, DM-1..DM-8,
+# RSK-1..RSK-10, the 28 ACs AC-F1-1..AC-F7-3, section 18 delivery order,
+# the delivery-phase write and documentation-phase split, and the merge-step
+# obligations), chg-GH-382-test-plan.md revision 1.2 (39 cases
+# TC-WDAY-001..039, the section 7.1 case-to-file map, the section 7.3 gate
 # commands), TDR-0086 DEC-1..DEC-6, the pm-notes rulings and the three
 # declared tripwires, doc/spec/features/feature-plan-schema.md,
 # .ai/rules/testing-strategy.md and .ai/rules/typescript.md, and the delivered
-# tree each of them cites. Seven phases, ids 1 to 7, every phase
-# `kind: delivery`; the tier is `full`. `tier.phases` is left undeclared so
-# that no reader mistakes a plan phase id for one of the eleven lifecycle
-# phases.
+# tree each of them cites. Eight phases, ids 1 to 8, every phase
+# `kind: delivery`: the coder executes and commits phases 1 to 7, and phase 8
+# only declares the documentation phase's residual scope. The tier is `full`.
+# `tier.phases` is left undeclared so that no reader mistakes a plan phase id
+# for one of the eleven lifecycle phases.
 #
 # FORM. The machine keys are the plan schema's, plus `dependsOn` as the one
-# ordering key the delivered plans already carry. Everything else a reviewer
-# or the coder needs lives in each phase's comment: the AC and TC ownership,
-# what lands, the tripwires re-pinned, the `Verify:` lines, the exit criteria
-# and the commit boundary. The plan declares phases and scope only. Progress
-# is one pm-notes `notes:` entry per plan phase naming the phase id, the
-# commit hash and the test result.
+# ordering key the delivered plans already carry (inert to `plan validate`,
+# which tolerates a phase-level key it does not declare). Everything else a
+# reviewer or the coder needs lives in each phase's comment: the AC and TC
+# ownership, what lands, the tripwires re-pinned, the `Verify:` lines, the
+# exit criteria and the commit boundary. The plan declares phases and scope
+# only. Progress is one pm-notes `notes:` entry per plan phase naming the
+# phase id, the commit hash and the test result.
 #
 # COMMIT MECHANICS, read from the delivered commit primitive
 # (packages/core/src/domain/commit-staging.ts and
@@ -36,37 +39,54 @@
 #   - every phase is `kind: delivery`. A commit made with `--phase delivery`
 #     takes the union of the delivery-kind phases as its staging scope, so a
 #     record declared only in a planning-kind phase would be a stray there.
-#     The coder's per-phase commit is standalone and takes the union of all
-#     phases; declaring the record in phase 1 makes the first commit's
-#     content equal its declaration.
-#   - a commit under any other lifecycle phase, the documentation phase
-#     included, resolves no plan phase and degrades to the change folder;
-#     its tracked edits are still staged. Phase 7 edits tracked files only.
+#     The coder's per-phase commit is standalone (`commit <ref>`) and takes
+#     the union of all phases; declaring the record in phase 1 makes the
+#     first commit's content equal its declaration.
+#   - the documentation phase's commit is the standalone `commit <ref>` that
+#     `/sync-docs` triggers after `@doc-syncer` returns (`@doc-syncer` makes
+#     no git operation). It takes the same union of all phases, so the three
+#     residual pages are inside the declared scope because phase 8 declares
+#     them. Only `delivery` and `delivery_planning` map to plan phases: a
+#     commit made with `--phase system_spec_update` would resolve none,
+#     degrade to the change folder, still stage every tracked edit and never
+#     stage an untracked file outside the change folder. Phase 8 therefore
+#     edits tracked files only.
+#   - phase 8 declares no `tests/**` path. `@doc-syncer` does not modify
+#     source code, so the paths its declaration adds to every plan-scoped
+#     staging set are three doc pages, and a test edit is never the
+#     documentation phase's.
 #   - the lane's `jaiship` on PATH is the worktree-local wrapper over this
 #     branch's source, so the lane's own commands read the catalog this
 #     change lands in phase 3. An INSTALLED build that predates it refuses
 #     `days` as an unknown key (escalation trigger 17).
 #
-# PHASE ORDER. Spec section 18 declares: contracts and the closed day
-# vocabulary, the shared predicate and both consumers, both parsers and the
-# catalog, the evidence projection, the committed policy and shipped default,
-# fixtures and tests, the boundary fixture and the changeset, the
-# documentation reconciliation. This plan keeps that order with three
-# placements the spec's own constraints require:
-#   - the changeset moves to phase 1: TDR-0083 and TC-WDAY-038 require it
-#     before the first gate run, and phase 1 makes the first `packages/**`
-#     edit, so no commit exists in which a packages edit has no changeset;
-#   - the boundary exception's comment and its second firing fixture move
-#     to phase 2, with the predicate they cover (RSK-7, spec section 7.1);
-#   - each case is authored by the phase whose commit makes every arm of it
-#     green, so each commit is verified at its own boundary. Phase 6 is what
-#     remains: the three controls whose subject is the change as a whole.
-# No intermediate commit is unsafe. After phase 2 the day gate is live in
-# both sites, but nothing reaches a governing day set except a hand-built
-# window: the validated path refuses the undeclared key as unknown, and the
-# standalone parser reads only the four delivered fields.
+# PHASE ORDER, the spec's own. Section 18 declares: the contract members,
+# the closed day vocabulary, the decision record and the changeset; then the
+# shared predicate with both consumers and, in the same step, the dependency
+# boundary matrix with its firing negative fixture; then both parsers and
+# the catalog shapes; then the park evidence projection and its allowlist;
+# then the committed policy, the shipped default and the pins that state
+# them; then the remaining cross-cutting tests; then the delivery-phase
+# documentation write that re-pins the documentation truth table and changes
+# the pages it pins in one commit; the lifecycle's documentation phase
+# (`system_spec_update`, `@doc-syncer`) then reconciles only the pages the
+# table does not pin and verifies the conformance suite and every pinning
+# suite stay green without further edits. This plan follows that order with
+# no deviation: phases 1 to 7 are the seven delivery steps in sequence, and
+# phase 8 declares the documentation phase. The two placements the same
+# sentence fixes by its own citations are visible in the phases: the
+# changeset rides with phase 1, the first `packages/**` edit (TDR-0083), and
+# the boundary exception's comment and second firing fixture ride with
+# phase 2, the predicate they cover (RSK-7).
+# Each case is authored by the phase whose commit makes every arm of it
+# green, so each commit is verified at its own boundary. Phase 6 is what
+# remains after the settled policy: the three controls whose subject is the
+# change as a whole. No intermediate commit is unsafe. After phase 2 the day
+# gate is live in both sites, but nothing reaches a governing day set except
+# a hand-built window: the validated path refuses the undeclared key as
+# unknown, and the standalone parser reads only the four delivered fields.
 #
-# OWNERSHIP LEDGER (28 ACs, 38 TCs). A TC is owned by the plan phase whose
+# OWNERSHIP LEDGER (28 ACs, 39 TCs). A TC is owned by the plan phase whose
 # commit makes all of its arms green. An AC is owned by the phase that
 # completes the last of its covering cases.
 #   phase 1  no AC. TC-WDAY-038; TC-WDAY-033 arms 1 and 5a.
@@ -82,9 +102,14 @@
 #            TC-WDAY-017, 025, 026, 027, 028, 029, 030.
 #   phase 6  AC-F2-4. TC-WDAY-008, 034, 037; TC-WDAY-035's watched-list arm
 #            gains the probe fixture.
-#   phase 7  no TC. The documentation reconciliation; its commit is the
-#            documentation phase's (`@doc-syncer`).
-#   total    AC 28, TC 38. No case is a TODO and no AC is left uncovered.
+#   phase 7  no AC. TC-WDAY-039 (it proves NFR-10 and has no AC by design).
+#            The delivery-phase documentation write (`@coder`): the pages the
+#            truth table pins and the re-pinned table, in one commit.
+#   phase 8  no AC and no TC. The documentation phase's residual
+#            reconciliation (`@doc-syncer`): declaration only.
+#   total    AC 28, TC 39, across seven coder-executed phases plus one
+#            declaration-only phase. No case is a TODO and no AC is left
+#            uncovered.
 #
 # TRIPWIRES, RE-PINNED AND NEVER SILENCED (the pm-notes list plus every
 # reader the delivered tree pins; each is explicit work in the phase named):
@@ -104,7 +129,7 @@
 #     tests/behaviour/provider-budget-ref.test.ts line 539,
 #     tests/behaviour/provider-parks.test.ts lines 61-65 and 524-526,
 #     tests/checks/provider-evidence-bounds.test.ts lines 56-57, 78-79, 196
-#     and 286 (finding T-1: the test plan names three readers).
+#     and 286 (T-1, closed: the test plan now names every reader).
 #   - the committed-policy pin, tests/structure/
 #     provider-policy-adoption-reference.test.ts: `EXPECTED_ENTRIES`
 #     (line 159), `DELIVERY_WINDOWS` (226), `PAID_WINDOWS` (248) and their
@@ -123,8 +148,11 @@
 #   - the forbidden-literal source pin on peak.ts,
 #     tests/behaviour/provider-peak-window.test.ts lines 87-89. Never
 #     edited; named so phase 2 does not trip it.
-#   - the doc-conformance phrase rows, tests/checks/doc-conformance.test.ts
-#     lines 1222-1226 and the GH-374 block (2644-2735). Phase 7.
+#   - the doc-conformance phrase rows, tests/checks/doc-conformance.test.ts:
+#     the GH-350 engine row's fourteen and seventeen phrases (1222-1226),
+#     and the GH-374 block, the truth rows (2644-2712), the closed page set
+#     (2715-2724), the retired claims (2727-2740), the delta markers
+#     (2743-2749) and the count assertion (2826). Phase 7, by `@coder`.
 #
 # NOT DECLARED, AND NEVER EDITED (read, run, or out of scope):
 #   - the lifecycle core (`packages/core/src/domain/change*`, the phase,
@@ -140,6 +168,10 @@
 #     and the chain merge is already first-contributor-wins per key.
 #   - the operator-local `.jaiship/config.local.yaml`: never created, edited,
 #     staged or committed in this lane (NG-5).
+#   - the two pages of the GH-374 closed set that no spec obligation names,
+#     doc/guides/opencode-model-configuration.md and
+#     doc/guides/zai-peak-hours-hook.md: pinned by the table, edited by no
+#     phase, their rows unmoved.
 #   - the change-folder artifacts (spec, test plan, pm-notes, this plan):
 #     the phase-completion commits add the change folder.
 #
@@ -152,14 +184,25 @@
 # the source and fail on drift: tests/checks/config-default-positions.test.ts,
 # tests/checks/packed-config.test.ts and `scripts/checks/exports-parity.ts`.
 # A targeted `bun test` runs no lifecycle hook, so phase 3 (the catalog) and
-# phase 5 (the shipped defaults) run `pnpm build` explicitly (finding T-9).
+# phase 5 (the shipped defaults) run `pnpm build` explicitly (T-9, closed:
+# TC-WDAY-033 requires the build).
 # The artifacts are rebuilt, never hand-edited.
 #
-# DOC-UPDATE DECLARATION (the DoR facet), by the phase that lands the truth:
+# DOC-UPDATE DECLARATION (the DoR facet), by the phase that lands the truth.
+# The documentation surface is split as the spec splits it (sections 18 and
+# 22). The delivery phase writes the pages the truth table pins and re-pins
+# the table in one commit, because `@doc-syncer` cannot modify source code
+# and its allowed write set is documentation-only (the PM ruling, spec
+# revision 1.3). The documentation phase reconciles only the pages the table
+# does not pin.
 #   phase 1: doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-
 #     weekday.md, landed as authored, and doc/decisions/00-index.md, whose
 #     two rows are already committed on the branch.
-#   phase 7, the lifecycle documentation phase (`@doc-syncer`):
+#   phase 7, the delivery-phase documentation write (`@coder`, ONE commit):
+#     - doc/guides/provider-conditions-and-parks.md: the adopted-policy
+#       paragraph (241-244) restated as weekday day sets with the corrected
+#       paid start; the allowlist counts (209-212); the declared-cost bullet
+#       (256-258);
 #     - doc/spec/features/feature-provider-engine.md: the `peak` config rows
 #       (lines 67-68), the shipped default (91), the evaluation paragraph, and
 #       the fourteen-field and seventeen-field phrases (173, 189, 325);
@@ -167,36 +210,41 @@
 #       rule data and the duplicate identity;
 #     - doc/spec/features/feature-peak-pausing.md: the `windows[]` rule data
 #       (line 50) and the day gate before the open test;
+#     - doc/spec/features/feature-config-layer.md (line 100, the `peak`
+#       window shape; line 126, the shipped default), and doc/00-index.md
+#       (rows 46 and 91: conditional, a row that summarises a reconciled
+#       page);
+#     - tests/checks/doc-conformance.test.ts: the phrase rows move in the SAME
+#       commit as the pages (NFR-10).
+#   phase 8, the documentation phase (`@doc-syncer`), declaration only:
 #     - doc/spec/features/feature-dispatch-engine.md: the park descriptions
 #       that quote window facts;
-#     - doc/spec/features/feature-config-layer.md (line 100, the `peak`
-#       window shape; line 126, the shipped default) and doc/overview/
-#       glossary.md (lines 205 and 219, the Peak window and Peak-window rules
-#       definitions): stale by omission once `days` exists; not named by
-#       spec section 22 (finding S-1);
-#     - doc/guides/provider-conditions-and-parks.md (209-212, the allowlist
-#       counts; 241-244, "closes admission every day from 01:00 to 10:00 UTC
-#       ... Because the window model is daily"; 256-258): this repository's
-#       committed policy stated as fact; not named by the spec (finding S-2);
+#     - doc/overview/glossary.md (lines 205 and 219, the Peak window and
+#       Peak-window rules definitions);
 #     - doc/spec/nonfunctional.md (line 184, the Provider row): edited only
 #       if the row gains the day-test probe-budget clause of NFR-7;
-#     - tests/checks/doc-conformance.test.ts: the phrase rows move in the SAME
-#       commit as the pages (finding S-2).
-#   DECLARED TRANSIENT, one: between phase 4 and phase 7 the engine page and
+#     - no test path, and verification only: the conformance suite and every
+#       pinning suite green without further edits.
+#   DECLARED TRANSIENT, two. Between phase 4 and phase 7 the engine page and
 #   the guide still state fourteen and seventeen and the daily windows, while
-#   the code states fifteen and eighteen and weekday sets. The phrase rows
+#   the code states fifteen and eighteen and weekday sets; the phrase rows
 #   pin the old wording, so `doc-conformance` stays green on both sides of
-#   the gap and the pages and the rows close it together in phase 7.
+#   the gap and the pages and the rows close it together in phase 7. Between
+#   phase 7 and phase 8 the glossary and the dispatch-engine page still
+#   state the day-less window; no row of the conformance suite and no
+#   assertion of the pinning suites states a day-less window on those pages,
+#   so nothing is red in the gap and phase 8 closes it.
 #
 # SIBLING LANE GH-435 (as read on its branch at plan revision time). The
 # delivered overlap function, run over this plan and GH-435's, answers
-# `run-in-sequence` on fourteen shared paths: .jaiship/config.yaml,
+# `run-in-sequence` on fifteen shared paths: .jaiship/config.yaml,
 # packages/core/src/config/catalog.ts, packages/core/src/contracts/index.ts,
 # tests/fixtures/ports/v1-contract-inventory.json,
 # tests/structure/content-inventory.test.ts,
 # tests/structure/provider-policy-adoption-reference.test.ts,
 # tests/behaviour/provider-policy-adoption.test.ts,
-# tests/checks/doc-conformance.test.ts, five spec pages and the glossary.
+# tests/checks/doc-conformance.test.ts, five spec pages, doc/00-index.md and
+# the glossary.
 # The order it prints is its lexicographic fallback, not a ruling; the PM
 # sequences the lanes. GH-435's hunks in the committed policy are seats and
 # a `commandPolicy` branch, not peaks, and its hunks in the pin are seat
@@ -220,46 +268,76 @@
 # the whole battery for this change. A run that executes nothing is never
 # reported as a pass.
 #
-# FINDINGS ROUTED BY THIS PLAN (not fixed here; the spec and the test plan
-# are their owners'). The plan carries each duty inside a declared scope so
-# delivery is not blocked, and the PM rules on the wording:
-#   S-1  Spec section 22 omits feature-config-layer.md and the glossary.
-#   S-2  Spec section 22 omits the conditions-and-parks guide and names no
-#        route to the conformance phrase rows. The GH-374 block REQUIRES the
-#        guide to say "closes admission every day from 01:00 to 10:00 UTC"
-#        and lists "weekday-only peak" and "weekdays only" as RETIRED claims
-#        on eight closed pages, three of them the spec pages this change
-#        reconciles. After this change the retired claim is the truth.
-#   S-3  Spec section 18's order sentence places the changeset and the
-#        boundary fixture after the tests; TDR-0083 and RSK-7 place them
-#        earlier (see PHASE ORDER).
-#   T-1  The allowlist growth flips more suites than the three fixture
-#        readers the test plan names (the TRIPWIRES list).
-#   T-2  The committed-policy pin's `TC-POL-CFG-009` and `TC-POL-NOM-002`
-#        encode the daily truth and are not named by TC-WDAY-025.
-#   T-3  Export-surface pins are absent from the section 7.1 map: the two
-#        inventories, the executable-export allowance, the contracts barrel.
-#   T-4  TC-WDAY-036 steps 1 and 5 are assertions with no declared home (its
-#        files are data-only; both executing suites are labelled unchanged).
-#   T-5  TC-WDAY-035 step 2 places the token-order array in provider/peak.ts;
-#        TC-WDAY-033 step 5 and spec section 16 place the vocabulary's one
-#        declaration in the contracts module. Reading used here: the array
-#        literal is declared once in contracts, the arithmetic lives only in
-#        peak.ts, and no third module carries either.
-#   T-6  TC-WDAY-034 step 4 says "the four new ... names" and then lists two;
-#        names are delivery-bound (GAP-T3), so the check is the inventory
-#        delta, not a count.
-#   T-7  TC-WDAY-023 step 4 ("normalised sets ... in the parsed value") is
-#        read with TC-WDAY-031 step 2: a DECLARED list is canonicalised in
-#        the parsed window; an ABSENT list is never materialised.
-#   T-8  TC-WDAY-008 lives in a suite that tests/checks/provider-hermetic.test
-#        .ts discovers by its `provider-*` glob and whose source rule forbids
-#        `child_process`, `globalThis.fetch` and `fetch(`.
-#   T-9  TC-WDAY-033 step 4 reads a build artifact that a targeted run does
-#        not regenerate.
-#   T-10 TC-WDAY-031's adopter fixture has no committed path.
-#   T-11 TC-WDAY-035 step 3 puts the new suite under a watched-file rule that
-#        forbids the `process.env` marker.
+# FINDINGS NOTE (the spec's section 14 cites it). S-1..S-3 and T-1..T-11 were
+# raised by this plan's author at revisions 1.0 and 1.1 and are CLOSED by
+# spec revision 1.2 and test plan revision 1.2. No finding is open. Each is
+# kept with the ruling that closed it and the reading the delivery applies,
+# because the reading is what the phases declare:
+#   S-1  RAISED: spec section 22 named neither feature-config-layer.md nor
+#        the glossary. CLOSED (spec 1.2 sections 7.1, 16, 22): both are
+#        named, with what changes in each.
+#   S-2  RAISED: spec section 22 named neither the conditions-and-parks
+#        guide nor a route to the conformance phrase rows, while the GH-374
+#        block REQUIRES the guide to say "closes admission every day from
+#        01:00 to 10:00 UTC" and lists "weekday-only peak" and "weekdays
+#        only" as RETIRED claims on eight closed pages. CLOSED (spec 1.2
+#        G-7, NFR-10, DEC-11, sections 7.1, 16, 22): the table is re-pinned
+#        to the new truth as a current-truth update, never a loosening.
+#   S-3  RAISED: spec section 18's order sentence placed the changeset and
+#        the boundary fixture after the tests. CLOSED (spec 1.2 section 18):
+#        the changeset is the first step's (TDR-0083) and the fixture is
+#        the predicate step's (RSK-7); see PHASE ORDER.
+#   T-1  RAISED: the allowlist growth flips more suites than the three
+#        fixture readers first named. CLOSED (test plan 1.2 TC-WDAY-011
+#        step 5): every reader and counter is enumerated (TRIPWIRES).
+#   T-2  RAISED: the committed-policy pin's `TC-POL-CFG-009` and
+#        `TC-POL-NOM-002` encode the daily truth and TC-WDAY-025 did not
+#        name them. CLOSED (TC-WDAY-025 step 7, TC-WDAY-028 step 5, mutation
+#        M-25): both arms are re-pinned, never deleted.
+#   T-3  RAISED: export-surface pins were absent from the section 7.1 map.
+#        CLOSED (TC-WDAY-033 step 6): the two inventories, the executable
+#        allowance and both barrels are declared (phases 1 and 2).
+#   T-4  RAISED: TC-WDAY-036 steps 1 and 5 were assertions with no declared
+#        home. CLOSED: both execute in tests/boundaries/boundaries.test.ts
+#        (phase 2).
+#   T-5  RAISED: TC-WDAY-035 step 2 placed the token-order array in
+#        provider/peak.ts while spec section 16 places the vocabulary's one
+#        declaration in contracts. CLOSED (TC-WDAY-035 step 2). Reading
+#        applied: the array literal is declared once in contracts, the
+#        arithmetic lives only in peak.ts, and no third module carries
+#        either.
+#   T-6  RAISED: TC-WDAY-034 step 4 said "the four new ... names" and listed
+#        two. CLOSED (test plan 1.2 TC-WDAY-034 step 4): exactly two exported
+#        runtime symbols, the vocabulary constant and the predicate, asserted
+#        as the export diff against the delivered set.
+#   T-7  RAISED: TC-WDAY-023 step 4 ("normalised sets ... in the parsed
+#        value") read against TC-WDAY-031 step 2. CLOSED: a DECLARED list is
+#        canonicalised in the parsed window; an ABSENT list is never
+#        materialised.
+#   T-8  RAISED: TC-WDAY-008 lives in a suite that
+#        tests/checks/provider-hermetic.test.ts discovers by its
+#        `provider-*` glob and whose source rule forbids `child_process`,
+#        `globalThis.fetch` and `fetch(`. CLOSED (test plan 1.2 TC-WDAY-008):
+#        the child is a `Bun.spawnSync` with a literal environment and the
+#        canary is a spy on `globalThis.fetch`.
+#   T-9  RAISED: TC-WDAY-033 step 4 reads a build artifact that a targeted
+#        run does not regenerate. CLOSED (TC-WDAY-033): an explicit
+#        `pnpm build`, which phases 3 and 5 run.
+#   T-10 RAISED: TC-WDAY-031's adopter fixture had no committed path.
+#        CLOSED (test plan 1.2 section 6):
+#        tests/fixtures/provider/config/adopter-dayless.yaml, inside the
+#        folder phase 3 declares.
+#   T-11 RAISED: TC-WDAY-035 step 3 puts the new suite under a watched-file
+#        rule that forbids the `process.env` marker. CLOSED with T-8: the
+#        child environment is a literal and is never read from `process.env`.
+#   THE RE-PIN AUTHOR. RAISED at plan revision 1.1: the table re-pin was
+#        given to `@doc-syncer`, which cannot modify source code and whose
+#        allowed write set is documentation-only, so it cannot author the
+#        re-pinned test file. CLOSED (the PM ruling; spec 1.3 sections 7.1,
+#        16, 18, 22 and Appendix E items 11-12): the delivery phase writes
+#        the pages the table pins and re-pins the table in one commit (plan
+#        phase 7), and the documentation phase reconciles only the residual
+#        pages (plan phase 8). NFR-10's one-commit clause is unchanged.
 # ---------------------------------------------------------------------------
 schemaVersion: delivery.plan.v1
 workItemRef: GH-382
@@ -281,10 +359,10 @@ tier:
     - "THE COMMITTED POLICY MOVES BEYOND THE DIRECTIVE: the 01:00-04:00Z profile window is removed or re-bounded, a committed window zone, end, buffer, multiplier or grace changes, the zai-coding-plan buffer leaves 7200, or any quota, budget, chain, seat or suite-map declaration changes (F-5, DM-6; TC-WDAY-025, TC-WDAY-027): stop and report."
     - "A PATH LANDS OUTSIDE THE DECLARED SCOPE: a file this change creates or edits is declared by no phase, a phase writes outside its own scope, a new fixture needs a path outside the declared files and folders, a commit is made by hand, or .ai/local/**, tmp/** or a scratch artifact is staged: stop and declare it through the PM before committing, never after."
     - "A GATE IS MISREPORTED: pnpm test, pnpm check or any whole-battery run is started inside a plan phase, a verify command is recorded without its TMPDIR=$PWD/tmp/tmpdir prefix, a run that executes nothing is reported as a pass, a targeted run is reported as the whole suite, or a packed config artifact is hand-edited instead of rebuilt: stop and report."
-    - "THE DOCUMENTATION RECONCILIATION EXCEEDS ITS DECLARED PAGES, a doc-conformance phrase row cannot state the delivered truth without deleting a non-vacuity arm or a stale-phrase control, another suite pins a phrase the reconciliation must move, or a page under doc/spec/** is edited from a delivery phase instead of the lifecycle documentation phase: stop and report."
+    - "THE DOCUMENTATION WRITE EXCEEDS ITS DECLARED PAGES, THE ONE-COMMIT RULE IS BROKEN, OR THE GH-374 TRUTH TABLE IS LOOSENED INSTEAD OF RE-PINNED. The sanctioned action is the re-pin: the GH-374 block of tests/checks/doc-conformance.test.ts states the delivered truth, and its delivered retired-claim count assertion (line 2826, `toBeGreaterThanOrEqual(12)`) is re-pinned to the new count, exactly 10 of the delivered 12, asserted as an exact value (NFR-10, DEC-11; TC-WDAY-039). The tripwire is a count assertion RELAXED to a bare bound or DELETED, as are a page leaving the closed eight-page set, a retired claim removed other than the two now-true ones, a non-vacuity arm or a stale-phrase or required-phrase control deleted or no longer firing by name, a delta marker that masks a claim the scan must still see, the table landing in a commit apart from the pages it pins, a doc-conformance phrase row that cannot state the delivered truth inside those limits, another suite pinning a phrase the reconciliation must move, a test file edited from the documentation lifecycle phase, a residual page (the glossary, the dispatch-engine page, the nonfunctional row) edited from a coder commit, or a page other than the six plan phase 7 declares edited from a coder commit: stop and report."
     - "A PRODUCT BUILD WHOSE CATALOG PREDATES THIS CHANGE READS THE CORRECTED COMMITTED POLICY and refuses days as an unknown key: the remedy is a build at or past this change (the workspace upgrade rule), never a days-less committed policy and never an overlay: stop and report."
     - "AN IDENTIFIER COINED BY THIS CHANGE CONTAINS project, a new public name appears that is not registered in the export inventories and the executable-export allowance, or a new TypeScript file trips the new-code naming fence (NFR-6, ODR-0006, ODR-0007; TC-WDAY-034): stop and report."
-    - "A SYNC OR REBASE BRINGS THE SIBLING LANE GH-435 INTO THIS BRANCH: the overlap verdict is run-in-sequence on fourteen shared paths (the committed policy and its pin, the catalog, the contracts barrel, both export inventories, the executable-export allowance, the conformance table, the spec pages and the glossary). Re-read each shared file before the phase that edits it and re-cut its pins against the merged truth; never resolve a conflict by dropping either lane's rows or names: stop and report."
+    - "A SYNC OR REBASE BRINGS THE SIBLING LANE GH-435 INTO THIS BRANCH: the overlap verdict is run-in-sequence on fifteen shared paths (the committed policy and its pin, the catalog, the contracts barrel, both export inventories, the executable-export allowance, the conformance table, the spec pages, the index and the glossary). Re-read each shared file before the phase that edits it and re-cut its pins against the merged truth; never resolve a conflict by dropping either lane's rows or names: stop and report."
 defaultLeases:
   - "repo:main-tools"
 defaultWeightClass: standard
@@ -320,8 +398,9 @@ phases:
     #     declared and must stay untouched.
     #   - packages/core/src/contracts/index.ts (the named re-export list that
     #     ends at line 2540): the vocabulary constant and its type.
-    #   - THE EXPORT PINS (finding T-3: no row of the test plan section 7.1
-    #     map names them, and each goes red on an unregistered export):
+    #   - THE EXPORT PINS (T-3, closed: the test plan's section 7.1 map and
+    #     TC-WDAY-033 step 6 now name them, and each goes red on an
+    #     unregistered export):
     #     tests/fixtures/provider/contract-inventory.json (`exports`, 83 names
     #     today); tests/fixtures/ports/v1-contract-inventory.json (the
     #     `provider.ts` list and the `index.ts` list); and
@@ -466,7 +545,8 @@ phases:
     #     new case under `tier-domain-not-provider` (an unregistered rule is
     #     `unenforced`; a registry id without a fixture fails).
     #   - tests/boundaries/boundaries.test.ts: the two source-read arms of
-    #     TC-WDAY-036 that have no other home (finding T-4): the rule's
+    #     TC-WDAY-036 that have no other home (T-4, closed: this is their
+    #     declared home): the rule's
     #     `pathNot` names only `peak.(ts|js)` at severity `error`, and the one
     #     provider import specifier of `daemon-peak-pause.ts` is exactly
     #     `../provider/peak.js`.
@@ -476,8 +556,9 @@ phases:
     #     `21600`, `36000`, `7200`, `api.z.ai` and `zai` anywhere in
     #     `peak.ts`. The predicate uses the module's `SECONDS_PER_DAY`
     #     constant and the imported vocabulary.
-    #   - N2 (finding T-5's reading): the token-order array literal is
-    #     declared once, in the contracts module; `peak.ts` imports it and is
+    #   - N2 (the T-5 reading, closed in TC-WDAY-035 step 2): the token-order
+    #     array literal is declared once, in the contracts module; `peak.ts`
+    #     imports it and is
     #     the only module holding the weekday arithmetic; no third module
     #     carries either.
     #   - N3 (two delivered source rules govern the new suite from the
@@ -488,7 +569,7 @@ phases:
     #     `node:credential`, `harnessStore`, `$HOME`, `process.env`,
     #     `setTimeout(`, `setInterval(`, `Date.now(` and `Bun.sleep`. The
     #     suite uses `spyOn(globalThis, "fetch")`, fixed `Date.UTC(...)`
-    #     instants and literal paths (finding T-11).
+    #     instants and literal paths (T-11, closed).
     #   - N4 (purity): the ambient-globals AST guard (`pnpm check:boundaries`)
     #     scans the provider and domain tiers; it bans `Intl` and `Date.now`
     #     but not a `new Date(ms).getUTCDay()` read, which is why TC-WDAY-005
@@ -601,14 +682,15 @@ phases:
     #     tests/structure/provider-peak-rules-schema.test.ts and
     #     tests/behaviour/provider-peak-days.test.ts: the cases named above.
     #   - tests/structure/provider-peak-days-contract.test.ts: arms 4 and 5b.
-    #   - TC-WDAY-031's adopter fixture (finding T-10: the test plan leaves its
-    #     path open and no committed fixture combines a provider entry with a
+    #   - TC-WDAY-031's adopter fixture (T-10, closed: the test plan's
+    #     section 6 names tests/fixtures/provider/config/adopter-dayless.yaml,
+    #     and no committed fixture combines a provider entry with a
     #     profile that declares `peakWindows`). It is created under the
     #     declared folder `tests/fixtures/provider/config`, beside the
     #     day-less fixtures it reproduces; nothing else in that folder is
     #     edited. A fixture anywhere else is outside the declared scope.
     # PLACEMENT NOTES.
-    #   - N5 (finding T-7's reading): a DECLARED list is canonicalised in the
+    #   - N5 (the T-7 reading, closed): a DECLARED list is canonicalised in the
     #     parsed window, which is what makes the duplicate comparison and the
     #     evidence order observable; an ABSENT list is never materialised
     #     (TC-WDAY-031 step 2, NFR-3, mutation M-3). "Absent normalises to all
@@ -619,7 +701,7 @@ phases:
     #     path and by the standalone parser by field. TC-WDAY-016 and
     #     TC-WDAY-020 assert refusal, the delivered identity and no partial
     #     configuration on the schema arm, and never a field path there.
-    #   - N7 (packed artifacts, finding T-9): a targeted `bun test` runs no
+    #   - N7 (packed artifacts, T-9 closed): a targeted `bun test` runs no
     #     lifecycle hook. `pnpm build` regenerates `config.schema.json` and
     #     `schema-sources.json` after the catalog edit; without it
     #     `checkConfigArtifacts` reports source/artifact drift.
@@ -711,7 +793,7 @@ phases:
     #     logic change; the chain merge in `chain.ts` is already
     #     first-contributor-wins per key, which is the DM-4 rule, and is not
     #     edited.
-    #   - THE RE-PINS (the TRIPWIRES list, finding T-1):
+    #   - THE RE-PINS (the TRIPWIRES list; T-1, closed):
     #     tests/fixtures/provider/evidence/park-allowlist.json,
     #     announcement-allowlist.json and max-evidence.json (the maximal park
     #     becomes 15 fields and the maximal announcement 18, updated
@@ -732,10 +814,11 @@ phases:
     #     record kinds, schema identifiers). The `closedSets` of
     #     tests/fixtures/provider/contract-inventory.json do not change; only
     #     its two `evidence` lists do.
-    #   - N9 (the 17-field reader the test plan does not name):
-    #     tests/behaviour/provider-announcements.test.ts reads
-    #     `announcement-allowlist.json` and must agree with the other two
-    #     readers after the one fixture edit.
+    #   - N9 (the 17-field reader the test plan first left out; T-1, closed:
+    #     TC-WDAY-011 step 5 names it): tests/behaviour/
+    #     provider-announcements.test.ts reads `announcement-allowlist.json`
+    #     and must agree with the other two readers after the one fixture
+    #     edit.
     # Verify:
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-parks.test.ts tests/behaviour/provider-credentials.test.ts tests/behaviour/provider-announcements.test.ts tests/behaviour/provider-budget-ref.test.ts tests/behaviour/provider-peak-days.test.ts
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/provider-evidence-bounds.test.ts tests/checks/provider-simulate-cli.test.ts
@@ -972,14 +1055,17 @@ phases:
     #     `WATCHED_FILES`, so it carries none of the forbidden markers. The
     #     child environment is built from a literal `PATH`, the three varied
     #     names and `process.execPath`; it is never read from `process.env`
-    #     (finding T-11). The two children are spawned with `Bun.spawnSync`
+    #     (T-11, closed). The two children are spawned with `Bun.spawnSync`
     #     (the `provider-migrate.test.ts` precedent), never through
     #     `child_process`, and the fetch canary is `spyOn(globalThis,
-    #     "fetch")` (finding T-8). `tests/checks/artifact-self-containment.test
+    #     "fetch")` (T-8, closed). `tests/checks/artifact-self-containment.test
     #     .ts` is the delivered precedent for a `TZ=Pacific/Kiritimati` child.
-    #   - N14 (finding T-6's reading): TC-WDAY-034 step 4 is asserted as the
-    #     export-inventory delta, which is exactly the new vocabulary
-    #     constant, its type and the predicate, and not as a count of names.
+    #   - N14 (T-6, closed by test plan revision 1.2): TC-WDAY-034 step 4
+    #     asserts exactly two exported runtime symbols and no third, the
+    #     vocabulary constant and the predicate, as the export diff against
+    #     the delivered set. The token type's re-export is a type-only
+    #     declaration in the contracts barrel (phase 1), not a runtime
+    #     symbol.
     # Verify:
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/provider-peak-days.test.ts tests/behaviour/provider-profile-selection.test.ts
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/peak-pause-hermetic.test.ts tests/checks/provider-hermetic.test.ts tests/checks/forbidden-literals.test.ts
@@ -1006,7 +1092,8 @@ phases:
     # Verify lines pass; ONE pm-notes `notes:` entry naming plan phase 6, the
     # commit hash and the test result. Intended subject:
     #   test(provider): prove day-scope determinism, vocabulary economy and eligibility
-    # After this commit the coder runs `phase complete GH-382 delivery`.
+    # The coder's last commit is plan phase 7's, so `phase complete GH-382
+    # delivery` follows that one, not this one.
     scope:
       files:
         - tests/behaviour/provider-peak-days.test.ts
@@ -1022,21 +1109,38 @@ phases:
     dependsOn: [1, 2, 3, 4, 5]
 
   - id: 7
-    title: "Documentation reconciliation and the conformance phrase rows"
+    title: "Delivery-phase documentation write and the re-pinned conformance truth table"
     kind: delivery
-    summary: "declares the documentation reconciliation scope: the spec pages, the guide and the glossary that state the day-less window, the daily committed policy and the fourteen and seventeen counts, reconciled by the documentation phase with the conformance phrase rows in the same commit"
-    # No AC arm and no TC is authored here. This phase DECLARES the scope of
-    # the lifecycle's documentation phase (`system_spec_update`,
-    # `@doc-syncer`); it is the DOC-UPDATE DECLARATION's second half.
-    # OWNERSHIP, stated once so it cannot be misread: `@coder` executes this
-    # phase as declaration only. Delivery authors no page and no row, makes
-    # no commit and records no evidence entry for it. The commit and the
-    # pm-notes `notes:` entry naming plan phase 7 belong to `@doc-syncer`,
-    # after `phase complete GH-382 delivery`. A commit under that lifecycle
-    # phase resolves no plan phase and degrades to the change folder; its
-    # tracked edits are still staged, and this phase edits tracked files
-    # only.
-    # THE RECONCILIATION INPUT, one obligation per path.
+    summary: "writes the pages the GH-374 truth table pins and re-pins the table in one coder commit: the weekday-only adopted-policy paragraph, the day dimension on the engine, profiles, peak-pausing, configuration-layer and index pages, and the table's required phrases, retired claims, exact count and delta marker"
+    # No AC completes here. TC ownership (1): TC-WDAY-039, the GH-374
+    # truth-table re-pin in tests/checks/doc-conformance.test.ts. It proves
+    # NFR-10, which the spec holds with G-7, DEC-11 and section 22 and
+    # without an acceptance criterion, so it has no AC by design: the
+    # `AC-F5-1` of its index row is the committed policy the pages must
+    # state, not a covering case, and AC-F5-1 stays with phase 5.
+    # OWNERSHIP, stated once so it cannot be misread. This phase is
+    # `kind: delivery` and `@coder` executes it: the coder writes the pages
+    # the table pins AND re-pins the table, makes the ONE commit and records
+    # the pm-notes `notes:` entry naming plan phase 7. The ruling (PM; spec
+    # revision 1.3, sections 7.1, 16, 18 and 22): `@doc-syncer` cannot modify
+    # source code and its allowed write set is documentation-only, so it
+    # cannot author the re-pinned test file, while NFR-10 requires the table
+    # and the pages it pins to change in one commit. The write therefore
+    # belongs to delivery. The documentation phase owns only the residual
+    # pages, which plan phase 8 declares.
+    # ONE COMMIT BY NECESSITY. `gh374Violations` checks each row's phrases
+    # against the page text. A table that requires the corrected sentences
+    # while the guide still states the daily policy fails with `missing
+    # required phrase`, and a guide restated while the table still requires
+    # the daily ones fails the same way. The table edit and the page write
+    # land together or not at all (NFR-10; test plan section 7.3).
+    # WHAT LANDS, one obligation per path.
+    #   - doc/guides/provider-conditions-and-parks.md: the adopted-policy
+    #     paragraph (241-244) states weekday day sets with the corrected
+    #     paid start instead of the daily pause and the paused weekends; the
+    #     allowlist counts (209-212) state fifteen and eighteen; the
+    #     declared-cost bullet (256-258) is restated against the corrected
+    #     windows. The page stays `redistributable`.
     #   - doc/spec/features/feature-provider-engine.md: a `peak.days` config
     #     row (beside lines 67-68); the shipped default (line 91) gains the
     #     weekday set; the evaluation paragraph states the declared-zone
@@ -1045,38 +1149,73 @@ phases:
     #     325) state fifteen and eighteen and the `days` member.
     #   - doc/spec/features/feature-provider-profiles.md: the per-profile
     #     window carries `days`; the duplicate identity is span plus
-    #     normalised day set. The phrase pinned by the GH-374 block (the
-    #     `peakWindows` lane-watch sentence) is kept verbatim.
+    #     normalised day set. The lane-watch sentence the GH-374 block
+    #     requires is kept verbatim.
     #   - doc/spec/features/feature-peak-pausing.md: the `windows[]` rule data
     #     (line 50) gains `days`; the day gate precedes the open test and a
-    #     non-governed window yields no stop decision. Every phrase
-    #     `tests/checks/engine-first-doc-reconciliation.test.ts` pins is kept.
-    #   - doc/spec/features/feature-dispatch-engine.md: the park descriptions
-    #     that quote window facts.
+    #     non-governed window yields no stop decision.
     #   - doc/spec/features/feature-config-layer.md (line 100, the `peak`
-    #     window shape; line 126, the shipped default) and
-    #     doc/overview/glossary.md (lines 205 and 219): finding S-1.
-    #   - doc/guides/provider-conditions-and-parks.md (209-212; 241-244;
-    #     256-258): the allowlist counts, and the committed policy restated
-    #     as weekday day sets with the corrected paid start. Finding S-2.
-    #   - doc/spec/nonfunctional.md (line 184): CONDITIONAL, edited only if
-    #     the Provider row gains the NFR-7 day-test clause (at most one added
-    #     offset probe, zero added transition lookups).
+    #     window shape; line 126, the shipped default): the day scope, absent
+    #     meaning all seven, no catalog default.
+    #   - doc/00-index.md (rows 46 and 91): CONDITIONAL. It is a page of the
+    #     closed set, so it belongs to the commit that carries the table. A
+    #     row that summarises a reconciled page may gain the day scope; the
+    #     GH-350 phrase the parks-guide row is required to state stays
+    #     verbatim, and the page states no retired claim.
     #   - tests/checks/doc-conformance.test.ts: the phrase rows move in the
-    #     SAME commit as the pages. The GH-350 row for the engine page
-    #     (lines 1208-1230) requires fourteen and seventeen today; it comes
-    #     to require fifteen and eighteen and to list the fourteen and
-    #     seventeen forms as stale. The GH-374 block (2644-2735) requires the
-    #     guide to state the daily windows and lists "weekday-only peak" and
-    #     "weekdays only" as retired claims on eight closed pages. PLAN
-    #     READING, pending the PM's ruling on S-2: the three required phrases
-    #     that state the daily windows are replaced by phrases that state the
-    #     weekday truth, and the two retired claims are removed because the
-    #     claim they retired is now the delivered truth. No non-vacuity arm,
-    #     no stale-phrase control and no delta carve-out is deleted, and
-    #     every other row of the file is untouched.
-    # DECLARED TRANSIENT closes here: the pages and the rows that pin them
-    # state the same truth again.
+    #     SAME commit as the pages, and TC-WDAY-039's eight assertions join
+    #     the GH-374 describe block. RULED: the table is re-pinned to the new
+    #     truth (spec sections 7.1, 16 and 22; G-7, DEC-11, NFR-10) as a
+    #     current-truth update, never a loosening.
+    #     - The GH-350 engine row (1208-1230) comes to require fifteen and
+    #       eighteen and to list the fourteen and seventeen forms as stale.
+    #     - The guide's three weekday phrases replace the three required
+    #       phrases that state the daily policy (2652, 2653, 2659; spec
+    #       E-15). Every phrase the row then requires is a verbatim
+    #       substring of the reconciled page, so a phrase the restated
+    #       paragraphs move is re-pinned with them (the declared-cost
+    #       bullet's, 2658).
+    #     - `weekday-only peak` leaves the row's stale list (2666), and with
+    #       `weekdays only` it leaves `GH374_RETIRED_CLAIMS` (2734-2735)
+    #       because both are now true statements. Every other retired claim
+    #       stays.
+    #     - The delivered retired-claim count assertion (2826,
+    #       `toBeGreaterThanOrEqual(12)`) is RE-PINNED to the new count,
+    #       exactly 10 of the delivered 12, asserted as an exact value. It is
+    #       not lowered to a bare bound and not dropped.
+    #     - No page leaves `GH374_CLOSED_PAGE_SET` (2715-2724): the same
+    #       eight pages.
+    #     - Every stale-phrase, required-phrase and non-vacuity control
+    #       stays, the delta carve-out included (`GH374_DELTA_MARKERS`,
+    #       2743-2749, and its test, 2863-2869). A delta marker is added if
+    #       the guide records the change as a delta line, and it masks no
+    #       claim the scan must still see. The pages are current-truth docs
+    #       and state what IS, so the default is no delta line and no new
+    #       marker.
+    #     - The check keeps firing in both directions (2836-2861): an
+    #       injected remaining retired claim, an injected remaining stale
+    #       phrase and a removed required phrase each fail by name.
+    #     TC-WDAY-039 asserts each of these. Every other row of the file is
+    #     untouched.
+    # PLACEMENT NOTES.
+    #   - N15 (a retired claim the new truth approaches): the corrected
+    #     weekday union window is `[04:00, 10:00)` again, and `pauses only
+    #     04:00–10:00` is a retired claim that STAYS (NFR-10: exactly two
+    #     leave). The restated paragraph states the weekday scope in its own
+    #     words and never that literal.
+    #   - N16 (a phrase another row or suite pins on a phase 7 page stays
+    #     verbatim): the GH-350 zone rows and phase-9 rows, the phrases
+    #     `tests/checks/engine-first-doc-reconciliation.test.ts` pins, and
+    #     every assertion of the second Verify line. A phrase one of them
+    #     would have to lose is escalation trigger 16.
+    #   - N17 (the front matter is part of the write): the four spec pages
+    #     and the guide carry `last_updated` and `links.related_changes`
+    #     today. The write keeps that traceability current (`GH-382` merged
+    #     into `links.related_changes`, `last_updated` set to the write's
+    #     date) so the documentation phase finds no gap on a page the table
+    #     pins. `ados_distribution` stays as delivered on every page.
+    # DECLARED TRANSIENT one closes here: the pages and the rows that pin
+    # them state the same truth again.
     # RELEASE OBLIGATIONS DECLARED for the lifecycle phases that follow
     # (9, 10 and 11); none is a plan-phase edit:
     #   - the pull request body records the corrected `deepseek` bound and
@@ -1089,36 +1228,134 @@ phases:
     #     section 18; an operator act, never a committed-tree change);
     #   - the supplementary commit-range gate reports PASS or SKIP at
     #     lifecycle phase 9, and an unresolved ERROR is never a pass.
-    # Verify:
+    # Verify (the coder's, before the commit; this phase edits a TypeScript
+    # suite, so the three static gates join the doc gates):
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/delivery-vocabulary.test.ts tests/checks/operation-count-pages.test.ts tests/checks/id-prefix-register.test.ts
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm typecheck
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm lint
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm format:check
+    #   TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
+    #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
+    #   TMPDIR=$PWD/tmp/tmpdir git diff --check
+    # The second Verify line is the set of suites that pin phrases on the
+    # reconciled pages and are NOT edited; each must stay green.
+    # Exit criteria:
+    #   - every pinned page states the delivered truth and no longer states
+    #     the day-less window, the daily committed policy or the fourteen
+    #     and seventeen counts;
+    #   - TC-WDAY-039 is green (NFR-10, G-7, DEC-11): the parks-guide row no
+    #     longer requires the daily admission sentence or the union window,
+    #     names `weekday-only peak` in neither its stale list nor the
+    #     retired claims, requires only phrases the reconciled guide states
+    #     verbatim, loses exactly `weekday-only peak` and `weekdays only`
+    #     from the retired set and no other claim, states exactly 10 in its
+    #     count assertion, keeps the same eight closed pages and every
+    #     stale-phrase, required-phrase and non-vacuity control, admits no
+    #     delta marker that masks a claim, and still fails by name in both
+    #     directions;
+    #   - `doc-conformance` is green with the moved rows, the guide still
+    #     passes the doc-distribution guard, and every pinning suite in the
+    #     second Verify line is green unedited;
+    #   - the pages, the re-pinned table and TC-WDAY-039's assertions
+    #     landed in ONE commit by the coder, with one pm-notes `notes:` entry
+    #     naming plan phase 7, the commit hash and the test result.
+    # Commit boundary: ONE commit through the commit primitive (or the thin
+    # `@committer`), never by hand, after the Verify lines pass; then ONE
+    # pm-notes `notes:` entry naming plan phase 7, the commit hash and the
+    # test result. Intended subject:
+    #   docs(spec): reconcile the peak-window day scope across the spec and guide
+    # After this commit the coder runs `phase complete GH-382 delivery`. Plan
+    # phase 8 is then the documentation phase's (`@doc-syncer`).
+    scope:
+      files:
+        - doc/00-index.md
+        - doc/guides/provider-conditions-and-parks.md
+        - doc/spec/features/feature-config-layer.md
+        - doc/spec/features/feature-peak-pausing.md
+        - doc/spec/features/feature-provider-engine.md
+        - doc/spec/features/feature-provider-profiles.md
+        - tests/checks/doc-conformance.test.ts
+    interactions:
+      - kind: contract-file
+        target: doc/guides/provider-conditions-and-parks.md
+        role: producer
+      - kind: contract-file
+        target: tests/checks/doc-conformance.test.ts
+        role: consumer
+    dependsOn: [1, 2, 3, 4, 5, 6]
+
+  - id: 8
+    title: "Documentation-phase residual reconciliation: the pages the truth table does not pin"
+    kind: delivery
+    summary: "declares the documentation phase's residual scope for the doc-syncer after phase complete: the glossary's peak-window terms, the dispatch-engine park descriptions and the nonfunctional Provider row if it gains the day-test clause, with the conformance suite and every pinning suite verified green without further edits and no test path declared"
+    # No AC completes here and no TC is owned here: TC-WDAY-039 is plan
+    # phase 7's, and this phase edits no page the truth table pins.
+    # DECLARATION ONLY, the form plan phase 7 had at plan revision 1.1. This
+    # phase DECLARES the scope of the lifecycle's documentation phase
+    # (`system_spec_update`, `@doc-syncer`); it is the DOC-UPDATE
+    # DECLARATION's second half. OWNERSHIP, stated once so it cannot be
+    # misread: `@coder` executes this phase as declaration only. Delivery
+    # authors no page, makes no commit and records no completion evidence
+    # for it. The commit and the pm-notes `notes:` entry naming plan phase
+    # 8, the commit hash and the verification result belong to the
+    # documentation lifecycle phase, AFTER `phase complete GH-382 delivery`,
+    # which the coder runs at the end of plan phase 7. `@doc-syncer` is a
+    # pure writer with zero git operations and a documentation-only write
+    # set: it writes the residual pages and returns, and the orchestrator
+    # commits through the commit primitive and records the entry.
+    # NO TEST PATH IS DECLARED HERE, by the ruling. `@doc-syncer` does not
+    # modify source code, so `scope` lists the residual doc pages only: no
+    # plan-scoped staging set, the delivery-kind union included, names a
+    # test on this phase's behalf, and a test edit is never the
+    # documentation phase's. A suite that would have to change is escalation
+    # trigger 16, not an edit.
+    # THE RESIDUAL PAGES, one obligation per path (spec section 22).
+    #   - doc/spec/features/feature-dispatch-engine.md: the park
+    #     descriptions that quote window facts gain the day scope.
+    #   - doc/overview/glossary.md (lines 205 and 219, the Peak window and
+    #     Peak-window rules definitions): both gain the day dimension and
+    #     define the four terms the spec's glossary uses (day scope,
+    #     governing day set, civil weekday, normalised day set), worded to
+    #     match spec section 23; no term is defined twice with two meanings.
+    #   - doc/spec/nonfunctional.md (line 184, the Provider row):
+    #     CONDITIONAL, edited only if the row gains the day-test
+    #     probe-budget clause of NFR-7 (at most one added offset probe,
+    #     zero added transition lookups).
+    # WHAT MUST STAY. The write is additive: no row of the conformance suite
+    # and no assertion of the pinning suites states a day-less window on
+    # these pages, so they are green without an edit. Every phrase a suite
+    # pins on these pages stays verbatim.
+    # INVOCATION NOTE (read from .opencode/commands/sync-docs.md). `/sync-docs`
+    # requires every plan phase complete and the spec `Accepted`, and aborts
+    # without the `force` directive. Plan phase 8 is complete only when this
+    # phase's own commit exists, so that precondition cannot precede its
+    # work, and the spec's status is `Proposed`: the invocation needs
+    # `force`. The entry that follows the commit is this phase's completion
+    # evidence. All three residual pages are tracked; an untracked file is
+    # never staged outside the declared scope.
+    # Verify (the doc-syncer's; run and report, never edit to make green):
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts
     #   TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/engine-first-doc-reconciliation.test.ts tests/checks/provider-policy-credential-canary.test.ts tests/checks/namespace-doc-battery.test.ts tests/checks/identity-docs.test.ts tests/structure/dispatch-attempts-taxonomy.test.ts tests/structure/delivery-vocabulary.test.ts tests/checks/operation-count-pages.test.ts tests/checks/id-prefix-register.test.ts
     #   TMPDIR=$PWD/tmp/tmpdir pnpm check:vocabulary-prose
     #   TMPDIR=$PWD/tmp/tmpdir bash scripts/.tests/test-doc-distribution.sh
     #   TMPDIR=$PWD/tmp/tmpdir git diff --check
-    # The second Verify line is the set of suites that pin phrases on the
-    # reconciled pages and are NOT edited; each must stay green, and a phrase
-    # one of them would have to lose is escalation trigger 16.
     # Exit criteria:
-    #   - every reconciled page states the delivered truth and no longer
-    #     states the day-less window, the daily committed policy or the
-    #     fourteen and seventeen counts;
-    #   - `doc-conformance` is green with the moved rows, the guide still
-    #     passes the doc-distribution guard, and every pinning suite in the
-    #     second Verify line is green unedited;
-    #   - the pages and the rows landed in one commit, with one pm-notes
-    #     `notes:` entry naming plan phase 7, that commit and the test result.
-    # Commit boundary (the doc-syncer's): ONE commit through the commit
-    # primitive. Intended subject:
-    #   docs(spec): reconcile the peak-window day scope across the spec and guide
+    #   - every residual page states the day dimension, and no page the
+    #     table pins changed after plan phase 7's commit;
+    #   - the conformance suite and every pinning suite is green with no
+    #     further edit: no row, phrase or control moved, and no test file is
+    #     in the commit;
+    #   - ONE commit in the documentation lifecycle phase, carrying the
+    #     residual pages only, and one pm-notes `notes:` entry naming plan
+    #     phase 8, the commit hash and the verification result.
+    # Commit boundary (the documentation lifecycle phase's): ONE standalone
+    # commit through the commit primitive after `@doc-syncer` returns, made
+    # by the orchestrator. Intended subject:
+    #   docs(spec): state the day scope in the glossary and the dispatch park descriptions
     scope:
       files:
-        - doc/guides/provider-conditions-and-parks.md
         - doc/overview/glossary.md
-        - doc/spec/features/feature-config-layer.md
         - doc/spec/features/feature-dispatch-engine.md
-        - doc/spec/features/feature-peak-pausing.md
-        - doc/spec/features/feature-provider-engine.md
-        - doc/spec/features/feature-provider-profiles.md
         - doc/spec/nonfunctional.md
-        - tests/checks/doc-conformance.test.ts
-    dependsOn: [1, 2, 3, 4, 5, 6]
+    dependsOn: [1, 2, 3, 4, 5, 6, 7]
