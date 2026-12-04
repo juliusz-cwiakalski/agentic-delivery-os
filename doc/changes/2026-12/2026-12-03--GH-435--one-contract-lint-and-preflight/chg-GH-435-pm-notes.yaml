@@ -878,3 +878,49 @@ notes:
       declared the chain pins in tests/checks only."
     type: info
     date: "2026-12-03"
+  - text: "Plan phase 4 complete (delivery): commit
+      c22ba9bd41532c9c93b88ce2fb9aaeaebe2b0351. The contract family and its
+      write path land: packages/core/src/domain/contract-write.ts runs every
+      write through the delivered typed transaction (the contract's document
+      hooks: parse and emit through the one contract parser, the 256 KiB cap,
+      the secret scan naming the field and never the value, the idempotency
+      receipt read from the state store's event keys because the contract schema
+      declares no receipt), with section rights (the contract author writes
+      proofs, the acceptance author writes criteria, the PM and the owner
+      classify, the coder is refused), the earlier-file refusal, identifier
+      allocation inside the write and the one declared event;
+      packages/adapters/src/file/contract.ts is the same-directory temporary and
+      rename store with the folder listing; packages/cli/src/commands/contract.ts
+      is the six-verb, `--role`-carrying, stdin-free family; and
+      packages/cli/src/output/contract-text.ts renders `show`, `ids` and the
+      printed form. The prompt-required set moves 34 -> 35 with `contract` 34th
+      and `sync` 35th and last: every count, tail and end-relative pin, the stale
+      detectors (now 23..34), the byte-compared alias baseline (one Commands
+      line, one GH-435 clause, `capturedFrom` unchanged), `commandPages` 48 -> 49,
+      the `humanText` declarer list, `doc/00-index.md` and the nine phrase-bound
+      pages move in one commit, and the M6 page is registered in
+      forbidden-literals and the help inventory. Declared paths the plan did not
+      list: packages/core/src/domain/change-write-transaction.ts (the document
+      hooks and `runTypedChangeWrite`, with `runChangeWrite` delegating and every
+      delivered T1 suite byte-unchanged), packages/core/src/domain/contract-document.ts
+      (`parseContractValue` extracted so the write's merged plain value runs the
+      one parser), packages/core/src/contracts/ports.ts and contracts/index.ts
+      (the `ContractFileStore` port the adapter implements), and
+      tests/fixtures/ports/v1-contract-inventory.json (the new port export).
+      Verify: all eighteen lines exit 0, the whole tests/behaviour
+      tests/structure tests/checks battery is 13,206 pass / 4 skip / 0 fail
+      across 13,210 tests in 1,590 files, and typecheck, check:boundaries,
+      help-guide-coverage, forbidden-literals, prompt-conformance,
+      exports-parity, doc-conformance, vocabulary-conformance, plan
+      validate (verdict=valid) and git diff --check are clean."
+    type: info
+    date: "2026-12-04"
+  - text: "Plan phase 4, one delivered-rule nuance recorded rather than changed: a
+      commit refusal after a successful event append restores the contract bytes
+      but leaves the one `contract.written` event, because the capsule is
+      append-only and the delivered rule never withdraws an appended event
+      (feature-change-write-transaction.md §3.6). TC-NFR-001 and TC-WRITE-002
+      assert that residue; a capsule refusal, by contrast, refuses the whole
+      write with zero bytes and no event, which is the spec's F-7 guarantee."
+    type: info
+    date: "2026-12-04"
