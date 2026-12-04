@@ -1257,3 +1257,104 @@ notes:
       passed with 0 failures."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 9 complete (delivery): commit
+      e6accc583195539b886debcf4b05e67e35c95fc8. The preflight and admission
+      land, and the prompt-required set reaches its final shape.
+      packages/core/src/domain/preflight.ts is the ordered pure check list over
+      injected facts: citations (every cited VFACT- path exists and every
+      path#anchor resolves), versions (the injected resolver is the only version
+      source), commands (every cited command runs once through the policy
+      runner and meets its declared exit), literals (the injected
+      changed-literal set, derived by deriveChangedLiterals from the declared
+      paths and the diff, searched across repository, tests, CI and
+      documentation with every occurrence path- and surface-qualified), gates
+      (every named gate exists in the CI configuration), obligations (every
+      criterion has a proofs entry) and typed-block (every check has an
+      obligation; an absent or malformed block is skipped visibly and fails
+      nothing). A miss is mechanical: a deterministic RFIND- derived from the
+      check, the subject and the field, its category and the declared change.*
+      code, no materiality, no round and no finding store. A pass writes no
+      artifact byte; the one run record is the command edge's non-gating
+      gate.outcome (gateSet change.preflight.v1, the delivered headSha/gates
+      payload, writer verify) whose refusal is disclosed beside the unchanged
+      verdict. packages/core/src/domain/contract-light-card.ts is the interim
+      rule as a decision over declared inputs (typed block or complete
+      diagnosis, and one expected phase), naming the commit Role: trailer value
+      contract-author and making no model call.
+      packages/cli/src/commands/preflight.ts composes the run, the envelope and
+      the one gate event; packages/cli/src/output/preflight-text.ts is the
+      bounded human renderer (200 lines / 32,768 bytes, truncation named, never
+      a verdict change); packages/cli/src/edge.ts registers the family and
+      packages/cli/src/production.ts injects the worktree, the merge-base
+      allowlist through the phase-8 declaration read, the confined policy
+      runner, the offline literal search, the workspace-manifest version
+      resolver, the CI gate ids and names from .github/workflows/ci.yml, and the
+      typed-block fact (declared absent: a preflight run makes no tracker read,
+      so NFR-4/NFR-5 hold and the check reports its absence visibly).
+      THE SECOND MEMBERSHIP HALF: preflight joins as the thirty-fifth and sync
+      becomes thirty-sixth and last, moving the whole carrier family exactly as
+      phase 4 did: PROMPT_REQUIRED_COMMANDS 35 -> 36, the help entry and
+      M6-rooted pageFor branch, the M6 page doc/planning/oss-tooling/
+      milestones/m6/commands/preflight.md with --help and --version, the
+      help-coverage inventory row, the forbidden-literals registry entry,
+      doc/00-index.md's thirty-six-family phrase, commandPages 49 -> 50 with the
+      page named, the humanText declarer list, the byte-compared alias baseline
+      (one new help line and one new provenance clause; capturedFrom unchanged)
+      and every count, tail and end-relative pin (install-conformance-mutants
+      36 and its 'count 35 != 36' mutants, provider-entrypoint-reachability,
+      metrics/steer/supervision/provider mounting, the mounting fixtures'
+      MOUNTED_FAMILIES, panel tail indices, install-migration-retirement,
+      entrypoint-composition's EXPECTED, event-mount-guards' inline list,
+      board/daemon/entrypoint-bin/events/loop production suites) plus the ten
+      phrase-bound pages and the phrase table's stale arrays. The intermediate
+      35-family state stays phase 4's boundary evidence in this ledger, asserted
+      by TC-INV-004 from the ledger and never as a live tree. AC-F5-1..AC-F5-8,
+      AC-F11-2, AC-F12-1's preflight half, AC-F9-4 and AC-G1-3/AC-G1-7 are met;
+      NFR-3, NFR-4, NFR-5, NFR-7 and NFR-16 are guarded. Scope: three paths the
+      plan does not declare were unavoidably required and are disclosed with
+      their reasons. (1) packages/adapters/src/git/index.ts gains three bounded
+      fixed-argv reads — merge-base HEAD <base>, show <ref>:<path> and diff
+      --name-only <ref>...HEAD — because the merge-base allowlist and the
+      changed-literal diff must be read by the edge and production.ts is on the
+      no-shell surface, so it may not import a child process and the delivered
+      git seam had no arbitrary-ref read. (2) doc/overview/glossary.md is the
+      tenth phrase-bound page: doc-conformance's phrase table binds it as
+      tightly as the nine the plan names, so its count and family list move to
+      36 with the rest. (3) The change folder's events.jsonl was created by the
+      command (capsule.opened plus one gate.outcome from this phase's own
+      preflight run); the standalone commit correctly excluded it as the stray
+      it is, so it stays untracked for the delivery completion's staging set and
+      no byte was hand-edited. Declared paths the plan listed that needed no
+      edit: tests/checks/dispatch-reserved-word.test.ts (its pin is unaffected)
+      and packages/core/src/output barrels beyond the one export block. Verify,
+      every declared line exit 0 on the committed tree: the eight preflight
+      behaviour files 9/9 (181 expects), contract-light-card plus
+      contract-goal-docs plus contract-events 5/5 (92 expects), the four
+      NFR checks 4/4 (356 expects; preflight samples=200 p50=1.36ms p95=3.26ms
+      budget=60000ms runner=bun 1.4.4; node 26.3.0; cpus 16; platform linux),
+      the eight pinning checks 46/46 (391 expects), prompt-conformance 7
+      prompt(s) clean, help-guide-coverage all prompt-required commands covered,
+      the twelve structure mounting suites 106/106 (1,217 expects), the eight
+      behaviour help and composition suites 72/72 (804 expects),
+      vocabulary-conformance plus cli-edge-seam 48/48 (179 expects),
+      doc-conformance 66/66 (184 expects), forbidden-literals 7/7 classes with 0
+      violations, the whole tests/behaviour tests/structure tests/checks battery
+      13,256 pass / 4 skip / 0 fail across 13,260 tests in 1,615 files
+      (1,570.43s), content-inventory 12/12, typecheck, check:boundaries (581
+      modules, 1,922 dependencies; ambient-globals 298 files; workspace
+      entrypoints OK; secret-read-boundary 546 files clean), git diff --check
+      and plan validate (verdict=valid, artifact yaml:chg-GH-435-plan.yaml,
+      tier=full) clean. Two earlier runs of the whole battery failed two
+      changeset-suite cases by name (TC-CHGSET-030 and, on the second run, a
+      different pair of 5,001 ms cases): the fixture's own git commit exceeded
+      its 5 s spawn bound while 16,797 stale fixture directories (601 MB) sat
+      under tmp/tmpdir; both files pass in isolation (29/29 in 44.06 s) and the
+      declared line is green after the stale scratch was cleared. That is the
+      environmental under-load condition and not a change to any assertion. The
+      known environmental failure did not appear: the batteries ran between
+      about 15:07 and 15:33 UTC, outside both live provider peak windows
+      (01:00-04:00Z and 06:00-10:00Z with their 300s/600s grace), and
+      tests/behaviour/seat-binding-admission.test.ts TC-SEATB-ADMIT-001 passed
+      with 0 failures."
+    type: info
+    date: "2026-12-04"
