@@ -1463,3 +1463,196 @@ notes:
       expects) beside pnpm lint exit 0."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 11 complete (delivery): commit
+      e97e0a7ab6fbc84f9d532b0c2a6f20fbe2ff1e89, through the commit primitive
+      (90 files: 15 added, 13 deleted, 62 modified; safety findings none). The
+      contract author and the acceptance author are installed by seat
+      inheritance, spec-writer and plan-writer are retired together with the
+      three write-* commands, both seat maps read 24, every roster pin moved,
+      the memory map names both new roles, the five prompt surfaces read the
+      plan source through the contract projection, and .ados-claude is
+      regenerated (24 agents, 18 skills) (F-9, AC-F9-1, AC-F9-2, AC-F9-3,
+      AC-F9-5, AC-F9-6, F-7, AC-F7-5, AC-G1-4, AC-G1-11, DM-9, DM-10, DEC-12,
+      DEC-13, NFR-13). Definitions: .opencode/agents/contract-author.md and
+      .opencode/agents/acceptance-author.md are new; test-plan-writer.md is
+      renamed to the latter and carries the acceptance-author prompt (invoked
+      only by the security and data flags, acceptance tests written before the
+      coder starts, no test-plan artifact and no document);
+      .opencode/agents/spec-writer.md, plan-writer.md and test-plan-writer.md
+      are deleted, with no alias agent. The milestone rule keeps its delivered
+      meaning on the new carrier: milestone is required when the ticket
+      carries one, is the tracker milestone title verbatim, equals the
+      pm-notes value, is the literal none only where the tracker instructions
+      declare no milestone construct, and is never an invented one (DEC-21;
+      PDR-0005 is unchanged and no amendment is routed). Commands:
+      write-spec.md, write-test-plan.md and write-plan.md are deleted;
+      .opencode/commands/write-contract.md is added and binds contract-author,
+      so no command definition binds a retired agent, and the AGENTS.md and
+      .opencode/README.md inventories equal .opencode/commands at 18
+      definitions. The four definitions that named the retired writers are
+      edited: pm.md (13 lines), ceo.md (3), readiness-reviewer.md (1) and
+      meeting-organizer.md (1). The five prompt surfaces are all edited and
+      none conditionally: pm.md DoD step 9, coder.md, commands/run-plan.md,
+      reviewer.md and doc-syncer.md each stop locating
+      chg-<workItemRef>-plan.yaml by name and resolve the plan source through
+      plan validate, whose answer names the artifact (the contract projection
+      when a contract exists, the plan document otherwise). coder.md and
+      run-plan.md also run preflight at admission, and the three lifecycle
+      prompts carry the contract family and preflight in their required
+      phrases. Against the phase-10 head each of the five named the plan file
+      and none named the projection. Per-file classification of the five
+      conditional definitions. (1) commands/sync-docs.md EDITED: its
+      preconditions, discovery, source extraction, error handling and notes
+      required a spec file and a plan file by name and aborted without them;
+      it now reads a contract or the earlier documents and resolves the plan
+      source through the projection. (2) commands/review.md EDITED: it aborted
+      unless spec OR plan existed, located the plan file by name and appended
+      remediation only to a plan document; it now resolves either shape and
+      hands a contract revision to the contract author. (3)
+      commands/review-deep.md EDITED: identical to review.md apart from its
+      names, the same edits, and the two files remain identical modulo those
+      names. (4) commands/plan-decision.md LEFT BYTE-UNCHANGED: it names the
+      change specification as one optional context source for a decision,
+      names neither the test plan nor the plan document, requires none of them
+      and writes no change artifact, so it does not teach the three-document
+      shape. (5) commands/write-decision.md LEFT BYTE-UNCHANGED: it reads
+      change specifications when related changes are present and forbids
+      modifying specs and plans, requires none, locates no plan file by name
+      and writes only a decision record. One definition outside the declared
+      conditional set needed the same one-line edit and is disclosed:
+      commands/check-readiness.md said the gate critiques the spec + test-plan
+      + plan, the three-document shape as the only shape; it now names the
+      contract or the earlier documents, consistent with
+      readiness-reviewer.md. reviewer.md and doc-syncer.md are in no
+      conditional set. Bindings and seats: .opencode/opencode.jsonc loses
+      spec-writer, plan-writer and test-plan-writer and gains contract-author
+      on OC_JAISHIP_AGENT_CONTRACT_AUTHOR_MODEL and acceptance-author on
+      OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL (references, never literals);
+      .opencode/opencode-github-copilot.jsonc moves by the same inheritance
+      (22 to 21 rows). Both delivery.seats and paid.seats in
+      .jaiship/config.yaml lose the three rows and gain the two:
+      contract-author copies the plan-writer row (zai-coding-plan/glm-5.4 on
+      delivery, judgment, text-only) and acceptance-author the
+      test-plan-writer row (deepseek/deepseek-flash, judgment, text-only), 24
+      rows each, with no new model choice. Memory: .ai/memory/README.md gains
+      the two index rows and both per-agent entry points are seeded from the
+      entry-point shape; the memory lint is green. Rosters: AGENTS.md and
+      .opencode/README.md list contract-author and acceptance-author and no
+      retired writer; .ai/rules/README.md names @contract-author where it
+      named @plan-writer. Pins moved, counted (each edit is one changed
+      assertion, title or comment):
+      tests/fixtures/agent-permissions/roster.json (agents 25 to 24, commands
+      20 to 18, the plan-change description follows its command);
+      tests/fixtures/seat-binding/golden/status-seats.json and
+      status-seats.txt (24 seat entries and the verification list, regenerated
+      by a one-off script from the same computation the golden suite asserts);
+      tests/structure/provider-policy-adoption-reference.test.ts (BASE_FULL,
+      BASE_PAID and JUDGMENT, three 25 to 24 counts including the renamed
+      24/24 case, and the 50 to 48 model count);
+      tests/golden/dispatch-status-seats.test.ts (1);
+      tests/behaviour/seat-binding-set.test.ts (4 counted pins plus their
+      titles and comments);
+      tests/checks/harness-seat-binding-invariant.test.ts (1 count, and the
+      mistyped-variable-name mutation retargeted from spec-writer to
+      contract-author); tests/checks/ci-checks.test.ts (1);
+      tests/checks/prompt-conformance.test.ts (24 agents, 18 commands, 42
+      scanned); tests/checks/v1-frontmatter.test.ts (24 agents, 18 commands,
+      42 scanned twice, 11 subagent commands with 10 true, 17 agent-bound);
+      tests/structure/harness-seat-binding-roster.test.ts (1);
+      tests/structure/harness-seat-binding-config.test.ts (the CONTRACT_AUTHOR
+      and ACCEPTANCE_AUTHOR token rows replacing three, two 25 to 24 pins, and
+      the roster-minus-one pin 24 to 23);
+      tests/behaviour/seat-binding-spawn-env.test.ts (24 declared entries, the
+      smaller set 23, and 28 child keys);
+      tests/behaviour/seat-binding-status-basis.test.ts (1);
+      tests/behaviour/provider-policy-adoption.test.ts (24 env-record entries,
+      the full and judgment model lists, 12 paid models, the removed-seat
+      record 23, and three titles);
+      tests/behaviour/seat-binding-admission.test.ts (three 24/25 summaries to
+      23/24, and the checkout arm 24/25 with required 25 and bound 24);
+      tests/behaviour/seat-binding-hostile-env.test.ts (28 child keys and two
+      comments); tests/fixtures/seat-binding/hostile-env.ts (the stated
+      count); scripts/uninstall.sh (ADOS_AGENT_FILES 25 to 24,
+      ADOS_COMMAND_FILES 20 to 18); scripts/.tests/test-uninstall.sh (the two
+      list counts and the derived 90 to 84 removed files). The synthetic 25s
+      that are not roster pins are left alone (the seat-binding-set collision
+      pair, the seat-binding-vocabulary summary, the admission coverage
+      fixtures, the seat-binding-pivot recorded session and the changeset
+      classification path probe). The milestone check
+      tests/checks/milestone-prompts.test.ts reads contract-author.md, and
+      tests/checks/agent-role-conformance.test.ts retargets its two writer
+      reads to the new definitions. tests/structure/plan-writer-prompt.test.ts
+      is deleted with its subject; its live guarantee (no tasks key, progress
+      only in pm-notes) is carried by the plan.no-progress rule over
+      contract-author.md and asserted by TC-INV-001. Suites added:
+      tests/checks/contract-agent-inventory.test.ts (TC-INV-001, 8 cases),
+      tests/structure/contract-seat-inheritance.test.ts (TC-INV-002, 5),
+      tests/checks/contract-roster-pins.test.ts (TC-INV-003, 5),
+      tests/checks/contract-plugin-current.test.ts and
+      tests/checks/contract-prompt-surfaces.test.ts (TC-INV-005, 10 and 5, one
+      case per surface); tests/checks/prompt-conformance.test.ts carries its
+      count pins (TC-INV-006). The prompt inventory fixtures move:
+      retained-retired.json gains the three retired writer literals under the
+      retired.literal rule; lifecycle.json gains the forbidden literals per
+      prompt and the required phrases naming contract and preflight exactly as
+      pm.md, coder.md and run-plan.md phrase them, plus entries for the new
+      definitions; allowed-commands.json lists contract and preflight. Paths
+      the plan does not declare, added with their reasons:
+      tests/checks/provider-policy-adoption-prompt-scan.test.ts
+      (TOOLSMITH_ROSTER_SIZE 25 to 24 and its title: a live roster pin the
+      inventory does not name); tests/fixtures/contract/inventory/roster.json
+      (the committed inventory the three suites read: 24 agents, 18 commands,
+      the retired names and the inherited seat rows);
+      tests/fixtures/contract/negative/stale-plugin-source.txt (the one
+      planted source line of the plugin non-vacuity control). The commit
+      envelope discloses scopeDrift on three tracked paths:
+      .opencode/commands/check-readiness.md,
+      tests/checks/provider-policy-adoption-prompt-scan.test.ts and this
+      pm-notes file. Inherited red cleared in the same commit: at the phase-10
+      head this pm-notes document did not parse under the repository YAML
+      parser (jaiship lint GH-435 exited 1 with lint.notes.malformed, and
+      TC-LINT-007 failed), because the phase-10 evidence closed its two notes
+      with a lone quote on column 0; the two closing quotes were joined to
+      their text lines (6 lines, +2 -4), the parsed notes are identical apart
+      from a dropped trailing space, and the repair rides this commit because
+      the primitive stages the plan scope and the change folder together and
+      takes no path filter. The installer test is green on the new roster
+      (scripts/.tests/test-install.sh 64/64). Verify, on the committed tree
+      e97e0a7ab: the declared lines - inventory, inheritance and pins 18/18
+      (417 expects); harness-seat-binding 0 findings over 24 roster agents;
+      prompt-conformance.test 8/8; prompt-conformance 16 prompts clean;
+      contract-plugin-current 10/10 (92 expects); contract-prompt-surfaces 5/5
+      (20 expects); build-claude-plugin 24 agents and 18 skills;
+      test-build-claude-plugin.sh 16/16; v1-frontmatter 42 files, 0
+      violations; v1-frontmatter, agent-resolution-fixture,
+      agent-role-conformance and milestone-prompts 61/61 (371 expects);
+      memory-lint 0 errors; memory-lint-index and memory-lint-wiring 25/25;
+      test-uninstall.sh 37/37; test-pm-liveness.sh 18/18; the twelve
+      seat-binding suites 218/218 (2,588 expects); forbidden-literals 7/7
+      classes, 0 violations; TMPDIR=$PWD/tmp/tmpdir pnpm typecheck exit 0;
+      pnpm check:boundaries exit 0 (581 modules, 1,922 dependencies;
+      ambient-globals 298 files; workspace entrypoints OK;
+      secret-read-boundary 546 files clean); pnpm lint and pnpm format:check
+      exit 0; git diff --check exit 0; plan validate verdict=valid, artifact
+      yaml:chg-GH-435-plan.yaml, tier=full. Plugin freshness, both forms:
+      after scripts/build-claude-plugin.sh the unstaged diff is empty (git
+      status --porcelain -- .ados-claude/ prints nothing, and a second build
+      changes no byte), and the CI verify-claude-build staged form (git add -A
+      .ados-claude/ then git diff --cached --exit-code .ados-claude/) exits 0
+      when replayed on a temporary index. The whole battery (bun test
+      tests/behaviour tests/structure tests/checks) reads 13,293 pass / 4 skip
+      / 0 fail across 13,297 tests in 1,623 files (882.51s), 32 tests and 4
+      files above the phase-10 count (five new files carrying 33 cases, one
+      deleted file that carried 3, and milestone-prompts gaining 3 and losing
+      1). The battery ran with GIT_CONFIG_GLOBAL=/dev/null, the neutralisation
+      the phase-10 note records for this host's signing configuration, between
+      18:42 and 18:56 UTC, outside both live provider peak windows
+      (01:00-04:00Z and 06:00-10:00Z with their 300s/600s grace); the known
+      environmental tests/behaviour/seat-binding-admission.test.ts case did
+      not appear. A first whole-battery run on the uncommitted tree read
+      13,281 pass / 4 skip / 12 fail: eleven cases read files the commit had
+      not yet recorded as deleted or assert a committed tree, and the twelfth
+      was the inherited pm-notes red above; all twelve pass on the committed
+      tree."
+    type: info
+    date: "2026-12-04"
