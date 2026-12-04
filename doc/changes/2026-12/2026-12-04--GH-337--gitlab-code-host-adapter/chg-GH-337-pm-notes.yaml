@@ -14,7 +14,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-04T11:47:19.454Z }
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
-  delivery: { started: null, completed: 2026-12-04T13:20:42.574Z }
+  delivery: { started: null, completed: 2026-12-04T14:09:41.326Z }
   system_spec_update: { started: null, completed: null }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -906,4 +906,133 @@ notes:
       The merge authority is the CEO's: this lane stops with the pull request
       open.
     type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery phase complete: `phase complete GH-337 delivery` landed at commit
+      fe47177c6636378b17546ad716c9429de5fd77bd after all seven plan phases were
+      committed through the commit primitive (19fc5aa81, 99f409b0a, dce59355d,
+      8e4393069, 57abe1afd, efd06d466, 58bcefc92). No escalation trigger fired
+      and no path landed outside the declared scope (81 changed paths resolving
+      to the 76 declared files and folders plus the change folder's own
+      artifacts). Four deviations were declared and accepted: the draft
+      read-back asserted through the write view while readDeliveryRequest kept
+      its delivered key set until phase 3; the register's
+      `failure-classification` class KEPT because the regenerated evidence
+      reproduces it (the page-fullness residual is the reproducing difference) -
+      the spec's retention rule working as written; the pipeline trace addresses
+      coming from the job pages with the adapter option named `repositoryPath`
+      because the new-code naming fence refuses new `project*` identifiers; and
+      the phase-6 changeset-precheck needing `--timeout 30000` on this host
+      because a global commit.gpgsign=true makes its fixture commits exceed the
+      suite's default. TDR-0085 is committed Proposed with decision_date null,
+      and exactly one minor changeset over the five fixed packages exists.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Evidence-boundary comment posted to the ticket after the correction:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/issues/337#issuecomment-7411375030
+      - it states the lane's injected-transport obligation as met, the
+      neutral-repository run as not performable by the lane, and the pull
+      request as the place that records it as owed, which is what the owner's
+      2026-11-27 direction requires.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the coder's phase commits each needed 2-6 backoff retries on the
+      state fence because the parallel A5 lane runs beside this one; staging
+      sets never changed between attempts, so the retries cost time and nothing
+      else. This is the third distinct write path that needed the same
+      bounded-retry discipline today (sync, phase completion, per-phase commit).
+      Lesson: on a two-lane host the retry belongs inside the primitive, not in
+      each caller's script.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Phase 7 (system_spec_update) doc-sync outcome: ten spec pages reconciled
+      (feature-provider-client-seeds, feature-adapter-reference-behavior,
+      feature-adapter-ports, feature-adapter-conformance, feature-closeout,
+      nonfunctional, feature-monorepo-scaffold-toolchain) plus the three
+      overview pages (tech-stack, architecture-overview, glossary) and the
+      line-anchored pin map in tests/checks/operation-count-pages.test.ts, whose
+      seeds anchor moved 297 to 304 with the other eight anchors verified in
+      place. Both declared transients are now green: reference-behavior 16/16
+      and doc-conformance 68/68 (all eleven stale clauses gone, all ten required
+      phrases present), with operation-count-pages 6/6. Nine stale claims that
+      Appendix A had not named were found and fixed, including the false "only
+      github carries the child invocation", the stale "GitLab 8 entries" trap
+      count, and the GitHub-only definition of the CLI-first transport. Four
+      historical decision records were deliberately left untouched because
+      rewriting them would falsify a record of the posture at its date.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery reopened on a doc-sync finding, not a doc gap: four
+      structure-suite cases fail on the delivered tree and contradict phase 6's
+      "structure 38/38 green". `tests/structure/harness-imports.test.ts` fails
+      because DECLARED_CHILD_PROCESS_SITES omits the new
+      packages/adapters/src/gitlab/cli-transport.ts;
+      `tests/structure/branding-seam.test.ts` fails because
+      packages/adapters/src/gitlab/normalize.ts exports a module-level string
+      constant GITLAB_DRAFT_TITLE_PREFIX, which the seam forbids, and that
+      cascades into entrypoint-bin (TC-BIN-064) and prior-identity-hermetic
+      (TC-BIN-084 half b) because entrypoint-bin is in its guarded suite list.
+      These are source defects, so they are fixed as source rather than absorbed
+      into the docs; the docs are unaffected by the fix.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      One documented design inconsistency surfaced by doc-sync and accepted
+      rather than fixed: on a GitLab-hosted change the closeout plan's
+      read-gated branches (ticket-to-done, lifecycle-label-sweep, unassign,
+      owed-flip-sweep) skip with provider-unsupported while the capability
+      declaration now says plan-restriction for those operations. No acceptance
+      criterion pins that arm and the closeout page now states the behaviour
+      accurately instead of claiming every skipped step reports the declared
+      reason, so it is recorded here as a known divergence for the reviewer
+      rather than silently reconciled in either direction.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      retro: phase 6 reported "structure 38/38 green" and the whole-tree sweep
+      at doc-sync found four failing structure cases on the same tree. Two of
+      them are exactly the class a new-file change must always check (a new
+      child-process site registered in the declared-sites list, a new
+      module-level string constant the branding seam forbids), and one cascades
+      into two more suites through a guarded list. Lesson: a phase whose verify
+      line covers structural invariants must run those invariant suites over the
+      whole tree, not a selected subset, because a new file's omission from a
+      declaration list fails a suite the phase never names.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Both delivery defects fixed and verified, uncommitted until the boundary
+      commit: the declared child-process inventory gained
+      packages/adapters/src/gitlab/cli-transport.ts in its sorted position with
+      its header comment restated as an exact reviewed inventory, and the
+      branding-seam finding was cleared by giving GITLAB_DRAFT_TITLE_PREFIX the
+      house literal declaration form (`as const`) rather than by removing its
+      export. Correction to my own brief: I told the fixer that constant had no
+      external consumer, and that was wrong - client.ts:34 imports it and line
+      417 composes the draft title with it, so un-exporting it cannot compile.
+      The `as const` form matches 483 of 485 exported uppercase string constants
+      in packages/** (same-package precedent github/review-state.ts:41), the
+      value and runtime behaviour are unchanged, and the seam's intent (no
+      brand-derived value constructed outside the resolver) is untouched because
+      the value is provider data. Verified: the four failing suites 45/45;
+      gitlab content-write, read-parity, content-inventory and provider-surface
+      47/47; typecheck, lint, format:check and diff-check clean;
+      prior-identity-hermetic's cascade closed on its own.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the commit primitive's staging plan unconditionally stages every
+      tracked pending file and only discloses scope drift
+      (packages/core/src/domain/commit-staging.ts:58-61); no invocation, --phase
+      included, filters tracked files by declared scope. So a two-file repair
+      could not be committed separately while the phase-7 documentation edits
+      were dirty, and the boundary commit necessarily lands the reconciled pages
+      with the repair. Lesson: when a change reconciles documentation before a
+      delivery repair, expect one boundary commit to carry both, and record why
+      rather than inventing a second staging route.
+    type: retro
     date: "2026-12-04"

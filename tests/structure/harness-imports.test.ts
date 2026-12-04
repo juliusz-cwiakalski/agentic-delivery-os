@@ -3,9 +3,10 @@
  * normalization-only scans.
  *
  * The scan asserts a non-zero file floor. `node:child_process` is confined to
- * the exact declared allowlist below: the pre-existing adapter git/file/session
- * transports, the core state driver edge, the dev-only testkit commit harness,
- * and this change's single host runner. Any addition or removal fails by name.
+ * the exact declared allowlist below: the adapter git/file/session transports,
+ * the two provider CLI transports, the core state driver edge, the dev-only
+ * testkit commit harness, and the host runner. Any addition or removal fails by
+ * name.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -19,9 +20,10 @@ const HARNESS_DIR = "packages/adapters/src/harness";
 /**
  * Every file permitted to import `node:child_process` (F-5).
  *
- * Enumerated from the delivered tree so an added site and a removed site both
- * fail this equality assertion. `packages/adapters/src/host/index.ts` is the one
- * GH-233 addition; the rest pre-date the harness seam.
+ * The set is exact and declared: each entry is a reviewed spawn site, and an
+ * added site and a removed site both fail the equality assertion by name. The
+ * inventory is never a prefix, wildcard, or derived scan — a new site is
+ * registered here by hand. Each provider CLI transport is its own declared row.
  */
 const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/credentials/command-strategy.ts",
@@ -36,6 +38,8 @@ const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/git/fetch.ts",
   "packages/adapters/src/git/watchdog.ts",
   "packages/adapters/src/github/cli-transport.ts",
+  // The GitLab provider's bounded `glab` child site, beside its GitHub peer.
+  "packages/adapters/src/gitlab/cli-transport.ts",
   "packages/adapters/src/host/index.ts",
   "packages/adapters/src/session/commit-one-shot.ts",
   "packages/adapters/src/session/index.ts",

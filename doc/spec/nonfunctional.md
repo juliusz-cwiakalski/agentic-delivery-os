@@ -346,7 +346,7 @@ while nothing but the delivered launcher is at that path. See
   provider-side landing) with no declared gap and a CLI-first transport that is
   proven to normalize identically to the API fallback. [Closeout](features/feature-closeout.md)
   implements supported GitHub/Jira label/assignee and completion operations plus
-  GitHub thread resolution. GitLab write gaps and no work-item read remain explicit.
+  GitHub thread resolution. GitLab is a code host: its writes are delivered and its tracker-role operations are excluded by plan.
 - [Conformance](features/feature-adapter-conformance.md) gates structural/runtime
   coverage, exact-URL mock replay, explicit skips, cross-transport parity, zero
   live child processes, and bounded artifacts (262144
@@ -361,7 +361,7 @@ while nothing but the delivered launcher is at that path. See
   changes, and the `delivery.conformance.v1` artifact gains no parity field. A
   conformance-level tracker error taxonomy maps the four classes onto delivered
   structured identities and is never an emitted failure identity; each adapter
-  accounts for all six trap families (9 covered / 7 recorded-difference /
+  accounts for all six trap families (12 covered / 4 recorded-difference /
   2 gap-backed across the 18-cell square). The stateful double is deterministic,
   runtime-neutral, and fail-closed, and registration-only participation is proven
   by an identity-construct scan plus a composition-injected control registration.

@@ -3,13 +3,13 @@ ados_distribution: internal
 id: TOOLING-ARCHITECTURE-OVERVIEW
 status: Draft
 created: 2026-11-01
-last_updated: 2026-12-01
+last_updated: 2026-12-04
 owners: [engineering]
 area: engineering
 document_classification: working-analysis
 links:
   related_decisions: [ADR-0003, ADR-0005, ADR-0007, TDR-0004, TDR-0005, TDR-0006, TDR-0009, TDR-0012, ADR-0010, TDR-0016, TDR-0023, TDR-0024, TDR-0025, TDR-0032, TDR-0033, TDR-0034, TDR-0035, TDR-0036, TDR-0037, TDR-0038, TDR-0039, TDR-0040, TDR-0041, TDR-0042, TDR-0043, TDR-0044, TDR-0045, TDR-0046, TDR-0047, TDR-0048, TDR-0077, TDR-0078, TDR-0082]
-  related_changes: ["GH-290", "GH-291", "GH-292", "GH-300", "GH-320", "GH-287", "GH-295", "GH-335", "GH-346", "GH-349", "GH-350", "GH-404", "GH-412", "GH-413", "GH-422"]
+  related_changes: ["GH-290", "GH-291", "GH-292", "GH-300", "GH-320", "GH-287", "GH-295", "GH-335", "GH-346", "GH-349", "GH-350", "GH-404", "GH-412", "GH-413", "GH-422", "GH-337"]
 summary: "Phase 3 reconstruction of the local OSS tooling: implemented modules, composition limits, contracts, topology, and architecture risks."
 ---
 
@@ -104,7 +104,7 @@ production composes no lane executor, so a resident daemon runs the declared
 | `core/src/app/`, core `createRuntime` | Application tier: the runtime-neutral state-scope policy (host root, product identity, host index) and the `projects` projections; the dispatch engine, handover ledger, and dispatch gate; the queue, polling, and watch folds; the daemon runtime, control server, dispatch-result, status, supervision, reconcile, and preemption behaviour. `createRuntime` remains an `export declare` composition signature, not a callable implementation. |
 | `cli/bin/`, `cli/src/bin-launcher.ts`, `cli/src/entrypoint.ts`, `production.ts`, `help.ts`, `build-identity.ts` | Executable surface: two declared Bun bins (`delivery-os` as the compatibility alias and `jaiship`) over one shared launcher composition, per-bin declared default identities with the working-name override seam, the build-time identity the version line reports, the compiled re-entry path, self-description covering root and command help, version, and the install path, the prompt-required composition including the `install` lifecycle and `provider` families, and fail-closed containment for an uncomposed invocation. Self-description reads no state, network, git, or configuration. |
 | `cli/src/index.ts`, `edge.ts`, `commands/` | In-process parser/result boundary; config acquisition and optional command registration; thin handlers, the coordinator command family and foreground-loop engine, the mounted daemon lifecycle family, and bounded status collectors. |
-| `adapters/src/github/`, `gitlab/`, `jira/` | Normalized reads plus supported writes. GitHub is the complete reference: all ten closed operations — reads, labels/assignee, mechanism-scoped issue transitions, thread resolution, carrier-free comments, delivery-request content create/update, the provider-side squash landing, and the milestone close — over a CLI-first transport with a declared API fallback. GitLab retains declared write gaps and no work-item read; Jira keeps its closeout write slice. GitHub reads feed status and gate composition, the bounded deploy-job trace read feeds `verify deploy`, and the bounded log-excerpt and thread-discussion reads supply evidence without entering the normalized contract. |
+| `adapters/src/github/`, `gitlab/`, `jira/` | Normalized reads plus supported writes. GitHub is the complete reference: all ten closed operations — reads, labels/assignee, mechanism-scoped issue transitions, thread resolution, carrier-free comments, delivery-request content create/update, the provider-side squash landing, and the milestone close — over a CLI-first transport with a declared API fallback. GitLab is a code host: five supported operations — the delivery-request read and its content write, the pipeline read, thread resolution, and the squash landing — over a CLI-first `glab` transport with a declared API fallback, and five `plan-restriction` tracker-role gaps; Jira keeps its closeout write slice. GitHub reads feed status and gate composition, the bounded deploy-job trace read feeds `verify deploy`, and the bounded log-excerpt and thread-discussion reads supply evidence without entering the normalized contract. |
 | `adapters/src/git/` | Fixed-argv local process edge; protected-ref checks, merged-head equality, checkout/foreign-worktree safety, delete-time recheck, the position-independent linked-worktree listing and branch-elsewhere checks, worktree creation detached at the base tip with a typed refusal naming the path and the recovery, worktree current/clean facts, no-force local worktree removal, linked-worktree branch-ownership detection (structural main-checkout exclusion, exact-ref match, prunable skip) behind the post-landing deletion deferral, and a bounded merged-diff read over the recorded landing identity. |
 | `adapters/src/file/`, `repo/`, `legacy/` | YAML/config and pm-notes acquisition/staging, repository facts, legacy-name mapping, the append-only capsule runtime, confined memory-home writes, and the read-only memory-tree scan with YAML frontmatter parsing. |
 | `adapters/src/credentials/`, `provider-quota/`, `time-zone/` | Credential-reference resolution, the injectable quota HTTP transport, and the single `Intl`-backed provider zone port. The production composition supplies the credential port and the quota transport; the CLI edge binds the zone port for the profile probe and the simulation replay. |
@@ -330,6 +330,16 @@ Sources: [core entry](../../packages/core/src/index.ts), [CLI edge](../../packag
   per harness kind, so the shipped binary runs the family. See
   [coordinator supervision](../spec/features/feature-coordinator-supervision.md).
 - `supervise` is the operator-facing supervisor battery: one run folds the invoking repository's durable daemon, queue, dispatch, economics, and effect records into the `delivery.supervision.v1` report, classifies every lane and supervision claim `progressing`/`stalled`/`unknown` from artifact evidence alone, parks a corroborated stalled lane that carries no active park of any cause with cause `liveness-stall` and a non-null re-entry instant, refuses an action whose object another supervision authority is actively acting on, and composes restart admission over the delivered budget and typed-question path. It reads the daemon's records and needs no lane composition; the daemon stays `supervise-only`. See [supervise](../spec/features/feature-supervise.md).
+- [Provider client seeds](../spec/features/feature-provider-client-seeds.md) ship
+  three seeds with honest capability declarations. GitHub is the complete
+  reference adapter. GitLab is a code host: it creates, updates, reads, resolves,
+  and lands over the same closed operations, and its tracker-role operations are
+  `plan-restriction` gaps because backlog management stays on GitHub Issues and
+  Jira. The GitLab code-host lifecycle is proven offline through the production
+  clients against a stateful mock tenant, through the injected transport, with
+  zero network calls and zero live child processes; nothing in the shipped product
+  composes a GitLab code host yet, so a live end-to-end run against a neutral
+  repository is owed by the M3 EC-5 evidence delivery and is not claimed here.
 - Accepted architecture calls for one shared composition root. Today the working
   compositions are command-specific CLI edge functions. Optional registrations
   require supplied ports. The production composition supplies the provider seam

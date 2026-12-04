@@ -46,7 +46,7 @@ export type GitLabNormalizationOptions = {
  * as `draft`. The marker is adapter data and is stripped from the normalized
  * title so it never looks like a crafted-title divergence (spec DEC-4).
  */
-export const GITLAB_DRAFT_TITLE_PREFIX = "Draft: ";
+export const GITLAB_DRAFT_TITLE_PREFIX = "Draft: " as const;
 
 const DRAFT_MARKER = /^(?:draft|wip)\s*[:-]\s?/iu;
 const DRAFT_PAREN_MARKER = /^\(\s*draft\s*\)\s?/iu;

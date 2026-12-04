@@ -83,7 +83,10 @@ const TEN_STATEMENTS: readonly TenStatement[] = [
   {
     id: "seeds.conformance-row",
     file: SEEDS,
-    line: 297,
+    // Moved from line 297 by the GH-337 reconciliation: the seeds page grew by
+    // seven lines above the QA table (the GitLab codebase rows and data rows).
+    // The pin moves with the page in the same reconciliation commit (J-7).
+    line: 304,
     carries: ["Three primitive flows over the ten closed operations"],
   },
   {
