@@ -2692,15 +2692,15 @@ Populated during delivery. One row per family is pre-seeded; split it if a famil
 
 | TC ID | Run Date | Result | Notes |
 |---|---|---|---|
-| TC-GLB-CAP-001..005 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-capabilities.test.ts tests/behaviour/closeout-capabilities.test.ts tests/conformance/parity-gate.test.ts` |
-| TC-GLB-TRAN-001..012 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-transport-selection.test.ts tests/behaviour/providers/gitlab-cli-transport.test.ts tests/conformance/gitlab-transport-parity.test.ts` |
-| TC-GLB-WRITE-001..006 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-content-write.test.ts tests/structure/provider-surface.test.ts` |
-| TC-GLB-READ-001..007 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-read-parity.test.ts` |
-| TC-GLB-PIPE-001..006 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-pipelines.test.ts tests/behaviour/providers/gitlab-trap.test.ts` |
-| TC-GLB-EXCERPT-001..006 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-log-excerpt.test.ts tests/conformance/artifact.test.ts` |
-| TC-GLB-LAND-001..007 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-landing.test.ts` |
-| TC-GLB-THREAD-001..006 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/behaviour/providers/gitlab-thread-resolution.test.ts tests/behaviour/providers/gitlab-read-parity.test.ts tests/behaviour/closeout-integration.test.ts` |
-| TC-GLB-CONF-001..012 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/conformance tests/structure/conformance-coverage.test.ts tests/structure/conformance-family-accounting.test.ts tests/structure/trap-catalog.test.ts tests/structure/registration-participation.test.ts` |
-| TC-GLB-GATE-001..004 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir pnpm check:boundaries` and `TMPDIR=$PWD/tmp/tmpdir bun run scripts/checks/{secret-read-boundary,id-prefix-register,changeset-precheck}.ts` |
-| TC-GLB-DOC-001..002 | — | Not run | `TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/doc-conformance.test.ts tests/checks/help-guide-coverage.test.ts` |
-| Aggregate (all cases) | — | Not run | `TMPDIR=$PWD/tmp/tmpdir pnpm check` (one run at the quality gate, phase 9) |
+| TC-GLB-CAP-001..005 | 2026-12-04 | Pass | capabilities 10/10, closeout capabilities 17/17, parity gate 61/61; the column's five gap reasons equal the declaration |
+| TC-GLB-TRAN-001..012 | 2026-12-04 | Pass | selection 16/16, CLI transport 20/20, transport parity 15/15; one fixed argv, composed environment, first status block, zero spawn |
+| TC-GLB-WRITE-001..006 | 2026-12-04 | Pass | content write 13/13 plus provider-surface 12/12; five refusals with zero requests, draft read-back, write 404 stays a payload failure |
+| TC-GLB-READ-001..007 | 2026-12-04 | Pass | read parity 16/16; one bounded discussion page, page fullness fails at or above the size, no body crosses |
+| TC-GLB-PIPE-001..006 | 2026-12-04 | Pass | pipelines 11/11, trap replay 11/11; 1+N composition, a full listing page fails, verbatim timestamps |
+| TC-GLB-EXCERPT-001..006 | 2026-12-04 | Pass | excerpt 7/7 plus artifact control; 8192-byte cap, text body accepted, canary stays with the caller |
+| TC-GLB-LAND-001..007 | 2026-12-04 | Pass | landing 11/11; subject-then-body into one squash field, expected-head guard, read-back-verified already merged, one issuance |
+| TC-GLB-THREAD-001..006 | 2026-12-04 | Pass | thread resolution 11/11, read-parity normalization 16/16, closeout integration 12/12; the declared consumer composes the thread step |
+| TC-GLB-CONF-001..012 | 2026-12-04 | Pass | conformance suites 121/121 and 70/70, lifecycle 5/5, containment 2/2, live tier 26/26; offline end to end, both register arms |
+| TC-GLB-GATE-001..004 | 2026-12-04 | Pass | check:boundaries clean (565 modules, five secret-read entries), secret-read 5/5 entries, identifier and changeset checks green |
+| TC-GLB-DOC-001..002 | 2026-12-04 | Not run | TC-GLB-DOC-001's scan completes after the lifecycle's documentation phase (declared transient T2); TC-GLB-DOC-002's help and index halves are proven in the phase-6 controls |
+| Aggregate (all cases) | — | Not run | `TMPDIR=$PWD/tmp/tmpdir pnpm check` runs once at the quality gate (phase 9) |

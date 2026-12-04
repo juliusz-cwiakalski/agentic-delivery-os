@@ -820,3 +820,27 @@ notes:
       backoff retry landed the commit with an unchanged staging set.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 5 complete at commit 57abe1afde002677b2d5b9d1a460dd10aa12673e
+      (conformance parity and offline evidence: the register re-adjudicated over
+      the regenerated evidence with the KEEP arm proved and the DROP arm proved
+      gate-clean only when class and observation move together; the stateful
+      GitLab tenant gains ONE declared `set-field` effect so a landing is
+      observed by the subsequent read; the trap catalog extended by six
+      appended entries — discussion threads, the content-write draft, the squash
+      landing, discussion resolution, the 1+N pipeline jobs and the bounded log
+      excerpt — each with a replaying assertion landed in the same commit, the
+      frozen three-name prefix and its digest untouched and the minimum raised
+      to fourteen; the six-family accounting confirmed over the re-derived
+      cells; the offline lifecycle and containment suites; and the live tier
+      with the four new non-read steps as `live-read-only` deferrals and its
+      GitLab keys unchanged). Verify with the mandated `TMPDIR=$PWD/tmp/tmpdir`
+      prefix: typecheck 0; parity + participation + wiring + literal 82/82;
+      lifecycle + containment 7/7; mock + stateful + family + taxonomy
+      121/121; coverage + family-accounting + trap-catalog + trap replay 70/70;
+      live + conformance-workflow 34/34; the control group (broken adapter,
+      GitHub parity, artifact, bounds, fixture-coverage, fixture-sanitization)
+      59/59; new-code-naming 0; `pnpm lint` 0 errors; `pnpm format:check` 0;
+      `git diff --check` clean; 405 tests across the phase, 0 failures.
+    type: info
+    date: "2026-12-04"
