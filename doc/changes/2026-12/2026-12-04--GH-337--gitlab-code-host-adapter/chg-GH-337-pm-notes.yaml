@@ -14,7 +14,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-04T15:11:13.438Z }
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
-  delivery: { started: null, completed: null }
+  delivery: { started: null, completed: 2026-12-04T16:36:17.796Z }
   system_spec_update: { started: null, completed: 2026-12-04T14:11:34.834Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
@@ -1151,96 +1151,95 @@ notes:
     date: "2026-12-04"
   - text: >-
       Plan phase 8 (code-review remediation, iteration 1) complete over all
-      eighteen review items, each proven by the case the plan re-owned and
-      each shape taken from the provider's documented schema or a committed
-      capture. F-1: the production probe parses the real `glab 1.135.0
-      (7806b38)` line and the `glab version X.Y.Z` form through one version
-      grammar with no fallback bound, driven by the committed capture
+      eighteen review items, each proven by the case the plan re-owned and each
+      shape taken from the provider's documented schema or a committed capture.
+      F-1: the production probe parses the real `glab 1.135.0 (7806b38)` line
+      and the `glab version X.Y.Z` form through one version grammar with no
+      fallback bound, driven by the committed capture
       `tests/fixtures/providers/gitlab/glab-version-capture.json` (command,
       build, package identity, capture date) and asserted by
       gitlab-provider-shapes and gitlab-transport-selection (TC-GLB-TRAN-002,
       TC-GLB-TRAN-003, TC-GLB-TRAN-011). F-2: the pipeline listing is the
-      provider's bare array, `[]` is the observed empty set and every other
-      body is a payload failure (TC-GLB-PIPE-001, TC-GLB-PIPE-005). F-3: each
-      job's trace address derives from the provider's own job `id`, one per job
-      in the provider's order, and an end-to-end arm proves the failed job's
-      address equals the URL the bounded excerpt read requests
-      (TC-GLB-PIPE-004). F-4: the red suite pins four requests for two reads
-      (TC-GLB-TRAN-002 step 6). F-5: an absent 2xx body is the observed empty
-      excerpt and a whitespace-only body is its exact bytes, proven through
-      both production transports rather than an injected `body: ""`
-      (TC-GLB-EXCERPT-003, TC-GLB-EXCERPT-004). F-6: the CLI text arm returns
-      the bytes after the header terminator untouched, the 26-byte reference
-      body arrives as 26 bytes on both paths, and the parity table gains a text
-      route that replays the excerpt reader, which stays outside the client
-      (TC-GLB-TRAN-007, TC-GLB-TRAN-008). F-7: the already-merged read-back
-      triggers on the structured 405 or 409, a prose body decides nothing, a
-      406 is inert, and the expected-head mismatch now costs its read-back
-      (landing counts stay one) (TC-GLB-LAND-002, TC-GLB-LAND-004,
-      TC-GLB-LAND-007). F-8: every job request carries the declared `per_page`
-      and a job page at the declared size fails the read (TC-GLB-PIPE-004).
-      F-9: the job-state table is exactly the provider's thirteen documented
-      values; the undocumented native `queued` has no row (TC-GLB-PIPE-002).
-      F-10: the per-client resolvability cache is gone; the write's own answer
-      decides and the request count is invariant with and without a preceding
-      read, as the PM ruled under TQ-12 (TC-GLB-THREAD-005). F-11: only the
-      provider's three markers are stripped and only when the provider asserts
-      `draft`; a marker-shaped title with `draft: false` is verbatim
-      (TC-GLB-WRITE-003, TC-GLB-READ-001). F-12: the production runner's own
-      max-buffer mapping is the tested seam; a truncated stdout never becomes a
-      body (TC-GLB-TRAN-010). F-13/F-14: the `host:port` limitation sits beside
-      the required hostname and the window's provenance is the committed
-      capture. F-15: TDR-0085 reconciled on three facts only (GLAB_NO_PROMPT,
-      no exit code in a detail, the delivered probe signature and the capture
-      as the window's provenance) and stays Proposed with decision_date null.
-      F-17: the `failure-classification` class and its evidence are annotated
-      label-only. F-18: harness-imports and branding-seam both ran and are
-      green by name. The three stale trap entries (GL339-AUTH-SHAPE,
-      GL339-RATE-LIMIT, GL339-PAYLOAD-SHAPE) now describe the structured
-      status the classification carries. Verify evidence at the committed tree:
-      `pnpm typecheck` 0 (packages + tests/types); `bun test tests/structure
-      tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368 files; `bun test
-      tests/conformance` 554/554 over 48 files; `bun test tests/checks
-      --timeout 60000` 1982/1982 over 213 files (the precheck suite needs the
-      explicit budget on this host because a global commit.gpgsign=true pushes
-      its fixture commits past the 5 s default); `bun test tests/boundaries`
-      157/157; `pnpm check:boundaries` clean (566 modules, 1862 dependencies);
-      the secret-read script clean (531 files, five entries);
-      `scripts/checks/new-code-naming.ts` 0 violations; the changeset precheck
-      `satisfied`; `pnpm lint` 0; `pnpm format:check` 0; `git diff --check`
-      clean.
+      provider's bare array, `[]` is the observed empty set and every other body
+      is a payload failure (TC-GLB-PIPE-001, TC-GLB-PIPE-005). F-3: each job's
+      trace address derives from the provider's own job `id`, one per job in the
+      provider's order, and an end-to-end arm proves the failed job's address
+      equals the URL the bounded excerpt read requests (TC-GLB-PIPE-004). F-4:
+      the red suite pins four requests for two reads (TC-GLB-TRAN-002 step 6).
+      F-5: an absent 2xx body is the observed empty excerpt and a
+      whitespace-only body is its exact bytes, proven through both production
+      transports rather than an injected `body: ""` (TC-GLB-EXCERPT-003,
+      TC-GLB-EXCERPT-004). F-6: the CLI text arm returns the bytes after the
+      header terminator untouched, the 26-byte reference body arrives as 26
+      bytes on both paths, and the parity table gains a text route that replays
+      the excerpt reader, which stays outside the client (TC-GLB-TRAN-007,
+      TC-GLB-TRAN-008). F-7: the already-merged read-back triggers on the
+      structured 405 or 409, a prose body decides nothing, a 406 is inert, and
+      the expected-head mismatch now costs its read-back (landing counts stay
+      one) (TC-GLB-LAND-002, TC-GLB-LAND-004, TC-GLB-LAND-007). F-8: every job
+      request carries the declared `per_page` and a job page at the declared
+      size fails the read (TC-GLB-PIPE-004). F-9: the job-state table is exactly
+      the provider's thirteen documented values; the undocumented native
+      `queued` has no row (TC-GLB-PIPE-002). F-10: the per-client resolvability
+      cache is gone; the write's own answer decides and the request count is
+      invariant with and without a preceding read, as the PM ruled under TQ-12
+      (TC-GLB-THREAD-005). F-11: only the provider's three markers are stripped
+      and only when the provider asserts `draft`; a marker-shaped title with
+      `draft: false` is verbatim (TC-GLB-WRITE-003, TC-GLB-READ-001). F-12: the
+      production runner's own max-buffer mapping is the tested seam; a truncated
+      stdout never becomes a body (TC-GLB-TRAN-010). F-13/F-14: the `host:port`
+      limitation sits beside the required hostname and the window's provenance
+      is the committed capture. F-15: TDR-0085 reconciled on three facts only
+      (GLAB_NO_PROMPT, no exit code in a detail, the delivered probe signature
+      and the capture as the window's provenance) and stays Proposed with
+      decision_date null. F-17: the `failure-classification` class and its
+      evidence are annotated label-only. F-18: harness-imports and branding-seam
+      both ran and are green by name. The three stale trap entries
+      (GL339-AUTH-SHAPE, GL339-RATE-LIMIT, GL339-PAYLOAD-SHAPE) now describe the
+      structured status the classification carries. Verify evidence at the
+      committed tree: `pnpm typecheck` 0 (packages + tests/types); `bun test
+      tests/structure tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368
+      files; `bun test tests/conformance` 554/554 over 48 files; `bun test
+      tests/checks --timeout 60000` 1982/1982 over 213 files (the precheck suite
+      needs the explicit budget on this host because a global
+      commit.gpgsign=true pushes its fixture commits past the 5 s default); `bun
+      test tests/boundaries` 157/157; `pnpm check:boundaries` clean (566
+      modules, 1862 dependencies); the secret-read script clean (531 files, five
+      entries); `scripts/checks/new-code-naming.ts` 0 violations; the changeset
+      precheck `satisfied`; `pnpm lint` 0; `pnpm format:check` 0; `git diff
+      --check` clean.
     type: info
     date: "2026-12-04"
   - text: >-
       Plan phase 8 boundary commit: f2fcc9b1a498b79eeebe9b52028394e54168fd23,
-      created through the commit primitive as one increment over 32 staged
-      paths (the phase's declared source, fixture, test and documentation
-      edits, the two new fixtures and the new shape-guard suite, plus this
-      ledger). The primitive staged every tracked pending path and reported no
-      forbidden path, no oversized binary, no unstaged untracked file and no
-      stripped noise; its single scope-drift entry is this pm-notes file, which
-      every phase's evidence commit carries. Running the phase's declared
-      verify line at that tree: `bun test tests/structure
+      created through the commit primitive as one increment over 32 staged paths
+      (the phase's declared source, fixture, test and documentation edits, the
+      two new fixtures and the new shape-guard suite, plus this ledger). The
+      primitive staged every tracked pending path and reported no forbidden
+      path, no oversized binary, no unstaged untracked file and no stripped
+      noise; its single scope-drift entry is this pm-notes file, which every
+      phase's evidence commit carries. Running the phase's declared verify line
+      at that tree: `bun test tests/structure
       tests/behaviour/gitlab-transport-selection.test.ts` 16/16 and
       `tests/behaviour/providers/gitlab-provider-shapes.test.ts` 13/13 (the
       entry probe and the acceptance probe), `pnpm typecheck` 0,
       `tests/structure tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368
-      files, `tests/conformance` 554/554 over 48 files, `tests/checks
-      --timeout 60000` 1982/1982 over 213 files, `tests/boundaries` 157/157,
-      `pnpm check:boundaries` clean (566 modules), the secret-read script clean
-      (531 files, five entries), `scripts/checks/new-code-naming.ts` 0
-      violations, `scripts/checks/changeset-precheck.ts` satisfied, `pnpm lint`
-      0, `pnpm format:check` 0, `git diff --check` clean, `jaiship plan
-      validate GH-337` valid with readyForDevelopment=true and `jaiship lint
-      GH-337` conforms. The plan's mechanical scope fallback was used because
-      `jaiship plan diff GH-337` still cannot read the repository diff in this
-      worktree lane: `git diff --name-only HEAD` plus untracked lists 32 paths,
-      every one inside the 42 declared files or the two declared folders, with
-      the change folder's own ledger as the remainder. One defect beyond the
-      review was found and fixed in this phase: the declared window's ceiling
-      `1.99.99` excluded the reference host's own `1.135.0`, so even a correct
-      parse would have degraded every request to the `api` fallback; the
-      ceiling is now `1.999.99` and the committed capture sits inside the
-      window. Nothing was pushed and no pull request was created.
+      files, `tests/conformance` 554/554 over 48 files, `tests/checks --timeout
+      60000` 1982/1982 over 213 files, `tests/boundaries` 157/157, `pnpm
+      check:boundaries` clean (566 modules), the secret-read script clean (531
+      files, five entries), `scripts/checks/new-code-naming.ts` 0 violations,
+      `scripts/checks/changeset-precheck.ts` satisfied, `pnpm lint` 0, `pnpm
+      format:check` 0, `git diff --check` clean, `jaiship plan validate GH-337`
+      valid with readyForDevelopment=true and `jaiship lint GH-337` conforms.
+      The plan's mechanical scope fallback was used because `jaiship plan diff
+      GH-337` still cannot read the repository diff in this worktree lane: `git
+      diff --name-only HEAD` plus untracked lists 32 paths, every one inside the
+      42 declared files or the two declared folders, with the change folder's
+      own ledger as the remainder. One defect beyond the review was found and
+      fixed in this phase: the declared window's ceiling `1.99.99` excluded the
+      reference host's own `1.135.0`, so even a correct parse would have
+      degraded every request to the `api` fallback; the ceiling is now
+      `1.999.99` and the committed capture sits inside the window. Nothing was
+      pushed and no pull request was created.
     type: info
     date: "2026-12-04"
