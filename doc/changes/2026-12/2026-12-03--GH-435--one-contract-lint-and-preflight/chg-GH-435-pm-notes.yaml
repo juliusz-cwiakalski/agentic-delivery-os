@@ -750,6 +750,40 @@ notes:
       write set, never in read-and-classify."
     type: retro
     date: "2026-12-03"
+  - text: "BLOCKER at review_fix (recorded in prose because the typed blocker channel
+      is broken, issue #458). The independent review cannot run: the reviewer seat
+      is bound to zai-coding-plan and that provider's five-hour usage cap is
+      exhausted until 2026-12-05T05:48:35, so three launches (one with fan-out,
+      one focused, one minimal) each returned 'Usage limit reached for 5 hour'
+      without producing a review record. The paid rail is configured as the
+      fallback but did not engage for this seat. The same provider serves
+      readiness-reviewer, toolsmith and plan-writer; the deepseek seats (pm, coder,
+      runner, doc-syncer, spec-writer, test-plan-writer, fixer) are available.
+      Everything else is ready and green on a7546f85: delivery complete,
+      system_spec_update complete (three new current-truth pages and 46
+      reconciled), the aggregate gate green with 14,473 pass / 4 skip / 0 fail and
+      every invariant check clean, plan validate and lint plan valid, working tree
+      clean. The review is the only outstanding gate: no delivery file may be
+      changed and no DoD claimed until it runs. Options for the owner: re-bind the
+      reviewer seat to deepseek/deepseek-flash as CEO-D-177 did (the proven fix and
+      the fastest), or wait for the 05:48 reset."
+    type: blocker
+    date: "2026-12-04"
+  - text: "One delivery defect was found by the aggregate gate and fixed before the
+      park, recorded for the retrospective. A landed `phase complete` discloses
+      its scope source at the top level (`PhaseCommitData.scopeSource`) because a
+      landed completion flattens its commit evidence and has no `commit` block,
+      while spec v1.9 had named `PhaseCommitData.commit.scopeSource` and said no
+      other surface carries the disclosure; the two commit-envelope goldens
+      therefore failed 2 of 9 cases. The delivery behaviour was correct in
+      substance and already pinned by the bridge suite; the artefact named the
+      wrong carrier. Spec v1.10, test plan v1.8 and plan v1.7 now state the
+      carrier per branch, and the two goldens carry the top-level field (commit
+      a7546f85). Lesson: a spec that names an envelope field must name the branch
+      of the envelope it rides, and a new field on a delivered envelope needs its
+      goldens in the same phase."
+    type: retro
+    date: "2026-12-04"
   - text: "clarify_scope outcome: requirements are complete and consistent with the
       system specification. Problem, goals, scope, non-goals, order, design
       locators and Done-when are stated in the ticket; the milestone is
