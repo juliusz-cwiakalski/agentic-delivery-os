@@ -203,7 +203,7 @@ describe("TC-EVT-003 lint change and preflight record gate.outcome under the ver
       try {
         const refused = await refusing.run(["GH-902"]);
         expect(refused.exitCode).toBe(0);
-        expect((refused.envelope?.data as Record<string, unknown>).verdict).toBe("pass");
+        expect(((refused.envelope?.data ?? {}) as Record<string, unknown>).verdict).toBe("pass");
       } finally {
         refusing.dispose();
       }
@@ -217,7 +217,7 @@ describe("TC-EVT-003 lint change and preflight record gate.outcome under the ver
     try {
       const miss = await missing.run(["GH-902"]);
       expect(miss.exitCode).toBe(1);
-      expect(String((miss.envelope?.error as Record<string, unknown>).summary)).toMatch(
+      expect(String(((miss.envelope?.error ?? {}) as Record<string, unknown>).summary)).toMatch(
         /finding RFIND-[0-9]{2}$/u,
       );
       expect(missing.folderFiles().filter((name) => /finding/iu.test(name))).toEqual([]);

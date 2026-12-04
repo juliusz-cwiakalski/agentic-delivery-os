@@ -217,7 +217,7 @@ describe("TC-LINT-006 a failure exits 1 with no artifact byte, a pass exits 0, b
     ]);
     expect(afterFailure[0]?.payload.gateSet).toBe(LINT_CHANGE_GATE_SET);
     expect(afterFailure[0]?.payload.headSha).toBe("sha-fail");
-    expect((afterFailure[0]?.payload.gates as readonly unknown[]).length).toBe(9);
+    expect(((afterFailure[0]?.payload.gates ?? []) as readonly unknown[]).length).toBe(9);
     // The capsule opened once, under the delivered version, and only once.
     expect(harness.events().filter((event) => event.kind === "capsule.opened")).toHaveLength(1);
 
