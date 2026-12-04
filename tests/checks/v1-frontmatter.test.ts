@@ -64,12 +64,12 @@ const write = (root: string, path: string, text: string): void => {
 const agentFile = (frontmatter: string): string => `---\n${frontmatter}\n---\n\nbody\n`;
 
 describe("TC-GH418-001 the delivered tree is wholly V2", () => {
-  test("25 agents and 20 commands, with the singular directories absent", () => {
+  test("24 agents and 18 commands, with the singular directories absent", () => {
     expect(basenames(AGENT_ROOT)).toEqual(golden.agents.map((agent) => `${agent.name}.md`).sort());
     expect(basenames(COMMAND_ROOT)).toEqual(
       golden.commands.map((command) => `${command.name}.md`).sort(),
     );
-    expect(scanFrontmatter(ROOT).scanned).toHaveLength(45);
+    expect(scanFrontmatter(ROOT).scanned).toHaveLength(42);
   });
 
   test("no definition file carries a V1 frontmatter key", () => {
@@ -91,14 +91,14 @@ describe("TC-GH418-001 the delivered tree is wholly V2", () => {
 });
 
 describe("TC-GH418-002 the command booleans survive the conversion", () => {
-  test("13 commands carry subagent (12 true, bootstrap false) and 19 carry an agent", () => {
+  test("11 commands carry subagent (10 true, bootstrap false) and 17 carry an agent", () => {
     const commands = golden.commands.map(
       (command) => frontmatterOf(`${COMMAND_ROOT}/${command.name}.md`) as Record<string, unknown>,
     );
     const subagent = commands.filter((command) => "subagent" in command);
-    expect(subagent).toHaveLength(13);
-    expect(subagent.filter((command) => command.subagent === true)).toHaveLength(12);
-    expect(commands.filter((command) => "agent" in command)).toHaveLength(19);
+    expect(subagent).toHaveLength(11);
+    expect(subagent.filter((command) => command.subagent === true)).toHaveLength(10);
+    expect(commands.filter((command) => "agent" in command)).toHaveLength(17);
   });
 });
 
@@ -117,7 +117,7 @@ describe("TC-GH418-010 the check is green and deterministic", () => {
     const first = scanFrontmatter(ROOT);
     const second = scanFrontmatter(ROOT);
     expect(second).toEqual(first);
-    expect(first.scanned).toHaveLength(45);
+    expect(first.scanned).toHaveLength(42);
   });
 });
 

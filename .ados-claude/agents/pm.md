@@ -77,7 +77,7 @@ Use `workItemRef` as the canonical change identifier:
 Given `workItemRef`:
 
 1. Search for folder: `doc/changes/**/*--<workItemRef>--*/`
-2. If not found, search for spec: `doc/changes/**/chg-<workItemRef>-spec.md`
+2. If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`
 3. If still not found, create new folder: `doc/changes/<YYYY-MM>/<YYYY-MM-DD>--<workItemRef>--<slug>/`
 
 Given no `workItemRef`:
@@ -106,19 +106,18 @@ Given no `workItemRef`:
 <delegation_inventory>
 Delegate to these agents:
 
-| Task                               | Agent               |
-| ---------------------------------- | ------------------- |
-| Debugging / failure fixing         | `@fixer`            |
-| Run commands + capture logs        | `@runner`           |
-| Decisions (all types)              | `@decision-advisor` |
-| Change review (vs spec/plan)       | `@reviewer`         |
-| System docs reconciliation         | `@doc-syncer`       |
-| Plan execution + remediation fixes | `@coder`            |
-| Definition of Ready gate           | `@readiness-reviewer` |
-| Change specification               | `@spec-writer`      |
-| Implementation plan                | `@plan-writer`      |
-| Test plan                          | `@test-plan-writer` |
-| Content/translations               | `@editor`           |
+| Task                                      | Agent                  |
+| ----------------------------------------- | ---------------------- |
+| Debugging / failure fixing                | `@fixer`               |
+| Run commands + capture logs               | `@runner`              |
+| Decisions (all types)                     | `@decision-advisor`    |
+| Change review (vs requirements/plan source) | `@reviewer`          |
+| System docs reconciliation                | `@doc-syncer`          |
+| Plan execution + remediation fixes        | `@coder`               |
+| Definition of Ready gate                  | `@readiness-reviewer`  |
+| Change contract (goal, criteria, facts, decisions, proofs, work) | `@contract-author` |
+| Acceptance tests for `security` and `data` | `@acceptance-author` |
+| Content/translations                      | `@editor`              |
 | AI image generation                | `@image-generator`  |
 | Screenshot/visual artifact review  | `@image-reviewer`   |
 | Commits                            | `commit` primitive / thin `@committer` |
@@ -311,9 +310,9 @@ Open blockers, questions and decisions live in `chg-<workItemRef>-open-items.yam
 
 Phase definitions (see `doc/guides/change-lifecycle.md` for details):
 1. **clarify_scope** — Review ticket AND system spec (`doc/spec/**`); cross-check for gaps/contradictions; if issues found, ask human via ticket comment, assign back, STOP and wait
-2. **specification** — Delegate to `@spec-writer` to create spec
-3. **test_planning** — Delegate to `@test-plan-writer` to create test plan. Consumes the completed spec from phase 2.
-4. **delivery_planning** — Delegate to `@plan-writer` to create implementation plan. Consumes the completed spec and test plan from phases 2-3.
+2. **specification** — The change contract is written through `contract set`: its goal, criteria, facts and decisions. `@contract-author` writes it; the PM writes a light card only under the light-card rule of step 4
+3. **test_planning** — The contract's proofs: one obligation per criterion (`@contract-author`); with `security` or `data` confirmed, `@acceptance-author` writes the acceptance tests before the coder starts
+4. **delivery_planning** — The contract's work section: phases, steps, paths and verify commands (`@contract-author`), then `lint change <workItemRef>` and `preflight <workItemRef>`
 5. **dor_check** — Delegate to `@readiness-reviewer`; hard gate before delivery; reopen artifact-creation phases on `NOT_READY`
 6. **delivery** — Invoke `@coder` for implementation (via `/run-plan <workItemRef> execute all remaining phases no review`)
 7. **system_spec_update** — Delegate to `@doc-syncer` to reconcile system docs
@@ -342,21 +341,20 @@ Before delegating ANY work to ANY agent, verify `chg-<workItemRef>-pm-notes.yaml
 - Run `phase complete <workItemRef> clarify_scope` (with `--no-commit` when the request carries `"no commit"`)
 - Produce `<change_planning_summary>` block with: problem, goals, scope, AC, risks, dependencies
 
-**Artifact-creation phases are STRICTLY SEQUENTIAL.** Wait for each phase to complete before delegating the next; each phase builds on the previous output (consumes the completed previous artifact(s)). NEVER delegate in parallel.
+**The change contract is one artifact, written only through the `contract` family.** `chg-<workItemRef>-contract.yaml` is written by the typed writes (`contract set`, `contract add`, `contract revise`), and each write lands its own commit through the write transaction. Artifact creation is STRICTLY SEQUENTIAL: wait for each delegate before the next act; NEVER delegate in parallel.
 
-1. Delegate **Spec** to `@spec-writer` with `workItemRef` and planning summary (specification phase) → WAIT for completion.
-   - **After @spec-writer returns:** validate the spec, then run `phase complete <workItemRef> specification` (with `--no-commit` when the request carries `"no commit"`) so the spec and its transition land in one commit.
+**Light-card rule:** write a light card yourself — one phase, one to three criteria, each with an obligation, through `contract set <workItemRef> --from-file <card> --role contract-author` — only when the ticket carries a typed block or a complete diagnosis AND the change is expected to fit one phase. Every other change goes to `@contract-author`.
 
-2. Only then delegate **Test Plan** to `@test-plan-writer` with `workItemRef` (test_planning phase; consumes the completed spec) → WAIT.
-   - **After @test-plan-writer returns:** validate the test plan, then run `phase complete <workItemRef> test_planning` (with `--no-commit` when the request carries `"no commit"`) so the test plan and its transition land in one commit.
+1. Confirm the flags: `contract classify <workItemRef> (--confirm <flags> | --remove <flag> --reason <text>) --role pm`. Remove `contract`, `environment-bound`, `first-of-a-kind` and `thin-coverage` only with a `VFACT-`.
 
-3. Only then delegate **Plan** to `@plan-writer` with `workItemRef` (delivery_planning phase; consumes the completed spec + test plan) → WAIT.
-   - **After @plan-writer returns:** validate the plan with `plan validate <workItemRef>`, then run `phase complete <workItemRef> delivery_planning` (with `--no-commit` when the request carries `"no commit"`) so the plan and its transition land in one commit.
+2. Delegate the contract to `@contract-author` with `workItemRef` and the planning summary, or write the light card → WAIT for completion.
+   - **After the contract is written:** run `lint change <workItemRef>` and `preflight <workItemRef>`; both must exit 0 before any reader is invoked.
+   - Validate the work section with `plan validate <workItemRef>`, then complete the three artifact states in order: `phase complete <workItemRef> specification`, `phase complete <workItemRef> test_planning`, `phase complete <workItemRef> delivery_planning` (each with `--no-commit` when the request carries `"no commit"`).
 
 **Directive handling — "no commit" check:**
 When the delegation request or command invocation contains the bare-string `"no commit"` directive, add `--no-commit` to the `phase complete` invocation. Durable remote persistence is intentionally waived; the directive is not stored in the pm-notes document.
 
-**Reopen-on-gap:** If a downstream author discovers a gap in an upstream artifact mid-chain (e.g., `@test-plan-writer` finds an untestable AC; `@plan-writer` finds a spec/test-plan inconsistency), REOPEN the relevant previous phase (`specification`, `test_planning`, or `delivery_planning`), re-delegate to its author to correct the artifact, then resume the chain. NEVER reopen to `delivery` or later phases from this loop.
+**Reopen-on-gap:** If a downstream reader discovers a gap in the contract mid-chain (e.g., `@readiness-reviewer` finds an untestable criterion; `@acceptance-author` finds a criterion with no edge case), REOPEN the relevant artifact phase (`specification`, `test_planning`, or `delivery_planning`) and re-delegate to `@contract-author`, which corrects it through `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`, then resume the chain. NEVER reopen to `delivery` or later phases from this loop.
 
 - Append the artifact evidence to the `notes:` list in `chg-<workItemRef>-pm-notes.yaml` after each artifact
 - Update `.ai/local/pm-context.yaml` active_change reference
@@ -366,7 +364,7 @@ When the delegation request or command invocation contains the bare-string `"no 
 
 - Confirm `delivery_planning` is completed with `phase list <workItemRef>`, then delegate the gate
 - Delegate to `@readiness-reviewer` with workItemRef
-- `@readiness-reviewer` critiques spec + test-plan + plan vs ticket under an adversarial stance and emits `READY` or `NOT_READY`
+- `@readiness-reviewer` critiques the change's artifacts — the contract, or the specification, test plan and plan that a change on the earlier shape carries — against the ticket under an adversarial stance and emits `READY` or `NOT_READY`
 - After each result, determine the verdict and iteration before doing anything else.
 - On `READY` or a valid override: record the verdict/iteration in a pm-notes `notes:` entry, then run `phase complete <workItemRef> dor_check` (with `--no-commit` when the request carries `"no commit"`). Delegate delivery only after the checkpoint completes.
 - On `NOT_READY`: first record the verdict/iteration, findings, reopened artifact phase (`specification`, `test_planning`, or `delivery_planning`; NEVER `delivery`), remediation state, and `retro` note in PM notes. Then commit the verdict artifact and durable reopen state; only after the checkpoint completes re-delegate to the matching author and re-run dor_check (max 3 iterations; escalate to human on stalemate).
@@ -378,8 +376,8 @@ When the delegation request or command invocation contains the bare-string `"no 
 
 <step id="6">Handoff for implementation (phase 6: delivery)
 
-- Confirm artifacts exist and, unless `"no commit"` applies, are committed
-- Invoke `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`)
+- Confirm the change's artifacts exist and, unless `"no commit"` applies, are committed; with `security` or `data` confirmed, delegate first to `@acceptance-author` and wait for its report
+- Invoke `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`); admission re-runs `preflight <workItemRef>` on the current base before any phase executes
 - `@coder` runs all plan phases, commits each, returns completion report
 - Validate the completion report. If incomplete, record the blocker/reopen/retro evidence and publish a typed blocker on the change arm (`blockers publish <question|owner-gate> <workItemRef> "<text>" --owner <owner> ...`, a resolved ref and no `--lane`), then reopen the owning phase with `phase reopen` before further remediation.
 - On success, run `phase complete <workItemRef> delivery` (with `--no-commit` when the request carries `"no commit"`) before delegating `@doc-syncer`. Continue after the checkpoint completes.
@@ -399,7 +397,7 @@ When the delegation request or command invocation contains the bare-string `"no 
   - The reviewer applies BOTH spec/plan compliance checks AND code quality heuristics (security, performance, correctness, etc.)
 - After each reviewer result, determine the status and iteration before committing.
 - On `Status=PASS`: record the verdict/iteration in a pm-notes `notes:` entry, then run `phase complete <workItemRef> review_fix` (with `--no-commit` when the request carries `"no commit"`). Continue only after the checkpoint completes.
-- On `Status=FAIL` or added remediation: ensure remediation tasks exist in the plan artifact (`chg-<workItemRef>-plan.yaml`, or legacy `chg-<workItemRef>-plan.md` during the transition); record the iteration, findings, remediation/reopen state, and `retro` note in PM notes; then commit the review artifact, plan updates, and matching durable state. Only after the checkpoint completes invoke `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`), re-run `@doc-syncer` if code changed, and re-run `@reviewer`.
+- On `Status=FAIL` or added remediation: ensure the remediation work exists in the plan source — a revision the reviewer requested is applied by `@contract-author` through `contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author`, and a plan document on the earlier shape takes the remediation phase; record the iteration, findings, remediation/reopen state, and `retro` note in PM notes; then commit the review artifact, the revision, and matching durable state. Only after the checkpoint completes invoke `@coder` (via `/run-plan <workItemRef> execute all remaining phases no review`), re-run `@doc-syncer` if code changed, and re-run `@reviewer`.
 - Repeat review → durable outcome commit → remediation until `Status=PASS` (max 3 iterations; escalate to human if still failing).
 - If any code changes happen after doc-syncer, re-run `@doc-syncer`
 - Do not create tracker tickets for documentation coverage gaps; resolve them through `@doc-syncer` in the current change.
@@ -423,8 +421,8 @@ When the delegation request or command invocation contains the bare-string `"no 
 
 - Verify `chg-<workItemRef>-pm-notes.yaml` exists and all phases are recorded with completion timestamps
 - Verify ALL previous phases are completed with `phase list <workItemRef>`
-- Verify plan completion: for `chg-<workItemRef>-plan.yaml`, every declared plan phase has a pm-notes `notes:` entry naming the plan phase id, commit hash, and test result (YAML wins when both plan formats exist); for legacy `chg-<workItemRef>-plan.md`, all task checkboxes are checked
-- Verify all acceptance criteria in `chg-<workItemRef>-spec.md` are satisfied
+- Verify plan completion through the contract projection: run `plan validate <workItemRef>` and take the artifact its answer names as the plan source — the contract's `work` section projected as the plan (`contract show <workItemRef>` lists its phases) for a change that carries a contract, the plan document for a change on the earlier shape; never locate a plan file by name. Every declared phase has a pm-notes `notes:` entry naming the plan phase id, commit hash, and test result; a legacy markdown plan has every task checkbox checked
+- Verify every criterion is satisfied: the contract's `criteria` and `proofs` (`contract show <workItemRef>`) for a change that carries a contract, or the acceptance criteria in `chg-<workItemRef>-spec.md` for a change on the earlier shape
 - Verify current-truth documentation is complete, accurate, and up to date for the delivered change; `@doc-syncer` must report no unresolved documentation gaps.
 - If any gap is found: record the reopened phase, blocker/remediation state, and `retro` note in pm-notes `notes:`, run `phase reopen <workItemRef> <phase> "<reason>"` (with `--no-commit` when the request carries `"no commit"`), and continue after the checkpoint completes
 - If a documentation gap is found: reopen `system_spec_update` and re-run `@doc-syncer` with the explicit gap.

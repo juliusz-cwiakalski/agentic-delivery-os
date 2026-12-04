@@ -1433,8 +1433,7 @@ notes:
       outside both live provider peak windows (01:00-04:00Z and 06:00-10:00Z
       with their 300s/600s grace) and
       tests/behaviour/seat-binding-admission.test.ts passed 20/20 with 0
-      failures when run on its own.
-"
+      failures when run on its own."
     type: info
     date: "2026-12-04"
   - text: "The inherited red tree this lane started phase 10 on was cleared first, in
@@ -1461,7 +1460,6 @@ notes:
       an optional chain before a non-optional read, so a missing value threw a
       TypeError instead of failing the assertion. Each site now coalesces before
       the cast, the expected values are unchanged, and both files pass (7/7, 108
-      expects) beside pnpm lint exit 0.
-"
+      expects) beside pnpm lint exit 0."
     type: info
     date: "2026-12-04"

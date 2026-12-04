@@ -199,7 +199,7 @@ describe("TC-SEATB-VIEW-002 the disclosed basis", () => {
             reads,
           }),
         });
-        expect(data.seats?.entries).toHaveLength(25);
+        expect(data.seats?.entries).toHaveLength(24);
         expect(data.seatVerification?.basis).toBe("resolved-at-read");
         expect(reads.count).toBe(1);
         const human = renderDispatchStatusText(data);

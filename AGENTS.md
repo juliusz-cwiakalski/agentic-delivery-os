@@ -34,13 +34,13 @@ Every change flows through 11 phases. `@pm` orchestrates; phases are gated but c
 | Phase | Agent | What happens |
 |-------|-------|--------------|
 | 1. clarify_scope | `@pm` | Read ticket via MCP, cross-check against system spec (`doc/spec/**`), STOP if questions |
-| 2. specification | `@spec-writer` | Create `chg-<ref>-spec.md` (problem, goals, AC) |
-| 3. test_planning | `@test-plan-writer` | Create `chg-<ref>-test-plan.md` (traceable to AC) |
-| 4. delivery_planning | `@plan-writer` | Create `chg-<ref>-plan.yaml` (phased scope declaration; no task log) |
-| 5. dor_check | `@readiness-reviewer` | Adversarially critique spec+test-plan+plan vs ticket before delivery (DoR gate) |
+| 2. specification | `@contract-author` | Write the change contract's goal, criteria, facts and decisions through `contract set` (`chg-<ref>-contract.yaml`) |
+| 3. test_planning | `@contract-author` | Write the contract's proofs (one obligation per criterion); with `security` or `data`, `@acceptance-author` writes the acceptance tests before the coder starts |
+| 4. delivery_planning | `@contract-author` | Write the contract's work section (phases, steps, paths, verify commands), then `lint change <ref>` and `preflight <ref>` |
+| 5. dor_check | `@readiness-reviewer` | Adversarially critique the change's artifacts (contract, or spec+test-plan+plan) vs ticket before delivery (DoR gate) |
 | 6. delivery | `@coder` | Execute plan phases, `commit` per plan phase, `phase complete` at the boundary |
 | 7. system_spec_update | `@doc-syncer` | Reconcile `doc/spec/**` with implementation |
-| 8. review_fix | `@reviewer` | Audit vs spec/plan; if FAIL → `@coder` remediates → re-review |
+| 8. review_fix | `@reviewer` | Audit vs the change's requirements and plan source; if FAIL → `@coder` remediates → re-review |
 | 9. quality_gates | `@runner` | Build/test/lint; if failures → `@fixer` → re-run |
 | 10. dod_check | `@pm` | Verify all AC met and every declared plan phase complete (per-phase pm-notes `notes:` evidence) |
 | 11. pr_creation | `@pr-manager`, `@pm` | Run `sync <ref>` first (one bounded base fetch, one behind test, one append-only merge when behind); when its answer reads `consumed: true` and no PR exists, re-run the commit-range gate, `push <ref>` the synced head, and read CI with `verify gates <ref> --head <sha>`, then create PR/MR, record its URL as a pm-notes `notes:` entry, land `phase complete <ref> pr_creation`, run `push <ref>` for the lane's own last evidence commit, run `sync <ref> --check`, report the PR URL, the push outcome, the sync outcome, and the CI decision, STOP |
@@ -65,13 +65,12 @@ Detail: [doc/guides/change-lifecycle.md](doc/guides/change-lifecycle.md)
 ### Onboarding
 - `bootstrapper` — run ADOS repository inception for new or legacy repositories
 
-### Artifact creation
-- `spec-writer` — author change specifications
-- `plan-writer` — author implementation plans
-- `test-plan-writer` — author test plans with traceable coverage
+### Contract and acceptance
+- `contract-author` — author the change contract (goal, criteria, facts, decisions, proofs, work) in one pass through the `contract` family
+- `acceptance-author` — write the acceptance tests before the coder starts; invoked only by the `security` and `data` flags
 
 ### Implementation
-- `coder` — execute plan phases; commits through the `commit` primitive and runs `phase complete <ref> delivery` at the lifecycle boundary; delegates to `@designer`, `@decision-advisor`, `@runner`
+- `coder` — execute plan phases; commits through the `commit` primitive and runs `phase complete <ref> delivery` at the lifecycle boundary; delegates to `@designer`, `@decision-advisor`, `@runner`, and to `@doc-syncer` or `@acceptance-author` for a phase that names its executor
 - `designer` — visual design and UI implementation
 - `editor` — content rewrites and translations
 
@@ -102,10 +101,8 @@ Full definitions: `.opencode/agents/*.md` | Inventory: [.opencode/README.md](.op
 |---------|---------|
 | `/apply-review-feedback` | Classify and apply accepted PR/MR review feedback locally |
 | `/bootstrap` | Scaffold ADOS artifacts for an existing repository |
-| `/plan-change` | Interactive planning session (prep context for /write-spec) |
-| `/write-spec <ref>` | Generate change specification |
-| `/write-test-plan <ref>` | Generate test plan |
-| `/write-plan <ref>` | Generate implementation plan |
+| `/plan-change` | Interactive planning session (prep context for /write-contract) |
+| `/write-contract <ref>` | Write the change contract via `@contract-author`, then run `lint change` and `preflight` |
 | `/check-readiness` | Run the Definition of Ready gate for a change |
 | `/run-plan <ref>` | Execute plan phases |
 | `/review <ref>` | Review change vs spec/plan |
@@ -134,7 +131,7 @@ Full definitions: `.opencode/commands/*.md`
 **Manual** — you trigger each step:
 
 ```
-/plan-change → /write-spec <ref> → /write-test-plan <ref> → /write-plan <ref>
+/plan-change → /write-contract <ref>
 → /check-readiness <ref> → /run-plan <ref> → /sync-docs <ref> → /review <ref> → /check → /pr
 ```
 
@@ -176,13 +173,13 @@ Changes are identified by `workItemRef` (`GH-456` for GitHub, `PDEV-123` for Jir
 
 ```
 doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/
-  ├── chg-<workItemRef>-spec.md
-  ├── chg-<workItemRef>-plan.yaml
-  ├── chg-<workItemRef>-test-plan.md
+  ├── chg-<workItemRef>-contract.yaml   # the change contract, tool-written through the `contract` family
   ├── chg-<workItemRef>-pm-notes.yaml
   ├── events.jsonl          # append-only capsule events, command-owned
   └── candidates/           # one memory-promotion candidate per <id>.yaml file
 ```
+
+A change on the earlier shape keeps `chg-<workItemRef>-spec.md`, `chg-<workItemRef>-plan.yaml` and `chg-<workItemRef>-test-plan.md`. Every role reads either shape: the plan source is the contract's `work` section projected as the plan, or the plan document, and it is never located by file name (`plan validate <ref>` names the artifact).
 
 `events.jsonl` is written only by the command that owns the event: `phase`, `commit`, `verify`, and closeout. `candidates/` holds one candidate per file. Closeout validates the capsule, records one promotion decision per candidate, and appends the terminal `capsule.closed` event; see [Change Capsule](doc/spec/features/feature-capsule.md).
 
@@ -248,7 +245,7 @@ Canonical values: see `doc/decisions/ODR-0001-classify-yaml-register-templates-r
 ├── .changeset/           # lockstep versioning configuration
 └── doc/
     ├── 00-index.md           # documentation landing page
-    ├── changes/              # change artifacts (spec, plan, test-plan per workItemRef)
+    ├── changes/              # change artifacts (contract, or the earlier spec, plan and test-plan, per workItemRef)
     ├── decisions/            # decision records (ADR/PDR/TDR/BDR/ODR)
     ├── guides/               # how-to guides
     ├── inception/            # project inception workspace (see guides/project-inception.md)
@@ -299,7 +296,7 @@ Generated source links point at `main-tools` until the public release. Set `GITH
 
 ### Where headers are NOT required
 
-- `doc/changes/` — change artifacts (spec, plan, test-plan, pm-notes) are temporary working files
+- `doc/changes/` — change artifacts (contract, pm-notes) are temporary working files
 - `doc/decisions/` — decision records are repository-specific
 - `doc/planning/` — internal planning notes other than `doc/planning/concepts/`
 - `.ai/` — configuration and ephemeral state

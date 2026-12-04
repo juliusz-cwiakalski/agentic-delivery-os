@@ -12,9 +12,22 @@
         "state repair",
         "phase list",
         "push <workItemRef>",
-        "sync <workItemRef>"
+        "sync <workItemRef>",
+        "contract set",
+        "contract classify",
+        "contract show",
+        "lint change",
+        "preflight <workItemRef>",
+        "contract projection"
       ],
-      "forbidden": ["Record decisions as they happen", "open_questions: []"]
+      "forbidden": [
+        "Record decisions as they happen",
+        "open_questions: []",
+        "@spec-writer",
+        "@plan-writer",
+        "@test-plan-writer",
+        "chg-<workItemRef>-plan.yaml"
+      ]
     },
     {
       "path": ".opencode/agents/coder.md",
@@ -25,8 +38,12 @@
         "blockers publish",
         "blockers publish <workItemRef>",
         "pm-notes",
-        "changeset before the first gate run"
-      ]
+        "changeset before the first gate run",
+        "contract show",
+        "preflight <workItemRef>",
+        "contract projection"
+      ],
+      "forbidden": ["chg-<workItemRef>-plan.yaml"]
     },
     {
       "path": ".opencode/agents/committer.md",
@@ -48,9 +65,12 @@
         "blockers publish",
         "blockers publish <workItemRef>",
         "pm-notes",
-        "changeset before the first gate run"
+        "changeset before the first gate run",
+        "contract show",
+        "preflight <workItemRef>",
+        "contract projection"
       ],
-      "forbidden": ["commit per task"]
+      "forbidden": ["commit per task", "chg-<workItemRef>-plan.yaml", "/write-plan"]
     },
     {
       "path": ".opencode/commands/check.md",
@@ -61,6 +81,70 @@
       "path": ".opencode/commands/check-fix.md",
       "kind": "lifecycle",
       "required": ["changeset before the first gate run"]
+    },
+    {
+      "path": ".opencode/agents/contract-author.md",
+      "kind": "lifecycle",
+      "required": [
+        "contract set",
+        "contract add",
+        "contract revise",
+        "--role contract-author",
+        "lint change",
+        "preflight",
+        "M<n>: <outcome phrase>"
+      ]
+    },
+    {
+      "path": ".opencode/agents/acceptance-author.md",
+      "kind": "lifecycle",
+      "required": ["--role acceptance-author", "contract add", "preflight", "`security`", "`data`"],
+      "forbidden": ["test plan", "test-plan"]
+    },
+    {
+      "path": ".opencode/commands/write-contract.md",
+      "kind": "lifecycle",
+      "required": ["contract-author", "lint change", "preflight"]
+    },
+    {
+      "path": ".opencode/commands/plan-change.md",
+      "kind": "lifecycle",
+      "required": ["/write-contract"],
+      "forbidden": ["/write-spec", "/write-plan"]
+    },
+    {
+      "path": ".opencode/agents/reviewer.md",
+      "kind": "lifecycle",
+      "required": ["contract projection", "plan validate <workItemRef>", "contract revise"],
+      "forbidden": ["chg-<workItemRef>-plan.yaml"]
+    },
+    {
+      "path": ".opencode/agents/doc-syncer.md",
+      "kind": "lifecycle",
+      "required": ["contract projection", "contract show <workItemRef>"],
+      "forbidden": ["chg-<workItemRef>-plan.yaml"]
+    },
+    {
+      "path": ".opencode/agents/readiness-reviewer.md",
+      "kind": "lifecycle",
+      "required": ["contract projection", "plan validate <workItemRef>"],
+      "forbidden": [
+        "@spec-writer",
+        "@plan-writer",
+        "@test-plan-writer",
+        "chg-<workItemRef>-plan.yaml"
+      ]
+    },
+    {
+      "path": ".opencode/agents/ceo.md",
+      "kind": "lifecycle",
+      "required": ["contract-author", "acceptance-author"],
+      "forbidden": ["@spec-writer", "@plan-writer", "@test-plan-writer"]
+    },
+    {
+      "path": ".opencode/agents/meeting-organizer.md",
+      "kind": "lifecycle",
+      "forbidden": ["@spec-writer", "@plan-writer", "@test-plan-writer"]
     }
   ],
   "scanRoots": [".opencode/agents", ".opencode/commands"]

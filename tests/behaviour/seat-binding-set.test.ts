@@ -2,7 +2,7 @@
  * GH-422 F-1, DM-2, DM-3, DM-10, DEC-14 (TC-SEATB-BIND-001, TC-SEATB-BIND-002,
  * TC-SEATB-BIND-004, resolving arms).
  *
- * One pure, total binding set over the committed configuration: 25 agents per
+ * One pure, total binding set over the committed configuration: 24 agents per
  * profile, ascending byte order, the narrowed binding seat resolution, an
  * override publishing the redirected seat's model under the agent's own
  * variable, and the delivered `targetSeatName` untouched beside it.
@@ -17,6 +17,7 @@ import type {
   ProviderProfileConfiguration,
   ProviderProfileSeat,
 } from "../../packages/core/src/contracts/index";
+import { resolveBinding } from "../../packages/core/src/domain/harness-profile-propagation";
 import { declaredBindingEntries } from "../../packages/core/src/domain/seat-binding-env";
 import { targetSeatName } from "../../packages/core/src/provider/profile";
 import {
@@ -28,7 +29,6 @@ import {
   resolveSeatBindingSet,
   validatedSeatBindingRecordValues,
 } from "../../packages/core/src/provider/seat-binding";
-import { resolveBinding } from "../../packages/core/src/domain/harness-profile-propagation";
 import {
   parseProviderConfiguration,
   validateProfileConfiguration,
@@ -86,9 +86,9 @@ describe("TC-SEATB-BIND-001 one pure, total binding set", () => {
   const agents = checkoutAgents();
   const set = resolve(profiles);
 
-  test("exactly 25 entries, the roster's agent set, ascending byte order", () => {
+  test("exactly 24 entries, the roster's agent set, ascending byte order", () => {
     const roster = rosterOf(profiles, agents);
-    expect(set.entries).toHaveLength(25);
+    expect(set.entries).toHaveLength(24);
     expect(set.entries.map((entry) => entry.agent)).toEqual([...roster]);
     expect(set.entries.map((entry) => entry.agent)).toEqual(
       [...set.entries.map((entry) => entry.agent)].sort((left, right) => (left < right ? -1 : 1)),
@@ -127,9 +127,9 @@ describe("TC-SEATB-BIND-001 one pure, total binding set", () => {
     expect(canonical(resolve(reverseKeyOrder(profiles)))).toBe(first);
   });
 
-  test("25/25 on the paid profile, and the names do not move", () => {
+  test("24/24 on the paid profile, and the names do not move", () => {
     const paid = resolve(profiles, "paid");
-    expect(paid.entries).toHaveLength(25);
+    expect(paid.entries).toHaveLength(24);
     expect(paid.entries.map((entry) => entry.variable)).toEqual(
       set.entries.map((entry) => entry.variable),
     );
@@ -150,7 +150,7 @@ describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
     });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(built.record.entries).toHaveLength(25);
+    expect(built.record.entries).toHaveLength(24);
     expect(built.record.entries.map((entry) => entry.name)).toEqual(
       set.entries.map((entry) => entry.variable),
     );
@@ -160,7 +160,7 @@ describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
     for (const entry of set.entries) expect(names).toContain(entry.variable);
   });
 
-  test("all four consumers carry the same 25 rows from exactly one resolution", () => {
+  test("all four consumers carry the same 24 rows from exactly one resolution", () => {
     const profiles = readProfiles(ROOT);
     const delivery = profiles.profiles.delivery;
     if (delivery === undefined) throw new Error("the delivery profile is absent");
@@ -177,7 +177,7 @@ describe("TC-SEATB-BIND-001 step 6 the agent-keyed environment record", () => {
     const set = resolveOnce();
     // The lane record's `seats[]` (DM-4), the agent-keyed environment record
     // (DM-5), the declared entries (F-3) and the verification's reference all
-    // read the ONE set, so the four row lists are the same 25 identities.
+    // read the ONE set, so the four row lists are the same 24 identities.
     const seats = boundedLaneSeats(set.entries);
     const built = buildProfileEnvRecord({
       seatModels: {},
@@ -404,7 +404,7 @@ describe("TC-SEATB-BIND-004 the delivered rule is unchanged beside the narrower 
     });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(built.record.entries).toHaveLength(25);
+    expect(built.record.entries).toHaveLength(24);
     for (const [seatName, seat] of Object.entries(delivery.seats)) {
       expect(built.record.entries).toContainEqual({
         operation: "set",

@@ -3,13 +3,14 @@
  *
  * A hostile launching environment exporting the product family, both legacy
  * families, the generic harness names and one provider-specific name yields a
- * child of exactly the declared set: 25/25 seats on the nominated model, zero
+ * child of exactly the declared set: 24/24 seats on the nominated model, zero
  * undeclared hostile names, zero hostile reads, and a byte-identical child when
  * the hostile names are removed. The defect-present control must fail.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { sessionBindingEnvironmentEntries } from "../../packages/cli/src/production";
 import type { HarnessEnvironmentEntry } from "../../packages/core/src/contracts/index";
 import { canonicalHarnessJson } from "../../packages/core/src/domain/harness-canonical";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
@@ -18,9 +19,8 @@ import {
   seatBindingRecordValues,
 } from "../../packages/core/src/domain/seat-binding-env";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
-import { sessionBindingEnvironmentEntries } from "../../packages/cli/src/production";
-import { DELIVERED_ENVIRONMENT, hostileEnvironment } from "../fixtures/seat-binding/hostile-env";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
+import { DELIVERED_ENVIRONMENT, hostileEnvironment } from "../fixtures/seat-binding/hostile-env";
 
 const ROOT = process.cwd();
 
@@ -90,7 +90,7 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
     if (!built.ok) return;
     const child = built.value;
     expect(Object.keys(child).sort()).toEqual(hostile.expectedChildKeys);
-    expect(Object.keys(child)).toHaveLength(29);
+    expect(Object.keys(child)).toHaveLength(28);
 
     for (const entry of set.entries) {
       expect(child[entry.variable]).toBe(entry.model ?? undefined);
@@ -119,7 +119,7 @@ describe("TC-SEATB-CONF-002 the hostile environment", () => {
     if (!again.ok) return;
     expect(canonicalHarnessJson(again.value)).toBe(canonicalHarnessJson(child));
 
-    // Descriptor-level resolution: 25/25 references resolve to the profile's model.
+    // Descriptor-level resolution: 24/24 references resolve to the profile's model.
     for (const entry of set.entries) {
       expect(child[entry.variable]).toBe(entry.model);
     }

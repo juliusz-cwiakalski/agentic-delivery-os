@@ -8,6 +8,8 @@
     "blockers",
     "phase",
     "commit",
+    "contract",
+    "preflight",
     "lint",
     "plan",
     "verify",

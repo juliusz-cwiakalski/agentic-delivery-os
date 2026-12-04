@@ -16,7 +16,7 @@ claude:
 <purpose>
   <name_choice>
     Chosen name: `meeting-organizer`.
-    Reasoning: it covers the full lifecycle (agenda preparation, notes creation, transcript summarization, and follow-up) and matches ADOS lowercase-hyphenated agent names such as `spec-writer`, `plan-writer`, and `doc-syncer`.
+    Reasoning: it covers the full lifecycle (agenda preparation, notes creation, transcript summarization, and follow-up) and matches ADOS lowercase-hyphenated agent names such as `contract-author`, `doc-syncer`, and `meeting-organizer`.
     Alternatives: `meeting-coordinator` sounds calendar/logistics-oriented; `meeting-scribe` and `scribe` overemphasize note-taking and understate preparation/follow-up.
   </name_choice>
   <scope>Prepare agenda-ready meeting notes before the meeting and synthesize transcripts/raw notes after the meeting into durable meeting documentation.</scope>

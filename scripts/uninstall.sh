@@ -70,8 +70,8 @@ UNINSTALL_MODE=""
 
 # Known ADOS agent files (installed globally)
 readonly ADOS_AGENT_FILES=(
-  bootstrapper.md doc-syncer.md test-plan-writer.md plan-writer.md
-  spec-writer.md decision-advisor.md decision-critic.md pm.md image-reviewer.md image-generator.md
+  bootstrapper.md doc-syncer.md acceptance-author.md contract-author.md
+  decision-advisor.md decision-critic.md pm.md image-reviewer.md image-generator.md
   toolsmith.md committer.md designer.md reviewer.md runner.md coder.md
   fixer.md pr-manager.md external-researcher.md editor.md
   meeting-organizer.md review-feedback-applier.md
@@ -82,8 +82,8 @@ readonly ADOS_AGENT_FILES=(
 # Known ADOS command files (installed globally)
 readonly ADOS_COMMAND_FILES=(
   bootstrap.md plan-decision.md write-decision.md review-decision.md plan-change.md review.md
-  commit.md pr.md run-plan.md check.md design.md write-spec.md
-  review-deep.md write-plan.md write-test-plan.md sync-docs.md check-fix.md
+  commit.md pr.md run-plan.md check.md design.md write-contract.md
+  review-deep.md sync-docs.md check-fix.md
   apply-review-feedback.md check-readiness.md review-remote.md
 )
 

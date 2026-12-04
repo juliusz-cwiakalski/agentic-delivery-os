@@ -28,7 +28,7 @@ Repo-local OpenCode agents, commands, and skills.
 - Hygiene: update this file whenever you add/rename/remove a tool or materially change its intent.
 - PM tracker config: `@pm` reads `.ai/agent/pm-instructions.md` (repo-specific Jira/GitHub workflow).
 - PR/MR platform config: `@pr-manager`, `@reviewer`, `@review-feedback-applier` read `.ai/agent/pr-instructions.md` (repo-specific PR/MR platform and CLI commands).
-- PM delegation: `@pm` delegates debugging to `@fixer`, commits to `@committer`, and command execution to `@runner`.
+- PM delegation: `@pm` delegates debugging to `@fixer`, commits to `@committer`, command execution to `@runner`, the change contract to `@contract-author`, and the `security`/`data` acceptance tests to `@acceptance-author`.
 - CEO delegation: `@ceo` delegates bounded evidence, research, housekeeping and tracker work to `@ceo-assistant`; it never delegates a decision, a merge or a delivery. The `ceo-assistant` definition sets no model: its model comes from its profile seat through the committed per-agent variable binding in `.opencode/opencode.jsonc`, so do not write a model literal there.
 - Pre-PR gate (autopilot): `@pm` runs `@reviewer` + `@doc-syncer` before `@pr-manager`.
 - Model configuration: models are assigned outside agent/command definitions, which declare none. Every roster agent's model comes from its profile seat and reaches the harness through the committed per-agent variable binding in `.opencode/opencode.jsonc`; a model literal written in a discovered configuration (`.opencode/opencode.jsonc` or `.opencode/opencode.json`) fails `scripts/checks/harness-seat-binding.ts`. The bundled `.opencode/opencode-github-copilot.jsonc` template keeps its per-agent literal map and is outside the discovered set by design.
@@ -37,11 +37,13 @@ Repo-local OpenCode agents, commands, and skills.
 
 - `decision-advisor`: decisions of all types (architecture, product, business, technical, operating); decision record authoring (ADR/PDR/TDR/BDR/ODR); delegates bounded evidence gathering to `@external-researcher` for selection decisions
 - `decision-critic`: independent, read-only decision challenger; tri-state verdict (PASS / PASS_WITH_RISKS / REWORK)
+- `acceptance-author`: write the acceptance tests before the coder starts, invoked only by the `security` and `data` flags
 - `bootstrapper`: run ADOS inception for new or legacy repositories
 - `ceo`: autonomous executive for ADOS delivery (Mode A) — manages the backlog, delivers tickets, verifies PM finalization, and merges approved PRs as the inner decision agent of `scripts/ceo-loop.sh`
 - `ceo-assistant`: low-cost executor for `@ceo`: one briefed task per run (research, evidence, housekeeping, tracker work) that returns a short evidence report; the CEO's access and none of its decision authority
-- `coder`: implement plan phases by writing code for a change
+- `coder`: implement plan phases by writing code for a change; reads the plan source through the contract projection
 - `committer`: create one Conventional Commit
+- `contract-author`: author the change contract (goal, criteria, facts, decisions, proofs, work) through the `contract` family
 - `designer`: visual design and UI implementation
 - `doc-syncer`: reconcile system docs with change
 - `editor`: rewrite/translate content per repo guidelines
@@ -50,15 +52,12 @@ Repo-local OpenCode agents, commands, and skills.
 - `image-generator`: generate AI images via text-to-image CLI
 - `image-reviewer`: analyze images, screenshots, and visual artifacts
 - `meeting-organizer`: prepare agendas and summarize meeting docs
-- `plan-writer`: author change implementation plans
 - `pm`: orchestrate changes; manage tickets via MCP (reads `.ai/agent/pm-instructions.md`)
 - `pr-manager`: create/update PR/MR for branch; enriches description with ticket context via MCP
-- `readiness-reviewer`: adversarially critique change artifacts (spec/test-plan/plan) against the source ticket before delivery (Definition of Ready gate)
+- `readiness-reviewer`: adversarially critique change artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery (Definition of Ready gate)
 - `review-feedback-applier`: classify and apply accepted review feedback from PR/MR
 - `reviewer`: review changes against spec, plan, code quality heuristics, and repo rules (local + remote modes)
 - `runner`: run commands and capture logs
-- `spec-writer`: author change specifications
-- `test-plan-writer`: author change test plans
 - `toolsmith`: create and tune OpenCode tooling
 
 ## Commands
@@ -79,10 +78,8 @@ Repo-local OpenCode agents, commands, and skills.
 - `/review-remote`: review open PR/MR diff and optionally publish findings (via `@reviewer` remote mode)
 - `/run-plan`: execute an implementation plan
 - `/sync-docs`: reconcile system specs from a change
+- `/write-contract`: write the change contract (via `@contract-author`), then run `lint change` and `preflight`
 - `/write-decision`: write a decision record (ADR/PDR/TDR/BDR/ODR) from planning context
-- `/write-plan`: generate an implementation plan
-- `/write-spec`: generate a change spec
-- `/write-test-plan`: generate a change test plan
 
 ## Skills
 

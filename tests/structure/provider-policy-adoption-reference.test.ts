@@ -85,9 +85,9 @@ const profileValidationOf = (
 const BASE_FULL = [
   "bootstrapper",
   "ceo",
+  "contract-author",
   "decision-advisor",
   "decision-critic",
-  "plan-writer",
   "readiness-reviewer",
   "reviewer",
   "toolsmith",
@@ -95,6 +95,7 @@ const BASE_FULL = [
 const BASE_FLASH = ["pm", "editor"] as const;
 const BASE_VISION = ["designer", "image-reviewer"] as const;
 const BASE_PAID = [
+  "acceptance-author",
   "ceo-assistant",
   "coder",
   "committer",
@@ -106,23 +107,20 @@ const BASE_PAID = [
   "pr-manager",
   "review-feedback-applier",
   "runner",
-  "spec-writer",
-  "test-plan-writer",
 ] as const;
 const JUDGMENT = [
+  "acceptance-author",
   "bootstrapper",
   "ceo",
   "coder",
+  "contract-author",
   "decision-advisor",
   "decision-critic",
   "fixer",
-  "plan-writer",
   "pm",
   "readiness-reviewer",
   "review-feedback-applier",
   "reviewer",
-  "spec-writer",
-  "test-plan-writer",
   "toolsmith",
 ] as const;
 const VISION = ["designer", "image-reviewer"] as const;
@@ -696,7 +694,7 @@ describe("GH-374 TC-POL-CFG-001 the real committed document loads through the de
         expect(window.bufferBeforeSeconds).toBeGreaterThan(0);
         expect(window.bufferAfterSeconds).toBeGreaterThan(0);
       }
-      expect(Object.keys(profile.seats)).toHaveLength(25);
+      expect(Object.keys(profile.seats)).toHaveLength(24);
       expect(name).toBeTruthy();
     }
   });
@@ -1105,7 +1103,7 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, evaluated d
 /* -------------------------------- SEAT-006 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () => {
-  test("50/50 models match the grammar and the bound, with exactly three distinct models", () => {
+  test("48/48 models match the grammar and the bound, with exactly three distinct models", () => {
     const profiles = realProfiles();
     const models: string[] = [];
     for (const profile of Object.values(profiles.profiles)) {
@@ -1120,7 +1118,7 @@ describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () =
         models.push(seat.model);
       }
     }
-    expect(models).toHaveLength(50);
+    expect(models).toHaveLength(48);
     expect([...new Set(models)].sort()).toEqual([
       "deepseek/deepseek-flash",
       "zai-coding-plan/glm-5.3-flash",
@@ -1193,9 +1191,9 @@ describe("GH-374 TC-POL-DRIFT-001 credentials, entries and chains are pinned at 
 /* ------------------------------- DRIFT-002 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roster in both directions", () => {
-  test("25/25 seats equal the roster and both profiles agree", () => {
+  test("24/24 seats equal the roster and both profiles agree", () => {
     const observedRoster = roster();
-    expect(observedRoster).toHaveLength(25);
+    expect(observedRoster).toHaveLength(24);
     const profiles = realProfiles();
     for (const profile of Object.values(profiles.profiles)) {
       expect(Object.keys(profile.seats).sort()).toEqual([...observedRoster]);

@@ -3,7 +3,9 @@
  * the prompts, the project tracker instructions, and the regenerated plugin.
  *
  * The assertions read the prompt text as data, then prove the generated plugin
- * is a faithful, fresh projection of the three changed sources.
+ * is a faithful, fresh projection of the three milestone-carrying sources. The
+ * contract's milestone rule is read from `contract-author.md`, its carrier
+ * (TC-INV-005, DEC-21).
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -15,13 +17,13 @@ import { runPromptConformance } from "../../scripts/checks/prompt-conformance";
 
 const ROOT = process.cwd();
 const PM_PROMPT = ".opencode/agents/pm.md";
-const SPEC_WRITER = ".opencode/agents/spec-writer.md";
+const CONTRACT_AUTHOR = ".opencode/agents/contract-author.md";
 const BOOTSTRAPPER = ".opencode/agents/bootstrapper.md";
 const PM_INSTRUCTIONS = ".ai/agent/pm-instructions.md";
 const PM_NOTES =
   "doc/changes/2026-11/2026-11-14--GH-313--milestone-first-planning/chg-GH-313-pm-notes.yaml";
 const SPEC = "doc/changes/2026-11/2026-11-14--GH-313--milestone-first-planning/chg-GH-313-spec.md";
-const CHANGED_PROMPTS = [PM_PROMPT, SPEC_WRITER, BOOTSTRAPPER] as const;
+const CHANGED_PROMPTS = [PM_PROMPT, CONTRACT_AUTHOR, BOOTSTRAPPER] as const;
 
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
 
@@ -177,19 +179,34 @@ describe("TC-PROMPT-004 bootstrapper guidance generates the milestone section", 
   });
 });
 
-describe("TC-TPL-002 @spec-writer front-matter rules require the field", () => {
-  test("the skeleton carries milestone and the validation list is additive", () => {
-    const text = read(SPEC_WRITER);
-    const block = section(text, "<front_matter_rules>", "</front_matter_rules>");
-    expect(block).toContain("milestone: <tracker milestone title verbatim>");
-    expect(block).toContain("`change.milestone` is required");
+describe("TC-TPL-002 the contract author carries the delivered milestone rule", () => {
+  const rule = (): string =>
+    section(read(CONTRACT_AUTHOR), "<milestone_rule>", "</milestone_rule>");
+
+  test("with an attached milestone it is required, verbatim, and equal to the pm-notes value", () => {
+    const block = rule();
+    expect(block).toContain("`milestone` is required");
     expect(block).toContain("M<n>: <outcome phrase>");
-    expect(block).toMatch(/equal to the pm-notes/i);
-    expect(block).toMatch(/literal `none`/i);
-    expect(block).toMatch(/no milestone construct/i);
-    expect(block).toContain("`change.ref` == provided `workItemRef`");
-    expect(block).toContain("`owners` ≥ 1 entry");
-    expect(block).toContain('`status` must be "Proposed" on creation');
+    expect(block).toMatch(/tracker milestone title verbatim/);
+    expect(block).toMatch(/equal to the pm-notes `milestone` value/);
+    expect(block).toMatch(/the ticket's attached milestone and from nothing else/);
+  });
+
+  test("`none` is permitted only when the ticket carries none, and none is ever invented", () => {
+    const block = rule();
+    expect(block).toMatch(/When the ticket carries none/);
+    expect(block).toMatch(/literal `none` is permitted only/);
+    expect(block).toMatch(/no milestone construct/);
+    expect(block).toMatch(/never a per-change choice/);
+    expect(block).toMatch(/Never invent a milestone/);
+    expect(block).toMatch(/STOP and report it/);
+  });
+
+  test("the author's process writes the header from that rule and nothing else", () => {
+    const process = section(read(CONTRACT_AUTHOR), "<process>", "</process>");
+    expect(process).toMatch(/adding `milestone` per <milestone_rule>/);
+    const write = section(read(CONTRACT_AUTHOR), "<write_path>", "</write_path>");
+    expect(write).toContain("--role contract-author");
   });
 });
 
@@ -210,7 +227,7 @@ describe("TC-PLUGIN-001 generated plugin mirrors the sources and is fresh", () =
     const agents = generatedAgents();
     expect(agents.get("pm.md") ?? "").toMatch(/existing milestone set/i);
     expect(agents.get("pm.md") ?? "").toContain("Verify the ticket's milestone attachment");
-    expect(agents.get("spec-writer.md") ?? "").toContain("`change.milestone` is required");
+    expect(agents.get("contract-author.md") ?? "").toContain("`milestone` is required");
     expect(agents.get("bootstrapper.md") ?? "").toContain("Milestone Attachment");
   });
 

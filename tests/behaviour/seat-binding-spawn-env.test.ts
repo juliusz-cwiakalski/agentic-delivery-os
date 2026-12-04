@@ -11,6 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createHarnessVersionProbe } from "../../packages/cli/src/production";
 import type { HarnessEnvironmentEntry } from "../../packages/core/src/contracts/index";
 import { canonicalHarnessJson } from "../../packages/core/src/domain/harness-canonical";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
@@ -18,7 +19,6 @@ import {
   declaredBindingEntries,
   seatBindingRecordValues,
 } from "../../packages/core/src/domain/seat-binding-env";
-import { createHarnessVersionProbe } from "../../packages/cli/src/production";
 import { resolveSeatBindingSet } from "../../packages/core/src/provider/seat-binding";
 import { NAME_PREFIX, readProfiles } from "../fixtures/seat-binding/binding-set";
 
@@ -92,12 +92,12 @@ describe("TC-SEATB-ENV-001 record-only fails closed", () => {
 
   test("the declared binding entries count equals the binding set's entry count", () => {
     const full = declaredBindingEntries(set());
-    expect(full).toHaveLength(25);
+    expect(full).toHaveLength(24);
     const smaller = {
       ...set(),
-      entries: set().entries.slice(0, 24),
+      entries: set().entries.slice(0, 23),
     };
-    expect(declaredBindingEntries(smaller)).toHaveLength(24);
+    expect(declaredBindingEntries(smaller)).toHaveLength(23);
   });
 
   test("the delivered four keep their parent-sourced semantics", () => {
@@ -162,7 +162,7 @@ describe("TC-SEATB-ENV-003 the pre-session probe keeps the delivered minimal env
     expect(canonicalHarnessJson(rebuilt.value)).toBe(pin.canonical);
   });
 
-  test("the session-bearing path carries the 29 keys, so the confinement is real", () => {
+  test("the session-bearing path carries the 28 keys, so the confinement is real", () => {
     const binding = set();
     const built = buildHarnessSpawnEnvironment({
       descriptor: {
@@ -181,7 +181,7 @@ describe("TC-SEATB-ENV-003 the pre-session probe keeps the delivered minimal env
     });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(Object.keys(built.value)).toHaveLength(29);
+    expect(Object.keys(built.value)).toHaveLength(28);
   });
 });
 

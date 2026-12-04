@@ -1,0 +1,1 @@
+PLANTED-SOURCE-LINE: a one-line change to this source must reach the generated plugin.

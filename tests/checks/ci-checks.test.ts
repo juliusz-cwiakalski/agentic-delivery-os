@@ -894,7 +894,7 @@ describe("GH-422 seat-binding invariant binding", () => {
   test("the delivered tree is green with the roster and configuration counts", () => {
     const report = validateSeatBinding(ROOT);
     expect(report.findings).toEqual([]);
-    expect(report.roster.length).toBe(25);
+    expect(report.roster.length).toBe(24);
     expect(report.configurations.length).toBeGreaterThanOrEqual(1);
   });
 

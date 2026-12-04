@@ -12,9 +12,9 @@ import {
   type PromptInventory,
   runPromptConformance,
   scanInventory,
+  scannedPromptFiles,
   scanPromptText,
   scanRootCoverage,
-  scannedPromptFiles,
 } from "../../scripts/checks/prompt-conformance";
 
 describe("TC-PLANSUM-005 plan progress stays out of the plan", () => {
@@ -86,10 +86,10 @@ describe("TC-PSCAN-005 determinism and non-vacuity", () => {
 describe("TC-GH418-030 the scan covers every declared root, non-vacuously", () => {
   test("the counted walk visits every definition file under both plural roots", () => {
     const files = scannedPromptFiles();
-    expect(files.filter((file) => file.startsWith(".opencode/agents/"))).toHaveLength(25);
-    expect(files.filter((file) => file.startsWith(".opencode/commands/"))).toHaveLength(20);
-    expect(files).toHaveLength(45);
-    expect(new Set(files).size).toBe(45);
+    expect(files.filter((file) => file.startsWith(".opencode/agents/"))).toHaveLength(24);
+    expect(files.filter((file) => file.startsWith(".opencode/commands/"))).toHaveLength(18);
+    expect(files).toHaveLength(42);
+    expect(new Set(files).size).toBe(42);
   });
 
   test("an absent or empty declared root is a finding, not a silent pass", () => {

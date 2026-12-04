@@ -19,6 +19,9 @@
     { "id": "raw-git-add", "literal": "git add" },
     { "id": "platform-merge", "literal": "gh pr merge" },
     { "id": "platform-merge-gitlab", "literal": "glab mr merge" },
-    { "id": "raw-pr-discovery", "literal": "gh pr list" }
+    { "id": "raw-pr-discovery", "literal": "gh pr list" },
+    { "id": "retired-writer-spec", "literal": "spec-writer" },
+    { "id": "retired-writer-plan", "literal": "plan-writer" },
+    { "id": "retired-writer-test-plan", "literal": "test-plan-writer" }
   ]
 }

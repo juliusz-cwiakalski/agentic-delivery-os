@@ -14,6 +14,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
+import {
+  composeSeatBindingCoverageGate,
+  createProductionComposer,
+  readCheckoutSeatAgents,
+  renderSeatBindingCoverageSummary,
+} from "../../packages/cli/src/production";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import {
   readDispatchAttempts,
@@ -26,14 +32,8 @@ import {
   bindingSeatName,
   resolveSeatBindingSet,
 } from "../../packages/core/src/provider/seat-binding";
-import {
-  composeSeatBindingCoverageGate,
-  createProductionComposer,
-  readCheckoutSeatAgents,
-  renderSeatBindingCoverageSummary,
-} from "../../packages/cli/src/production";
-import { createDispatchState } from "../fixtures/dispatch/harness";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 import { NAME_PREFIX, readProfiles, reverseKeyOrder } from "../fixtures/seat-binding/binding-set";
 import { bufferSink } from "../golden/helpers";
@@ -174,7 +174,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     if (run.result.ok) return;
     expect(run.result.error).toMatchObject({ kind: "provider", code: "provider.profile.invalid" });
     expect(run.result.error.summary).toBe(
-      "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+      "profile delivery does not bind seat editor (23/24 seats bound; unbound: editor)",
     );
     expect(run.observed.claims).toBe(0);
     expect(run.invocations).toHaveLength(0);
@@ -225,7 +225,7 @@ describe("TC-SEATB-ADMIT-001 the refusal", () => {
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.summary).toBe(
-      "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+      "profile delivery does not bind seat editor (23/24 seats bound; unbound: editor)",
     );
   });
 
@@ -368,25 +368,25 @@ describe("TC-SEATB-ADMIT-002 the given is reachable and the single-seat arm admi
 });
 
 describe("TC-SEATB-ADMIT-004 the checkout source", () => {
-  test("an agent definition no profile binds is refused by name at 25/26", async () => {
+  test("an agent definition no profile binds is refused by name at 24/25", async () => {
     const agents = [...checkoutAgents(), "architect"];
     const gate = gateFor(readProfiles(ROOT), agents);
-    expect(gate.coverage.required).toBe(26);
-    expect(gate.coverage.bound).toBe(25);
+    expect(gate.coverage.required).toBe(25);
+    expect(gate.coverage.bound).toBe(24);
     expect(gate.coverage.unbound).toEqual(["architect"]);
     const run = await dispatch(gate.port);
     expect(run.result.ok).toBe(false);
     if (run.result.ok) return;
     expect(run.result.error.summary).toBe(
-      "profile delivery does not bind seat architect (25/26 seats bound; unbound: architect)",
+      "profile delivery does not bind seat architect (24/25 seats bound; unbound: architect)",
     );
   });
 
-  test("a configuration-only roster would read 25/25 and admit", () => {
+  test("a configuration-only roster would read 24/24 and admit", () => {
     const configOnly = ["bootstrapper", "ceo", "coder", "editor", "runner"];
     const gate = gateFor(readProfiles(ROOT), configOnly);
-    expect(gate.coverage.bound).toBe(25);
-    expect(gate.coverage.required).toBe(25);
+    expect(gate.coverage.bound).toBe(24);
+    expect(gate.coverage.required).toBe(24);
     expect(gate.coverage.unbound).toEqual([]);
   });
 
@@ -553,7 +553,7 @@ describe("TC-SEATB-ADMIT-001 step 8 the composed dispatch supplies the gate", ()
       expect(run.exit).toBe(1);
       expect(run.code).toBe("provider.profile.invalid");
       expect(run.summary).toBe(
-        "profile delivery does not bind seat editor (24/25 seats bound; unbound: editor)",
+        "profile delivery does not bind seat editor (23/24 seats bound; unbound: editor)",
       );
     } finally {
       rmSync(scratch.root, { recursive: true, force: true });
