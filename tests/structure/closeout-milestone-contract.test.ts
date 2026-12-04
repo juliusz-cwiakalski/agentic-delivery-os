@@ -110,7 +110,7 @@ describe("TC-F4-015 the bounded read adds no operation and no flag", () => {
     expect(GITHUB_ADAPTER_CONTRACT.capabilities.declaredGaps).toEqual([]);
     expect(GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps).toContainEqual({
       operation: "close-milestone",
-      reason: "adapter-not-implemented",
+      reason: "plan-restriction",
     });
     expect(JIRA_ADAPTER_CONTRACT.capabilities.declaredGaps).toContainEqual({
       operation: "close-milestone",
@@ -160,7 +160,7 @@ describe("TC-SYNC-007 the four read facts never collapse", () => {
       GITLAB_ADAPTER_CONTRACT.capabilities.declaredGaps.find(
         (gap) => gap.operation === "close-milestone",
       )?.reason,
-    ).toBe("adapter-not-implemented");
+    ).toBe("plan-restriction");
   });
 
   test("an unavailable signal is a classified failure, never an empty attached set", async () => {

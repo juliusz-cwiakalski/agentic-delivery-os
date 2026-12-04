@@ -3,6 +3,6 @@
   "differenceId": "gitlab-read-pipeline-run",
   "class": "pagination-model",
   "referenceValue": "bound=declared;count=reported",
-  "adapterValue": "bound=none;count=absent",
+  "adapterValue": "bound=declared;count=absent",
   "reproduces": true
 }

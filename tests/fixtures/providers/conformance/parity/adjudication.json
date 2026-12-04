@@ -28,7 +28,7 @@
         },
         "failure-classification": {
           "state": "observed",
-          "value": "tracker.transport.failed"
+          "value": "payload-failure-with-status+page-fullness"
         }
       },
       "classes": [
@@ -46,7 +46,7 @@
         }
       ],
       "adjudicatedBy": "TDR-0036",
-      "rationale": "GitLab differs in identity scheme, review-state mechanism, and failure classification; the failure-classification difference is unobservable on the reference on this operation because no reference family fixture exercises read-delivery-request, so it records the adapter's structural status absence and claims no provider divergence."
+      "rationale": "GitLab differs in identity scheme, review-state mechanism, and failure classification: the failure class is retained on the residual page-fullness arm (a bounded discussion page at the declared size fails the read where the reference presents a possibly partial page as complete), while the status-bearing arms match the reference table."
     },
     {
       "provider": "gitlab",
@@ -67,7 +67,7 @@
         },
         "pagination-model": {
           "state": "observed",
-          "value": "bound=none;count=absent"
+          "value": "bound=declared;count=absent"
         },
         "carrier-absent": {
           "state": "observed",
@@ -93,7 +93,109 @@
         }
       ],
       "adjudicatedBy": "TDR-0036",
-      "rationale": "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares no page bound and reports no page count."
+      "rationale": "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the listing declares a bounded page while reporting no page count."
+    },
+    {
+      "provider": "gitlab",
+      "operation": "write-delivery-request",
+      "posture": "same-as-reference",
+      "observations": {
+        "identity-scheme": {
+          "state": "observed",
+          "value": "provider-delivery-request-id"
+        },
+        "pipeline-model": {
+          "state": "not-observable",
+          "why": "only read-pipeline-run observes a pipeline item"
+        },
+        "state-vocabulary": {
+          "state": "not-observable",
+          "why": "the operation models no delivery or review state"
+        },
+        "pagination-model": {
+          "state": "not-observable",
+          "why": "the operation is not a collection read"
+        },
+        "carrier-absent": {
+          "state": "observed",
+          "value": "writable=[];readable=[];participation=not-observable"
+        },
+        "failure-classification": {
+          "state": "not-observable",
+          "why": "no error family fixture exercises this operation"
+        }
+      },
+      "classes": [],
+      "adjudicatedBy": "TDR-0036",
+      "rationale": "Same as the reference by agreement of observations: the content write returns the normalized delivery-request view whose identity is the provider's own request id, both columns report the write-side dimensions as not-observable, and both declare empty carrier arrays; no provider divergence is claimed."
+    },
+    {
+      "provider": "gitlab",
+      "operation": "resolve-delivery-thread",
+      "posture": "same-as-reference",
+      "observations": {
+        "identity-scheme": {
+          "state": "not-observable",
+          "why": "the write result carries no entity identity"
+        },
+        "pipeline-model": {
+          "state": "not-observable",
+          "why": "only read-pipeline-run observes a pipeline item"
+        },
+        "state-vocabulary": {
+          "state": "not-observable",
+          "why": "the operation models no delivery or review state"
+        },
+        "pagination-model": {
+          "state": "not-observable",
+          "why": "the operation is not a collection read"
+        },
+        "carrier-absent": {
+          "state": "observed",
+          "value": "writable=[];readable=[];participation=not-observable"
+        },
+        "failure-classification": {
+          "state": "not-observable",
+          "why": "no error family fixture exercises this operation"
+        }
+      },
+      "classes": [],
+      "adjudicatedBy": "TDR-0036",
+      "rationale": "Same as the reference by agreement of not-observable observations: both columns model the resolution write as a carrier-free write with no identity, pipeline, state or pagination dimension, and both declare empty carrier arrays; no provider divergence is claimed."
+    },
+    {
+      "provider": "gitlab",
+      "operation": "merge-delivery-request",
+      "posture": "same-as-reference",
+      "observations": {
+        "identity-scheme": {
+          "state": "not-observable",
+          "why": "the write result carries no entity identity"
+        },
+        "pipeline-model": {
+          "state": "not-observable",
+          "why": "only read-pipeline-run observes a pipeline item"
+        },
+        "state-vocabulary": {
+          "state": "not-observable",
+          "why": "the operation models no delivery or review state"
+        },
+        "pagination-model": {
+          "state": "not-observable",
+          "why": "the operation is not a collection read"
+        },
+        "carrier-absent": {
+          "state": "observed",
+          "value": "writable=[];readable=[];participation=not-observable"
+        },
+        "failure-classification": {
+          "state": "not-observable",
+          "why": "no error family fixture exercises this operation"
+        }
+      },
+      "classes": [],
+      "adjudicatedBy": "TDR-0036",
+      "rationale": "Same as the reference by agreement of not-observable observations: the squash landing reports a merged outcome with an identity only when the provider supplies one, both columns report the write-side dimensions as not-observable, and both declare empty carrier arrays; no provider divergence is claimed."
     },
     {
       "provider": "jira",

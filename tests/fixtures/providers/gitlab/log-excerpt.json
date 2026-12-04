@@ -1,0 +1,12 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04",
+  "maxBytes": 8192,
+  "cases": {
+    "short": "log-traces/short.txt",
+    "atCap": "log-traces/at-cap.txt",
+    "overCap": "log-traces/over-cap.txt",
+    "multibyte": "log-traces/multibyte.txt",
+    "empty": "log-traces/empty.txt",
+    "canary": "log-traces/canary.txt"
+  }
+}

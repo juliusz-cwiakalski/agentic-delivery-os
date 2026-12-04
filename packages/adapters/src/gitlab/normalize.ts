@@ -24,16 +24,158 @@ export type GitLabNormalizationContext = {
   readonly systemName: string;
 };
 
-const JOB_STATES: Readonly<Record<string, PipelineJobState>> = {
+/** Per-call normalization switches; the shape of the view never changes. */
+export type GitLabNormalizationOptions = {
+  /**
+   * Include the optional provider-asserted title. The content write's returned
+   * view carries it from the write that produced it; the delivery-request read
+   * carries it with its discussion threads.
+   */
+  readonly includeTitle?: boolean;
+  /**
+   * The already-normalized review threads. Absent means this view carries no
+   * discussion read: a write answer asserts no thread set, and the read passes
+   * the one bounded discussion page it fetched.
+   */
+  readonly threads?: readonly DeliveryThread[];
+};
+
+/**
+ * The declared draft convention, as data: a create marks a draft by prefixing
+ * the transmitted provider title, and the provider asserts the fact on the read
+ * as `draft`. The marker is adapter data and is stripped from the normalized
+ * title so it never looks like a crafted-title divergence (spec DEC-4).
+ */
+export const GITLAB_DRAFT_TITLE_PREFIX = "Draft: " as const;
+
+/**
+ * The provider's documented draft markers, exactly three ("Draft merge
+ * requests"): a title is a draft marker only when it BEGINS with one of these
+ * spellings, compared IGNORING CASE, because the provider's own rule is
+ * case-insensitive (`MergeRequest::DRAFT_REGEX` carries the `/i` flag over
+ * `[draft]`, `(draft)` and `draft:`). The marker is only stripped when the
+ * provider asserts `draft`. The `wip` spelling and the `draft-`/`wip-` separator
+ * form are not provider markers and are copied verbatim.
+ */
+export const GITLAB_DRAFT_MARKERS = ["Draft:", "(Draft)", "[Draft]"] as const;
+
+/**
+ * Remove every declared draft marker from a provider-asserted title.
+ *
+ * Only the marker and at most the one separator space belong to it: the
+ * caller's crafted title is preserved exactly, including its own leading and
+ * trailing whitespace. Every capitalisation the provider accepts is matched and
+ * sliced by the declared marker's length.
+ */
+export const stripDraftMarker = (title: string): string => {
+  let current = title;
+  for (;;) {
+    const marker = GITLAB_DRAFT_MARKERS.find((candidate) =>
+      current.toLowerCase().startsWith(candidate.toLowerCase()),
+    );
+    if (marker === undefined) return current;
+    const rest = current.slice(marker.length);
+    current = rest.startsWith(" ") ? rest.slice(1) : rest;
+  }
+};
+
+const authorKindOf = (value: unknown): "human" | "non-human" | "unknown" | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (value.bot === true) return "non-human";
+  if (value.bot === false) return "human";
+  return undefined;
+};
+
+const authorLoginOf = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  return stringField(value, "username") ?? stringField(value, "login");
+};
+
+/**
+ * Normalize one provider discussion into a review thread.
+ *
+ * Only a discussion the provider marks resolvable is a review thread: a
+ * discussion with no resolvable note is `undefined`. `resolved` is the
+ * provider's verbatim fact, `commentCount` is the provider's note count, the
+ * root author's login and kind are populated when asserted, and the author
+ * association stays absent because the provider asserts none.
+ */
+export const normalizeDiscussionThread = (value: unknown): DeliveryThread | undefined => {
+  if (!isRecord(value)) return undefined;
+  const threadId = identityField(value, "id");
+  if (threadId === undefined) return undefined;
+  const notes = Array.isArray(value.notes) ? value.notes : undefined;
+  if (notes === undefined) return undefined;
+  const resolvable = notes.filter((note) => isRecord(note) && note.resolvable === true);
+  if (resolvable.length === 0) return undefined;
+  const resolved =
+    typeof value.resolved === "boolean"
+      ? value.resolved
+      : resolvable.every((note) => isRecord(note) && note.resolved === true);
+  const providerCount = numberField(value, "notes_count");
+  const root = notes[0];
+  const authorLogin = authorLoginOf(isRecord(root) ? root.author : undefined);
+  const authorKind = authorKindOf(isRecord(root) ? root.author : undefined);
+  return {
+    threadId,
+    resolved,
+    commentCount: providerCount ?? notes.length,
+    ...(authorLogin === undefined ? {} : { authorLogin }),
+    ...(authorKind === undefined ? {} : { authorKind }),
+  };
+};
+
+/**
+ * Normalize one provider discussion page into review threads.
+ *
+ * Only discussions the provider marks resolvable become threads; the order is
+ * the provider's; a malformed entry fails visibly rather than disappearing.
+ */
+export const normalizeDiscussions = (
+  payload: unknown,
+): ProviderReadResult<readonly DeliveryThread[]> => {
+  if (!Array.isArray(payload)) {
+    return providerPayloadFailure("GitLab discussions payload is not an array");
+  }
+  const threads: DeliveryThread[] = [];
+  for (const entry of payload) {
+    if (!isRecord(entry) || identityField(entry, "id") === undefined) {
+      return providerPayloadFailure("GitLab discussion entry has no identity");
+    }
+    if (!Array.isArray(entry.notes)) {
+      return providerPayloadFailure(
+        `GitLab discussion ${String(identityField(entry, "id"))} has no notes list`,
+      );
+    }
+    const thread = normalizeDiscussionThread(entry);
+    if (thread === undefined) continue;
+    threads.push(thread);
+  }
+  return { ok: true, value: threads };
+};
+
+/**
+ * The provider's documented job `status` vocabulary, mapped onto the closed
+ * `PipelineJobState` set (Jobs API, "List all jobs by pipeline", captured
+ * 2026-12-04): exactly thirteen native values.
+ *
+ * The undocumented native `queued` has no row: a value the provider does not
+ * document fails visibly like any other unknown value.
+ */
+export const GITLAB_JOB_STATES: Readonly<Record<string, PipelineJobState>> = {
   created: "queued",
   pending: "queued",
-  queued: "queued",
+  preparing: "queued",
+  scheduled: "queued",
+  waiting_for_resource: "queued",
+  waiting_for_callback: "queued",
+  manual: "queued",
   running: "running",
   success: "succeeded",
   failed: "failed",
   canceled: "canceled",
+  canceling: "canceled",
   skipped: "skipped",
-  manual: "queued",
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -65,38 +207,63 @@ const identityField = (
   return undefined;
 };
 
-const threadFrom = (value: unknown): DeliveryThread | undefined => {
-  if (!isRecord(value)) return undefined;
-  const threadId = identityField(value, "id");
-  if (threadId === undefined) return undefined;
-  const notes = value.notes;
-  const commentCount = Array.isArray(notes) ? notes.length : numberField(value, "comment_count");
-  if (commentCount === undefined) return undefined;
-  return { threadId, resolved: value.resolved === true, commentCount };
-};
+type NormalizedJob =
+  | { readonly job: PipelineJob; readonly jobId: string }
+  | { readonly failure: string };
 
-const jobFrom = (value: unknown): PipelineJob | undefined => {
-  if (!isRecord(value)) return undefined;
+const normalizeJob = (value: unknown): NormalizedJob => {
+  if (!isRecord(value)) return { failure: "an entry is not an object" };
   const jobName = stringField(value, "name");
   const nativeStatus = stringField(value, "status");
-  if (jobName === undefined || nativeStatus === undefined) return undefined;
-  const jobState = JOB_STATES[nativeStatus];
-  if (jobState === undefined) return undefined;
-  return { jobName, jobState };
+  if (jobName === undefined || nativeStatus === undefined) {
+    return { failure: "an entry has no name or native status" };
+  }
+  const jobState = GITLAB_JOB_STATES[nativeStatus];
+  if (jobState === undefined) {
+    return { failure: `job ${jobName} has an unknown job state ${nativeStatus}` };
+  }
+  // The provider's own job id is the ONE address source: the job listing carries
+  // no trace object, and `PipelineJob` gains no identity field (Appendix B 4).
+  const jobId = identityField(value, "id");
+  if (jobId === undefined) {
+    return { failure: `job ${jobName} has no provider id, so its trace address is unreachable` };
+  }
+  const startedAt = stringField(value, "started_at");
+  const completedAt = stringField(value, "finished_at");
+  return {
+    jobId,
+    job: {
+      jobName,
+      jobState,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(completedAt === undefined ? {} : { completedAt }),
+    },
+  };
 };
 
-const traceFrom = (value: unknown): TraceEvidenceRef | undefined => {
-  if (!isRecord(value)) return undefined;
-  const evidenceName = stringField(value, "evidenceName");
-  const location = stringField(value, "location");
-  if (evidenceName === undefined || location === undefined) return undefined;
-  return { evidenceName, location };
+/** The declared job source for one listing entry: the fetched page of jobs. */
+export type GitLabPipelineJobs = ReadonlyMap<string, unknown>;
+
+/** Options for the pipeline normalization; the listing is already bounded. */
+export type GitLabPipelineOptions = {
+  readonly jobsByPipeline?: GitLabPipelineJobs;
+  /**
+   * The declared project's API root on the instance, with no trailing slash:
+   * `<baseUrl>/api/v4/projects/<encoded project path>`. The trace address is
+   * built from it and is the address the bounded excerpt read requests.
+   */
+  readonly traceBaseUrl: string;
 };
+
+/** The provider's per-job trace address, built from the provider's own job id. */
+export const gitlabJobTraceAddress = (traceBaseUrl: string, jobId: string): string =>
+  `${traceBaseUrl}/jobs/${encodeURIComponent(jobId)}/trace`;
 
 /** Normalize one GitLab merge request. */
 export const normalizeMergeRequest = (
   payload: unknown,
   context: GitLabNormalizationContext,
+  options: GitLabNormalizationOptions = {},
 ): ProviderReadResult<DeliveryRequest> => {
   if (!isRecord(payload)) return providerPayloadFailure("GitLab MR payload is not an object");
   const entityId = identityField(payload, "iid") ?? identityField(payload, "id");
@@ -126,13 +293,17 @@ export const normalizeMergeRequest = (
   }
 
   const headSha = stringField(payload, "sha");
-  const rawThreads = payload.review_threads;
-  const threads = Array.isArray(rawThreads)
-    ? rawThreads.flatMap((value) => {
-        const thread = threadFrom(value);
-        return thread === undefined ? [] : [thread];
-      })
-    : [];
+  const threads = options.threads ?? [];
+  const rawTitle = stringField(payload, "title");
+  // The STATE decides, not the text: a marker is stripped only when the
+  // provider asserts `draft`; otherwise the provider-asserted title is copied
+  // verbatim, even if it merely begins with a marker spelling.
+  const title =
+    options.includeTitle === true && rawTitle !== undefined
+      ? payload.draft === true
+        ? stripDraftMarker(rawTitle)
+        : rawTitle
+      : undefined;
 
   return {
     ok: true,
@@ -142,6 +313,7 @@ export const normalizeMergeRequest = (
       targetRef,
       reviewState: resolution.reviewState,
       threads,
+      ...(title === undefined ? {} : { title }),
       ...(headSha === undefined ? {} : { headSha }),
     },
   };
@@ -150,19 +322,24 @@ export const normalizeMergeRequest = (
 /**
  * Normalize the pipelines the provider reports for one commit.
  *
- * Every pipeline whose `sha` matches is returned; a provider payload without a
- * jobs list fails visibly rather than inventing jobs.
+ * The payload is the provider's BARE ARRAY of pipeline objects (`GET
+ * /projects/:id/pipelines`); `[]` is the observed empty set and any other body
+ * is a payload failure. Every pipeline whose `sha` matches is returned; a
+ * pipeline without a provider-asserted job page fails visibly. Each job's trace
+ * address derives from that job's own provider `id`, one per job, in the
+ * provider's order.
  */
 export const normalizePipelines = (
   payload: unknown,
   context: GitLabNormalizationContext,
   commitSha: string,
+  options: GitLabPipelineOptions,
 ): ProviderReadResult<readonly PipelineRun[]> => {
-  if (!isRecord(payload) || !Array.isArray(payload.pipelines)) {
-    return providerPayloadFailure("GitLab pipeline payload has no pipelines array");
+  if (!Array.isArray(payload)) {
+    return providerPayloadFailure("GitLab pipeline listing is not an array");
   }
   const runs: PipelineRun[] = [];
-  for (const pipeline of payload.pipelines) {
+  for (const pipeline of payload) {
     if (!isRecord(pipeline))
       return providerPayloadFailure("GitLab pipeline entry is not an object");
     const pipelineSha = stringField(pipeline, "sha");
@@ -171,24 +348,28 @@ export const normalizePipelines = (
     if (entityId === undefined) {
       return providerPayloadFailure("GitLab pipeline has no id");
     }
-    const rawJobs = pipeline.jobs;
-    if (!Array.isArray(rawJobs)) {
+    const fetchedJobs = options.jobsByPipeline?.get(entityId);
+    if (!Array.isArray(fetchedJobs)) {
       return providerPayloadFailure(`GitLab pipeline ${entityId} has no jobs list`);
     }
     const jobs: PipelineJob[] = [];
-    for (const rawJob of rawJobs) {
-      const job = jobFrom(rawJob);
-      if (job === undefined) {
-        return providerPayloadFailure(`GitLab pipeline ${entityId} has an unknown job state`);
+    const traces: TraceEvidenceRef[] = [];
+    for (const rawJob of fetchedJobs) {
+      const normalized = normalizeJob(rawJob);
+      if ("failure" in normalized) {
+        return providerPayloadFailure(`GitLab pipeline ${entityId} ${normalized.failure}`);
       }
-      jobs.push(job);
+      jobs.push(normalized.job);
+      traces.push({
+        evidenceName: "job-log",
+        location: gitlabJobTraceAddress(options.traceBaseUrl, normalized.jobId),
+      });
     }
-    const trace = traceFrom(pipeline.trace);
     runs.push({
       identity: { systemName: context.systemName, entityId },
       pipelineName: `pipeline-${entityId}`,
       jobs,
-      traceEvidence: trace === undefined ? [] : [trace],
+      traceEvidence: traces,
     });
   }
   return { ok: true, value: runs };

@@ -524,7 +524,7 @@ describe("TC-F4-014 a provider without the surface is a declared gap", () => {
       const step = milestoneStep(plan);
       expect(step.outcome).toBe("skipped-gap");
       expect(withheldResidue(plan)).toHaveLength(0);
-      const expected = name === "gitlab" ? "adapter-not-implemented" : "provider-unsupported";
+      const expected = name === "gitlab" ? "plan-restriction" : "provider-unsupported";
       expect(step.reason).toBe(expected);
       const { provider } = await apply(facts);
       expect(closeCalls(provider.calls)).toHaveLength(0);

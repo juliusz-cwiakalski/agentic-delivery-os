@@ -2137,11 +2137,13 @@ const bridgeCloseoutProvider = (source: CloseoutProviderSource): CloseoutProvide
         code: "provider.payload.invalid",
         detail: "GitLab has no closeout transition surface",
       }),
-      resolveDeliveryThread: async () => ({
-        ok: false,
-        code: "provider.payload.invalid",
-        detail: "GitLab has no delivery-thread surface",
-      }),
+      resolveDeliveryThread: async (input) =>
+        closeoutWriteOutcome(
+          await client.resolveDeliveryThread({
+            deliveryRequest: input.deliveryRequest,
+            threadId: input.threadId,
+          }),
+        ),
     };
   }
   return {

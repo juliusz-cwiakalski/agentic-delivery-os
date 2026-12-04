@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-ADAPTER-CONFORMANCE
 status: Current
 created: 2026-11-01
-last_updated: 2026-11-19
+last_updated: 2026-12-04
 owners: ["engineering"]
 service: delivery-os provider adapters
 summary: "The provider-agnostic adapter conformance suite: one three-flow, fifteen-step registry over the ten closed adapter operations, capability-gated execution with explicit declared-gap and capability-absent skips, production write execution in the mock tier including the provider-side landing, the milestone close, the comment write, and the delivery-request content write, deterministic exact-URL mock tenants, cross-transport normalization parity, structural and runtime coverage gates, the closed seven-member assertion-family union with the six-family trap vocabulary kept separate, a declared cross-adapter parity matrix of thirty cells over a six-dimension basis with derived columns, an adjudicated class-set difference register and a pure parity gate over a gate-local observation record, a conformance-level tracker error taxonomy with per-adapter family accounting, a runtime-neutral simulated stateful tracker double with a closed effect vocabulary, the registration-only participation contract with its identity-construct scan and composition-injected control registration, the throwing-fetch and child-process guards, the delivery.conformance.v1 artifact, a scheduled read-only live evidence tier, and the harness conformance registry with its streaming-starter registration, unchanged six-scenario classification floor, four additive extension scenarios (version-window, version-unknown, mode-unavailable, profile-propagation), the refusal-to-scenario map, and a liveness read."
 links:
-  related_changes: ["GH-189", "GH-183", "GH-231", "GH-225", "GH-233", "GH-275", "GH-335", "GH-338", "GH-339", "GH-349"]
-  related_decisions: ["ADR-0003", "ADR-0005", "TDR-0008", "TDR-0032", "TDR-0033", "TDR-0036", "TDR-0037", "TDR-0038", "TDR-0039", "TDR-0043"]
+  related_changes: ["GH-189", "GH-183", "GH-231", "GH-225", "GH-233", "GH-275", "GH-335", "GH-338", "GH-339", "GH-349", "GH-337"]
+  related_decisions: ["ADR-0003", "ADR-0005", "TDR-0008", "TDR-0032", "TDR-0033", "TDR-0036", "TDR-0037", "TDR-0038", "TDR-0039", "TDR-0043", "TDR-0085"]
 ---
 
 # Feature: Adapter Conformance Suite
@@ -95,16 +95,17 @@ Assertion-family outcome and non-carrier step participation are deliberately **n
 
 ### Delivered adjudication
 
-Five non-reference supported intersections exist, and each is adjudicated rather than converged: three carry declared differences and two are `same-as-reference`.
+Eight non-reference supported intersections exist, and each is adjudicated rather than converged: three carry declared differences and five are `same-as-reference`.
 
 | Pair | Posture | Classes |
 |---|---|---|
 | `(gitlab, read-delivery-request)` | declared difference | `identity-scheme`, `state-vocabulary`, `failure-classification` |
 | `(gitlab, read-pipeline-run)` | declared difference | `identity-scheme`, `pipeline-model`, `pagination-model` |
+| `(gitlab, write-delivery-request)`, `(gitlab, resolve-delivery-thread)`, `(gitlab, merge-delivery-request)` | same as reference | none — the write-side dimensions are `not-observable` on both sides and both columns declare empty carrier arrays; the GitLab squash-metadata composition rule is documented adapter behaviour, not a parity dimension |
 | `(jira, read-work-item)` | declared difference | `identity-scheme`, `state-vocabulary`, `failure-classification` |
 | `(jira, write-work-item)`, `(jira, transition-work-item)` | same as reference | none — both columns report the analogous write surface as `not-observable` and both declare empty carrier arrays |
 
-A `failure-classification` class is recorded only where the difference is real and observable. Where the reference has no family fixture on that operation — GitLab on `read-delivery-request` — the entry states "unobservable on the reference" and records the adapter's structural status absence rather than claiming a provider divergence. Where the reference does have a family fixture — Jira on `read-work-item` — the entry records the delivered asymmetry: the GitLab and Jira slices build payload failures without `httpStatus`, so an authentication rejection is not structurally distinguishable from a transport failure.
+A `failure-classification` class is recorded only where the difference is real and observable. GitLab promotes an explicit 404 and carries the structured `httpStatus` on every other non-2xx read response like the reference, so its retained class is a label-only annotation: the residual behind it is a page-fullness (truncation) policy — a bounded discussion page whose returned length reaches the declared page size fails the read as possibly truncated, where the reference presents the page it received as the request's threads — and no replay corroborates the label because no reference family fixture exercises `read-delivery-request`, so the reference side stays `not-observable`. That asymmetry is documented adapter behaviour. Where the reference does have a family fixture — Jira on `read-work-item` — the entry records the delivered asymmetry: the Jira slice builds payload failures without `httpStatus`, so an authentication rejection is not structurally distinguishable from a transport failure.
 
 ## Parity gate
 
@@ -147,15 +148,15 @@ Per adapter and family the posture is exactly one of three values, stated agains
 - **gap-backed** — that operation is a declared gap for the adapter, cited with its exact reason.
 - **recorded-difference** — referencing the `(adapter, operation)` register entry whose class set explains why the family is unobservable.
 
-The delivered square is 18 cells: 9 covered, 7 recorded-difference, 2 gap-backed.
+The delivered square is 18 cells: 12 covered, 4 recorded-difference, 2 gap-backed.
 
 | Adapter | Covered | Recorded difference | Gap-backed |
 |---|---|---|---|
 | github | all six families | — | — |
-| gitlab | `transport-failure` | `auth-shape`, `rate-limit`, `payload-shape`, `pagination-truncation` (via `pagination-model` on `read-pipeline-run`) | `workflow-state-mismatch` (`transition-work-item`) |
+| gitlab | `auth-shape`, `transport-failure`, `rate-limit`, `payload-shape` | `pagination-truncation` (via `pagination-model` on `read-pipeline-run`) | `workflow-state-mismatch` (`transition-work-item`, `plan-restriction`) |
 | jira | `transport-failure`, `workflow-state-mismatch` | `auth-shape`, `rate-limit`, `payload-shape` | `pagination-truncation` (`read-pipeline-run`, `provider-unsupported`) |
 
-A family never holds both a fixture and a gap posture, an unaccounted family fails naming adapter and family, and a vacuous `covered` is a failure. Trap-catalog entries keep their four-field shape; the family mapping is separate declared data that references entry names, so no catalog migration and no schema growth occurs.
+A family never holds both a fixture and a gap posture, an unaccounted family fails naming adapter and family, and a vacuous `covered` is a failure. GitLab's four covered families are exercised by its own `GL339-*` entries: its reads classify an authentication rejection and a rate limit with the reference's structured status, so those families are proven rather than explained away by a register entry. Trap-catalog entries keep their four-field shape; the family mapping is separate declared data that references entry names, so no catalog migration and no schema growth occurs.
 
 ## Simulated stateful tracker double
 
@@ -175,9 +176,9 @@ Second, a composition-injected control adapter — passed through the runner's a
 
 ## Mock tier
 
-Mock tenants are declarative data under `tests/fixtures/providers/conformance/{github,gitlab,jira}/tenant.json`. Each tenant carries a provenance marker, an example-only instance, a credential reference, provider addressing, an ordered route table (method plus exact URL, with `GET` as the default method), and one expected projection per executed step — the normalized read view, the write's returned identity or normalized view, or the landing outcome. Write routes cover the supported writes on GitHub and Jira: the closeout writes including the GraphQL thread-resolution endpoint, the GitHub issue-comment create (projected as the returned comment identity), the delivery-request content-write create (`POST /pulls`) and update (`PATCH /pulls/{n}`, projected as the normalized delivery-request view), and the provider-side landing (`PUT /pulls/{n}/merge`, projected as the provider-supplied squash identity). Replay goes through the production client factories with an injected transport; an unfixtured request throws naming the method and URL. A tenant may additionally declare an optional initial state and one declared effect per route, replayed through the stateful double; a tenant that declares neither replays exactly as the stateless exact-URL tenant. The suite installs a throwing-`fetch` guard and a child-process guard and asserts zero calls on each: every CLI path takes an injected runner, so a live spawn can only mean a composition mistake. The same tenant data replayed twice produces identical reports, step order, skip reasons, and diagnostics.
+Mock tenants are declarative data under `tests/fixtures/providers/conformance/{github,gitlab,jira}/tenant.json`. Each tenant carries a provenance marker, an example-only instance, a credential reference, provider addressing, an ordered route table (method plus exact URL, with `GET` as the default method), and one expected projection per executed step — the normalized read view, the write's returned identity or normalized view, or the landing outcome. Write routes cover the supported writes on GitHub, GitLab, and Jira: the closeout writes including the GraphQL thread-resolution endpoint, the GitHub issue-comment create (projected as the returned comment identity), the delivery-request content-write create and update (projected as the normalized delivery-request view), and the provider-side landing (projected as the provider-supplied squash identity). GitLab's tenant carries the same four write routes over the merge-request surfaces: the create, the update, the discussion-resolution `PUT` with `resolved=true`, and the landing `PUT .../merge`. A stateful tenant set adds one declared effect per write: the GitLab landing route sets the merge request's state to `merged`, so a subsequent read observes the provider-asserted merged truth that the landing's success arm requires. Replay goes through the production client factories with an injected transport; an unfixtured request throws naming the method and URL. A tenant may additionally declare an optional initial state and one declared effect per route, replayed through the stateful double; a tenant that declares neither replays exactly as the stateless exact-URL tenant. The suite installs a throwing-`fetch` guard and a child-process guard and asserts zero calls on each: every CLI path takes an injected runner, so a live spawn can only mean a composition mistake. The same tenant data replayed twice produces identical reports, step order, skip reasons, and diagnostics.
 
-GitHub's transport is also proven for parity rather than only for reachability: the same replayed tenant routes are driven through the CLI transport and through the native-`fetch` transport, and the normalized views, failure identities, structured statuses, and page counts must be identical. The probe and the selection value belong to the composition edge and are asserted there — one probe for a composing invocation and none on a self-description path — so no probe runs in this tier.
+GitHub's and GitLab's transport choices are also proven for parity rather than only for reachability: the same replayed tenant routes are driven through each CLI transport and through the native-`fetch` transport, and the normalized views, failure identities, and structured statuses must be identical. The GitHub read also compares the reported page counts; GitLab's reads report no page count, which is the declared `count=absent` dimension its register entry carries. The probe and the selection value belong to the composition edge and are asserted there — one probe for a composing invocation and none on a self-description path — so no probe runs in this tier.
 
 The mock suite performs zero live network calls and spawns zero live child processes. Fixture hosts use example-only domains and declared placeholders; the fixtures stay inside the committed sanitization audit.
 

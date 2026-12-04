@@ -223,16 +223,19 @@ export const EXPECTED_SEED_POSTURES = {
   gitlab: {
     adapterName: "gitlab",
     systemKind: "vcs",
-    supported: ["read-delivery-request", "read-pipeline-run"],
+    supported: [
+      "read-delivery-request",
+      "write-delivery-request",
+      "read-pipeline-run",
+      "resolve-delivery-thread",
+      "merge-delivery-request",
+    ],
     gapReasons: {
-      "write-delivery-request": "adapter-not-implemented",
-      "read-work-item": "adapter-not-implemented",
-      "write-work-item": "adapter-not-implemented",
-      "transition-work-item": "adapter-not-implemented",
-      "write-comment": "adapter-not-implemented",
-      "resolve-delivery-thread": "adapter-not-implemented",
-      "merge-delivery-request": "adapter-not-implemented",
-      "close-milestone": "adapter-not-implemented",
+      "read-work-item": "plan-restriction",
+      "write-work-item": "plan-restriction",
+      "transition-work-item": "plan-restriction",
+      "write-comment": "plan-restriction",
+      "close-milestone": "plan-restriction",
     },
   },
   github: {

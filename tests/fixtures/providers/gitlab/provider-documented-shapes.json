@@ -1,0 +1,693 @@
+{
+  "provenance": "GitLab REST reference, captured 2026-12-04: Merge requests API ('Get a single merge request', 'Create a merge request', 'Update a merge request', 'Merge a merge request', 'List merge request discussions'), Pipelines API ('List project pipelines'), Jobs API ('List all jobs by pipeline', 'Get a job trace') and Merge requests API ('Resolve a merge request thread'). Values are the documented field shapes with example hosts and declared placeholders; no URL and no email address appears in this file. Every case carries `expected`, the exact result the production surface must answer, written from the documented shape under the declared adapter rules. The note-author objects carry the fields the Notes API documents (no `bot`).",
+  "addressing": {
+    "projectPath": "project-placeholder",
+    "mrIid": 42,
+    "commitSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "failedJobId": 9002,
+    "createdMrIid": 43,
+    "threadId": "discussion-placeholder"
+  },
+  "reads": [
+    {
+      "case": "readDeliveryRequest",
+      "provenance": "Merge requests API, 'Get a single merge request' and 'List merge request discussions' (captured 2026-12-04)",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "title": "Documented shape request",
+            "description": "Documented shape body",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "can_be_merged",
+            "detailed_merge_status": "mergeable",
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "created_at": "2026-12-04T09:00:00.000Z",
+            "updated_at": "2026-12-04T09:10:00.000Z"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions?per_page=100",
+          "status": 200,
+          "body": [
+            {
+              "id": "discussion-placeholder",
+              "individual_note": false,
+              "notes": [
+                {
+                  "id": 1,
+                  "type": null,
+                  "resolvable": true,
+                  "resolved": true,
+                  "author": {
+                    "id": 1,
+                    "username": "reviewer-placeholder"
+                  },
+                  "created_at": "2026-12-04T09:05:00.000Z"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "identity": {
+            "systemName": "gitlab",
+            "entityId": "42"
+          },
+          "sourceRef": "feat/GH-337/provider-shapes",
+          "targetRef": "main-tools",
+          "reviewState": "open",
+          "threads": [
+            {
+              "threadId": "discussion-placeholder",
+              "resolved": true,
+              "commentCount": 1,
+              "authorLogin": "reviewer-placeholder"
+            }
+          ],
+          "title": "Documented shape request",
+          "headSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+      }
+    },
+    {
+      "case": "readPipelineRun",
+      "provenance": "Pipelines API, 'List project pipelines' and Jobs API, 'List all jobs by pipeline' (captured 2026-12-04; the jobs endpoint returns 20 results at a time by default)",
+      "argument": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678&per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 501,
+              "iid": 11,
+              "project_id": 7,
+              "status": "failed",
+              "source": "push",
+              "ref": "main-tools",
+              "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "created_at": "2026-12-04T09:00:00.000Z",
+              "updated_at": "2026-12-04T09:20:00.000Z"
+            }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/pipelines/501/jobs?per_page=20",
+          "status": 200,
+          "body": [
+            {
+              "id": 9001,
+              "name": "build",
+              "status": "success",
+              "stage": "build",
+              "created_at": "2026-12-04T09:00:01.000Z",
+              "started_at": "2026-12-04T09:00:02.000Z",
+              "finished_at": "2026-12-04T09:04:02.000Z",
+              "duration": 240.5,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
+            },
+            {
+              "id": 9002,
+              "name": "unit",
+              "status": "failed",
+              "stage": "test",
+              "created_at": "2026-12-04T09:04:03.000Z",
+              "started_at": "2026-12-04T09:04:04.000Z",
+              "finished_at": "2026-12-04T09:12:04.000Z",
+              "duration": 480.0,
+              "queued_duration": 1.0,
+              "ref": "main-tools",
+              "allow_failure": false
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": [
+          {
+            "identity": {
+              "systemName": "gitlab",
+              "entityId": "501"
+            },
+            "pipelineName": "pipeline-501",
+            "jobs": [
+              {
+                "jobName": "build",
+                "jobState": "succeeded",
+                "startedAt": "2026-12-04T09:00:02.000Z",
+                "completedAt": "2026-12-04T09:04:02.000Z"
+              },
+              {
+                "jobName": "unit",
+                "jobState": "failed",
+                "startedAt": "2026-12-04T09:04:04.000Z",
+                "completedAt": "2026-12-04T09:12:04.000Z"
+              }
+            ],
+            "traceEvidence": [
+              {
+                "evidenceName": "job-log",
+                "location": "https://gitlab.example.com/api/v4/projects/project-placeholder/jobs/9001/trace"
+              },
+              {
+                "evidenceName": "job-log",
+                "location": "https://gitlab.example.com/api/v4/projects/project-placeholder/jobs/9002/trace"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case": "readLogExcerpt",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace' (documented 2026-12-04): a successful trace is text/plain, not JSON; the body is tests/fixtures/providers/gitlab/log-traces/short.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/short.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "line one\nline two\n",
+          "truncated": false,
+          "byteLength": 18
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptJsonObject",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose whole text is one JSON object is still text/plain bytes, not a JSON envelope (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-object.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-object.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "{\"level\":\"info\",\"msg\":\"build ok\"}\n",
+          "truncated": false,
+          "byteLength": 34
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptJsonNumber",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose whole text is the JSON value 42 is still text/plain bytes (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-number.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-number.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "42\n",
+          "truncated": false,
+          "byteLength": 3
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptJsonBoolean",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose whole text is the JSON value true is still text/plain bytes (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-boolean.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-boolean.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "true\n",
+          "truncated": false,
+          "byteLength": 5
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptJsonArray",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose whole text is a JSON array is still text/plain bytes (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-array.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-array.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "[1,2,3]\n",
+          "truncated": false,
+          "byteLength": 8
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptJsonString",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose whole text is a quoted JSON string is still text/plain bytes (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-string.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-string.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "\"quoted\"\n",
+          "truncated": false,
+          "byteLength": 9
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptEnvelopeBytes",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace': a trace whose bytes are a pretty-printed envelope object is the trace's raw bytes, not the envelope's text (iteration-2 F-3) \u2014 the body is tests/fixtures/providers/gitlab/log-traces/json-envelope-bytes.txt",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/json-envelope-bytes.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "{\n  \"text\": \"inner value\"\n}\n",
+          "truncated": false,
+          "byteLength": 28
+        }
+      }
+    },
+    {
+      "case": "readLogExcerptOverCap",
+      "reader": true,
+      "provenance": "Jobs API, 'Get a job trace' (adapter rule AC-F6-1): a text longer than the fixed 8192-byte cap; the prefix is the excerpt and truncated is the only truncation authority",
+      "argument": "9002",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/jobs/9002/trace",
+          "status": 200,
+          "bodyFile": "tests/fixtures/providers/gitlab/log-traces/over-cap.txt"
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "jobId": "9002",
+          "excerpt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "truncated": true,
+          "byteLength": 8192
+        }
+      }
+    },
+    {
+      "case": "readDeliveryRequestNotFound",
+      "provenance": "Merge requests API, 'Get a single merge request' documented 404 body ('404 Not Found'), captured 2026-12-04",
+      "argument": 404,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/404",
+          "status": 404,
+          "body": {
+            "message": "404 Not Found"
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "code": "provider.not-found",
+        "detail": "GitLab returned HTTP 404",
+        "httpStatus": 404
+      }
+    },
+    {
+      "case": "readDeliveryRequestOtherNon2xx",
+      "provenance": "Merge requests API, 'Get a single merge request' documented 500 body, captured 2026-12-04",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 500,
+          "body": {
+            "message": "500 Internal Server Error"
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "code": "provider.payload.invalid",
+        "detail": "GitLab returned HTTP 500",
+        "httpStatus": 500
+      }
+    },
+    {
+      "case": "readDeliveryRequestMalformed",
+      "provenance": "Merge requests API, 'Get a single merge request': a 200 whose body is not the documented merge-request object (a JSON array), captured 2026-12-04",
+      "argument": 42,
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": []
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "code": "provider.payload.invalid",
+        "detail": "GitLab MR payload is not an object",
+        "httpStatus": 200
+      }
+    },
+    {
+      "case": "readDeliveryRequestTransportFailure",
+      "provenance": "The transport seam itself (NFR-7): the request never reaches a provider; one attempt on each production path and no status",
+      "argument": 42,
+      "transport": "rejects",
+      "requests": [],
+      "expected": {
+        "ok": false,
+        "code": "provider.payload.invalid",
+        "detail": "GitLab request failed (Error)"
+      }
+    }
+  ],
+  "writes": [
+    {
+      "case": "writeDeliveryRequestCreate",
+      "provenance": "Merge requests API, 'Create a merge request' 201 answer (captured 2026-12-04)",
+      "argument": {
+        "kind": "create",
+        "sourceRef": "feat/GH-337/provider-shapes",
+        "targetRef": "main-tools",
+        "title": "Documented shape create",
+        "body": "Documented shape body"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/projects/project-placeholder/merge_requests",
+          "status": 201,
+          "body": {
+            "id": 4300,
+            "iid": 43,
+            "project_id": 7,
+            "title": "Documented shape create",
+            "description": "Documented shape body",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "cannot_be_merged",
+            "detailed_merge_status": "checking",
+            "sha": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "identity": {
+            "systemName": "gitlab",
+            "entityId": "43"
+          },
+          "sourceRef": "feat/GH-337/provider-shapes",
+          "targetRef": "main-tools",
+          "reviewState": "open",
+          "threads": [],
+          "title": "Documented shape create",
+          "headSha": "b1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+      }
+    },
+    {
+      "case": "writeDeliveryRequestUpdate",
+      "provenance": "Merge requests API, 'Update a merge request' 200 answer (captured 2026-12-04)",
+      "argument": {
+        "kind": "update",
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "title": "Documented shape update"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "title": "Documented shape update",
+            "state": "opened",
+            "draft": false,
+            "source_branch": "feat/GH-337/provider-shapes",
+            "target_branch": "main-tools",
+            "merge_status": "can_be_merged",
+            "detailed_merge_status": "mergeable",
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "identity": {
+            "systemName": "gitlab",
+            "entityId": "42"
+          },
+          "sourceRef": "feat/GH-337/provider-shapes",
+          "targetRef": "main-tools",
+          "reviewState": "open",
+          "threads": [],
+          "title": "Documented shape update",
+          "headSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+      }
+    },
+    {
+      "case": "resolveDeliveryThread",
+      "provenance": "Merge requests API, 'Resolve a merge request thread' 200 answer (captured 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "threadId": "discussion-placeholder"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/discussions/discussion-placeholder?resolved=true",
+          "status": 200,
+          "body": {
+            "id": "discussion-placeholder",
+            "individual_note": false,
+            "notes": [
+              {
+                "id": 2,
+                "type": null,
+                "resolvable": true,
+                "resolved": true,
+                "author": {
+                  "id": 1,
+                  "username": "reviewer-placeholder"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "threadId": "discussion-placeholder",
+          "resolved": true,
+          "commentCount": 1,
+          "authorLogin": "reviewer-placeholder"
+        }
+      }
+    },
+    {
+      "case": "mergeDeliveryRequestMerged",
+      "provenance": "Merge requests API, 'Merge a merge request' 200 answer with merged truth (documented 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash",
+        "commitTitle": "chore: documented shape",
+        "commitMessage": "Documented shape body"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "state": "merged",
+            "merge_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "squash_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "detailed_merge_status": "merged"
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "merged": true,
+          "mergeCommitSha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+      }
+    },
+    {
+      "case": "mergeDeliveryRequestAlreadyMergedRefusal",
+      "provenance": "Merge requests API, 'Merge a merge request' documented refusal 405 carrying '405 Method Not Allowed', plus the 'Get a single merge request' read-back observing merged truth (captured 2026-12-04)",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 405,
+          "body": {
+            "message": "405 Method Not Allowed"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "state": "merged",
+            "merge_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "detailed_merge_status": "merged"
+          }
+        }
+      ],
+      "expected": {
+        "ok": true,
+        "value": {
+          "merged": true,
+          "mergeCommitSha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+      }
+    },
+    {
+      "case": "mergeDeliveryRequestRefusedUnmerged",
+      "provenance": "Merge requests API, 'Merge a merge request' documented 405 carrying '405 Method Not Allowed', plus the 'Get a single merge request' read-back observing an OPEN request (not merged truth), captured 2026-12-04",
+      "argument": {
+        "deliveryRequest": {
+          "systemName": "gitlab",
+          "entityId": "42"
+        },
+        "strategy": "squash"
+      },
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "/projects/project-placeholder/merge_requests/42/merge",
+          "status": 405,
+          "body": {
+            "message": "405 Method Not Allowed"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/projects/project-placeholder/merge_requests/42",
+          "status": 200,
+          "body": {
+            "id": 4200,
+            "iid": 42,
+            "project_id": 7,
+            "state": "opened",
+            "detailed_merge_status": "mergeable"
+          }
+        }
+      ],
+      "expected": {
+        "ok": false,
+        "code": "provider.payload.invalid",
+        "detail": "GitLab landing returned HTTP 405",
+        "httpStatus": 405
+      }
+    }
+  ]
+}

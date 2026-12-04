@@ -173,16 +173,16 @@ const AUTHORED_COLUMNS: readonly {
   {
     contract: GITLAB_ADAPTER_CONTRACT,
     cells: [
-      { operation: "read-work-item", cell: gap("adapter-not-implemented") },
-      { operation: "write-work-item", cell: gap("adapter-not-implemented") },
-      { operation: "transition-work-item", cell: gap("adapter-not-implemented") },
+      { operation: "read-work-item", cell: gap("plan-restriction") },
+      { operation: "write-work-item", cell: gap("plan-restriction") },
+      { operation: "transition-work-item", cell: gap("plan-restriction") },
       { operation: "read-delivery-request", cell: difference("gitlab-read-delivery-request") },
-      { operation: "write-delivery-request", cell: gap("adapter-not-implemented") },
+      { operation: "write-delivery-request", cell: same() },
       { operation: "read-pipeline-run", cell: difference("gitlab-read-pipeline-run") },
-      { operation: "write-comment", cell: gap("adapter-not-implemented") },
-      { operation: "resolve-delivery-thread", cell: gap("adapter-not-implemented") },
-      { operation: "merge-delivery-request", cell: gap("adapter-not-implemented") },
-      { operation: "close-milestone", cell: gap("adapter-not-implemented") },
+      { operation: "write-comment", cell: gap("plan-restriction") },
+      { operation: "resolve-delivery-thread", cell: same() },
+      { operation: "merge-delivery-request", cell: same() },
+      { operation: "close-milestone", cell: gap("plan-restriction") },
     ],
   },
   {
@@ -224,7 +224,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
     operation: "read-delivery-request",
     differenceClasses: ["identity-scheme", "state-vocabulary", "failure-classification"],
     rationale:
-      "GitLab identifies the merge request by its project-scoped iid, resolves review state through the merge-status table, and builds a status-less payload failure; the failure-classification difference is unobservable on the reference on this operation because no reference family fixture exercises read-delivery-request, so the recorded class reflects the adapter's structural status absence rather than a reference divergence.",
+      "GitLab identifies the merge request by its project-scoped iid, resolves review state through the merge-status table, and classifies failures by the reference table (explicit 404 to not-found, any other non-2xx to a payload failure carrying its status, a malformed success to a payload failure carrying its status, a transport failure to a status-less payload failure). The retained failure-classification class is LABEL-ONLY: the residual behind it is a page-fullness (truncation) policy — a bounded discussion page whose returned length reaches the declared page size fails the read as possibly truncated, where the reference presents the page it received as the request's threads — rather than a remaining difference in failure classification, and no replay corroborates the label because no reference family fixture exercises read-delivery-request (spec F-4, DM-6, DEC-5). The label is kept so the adjudication is not read as a replayed failure-classification divergence; no class is added, moved or dropped.",
     evidence: {
       "identity-scheme": evidence(
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-delivery-request.identity-scheme.json",
@@ -242,7 +242,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-delivery-request.failure-classification.json",
         "failure-classification",
         "not-observable:no-family-on-reference",
-        TRACKER_TRANSPORT_FAILED_CLASS,
+        "payload-failure-with-status+page-fullness",
       ),
     },
     adjudicatedBy: "TDR-0036",
@@ -253,7 +253,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
     operation: "read-pipeline-run",
     differenceClasses: ["identity-scheme", "pipeline-model", "pagination-model"],
     rationale:
-      "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares no page bound and reports no page count where the reference returns a bounded check-run page.",
+      "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares a bounded listing page while reporting no page count where the reference returns a bounded check-run page and reports one: the count dimension stays absent.",
     evidence: {
       "identity-scheme": evidence(
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-pipeline-run.identity-scheme.json",
@@ -271,7 +271,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-pipeline-run.pagination-model.json",
         "pagination-model",
         "bound=declared;count=reported",
-        "bound=none;count=absent",
+        "bound=declared;count=absent",
       ),
     },
     adjudicatedBy: "TDR-0036",

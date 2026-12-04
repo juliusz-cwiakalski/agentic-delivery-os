@@ -1,0 +1,1761 @@
+# pm-notes for GH-337 — PM's durable memory for this change.
+# Phase state is written only by the `phase` command family; the entries below declare
+# applicability and are completed by `phase complete`.
+change_id: GH-337
+title: "M3-S3: GitLab code-host adapter, CLI-first (M3)"
+milestone: "M3: Harness and tracker integrations"
+branch: feat/GH-337/gitlab-code-host-adapter
+delivery_mode: autonomous
+variant: full
+
+phases:
+  clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
+  specification: { started: null, completed: 2026-12-04T10:54:03.127Z }
+  test_planning: { started: null, completed: 2026-12-04T17:48:40.889Z }
+  delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
+  dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
+  delivery: { started: null, completed: 2026-12-04T20:34:43.220Z }
+  system_spec_update: { started: null, completed: 2026-12-04T18:55:33.352Z }
+  review_fix: { started: null, completed: 2026-12-04T19:34:21.045Z }
+  quality_gates: { started: null, completed: 2026-12-04T20:36:38.952Z }
+  dod_check: { started: null, completed: 2026-12-04T19:38:23.351Z }
+  pr_creation: { started: null, completed: 2026-12-04T19:41:32.979Z }
+
+notes:
+  - text: >-
+      Intake state observed, not assumed. The worktree lane for this ref was a
+      detached checkout at fc8cc96f0, equal to the freshly fetched
+      origin/main-tools (0 ahead / 0 behind) with a clean working tree. No
+      feat/GH-337 branch existed locally or on origin, no doc/changes/**/*337*
+      folder existed, no change record existed, and no pull request named the
+      ref. This is a fresh lifecycle start inside an already dispatched lane,
+      not a resume of prior phases.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Milestone confirmed at intake: the ticket is attached to "M3: Harness and
+      tracker integrations" (milestone 6, state open). No milestone change
+      proposed. Ticket state open, label `change`, assignee none.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Branch declared and ensured before any artifact work:
+      feat/GH-337/gitlab-code-host-adapter, created from origin/main-tools
+      (fc8cc96f0) in this worktree. The `branch` key above is the declaration
+      the `merge` primitive reads at the delivery request's head.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Dependency check before artifact phases: GH-338 (M3-S4, GitHub adapter
+      completion, the declared reference implementation) and GH-339 (M3-S5,
+      adapter conformance and parity suite) are both closed, so the parity bar
+      and the harness this story is measured against are delivered. M0-S19 is
+      the closed seed story. Nothing in the dependency set blocks the start.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      System-spec cross-check for clarify_scope. The GitLab seed is read-only:
+      packages/adapters/src/gitlab/ (client.ts, normalize.ts, merge-status.ts,
+      capabilities.ts) supports exactly read-delivery-request and
+      read-pipeline-run and declares the other eight operations
+      adapter-not-implemented. feature-provider-client-seeds.md states the same
+      current truth (seed table rows, the capability posture row, the "every
+      write ... declared adapter-not-implemented" paragraph, and the
+      native-`fetch`-only transport composition), and
+      feature-adapter-reference-behavior.md states the parity bar as GitHub's
+      ten-operation transport matrix plus a capability table reading gitlab 2
+      supported / 8 gaps. feature-adapter-conformance.md fixes the parity matrix
+      at thirty cells (ten closed operations x three adapters) as authored data
+      in packages/testkit/src/conformance/parity.ts with one adjudicated
+      register entry per differing pair. No contradiction with the ticket: the
+      ticket asks for exactly the conversion those pages record as outstanding.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Owner answers that bound the scope, taken from the answered M3 open
+      questions (doc/planning/oss-tooling/milestones/m3/open-questions.md) and
+      the non-blocking questions ticket #342 (zero comments, so every default
+      applies): GitLab is a CODE HOST only, with backlog management staying on
+      GitHub Issues and Jira (OQ-M3-04); gitlab.com first with a personal or
+      project access token resolved through GITLAB_TOKEN (Q-02, Q-03, OQ-M3-08);
+      pipeline depth is status, failed job/task identity, a bounded log excerpt,
+      and durations, with full log archives out of scope (Q-07); squash merge
+      with a crafted title, description, and squash commit message is in scope
+      (OQ-M3-05). Threaded discussions with resolution and pipelines-as-checks
+      are in scope (OQ-M3-05). No owner question is required: the ticket body,
+      the answered questions, and the defaults answer every open point.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Clarify-scope verdict: requirements complete and consistent with the
+      system spec, no owner question required and no blocker raised. The ticket
+      supplies the goal, the task list, one acceptance criterion ("a GitLab
+      repository completes an end-to-end delivery with the same result classes
+      as GitHub"), and the delivery conventions (full eleven-phase lifecycle,
+      commits through the commit primitive, gate commands recorded with
+      TMPDIR=$PWD/tmp/tmpdir, PR targets main-tools, STOP with the PR open). Two
+      things the ticket leaves to the specification are recorded as decisions
+      due at specification rather than invented here: (1) the exact
+      operation-coverage boundary for the GitLab adapter and the declared-gap
+      reason for each remaining operation, given that GitLab is a code host and
+      the work-item and milestone operations belong to the tracker; (2) whether
+      the CLI-first transport and any adapter-contract extension need their own
+      decision record, as TDR-0032 and TDR-0033 did for the GitHub reference.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Documentation-impact risk recorded for phase 7. Known current-truth pages
+      that must be reconciled: feature-provider-client-seeds.md (summary, the
+      three-seed paragraph, the seed and capability tables, the GitLab
+      normalization paragraphs, the transport-composition paragraph, the public
+      API surface row, and the trap-catalog counts), feature-adapter-reference-
+      behavior.md (capability posture table, transport matrix, failure
+      identities, the bounded evidence reads), feature-adapter-ports.md
+      (related_changes, the bounded-reads paragraph, and the one-seam-two-
+      transports statement), feature-adapter-conformance.md (the GitLab parity
+      cells, the adjudicated register, and the per-adapter trap accounting), and
+      doc/decisions (a new TDR plus its index rows). The `.changeset` entry for
+      the touched fixed packages is required before the first gate run, and the
+      GitLab transport must respect the delivered runtime-API confinement, whose
+      allowlist already admits the exact packages/adapters/src/gitlab/ subpath.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Delivery conventions carried into every later phase: gate evidence must be
+      captured with TMPDIR=$PWD/tmp/tmpdir; commits go through the commit
+      primitive only; the plan is a chg-GH-337-plan.yaml phased scope
+      declaration; the pull request targets main-tools and the lane stops with
+      it open, merge authority staying with the owner.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the resume `sync GH-337` answered `state.write.failed` (exit 2,
+      "the up-to-date record for GH-337 did not land") on its first invocation
+      and landed `outcome=up-to-date consumed=false recorded=true` on the
+      verbatim retry, with no merge and no branch movement either time. A fence
+      lock was present in the project state dir at the moment of failure and
+      gone at the retry; the parallel GH-435 lane and this lane's own
+      dispatch/opencode processes write the same shared ledger. Cost ~2 minutes,
+      no artifact lost. Lesson: on a host running two lanes, a sync or phase
+      write needs one bounded retry, exactly as the GH-415 lane recorded for
+      phase completion.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      retro: `jaiship decisions add GH-337` was refused on every attempt with
+      exit 2 and the identity `fallback.internal` / "the primitive refused" — a
+      platform-category identity that is not among the six the command contract
+      declares (`change.schema.invalid`, `change.file.diverges`,
+      `change.revision.stale`, `change.generation.stale`, `change.lock.busy`,
+      `fallback.invocation`). It refused with `--cites` and with `--due PH-02`,
+      with `--due PH-01`, and with `--json`, so the argument shape is not the
+      cause. The refusal happens after the per-change lock surface is engaged
+      and before any file or ledger record is written: no open-items file was
+      created and the tree stays clean. The two decisions this change carries
+      therefore live as prose notes here and are restated for the specification,
+      which is the duplicate memory the typed store exists to prevent. Not
+      remediated here: the product behaviour belongs to the decisions family,
+      not to the GitLab adapter.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Specification accepted at PM validation (v1.0, chg-GH-337-spec.md, 707
+      lines): 36 acceptance criteria grouped across nine functional capabilities
+      (F-1..F-9), each Given/When/Then with a linked F-/DM-/API-/NFR- id, and a
+      traceability section mapping every ticket task, the ticket acceptance
+      criterion, and the three milestone scenarios (TC-M3-GITLAB-001,
+      TC-M3-PARITY-001, TC-M3-OFFLINE-001) to the criteria that satisfy them.
+      Operation-coverage boundary decided and stated normatively: GitLab
+      supports five code-host operations (read/write-delivery-request,
+      read-pipeline-run, resolve-delivery-thread, merge-delivery-request) and
+      declares five gaps - plan-restriction for the three work-item operations
+      and close-milestone (the provider offers those surfaces; the owner
+      assigned the backlog to GitHub Issues and Jira in OQ-M3-04, so the
+      exclusion is by role, not by provider limitation), and
+      adapter-not-implemented for write-comment, which no owner decision
+      excludes and this change simply does not deliver. Every gap reason is
+      drawn from the closed set and matches the parity cell by construction,
+      satisfying the declaration-agreement clause.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Decision record requirement resolved on the specification's
+      recommendation: exactly one record is required, TDR-0085 "GitLab Adapter
+      CLI-First Transport - One ProviderTransport over `glab api` with a
+      Probe-Gated API Fallback", because the subpath gains a bounded process
+      edge and ADR-0005 routes process access to a reviewed extension. No second
+      record: the change makes no adapter-contract extension - no operation,
+      schema version, carrier, or contract field moves - and the two candidate
+      extensions (`PipelineJob.durationMs` and a job identity) are declined
+      explicitly with their own append-round path recorded. @decision-advisor
+      authors the record; the delivery plan must declare the TDR path and the
+      decision index so the commit primitive stages them.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      OQ-1 resolved as PM with the specification's stated default, because it
+      does not block delivery and the alternative reading is not better
+      supported by the owner's own material. The ticket's acceptance criterion
+      names an end-to-end GitLab delivery; this change owes that path proven
+      OFFLINE end to end through the production clients against a stateful mock
+      tenant (create, update, read, resolve, land, read with exact projections
+      and zero network or child-process activity), plus the parity and
+      conformance evidence. A LIVE end-to-end run is not performable at this
+      pull request: no production composition constructs a GitLab client in this
+      change (`createGitLabClient` is called only from the conformance registry,
+      and the CLI only accepts a client a caller supplies), so nothing in the
+      shipped product could start one. The live half is owed by M3's EC-5
+      evidence delivery, which needs the story that composes a GitLab code host,
+      and the split is surfaced to the owner for acceptance at the pull request
+      rather than claimed as evidence there. No owner question raised: the
+      ticket's own conventions and the M3 blueprint's exit-evidence model
+      already divide the two. CORRECTED at DoR iteration 1 (finding 5): this
+      note previously said the live run was operator-evidenced at the pull
+      request, which the plan's own analysis contradicts.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Non-extensions the specification binds the plan to, carried forward so the
+      delivery cannot widen them silently: the closed operation set stays at
+      ten; no contract schema version bumps and no migration exists; no carrier
+      kind is added; `PipelineJob` gains neither a job identity nor
+      `durationMs`; `DeliveryRequest` and `DeliveryThread` keep their field sets
+      and no discussion body enters the contract; no configuration key, settings
+      type, or file format is added; no per-request failover and no `cli-only`
+      mode; no force, bypass, auto-merge, merge queue, rebase, merge-commit, or
+      provider-side source-branch deletion is representable; the live tier stays
+      read-only; and a later GitLab backlog capability must reopen the role
+      decision behind `plan-restriction` rather than flipping a gap reason
+      inside a code-host change.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Specification phase landed at commit 7dbc50d1d (phase complete
+      specification, atomic; two files staged, the spec and this pm-notes; zero
+      scope drift, no excluded files). `phase list GH-337` reads clarify_scope
+      and specification completed, both registry-verified. Tree clean.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Seat substitution recorded for the owner: the @decision-advisor seat
+      reported its weekly/monthly limit exhausted, resetting 2026-12-08, when
+      asked to author TDR-0085. Rather than stall the lane for four days, the
+      same record was routed to @architect, whose remit includes canonical
+      decision records under doc/decisions/, with the specification's Appendix C
+      as the brief and the register check (highest existing technical record is
+      TDR-0084) to be re-confirmed before minting. No seat configuration was
+      edited. If @architect also cannot run, the PM authors the record from the
+      specification's fixed outline and flags the missing independent critic
+      pass at the pull request. Either way the record is authored uncommitted so
+      a plan phase declares it.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      TDR-0085 authored by @architect:
+      doc/decisions/TDR-0085-gitlab-adapter-cli- first-provider-transport.md
+      (423 lines, status Proposed, decision_date null, decider the human owner
+      at the GH-337 pull request) plus one index row and one trailing paragraph
+      in doc/decisions/00-index.md. Register check re-confirmed TDR-0085 as
+      free. TDR-0032, ADR-0005 and every other record are untouched. Both paths
+      are untracked/modified in the working tree and MUST be declared by a
+      delivery plan phase so the commit primitive stages them - the phase-2
+      commit staged only the change folder, as expected.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Three GitLab-specific facts the record establishes from the installed glab
+      1.135.0 help, which the GitHub precedent could not supply and which the
+      plan and code must honour: `glab api` addresses an API-root-relative
+      endpoint, while this client emits absolute `/api/v4/...` URLs, so the
+      prefix is stripped exactly once (a doubled prefix would masquerade as a
+      provider answer); `glab` derives host and project placeholders from the
+      current directory unless `--hostname` and a placeholder-free path are
+      supplied, so the host identity is required construction data; and the
+      binary sends `GITLAB_TOKEN` only to the default host, so the host must
+      travel in the child environment (`GITLAB_HOST`) as well as argv, with
+      `GLAB_CONFIG_DIR` (not `GH_CONFIG_DIR`) providing isolation. The record
+      also corrects an initially copied GitHub fact: this normalizer reports no
+      page count, so the transport invents none and the declared
+      `pagination-model` difference stays `bound=declared; count=absent`.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Two obligations the TDR records rather than absorbs, for the plan and the
+      reviewer: no production composition constructs a GitLab client today (the
+      closeout composition accepts a supplied client and the conformance builder
+      is the sole constructor), so the plan must name the composition seam the
+      probe attaches to or state that none is added; and ADR-0005's editorial
+      pointer is stale for the `gitlab` subpath while this change's decision set
+      is one new record plus its index row, so the pointer update is an
+      outstanding obligation owned outside this change, not a silent omission.
+      The record also declares that the independent @decision-critic pass was
+      skipped by the seat substitution and should be scheduled at the pull
+      request.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Test plan accepted at PM validation (v1.0, chg-GH-337-test-plan.md, 2,615
+      lines): 72 cases in ten families (CAP 5, TRAN 12, WRITE 6, READ 7, PIPE 6,
+      EXCERPT 6, LAND 7, THREAD 5, CONF 12, GATE 4, DOC 2), with 36/36
+      acceptance criteria covered, no TODO rows and no orphan cases, and the
+      index, detail and automation-plan id sets identical at 72. The three
+      milestone scenarios are carried as named shapes (CONF-008 for
+      TC-M3-GITLAB-001, CONF-009 for TC-M3-PARITY-001, CONF-010 for
+      TC-M3-OFFLINE-001). Case-id prefixes were grep-verified before allocation:
+      TC-GLB- is free and allocated, while TC-GITLAB- (32 existing),
+      TC-TRANSPORT- (96), TC-LAND- (54) and TC-CLI- (179) are taken and were
+      rejected - the collision lesson from GH-415 was applied rather than
+      repeated. All 15 gate commands carry the TMPDIR=$PWD/tmp/tmpdir prefix.
+      Nine non-blocking open questions (TQ-1..TQ-9) are declared, including TQ-5
+      (the live end-to-end evidence boundary) which matches the OQ-1 decision
+      already recorded here.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      test_planning landed at commit 0d802e61d. Observed staging behaviour,
+      recorded because it constrains the plan: the commit primitive staged the
+      change folder AND the tracked doc/decisions/00-index.md while reporting
+      that index file under excluded.scopeDrift, and it excluded the untracked
+      TDR-0085 file under excluded.untrackedNotStaged. So the decision index is
+      committed while the record it points at is not, and the plan MUST declare
+      both paths in phase 1 or the record never lands. That is now a hard
+      requirement in the delivery-planning brief.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery planning (phase 4) delegated to @plan-writer with the spec, the
+      test plan, TDR-0085 and these notes as inputs, plus four hard
+      requirements: phase 1 declares the TDR, the decision index and the
+      changeset; the plan must pass `plan validate` with
+      readyForDevelopment=true and `lint plan`; every touched path is declared
+      per phase because the commit primitive stages exactly the declared scope;
+      and tests are authored by the phase that lands their code. Scope
+      guardrails restated from the spec's Appendix B and the TDR's explicit
+      non-decisions.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Implementation plan accepted at PM validation (v1.0, chg-GH-337-plan.yaml,
+      1,512 lines, 7 phases - six delivery and one planning finalize; 61
+      distinct declared paths across 86 declarations; 19 escalation triggers).
+      `plan validate GH-337` reads verdict=valid with readyForDevelopment=true
+      and `lint plan GH-337` reads valid with zero errors. 36/36 acceptance
+      criteria are owned by a phase and all 72 test cases are owned exactly once
+      (22/12/8/ 12/12/5/1 across the seven phases), verified programmatically.
+      Phase 1 declares the untracked TDR-0085, the decision index and the
+      changeset, so the record lands and the release note exists before the
+      first gate line.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan-author judgement calls accepted with their evidence. J-1 reorders the
+      spec's outcome sequence so phase 1 lands the 5/5 capability declaration
+      TOGETHER with the three promoted operations, because three delivered gates
+      bind them mechanically (`provider-capabilities` forbids a client member
+      for a gapped operation, `parity.ts`'s declaration-agreement clause rejects
+      a gap cell on a supported operation, and conformance coverage executes
+      100% of supported operations), so declaring first and implementing later
+      would leave red commits; chg-GH-338-plan.yaml phase 1 set the precedent.
+      J-4 answers the TDR's open question with no launcher probe: no production
+      consumer constructs a GitLab client, and an unconditional launcher probe
+      would probe `glab` on paths that compose nothing, which AC-F2-2 forbids;
+      the composition edge is delivered without editing the launcher.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      One declared transient, bounded and surfaced rather than hidden:
+      `tests/structure/reference-behavior.test.ts` binds the current-truth
+      reference-behavior posture table to the capability declaration, so it is
+      red from phase 1's commit until lifecycle phase 7 reconciles the spec
+      pages, and phase 6's new doc-conformance rows extend that window. The plan
+      excludes both suites from the window's verify lines, runs no battery
+      inside the window, pushes nothing before phase 11, and phase 7's exit
+      criteria require both green at the phase-9 gate. This is the
+      declared-transient pattern GH-415 used, and the DoR gate is asked to judge
+      it.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      DoR iteration 1 verdict: NOT_READY (readiness-review/readiness-iter-1.md;
+      1 critical, 6 major blocking, 4 minor advisories, 1 nit, 3 info). Six
+      facets FAIL: ac_quality, plan_coverage, cross_artifact_consistency,
+      system_spec_consistency, plan_doc_update_coverage,
+      plan_code_area_coverage. Blocking findings, each accepted as correct: (1
+      critical) the bounded-thread truncation rule is written on a signal the
+      delivered seam cannot receive - ProviderResponse is {status, body} with no
+      headers and this client reports no page count, so "a provider-reported
+      total exceeding the returned page" can only pass against an invented
+      tenant field; the sound alternative is the page-fullness rule the gate
+      itself proposes. (2) The declared-transient set is incomplete:
+      closeout-milestone-sync.test.ts, tracker-taxonomy.test.ts and
+      family-classification.test.ts pin the outgoing declaration and failure
+      classification, go red in phases 1 and 3, and appear in no phase's scope
+      or exclusion, so the plan's "every other suite is green at its own commit"
+      is false. (3) Phase 5 cannot deliver AC-F9-4 inside its declared scope
+      because the three GitLab family fixtures encode the old difference and the
+      fixtures folder is not declared for phase 5. (4) The doc-pin layer is
+      wider than Appendix A: operation-count-pages.test.ts is a line-anchored
+      pin over the exact pages phase 7 rewrites, the reference-behavior
+      probe-row uniqueness constraint is unstated, and two monorepo sentences
+      plus the closeout thread/posture sentences stay false. (5) The artifacts
+      promise an operator-evidenced live run at the PR while the same plan
+      proves nothing in production constructs a GitLab client and NG-7 forbids
+      wiring one. (6) `write-comment` at adapter-not-implemented contradicts the
+      operation's delivered meaning (a work-item comment, proven through
+      read-work-item) and the owner's backlog role boundary. (7) The
+      resolve-delivery-thread flip changes a delivered consumer's outcome:
+      closeout edge.ts hard-codes a refusal, so a GitLab-supplied closeout would
+      fail a step it documents as a gap summary at exit 0, and no phase declares
+      that path. The gate also cleared three attacks: the trap-name pin
+      correctly needs no change (prefix semantics), J-1 is forced by three
+      delivered gates, and J-4 is grounded with AC-F2-2's composition cases
+      surviving untouched.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: the specification invented a safety rule ("a page whose
+      provider-reported total exceeds what the returned page contains fails the
+      read") that is elegant, load-bearing for RSK-6, and impossible to observe
+      through the delivered transport envelope. Nothing in the spec, the test
+      plan or the plan caught it because all three restated the same sentence
+      instead of checking it against ProviderResponse's actual shape; the DoR
+      gate caught it by reading the seam. Lesson: a rule that depends on a
+      provider-asserted signal must name the exact field and the exact seam that
+      carries it, in the same sentence, or it is not a rule - and an AC that
+      asserts equality of a value the adapter never reports ("preserved page
+      counts") is the same defect in another place.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      retro: the plan's transient declaration was precise about the suites it
+      named and blind to the suites it did not - three delivered conformance and
+      closeout suites hard-code the outgoing GitLab declaration, and the plan's
+      "every other suite is green at its own commit" invariant was therefore
+      false. The gate found them by grepping the tree for the values being
+      flipped, not by reading the plan. Lesson: when a change flips a declared
+      value, the transient set must be derived by searching the repository for
+      that value's current literals, then declared suite by suite; a plan that
+      reasons only from the files it edits will always under-declare.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Remediation plan for DoR iteration 2: reopen specification (findings 1, 5,
+      6, 7 plus advisories 8, 9, 10 and nit 12), test_planning (the two
+      mechanically dependent case rows: TC-GLB-READ-005's oracle and
+      TC-GLB-TRAN-008's wording), and delivery_planning (findings 2, 3, 4 plus
+      advisory 11). delivery is not reopened. On finding 7 the remediation
+      should prefer making the one GitLab-supplied closeout consumer coherent
+      with the closed operation set (the small, in-scope option the gate offers)
+      over leaving a supported operation that the only consumer refuses; on
+      finding 5 the artifacts must stop asserting a live run and instead state
+      that no production composition constructs a GitLab client in this change,
+      name the EC-5 delivery as owner of the live half, and surface the split to
+      the owner at the pull request rather than claiming evidence.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Reopen state confirmed: specification, test_planning and delivery_planning
+      all read completed: null in the registry, and clarify_scope stays
+      completed. Two state.lock.busy refusals were absorbed by one bounded retry
+      each while the parallel GH-435 lane held the shared project fence; the
+      fence was never stale, so recovery would have been wrong.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the specification reopen landed but its recorded reason is wrong -
+      the ledger reads "diagnostic probe: verbose error detail" because a
+      diagnostic invocation was the first to win the fence, and the verbatim
+      re-run then answered no-op (basis: not-completed) without writing the
+      intended reason. The phase STATE is correct and the DoR verdict entry
+      above is the authoritative rationale; rewriting the reason would require
+      fabricating a phase completion, which is worse than an inaccurate audit
+      line. Lesson: a diagnostic probe must never be the write that lands -
+      probe with a read, or accept that the first successful write becomes the
+      record.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Specification remediation (v1.1) delegated to @spec-writer for the four
+      blocking specification findings (the unobservable truncation signal and
+      its KPI/AC twin, the unperformable live-evidence claim, the mis-anchored
+      write-comment reason, and the unwired closeout consumer) plus advisories 8
+      and 10 and nit 12. The test plan and the plan are amended separately, and
+      no existing id may be renumbered.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Specification v1.1 re-completed at commit 13f843f55 (37 ACs; new AC-F7-5;
+      DEC-9; RSK-13; evidence rows E-27..E-31). The commit staged the spec, this
+      pm-notes and readiness-review/readiness-iter-1.md, with zero scope drift
+      and the TDR still excluded by design. The page-fullness rule replaced the
+      unobservable provider-total signal in ten places, six of which the
+      spec-writer found beyond the four the gate named. All five gaps are now
+      plan-restriction with anchors, and the resolve-delivery-thread flip
+      carries its consumer fix (edge.ts delegates the supported member) in the
+      same change.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Test plan v1.1 re-completed at commit dc95eb63a (73 cases, 37/37 ACs, true
+      bidirectional bijection; new TC-GLB-THREAD-006 for AC-F7-5).
+      TC-GLB-READ-005 was rewritten against page fullness with its inverted arms
+      flipped, and TC-GLB-LAND-003 is now explicitly runtime-enforcement only
+      (TQ-10), so the plan must not declare a type-probe file.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      The test-plan pass found two further delivered pins that the DoR gate did
+      not name, both accepted into the plan remediation (TQ-11):
+      `tests/fixtures/closeout/capabilities.ts` still declares
+      resolve-delivery-thread a GitLab gap, and
+      `tests/behaviour/closeout-integration.test.ts::TC-CLOSE-056` asserts
+      comment-resolution is skipped-gap under that declaration. Both go red on
+      phase 1 and neither was in any phase's scope. Same under-declaration class
+      as finding 2, found by the same grep-the-literal method.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Two spec-side residuals recorded for the reviewer rather than silently
+      carried: Appendix A's monorepo row still covers only the runtime-API
+      confinement narrative and not the two "GitLab reads only" sentences at
+      feature-monorepo-scaffold-toolchain.md:19 and :239; and Appendix B item 10
+      ("the closeout plan ... not migrated onto new GitLab writes") reads
+      against DEC-9 and narrowed NG-7, which deliberately make the one
+      GitLab-supplied closeout runtime delegate the already-supported thread
+      write. The plan's phase-1 comment carries the narrowed reading and its
+      finalize phase names the two monorepo lines, so neither can be lost; DoR
+      iteration 2 judges whether the spec itself must be amended.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Plan v1.1 re-completed at commit f9eff59f9 (7 phases, 67 distinct declared
+      paths across 97 declarations, 37/37 ACs and 73/73 TCs owned; plan validate
+      verdict=valid with readyForDevelopment=true; lint plan and lint pm-notes
+      both valid, zero scope drift). Phase 1 now carries the five pin suites,
+      packages/cli/src/edge.ts and AC-F7-5 with TC-GLB-THREAD-006; phase 5
+      carries tests/fixtures/providers/gitlab and the three family fixtures;
+      phase 7 carries operation-count-pages.test.ts and the widened
+      reconciliation input. The declared transient set is still exactly two, and
+      the five pinning suites are ordinary scope updated by the phase that
+      invalidates them. All four artifact phases are complete again; DoR
+      iteration 2 is running.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Session resumed after the weekday peak window parked the lane. State
+      observed rather than assumed: four phases complete (clarify_scope,
+      specification, test_planning, delivery_planning), dor_check absent, no
+      delivery phase, branch 7 ahead / 0 behind origin/main-tools, tree dirty
+      only by an uncommitted pm-notes note, TDR-0085 still untracked by design,
+      dispatch attempt terminal (delivering=false, probe=dead). The cancelled
+      iteration-2 reviewer had written nothing, so iteration 2 was re-run rather
+      than inferred.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      DoR iteration 2 verdict: NOT_READY (readiness-review/readiness-iter-2.md;
+      0 critical, 5 major blocking, 9 minor, 3 nit, 4 info). Four iteration-1
+      findings are closed (truncation rule, phase-5 fixture mechanics,
+      live-evidence claim, write-comment reason, advisories) and the two
+      disclosed spec residuals are explicitly judged non-blocking with their
+      compensation accepted. The five blockers are narrower: (1) phase 1 cannot
+      complete in its declared scope because its own verify line runs the
+      taxonomy, family-classification and parity-gate suites, which read
+      accounting.json, observation-record.json and adjudication.json - three
+      data files declared only in phase 5, measured as 18 observed-contradiction
+      violations; (2) phase 3 cannot complete either, because it runs
+      gitlab-trap.test.ts as a read-only control while declaring that file only
+      in phase 4, and it breaks provider-credentials.test.ts which no phase
+      declares; (3) phase 5 cannot pass TC-GLB-CONF-011 without declaring
+      gitlab-trap.test.ts, because catalog entries and their assertions must
+      land in one commit; (4) the "exactly two transients" claim is still false
+      - four undeclared red windows remain at phase 1 to 5, 3 to 9, 4 to 5 and 3
+      to 5; (5) NEW - TC-GLB-THREAD-006 asserts an outcome closeout cannot
+      produce: a provider-refused thread write is a failed step returning
+      closeout.write.failed at exit 2 (pinned by delivered TC-CLOSE-040), not
+      skipped-gap at exit 0, so AC-F7-5, spec section 8.5 and the case's steps
+      3-4 carry the wrong outcome.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: iteration 2's blockers are almost all one mistake repeated - the
+      plan declares the file a phase EDITS but not the files its own verify line
+      READS. A suite that reads a value another phase owns is a scope
+      dependency, not a read-only control, and declaring it as the latter
+      guarantees a red phase. The same shape produced iteration 1's transient
+      finding. Lesson: derive each phase's declared scope from its verify line -
+      every suite it runs and every data file that suite reads - not from the
+      list of files the phase intends to change.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      retro: AC-F7-5 was written from the fix's intent (a supported operation
+      must not be refused by its consumer) rather than from the consumer's
+      delivered outcome vocabulary. The intent was right; the artefact asserted
+      exit 0 for a provider refusal that the closeout transaction classifies as
+      closeout.write.failed at exit 2. Lesson: when a criterion describes a
+      behaviour change inside an existing state machine, it must be derived from
+      that machine's own outcome rows, not from the desired shape.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Operator directives carried into the remaining phases: the pull request
+      title must be a compliant Conventional Commit subject of at most 100
+      characters and not sentence-case, and merge authority sits with the CEO
+      rather than the owner, superseding the earlier "owner" phrasing in this
+      change's notes and the plan's release bullet.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Plan remediation (v1.1) delegated to @plan-writer for findings 2, 3, 4 and
+      advisory 11 plus the two TQ-11 pins: the five-suite transient set, phase
+      5's GitLab fixture folder and the three family fixtures, the
+      operation-count- pages and probe-row doc pins, edge.ts in phase 1, the
+      37-AC and 73-TC ledger, and three new escalation triggers.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Iteration-2 remediation landed: specification v1.2 at commit 519f00092
+      (AC-F7-5 outcome corrected to the delivered closeout row - a provider
+      refusal is a failed step returning closeout.write.failed at a non-zero
+      exit, with exit 0 only for the remaining declared-gap steps when the
+      thread step succeeds or is not composed; the page-fullness rule documented
+      as stricter than the reference with both residuals in RSK-6; the pipeline
+      full-page rule decided; Appendix A extended for the monorepo sentences and
+      the three overview pages; Appendix B item 10 reconciled) and test_planning
+      v1.2 at commit d564ee4b3 (TC-GLB-THREAD-006 re-pointed at the ledger
+      record's provider code with the refused arm as closeout.write.failed and
+      step 4 restricted to the success arm; the section 7.1 register, the
+      THREAD-005 phase owner, TC-GLB-CONF-003's arms and TQ-6 all reconciled).
+      Both reviews are committed; scopeDrift empty in both commits.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan remediation (v1.2) delegated to @plan-writer under the governing rule
+      the two iterations produced: derive each phase's declared scope from its
+      own verify line - every suite it runs and every data file those suites
+      read - never from the list of files the phase intends to edit. The brief
+      asks for per-phase evidence that each verify line is runnable from that
+      phase's scope alone, and explicitly rejects "widen the transient set" as a
+      way to close the four remaining undeclared red windows.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md; 0
+      critical, 0 major, 4 minor, 5 nit, 6 info; all ten facets PASS). The gate
+      re-derived everything itself: it re-ran the phase-1 simulation over the
+      delivered gate modules (23 gate violations and 1 accounting violation
+      without the three data files, 0 and 0 with them), built an independent
+      import-and-read census over all 1,693 suites to test the two-transient
+      claim, diffed the ownership ledger mechanically, and confirmed the
+      closeout transaction in source. dor_check landed at commit fc342f9ed with
+      the verdict record committed; five of eleven phases are complete and
+      delivery has not started.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Correction, found by the iteration-3 gate and accepted: I had read issue
+      #337's body and #342's body but never #337's comments, and the owner's
+      2026-11-27 comment governs the very evidence boundary this change argues
+      about. It directs that the acceptance-criterion run "is shown on a neutral
+      test repository and is recorded on the pull request with no account
+      figures; the lane itself proves the behaviour with an injected transport".
+      That supports the lane's injected-transport proof but falsifies my earlier
+      recorded claim that the owner's material did not support the alternative.
+      The owner also recorded on 2026-12-04 that B8 #337 is the line-B lane
+      beside A5 #435 with a declared surface that edits none of the lifecycle
+      core, and that the CLI command registry and the code-host port may meet A5
+      and both PMs resolve the overlap keeping both sides.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Evidence-boundary reconciliation now recorded on the ticket, so the pull
+      request cannot silently claim a run nobody performed: the lane's
+      obligation is met as the owner directed (the code-host lifecycle proven
+      offline end to end through the production clients against a stateful mock
+      tenant, with zero network calls and zero child processes, plus parity and
+      conformance evidence); the neutral-repository run cannot be performed by
+      the lane because no production composition constructs a GitLab client in
+      this change; and the pull request states that run as owed and to be
+      recorded there by the owner or the CEO. The split is now sourced to the
+      owner's own direction rather than to an inference, which is what the gate
+      asked for.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Two iteration-3 minors accepted as non-blocking with their disposition
+      recorded rather than silently deferred: minor 1, the v1.3 amendment to
+      TC-GLB-GATE-003 step 4 demands a mutation (material inlined as a literal,
+      failing by name) that no delivered check performs, while the plan keeps
+      that suite an unedited control - the case's substantive property (no
+      material as a literal, no ambient read) is still asserted, and no
+      acceptance criterion is stranded, so the allowed resolution at delivery is
+      to satisfy the arm through the existing tripwire or mutation controls and
+      record the deviation rather than to widen the check's scope; and minor 4,
+      the test plan's own register still lags the plan on four declared updates
+      plus the subpaths label and the CONF-011 row, which is a
+      documentation-drift item for phase 7 rather than a delivery blocker.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 1 complete at commit 19fc5aa813ac1070bf7d9690bbe1af45814e0e74
+      (the capability boundary, the three promoted write operations with their
+      client members, normalization, the parity column with the family
+      accounting / observation / adjudication data its gate reads, the
+      GitLab-supplied closeout runtime delegating the thread step, TDR-0085 and
+      the one minor changeset). Verify, every line run with the mandated
+      `TMPDIR=$PWD/tmp/tmpdir` prefix: changeset-precheck `satisfied` (1
+      changeset, five packages, minor, testkit absent); `pnpm typecheck` 0;
+      capabilities suites 20/20; the three new write suites 35/35; closeout
+      suites 42/42; tracker-taxonomy/family-classification/
+      conformance-family-accounting 62/62; parity-gate + wiring +
+      registration-participation + tracker-literal-scan 79/79; mock-conformance
+      + stateful-double + artifact + control-registration +
+      broken-adapter-control + conformance-coverage + fixture-sanitization
+      162/162; contract/structure group 59/59; closeout-contract +
+      error-table-sync 120/120; changeset/decision group 42/42; new-code-naming
+      0 violations; `pnpm lint` 0 errors; `pnpm format:check` 0; `git diff
+      --check` clean. 621 tests, 0 failures. The reviewer census was honoured:
+      parityViolations and familyAccountingViolations report nothing over the
+      committed data in the same commit as the flip, and
+      `tests/structure/reference-behavior.test.ts` stayed inside its declared T1
+      window (not run). Deliberate, recorded deviation from the plan's prose: a
+      draft create's read-back is asserted through the write's returned view
+      (which carries the optional title) while `readDeliveryRequest` keeps its
+      delivered key set until phase 3, where the read gains `title`; both
+      normalizations are one implementation with one option, and the trap
+      suite's key-set pin therefore stays green at this commit. No other
+      undeclared path changed.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 2 complete at commit 99f409b0abe1d95b0facfd2b23733b2848669792
+      (one second ProviderTransport over `glab api`, the bounded probe with its
+      three closed refusal codes, the closed policy and one composition-scoped
+      selection value, exactly one rendered diagnostic line at the composition
+      edge, the ten-operation transport matrix, the committed argv / environment
+      / status-block / route-table fixtures, the additive
+      `createGitLabNativeTransport` export, the confinement comment with the
+      corrected GitHub citation, and the additive `node:child_process` boundary
+      fixture under the exact `gitlab` path). Verify, every line with the
+      mandated `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck 0; the two new
+      behaviour suites 36/36; the GitLab and GitHub transport-parity suites
+      24/24; provider-surface + content-inventory + subpaths 22/22; the four
+      guards (secret-read-boundary + tracker-literal-scan + closeout-bounds +
+      fixture-sanitization) 48/48; `pnpm check:boundaries` 0 (565 modules, 5
+      secret-read entries); `bun test tests/boundaries` 157/157; new-code-naming
+      0; `pnpm lint` 0 errors; `pnpm format:check` 0; `git diff --check` clean.
+      The entry set of the runtime-API confinement rule and the secret-read
+      allowlist is byte-unchanged; only the `gitlab` comment gained meaning.
+      `tests/structure/reference-behavior.test.ts` stayed inside its declared T1
+      window (not run).
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 3 complete at commit dce59355db62bf5b74982ab6b94893409b7f1f32
+      (delivery-request read parity: the merge request is validated first and
+      then one bounded discussion page `?per_page=100` supplies the threads, so
+      a malformed success costs no second request; the provider title with the
+      draft marker excluded; the merged head absent when unasserted; only
+      resolvable discussions become threads with the provider count and asserted
+      author facts and no association; page fullness at or above the declared
+      size is a payload failure carrying the page's status and no thread set;
+      the four-arm classification with explicit-404 promotion; the per-client
+      discussion index that refuses a non-resolvable identity with zero provider
+      requests; and the conformance projection moved in the same commit: the
+      three failure-identity family cells to `covered` (tallies 12/4/2), the
+      register's failure-classification class KEPT and re-evidenced on the
+      documented page-fullness residual, the observation and adjudication values
+      regenerated to `payload-failure-with-status+page-fullness`, the family
+      fixtures and trap facts re-pointed, and the read arms added to the
+      cross-transport route table). Verify with the mandated
+      `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck 0; read-parity +
+      thread-resolution 30/30; trap + provider-credentials + closeout-request +
+      closeout-bounds 30/30; landing + content-write (the W6 conditionals,
+      edited for the discussion route) 24/24; tracker-taxonomy +
+      family-classification + conformance-family-accounting 62/62; parity-gate +
+      wiring + registration-participation + tracker-literal-scan 79/79; GitLab
+      and GitHub transport parity 24/24; mock-conformance + stateful-double +
+      artifact + live-entrypoint + coverage + trap-catalog +
+      fixture-sanitization 179/179; provider-surface + content-inventory +
+      port-carrier-types 22/22; new-code-naming 0; `pnpm lint` 0 errors; `pnpm
+      format:check` 0; `git diff --check` clean. The KEEP arm was chosen on
+      evidence, not preference: after the flip the status-bearing arms match the
+      reference table exactly, and the one residual read-arm difference is the
+      documented page-fullness rule, so a DROP would claim an agreement the
+      adapter does not have. Recorded tooling observation: the first commit
+      attempt aborted `commit.atomic-abort / state.lock.busy` while the parallel
+      A5 #435 lane held the state lock; four backoff retries resolved it with no
+      change to the staging set.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 4 complete at commit 8e4393069cdcb592360acd8488134708711a31bb
+      (pipelines-as-checks and the one bounded excerpt: one listing with the
+      declared `per_page=20` bound whose returned length reaching the size fails
+      the read as possibly truncated, at most one job-listing request per
+      pipeline with no per-job request, no follow-up page and no retry, closed
+      job states with an unknown native state failing by name, verbatim
+      `started_at`/`finished_at` with no derived duration and no `PipelineJob`
+      field, trace addresses taken from the job pages, and the new
+      `log-excerpt.ts` reader with the reference's fixed 8192-byte cap, one
+      request, a text body accepted directly, and no rendering, logging,
+      persistence or artifact capture). The conformance projection moved in the
+      same commit: observation, adjudication and register evidence now read
+      `bound=declared;count=absent` (the count stays absent, which keeps the
+      family recorded), the pagination stimulus carries its job page and `bound`
+      becomes `declared`, both replay suites answer `/jobs` from the stimulus
+      and expect two requests, the `GL339-PAGINATION-TRUNCATION` prose is
+      re-worded without changing its name, order or reference, and the
+      trace-removal harness (W8, conditional) now strips traces from the job
+      pages. Verify with the mandated `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck
+      0; pipelines + excerpt + trap suites 26/26; taxonomy + family + parity +
+      wiring + participation + literal scan 123/123; the conformance control
+      group (artifact, mock, stateful, live, coverage, trap-catalog, bounds,
+      broken-adapter, fixture-sanitization) 192/192; GitLab/GitHub transport
+      parity 28/28; provider-surface + content-inventory +
+      port-contract-inventory 34/34; new-code-naming 0; `pnpm lint` 0 errors;
+      `pnpm format:check` 0; `git diff --check` clean. The same parallel-lane
+      state lock caused three aborted attempts before a backoff retry landed the
+      commit with an unchanged staging set.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 5 complete at commit 57abe1afde002677b2d5b9d1a460dd10aa12673e
+      (conformance parity and offline evidence: the register re-adjudicated over
+      the regenerated evidence with the KEEP arm proved and the DROP arm proved
+      gate-clean only when class and observation move together; the stateful
+      GitLab tenant gains ONE declared `set-field` effect so a landing is
+      observed by the subsequent read; the trap catalog extended by six appended
+      entries — discussion threads, the content-write draft, the squash landing,
+      discussion resolution, the 1+N pipeline jobs and the bounded log excerpt —
+      each with a replaying assertion landed in the same commit, the frozen
+      three-name prefix and its digest untouched and the minimum raised to
+      fourteen; the six-family accounting confirmed over the re-derived cells;
+      the offline lifecycle and containment suites; and the live tier with the
+      four new non-read steps as `live-read-only` deferrals and its GitLab keys
+      unchanged). Verify with the mandated `TMPDIR=$PWD/tmp/tmpdir` prefix:
+      typecheck 0; parity + participation + wiring + literal 82/82; lifecycle +
+      containment 7/7; mock + stateful + family + taxonomy 121/121; coverage +
+      family-accounting + trap-catalog + trap replay 70/70; live +
+      conformance-workflow 34/34; the control group (broken adapter, GitHub
+      parity, artifact, bounds, fixture-coverage, fixture-sanitization) 59/59;
+      new-code-naming 0; `pnpm lint` 0 errors; `pnpm format:check` 0; `git diff
+      --check` clean; 405 tests across the phase, 0 failures.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 6 complete at commit efd06d466df710f06c1130d1fe3b31ed021060a8
+      (the structural gates over the delivered surface and the delivery-owned
+      documentation pins: ten doc-conformance rows, one per page spec Appendix A
+      names, each with SENTENCE-LEVEL stale phrases — never the bare
+      `adapter-not-implemented` literal, which survives wherever Jira's
+      `write-comment` is stated — and required phrases that are verbatim
+      obligations on the lifecycle's documentation phase; the required side is
+      asserted in the same scan, so phase 7 must land it; and the test plan's
+      section 10 execution log filled row by row from what actually ran). The
+      suite is the declared transient T2: it is red until the reconciliation and
+      was NOT run in this phase's boundary; its single failing case names
+      exactly the eleven stale clauses plus the ten missing required phrases, so
+      the window is bounded and the rows are non-vacuous. Verify with the
+      mandated `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck 0; provider-surface +
+      content-inventory + subpaths + port-contract-inventory 38/38; `pnpm
+      check:boundaries` clean (531 production files, five secret-read entries,
+      one `credential-material`); `bun test tests/boundaries` 157/157; the
+      secret-read script and both allowlist suites 39/39; the identifier
+      register 27 rows / 0 findings; the changeset precheck `satisfied`; the
+      additivity and decision suites 50/50 (the changeset-precheck suite needs
+      `--timeout 30000` on this host because a global `commit.gpgsign=true`
+      pushes its fixture commits past the 5 s default, where it is 13/13);
+      help-guide coverage green; error-table-sync + operation-count-pages +
+      help-guide-coverage 120/120; `pnpm lint` 0 errors; `pnpm format:check` 0;
+      `git diff --check` clean. The accepted minor about `TC-GLB-GATE-003` step
+      4 is recorded here as the constraint required: no delivered check performs
+      a "credential as a literal fails naming its location" mutation and
+      `tests/checks/secret-read-boundary.test.ts` stays an unedited control; the
+      case's substantive property — no credential material as a literal and no
+      ambient material read — is proven by the delivered live-tree scan and the
+      tripwire/mutation controls, and no scope was widened to invent the missing
+      arm.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 7 (finalize declaration) complete — declaration only, no file
+      authored by the delivery. The reconciliation input is declared: the ten
+      pages of spec Appendix A with what each must say, the PINNED anchors no
+      delivery phase may edit (the nine operation-count pin locations across
+      feature-provider-client-seeds.md lines 9/21/58/72/297,
+      doc/spec/nonfunctional.md 355/358 and
+      doc/overview/architecture-overview.md 107/127; the reference page's
+      transport-matrix, probe-code, hosts-table, isolation and evidence
+      constraints; and the corrected feature-closeout.md refused-thread arm at
+      :574), and the requirement that the pin map move with the pages in the
+      same lifecycle-phase-7 commit. Verdict evidence: `jaiship plan validate
+      GH-337` reads `valid` with `readyForDevelopment=true`; `jaiship lint plan
+      GH-337` reports zero errors; `jaiship plan diff GH-337 --against
+      fc8cc96f0` cannot read the repository diff in this worktree lane
+      (`input.value.rejected: repository diff for GH-337 could not be read`), so
+      the plan's declared mechanical fallback was applied: `git diff --name-only
+      fc8cc96f0` lists 81 changed paths, zero of them outside the seventy-six
+      declared files and folder scopes (the change folder's own artifacts are
+      the remainder). Changeset confirmation: exactly one added changeset,
+      `@delivery-os/{core,adapters,cli,mcp,opencode}` at `minor`, testkit
+      absent, `changeset-precheck` `satisfied`, no package version or lockfile
+      edit. TDR-0085 landed Proposed with `decision_date: null` in phase 1 and
+      is unedited since; its acceptance stays the owner's at the pull request.
+      The merge authority is the CEO's: this lane stops with the pull request
+      open.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery phase complete: `phase complete GH-337 delivery` landed at commit
+      fe47177c6636378b17546ad716c9429de5fd77bd after all seven plan phases were
+      committed through the commit primitive (19fc5aa81, 99f409b0a, dce59355d,
+      8e4393069, 57abe1afd, efd06d466, 58bcefc92). No escalation trigger fired
+      and no path landed outside the declared scope (81 changed paths resolving
+      to the 76 declared files and folders plus the change folder's own
+      artifacts). Four deviations were declared and accepted: the draft
+      read-back asserted through the write view while readDeliveryRequest kept
+      its delivered key set until phase 3; the register's
+      `failure-classification` class KEPT because the regenerated evidence
+      reproduces it (the page-fullness residual is the reproducing difference) -
+      the spec's retention rule working as written; the pipeline trace addresses
+      coming from the job pages with the adapter option named `repositoryPath`
+      because the new-code naming fence refuses new `project*` identifiers; and
+      the phase-6 changeset-precheck needing `--timeout 30000` on this host
+      because a global commit.gpgsign=true makes its fixture commits exceed the
+      suite's default. TDR-0085 is committed Proposed with decision_date null,
+      and exactly one minor changeset over the five fixed packages exists.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Evidence-boundary comment posted to the ticket after the correction:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/issues/337#issuecomment-7411375030
+      - it states the lane's injected-transport obligation as met, the
+      neutral-repository run as not performable by the lane, and the pull
+      request as the place that records it as owed, which is what the owner's
+      2026-11-27 direction requires.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the coder's phase commits each needed 2-6 backoff retries on the
+      state fence because the parallel A5 lane runs beside this one; staging
+      sets never changed between attempts, so the retries cost time and nothing
+      else. This is the third distinct write path that needed the same
+      bounded-retry discipline today (sync, phase completion, per-phase commit).
+      Lesson: on a two-lane host the retry belongs inside the primitive, not in
+      each caller's script.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Phase 7 (system_spec_update) doc-sync outcome: ten spec pages reconciled
+      (feature-provider-client-seeds, feature-adapter-reference-behavior,
+      feature-adapter-ports, feature-adapter-conformance, feature-closeout,
+      nonfunctional, feature-monorepo-scaffold-toolchain) plus the three
+      overview pages (tech-stack, architecture-overview, glossary) and the
+      line-anchored pin map in tests/checks/operation-count-pages.test.ts, whose
+      seeds anchor moved 297 to 304 with the other eight anchors verified in
+      place. Both declared transients are now green: reference-behavior 16/16
+      and doc-conformance 68/68 (all eleven stale clauses gone, all ten required
+      phrases present), with operation-count-pages 6/6. Nine stale claims that
+      Appendix A had not named were found and fixed, including the false "only
+      github carries the child invocation", the stale "GitLab 8 entries" trap
+      count, and the GitHub-only definition of the CLI-first transport. Four
+      historical decision records were deliberately left untouched because
+      rewriting them would falsify a record of the posture at its date.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Delivery reopened on a doc-sync finding, not a doc gap: four
+      structure-suite cases fail on the delivered tree and contradict phase 6's
+      "structure 38/38 green". `tests/structure/harness-imports.test.ts` fails
+      because DECLARED_CHILD_PROCESS_SITES omits the new
+      packages/adapters/src/gitlab/cli-transport.ts;
+      `tests/structure/branding-seam.test.ts` fails because
+      packages/adapters/src/gitlab/normalize.ts exports a module-level string
+      constant GITLAB_DRAFT_TITLE_PREFIX, which the seam forbids, and that
+      cascades into entrypoint-bin (TC-BIN-064) and prior-identity-hermetic
+      (TC-BIN-084 half b) because entrypoint-bin is in its guarded suite list.
+      These are source defects, so they are fixed as source rather than absorbed
+      into the docs; the docs are unaffected by the fix.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      One documented design inconsistency surfaced by doc-sync and accepted
+      rather than fixed: on a GitLab-hosted change the closeout plan's
+      read-gated branches (ticket-to-done, lifecycle-label-sweep, unassign,
+      owed-flip-sweep) skip with provider-unsupported while the capability
+      declaration now says plan-restriction for those operations. No acceptance
+      criterion pins that arm and the closeout page now states the behaviour
+      accurately instead of claiming every skipped step reports the declared
+      reason, so it is recorded here as a known divergence for the reviewer
+      rather than silently reconciled in either direction.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      retro: phase 6 reported "structure 38/38 green" and the whole-tree sweep
+      at doc-sync found four failing structure cases on the same tree. Two of
+      them are exactly the class a new-file change must always check (a new
+      child-process site registered in the declared-sites list, a new
+      module-level string constant the branding seam forbids), and one cascades
+      into two more suites through a guarded list. Lesson: a phase whose verify
+      line covers structural invariants must run those invariant suites over the
+      whole tree, not a selected subset, because a new file's omission from a
+      declaration list fails a suite the phase never names.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Both delivery defects fixed and verified, uncommitted until the boundary
+      commit: the declared child-process inventory gained
+      packages/adapters/src/gitlab/cli-transport.ts in its sorted position with
+      its header comment restated as an exact reviewed inventory, and the
+      branding-seam finding was cleared by giving GITLAB_DRAFT_TITLE_PREFIX the
+      house literal declaration form (`as const`) rather than by removing its
+      export. Correction to my own brief: I told the fixer that constant had no
+      external consumer, and that was wrong - client.ts:34 imports it and line
+      417 composes the draft title with it, so un-exporting it cannot compile.
+      The `as const` form matches 483 of 485 exported uppercase string constants
+      in packages/** (same-package precedent github/review-state.ts:41), the
+      value and runtime behaviour are unchanged, and the seam's intent (no
+      brand-derived value constructed outside the resolver) is untouched because
+      the value is provider data. Verified: the four failing suites 45/45;
+      gitlab content-write, read-parity, content-inventory and provider-surface
+      47/47; typecheck, lint, format:check and diff-check clean;
+      prior-identity-hermetic's cascade closed on its own.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the commit primitive's staging plan unconditionally stages every
+      tracked pending file and only discloses scope drift
+      (packages/core/src/domain/commit-staging.ts:58-61); no invocation, --phase
+      included, filters tracked files by declared scope. So a two-file repair
+      could not be committed separately while the phase-7 documentation edits
+      were dirty, and the boundary commit necessarily lands the reconciled pages
+      with the repair. Lesson: when a change reconciles documentation before a
+      delivery repair, expect one boundary commit to carry both, and record why
+      rather than inventing a second staging route.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 1: FAIL (code-review/review-iter-1.yaml; 0 critical, 4
+      high, 5 medium, 9 low, 4 info; spec_compliance FAIL, plan_compliance
+      FAIL). AC compliance 27 of 37 met, 4 partial, 6 not met; the unmet set is
+      AC-F2-2, AC-F5-1, AC-F5-3, AC-F5-4, AC-F6-3 and AC-F7-3. The high findings
+      are production-truth defects that the fixture tier could not see because
+      the tenants encoded invented payloads: the probe requires `glab version
+      X.Y.Z` while the real binary prints `glab 1.135.0 (7806b38)`, so the CLI
+      transport is never selected and every CLI claim is unexercised; the
+      pipeline read requires a `{pipelines: [...]}` envelope while the API
+      returns a bare array, failing with HTTP 200 on both transports; no trace
+      address reaches the caller because the code reads a per-job `trace` object
+      the job listing does not carry; and gitlab-transport-selection.test.ts:161
+      is red at HEAD because phase 3 changed the read without re-pointing its
+      request-count assertion.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: the conformance and behaviour tiers were green while the adapter
+      could not talk to GitLab. Every payload came from a tenant the delivery
+      itself authored, so the tests proved the fixture and not the provider -
+      exactly the failure mode the DoR gate warned about in a different place,
+      reproduced here because no case was ever run against a captured provider
+      response. Lesson: a provider adapter's test tier needs at least one
+      provider-shaped shape guard per read and write, captured from the real API
+      or the vendor's documented schema, and a transport test that runs the real
+      binary's version output rather than a hand-written string.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review remediation plan: append a new plan phase covering F-1 (parse the
+      real glab version output and re-point the three fixture strings, pinning
+      the reference-host capture), F-2/F-3/F-8/F-9 (accept the bare-array
+      listing, derive the trace reference from the job id, declare per_page on
+      jobs under the fullness rule, add the five documented job states, and
+      re-author the tenants with provider-shaped payloads plus a shape-guard
+      test), F-4 (re-point the request-count assertion and declare the suite
+      wherever the read composition changes), F-5 (an empty 2xx body is an
+      observed empty excerpt proven through both production transports), F-6
+      (return exact text after the header terminator and add a text route to the
+      parity table), F-7 (trigger the already-merged read-back on the structured
+      405/409 signal), and the low set F-10 to F-18 with F-16's closeout
+      divergence registered as owed work outside this lane. The test plan's
+      fixture section may need a reopen; that is decided after the remediation,
+      not before.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Quality-gate battery attempt 1 (run early, in parallel with the review, as
+      evidence rather than as phase 9): aggregate `pnpm check` exit 1 in 1963 s.
+      Fourteen of the fifteen stages are green, including boundaries (566
+      modules, 1862 dependencies), secret-read-boundary (531 production files,
+      five allowlisted entries), ambient-globals, allowlist-tripwire, memory,
+      forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding, prompt-conformance,
+      v1-frontmatter, help-guide-coverage and exports-parity; the chain aborts
+      on the test stage with 14517 pass, 4 skip and 2 fail across 1705 files.
+      The two failures are:
+      `tests/behaviour/providers/gitlab-transport-selection.test.ts`
+      TC-GLB-TRAN-002, expecting 2 requests and receiving 4 - the same defect
+      the reviewer raised independently as F-4, so two independent checks agree
+      it is real; and `tests/checks/changeset-precheck.test.ts` TC-CHGSET-030,
+      which times out at the suite's 5 s default on this host and passes 1/1 in
+      5.11 s at `--timeout 60000`, because its fixture commits pay a global
+      commit.gpgsign=true. The commit-range gate reads VERDICT PASS: 22 commits
+      in range, 0 offending, 0 rules hit, commitlint from the repository-local
+      node_modules/.bin/commitlint, exit 0.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Gate caveat recorded for phase 9 rather than smoothed over:
+      TC-CHGSET-030's default-budget timeout is a host-environment condition
+      (global commit signing), not a defect in this change and not an assertion
+      being weakened. Phase 9 must either re-run the aggregate on a quieter host
+      and read it green, or record the aggregate red on that one environmental
+      case with the 60 s proof and the base-commit comparison, and it must never
+      report the aggregate as passing on a silent timeout override.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      PM rulings on the phase-8 items the plan author flagged, recorded so the
+      coder and the test-plan author work from one decision. (1) The six
+      contradictions are NOT ruled around in prose: the test plan is reopened,
+      because its text encodes the fixture-decided assumptions that caused the
+      defects - including the statement that a real binary's drift "is caught by
+      the probe's refusal, not by a test", which is exactly what failed. (2)
+      Empty trace: an absent body is the observed empty excerpt and a
+      whitespace-only body is returned as its exact bytes, because transport
+      identity plus a byte-faithful text arm require it; TC-GLB-EXCERPT-003 step
+      4 is corrected to match. (3) Read-back trigger: both 405 and 409 trigger
+      it, so TC-GLB-LAND-002's counted requests move from one to two while the
+      landing count stays one. (4) TDR-0085 may be edited for the three factual
+      corrections only and stays Proposed with decision_date null. (5) The F-17
+      annotation arm stays conditional. (6) The code-review folder is declared
+      so the review record lands with the remediation.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Three defects the plan author found beyond the review, recorded rather
+      than fixed in this lane: the merge-request object's `approvals` field is
+      not a documented GitLab field (only the deprecated
+      `approvals_before_merge` is, and approvals have their own API), so the
+      merge-status table's promotion to `approved` never fires against a real
+      provider - the failure is fail-safe (never a false approval) and it is
+      recorded for a follow-up rather than widened into phase 8; the three
+      trap-catalog entries GL339-AUTH-SHAPE, GL339-RATE-LIMIT and
+      GL339-PAYLOAD-SHAPE still describe the status-less classification that
+      phase 3 replaced, and are folded into phase 8 because the catalog is
+      already in its scope; and `packages/adapters/src/github/log-excerpt.ts`
+      carries the same empty-body mapping, which is outside this lane and
+      belongs to the reference adapter's own change.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 8 (code-review remediation, iteration 1) complete over all
+      eighteen review items, each proven by the case the plan re-owned and each
+      shape taken from the provider's documented schema or a committed capture.
+      F-1: the production probe parses the real `glab 1.135.0 (7806b38)` line
+      and the `glab version X.Y.Z` form through one version grammar with no
+      fallback bound, driven by the committed capture
+      `tests/fixtures/providers/gitlab/glab-version-capture.json` (command,
+      build, package identity, capture date) and asserted by
+      gitlab-provider-shapes and gitlab-transport-selection (TC-GLB-TRAN-002,
+      TC-GLB-TRAN-003, TC-GLB-TRAN-011). F-2: the pipeline listing is the
+      provider's bare array, `[]` is the observed empty set and every other body
+      is a payload failure (TC-GLB-PIPE-001, TC-GLB-PIPE-005). F-3: each job's
+      trace address derives from the provider's own job `id`, one per job in the
+      provider's order, and an end-to-end arm proves the failed job's address
+      equals the URL the bounded excerpt read requests (TC-GLB-PIPE-004). F-4:
+      the red suite pins four requests for two reads (TC-GLB-TRAN-002 step 6).
+      F-5: an absent 2xx body is the observed empty excerpt and a
+      whitespace-only body is its exact bytes, proven through both production
+      transports rather than an injected `body: ""` (TC-GLB-EXCERPT-003,
+      TC-GLB-EXCERPT-004). F-6: the CLI text arm returns the bytes after the
+      header terminator untouched, the 26-byte reference body arrives as 26
+      bytes on both paths, and the parity table gains a text route that replays
+      the excerpt reader, which stays outside the client (TC-GLB-TRAN-007,
+      TC-GLB-TRAN-008). F-7: the already-merged read-back triggers on the
+      structured 405 or 409, a prose body decides nothing, a 406 is inert, and
+      the expected-head mismatch now costs its read-back (landing counts stay
+      one) (TC-GLB-LAND-002, TC-GLB-LAND-004, TC-GLB-LAND-007). F-8: every job
+      request carries the declared `per_page` and a job page at the declared
+      size fails the read (TC-GLB-PIPE-004). F-9: the job-state table is exactly
+      the provider's thirteen documented values; the undocumented native
+      `queued` has no row (TC-GLB-PIPE-002). F-10: the per-client resolvability
+      cache is gone; the write's own answer decides and the request count is
+      invariant with and without a preceding read, as the PM ruled under TQ-12
+      (TC-GLB-THREAD-005). F-11: only the provider's three markers are stripped
+      and only when the provider asserts `draft`; a marker-shaped title with
+      `draft: false` is verbatim (TC-GLB-WRITE-003, TC-GLB-READ-001). F-12: the
+      production runner's own max-buffer mapping is the tested seam; a truncated
+      stdout never becomes a body (TC-GLB-TRAN-010). F-13/F-14: the `host:port`
+      limitation sits beside the required hostname and the window's provenance
+      is the committed capture. F-15: TDR-0085 reconciled on three facts only
+      (GLAB_NO_PROMPT, no exit code in a detail, the delivered probe signature
+      and the capture as the window's provenance) and stays Proposed with
+      decision_date null. F-17: the `failure-classification` class and its
+      evidence are annotated label-only. F-18: harness-imports and branding-seam
+      both ran and are green by name. The three stale trap entries
+      (GL339-AUTH-SHAPE, GL339-RATE-LIMIT, GL339-PAYLOAD-SHAPE) now describe the
+      structured status the classification carries. Verify evidence at the
+      committed tree: `pnpm typecheck` 0 (packages + tests/types); `bun test
+      tests/structure tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368
+      files; `bun test tests/conformance` 554/554 over 48 files; `bun test
+      tests/checks --timeout 60000` 1982/1982 over 213 files (the precheck suite
+      needs the explicit budget on this host because a global
+      commit.gpgsign=true pushes its fixture commits past the 5 s default); `bun
+      test tests/boundaries` 157/157; `pnpm check:boundaries` clean (566
+      modules, 1862 dependencies); the secret-read script clean (531 files, five
+      entries); `scripts/checks/new-code-naming.ts` 0 violations; the changeset
+      precheck `satisfied`; `pnpm lint` 0; `pnpm format:check` 0; `git diff
+      --check` clean.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 8 boundary commit: f2fcc9b1a498b79eeebe9b52028394e54168fd23,
+      created through the commit primitive as one increment over 32 staged paths
+      (the phase's declared source, fixture, test and documentation edits, the
+      two new fixtures and the new shape-guard suite, plus this ledger). The
+      primitive staged every tracked pending path and reported no forbidden
+      path, no oversized binary, no unstaged untracked file and no stripped
+      noise; its single scope-drift entry is this pm-notes file, which every
+      phase's evidence commit carries. Running the phase's declared verify line
+      at that tree: `bun test tests/structure
+      tests/behaviour/gitlab-transport-selection.test.ts` 16/16 and
+      `tests/behaviour/providers/gitlab-provider-shapes.test.ts` 13/13 (the
+      entry probe and the acceptance probe), `pnpm typecheck` 0,
+      `tests/structure tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368
+      files, `tests/conformance` 554/554 over 48 files, `tests/checks --timeout
+      60000` 1982/1982 over 213 files, `tests/boundaries` 157/157, `pnpm
+      check:boundaries` clean (566 modules), the secret-read script clean (531
+      files, five entries), `scripts/checks/new-code-naming.ts` 0 violations,
+      `scripts/checks/changeset-precheck.ts` satisfied, `pnpm lint` 0, `pnpm
+      format:check` 0, `git diff --check` clean, `jaiship plan validate GH-337`
+      valid with readyForDevelopment=true and `jaiship lint GH-337` conforms.
+      The plan's mechanical scope fallback was used because `jaiship plan diff
+      GH-337` still cannot read the repository diff in this worktree lane: `git
+      diff --name-only HEAD` plus untracked lists 32 paths, every one inside the
+      42 declared files or the two declared folders, with the change folder's
+      own ledger as the remainder. One defect beyond the review was found and
+      fixed in this phase: the declared window's ceiling `1.99.99` excluded the
+      reference host's own `1.135.0`, so even a correct parse would have
+      degraded every request to the `api` fallback; the ceiling is now
+      `1.999.99` and the committed capture sits inside the window. Nothing was
+      pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-8 documentation verification (a targeted pass, not a re-sync): four
+      current-truth pages were corrected against the delivered source and the
+      rest verified accurate and left byte-unchanged.
+      feature-provider-client-seeds.md gained the scoped draft-marker rule
+      (three documented markers, stripped only when the provider asserts
+      `draft`), the thirteen documented job states, the
+      one-trace-address-per-job derivation from the job id, the job listing's
+      `per_page` and page-fullness rule, and the corrected 112-fixture count;
+      feature-closeout.md's GitLab codebase row no longer claims "no writes" and
+      cites the delivered thread-resolution and read-parity suites instead of a
+      nonexistent gitlab-closeout test; feature-adapter-conformance.md and
+      doc/overview/glossary.md were corrected in wording and in the two
+      transport-selection and confinement omissions. No pinned anchor moved, so
+      the pin map is untouched. Doc-sensitive census: reference-behavior +
+      doc-conformance + operation-count-pages + help-guide 95/95; the doc
+      distribution guard reports no drift over 96 in-scope docs; the
+      trap-catalog, family-accounting and parity-gate corroboration 79/79; the
+      changeset precheck 13/13 at the explicit budget. Residual documentation
+      gaps: none.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Quality gates attempt 2 (lifecycle phase 9, aggregate): FAIL, exit 1 after
+      2.8 s. The chain aborted at stage 2, `pnpm format:check`, on a
+      deterministic formatter divergence in
+      tests/behaviour/providers/gitlab-read-parity.test.ts (a file this branch
+      adds, +513 lines): the formatter would collapse a three-line
+      clientWith([...]) literal onto one line. Lint itself passes (177 warnings,
+      81 infos, 238 diagnostics suppressed by the reporter's cap, none fatal).
+      Because the chain is `&&`-joined, sixteen of the eighteen stages -
+      including typecheck, changeset-precheck, the whole test battery,
+      boundaries, the secret-read boundary and every other invariant - produced
+      no evidence in this run, so the phase-9 picture past formatting is unknown
+      rather than green. The commit-range gate independently reads VERDICT PASS:
+      27 commits in range, 0 offending, 0 rules hit, commitlint from the
+      repository-local node_modules/.bin/commitlint, exit 0. Working tree clean
+      before and after, so the failure reproduces from a pristine checkout of
+      7174b2631.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Decision on sequencing: the formatting defect is trivial and independent,
+      but review iteration 2 is reading HEAD right now, so the tree is left
+      untouched until it returns. One remediation round will then cover the
+      formatter fix and any iteration-2 findings together, rather than reopening
+      delivery twice. Recorded because a reader of the ledger should see why a
+      known-red gate was deliberately left red for a period.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: the phase-8 coder reported `pnpm format:check` green, and the
+      aggregate gate found a formatter divergence in a file that same phase
+      wrote. The likely cause is that the file was edited after the format check
+      ran, or that the check was run over a narrower scope than the whole tree.
+      Lesson: a phase that authors files must run the formatter over the whole
+      tree at the end of the phase, after the last edit, not once mid-phase.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 2: FAIL (code-review/review-iter-2.yaml; 0 critical, 1
+      high, 2 medium, 6 low, 5 info; spec_compliance FAIL, plan_compliance
+      FAIL). AC compliance recomputed to 35 of 37 met with 2 partial - the six
+      criteria unmet at iteration 1 are now met, and the reviewer corrected its
+      own iteration-1 grading of AC-F6-2. All four iteration-1 high findings
+      reproduce as fixed against the real binary. The blocking finding is new
+      and was missed at iteration 1: on the preferred CLI transport the real
+      `glab` issues a SECOND credentialed request per call, `POST
+      /api/v4/usage_data/track_event`, so six provider calls become twelve; glab
+      enables it by default and the closed child environment forwards neither
+      GLAB_SEND_TELEMETRY nor a config path, so an operator cannot opt out. That
+      contradicts spec 8.4.2's "strictly an authenticated API caller", the
+      no-telemetry statements in sections 10 and 20, and NFR-7. Two medium
+      findings: the shape guards are parity-only (dropping a review thread or
+      mis-mapping a job state still passes 13/13, proven by mutation), and a
+      text/plain trace that happens to parse as JSON is classified "has no text"
+      (AC-F6-2), present since phase 4. The six lows include the unterminated
+      status block reading as a successful empty excerpt, case-sensitive draft
+      markers against GitLab's case-insensitive rule, an unrecorded floor
+      provenance, four over-claiming fixture provenance strings with no
+      committed real `-i` capture, and a TDR build-id mismatch. It also confirms
+      independently that `pnpm format:check` is red at HEAD, contradicting phase
+      8's claim.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      retro: twice now a review has found a defect class the delivery believed
+      it had closed - first invented payload shapes, now a vendor binary's
+      default behaviour. Both share one shape: the artifact asserted a property
+      of the environment (a response shape, a request count) without ever
+      observing it. The remediation for the telemetry finding must therefore set
+      the variable AND pin the observed request count through the production
+      transport, because the second without the first is what failed. Lesson:
+      for a third-party binary, any claim about what it sends belongs in a
+      capture-driven assertion, and privacy-relevant defaults must be disabled
+      explicitly rather than inherited.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Iteration-2 remediation scope, one round, all findings: disable the
+      telemetry in the child environment (GLAB_SEND_TELEMETRY=false) with a
+      fixture and the TDR/spec fact stated; make the shape guards pin normalized
+      values rather than parity alone, proven by the reviewer's two mutations;
+      carry raw text through both transports for the excerpt read so a
+      JSON-parsable trace is text; fix the formatter and correct the phase-8
+      ledger line that claimed format green; and take the six lows (unterminated
+      status block, case-insensitive draft markers, floor provenance, fixture
+      provenance honesty including a real `-i` capture, and the TDR build id).
+      Issues this is review iteration 2 of 3: iteration 3 must pass or the
+      stalemate goes to the human.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Telemetry switches verified from the binary itself before the coder relies
+      on them, because the fix must not rest on a guessed variable name: `glab
+      config --help` maps the `telemetry` key to `GLAB_SEND_TELEMETRY` ("set to
+      false (0) to disable sending usage data") and the `check_update` key to
+      `GLAB_CHECK_UPDATE` (twin `CHECK_UPDATE`, first one set wins). The binary
+      carries `main.isTelemetryEnabled`, `sendTelemetryData`,
+      `buildTelemetryEvent` and `setupTelemetryHook`, the source path
+      `gitlab.com/gitlab-org/cli/cmd/glab/telemetry.go`, and the
+      `usage_data/track_event` endpoint. One nuance recorded so the finding is
+      described accurately rather than alarmingly: the telemetry posts to the
+      OPERATOR'S OWN GitLab instance usage-statistics API, not to a third-party
+      vendor - it is still an undisclosed extra credential-bearing request per
+      call and therefore still contradicts the spec's "strictly an authenticated
+      API caller", but it is not data leaving to a vendor. A probe note worth
+      keeping: `command -v glab` resolves to the snap launcher, so a `strings`
+      scan of that path returns a false negative; the real binary is
+      /snap/glab/current/glab.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      F-9 CORRECTION, appended rather than rewritten (the ledger is
+      append-only). The phase-8 completion evidence at this file's lines 1209
+      and 1232 reports `pnpm format:check` 0 at the boundary commit f2fcc9b1a.
+      That line did not hold: at that commit the gate exits 1 on
+      tests/behaviour/providers/gitlab-read-parity.test.ts (the three-line
+      `clientWith([...])` literal), a file unchanged since f2fcc9b1a, so phase
+      8's exit criterion "every verify line exits 0" was not met for that line.
+      Reproduced by review iteration 2, by the phase-9 entry record and by this
+      phase's entry record (exit 1, the same file, exit code 1 before any
+      phase-9 edit). This entry SUPERSEDES those two claims; the two lines are
+      not edited. The rule the retro lesson names is now followed: the
+      whole-tree formatter runs after the last edit of the phase, and the `pnpm
+      format:check` evidence comes from that run. The reviewer's F-14 note that
+      the ledger carried uncommitted entries is resolved: those entries were
+      committed at dcf3b3eca before this phase started.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      F-1 evidence — the wire, observed before and after the fix. The control
+      arm was taken BEFORE the first phase-9 edit, at the review head, through
+      the production `createGitlabCliTransport`, its default runner and its
+      closed child environment, against a reference-host loopback socket
+      (gitlab.example.com mapped by glab's own `api_host`/`api_protocol`
+      configuration). Six adapter requests (a GET read, a PUT write with a body
+      through `--input -`, a text-declared trace read, an empty trace, a 404 and
+      a no-header-lines answer) produced TWELVE socket requests, six of them
+      `POST /api/v4/usage_data/track_event` carrying the credential with
+      `{"event":"gitlab_cli_command_used","send_to_snowplow":true}`; one probe
+      invocation added none. The remediated arm, taken after the last source
+      edit, produced exactly SIX socket requests, none a usage event, and the
+      probe still added none. The capture is committed as
+      tests/fixtures/providers/gitlab/glab-loopback-capture.json (provenance:
+      reference host, `/snap/bin/glab`, `glab 1.135.0 (7806b38)`, capture date,
+      the vendor source read; procedure; per-arm request log of
+      method/path/header NAMES/credential boolean; the environment key NAMES for
+      a request and for the probe; both switches; and the five `-i` arms with
+      exit code, exact stdout and what the socket served). It records no header
+      value, no PATH, no address, no isolated path and no event payload beyond
+      `event` and `send_to_snowplow`, and it passes
+      tests/checks/fixture-sanitization.test.ts unedited; the only registry
+      change is one declared token, `2Fproject-placeholder`, for the encoded
+      separator inside the captured request paths. The suite's four
+      capture-driven assertions (key sets and switch values for request and
+      probe; the remediated log equal to the shaped requests in order with no
+      usage event; the control log at 2N with N credentialed usage POSTs as the
+      negative control that refuses a non-proving capture; and every `included`
+      arm answering exactly what the socket served) are in
+      gitlab-cli-transport.test.ts.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      F-1/J-28 five-tag window read (a documentation read no case performs;
+      recorded with tag and file, read 2026-12-04 from the vendor's tagged
+      source). v1.30.0: `cmd/glab/telemetry.go` absent and no telemetry hook in
+      `cmd/glab/main.go`; the post-command update check is gated only on the
+      configuration key `check_update`, which an isolated configuration does not
+      carry. v1.60.0: the telemetry hook exists (in `commands/hooks`) and reads
+      its switch through the config key whose environment twin is
+      `GLAB_SEND_TELEMETRY`; the update check is still key-gated. v1.63.0:
+      `cmd/glab/telemetry.go` present; `checkForUpdate` reads
+      `GLAB_CHECK_UPDATE` first and performs no check when it is absent and the
+      key is missing. v1.72.0 and v1.135.0: `cmd/glab/main.go` runs the check
+      after any command `update.ShouldSkipUpdate` does not name — `api` is not
+      named — and `isUpdateCheckEnabled` defaults to TRUE when neither switch is
+      set, so an `api` run performs an unauthenticated release read (first run
+      per isolated config). The conditional therefore fires: the child
+      environment sets `GLAB_CHECK_UPDATE=false` beside
+      `GLAB_SEND_TELEMETRY=false`, the golden environment carries both, and
+      TDR-0085 states both. No second-request site without a documented switch
+      was found, so no STOP condition fired.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 mutation run (J-39; six mutations over a scratch copy of the tree
+      under tmp/tmpdir/mutation, no tracked file mutated, each restored from a
+      pristine copy before the next). M1 a normalizer that drops every
+      discussion without `notes_count`: 2 fail — readDeliveryRequest and
+      resolveDeliveryThread, the first failing the named control
+      "readDeliveryRequest thread ids" with the expected
+      `discussion-placeholder` against `[]`. M2 `success` mapped to `failed` in
+      the job-state table: 1 fail — readPipelineRun, naming "readPipelineRun job
+      states" with `build:failed` where `build:succeeded` is pinned. M3
+      JSON-decoding restored on a text-declared body: 6 fail — all six
+      JSON-parsable/envelope text cases. M4 the unterminated-block `{ status,
+      body: undefined }` return restored: 1 fail — the unterminated status-block
+      arm. M5 case-sensitive draft markers restored: 1 fail — the draft-marker
+      read arm. M6 the usage-event switch deleted: 2 fail — the golden
+      environment and the captured-key-set assertion. Every mutation fails by
+      name; none passes.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 changes, per finding. F-2: every case in
+      provider-documented-shapes.json carries `expected` (written from the
+      documented shape under the declared adapter rules), six refusal/over-cap
+      cases are added, every case asserts its value on BOTH production
+      transports, and two named controls pin the thread ids and the job states;
+      the suite pins its case list and fails a case without `expected`. F-3:
+      both GitLab transports return the raw text string for a request whose
+      `Accept` is exactly `text/plain` and never JSON-parse it; six trace
+      fixtures (json-object/number/boolean/array/string and envelope-bytes) are
+      added and replayed through both transports; the old "other shape" arm is
+      now a success, and an INJECTED-seam arm still proves the reader refuses a
+      body that is neither text, envelope nor absent; one parity route whose
+      body parses as JSON is added. F-4: `headerTerminatorEnd` recognises LFCRLF
+      (the binary's no-header-lines terminator), an unterminated block throws
+      the delivered "no parsable status block" refusal instead of returning an
+      `undefined` body, two synthetic refusal arms are added to
+      glab-status-blocks.json whose provenance now says it holds hand-authored
+      synthetic parser inputs, and the five real `-i` arms come from the
+      capture. F-5: `stripDraftMarker` matches the provider's three markers
+      ignoring case, five arms are appended to merge-requests.json (four
+      stripped spellings and one verbatim with `draft: false`), and
+      gitlab-content-write's create answers carry the transmitted `Draft:
+      <crafted>` title while `[Draft]`/`(Draft)` move to read arms. F-6: the
+      window comment and TDR-0085 item 5 record the floor's verified provenance
+      (`commands/api/api.go` at v1.30.0), the ceiling's meaning and "one version
+      exercised end to end"; `VERSION_PATTERN` no longer accepts a
+      hyphen-suffixed pre-release label, and the probe answers
+      provider.cli.version-unsupported for those two arms. F-7: `author.bot` is
+      gone from the fixtures that call themselves documented,
+      transport-parity-routes and merge-requests label
+      `approvals`/`review_threads` as undocumented adapter data, and the text
+      route cites the capture. F-8: TDR-0085 cites one build, `(7806b38)`; the
+      record stays Proposed with decision_date null. F-9: the file is formatted
+      and the appended correction above supersedes phase 8's claim.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 scope and read-only controls. Every changed path is inside the
+      phase's declared 26 files or its two folders (the capture and the six
+      trace fixtures are new files under tests/fixtures/providers/gitlab, the
+      one declared folder); no undeclared path changed; packages/core/** and
+      packages/adapters/src/github/** are byte-unchanged and the closed
+      operation set stays ten; no configuration key, option or schema was added
+      (both switches are child-environment literals); no export was added, so no
+      inventory pin moved; the secret-read allowlist is unchanged at five
+      entries. The conditional `doc/decisions/00-index.md` entry was taken (its
+      paragraph named the child environment, which now carries the switch). The
+      read-only control suites named by the phase were run and are green.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-9 verify evidence, taken at the phase's tree (the boundary tree,
+      which this note precedes by nothing but its own bytes). ENTRY RECORD,
+      taken once before any phase-9 edit: `pnpm format:check` exit 1 on
+      tests/behaviour/providers/gitlab-read-parity.test.ts (the F-9 defect,
+      reproduced as the plan's ENTRY RECORD requires). TARGETED LINES, all exit
+      0: `bun test gitlab-provider-shapes.test.ts` 25/25 (the acceptance probe);
+      `gitlab-cli-transport.test.ts` 27/27 (the wire and the parser);
+      `gitlab-log-excerpt read-parity content-write transport-selection` 65/65;
+      `gitlab-pipelines trap landing thread-resolution capabilities
+      provider-credentials closeout-request closeout-bounds
+      closeout-integration` 95/95; `gitlab-transport-parity
+      github-transport-parity parity-gate parity-gate-wiring
+      registration-participation tracker-literal-scan` 113/113; `pnpm typecheck`
+      0 (packages and tests/types); `provider-surface content-inventory subpaths
+      port-contract-inventory port-carrier-types adapter-operation-consumers`
+      69/69; `decision-record fixture-sanitization secret-read-boundary
+      allowlist-tripwire error-table-sync trap-catalog reference-behavior
+      doc-conformance harness-imports branding-seam` 279/279; `bun test
+      tests/behaviour/providers` 462/462 across 29 files. FULL SWEEP, the four
+      test roots in full on the final tree: `bun test tests/structure
+      tests/behaviour` 11394 pass / 4 skip / 0 fail over 11398 tests in 1368
+      files; `bun test tests/conformance` 555/555 over 48 files; `bun test
+      --timeout 30000 tests/checks` 1982/1982 over 213 files (the explicit time
+      budget the phase declares for tests/checks/changeset-precheck.test.ts);
+      `bun test tests/boundaries` 157/157 over 2 files. One test file
+      (gitlab-content-write.test.ts) gained two read arms while that sweep was
+      running, so its two suites were re-run on the final bytes afterwards
+      (`tests/behaviour/providers` 462/462, the file itself 14/14); every other
+      test file is byte-identical to the one the sweep read. SCRIPTS AND
+      STRUCTURE: `pnpm check:boundaries` clean (566 modules, 1862 dependencies,
+      five allowlisted secret-read entries); `bun run
+      scripts/checks/secret-read-boundary.ts` clean (531 files, 5 entries); `bun
+      run scripts/checks/new-code-naming.ts` 0 violations over 2768 governed
+      files (59 baseline entries); `bun run
+      scripts/checks/changeset-precheck.ts` satisfied (1 changeset, 107 changed
+      paths). FORMAT AND HYGIENE, the whole-tree formatter run taken AFTER the
+      last edit of the phase: `pnpm exec biome format --write .` fixed only the
+      three files the phase itself had left unformatted, and the `pnpm
+      format:check` taken from that state exits 0 over 3540 files; `pnpm lint`
+      exits 0 (warnings only, none new in a phase-9 file); `git diff --check`
+      clean. PLAN AND LEDGER: `jaiship plan validate GH-337` valid with
+      readyForDevelopment=true; `jaiship lint plan GH-337` conforms; `jaiship
+      lint GH-337` conforms. SCOPE: 27 changed paths (20 modified, 7 new), all
+      inside the phase's 26 declared files or its two declared folders; the five
+      untouched declared files are the phase's conditional entries, which `plan
+      diff` reports as `undeclared-missing` observations and never as failures;
+      `jaiship plan diff GH-337 --against main-tools` still cannot read this
+      lane's diff (exit 1), so the mechanical fallback the plan names was used
+      and its result is the count above. Nothing was pushed and no pull request
+      was created.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase-9 boundary commit (review-iteration-2 remediation):
+      863ed36dba081889abda998920eed6ca6257fb1e, created through the `commit`
+      primitive as ONE increment over 27 staged paths - the phase's five source
+      files, six behaviour suites, one conformance suite, four amended fixtures,
+      the new loopback capture and six new trace fixtures, the placeholder
+      registry, TDR-0085, the decision index and this ledger. The primitive's
+      staging report: no forbidden path, no oversized binary, no unstaged
+      untracked file, no stripped noise and NO scope-drift entry (messageSource
+      "template", transport "none", safety findings empty). The verify lines
+      were taken at the tree this commit carries, before it was made: `pnpm
+      format:check` 0 from the whole-tree formatter run taken after the phase's
+      last edit; `pnpm lint` 0; `git diff --check` clean; `jaiship plan validate
+      GH-337` valid; `jaiship lint plan GH-337` conforms; `jaiship lint GH-337`
+      conforms. Nothing was pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Lifecycle quality_gates evidence (phase 9), aggregate run at
+      704cfc6b0f27b508c015915e304d7faf6c1402ea: `pnpm check` exits 0 in 1376 s
+      with all eighteen stages executed and no stage waived - lint, format:check
+      (3540 files), typecheck (six packages plus tests/types), the changeset
+      precheck (satisfied, one changeset, 107 changed paths), the test battery,
+      check:boundaries (566 modules, 1862 dependencies, ambient-globals 287,
+      workspace-entrypoints, secret-read 531 files with five entries),
+      allowlist-tripwire (121 surfaces), memory, forbidden-literals (7/7),
+      new-code-naming (2768 files), vocabulary-prose, namespace-tree,
+      id-prefix-register, harness-seat-binding, prompt-conformance,
+      v1-frontmatter, help-guide-coverage and exports-parity. Test totals: 14580
+      pass, 4 skip, 0 fail over 14584 tests in 1706 files. The four skips are
+      opt-in live-provider smokes, named and recovered with a junit run
+      (TC-QREADY-031, TC-STATUS-032 twice, TC-VGATES-059), whose gates are unset
+      and whose non-live counterparts all ran and passed. The commit-range gate
+      reads VERDICT PASS over 32 commits with 0 offending and 0 rules hit. The
+      changeset suite was additionally run three times at the default budget and
+      is deterministically green (13/13 at 15.8-16.6 s), so the earlier
+      default-budget failure was host load, now confirmed rather than assumed.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Gate caveats recorded rather than smoothed over: biome reports 177
+      warnings and 83 infos with 240 diagnostics suppressed by its default
+      reporter cap, none of them gating; of the visible ones exactly one is on a
+      file this branch adds, `packages/adapters/src/gitlab/cli-transport.ts:630`
+      (`lint/complexity/useOptionalChain`), and every other visible finding is
+      on a pre-existing file. Because the reporter cap hides 240 diagnostics,
+      the aggregate cannot prove which of them touch this branch's 107 changed
+      paths; a scoped `biome lint packages/adapters/src/gitlab` would answer it
+      and is recorded as a follow-up rather than treated as green.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Review iteration 3 verdict: PASS (code-review/review-iter-3.yaml;
+      spec_compliance PASS, plan_compliance PASS; 37 of 37 ACs met; 0 critical,
+      0 high, 0 medium; 4 low and 9 info residuals, all text-only). The reviewer
+      independently reproduced the telemetry causality with its own loopback
+      harness: the pre-fix source made 7 adapter requests produce 14 socket
+      requests with 7 credentialed usage POSTs and a CONNECT to gitlab.com; HEAD
+      produced 7 in order with none; dropping or overriding GLAB_SEND_TELEMETRY
+      restored the 14, and dropping GLAB_CHECK_UPDATE restored a release read to
+      gitlab.com with no trace on the instance socket - which the committed
+      capture could not show, so the second site is confirmed by observation
+      rather than by the fixture. It also ran official v1.30.0, v1.60.0, v1.63.0
+      and v1.72.0 binaries under the transport's environment (6 to 6 requests,
+      no usage event, no egress, same `-i` layout), turning part of the
+      source-read-only window into observation. 22 of 27 mutations die; the five
+      survivors are recorded as harmless. The two iteration-1 mutations still
+      die by name, so the shape guards pin values rather than parity.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Ledger note the gate asked for: the re-completed documentation pass at
+      704cfc6b0 has no note of its own. It reconciled three current-truth pages
+      for the phase-9 behaviour - the GitLab child-environment rows in
+      feature-provider-client-seeds.md and feature-adapter-reference-behavior.md
+      now state that GLAB_SEND_TELEMETRY and GLAB_CHECK_UPDATE are fixed false
+      construction data and why; the seeds page also gained the pre-release
+      refusal, the case-insensitive draft rule, the label-only parity
+      annotation, the synthetic-versus-captured provenance split and the
+      corrected 113 fixture count; feature-adapter-conformance.md states the
+      failure-classification class is label-only with no replay corroboration.
+      Doc-sensitive suites re-read green at 120/120 with no anchor moved, and
+      bash scripts/.tests/test-doc-distribution.sh reports no drift over 96
+      in-scope docs.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Three text-only residuals the gate permitted to ride the pull request
+      rather than a further code change, so the reviewed tree and the shipped
+      tree stay identical: glab-environment.json says both switches are
+      "recorded on the wire" while the capture holds only the usage event; the
+      capture's procedure omits glab's 600 rule so a verbatim recapture fails on
+      this host though the transport is unaffected; and
+      provider-documented-shapes.json says "captured" for hand-authored bytes.
+      Plus the job page size 20, which is named in the review and the plan but
+      in no ledger note. All four are disclosed in the pull request body instead
+      of being silently carried.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      Definition of Done cleared and recorded at commit
+      9876d2c01ff3c4be14f8ea74c1419b3983ee5fae: all ten prior phases complete in
+      the registry, all nine plan phases carry a ledger entry naming their
+      commit (phase 7 is declaration-only by design), the full artifact set is
+      present (spec, plan, test plan, pm-notes, and code-review iterations 1 to
+      3), and the range holds 34 commits at that point. The reviewer's 37-of-37
+      acceptance ruling and the doc-syncer's zero-residual-gap report are the
+      two gates the check consumed.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Pull request created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/460 (number
+      460, base main-tools, head feat/GH-337/gitlab-code-host-adapter, pushed at
+      9876d2c01ff3c4be14f8ea74c1419b3983ee5fae, title "feat(GH-337): add the
+      GitLab code-host adapter, CLI-first"). The branch had never been
+      published, so creating the pull request is what created it on the remote;
+      the pre-PR sync answered up-to-date with consumed=false, which is the
+      no-work arm - no gate re-run, no synced-head push and no CI read before
+      the pull request, by the rule. Merge authority is the CEO's: this lane
+      does not merge, does not enable auto-merge and reopens no phase. The body
+      states the offline evidence boundary, records the owed live
+      neutral-repository run against the owner's 2026-11-27 direction, names
+      TDR-0085 as Proposed for acceptance, and PROPOSES the closeout follow-up
+      ticket rather than creating one, because the PM may not create tickets
+      without owner approval.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      CI on pull request #460 is RED deterministically and delivery was reopened
+      to fix it. Run 47411098746 (job 145314509723, step `Run pnpm test`)
+      reports 14578 pass and 2 fail: TC-GLB-TRAN-010 at
+      gitlab-cli-transport.test.ts:343 and TC-GLB-EXCERPT-003 at
+      gitlab-log-excerpt.test.ts:267, both on
+      `expect(Buffer.byteLength(reference, "utf8")).toBe(26)` with Received 23.
+      The earlier run 47410825555 at head 9876d2c01 failed identically, so it is
+      not flake. The cause is the fixture, not the transport:
+      tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt is 26
+      bytes with CRLF in the working tree but its COMMITTED blob is 23 bytes
+      with LF - `git ls-files --eol` reports i/lf w/crlf, the host sets
+      core.autocrlf=input, and no .gitattributes pinned it - so CI checks out
+      the 23-byte blob while our local runs read the stale CRLF working file and
+      pass. `git diff` showed NO diff for that file, because autocrlf normalises
+      on comparison, which is why a clean tree hid the defect from every gate
+      this lane ran.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      CI fix landed at commit 13406bc41448e0e9b7d7170e9f00313dc0f699f1: a new
+      `.gitattributes` carries one narrow rule,
+      `tests/fixtures/providers/gitlab/log-traces/*.txt -text`, pinning the
+      trace fixtures as byte-exact, and the reference fixture was re-added with
+      `git add --renormalize` because a plain add left the 23-byte blob in the
+      index (the entry was stat-clean under autocrlf). Committed proof: `git
+      cat-file -s HEAD:.../reference-26-bytes.txt` reads 26 and `git ls-files
+      --eol` reads i/crlf w/crlf attr/-text. A per-fixture audit confirmed every
+      other trace fixture's committed size already matched its asserted value,
+      so the directory-wide rule pins the class without changing any other
+      file's bytes. Fresh-checkout verification, which is the point: a detached
+      worktree at 13406bc41 created with -c core.autocrlf=true -c core.eol=crlf
+      read the fixture as 26 bytes and ran both suites 40/40, and the scratch
+      worktree was removed afterwards. The aggregate gate at that tree exits 0 -
+      all eighteen stages, 14580 pass / 4 skip / 0 fail over 1706 files. The
+      test was not weakened and no expected byte count moved: the 26-byte CRLF
+      reference is retained because a CRLF body surviving byte-identically is
+      exactly the hazard the original CRLF-rewrite defect exercised.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      A5 conflict recorded for whoever merges second: `.gitattributes` does not
+      exist at the branch base or on main-tools, but the GH-435 branch already
+      carries its own rule set (the contract-file `-diff linguist-generated`
+      rule plus two examples). This change adds a new file and removes or
+      reorders nothing, so the merge will be an add/add conflict that must keep
+      BOTH rule sets.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      retro: the CI fix needed three attempts and a re-verification because a
+      concurrent writer reverted two prose notes I had just appended to this
+      ledger while a subagent held the file with `assume-unchanged` for its
+      commit window. The phase state survived; the prose did not, and I only
+      caught it by re-reading the file before committing. Lesson: on a two-lane
+      host, never assume an edit to a shared mutable document survives another
+      agent's commit window - re-read and diff-check it immediately before the
+      commit that should carry it.
+    type: retro
+    date: "2026-12-04"

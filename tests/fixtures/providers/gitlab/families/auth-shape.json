@@ -10,8 +10,8 @@
     }
   },
   "expected": {
-    "classification": "tracker.transport.failed",
-    "ownsHttpStatus": false,
+    "classification": "tracker.auth.rejected",
+    "ownsHttpStatus": true,
     "zeroProviderRequests": false
   }
 }

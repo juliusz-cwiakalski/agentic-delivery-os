@@ -369,6 +369,7 @@ type FamilyStimulus = {
   readonly status?: number;
   readonly body?: unknown;
   readonly deliveryState?: string;
+  readonly jobs?: unknown;
 };
 
 type FamilyReplay =
@@ -418,6 +419,9 @@ const replayFamily = async (
     send: async (request: { method: string; url: string }) => {
       requests.push(`${request.method} ${request.url}`);
       if (stimulus.kind === "transport-failure") throw new Error("network down");
+      if (request.url.includes("/jobs")) {
+        return { status: 200, body: stimulus.jobs ?? [] };
+      }
       return { status: stimulus.status ?? 200, body: stimulus.body };
     },
   };
@@ -534,16 +538,19 @@ describe("TC-TAX-003 the auth-shape posture", () => {
     ).toBe("outside-taxonomy");
   });
 
-  test("the recorded-difference arm on GitLab and Jira matches the recorded class and cannot produce auth.rejected", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const cell = accounting.providers[provider]?.["auth-shape"];
-      expect(cell?.posture).toBe("recorded-difference");
-      const replay = await replayFamily(provider, "auth-shape");
-      expect(classOf(replay, "read")).toBe(cell?.recordedClass);
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      if (replay.kind !== "failure") throw new Error("expected failure");
-      expect(replay.ownsStatus).toBe(false);
-    }
+  test("GitLab is covered on the reference class; Jira keeps its recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "auth-shape");
+    expect(classOf(gitlab, "read")).toBe("tracker.auth.rejected");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(401);
+    expect(gitlab.ownsStatus).toBe(true);
+    const jira = accounting.providers.jira?.["auth-shape"];
+    expect(jira?.posture).toBe("recorded-difference");
+    const replay = await replayFamily("jira", "auth-shape");
+    expect(classOf(replay, "read")).toBe(jira?.recordedClass);
+    expect(classOf(replay, "read")).toBe("tracker.transport.failed");
+    if (replay.kind !== "failure") throw new Error("expected failure");
+    expect(replay.ownsStatus).toBe(false);
   });
 });
 
@@ -582,14 +589,14 @@ describe("TC-TAX-005 the rate-limit posture", () => {
     expect(classOf(replay, "read")).not.toBe("tracker.payload.invalid");
   });
 
-  test("the status-less arms match their recorded class", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const replay = await replayFamily(provider, "rate-limit", { status: 429 });
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      expect(classOf(replay, "read")).toBe(
-        accounting.providers[provider]?.["rate-limit"]?.recordedClass,
-      );
-    }
+  test("GitLab carries the 429 status on the payload class; Jira keeps its recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "rate-limit", { status: 429 });
+    expect(classOf(gitlab, "read")).toBe("tracker.payload.invalid");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(429);
+    const jira = await replayFamily("jira", "rate-limit", { status: 429 });
+    expect(classOf(jira, "read")).toBe("tracker.transport.failed");
+    expect(classOf(jira, "read")).toBe(accounting.providers.jira?.["rate-limit"]?.recordedClass);
   });
 });
 
@@ -612,16 +619,21 @@ describe("TC-TAX-006 the payload-shape posture", () => {
     expect(contradicted.result.httpStatus).toBe(500);
   });
 
-  test("GiLab and Jira produce status-less failures that match their recorded class", async () => {
-    for (const provider of ["gitlab", "jira"]) {
-      const replay = await replayFamily(provider, "payload-shape", {
-        status: 200,
-        body: { unexpected: "shape" },
-      });
-      expect(classOf(replay, "read")).toBe("tracker.transport.failed");
-      if (replay.kind !== "failure") throw new Error("expected failure");
-      expect(replay.ownsStatus).toBe(false);
-    }
+  test("GitLab stamps the 200 on the payload class; Jira keeps its status-less recorded class", async () => {
+    const gitlab = await replayFamily("gitlab", "payload-shape", {
+      status: 200,
+      body: { unexpected: "shape" },
+    });
+    expect(classOf(gitlab, "read")).toBe("tracker.payload.invalid");
+    if (gitlab.kind !== "failure") throw new Error("expected failure");
+    expect(gitlab.result.httpStatus).toBe(200);
+    const jira = await replayFamily("jira", "payload-shape", {
+      status: 200,
+      body: { unexpected: "shape" },
+    });
+    expect(classOf(jira, "read")).toBe("tracker.transport.failed");
+    if (jira.kind !== "failure") throw new Error("expected failure");
+    expect(jira.ownsStatus).toBe(false);
   });
 });
 
@@ -639,7 +651,7 @@ describe("TC-TAX-007 the workflow-state-mismatch posture", () => {
   test("GitLab is gap-backed on its own transition operation with the exact reason", () => {
     const cell = accounting.providers.gitlab?.["workflow-state-mismatch"];
     expect(cell?.posture).toBe("gap-backed");
-    expect(cell?.gapReason).toBe("adapter-not-implemented");
+    expect(cell?.gapReason).toBe("plan-restriction");
   });
 });
 
@@ -662,13 +674,14 @@ describe("TC-TAX-008 the pagination-truncation posture", () => {
     expect(different.url).not.toBe(replay.url);
   });
 
-  test("GitLab declares neither a bound nor a count, and Jira is gap-backed", async () => {
+  test("GitLab declares a listing bound and no count, and Jira is gap-backed", async () => {
     const replay = await replayFamily("gitlab", "pagination-truncation");
     expect(replay.kind).toBe("pagination");
     if (replay.kind !== "pagination") throw new Error("expected pagination");
-    expect(replay.bound).toBe("none");
+    expect(replay.bound).toBe("declared");
     expect(replay.count).toBe("absent");
-    expect(replay.url).not.toContain("per_page=");
+    expect(replay.requests).toBe(2);
+    expect(replay.url).toContain("per_page=");
     const jira = accounting.providers.jira?.["pagination-truncation"];
     expect(jira?.posture).toBe("gap-backed");
     expect(jira?.gapReason).toBe("provider-unsupported");
@@ -685,7 +698,7 @@ describe("TC-TAX-008 the pagination-truncation posture", () => {
       "bound=declared;count=reported",
     );
     expect(record.record.gitlab?.["read-pipeline-run"]?.["pagination-model"]?.value).toBe(
-      "bound=none;count=absent",
+      "bound=declared;count=absent",
     );
   });
 });

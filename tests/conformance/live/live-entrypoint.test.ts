@@ -491,6 +491,29 @@ describe("TC-CONF-023 live read-only and no-mutation proof", () => {
     expect(comment?.skipKind).toBe("live-read-only");
   });
 
+  test("the production GitLab writes are live-read-only deferrals with unchanged keys", async () => {
+    const { result } = await runOnce({ environment: fullEnvironment() });
+    for (const operation of [
+      "write-delivery-request",
+      "resolve-delivery-thread",
+      "merge-delivery-request",
+    ]) {
+      const step = result.artifact.steps.find(
+        (candidate) => candidate.provider === "gitlab" && candidate.operation === operation,
+      );
+      expect(step?.status).toBe("skipped");
+      expect(step?.skipKind).toBe("live-read-only");
+      expect(step?.skipReason).toBe("live-read-only");
+    }
+    expect(result.artifact.mutationRequests).toBe(0);
+    expect(PROVIDER_LIVE_SETTINGS.gitlab).toEqual([
+      "CONFORMANCE_LIVE_GITLAB_BASE_URL",
+      "CONFORMANCE_LIVE_GITLAB_PROJECT_PATH",
+      "CONFORMANCE_LIVE_GITLAB_MR_IID",
+      "CONFORMANCE_LIVE_GITLAB_COMMIT_SHA",
+    ]);
+  });
+
   test("both mutation counters are pinned to zero in every status", async () => {
     const passed = await runOnce({ environment: githubOnlyEnvironment() });
     const failed = await runOnce({

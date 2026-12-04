@@ -240,6 +240,110 @@ const PROMPT_REQUIRED_PAGES = [
   "daemon",
 ] as const;
 
+// --- GH-337: the ten pages the GitLab reconciliation must reconcile ---------
+//
+// One row per page spec Appendix A names. A `required` string is a VERBATIM
+// obligation on the lifecycle's documentation phase; a `stale` string is the
+// outgoing GitLab clause itself, never the bare `adapter-not-implemented`
+// literal (which survives wherever Jira's `write-comment` is stated).
+const GH337_DOC_REQUIREMENTS: readonly {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+}[] = [
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    required: ["five supported / five gapped"],
+    stale: [
+      "GitLab merged-head reads with writes still gapped",
+      "GitLab keeps every write",
+      "`merge-delivery-request` — `adapter-not-implemented`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: ["five supported / five gapped"],
+    stale: ["| gitlab | 2 | 8 | adapter-not-implemented |", "keep their delivered postures"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-ports.md",
+    required: ["plan-restriction"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-conformance.md",
+    required: ["12 covered", "4 recorded-difference", "2 gap-backed"],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: ["closeout.write.failed"],
+    stale: ["owed-flip, and thread steps are gaps"],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: ["a declared matrix over the ten closed operations"],
+    stale: ["GitLab write gaps and no work-item read"],
+  },
+  {
+    page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+    required: ["one bounded fixed-argv child invocation"],
+    stale: ["GitLab reads only"],
+  },
+  {
+    page: "doc/overview/tech-stack.md",
+    required: ["five supported / five gapped"],
+    stale: ["supported GitHub/Jira closeout writes", "GitLab write gaps remain"],
+  },
+  {
+    page: "doc/overview/architecture-overview.md",
+    required: ["all ten closed operations"],
+    stale: ["GitLab retains declared write gaps and no work-item read"],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    required: ["GitLab code host"],
+    stale: ["GitLab reads only"],
+  },
+];
+
+describe("GH-337 the ten GitLab reconciliation pages carry their phrase rows", () => {
+  test("every declared page has exactly one row with sentence-level stale phrases", () => {
+    expect(GH337_DOC_REQUIREMENTS).toHaveLength(10);
+    const pages = GH337_DOC_REQUIREMENTS.map((row) => row.page);
+    expect(new Set(pages).size).toBe(10);
+    for (const row of GH337_DOC_REQUIREMENTS) {
+      expect(row.required.length).toBeGreaterThan(0);
+      for (const phrase of row.stale ?? []) {
+        expect(phrase.length).toBeGreaterThan(12);
+        expect(phrase).not.toBe("adapter-not-implemented");
+        expect(phrase).not.toBe("plan-restriction");
+        expect(phrase).not.toBe("gap");
+      }
+    }
+  });
+
+  // NOT RUN until the lifecycle's documentation phase (declared transient T2).
+  // The scan itself is the delivered one: required phrases must appear and
+  // stale phrases must be absent, both over the whole page.
+  test("the reconciled pages lose every stale phrase and carry every required phrase", () => {
+    const failures: string[] = [];
+    for (const requirement of GH337_DOC_REQUIREMENTS) {
+      const text = read(requirement.page);
+      const residue = stripRequired(text, requirement.required);
+      for (const phrase of requirement.stale ?? []) {
+        if (residue.toLowerCase().includes(phrase.toLowerCase())) {
+          failures.push(`${requirement.page}: stale phrase still present: ${phrase}`);
+        }
+      }
+      for (const phrase of requirement.required) {
+        if (!text.toLowerCase().includes(phrase.toLowerCase())) {
+          failures.push(`${requirement.page}: required phrase missing: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
 describe("TC-DOCREC-002 scope: docs guides, man page, and reference pages", () => {
   test("every reconciled guide carries its required current-truth phrases", () => {
     const failures: string[] = [];

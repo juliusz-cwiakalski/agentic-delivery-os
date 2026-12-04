@@ -94,6 +94,10 @@ type SeedDescriptor = {
   readonly instance: ExternalSystemInstance;
   readonly url: string;
   readonly body: unknown;
+  /** Additional fixture routes the read issues (GitLab reads its discussions). */
+  readonly extraRoutes?: readonly { readonly url: string; readonly body: unknown }[];
+  /** The declared provider requests one successful read issues. */
+  readonly requestCount?: number;
   readonly build: (
     credentials: CredentialPort,
     transport: ProviderTransport,
@@ -136,6 +140,13 @@ const SEEDS: readonly SeedDescriptor[] = [
     instance: gitlabInstance,
     url: `${gitlabInstance.baseUrl}/api/v4/projects/${encodeURIComponent("group-placeholder/project-placeholder")}/merge_requests/42`,
     body: gitlabMergeRequest,
+    requestCount: 2,
+    extraRoutes: [
+      {
+        url: `${gitlabInstance.baseUrl}/api/v4/projects/${encodeURIComponent("group-placeholder/project-placeholder")}/merge_requests/42/discussions?per_page=100`,
+        body: [],
+      },
+    ],
     build: (credentials, transport) => {
       const client = createGitLabClient({
         instance: gitlabInstance,
@@ -182,14 +193,25 @@ describe("TC-CRED-001 credential resolution through the port only", () => {
   for (const seed of SEEDS) {
     test(`${seed.name}: the secret builds the request and is never stored`, async () => {
       const recording = recordingPort({ ok: true, material: { value: CANARY } });
-      const transport = createFixtureTransport([{ url: seed.url, body: seed.body }]);
+      const transport = createFixtureTransport([
+        { url: seed.url, body: seed.body },
+        ...(seed.extraRoutes ?? []),
+      ]);
       const built = seed.build(recording.port, transport);
       const result = await built.read();
       expect(result.ok).toBe(true);
 
       const request = transport.requests[0];
       expect(request?.headers.Authorization).toBe(`Bearer ${CANARY}`);
-      expect(recording.references).toEqual([declaredReference(seed.instance)]);
+      // The credential resolves through the injected port on EVERY provider
+      // request: one resolution per request, never cached.
+      expect(transport.requests).toHaveLength(seed.requestCount ?? 1);
+      expect(recording.references).toEqual(
+        Array.from({ length: seed.requestCount ?? 1 }, () => declaredReference(seed.instance)),
+      );
+      for (const sent of transport.requests) {
+        expect(sent.headers.Authorization).toBe(`Bearer ${CANARY}`);
+      }
 
       const clientText = JSON.stringify(built.client);
       expect(clientText).not.toContain(CANARY);
@@ -207,7 +229,10 @@ describe("TC-CRED-002 unresolvable credential classified", () => {
   for (const seed of SEEDS) {
     test(`${seed.name}: an absent key is exactly config.credential.missing`, async () => {
       const recording = recordingPort(MISSING);
-      const transport = createFixtureTransport([{ url: seed.url, body: seed.body }]);
+      const transport = createFixtureTransport([
+        { url: seed.url, body: seed.body },
+        ...(seed.extraRoutes ?? []),
+      ]);
       const built = seed.build(recording.port, transport);
       const result = await built.read();
       expect(result).toEqual(MISSING);
@@ -226,7 +251,10 @@ describe("TC-CRED-002 unresolvable credential classified", () => {
       const key = resolveCredentialSourceKey(reference, fixtureBrand);
 
       const absentPort = createEnvironmentCredentialPort({ environment: {}, brand: fixtureBrand });
-      const absentTransport = createFixtureTransport([{ url: seed.url, body: seed.body }]);
+      const absentTransport = createFixtureTransport([
+        { url: seed.url, body: seed.body },
+        ...(seed.extraRoutes ?? []),
+      ]);
       const absent = await seed.build(absentPort, absentTransport).read();
       expect(absent).toEqual(missingFor(seed.instance));
       expect(absentTransport.requests).toEqual([]);
@@ -235,7 +263,10 @@ describe("TC-CRED-002 unresolvable credential classified", () => {
         environment: { [key]: "" },
         brand: fixtureBrand,
       });
-      const emptyTransport = createFixtureTransport([{ url: seed.url, body: seed.body }]);
+      const emptyTransport = createFixtureTransport([
+        { url: seed.url, body: seed.body },
+        ...(seed.extraRoutes ?? []),
+      ]);
       const empty = await seed.build(emptyPort, emptyTransport).read();
       expect(empty).toEqual(missingFor(seed.instance));
       expect(emptyTransport.requests).toEqual([]);

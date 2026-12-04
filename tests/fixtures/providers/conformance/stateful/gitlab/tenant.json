@@ -1,5 +1,5 @@
 {
-  "provenance": "hand-authored-synthetic 2026-11-18",
+  "provenance": "hand-authored-synthetic 2026-12-04",
   "provider": "gitlab",
   "adapterName": "gitlab",
   "instance": {
@@ -28,16 +28,16 @@
     "mergeRequest": {
       "fields": {
         "iid": 42,
+        "id": 4200,
         "title": "Stateful MR",
-        "state": "opened"
+        "state": "opened",
+        "source_branch": "feat/GH-337/stateful",
+        "target_branch": "main-tools",
+        "approvals": 0,
+        "detailed_merge_status": "mergeable",
+        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
       },
-      "collections": {
-        "labels": [
-          {
-            "name": "planning"
-          }
-        ]
-      }
+      "collections": {}
     }
   },
   "routes": [
@@ -47,11 +47,84 @@
       "status": 200,
       "body": {},
       "responseFromState": "mergeRequest"
+    },
+    {
+      "method": "GET",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42/discussions?per_page=100",
+      "status": 200,
+      "body": [
+        {
+          "id": "thread-1",
+          "notes": [
+            {
+              "id": 9001,
+              "resolvable": true,
+              "resolved": false,
+              "author": {
+                "username": "reviewer-placeholder",
+                "bot": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42",
+      "status": 200,
+      "body": {
+        "iid": 42,
+        "id": 4200,
+        "title": "Stateful MR updated",
+        "state": "opened",
+        "source_branch": "feat/GH-337/stateful",
+        "target_branch": "main-tools",
+        "approvals": 0,
+        "detailed_merge_status": "mergeable",
+        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      }
+    },
+    {
+      "method": "PUT",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42/discussions/thread-1?resolved=true",
+      "status": 200,
+      "body": {
+        "id": "thread-1",
+        "notes": [
+          {
+            "id": 9001,
+            "resolvable": true,
+            "resolved": true,
+            "author": {
+              "username": "reviewer-placeholder",
+              "bot": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "PUT",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42/merge",
+      "status": 200,
+      "body": {
+        "iid": 42,
+        "state": "merged",
+        "squash_commit_sha": "c1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      },
+      "effect": {
+        "kind": "set-field",
+        "resource": "mergeRequest",
+        "field": "state",
+        "value": "merged"
+      }
     }
   ],
   "expected": {
     "change-lifecycle.read-delivery-request": {
       "identity": {
+        "systemName": "gitlab",
         "entityId": "42"
       }
     }
