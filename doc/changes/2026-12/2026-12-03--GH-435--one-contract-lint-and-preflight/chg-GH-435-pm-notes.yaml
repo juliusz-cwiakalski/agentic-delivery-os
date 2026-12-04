@@ -1358,3 +1358,110 @@ notes:
       with 0 failures."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 10 complete (delivery): commit
+      4e0d05b2df9ca802fe2a3d7b1828d29028f4cb66. `contract show`, the form's
+      proposals and the root `.gitattributes` land.
+      packages/cli/src/output/contract-text.ts renders the seven sections in
+      their declared order (goal, criteria, facts, decisions, proofs, work,
+      flags) for a person and for pull-request mode, adds the `--since-revision`
+      delta as the sections written and the classifications recorded after that
+      revision, and makes the compact stored form's defaults explicit without
+      changing a stored byte: every path prints its effective `access` and
+      `edit` (a bare path reads write and modify), a step that declares no paths
+      prints them as inherited from its phase, and a command definition in
+      `work.commands` is printed once and cited by name elsewhere. The render is
+      bounded at 200 lines and 32 768 UTF-8 bytes and a cut render ends with
+      `truncated=true totalLines=N`, so a truncation is counted instead of
+      dropped; one render serves both readers, because the marked files collapse
+      in a pull-request diff and the render is the review surface (F-8, AC-F8-1,
+      AC-F8-3, AC-G1-9, NFR-6). The same commit separates the `show` and `ids`
+      arms of the human-text renderer, so `contract ids` now renders its
+      identifier projection rather than a section-less header. `contract set`
+      with no file prints the schema-derived form with the base revision, the
+      tool's `docs:` proposals (derived exactly as the preflight derives them:
+      the `doc/spec/` paths the work phases declare, sorted and de-duplicated,
+      DEC-14), a line telling the author to fill it in `.ai/local/<agent>/`, and
+      no allocated identifier; the printed form still lands under the local
+      scratch root and never in the change folder (DEC-3, DEC-8). The new
+      `.gitattributes` marks exactly three shapes `-diff linguist-generated` —
+      `doc/changes/**/chg-*-contract.yaml` and the two stored examples under
+      `doc/planning/concepts/structured-change-artifacts/examples/` — and its
+      own comments state the reason and the deliberate non-marking of
+      `events.jsonl`, `chg-*-open-items.yaml` and `candidates/`, which stay
+      diffable because they are reviewed as they are (AC-F8-2). Those comments
+      are the only documentation surface phase 10 declares: the M6 reference
+      page is phase 6's and `doc/spec/features/feature-contract.md` is phase
+      13's doc-sync page, so neither is edited here. Tests: TC-SHOW-001
+      (tests/behaviour/contract-show.test.ts), TC-SHOW-003
+      (tests/behaviour/contract-show-defaults.test.ts), TC-SHOW-002
+      (tests/structure/contract-gitattributes.test.ts, which reads git's own
+      verdict through `git check-attr` for the three marked shapes and five
+      diffable controls) and TC-NFR-005 (tests/checks/contract-bounds.test.ts, a
+      30-phase contract with 30 criteria, 30 facts, 30 obligations, 30 tests and
+      the maximum three notes). Scope: two paths the plan does not declare were
+      required and are disclosed with their reasons. (1)
+      packages/cli/src/output/preflight-text.ts — its own truncation line was
+      appended after the 200-line slice, so a truncated preflight report was 201
+      lines and broke the NFR-6 bound it declares; the fix keeps 199 lines plus
+      the counted remainder, changes no verdict text and no assertion. (2)
+      tests/behaviour/contract-cli-set.test.ts — one case is ADDED to the
+      delivered TC-CLI-001 suite asserting that the printed form carries the
+      base revision, the `docs:` proposals and the local scratch path; no
+      delivered assertion is edited, weakened or moved. Verify, on the committed
+      tree: the declared five suites 5/5 (108 expects);
+      scripts/.tests/test-install.sh 64/64; tests/structure 2,149 pass, 0 fail;
+      pnpm typecheck exit 0; pnpm check:boundaries exit 0 (581 modules, 1,922
+      dependencies; ambient-globals 298 files; workspace entrypoints OK;
+      secret-read-boundary 546 files clean); pnpm format:check and pnpm lint
+      exit 0; git diff --check exit 0; plan validate verdict=valid, artifact
+      yaml:chg-GH-435-plan.yaml, tier=full. The whole battery (`bun test
+      tests/behaviour tests/structure tests/checks`) reads 13,261 pass / 4 skip
+      / 0 fail across 13,265 tests in 1,619 files (860.54s), five tests and four
+      files above the phase-9 count as this phase's four new files and one added
+      case. One declared line needs an environment note rather than a fix: `bun
+      test tests/behaviour tests/checks` exits 1 on THIS host with exactly two
+      cases, both in the changeset suite by name (TC-CHGSET-030 and
+      TC-CHGSET-044), each killed at its 5,000 ms bound while the fixture's own
+      `git commit` ran. The cause is the host's global git configuration:
+      `commit.gpgsign=true` with a signing key, so each hermetic fixture commit
+      spawns gpg, which blocks on a pinentry that a piped `spawnSync` cannot
+      offer; the same two files pass 29/29 in 17.75 s with
+      `GIT_CONFIG_GLOBAL=/dev/null` (the condition CI has, no signing config),
+      and the whole battery above is green under exactly that neutralisation. No
+      assertion, timeout or file was changed, weakened or skipped for it. The
+      known environmental seat-binding case did not appear: the batteries ran
+      outside both live provider peak windows (01:00-04:00Z and 06:00-10:00Z
+      with their 300s/600s grace) and
+      tests/behaviour/seat-binding-admission.test.ts passed 20/20 with 0
+      failures when run on its own.
+"
+    type: info
+    date: "2026-12-04"
+  - text: "The inherited red tree this lane started phase 10 on was cleared first, in
+      two commits that precede the phase-10 commit and are recorded here so the
+      history has no unexplained entries.
+      ea00e282517cf730dee52630ca36fb8839f46c08 is the formatting-only fix of the
+      seven artifacts `biome format` named
+      (packages/core/src/domain/change-migrate.ts,
+      packages/core/src/domain/lint-change.ts,
+      tests/behaviour/lint-change.test.ts,
+      tests/behaviour/state-migrate.test.ts,
+      tests/checks/contract-lint-path-map.test.ts,
+      tests/fixtures/contract/lint/harness.ts and
+      tests/fixtures/contract/lint/valid.yaml): line wraps and flow-mapping
+      layout only, with no string value, no fixture meaning and no snapshot
+      changed (the one source-level quote change in state-migrate.test.ts keeps
+      the same runtime string), and pnpm format:check, pnpm lint and
+      TMPDIR=$PWD/tmp/tmpdir pnpm typecheck exit 0 after it.
+      9678ff4d526784d581f53c08a3c9a0514cca2a36 clears three
+      `lint/correctness/noUnsafeOptionalChaining` ERRORS that `pnpm lint`
+      reported on the committed tree and that formatting could not reach, in
+      tests/behaviour/contract-events.test.ts (two) and
+      tests/behaviour/lint-change.test.ts (one): a type assertion was applied to
+      an optional chain before a non-optional read, so a missing value threw a
+      TypeError instead of failing the assertion. Each site now coalesces before
+      the cast, the expected values are unchanged, and both files pass (7/7, 108
+      expects) beside pnpm lint exit 0.
+"
+    type: info
+    date: "2026-12-04"
