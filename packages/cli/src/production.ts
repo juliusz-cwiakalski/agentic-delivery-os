@@ -420,6 +420,7 @@ import {
   VERIFY_GATES_CI_RUN_LIMIT,
   type WorkItem,
 } from "@delivery-os/core/contracts";
+import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
   nominateProviderProfile,
@@ -3262,6 +3263,39 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       readPlan: plan.readPlan,
       parseYaml: plan.parseYaml,
+      // GH-435 F-4: the change target reads the one stored contract through the
+      // delivered store. The policy facts it consumes are injected: the
+      // allowlist is the repository declaration (empty until it is declared,
+      // so nothing is silently permitted), and the diff and the CI mirror reads
+      // are the admission reads that land with the policy and the preflight.
+      change: {
+        read: (changeRef: string) => {
+          const located = contractStore.resolve(changeRef);
+          if (!located.ok) return { ok: false as const, reason: "missing" as const };
+          const text = contractStore.read(located.file);
+          return text === undefined
+            ? { ok: false as const, reason: "missing" as const }
+            : { ok: true as const, folder: located.folder, file: located.file, bytes: text };
+        },
+        yaml: { parse: (text: string) => contractYamlParse(text) },
+        grammar: registerGrammarValue(cwd),
+        allowlist: [],
+        worktreeRoot: cwd,
+        pathExists: (path: string) => existsSync(join(cwd, path)),
+        diff: undefined,
+        secretScan: (value: string) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+        shippedGeneratedBy: [
+          "contract set",
+          "contract add",
+          "contract revise",
+          "contract classify",
+          "state migrate",
+        ],
+        mirrors: [],
+        gateNames: [],
+      },
+      readHeadSha: () => commitRuntime.currentHead(),
+      capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
     };
 
     const queueFacts = {

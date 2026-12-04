@@ -332,6 +332,34 @@ export {
   runChangeMigrate,
 } from "./change-migrate.js";
 export {
+  COMMAND_POLICY_DENIAL_CODE,
+  type CommandPolicyDecision,
+  type CommandPolicyRefusalReason,
+  type CommandPolicyRequest,
+  decideCommandPolicy,
+} from "./command-policy.js";
+export {
+  LINT_CHANGE_FAILURE_CODES,
+  LINT_CHANGE_GATE_SET,
+  LINT_CHANGE_SURFACE_MAP_CODES,
+  LINT_CHANGE_WARNING_KINDS,
+  type LintChangeCode,
+  type LintChangeEscalation,
+  type LintChangeFileRead,
+  type LintChangeFinding,
+  type LintChangeMeasures,
+  type LintChangeOutcome,
+  type LintChangeReport,
+  type LintChangeRuntime,
+  type LintChangeScopeEntry,
+  type LintChangeStepReport,
+  type LintChangeWarning,
+  type LintChangeWarningKind,
+  joinProofs,
+  lintChange,
+  phaseTitleViolation,
+} from "./lint-change.js";
+export {
   controlOfferedVersions,
   decodeControlLine,
   encodeControlFrame,

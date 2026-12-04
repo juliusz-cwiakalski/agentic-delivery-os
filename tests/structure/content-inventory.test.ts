@@ -1913,6 +1913,19 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "mapLegacyChange",
     "runChangeMigrate",
   ],
+  "core/src/domain/command-policy.ts": [
+    "COMMAND_POLICY_DENIAL_CODE",
+    "decideCommandPolicy",
+  ],
+  "core/src/domain/lint-change.ts": [
+    "LINT_CHANGE_FAILURE_CODES",
+    "LINT_CHANGE_GATE_SET",
+    "LINT_CHANGE_SURFACE_MAP_CODES",
+    "LINT_CHANGE_WARNING_KINDS",
+    "joinProofs",
+    "lintChange",
+    "phaseTitleViolation",
+  ],
   "core/src/domain/change-write-transaction.ts": ["runChangeWrite", "runTypedChangeWrite"],
   "core/src/contracts/contract.ts": [
     "CONTRACT_ACCESS_VALUES",

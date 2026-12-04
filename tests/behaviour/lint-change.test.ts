@@ -1,0 +1,276 @@
+/**
+ * TC-LINT-001, TC-LINT-005 and TC-LINT-006 — the nine ordered steps with a
+ * first-failure short-circuit, the five defect codes with a clean control, and
+ * the run's exit, its zero artifact bytes and its one non-gating `gate.outcome`
+ * (AC-F4-1, AC-F4-5, AC-F4-6, AC-G1-7, DM-2, DM-3, EVT-GATE-OUTCOME, NFR-1).
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { CONTRACT_LINT_STEP_IDS } from "@delivery-os/core/contracts";
+import {
+  LINT_CHANGE_FAILURE_CODES,
+  LINT_CHANGE_GATE_SET,
+  lintChange,
+  type LintChangeOutcome,
+} from "@delivery-os/core";
+import {
+  baseValue,
+  canonical,
+  CHANGE_REF,
+  createHarness,
+  probeSlot,
+  type LintHarness,
+} from "../fixtures/contract/lint/harness";
+
+let harness: LintHarness | undefined;
+afterEach(() => {
+  harness?.dispose();
+  harness = undefined;
+});
+
+/** The base contract with a second criterion repeating the first identifier. */
+const duplicateIdentifier = (): string => {
+  const value = baseValue();
+  value.criteria = [
+    { id: "AC-01", type: "example", statement: "the probe passes" },
+    { id: "AC-01", type: "example", statement: "the repeated criterion" },
+  ];
+  return canonical(value);
+};
+
+const withObligation = (patch: Record<string, unknown>): string => {
+  const value = baseValue();
+  const proofs = value.proofs as { obligations: Record<string, unknown>[]; tests: unknown[] };
+  proofs.obligations = [{ ...proofs.obligations[0], ...patch }];
+  return canonical(value);
+};
+
+const withGeneratedBy = (generatedBy: string): string => {
+  const value = baseValue();
+  value.generatedBy = generatedBy;
+  return canonical(value);
+};
+
+/** The base contract with two identical steps, so repeated lines carry a measure. */
+const warningContract = (): string => {
+  const value = baseValue();
+  const work = value.work as { phases: Record<string, unknown>[] };
+  const phase = work.phases[0];
+  if (phase === undefined) throw new Error("the fixture declares no phase");
+  phase.steps = [
+    { id: "PH-01-S01", action: "Write the contract", verify: [probeSlot()] },
+    { id: "PH-01-S02", action: "Write the contract", verify: [probeSlot()] },
+  ];
+  return canonical(value);
+};
+
+const refused = (outcome: LintChangeOutcome): NonNullable<LintChangeOutcome["report"]> => {
+  if (outcome.ok) throw new Error("the lint passed where it was expected to refuse");
+  if (outcome.report === undefined) throw new Error("the refusal carries no report");
+  return outcome.report;
+};
+
+describe("TC-LINT-001 lint change runs the nine steps in order and stops at the first failure", () => {
+  test("lint change runs the nine steps in order and stops at the first failure", async () => {
+    // 1. A valid contract reports steps one through nine in order.
+    harness = createHarness();
+    const passing = await harness.run(["change", CHANGE_REF]);
+    expect(passing.exitCode).toBe(0);
+    const passingData = passing.envelope?.data as {
+      readonly verdict?: unknown;
+      readonly steps?: readonly { readonly id?: unknown; readonly status?: unknown }[];
+      readonly reachedStep?: unknown;
+    };
+    expect(passingData.verdict).toBe("pass");
+    expect(passingData.steps?.map((step) => step.id)).toEqual([...CONTRACT_LINT_STEP_IDS]);
+    expect(passingData.steps?.every((step) => step.status === "pass")).toBe(true);
+    expect(passingData.reachedStep).toBe("measures");
+
+    // 2. A step-two failure stops the run; steps three through nine never ran.
+    harness.dispose();
+    harness = createHarness({ contract: duplicateIdentifier() });
+    const failing = refused(lintChange(harness.runtime, CHANGE_REF));
+    expect(failing.steps.map((step) => step.id)).toEqual([...CONTRACT_LINT_STEP_IDS]);
+    expect(failing.steps[0]?.status).toBe("pass");
+    expect(failing.steps[1]?.status).toBe("fail");
+    expect(failing.steps.slice(2).every((step) => step.status === "skipped")).toBe(true);
+
+    // 3. The report names the reached step, the field and the count by code.
+    expect(failing.reachedStep).toBe("identifiers");
+    expect(failing.findings[0]).toEqual({
+      code: "change.id.duplicate",
+      field: "criteria[1].id",
+      identifier: "AC-01",
+      detail: "AC-01 is stored more than once (first at criteria[0].id)",
+    });
+    expect(failing.counts).toEqual({ "change.id.duplicate": 1 });
+    expect(failing.finding).toMatch(/^RFIND-[0-9]{2}$/);
+
+    // 4. Every code is a row of the closed table.
+    for (const finding of failing.findings) {
+      expect(LINT_CHANGE_FAILURE_CODES).toContain(finding.code);
+    }
+
+    // 5. The failure exits 1 and writes no artifact byte.
+    const before = harness.contractBytes();
+    const run = await harness.run(["change", CHANGE_REF]);
+    expect(run.exitCode).toBe(1);
+    const error = run.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.id.duplicate");
+    expect(String(error?.summary)).toMatch(/RFIND-[0-9]{2}/);
+    expect(harness.contractBytes()).toBe(before);
+    expect(harness.folderFiles()).toEqual([
+      `chg-${CHANGE_REF}-contract.yaml`,
+      "events.jsonl",
+    ]);
+  });
+});
+
+describe("TC-LINT-005 canonical, budget, duplicate, reference and provenance codes each raise", () => {
+  test("canonical divergence, byte cap, duplicate identifier, unresolved reference and missing provenance each raise their code", () => {
+    const cases = [
+      {
+        contract: `${canonical(baseValue())}# hand edit\n`,
+        code: "change.canonical.diverges",
+        field: "<document>",
+      },
+      {
+        contract: "x".repeat(300 * 1024),
+        code: "change.budget.exceeded",
+        field: "<document>",
+      },
+      {
+        contract: duplicateIdentifier(),
+        code: "change.id.duplicate",
+        field: "criteria[1].id",
+      },
+      {
+        contract: withObligation({ criterion: "AC-99" }),
+        code: "change.ref.unresolved",
+        field: "proofs.obligations[0].criterion",
+      },
+      {
+        contract: withGeneratedBy("mystery@0.1.0"),
+        code: "change.provenance.missing",
+        field: "generatedBy",
+      },
+    ] as const;
+    for (const entry of cases) {
+      const target = createHarness({ contract: entry.contract });
+      const outcome = lintChange(target.runtime, CHANGE_REF);
+      target.dispose();
+      if (outcome.ok) throw new Error(`the ${entry.code} fixture passed`);
+      expect(outcome.code).toBe(entry.code);
+      expect(outcome.field).toBe(entry.field);
+    }
+
+    // The writing commit's missing trailer is the same code, named on the commit.
+    const untrailed = createHarness({
+      contract: canonical(baseValue()),
+      writingCommit: { trailer: false },
+    });
+    const untrailedOutcome = lintChange(untrailed.runtime, CHANGE_REF);
+    untrailed.dispose();
+    expect(untrailedOutcome.ok).toBe(false);
+    if (untrailedOutcome.ok) return;
+    expect(untrailedOutcome.code).toBe("change.provenance.missing");
+    expect(untrailedOutcome.field).toBe("<commit>");
+
+    // The paired clean control passes, trailer included.
+    const clean = createHarness({
+      contract: canonical(baseValue()),
+      writingCommit: { trailer: true },
+    });
+    const cleanOutcome = lintChange(clean.runtime, CHANGE_REF);
+    clean.dispose();
+    expect(cleanOutcome.ok).toBe(true);
+  });
+});
+
+describe("TC-LINT-006 a failure exits 1 with no artifact byte, a pass exits 0, both append one non-gating gate.outcome, and a warning keeps the exit", () => {
+  test("a failure exits 1 with no artifact byte, a pass exits 0, both append one non-gating gate.outcome, and a warning keeps the exit", async () => {
+    harness = createHarness({
+      contract: duplicateIdentifier(),
+      measures: { duplicateLineShareMax: 0 },
+    });
+    harness.setHead("sha-fail");
+
+    // 1. The failing run exits 1 with no artifact byte and one envelope finding.
+    const failing = await harness.run(["change", CHANGE_REF]);
+    expect(failing.exitCode).toBe(1);
+    expect(harness.contractBytes()).toBe(duplicateIdentifier());
+    expect(String((failing.envelope?.error as { summary?: unknown })?.summary)).toMatch(
+      /RFIND-[0-9]{2}/,
+    );
+    expect(harness.folderFiles().filter((name) => name.includes("finding"))).toEqual([]);
+
+    // 2. Exactly one non-gating gate.outcome is appended for the failing run.
+    const gateEvents = (): ReturnType<LintHarness["events"]> =>
+      harness === undefined
+        ? []
+        : harness.events().filter((event) => event.kind === "gate.outcome");
+    const afterFailure = gateEvents();
+    expect(afterFailure).toHaveLength(1);
+    expect(afterFailure[0]?.writer).toBe("verify");
+    expect(Object.keys(afterFailure[0]?.payload ?? {}).sort()).toEqual([
+      "gateSet",
+      "gates",
+      "headSha",
+    ]);
+    expect(afterFailure[0]?.payload.gateSet).toBe(LINT_CHANGE_GATE_SET);
+    expect(afterFailure[0]?.payload.headSha).toBe("sha-fail");
+    expect((afterFailure[0]?.payload.gates as readonly unknown[]).length).toBe(9);
+    // The capsule opened once, under the delivered version, and only once.
+    expect(harness.events().filter((event) => event.kind === "capsule.opened")).toHaveLength(1);
+
+    // 3. The passing run exits 0 and appends the same event once.
+    harness.writeContract(canonical(baseValue()));
+    harness.setHead("sha-pass");
+    const passing = await harness.run(["change", CHANGE_REF]);
+    expect(passing.exitCode).toBe(0);
+    const afterPass = gateEvents();
+    expect(afterPass).toHaveLength(2);
+    expect(afterPass[1]?.writer).toBe("verify");
+    expect(afterPass[1]?.payload.headSha).toBe("sha-pass");
+
+    // 4. A warning keeps the exit and never changes the verdict.
+    harness.writeContract(warningContract());
+    harness.setHead("sha-warn");
+    const warning = await harness.run(["change", CHANGE_REF]);
+    expect(warning.exitCode).toBe(0);
+    const warningData = warning.envelope?.data as {
+      readonly verdict?: unknown;
+      readonly warnings?: readonly { readonly kind?: unknown }[];
+    };
+    expect(warningData.verdict).toBe("pass");
+    expect(warningData.warnings?.some((entry) => entry.kind === "measure")).toBe(true);
+
+    // 5. The event adds no kind, bumps no envelope version and adds no alias.
+    const afterWarning = gateEvents();
+    expect(afterWarning).toHaveLength(3);
+    expect(afterWarning.map((event) => event.kind)).toEqual([
+      "gate.outcome",
+      "gate.outcome",
+      "gate.outcome",
+    ]);
+    for (const event of afterWarning) {
+      expect(event.writer).toBe("verify");
+    }
+  });
+});
+
+describe("TC-LINT-005 the clean control never carries a defect code", () => {
+  test("the clean control passes with the five defect fixtures refused", () => {
+    const clean = createHarness();
+    const outcome = lintChange(clean.runtime, CHANGE_REF);
+    clean.dispose();
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.report.verdict).toBe("pass");
+    expect(outcome.report.findings).toEqual([]);
+    for (const finding of outcome.report.findings) {
+      expect(LINT_CHANGE_FAILURE_CODES).toContain(finding.code);
+    }
+  });
+});
