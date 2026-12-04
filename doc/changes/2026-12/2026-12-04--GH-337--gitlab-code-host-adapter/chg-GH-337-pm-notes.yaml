@@ -14,7 +14,7 @@ phases:
   test_planning: { started: null, completed: 2026-12-04T17:48:40.889Z }
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
-  delivery: { started: null, completed: 2026-12-04T18:49:46.457Z }
+  delivery: { started: null, completed: 2026-12-04T20:34:43.220Z }
   system_spec_update: { started: null, completed: 2026-12-04T18:55:33.352Z }
   review_fix: { started: null, completed: 2026-12-04T19:34:21.045Z }
   quality_gates: { started: null, completed: 2026-12-04T19:36:59.536Z }
@@ -1698,4 +1698,64 @@ notes:
       ticket rather than creating one, because the PM may not create tickets
       without owner approval.
     type: info
+    date: "2026-12-04"
+  - text: >-
+      CI on pull request #460 is RED deterministically and delivery was reopened
+      to fix it. Run 47411098746 (job 145314509723, step `Run pnpm test`)
+      reports 14578 pass and 2 fail: TC-GLB-TRAN-010 at
+      gitlab-cli-transport.test.ts:343 and TC-GLB-EXCERPT-003 at
+      gitlab-log-excerpt.test.ts:267, both on
+      `expect(Buffer.byteLength(reference, "utf8")).toBe(26)` with Received 23.
+      The earlier run 47410825555 at head 9876d2c01 failed identically, so it is
+      not flake. The cause is the fixture, not the transport:
+      tests/fixtures/providers/gitlab/log-traces/reference-26-bytes.txt is 26
+      bytes with CRLF in the working tree but its COMMITTED blob is 23 bytes
+      with LF - `git ls-files --eol` reports i/lf w/crlf, the host sets
+      core.autocrlf=input, and no .gitattributes pinned it - so CI checks out
+      the 23-byte blob while our local runs read the stale CRLF working file and
+      pass. `git diff` showed NO diff for that file, because autocrlf normalises
+      on comparison, which is why a clean tree hid the defect from every gate
+      this lane ran.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      CI fix landed at commit 13406bc41448e0e9b7d7170e9f00313dc0f699f1: a new
+      `.gitattributes` carries one narrow rule,
+      `tests/fixtures/providers/gitlab/log-traces/*.txt -text`, pinning the
+      trace fixtures as byte-exact, and the reference fixture was re-added with
+      `git add --renormalize` because a plain add left the 23-byte blob in the
+      index (the entry was stat-clean under autocrlf). Committed proof: `git
+      cat-file -s HEAD:.../reference-26-bytes.txt` reads 26 and `git ls-files
+      --eol` reads i/crlf w/crlf attr/-text. A per-fixture audit confirmed every
+      other trace fixture's committed size already matched its asserted value,
+      so the directory-wide rule pins the class without changing any other
+      file's bytes. Fresh-checkout verification, which is the point: a detached
+      worktree at 13406bc41 created with -c core.autocrlf=true -c core.eol=crlf
+      read the fixture as 26 bytes and ran both suites 40/40, and the scratch
+      worktree was removed afterwards. The aggregate gate at that tree exits 0 -
+      all eighteen stages, 14580 pass / 4 skip / 0 fail over 1706 files. The
+      test was not weakened and no expected byte count moved: the 26-byte CRLF
+      reference is retained because a CRLF body surviving byte-identically is
+      exactly the hazard the original CRLF-rewrite defect exercised.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      A5 conflict recorded for whoever merges second: `.gitattributes` does not
+      exist at the branch base or on main-tools, but the GH-435 branch already
+      carries its own rule set (the contract-file `-diff linguist-generated`
+      rule plus two examples). This change adds a new file and removes or
+      reorders nothing, so the merge will be an add/add conflict that must keep
+      BOTH rule sets.
+    type: risk
+    date: "2026-12-04"
+  - text: >-
+      retro: the CI fix needed three attempts and a re-verification because a
+      concurrent writer reverted two prose notes I had just appended to this
+      ledger while a subagent held the file with `assume-unchanged` for its
+      commit window. The phase state survived; the prose did not, and I only
+      caught it by re-reading the file before committing. Lesson: on a two-lane
+      host, never assume an edit to a shared mutable document survives another
+      agent's commit window - re-read and diff-check it immediately before the
+      commit that should carry it.
+    type: retro
     date: "2026-12-04"
