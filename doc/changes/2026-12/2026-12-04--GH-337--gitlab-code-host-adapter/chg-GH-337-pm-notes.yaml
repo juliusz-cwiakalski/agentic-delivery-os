@@ -10,7 +10,7 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T04:28:44.197Z }
-  specification: { started: null, completed: null }
+  specification: { started: null, completed: 2026-12-04T04:37:27.425Z }
   test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
@@ -126,5 +126,102 @@ notes:
       primitive only; the plan is a chg-GH-337-plan.yaml phased scope
       declaration; the pull request targets main-tools and the lane stops with
       it open, merge authority staying with the owner.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      retro: the resume `sync GH-337` answered `state.write.failed` (exit 2,
+      "the up-to-date record for GH-337 did not land") on its first invocation
+      and landed `outcome=up-to-date consumed=false recorded=true` on the
+      verbatim retry, with no merge and no branch movement either time. A fence
+      lock was present in the project state dir at the moment of failure and
+      gone at the retry; the parallel GH-435 lane and this lane's own
+      dispatch/opencode processes write the same shared ledger. Cost ~2 minutes,
+      no artifact lost. Lesson: on a host running two lanes, a sync or phase
+      write needs one bounded retry, exactly as the GH-415 lane recorded for
+      phase completion.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      retro: `jaiship decisions add GH-337` was refused on every attempt with
+      exit 2 and the identity `fallback.internal` / "the primitive refused" — a
+      platform-category identity that is not among the six the command contract
+      declares (`change.schema.invalid`, `change.file.diverges`,
+      `change.revision.stale`, `change.generation.stale`, `change.lock.busy`,
+      `fallback.invocation`). It refused with `--cites` and with `--due PH-02`,
+      with `--due PH-01`, and with `--json`, so the argument shape is not the
+      cause. The refusal happens after the per-change lock surface is engaged
+      and before any file or ledger record is written: no open-items file was
+      created and the tree stays clean. The two decisions this change carries
+      therefore live as prose notes here and are restated for the specification,
+      which is the duplicate memory the typed store exists to prevent. Not
+      remediated here: the product behaviour belongs to the decisions family,
+      not to the GitLab adapter.
+    type: retro
+    date: "2026-12-04"
+  - text: >-
+      Specification accepted at PM validation (v1.0, chg-GH-337-spec.md, 707
+      lines): 36 acceptance criteria grouped across nine functional capabilities
+      (F-1..F-9), each Given/When/Then with a linked F-/DM-/API-/NFR- id, and a
+      traceability section mapping every ticket task, the ticket acceptance
+      criterion, and the three milestone scenarios (TC-M3-GITLAB-001,
+      TC-M3-PARITY-001, TC-M3-OFFLINE-001) to the criteria that satisfy them.
+      Operation-coverage boundary decided and stated normatively: GitLab
+      supports five code-host operations (read/write-delivery-request,
+      read-pipeline-run, resolve-delivery-thread, merge-delivery-request) and
+      declares five gaps - plan-restriction for the three work-item operations
+      and close-milestone (the provider offers those surfaces; the owner
+      assigned the backlog to GitHub Issues and Jira in OQ-M3-04, so the
+      exclusion is by role, not by provider limitation), and
+      adapter-not-implemented for write-comment, which no owner decision
+      excludes and this change simply does not deliver. Every gap reason is
+      drawn from the closed set and matches the parity cell by construction,
+      satisfying the declaration-agreement clause.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Decision record requirement resolved on the specification's
+      recommendation: exactly one record is required, TDR-0085 "GitLab Adapter
+      CLI-First Transport - One ProviderTransport over `glab api` with a
+      Probe-Gated API Fallback", because the subpath gains a bounded process
+      edge and ADR-0005 routes process access to a reviewed extension. No second
+      record: the change makes no adapter-contract extension - no operation,
+      schema version, carrier, or contract field moves - and the two candidate
+      extensions (`PipelineJob.durationMs` and a job identity) are declined
+      explicitly with their own append-round path recorded. @decision-advisor
+      authors the record; the delivery plan must declare the TDR path and the
+      decision index so the commit primitive stages them.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      OQ-1 resolved as PM with the specification's stated default, because it
+      does not block delivery and the alternative reading is not better
+      supported by the owner's own material. The ticket's acceptance criterion
+      names an end-to-end GitLab delivery; this change owes that path proven
+      OFFLINE end to end through the production clients against a stateful mock
+      tenant (create, update, read, resolve, land, read with exact projections
+      and zero network or child-process activity), plus the parity and
+      conformance evidence. A LIVE end-to-end run is operator-evidenced at the
+      pull request rather than a CI gate, because the delivered live conformance
+      tier is read-only by design and no CI path can create and merge a real
+      merge request; M3's EC-5 evidence wave owns the narrative real-delivery
+      record. The pull request must state this evidence boundary so the reviewer
+      sees it rather than inferring a live run. No owner question raised: the
+      ticket's own conventions and the M3 blueprint's exit-evidence model
+      already divide the two.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Non-extensions the specification binds the plan to, carried forward so the
+      delivery cannot widen them silently: the closed operation set stays at
+      ten; no contract schema version bumps and no migration exists; no carrier
+      kind is added; `PipelineJob` gains neither a job identity nor
+      `durationMs`; `DeliveryRequest` and `DeliveryThread` keep their field sets
+      and no discussion body enters the contract; no configuration key, settings
+      type, or file format is added; no per-request failover and no `cli-only`
+      mode; no force, bypass, auto-merge, merge queue, rebase, merge-commit, or
+      provider-side source-branch deletion is representable; the live tier stays
+      read-only; and a later GitLab backlog capability must reopen the role
+      decision behind `plan-restriction` rather than flipping a gap reason
+      inside a code-host change.
     type: info
     date: "2026-12-04"
