@@ -1,0 +1,106 @@
+/**
+ * TC-CLI-003 — `contract revise` records a reason and supersedes without
+ * renumbering (AC-F2-3, AC-G1-6, DM-1, DM-3).
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  CHANGE_REF,
+  createHarness,
+  type Harness,
+  invoke,
+  storedContract,
+  writeForm,
+} from "../fixtures/contract/write/harness";
+
+const WITH_DECISION = [
+  'schemaVersion: "change.contract.v1"',
+  `changeRef: "${CHANGE_REF}"`,
+  "revision: 3",
+  'generatedBy: "contract set@0.1.0"',
+  'title: "the probe change"',
+  'kind: "feature"',
+  "goal:",
+  '  statement: "the probe change"',
+  "  docs: none",
+  "  scope:",
+  '    in: ["the probe"]',
+  "  nonGoals: []",
+  "criteria:",
+  '  - {id: "AC-01", type: "example", statement: "the first criterion"}',
+  "facts: []",
+  "decisions:",
+  "  taken:",
+  '    - {id: "DEC-01", question: "which path?", choice: "the short one",',
+  '       why: "it is shorter", consequences: ["less code"], status: "accepted"}',
+  "  openQuestions: []",
+  "proofs: {obligations: [], tests: []}",
+  "work:",
+  "  phases:",
+  '    - {id: "PH-01", title: "deliver the probe", goal: "it lands", criteria: ["AC-01"],',
+  '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
+  "       handover: {required: false, nextInputs: []}}",
+  "flags: {active: [], removed: [], risks: []}",
+  "",
+].join("\n");
+
+let harness: Harness | undefined;
+afterEach(() => {
+  harness?.dispose();
+  harness = undefined;
+});
+
+describe("TC-CLI-003 contract revise records a reason and supersedes without renumbering", () => {
+  test("contract revise records a reason and supersedes without renumbering", async () => {
+    const target = createHarness({ contract: WITH_DECISION });
+    harness = target;
+    const form = writeForm(
+      target,
+      "revise.yaml",
+      `{section: "decisions", supersedes: "DEC-01", item:
+  {question: "which path?", choice: "the long one", why: "it lasts",
+   consequences: ["more code"], status: "accepted"}}
+`,
+    );
+
+    const revised = await invoke(
+      target,
+      [
+        "revise",
+        CHANGE_REF,
+        "--reason",
+        "tighten the predicate",
+        "--finding",
+        "RFIND-04",
+        "--from-file",
+        form,
+      ],
+      {
+        "--reason": "tighten the predicate",
+        "--finding": "RFIND-04",
+        "--from-file": form,
+        "--role": "contract-author",
+      },
+    );
+    expect(revised.arm).toBe("contract");
+    expect(revised.revision).toBe(4);
+    expect(revised.allocations).toEqual([{ prefix: "DEC", id: "DEC-02" }]);
+
+    const document = storedContract(target);
+    expect(document.decisions.taken.map((decision) => decision.id)).toEqual(["DEC-01", "DEC-02"]);
+    expect(document.decisions.taken[0]?.status).toBe("superseded");
+    expect(document.decisions.taken[1]?.choice).toBe("the long one");
+    const event = target.events().find((entry) => entry.kind === "contract.written");
+    expect(String(event?.payload.reason)).toContain("tighten the predicate");
+    expect(String(event?.payload.reason)).toContain("RFIND-04");
+
+    // A revise without --reason is refused before any write.
+    const hashBefore = target.treeHash();
+    const refused = await invoke(target, ["revise", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect((refused.error as { code?: string } | undefined)?.code).toBe("fallback.invocation");
+    expect(target.treeHash()).toBe(hashBefore);
+    expect(target.commits).toHaveLength(1);
+  });
+});

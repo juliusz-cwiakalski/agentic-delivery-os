@@ -6,6 +6,14 @@
 export { CEREMONY_HUMAN_BOUNDS, renderCeremonyText } from "./ceremony-text.js";
 export { renderCommitHuman } from "./commit-text.js";
 export {
+  CONTRACT_SHOW_MAX_LINES,
+  type ContractIdentifierRow,
+  contractFormTemplate,
+  renderContractFormText,
+  renderContractIdsText,
+  renderContractShowText,
+} from "./contract-text.js";
+export {
   renderDispatchAttemptsText,
   renderDispatchHandoverText,
   renderDispatchResolveText,

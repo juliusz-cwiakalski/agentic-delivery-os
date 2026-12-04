@@ -28,14 +28,14 @@ const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };
 
-describe("TC-INST-100 the composed set is exactly 34 by name and order", () => {
+describe("TC-INST-100 the composed set is exactly 35 by name and order", () => {
   test("sync is last with state and decisions immediately before it and install seventh-from-last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(34);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(35);
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("sync");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("push");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("provider");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("loop");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("install");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("push");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-6)).toBe("provider");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-7)).toBe("loop");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-8)).toBe("install");
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "install")).toHaveLength(1);
     expect([...PROMPT_REQUIRED_COMMANDS]).toEqual([
       "status",
@@ -71,6 +71,7 @@ describe("TC-INST-100 the composed set is exactly 34 by name and order", () => {
       "push",
       "state",
       "decisions",
+      "contract",
       "sync",
     ]);
   });
@@ -83,12 +84,12 @@ describe("TC-INST-100 the composed set is exactly 34 by name and order", () => {
       for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
       for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
       if (actual.at(-1) !== "sync") failures.push("tail is not sync");
-      if (actual.at(-4) !== "push") failures.push("push is not immediately before state");
-      if (actual.at(-3) !== "state") failures.push("state is not immediately before decisions");
-      if (actual.at(-2) !== "decisions") failures.push("decisions is not immediately before sync");
-      if (actual.at(-5) !== "provider") failures.push("provider is not immediately before push");
-      if (actual.at(-6) !== "loop") failures.push("loop is not immediately before provider");
-      if (actual.at(-7) !== "install") failures.push("install is not immediately before loop");
+      if (actual.at(-5) !== "push") failures.push("push is not immediately before state");
+      if (actual.at(-4) !== "state") failures.push("state is not immediately before decisions");
+      if (actual.at(-3) !== "decisions") failures.push("decisions is not immediately before sync");
+      if (actual.at(-6) !== "provider") failures.push("provider is not immediately before push");
+      if (actual.at(-7) !== "loop") failures.push("loop is not immediately before provider");
+      if (actual.at(-8) !== "install") failures.push("install is not immediately before loop");
       return failures;
     };
     expect(comparator([...PROMPT_REQUIRED_COMMANDS])).toEqual([]);

@@ -48,7 +48,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-434 appends the typed working-state and decisions families before the tail.
   "state",
   "decisions",
-  // GH-412 appends the lane's sync as the thirty-second and last.
+  // GH-435 appends the contract family as the thirty-fourth, before the tail.
+  "contract",
+  // GH-412 appends the lane's sync as the thirty-fifth and last.
   "sync",
 ] as const;
 

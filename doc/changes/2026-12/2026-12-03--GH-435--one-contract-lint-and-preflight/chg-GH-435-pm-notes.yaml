@@ -862,3 +862,19 @@ notes:
       phase 13's population."
     type: info
     date: "2026-12-03"
+  - text: "Plan phase 3 boundary remediation (delivery), commit
+      fb7a5167e015b8f8b8fcae95622a865bf2d9b808: the whole battery found three
+      exact-chain pins the plan did not list beside the seven it did. Two are in
+      the gate layer: tests/gate/gate-wiring-invariants.test.ts pinned the
+      aggregate at eighteen steps and tests/gate/changeset-precheck-wiring.test.ts
+      pinned it at eighteen with a seventeen-entry `without` list and a pinned
+      copy of the other file's assertion string. All three move by exactly the
+      one inserted member (19 steps, 18-entry list, 19 in the copied string);
+      no assertion was deleted and the order assertions are untouched. The third
+      full-battery failure was the pair above; after the fix the whole battery is
+      0 fail, 14,362 tests across 1,698 files (4 skipped), and the affected-run
+      declaration selected the whole battery because tests/fixtures/** is
+      deliberately unplaced. The two paths are disclosed scope entries: the plan
+      declared the chain pins in tests/checks only."
+    type: info
+    date: "2026-12-03"

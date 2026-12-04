@@ -63,6 +63,8 @@ const pageFor = (command: string): string => {
   // stays byte-unchanged.
   if (command === "state") return `${M6_PAGE_ROOT}/state.md`;
   if (command === "decisions") return `${M6_PAGE_ROOT}/decisions.md`;
+  // GH-435: the contract family documents itself in the same M6 root.
+  if (command === "contract") return `${M6_PAGE_ROOT}/contract.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

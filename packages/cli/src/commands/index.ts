@@ -26,10 +26,6 @@ export type {
   ChangeArmWrite,
 } from "./blockers.js";
 export { createBlockersCommandDefinition } from "./blockers.js";
-export type { DecisionsCommandRuntime } from "./decisions.js";
-export { createDecisionsCommandDefinition } from "./decisions.js";
-export type { StateCommandRuntime } from "./state.js";
-export { createStateCommandDefinition } from "./state.js";
 export type {
   BoardCommandRuntime,
   BoardRepositoryLoad,
@@ -44,12 +40,20 @@ export type {
   CeremonyCommandRuntime,
 } from "./ceremony.js";
 export { ceremonyErrorKind, createCeremonyCommandDefinition } from "./ceremony.js";
+export type { ClonesCommandRuntime, ClonesRuntimeRead } from "./clones.js";
+export { createClonesCommandDefinition } from "./clones.js";
 export type { CloseoutCommandRuntime } from "./closeout.js";
 export { createCloseoutCommandDefinition } from "./closeout.js";
 export type { CommitCommandRuntime, CommitContext } from "./commit.js";
 export { createCommitCommandDefinition } from "./commit.js";
 export type { ConfigCommandRuntime } from "./config.js";
 export { createConfigCommandDefinition } from "./config.js";
+export type {
+  ContractCommandRuntime,
+  ContractReadResult,
+  ContractRevisionRecord,
+} from "./contract.js";
+export { createContractCommandDefinition } from "./contract.js";
 export type { CoordinatorCommandRuntime } from "./coordinator.js";
 export { createCoordinatorCommandDefinition } from "./coordinator.js";
 export type {
@@ -67,6 +71,8 @@ export type { DaemonCommandRuntime } from "./daemon.js";
 export { createDaemonCommandDefinition } from "./daemon.js";
 export type { DbCommandRuntime } from "./db.js";
 export { createDbCommandDefinition } from "./db.js";
+export type { DecisionsCommandRuntime } from "./decisions.js";
+export { createDecisionsCommandDefinition } from "./decisions.js";
 export type {
   DispatchAttemptsRuntime,
   DispatchCommandRuntime,
@@ -110,6 +116,11 @@ export type {
 export { createPhaseCommandDefinition } from "./phase.js";
 export type { PlanCommandRuntime } from "./plan.js";
 export { createPlanCommandDefinition } from "./plan.js";
+export {
+  createProductsCommandDefinition,
+  type ProductsCommandRuntime,
+  type ProductsRuntimeRead,
+} from "./products.js";
 export type {
   ProjectGroupRuntimeRead,
   ProjectsCommandRuntime,
@@ -120,7 +131,6 @@ export type { ProviderCommandRuntime } from "./provider.js";
 export { createProviderCommandDefinition } from "./provider.js";
 export type { PushCommandRuntime } from "./push.js";
 export { createPushCommandDefinition } from "./push.js";
-export { createSyncCommandDefinition, type SyncCommandRuntime } from "./sync.js";
 export type {
   QueueCommandRuntime,
   QueueReadyCommandRuntime,
@@ -138,19 +148,15 @@ export {
 } from "./queue.js";
 export type { ReposCommandRuntime, ReposRuntimeRead } from "./repos.js";
 export { createReposCommandDefinition } from "./repos.js";
-export { createClonesCommandDefinition } from "./clones.js";
-export {
-  createProductsCommandDefinition,
-  type ProductsCommandRuntime,
-  type ProductsRuntimeRead,
-} from "./products.js";
-export type { ClonesCommandRuntime, ClonesRuntimeRead } from "./clones.js";
 export type { RetroCommandRuntime } from "./retro.js";
 export { createRetroCommandDefinition } from "./retro.js";
 export type { SpendCommandRuntime } from "./spend.js";
 export { createSpendCommandDefinition } from "./spend.js";
+export type { StateCommandRuntime } from "./state.js";
+export { createStateCommandDefinition } from "./state.js";
 export type { StatusCommandRuntime } from "./status.js";
 export { createStatusCommandDefinition } from "./status.js";
+export { createSyncCommandDefinition, type SyncCommandRuntime } from "./sync.js";
 export type {
   VerifyCommandRuntime,
   VerifyPmNotesRead,

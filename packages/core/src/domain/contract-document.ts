@@ -422,6 +422,21 @@ export const parseContractDocument = (
     };
   }
 
+  return parseContractValue(parsed.value, options);
+};
+
+/**
+ * Validate an already-decoded contract value.
+ *
+ * The write path composes its next document as plain data and hands it here, so
+ * the one parser is the only shape authority: a write never carries a second
+ * schema of its own.
+ */
+export const parseContractValue = (
+  value: unknown,
+  options: ContractParseOptions = {},
+): ContractParseResult => {
+  const parsed = { ok: true as const, value };
   const validator = createValidator();
   const root = validator.object(
     parsed.value,

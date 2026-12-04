@@ -67,6 +67,17 @@ export {
   runtimePlatform,
 } from "./config-source.js";
 export {
+  type ContractFileStoreOptions,
+  contractFileName,
+  createContractFileStore,
+} from "./contract.js";
+export {
+  type LegacyFolderCandidate,
+  type LegacyFolderResolution,
+  readLegacyArtifact,
+  resolveLegacyChangeFolder,
+} from "./contract-legacy.js";
+export {
   type AffectedRepositoryTarget,
   affectedRepositoryTargets,
   copyDecisionRecords,
@@ -239,12 +250,6 @@ export {
   type WorkspaceScanFileSystem,
   type WorkspaceScanMember,
 } from "./workspace-scan.js";
-export {
-  type LegacyFolderCandidate,
-  type LegacyFolderResolution,
-  readLegacyArtifact,
-  resolveLegacyChangeFolder,
-} from "./contract-legacy.js";
 export {
   type ParsedConfig,
   parseConfigYaml,

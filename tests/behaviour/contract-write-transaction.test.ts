@@ -1,0 +1,101 @@
+/**
+ * TC-WRITE-001 — the contract write runs the delivered transaction order with
+ * one write path (AC-F7-1, AC-G1-8, NFR-1, DEC-4).
+ *
+ * The case drives the real `contract` command definition over the real store
+ * adapter, the real capsule producer and a recording commit primitive, and it
+ * asserts the one ordered outcome: one commit, the declared staged set and the
+ * report. A structural half asserts there is no second write path.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
+import {
+  CHANGE_REF,
+  CONTRACT_V1,
+  createHarness,
+  type Harness,
+  storedContract,
+} from "../fixtures/contract/write/harness";
+
+const ROOT = process.cwd();
+const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
+
+let harness: Harness | undefined;
+afterEach(() => {
+  harness?.dispose();
+  harness = undefined;
+});
+
+const invoke = async (
+  target: Harness,
+  argv: readonly string[],
+  flags: Readonly<Record<string, string | true>>,
+): Promise<Record<string, unknown>> => {
+  const definition = createContractCommandDefinition(target.command);
+  const outcome = await definition.handler({
+    command: "contract",
+    positionals: argv,
+    flags,
+    argv: ["contract", ...argv],
+    brand: { binaryName: "jaiship" },
+  } as never);
+  return outcome as Record<string, unknown>;
+};
+
+describe("TC-WRITE-001 the contract write runs the delivered transaction order with one write path", () => {
+  test("the contract write runs the delivered transaction order with one write path", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const itemPath = join(target.root, "item.yaml");
+    writeFileSync(
+      itemPath,
+      '{section: "criteria", item: {type: "example", statement: "the third criterion"}}\n',
+      "utf8",
+    );
+
+    const outcome = await invoke(
+      target,
+      ["add", CHANGE_REF, "--section", "criteria", "--from-file", itemPath],
+      { "--section": "criteria", "--from-file": itemPath, "--role": "contract-author" },
+    );
+
+    // One write, one commit through the delivered primitive.
+    expect(outcome.arm).toBe("contract");
+    expect(target.commits).toHaveLength(1);
+    const commit = target.commits[0];
+    expect(commit?.files).toEqual([
+      join(target.root, target.folder, "chg-GH-901-contract.yaml"),
+      join(target.root, target.folder, "events.jsonl"),
+    ]);
+    expect(commit?.subject).toContain(CHANGE_REF);
+
+    // The report names the revision, the generation, the commit and the verdict.
+    expect(outcome.revision).toBe(2);
+    expect(String(outcome.generation)).toMatch(/^gen-[a-f0-9]{16}$/u);
+    expect(outcome.commitSha).toBe("commit-1");
+    expect(outcome.replayed).toBe(false);
+    expect(outcome.nextCommand).toContain("contract");
+
+    // The stored document carries the allocated identifier and the one event.
+    const document = storedContract(target);
+    expect(document.criteria.map((criterion) => criterion.id)).toEqual(["AC-01", "AC-02", "AC-03"]);
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
+  });
+
+  test("the change modules import the delivered transaction and expose no second write function", () => {
+    const writePath = read("packages/core/src/domain/contract-write.ts");
+    expect(writePath).toContain("runTypedChangeWrite");
+    expect(writePath).not.toContain("writeFileSync");
+    expect(writePath).not.toContain("spawnSync");
+    expect(writePath).not.toContain("execSync");
+    const command = read("packages/cli/src/commands/contract.ts");
+    expect(command).not.toContain("node:fs");
+    expect(command).not.toContain("child_process");
+    // One transaction surface: the module imports the delivered runner, not a copy.
+    expect(read("packages/core/src/domain/change-write-transaction.ts")).toContain(
+      "export const runTypedChangeWrite",
+    );
+  });
+});

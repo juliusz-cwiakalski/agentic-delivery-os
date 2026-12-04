@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "contract-events.fixture.v1",
+  "contractWritten": {
+    "writer": "contract",
+    "required": ["reason", "revision", "sections", "throughCommand"],
+    "optional": []
+  },
+  "changeClassified": {
+    "writer": "contract",
+    "required": ["flag", "reason"],
+    "optional": ["changeRef", "reference"]
+  }
+}

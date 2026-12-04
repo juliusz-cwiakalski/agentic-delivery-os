@@ -1,0 +1,1096 @@
+/**
+ * The contract write path (GH-435 F-2, F-7; AC-F2-1..AC-F2-7, AC-F7-1..AC-F7-4,
+ * AC-F10-1).
+ *
+ * Every write runs the delivered typed-write transaction, unchanged in order:
+ * resolve, lock, the idempotency receipt, the committed-blob comparison, the
+ * expected revision and generation, the role, whole-file validation, the
+ * canonical rename, the one declared event, stage-only-the-written-file, the
+ * delivered commit primitive, the report. This module supplies the contract's
+ * document hooks and its refusals; it holds no second write path, no second
+ * schema and no second commit.
+ *
+ * The idempotency receipt is read from the state store, not from the file: the
+ * contract schema declares no receipt field, so the applied key's event is the
+ * receipt and a replay returns the recorded result with no second revision and
+ * no second event.
+ */
+import {
+  type CapsuleEventKind,
+  CHANGE_WRITER_ROLES,
+  type ChangeLockPort,
+  type ChangeRegisterGrammar,
+  type ChangeRepositoryPort,
+  type ChangeStoreLocation,
+  type ChangeWriterRole,
+  CONTRACT_FLAGS,
+  CONTRACT_MAX_BYTES,
+  CONTRACT_OWNER_FLAGS,
+  CONTRACT_PM_REMOVABLE_FLAGS,
+  CONTRACT_SCHEMA_ID,
+  CONTRACT_SECTIONS,
+  type ContractDocument,
+  type ContractFailure,
+  type ContractFileStore,
+  type ContractMilestoneExpectation,
+  type ContractSection,
+} from "#contracts";
+import { deriveCapsuleEventKey } from "./capsule.js";
+import type { ChangeScannedString } from "./change-open-items.js";
+import {
+  type ChangeCapsulePort,
+  type ChangeGenerationFacts,
+  type ChangeTransactionRefusal,
+  type ChangeWriteHooks,
+  runTypedChangeWrite,
+} from "./change-write-transaction.js";
+import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
+import type { ContractYamlPort } from "./contract-document.js";
+import {
+  checkContractBytes,
+  emitContractDocument,
+  parseContractValue,
+} from "./contract-document.js";
+import { allocateIdentifiers, type ContractIdentifierMapping } from "./contract-identifiers.js";
+
+/** The four writing verbs (F-2). */
+export const CONTRACT_WRITE_VERBS = ["set", "add", "revise", "classify"] as const;
+
+/** One writing verb. */
+export type ContractWriteVerb = (typeof CONTRACT_WRITE_VERBS)[number];
+
+/**
+ * The rights over each section (AC-F2-6).
+ *
+ * Only the contract author writes `proofs`; the acceptance author writes the
+ * criteria it accepts; the PM and the owner classify. An undeclared role is
+ * `change.schema.invalid` (the transaction's step 8) and a declared role
+ * without rights over the section is `change.role.forbidden`.
+ */
+export const CONTRACT_SECTION_ROLES: Readonly<
+  Record<ContractSection, readonly ChangeWriterRole[]>
+> = {
+  goal: ["contract-author"],
+  criteria: ["contract-author", "acceptance-author"],
+  facts: ["contract-author"],
+  decisions: ["contract-author"],
+  proofs: ["contract-author"],
+  work: ["contract-author"],
+  flags: ["contract-author", "pm", "owner"],
+};
+
+/** The sections `contract set` writes when it carries no `--section`. */
+export const CONTRACT_AUTHOR_SECTIONS: readonly ContractSection[] = [
+  "goal",
+  "criteria",
+  "facts",
+  "decisions",
+  "proofs",
+  "work",
+];
+
+/** The section a verb writes when the invocation names none. */
+export const contractSectionsOf = (request: ContractWriteRequest): readonly ContractSection[] => {
+  if (request.verb === "classify") return ["flags"];
+  if (request.section !== undefined) {
+    return (CONTRACT_SECTIONS as readonly string[]).includes(request.section)
+      ? [request.section as ContractSection]
+      : [];
+  }
+  return CONTRACT_AUTHOR_SECTIONS;
+};
+
+/** One write form: the decoded `--from-file` value. */
+export type ContractWriteForm = {
+  readonly section?: string;
+  readonly list?: string;
+  readonly item?: unknown;
+  readonly items?: readonly unknown[];
+  readonly supersedes?: string;
+  readonly document?: unknown;
+};
+
+/** The evidence a classification cites (DEC-17). */
+export type ContractClassifyEvidence = {
+  readonly hasVfact: (changeRef: string, id: string) => boolean;
+  readonly hasOwnerAnswer: (changeRef: string, flag: string) => boolean;
+};
+
+/** One contract write. Every dependency is injected; nothing is ambient. */
+export type ContractWriteRequest = {
+  readonly changeRef: string;
+  readonly role: ChangeWriterRole;
+  readonly verb: ContractWriteVerb;
+  readonly idempotencyKey: string;
+  readonly generatedBy: string;
+  readonly expectedRevision?: number;
+  readonly expectedGeneration?: string;
+  readonly section?: string;
+  readonly itemId?: string;
+  readonly reason?: string;
+  readonly finding?: string;
+  readonly confirm?: readonly string[];
+  readonly remove?: readonly string[];
+  readonly form?: ContractWriteForm;
+};
+
+/** The runtime the contract write consumes. */
+export type ContractWriteRuntime = {
+  readonly store: ContractFileStore;
+  readonly repository: ChangeRepositoryPort;
+  readonly yaml: ContractYamlPort;
+  readonly grammar: ChangeRegisterGrammar;
+  readonly lockPath: (changeRef: string) => string;
+  readonly lock: {
+    readonly port: ChangeLockPort;
+    readonly sleep: (milliseconds: number) => void;
+    readonly maxAttempts?: number;
+    readonly retryMs?: number;
+    readonly stalenessMs?: number;
+  };
+  readonly generationFacts: (folder: string) => ChangeGenerationFacts;
+  readonly capsule: ChangeCapsulePort & {
+    readonly eventKeys: (folder: string) => readonly string[];
+  };
+  readonly milestone?: ContractMilestoneExpectation;
+  readonly evidence?: ContractClassifyEvidence;
+  /** The delivered secret scan over one persisted string; true means a hit. */
+  readonly secretScan?: (value: string) => boolean;
+};
+
+/** The successful write's report: the transaction's facts plus the write's own. */
+export type ContractWriteReport = {
+  readonly changeRef: string;
+  readonly file: string;
+  readonly commitSha?: string;
+  readonly revisionBefore: number;
+  readonly revisionAfter: number;
+  readonly generationBefore: string;
+  readonly generationAfter: string;
+  readonly idempotencyKey: string;
+  readonly lintVerdict: "clean";
+  readonly replayed: boolean;
+  readonly role: ChangeWriterRole;
+  readonly sections: readonly string[];
+  readonly nextCommand: string;
+  readonly allocations: readonly {
+    readonly prefix: string;
+    readonly id: string;
+  }[];
+  readonly aliases: Readonly<Record<string, string>>;
+};
+
+/** One refusal: one declared code, the observed value, the existing ids, the next command. */
+export type ContractWriteRefusal = {
+  readonly ok: false;
+  readonly code: string;
+  readonly detail: string;
+  readonly field?: string;
+  readonly observedRevision?: number;
+  readonly observedGeneration?: string;
+  readonly existing?: readonly string[];
+  readonly finding?: string;
+  readonly nextCommand: string;
+  readonly writtenBytes: 0;
+};
+
+/** The write outcome. */
+export type ContractWriteOutcome =
+  | { readonly ok: true; readonly report: ContractWriteReport; readonly document: ContractDocument }
+  | ContractWriteRefusal;
+
+/** The deterministic mechanical finding the envelope returns (DM-4). */
+export const mechanicalFinding = (input: {
+  readonly check: string;
+  readonly subject: string;
+  readonly section: string;
+}): string => {
+  const digest = deriveCapsuleEventKey([input.check, input.subject, input.section]);
+  const value = (Number.parseInt(digest.slice(0, 4), 16) % 89) + 1;
+  return `RFIND-${String(value).padStart(2, "0")}`;
+};
+
+const refusal = (
+  code: string,
+  detail: string,
+  nextCommand: string,
+  extra: Partial<
+    Pick<
+      ContractWriteRefusal,
+      "field" | "observedRevision" | "observedGeneration" | "existing" | "finding"
+    >
+  > = {},
+): ContractWriteRefusal => ({ ok: false, code, detail, nextCommand, writtenBytes: 0, ...extra });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const line = (value: unknown): string | undefined =>
+  typeof value === "string" && value.length > 0 && !value.includes("\n") ? value : undefined;
+
+/** The list a section's items live in (the form may name a second list). */
+export const contractListPath = (
+  section: ContractSection,
+  list: string | undefined,
+): readonly string[] | undefined => {
+  if (section === "criteria" || section === "facts") return [section];
+  if (section === "decisions") {
+    if (list === "openQuestions") return ["decisions", "openQuestions"];
+    return ["decisions", "taken"];
+  }
+  if (section === "proofs") {
+    if (list === "tests") return ["proofs", "tests"];
+    return ["proofs", "obligations"];
+  }
+  if (section === "work") return ["work", "phases"];
+  if (section === "flags") {
+    if (list === "risks") return ["flags", "risks"];
+    return ["flags", "active"];
+  }
+  if (section === "goal") {
+    if (list === "interfaces") return ["goal", "scope", "interfaces"];
+    return ["goal", "nonGoals"];
+  }
+  return undefined;
+};
+
+/** The prefix a section's created items carry. */
+export const contractSectionPrefix = (
+  section: ContractSection,
+  list: string | undefined,
+): string | undefined => {
+  if (section === "criteria") return "AC";
+  if (section === "facts") return "VFACT";
+  if (section === "decisions") return list === "openQuestions" ? "OQ" : "DEC";
+  if (section === "proofs") return list === "tests" ? "TC" : "PROOF";
+  if (section === "work") return "PH";
+  if (section === "flags") return list === "risks" ? "RSK" : undefined;
+  if (section === "goal") return list === "interfaces" ? "API" : "NG";
+  return undefined;
+};
+
+const readPath = (root: unknown, path: readonly string[]): unknown => {
+  let current = root;
+  for (const key of path) {
+    if (!isRecord(current)) return undefined;
+    current = current[key];
+  }
+  return current;
+};
+
+const writePath = (
+  root: Record<string, unknown>,
+  path: readonly string[],
+  value: unknown,
+): void => {
+  let current = root;
+  for (const [index, key] of path.entries()) {
+    if (index === path.length - 1) {
+      current[key] = value;
+      return;
+    }
+    const next = current[key];
+    if (!isRecord(next)) current[key] = {};
+    const child = current[key];
+    if (!isRecord(child)) return;
+    current = child;
+  }
+};
+
+/** Every stored identifier of a change-local kind, in document order. */
+export const collectContractIdentifiers = (document: ContractDocument): readonly string[] => {
+  const ids: string[] = [];
+  const push = (value: unknown): void => {
+    if (!isRecord(value)) return;
+    const id = line(value.id);
+    if (id !== undefined) ids.push(id);
+  };
+  for (const criterion of document.criteria) push(criterion);
+  for (const fact of document.facts) push(fact);
+  for (const decision of document.decisions.taken) push(decision);
+  for (const question of document.decisions.openQuestions) push(question);
+  for (const obligation of document.proofs.obligations) push(obligation);
+  for (const test of document.proofs.tests) push(test);
+  for (const phase of document.work.phases) push(phase);
+  for (const risk of document.flags.risks) push(risk);
+  for (const nonGoal of document.goal.nonGoals) push(nonGoal);
+  for (const item of document.goal.scope.interfaces) push(item);
+  return ids;
+};
+
+const failure = (code: string, field: string, detail: string): ContractFailure => ({
+  code: code as ContractFailure["code"],
+  field,
+  detail,
+});
+
+/** The write form's own shape, refused before anything is merged. */
+export const parseContractWriteForm = (
+  value: unknown,
+):
+  | { readonly ok: true; readonly form: ContractWriteForm }
+  | { readonly ok: false; readonly failures: readonly ContractFailure[] } => {
+  if (value === undefined) return { ok: true, form: {} };
+  if (!isRecord(value)) {
+    return {
+      ok: false,
+      failures: [failure("change.schema.invalid", "form", "the form is a mapping")],
+    };
+  }
+  const failures: ContractFailure[] = [];
+  const section = value.section === undefined ? undefined : line(value.section);
+  if (value.section !== undefined && section === undefined) {
+    failures.push(
+      failure("change.schema.invalid", "form.section", "expected a one-line section id"),
+    );
+  }
+  const list = value.list === undefined ? undefined : line(value.list);
+  if (value.list !== undefined && list === undefined) {
+    failures.push(failure("change.schema.invalid", "form.list", "expected a one-line list name"));
+  }
+  const supersedes = value.supersedes === undefined ? undefined : line(value.supersedes);
+  if (value.supersedes !== undefined && supersedes === undefined) {
+    failures.push(
+      failure("change.schema.invalid", "form.supersedes", "expected a one-line identifier"),
+    );
+  }
+  let items: readonly unknown[] | undefined;
+  if (value.items !== undefined) {
+    if (!Array.isArray(value.items)) {
+      failures.push(failure("change.schema.invalid", "form.items", "expected a list"));
+    } else {
+      items = value.items;
+    }
+  }
+  if (failures.length > 0) return { ok: false, failures };
+  return {
+    ok: true,
+    form: {
+      ...(section === undefined ? {} : { section }),
+      ...(list === undefined ? {} : { list }),
+      ...(supersedes === undefined ? {} : { supersedes }),
+      ...(value.item === undefined ? {} : { item: value.item }),
+      ...(items === undefined ? {} : { items }),
+      ...(value.document === undefined ? {} : { document: value.document }),
+    },
+  };
+};
+
+const itemsOf = (form: ContractWriteForm): readonly unknown[] => {
+  if (form.items !== undefined) return form.items;
+  if (form.item !== undefined) return [form.item];
+  return [];
+};
+
+const withId = (item: unknown, id: string): Record<string, unknown> =>
+  isRecord(item) ? { ...item, id } : { id };
+
+const knownId = (item: unknown): string | undefined => (isRecord(item) ? line(item.id) : undefined);
+
+/** The next allowed command a write or a refusal prints (AC-F2-7). */
+export const contractNextCommand = (input: {
+  readonly verb: ContractWriteVerb;
+  readonly changeRef: string;
+}): string =>
+  input.verb === "classify"
+    ? `contract show ${input.changeRef}`
+    : `contract ids ${input.changeRef}`;
+
+type MutationResult =
+  | {
+      readonly ok: true;
+      readonly document: ContractDocument;
+      readonly mapping: ContractIdentifierMapping;
+      readonly sections: readonly string[];
+      readonly event: {
+        readonly kind: CapsuleEventKind;
+        readonly payload: Readonly<Record<string, unknown>>;
+      };
+    }
+  | { readonly ok: false; readonly failures: readonly ContractFailure[] };
+
+const emptyDocumentValue = (input: {
+  readonly changeRef: string;
+  readonly generatedBy: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly milestone?: string;
+}): Record<string, unknown> => ({
+  schemaVersion: "change.contract.v1",
+  changeRef: input.changeRef,
+  revision: 1,
+  generatedBy: input.generatedBy,
+  title: input.title,
+  kind: input.kind,
+  ...(input.milestone === undefined ? {} : { milestone: input.milestone }),
+  goal: { statement: input.title, docs: "none", scope: { in: [], interfaces: [] }, nonGoals: [] },
+  criteria: [],
+  facts: [],
+  decisions: { taken: [], openQuestions: [] },
+  proofs: { obligations: [], tests: [] },
+  work: { phases: [] },
+  flags: { active: [], removed: [], risks: [] },
+});
+
+/** Merge one section of the form into the plain document value. */
+const mergeSource = (request: ContractWriteRequest): unknown => {
+  const form = request.form ?? {};
+  if (request.verb === "set") return form.document ?? form.item ?? undefined;
+  return undefined;
+};
+
+/**
+ * Compose the next contract value from the stored document and the request.
+ *
+ * Plain data in, plain data out; the delivered parser is the only validator, so
+ * a write cannot carry a second schema.
+ */
+const mergeContractValue = (
+  current: ContractDocument | undefined,
+  stored: Record<string, unknown> | undefined,
+  request: ContractWriteRequest,
+  grammar: ChangeRegisterGrammar,
+  milestone: ContractMilestoneExpectation,
+  evidence: ContractClassifyEvidence | undefined,
+): MutationResult => {
+  const failures: ContractFailure[] = [];
+  let value: Record<string, unknown>;
+  const reason = request.reason ?? `${request.verb} write`;
+
+  if (request.verb === "set") {
+    const source = mergeSource(request);
+    if (!isRecord(source)) {
+      return {
+        ok: false,
+        failures: [failure("change.schema.invalid", "form", "the set form is a mapping")],
+      };
+    }
+    const base = current === undefined ? {} : (stored ?? {});
+    value = {
+      ...emptyDocumentValue({
+        changeRef: request.changeRef,
+        generatedBy: request.generatedBy,
+        title: line(source.title) ?? "the change contract",
+        kind: line(source.kind) ?? "feature",
+        ...(line(source.milestone) === undefined
+          ? {}
+          : { milestone: line(source.milestone) as string }),
+      }),
+      ...base,
+      schemaVersion: "change.contract.v1",
+      changeRef: request.changeRef,
+      revision: current === undefined ? 1 : current.revision + 1,
+      generatedBy: request.generatedBy,
+      ...(line(source.title) === undefined ? {} : { title: source.title }),
+      ...(line(source.kind) === undefined ? {} : { kind: source.kind }),
+      ...(source.milestone === undefined ? {} : { milestone: source.milestone }),
+    };
+    for (const section of CONTRACT_SECTIONS) {
+      if (source[section] !== undefined) value[section] = source[section];
+    }
+    if (source.notes !== undefined) value.notes = source.notes;
+    const parsed = parseContractValue(value, { milestone });
+    if (!parsed.ok) return { ok: false, failures: parsed.failures };
+    return {
+      ok: true,
+      document: parsed.document,
+      mapping: { idempotencyKey: request.idempotencyKey, allocations: [], aliases: {} },
+      sections: CONTRACT_SECTIONS.filter((section) => source[section] !== undefined),
+      event: {
+        kind: "contract.written",
+        payload: {
+          revision: parsed.document.revision,
+          sections: CONTRACT_SECTIONS.filter((section) => source[section] !== undefined),
+          reason,
+          throughCommand: "set",
+        },
+      },
+    };
+  }
+
+  if (current === undefined || stored === undefined) {
+    return {
+      ok: false,
+      failures: [
+        failure(
+          "change.schema.invalid",
+          "contract",
+          `no contract is stored for ${request.changeRef}; write it with contract set first`,
+        ),
+      ],
+    };
+  }
+
+  value = JSON.parse(JSON.stringify(stored)) as Record<string, unknown>;
+
+  if (request.verb === "classify") {
+    const flags = readPath(value, ["flags"]);
+    if (!isRecord(flags)) {
+      return {
+        ok: false,
+        failures: [failure("change.schema.invalid", "flags", "the flags section is absent")],
+      };
+    }
+    const active = Array.isArray(flags.active) ? [...flags.active] : [];
+    const removed = Array.isArray(flags.removed) ? [...flags.removed] : [];
+    const applied: string[] = [];
+    for (const flag of request.confirm ?? []) {
+      if (!(CONTRACT_FLAGS as readonly string[]).includes(flag)) {
+        failures.push(
+          failure("change.schema.invalid", "flags.active", `${flag} is not a declared flag`),
+        );
+        continue;
+      }
+      if (!active.includes(flag)) active.push(flag);
+      applied.push(flag);
+    }
+    for (const flag of request.remove ?? []) {
+      if (!(CONTRACT_FLAGS as readonly string[]).includes(flag)) {
+        failures.push(
+          failure("change.schema.invalid", "flags.active", `${flag} is not a declared flag`),
+        );
+        continue;
+      }
+      if (!active.includes(flag)) {
+        failures.push(
+          failure("change.ref.unresolved", "flags", `${flag} is not active; nothing to remove`),
+        );
+        continue;
+      }
+      if ((CONTRACT_PM_REMOVABLE_FLAGS as readonly string[]).includes(flag)) {
+        const fact =
+          request.reason === undefined ? undefined : /VFACT-[0-9]{2,}/u.exec(request.reason)?.[0];
+        if (fact === undefined) {
+          failures.push(
+            failure(
+              "change.role.forbidden",
+              "flags.active",
+              `${flag} is removed by the PM only with a VFACT-`,
+            ),
+          );
+          continue;
+        }
+        if (evidence !== undefined && !evidence.hasVfact(request.changeRef, fact)) {
+          failures.push(
+            failure(
+              "change.ref.unresolved",
+              "flags.active",
+              `${fact} does not resolve to a stored verified fact`,
+            ),
+          );
+          continue;
+        }
+      } else if ((CONTRACT_OWNER_FLAGS as readonly string[]).includes(flag)) {
+        if (evidence?.hasOwnerAnswer(request.changeRef, flag) !== true) {
+          failures.push(
+            failure(
+              "change.role.forbidden",
+              "flags.active",
+              `${flag} is removed only after the owner's answer to a gate`,
+            ),
+          );
+          continue;
+        }
+      }
+      active.splice(active.indexOf(flag), 1);
+      removed.push({ flag, reason: request.reason ?? reason });
+      applied.push(flag);
+    }
+    if (failures.length > 0) return { ok: false, failures };
+    flags.active = active;
+    flags.removed = removed;
+    const parsed = parseContractValue(value, { milestone });
+    if (!parsed.ok) return { ok: false, failures: parsed.failures };
+    return {
+      ok: true,
+      document: parsed.document,
+      mapping: { idempotencyKey: request.idempotencyKey, allocations: [], aliases: {} },
+      sections: ["flags"],
+      event: {
+        kind: "change.classified",
+        payload: {
+          flag: applied[0] ?? "",
+          reason: `confirmed ${(request.confirm ?? []).join(",") || "none"}; removed ${(request.remove ?? []).join(",") || "none"}; kind ${parsed.document.kind}; shape ${parsed.document.work.phases.length} phases; tripwire none`,
+          ...(request.reason === undefined ? {} : { reference: request.reason }),
+          changeRef: request.changeRef,
+        },
+      },
+    };
+  }
+
+  // add / revise
+  const section = request.section;
+  if (section === undefined || !(CONTRACT_SECTIONS as readonly string[]).includes(section)) {
+    return {
+      ok: false,
+      failures: [
+        failure("change.schema.invalid", "section", "the write names no declared section"),
+      ],
+    };
+  }
+  const form = request.form ?? {};
+  const path = contractListPath(section as ContractSection, form.list);
+  const prefix = contractSectionPrefix(section as ContractSection, form.list);
+  if (path === undefined || prefix === undefined) {
+    return {
+      ok: false,
+      failures: [
+        failure("change.schema.invalid", "section", `${section} holds no allocatable list`),
+      ],
+    };
+  }
+  const storedList = readPath(value, path);
+  const list = Array.isArray(storedList) ? [...storedList] : [];
+  const existingIds = collectContractIdentifiers(current);
+
+  const updateId = request.itemId ?? form.supersedes;
+  const incoming = itemsOf(request.form ?? {});
+  const mapping = allocateIdentifiers({
+    grammar,
+    existing: existingIds,
+    creations:
+      updateId === undefined
+        ? incoming.filter((item) => knownId(item) === undefined).map(() => ({ prefix }))
+        : section === "decisions" && form.supersedes !== undefined
+          ? [{ prefix }]
+          : [],
+    updates: [],
+    idempotencyKey: request.idempotencyKey,
+  });
+  if (!mapping.ok) return { ok: false, failures: mapping.failures };
+
+  if (updateId !== undefined) {
+    if (!existingIds.includes(updateId)) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.ref.unresolved",
+            "id",
+            `the identifier ${updateId} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
+          ),
+        ],
+      };
+    }
+    const targetId = updateId;
+    const index = list.findIndex((item) => knownId(item) === targetId);
+    if (index < 0) {
+      return {
+        ok: false,
+        failures: [
+          failure("change.ref.unresolved", "id", `${targetId} is not stored in ${section}`),
+        ],
+      };
+    }
+    if (form.supersedes !== undefined && section === "decisions") {
+      list[index] = { ...(list[index] as Record<string, unknown>), status: "superseded" };
+      const successor = itemsOf(form);
+      const allocation = mapping.mapping.allocations[0];
+      const nextItems = successor.map((item) =>
+        withId(item, allocation?.id ?? request.itemId ?? targetId),
+      );
+      list.push(...nextItems);
+    } else {
+      const patch = itemsOf(form)[0];
+      if (patch === undefined) {
+        return {
+          ok: false,
+          failures: [failure("change.schema.invalid", "form", "the revise form carries no item")],
+        };
+      }
+      const kept = isRecord(patch) ? { ...patch, id: targetId } : patch;
+      list[index] = kept;
+    }
+  } else {
+    for (const [index, item] of incoming.entries()) {
+      const id = knownId(item);
+      if (id !== undefined) {
+        if (!existingIds.includes(id)) {
+          return {
+            ok: false,
+            failures: [
+              failure(
+                "change.ref.unresolved",
+                "id",
+                `the identifier ${id} is unknown or stale; existing identifiers: ${existingIds.join(", ")}`,
+              ),
+            ],
+          };
+        }
+        const target = list.findIndex((storedItem) => knownId(storedItem) === id);
+        if (target < 0) {
+          return {
+            ok: false,
+            failures: [failure("change.ref.unresolved", "id", `${id} is not stored in ${section}`)],
+          };
+        }
+        list[target] = item;
+        continue;
+      }
+      const allocation = mapping.mapping.allocations[index];
+      if (allocation === undefined) {
+        return {
+          ok: false,
+          failures: [failure("change.schema.invalid", "form", "an item was not allocated")],
+        };
+      }
+      list.push(withId(item, allocation.id));
+    }
+  }
+
+  writePath(value, path, list);
+  value.revision = section === "flags" ? current.revision : current.revision + 1;
+  const parsed = parseContractValue(value, { milestone });
+  if (!parsed.ok) return { ok: false, failures: parsed.failures };
+  return {
+    ok: true,
+    document: parsed.document,
+    mapping: mapping.mapping,
+    sections: [section],
+    event: {
+      kind: "contract.written",
+      payload: {
+        revision: parsed.document.revision,
+        sections: [section],
+        reason: request.finding === undefined ? reason : `${reason} (${request.finding})`,
+        throughCommand: request.verb,
+      },
+    },
+  };
+};
+
+/**
+ * Recover the allocation a replayed write recorded.
+ *
+ * The contract schema declares no receipt and the event payload is closed, so
+ * the stored items are the record: an item whose every field but `id` equals the
+ * form item carries the identifier the first write minted.
+ */
+const recoverAllocations = (
+  document: ContractDocument,
+  request: ContractWriteRequest,
+): readonly { readonly prefix: string; readonly id: string }[] => {
+  if (request.verb === "set" || request.verb === "classify") return [];
+  const section = request.section;
+  if (section === undefined || !(CONTRACT_SECTIONS as readonly string[]).includes(section)) {
+    return [];
+  }
+  const form = request.form ?? {};
+  const path = contractListPath(section as ContractSection, form.list);
+  const prefix = contractSectionPrefix(section as ContractSection, form.list);
+  if (path === undefined || prefix === undefined) return [];
+  const stored = readPath(JSON.parse(JSON.stringify(document)), path);
+  const list = Array.isArray(stored) ? stored : [];
+  const strip = (value: unknown): string => {
+    if (!isRecord(value)) return JSON.stringify(value);
+    const { id: _id, ...rest } = value;
+    return JSON.stringify(rest);
+  };
+  const allocations: { prefix: string; id: string }[] = [];
+  for (const item of itemsOf(form)) {
+    if (knownId(item) !== undefined) continue;
+    const wanted = strip(item);
+    for (const entry of list) {
+      if (strip(entry) !== wanted) continue;
+      const id = knownId(entry);
+      if (id !== undefined && !allocations.some((entryId) => entryId.id === id)) {
+        allocations.push({ prefix, id });
+        break;
+      }
+    }
+  }
+  return allocations;
+};
+
+/** The secret-scan walk over every persisted string, naming the field only. */
+const scanDocument = (
+  value: unknown,
+  scan: (text: string) => boolean,
+  path: string,
+): ContractFailure | undefined => {
+  if (typeof value === "string") {
+    return scan(value)
+      ? failure("change.secret.detected", path, "a persisted string carries a secret")
+      : undefined;
+  }
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      const found = scanDocument(item, scan, `${path}[${String(index)}]`);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (isRecord(value)) {
+    for (const key of Object.keys(value)) {
+      const found = scanDocument(value[key], scan, path === "" ? key : `${path}.${key}`);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+};
+
+const isLegacyFolder = (files: readonly string[], changeRef: string): boolean => {
+  const prefix = `chg-${changeRef}`;
+  const contract = `${prefix}-contract.yaml`;
+  if (files.includes(contract)) return false;
+  return LEGACY_ARTIFACT_SUFFIXES.some((suffix) => files.includes(`${prefix}${suffix}`));
+};
+
+/**
+ * Run one contract write through the delivered transaction.
+ *
+ * Total: every path returns an outcome, the lock is always released, and a
+ * refusal leaves zero bytes and no event.
+ */
+export const runContractWrite = async (
+  runtime: ContractWriteRuntime,
+  request: ContractWriteRequest,
+): Promise<ContractWriteOutcome> => {
+  const nextCommand = contractNextCommand({ verb: request.verb, changeRef: request.changeRef });
+  if (!(CHANGE_WRITER_ROLES as readonly string[]).includes(request.role)) {
+    return refusal(
+      "change.schema.invalid",
+      `the role ${request.role} is not declared`,
+      nextCommand,
+      { field: "role" },
+    );
+  }
+  const sections = contractSectionsOf(request);
+  if (sections.length === 0) {
+    return refusal(
+      "change.schema.invalid",
+      `the section ${request.section ?? "<none>"} is not declared`,
+      nextCommand,
+      { field: "section" },
+    );
+  }
+  for (const section of sections) {
+    if (!(CONTRACT_SECTION_ROLES[section] as readonly string[]).includes(request.role)) {
+      const finding =
+        section === "proofs"
+          ? mechanicalFinding({ check: "contract.role", subject: request.changeRef, section })
+          : undefined;
+      return refusal(
+        "change.role.forbidden",
+        `the role ${request.role} has no rights over ${section}`,
+        nextCommand,
+        { field: section, ...(finding === undefined ? {} : { finding }) },
+      );
+    }
+  }
+
+  const located: ChangeStoreLocation = runtime.store.resolve(request.changeRef);
+  if (!located.ok) return refusal(located.code, located.detail, nextCommand);
+  if (isLegacyFolder(runtime.store.listFolder(located.folder), request.changeRef)) {
+    return refusal(
+      "change.file.legacy",
+      "the change folder is on the earlier shape; a file a change in flight carries is never written",
+      nextCommand,
+    );
+  }
+
+  const eventKey = deriveCapsuleEventKey([request.changeRef, request.verb, request.idempotencyKey]);
+  let mutation: MutationResult | undefined;
+  let recordedSectionList: readonly string[] = sections;
+  // The event payload is the mutation's, evaluated under the lock: the one
+  // declared payload key set, with this write's revision and section list.
+  const stateEvent: {
+    kind: CapsuleEventKind;
+    eventKey: string;
+    payload: Readonly<Record<string, unknown>>;
+  } = {
+    kind: request.verb === "classify" ? "change.classified" : "contract.written",
+    eventKey,
+    payload: {
+      revision: 0,
+      sections,
+      reason: request.reason ?? `${request.verb} write`,
+      throughCommand: request.verb,
+    },
+  };
+
+  const hooks: ChangeWriteHooks<ContractDocument> = {
+    decode: (text) => {
+      const parsed = runtime.yaml.parse(text);
+      return parsed.ok ? parsed.value : undefined;
+    },
+    parse: (value) => {
+      const parsed = parseContractValue(value, {
+        ...(runtime.milestone === undefined ? {} : { milestone: runtime.milestone }),
+      });
+      return parsed.ok
+        ? { ok: true, document: parsed.document }
+        : {
+            ok: false,
+            issues: parsed.failures.map((failure) => ({
+              code: "change.schema.invalid" as const,
+              field: failure.field,
+              detail: failure.detail,
+            })),
+          };
+    },
+    base: () => ({
+      schemaVersion: CONTRACT_SCHEMA_ID,
+      changeRef: request.changeRef,
+      revision: 0,
+      generatedBy: request.generatedBy,
+      title: "the change contract",
+      kind: "feature",
+      goal: {
+        statement: "the change contract",
+        docs: "none",
+        scope: { in: [], interfaces: [] },
+        nonGoals: [],
+      },
+      criteria: [],
+      facts: [],
+      decisions: { taken: [], openQuestions: [] },
+      proofs: { obligations: [], tests: [] },
+      work: { phases: [] },
+      flags: { active: [], removed: [], risks: [] },
+    }),
+    canonicalBytes: emitContractDocument,
+    validate: () => [],
+    refusalFor: (document) => {
+      if (mutation !== undefined && !mutation.ok) {
+        const first = mutation.failures[0];
+        return {
+          ok: false,
+          code: first?.code ?? "change.schema.invalid",
+          detail: first?.detail ?? "the write is refused",
+          ...(first?.field === undefined ? {} : { field: first.field }),
+        } satisfies ChangeTransactionRefusal;
+      }
+      const bytes = emitContractDocument(document);
+      const cap = checkContractBytes(bytes);
+      if (cap !== undefined) {
+        return {
+          ok: false,
+          code: cap.code,
+          detail: `the canonical contract is ${String(new TextEncoder().encode(bytes).length)} bytes; the cap is ${String(CONTRACT_MAX_BYTES)} (nothing is truncated)`,
+          field: cap.field,
+        } satisfies ChangeTransactionRefusal;
+      }
+      if (runtime.secretScan !== undefined) {
+        const found = scanDocument(document, runtime.secretScan, "");
+        if (found !== undefined) {
+          return {
+            ok: false,
+            code: found.code,
+            detail: found.detail,
+            field: found.field,
+          } satisfies ChangeTransactionRefusal;
+        }
+      }
+      return undefined;
+    },
+    isReplay: (_document, idempotencyKey) => {
+      const key = deriveCapsuleEventKey([request.changeRef, request.verb, idempotencyKey]);
+      return runtime.capsule.eventKeys(located.folder).includes(key);
+    },
+    revisionOf: (document) => document.revision,
+    withRevision: (document, revision) => ({ ...document, revision }),
+    changeRefOf: (document) => document.changeRef,
+  };
+
+  const outcome = await runTypedChangeWrite(
+    {
+      clock: { nowIso: () => "" },
+      store: runtime.store,
+      repository: runtime.repository,
+      decode: hooks.decode,
+      lockPath: runtime.lockPath(request.changeRef),
+      lock: runtime.lock,
+      generationFacts: runtime.generationFacts,
+      validate: () => [],
+      capsule: runtime.capsule,
+    },
+    {
+      changeRef: request.changeRef,
+      role: request.role,
+      idempotencyKey: request.idempotencyKey,
+      generatedBy: request.generatedBy,
+      mutate: (current) => {
+        const storedText = runtime.store.read(located.file);
+        const decoded = storedText === undefined ? undefined : hooks.decode(storedText);
+        mutation = mergeContractValue(
+          current,
+          isRecord(decoded) ? decoded : undefined,
+          request,
+          runtime.grammar,
+          runtime.milestone ?? { required: false },
+          runtime.evidence,
+        );
+        if (!mutation.ok) return current;
+        recordedSectionList = mutation.sections;
+        stateEvent.kind = mutation.event.kind;
+        stateEvent.payload = mutation.event.payload;
+        return mutation.document;
+      },
+      message: {
+        subject: `${request.verb === "classify" ? "chore" : "docs"}(${request.changeRef}): contract ${request.verb}`,
+      },
+      stateEvent,
+      ...(request.expectedRevision === undefined
+        ? {}
+        : { expectedRevision: request.expectedRevision }),
+      ...(request.expectedGeneration === undefined
+        ? {}
+        : { expectedGeneration: request.expectedGeneration }),
+    },
+    hooks,
+  );
+
+  if (!outcome.ok) {
+    return refusal(outcome.code, outcome.detail, nextCommand, {
+      ...(outcome.field === undefined ? {} : { field: outcome.field }),
+      ...(outcome.observedRevision === undefined
+        ? {}
+        : { observedRevision: outcome.observedRevision }),
+      ...(outcome.observedGeneration === undefined
+        ? {}
+        : { observedGeneration: outcome.observedGeneration }),
+    });
+  }
+
+  return {
+    ok: true,
+    document: outcome.document,
+    report: {
+      ...outcome.report,
+      role: request.role,
+      sections: recordedSectionList,
+      nextCommand,
+      allocations:
+        mutation?.ok === true
+          ? mutation.mapping.allocations.map((allocation) => ({
+              prefix: allocation.prefix,
+              id: allocation.id,
+            }))
+          : outcome.report.replayed
+            ? recoverAllocations(outcome.document, request)
+            : [],
+      aliases: mutation?.ok === true ? mutation.mapping.aliases : {},
+    },
+  };
+};
+
+/** Every persisted string a scan reads, with its field (the delivered vocabulary). */
+export const contractScanStrings = (document: ContractDocument): readonly ChangeScannedString[] => {
+  const strings: ChangeScannedString[] = [];
+  const walk = (value: unknown, path: string): void => {
+    if (typeof value === "string") {
+      strings.push({ field: path, value });
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const [index, item] of value.entries()) walk(item, `${path}[${String(index)}]`);
+      return;
+    }
+    if (isRecord(value)) {
+      for (const key of Object.keys(value)) walk(value[key], path === "" ? key : `${path}.${key}`);
+    }
+  };
+  walk(document, "");
+  return strings;
+};

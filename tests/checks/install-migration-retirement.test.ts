@@ -135,7 +135,7 @@ describe("TC-MIGRATE-011 the retired identity and the retired flag form", () => 
 
 describe("TC-MIGRATE-012 the family surface and the prompt-required inventory", () => {
   test("the prompt-required inventory stays 34 with install in place", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(34);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(35);
     expect(PROMPT_REQUIRED_COMMANDS).toContain("install");
   });
 

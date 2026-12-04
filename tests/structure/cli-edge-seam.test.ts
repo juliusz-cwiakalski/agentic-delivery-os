@@ -621,6 +621,7 @@ describe("TC-BOUND-002 GH-179 command composition and edge ownership", () => {
       `${CLI_DIR}/commands/brief.ts`,
       `${CLI_DIR}/commands/ceremony.ts`,
       `${CLI_DIR}/commands/closeout.ts`,
+      `${CLI_DIR}/commands/contract.ts`,
       `${CLI_DIR}/commands/coordinator.ts`,
       `${CLI_DIR}/commands/daemon.ts`,
       `${CLI_DIR}/commands/db.ts`,

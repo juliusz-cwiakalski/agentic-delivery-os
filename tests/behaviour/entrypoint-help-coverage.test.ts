@@ -32,9 +32,10 @@ describe("GH-434 every prompt-required family has its help surface", () => {
     expect(rows.map((row) => row.trimStart().split("  ")[0]).sort()).toEqual(
       [...PROMPT_REQUIRED_COMMANDS].sort(),
     );
-    expect(rows).toHaveLength(34);
-    expect(rows.at(-3)?.trimStart().startsWith("state  ")).toBe(true);
-    expect(rows.at(-2)?.trimStart().startsWith("decisions  ")).toBe(true);
+    expect(rows).toHaveLength(35);
+    expect(rows.at(-4)?.trimStart().startsWith("state  ")).toBe(true);
+    expect(rows.at(-3)?.trimStart().startsWith("decisions  ")).toBe(true);
+    expect(rows.at(-2)?.trimStart().startsWith("contract  ")).toBe(true);
     expect(rows.at(-1)?.trimStart().startsWith("sync  ")).toBe(true);
   });
 

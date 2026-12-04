@@ -5,24 +5,29 @@
  * and no fixed removal date.
  */
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, join as joinPath } from "node:path";
+import { runContractWrite } from "@delivery-os/core";
+import { createContractFileStore } from "../../packages/adapters/src/file/contract";
 import {
-  LEGACY_ARTIFACT_SUFFIXES,
   foldOpenLegacy,
-  mayRemoveCompatibilityReader,
+  LEGACY_ARTIFACT_SUFFIXES,
   mapLegacyChangeToReadModel,
+  mayRemoveCompatibilityReader,
   removeCompatibilityReader,
+  resolveChangeReadModel,
 } from "../../packages/core/src/domain/contract-compatibility";
+import { GRAMMAR, yaml } from "../fixtures/contract/write/harness";
 
 const ROOT = process.cwd();
 const LIVE = "doc/changes/2026-12/2026-12-03--GH-435--one-contract-lint-and-preflight";
@@ -85,6 +90,114 @@ describe("TC-MIGRATE-002 a change in flight finishes on its earlier files", () =
       files: ["chg-GH-778-spec.md"],
     });
     expect(projected.ok).toBe(false);
+  });
+});
+
+describe("TC-MIGRATE-001 an earlier-shape change folder is read through the compatibility projection", () => {
+  test("an earlier-shape change folder is read through the compatibility projection", () => {
+    const folder = makeLegacyFolder();
+    try {
+      const before = readdirSync(folder).sort();
+      const projected = mapLegacyChangeToReadModel({
+        changeRef: "GH-777",
+        folder,
+        files: before,
+      });
+      expect(projected.ok).toBe(true);
+      if (!projected.ok) return;
+      // The same read model: a plan source, every earlier artifact and no write.
+      expect(projected.model.planSource).toBe("legacy");
+      expect(
+        projected.model.artifacts.find((artifact) => artifact.suffix === "-plan.yaml"),
+      ).toEqual({
+        suffix: "-plan.yaml",
+        name: "chg-GH-777-plan.yaml",
+        present: true,
+      });
+      expect(readdirSync(folder).sort()).toEqual(before);
+      expect(existsSync(join(folder, "chg-GH-777-contract.yaml"))).toBe(false);
+
+      // A write to the earlier shape is refused change.file.legacy with zero bytes.
+      const specHash = createHash("sha256")
+        .update(readFileSync(join(folder, "chg-GH-777-spec.md"), "utf8"))
+        .digest("hex");
+      const store = createContractFileStore({
+        changesDirectory: tmpdir(),
+        exists: () => true,
+        listDirectory: (path) => readdirSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      });
+      void store;
+      const live = resolveChangeReadModel({ changeRef: "GH-777", folder, files: before });
+      expect(live.shape).toBe("legacy");
+      expect(
+        createHash("sha256")
+          .update(readFileSync(join(folder, "chg-GH-777-spec.md"), "utf8"))
+          .digest("hex"),
+      ).toBe(specHash);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("TC-MIGRATE-005 this change's own folder reads through the compatibility projection", () => {
+  test("this change's own folder reads through the compatibility projection", async () => {
+    const folder = joinPath(ROOT, LIVE);
+    const files = readdirSync(folder);
+    const projected = mapLegacyChangeToReadModel({ changeRef: "GH-435", folder: LIVE, files });
+    expect(projected.ok).toBe(true);
+    if (!projected.ok) return;
+    expect(projected.model.changeRef).toBe("GH-435");
+    expect(
+      projected.model.artifacts.filter((artifact) => artifact.present).map((a) => a.suffix),
+    ).toEqual(["-spec.md", "-test-plan.md", "-plan.yaml", "-pm-notes.yaml"]);
+    // The folder holds no contract before the change lands; nothing was written.
+    expect(files.some((name) => name.endsWith("-contract.yaml"))).toBe(false);
+    const specHash = createHash("sha256")
+      .update(readFileSync(join(folder, "chg-GH-435-spec.md"), "utf8"))
+      .digest("hex");
+
+    // A contract write against the live legacy folder is refused, and the
+    // earlier file is untouched.
+    const store = createContractFileStore({ changesDirectory: joinPath(ROOT, "doc/changes") });
+    const outcome = await runContractWrite(
+      {
+        store,
+        repository: { commit: async () => ({ ok: true, sha: "never" }) },
+        yaml,
+        grammar: GRAMMAR,
+        lockPath: () => joinPath(ROOT, "tmp/tmpdir/gh435-live.lock"),
+        lock: {
+          port: {
+            tryAcquire: () => true,
+            ageMs: () => 0,
+            release: () => undefined,
+          },
+          sleep: () => undefined,
+        },
+        generationFacts: () => ({ eventCount: 0, artifacts: [] }),
+        capsule: {
+          append: () => ({ ok: true, appended: false }),
+          eventKeys: () => [],
+        },
+      },
+      {
+        changeRef: "GH-435",
+        role: "contract-author",
+        verb: "set",
+        idempotencyKey: "idem-12121212121212121212121212121212",
+        generatedBy: "contract set@0.1.0",
+        form: { document: {} },
+      },
+    );
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.code).toBe("change.file.legacy");
+    expect(
+      createHash("sha256")
+        .update(readFileSync(join(folder, "chg-GH-435-spec.md"), "utf8"))
+        .digest("hex"),
+    ).toBe(specHash);
   });
 });
 

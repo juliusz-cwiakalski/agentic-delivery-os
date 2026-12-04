@@ -257,8 +257,14 @@ export type ChangeWriteReport = {
   readonly replayed: boolean;
 };
 
-/** One worker role a classified write records (DEC-2, AC-F2-3). */
-export const CHANGE_WRITER_ROLES = ["pm", "owner", "coder"] as const;
+/** One worker role a classified write records (DEC-2, AC-F2-3, AC-F2-6). */
+export const CHANGE_WRITER_ROLES = [
+  "pm",
+  "owner",
+  "coder",
+  "contract-author",
+  "acceptance-author",
+] as const;
 
 /** One declared writer role. */
 export type ChangeWriterRole = (typeof CHANGE_WRITER_ROLES)[number];

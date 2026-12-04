@@ -45,16 +45,17 @@ const writeCoverage = (root: string, coverage: Coverage): void => {
 export const familyViolations = (actual: readonly string[]): readonly string[] => {
   const failures: string[] = [];
   const expected = [...PROMPT_REQUIRED_COMMANDS];
-  if (actual.length !== 34) failures.push(`count ${actual.length} != 34`);
+  if (actual.length !== 35) failures.push(`count ${actual.length} != 35`);
   for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
   for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
   if (actual.at(-1) !== "sync") failures.push("tail is not sync");
-  if (actual.at(-2) !== "decisions") failures.push("decisions is not immediately before sync");
-  if (actual.at(-3) !== "state") failures.push("state is not immediately before decisions");
-  if (actual.at(-4) !== "push") failures.push("push is not immediately before state");
-  if (actual.at(-5) !== "provider") failures.push("provider is not immediately before push");
-  if (actual.at(-6) !== "loop") failures.push("loop is not immediately before provider");
-  if (actual.at(-7) !== "install") failures.push("install is not immediately before loop");
+  if (actual.at(-2) !== "contract") failures.push("contract is not immediately before sync");
+  if (actual.at(-3) !== "decisions") failures.push("decisions is not immediately before contract");
+  if (actual.at(-4) !== "state") failures.push("state is not immediately before decisions");
+  if (actual.at(-5) !== "push") failures.push("push is not immediately before state");
+  if (actual.at(-6) !== "provider") failures.push("provider is not immediately before push");
+  if (actual.at(-7) !== "loop") failures.push("loop is not immediately before provider");
+  if (actual.at(-8) !== "install") failures.push("install is not immediately before loop");
   return failures;
 };
 
@@ -98,10 +99,10 @@ describe("TC-INST-104 each conformance gate fails by name on an injected fixture
     // count, and the `provider` removal control keeps its own.
     const withoutLoop = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "loop");
     expect(familyViolations(withoutLoop)).toContain("missing loop");
-    expect(familyViolations(withoutLoop)).toContain("count 33 != 34");
+    expect(familyViolations(withoutLoop)).toContain("count 34 != 35");
     const withoutProvider = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "provider");
     expect(familyViolations(withoutProvider)).toContain("missing provider");
-    expect(familyViolations(withoutProvider)).toContain("count 33 != 34");
+    expect(familyViolations(withoutProvider)).toContain("count 34 != 35");
   });
 
   test("the help-entry mutant names the missing entry", () => {

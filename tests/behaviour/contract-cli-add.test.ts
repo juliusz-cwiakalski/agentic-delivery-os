@@ -1,0 +1,82 @@
+/**
+ * TC-CLI-002 — `contract add` appends one item or a list, and `--id` updates
+ * without renumbering (AC-F2-2, AC-G1-6, DM-2, DM-3).
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  CHANGE_REF,
+  CONTRACT_V1,
+  createHarness,
+  criterionItem,
+  type Harness,
+  invoke,
+  storedContract,
+  writeForm,
+} from "../fixtures/contract/write/harness";
+
+let harness: Harness | undefined;
+afterEach(() => {
+  harness?.dispose();
+  harness = undefined;
+});
+
+const add = async (
+  target: Harness,
+  name: string,
+  text: string,
+  extra: Readonly<Record<string, string | true>> = {},
+): Promise<Record<string, unknown>> => {
+  const path = writeForm(target, name, text);
+  return invoke(target, ["add", CHANGE_REF, "--section", "criteria", "--from-file", path], {
+    "--section": "criteria",
+    "--from-file": path,
+    "--role": "contract-author",
+    ...extra,
+  });
+};
+
+describe("TC-CLI-002 contract add appends one item or a list, and --id updates without renumbering", () => {
+  test("contract add appends one item or a list, and --id updates without renumbering", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+
+    const single = await add(target, "one.yaml", criterionItem("the third criterion"));
+    expect(single.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+    expect(single.revision).toBe(2);
+
+    const list = await add(
+      target,
+      "list.yaml",
+      `{items: [
+  {type: "property", statement: "the fourth criterion"},
+  {type: "property", statement: "the fifth criterion"}
+]}
+`,
+    );
+    expect(list.allocations).toEqual([
+      { prefix: "AC", id: "AC-04" },
+      { prefix: "AC", id: "AC-05" },
+    ]);
+    expect(list.revision).toBe(3);
+
+    const updated = await add(
+      target,
+      "update.yaml",
+      criterionItem("the second criterion, tightened"),
+      { "--id": "AC-02" },
+    );
+    expect(updated.revision).toBe(4);
+    expect(updated.allocations).toEqual([]);
+
+    const document = storedContract(target);
+    expect(document.criteria.map((criterion) => criterion.id)).toEqual([
+      "AC-01",
+      "AC-02",
+      "AC-03",
+      "AC-04",
+      "AC-05",
+    ]);
+    expect(document.criteria[1]?.statement).toBe("the second criterion, tightened");
+    expect(String(updated.nextCommand)).toContain("contract");
+  });
+});

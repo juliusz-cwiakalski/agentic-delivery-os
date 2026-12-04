@@ -527,11 +527,6 @@ import {
   createBlockersCommandDefinition,
 } from "./commands/blockers.js";
 import {
-  createDecisionsCommandDefinition,
-  type DecisionsCommandRuntime,
-} from "./commands/decisions.js";
-import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
-import {
   type BoardCommandRuntime,
   type BoardRepositoryLoad,
   createBoardCommandDefinition,
@@ -557,8 +552,16 @@ import {
   type ConfigResolvedSnapshot,
   createConfigCommandDefinition,
 } from "./commands/config.js";
+import {
+  type ContractCommandRuntime,
+  createContractCommandDefinition,
+} from "./commands/contract.js";
 import { createDaemonCommandDefinition, type DaemonCommandRuntime } from "./commands/daemon.js";
 import { createDbCommandDefinition, type DbCommandRuntime } from "./commands/db.js";
+import {
+  createDecisionsCommandDefinition,
+  type DecisionsCommandRuntime,
+} from "./commands/decisions.js";
 import {
   createDispatchCommandDefinition,
   type DispatchAttemptsRuntime,
@@ -629,6 +632,7 @@ import {
   type RetroCommandRuntimeWithActions,
 } from "./commands/retro.js";
 import { createSpendCommandDefinition, type SpendCommandRuntime } from "./commands/spend.js";
+import { createStateCommandDefinition, type StateCommandRuntime } from "./commands/state.js";
 import { createStatusCommandDefinition, type StatusCommandRuntime } from "./commands/status.js";
 import { createSteerCommandDefinition, type SteerCommandRuntime } from "./commands/steer.js";
 import {
@@ -4657,6 +4661,7 @@ export type ConfigProgramOptions = {
   readonly blockers?: BlockersComposition;
   readonly decisions?: DecisionsCommandRuntime;
   readonly state?: StateCommandRuntime;
+  readonly contract?: ContractCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6069,6 +6074,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.state !== undefined) {
     commands.state = createStateCommandDefinition(options.state);
+  }
+  if (options.contract !== undefined) {
+    commands.contract = createContractCommandDefinition(options.contract);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

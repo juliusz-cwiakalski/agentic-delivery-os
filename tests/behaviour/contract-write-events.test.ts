@@ -1,0 +1,70 @@
+/**
+ * TC-WRITE-004 — a legacy file is refused and a contract write appends one
+ * `contract.written` or refuses whole (AC-F7-4, AC-G1-8, EVT-CONTRACT-WRITTEN).
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  CONTRACT_V1,
+  createHarness,
+  type Harness,
+  write,
+} from "../fixtures/contract/write/harness";
+
+let harness: Harness | undefined;
+afterEach(() => {
+  harness?.dispose();
+  harness = undefined;
+});
+
+describe("TC-WRITE-004 a legacy file is refused and a contract write appends one contract.written or refuses whole", () => {
+  test("a legacy file is refused and a contract write appends one contract.written or refuses whole", async () => {
+    // An earlier-shape folder: a specification and no contract.
+    const legacy = createHarness();
+    harness = legacy;
+    writeFileSync(join(legacy.root, legacy.folder, "chg-GH-901-spec.md"), "# the specification\n");
+    const legacyHash = legacy.treeHash();
+    const refused = await write(legacy, { verb: "set", form: { document: CONTRACT_V1 } });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("change.file.legacy");
+      expect(refused.writtenBytes).toBe(0);
+    }
+    expect(legacy.readContractFile()).toBeUndefined();
+    expect(legacy.treeHash()).toBe(legacyHash);
+    expect(legacy.commits).toHaveLength(0);
+    legacy.dispose();
+    harness = undefined;
+
+    // A contract-only folder: one write, one event.
+    const healthy = createHarness({ contract: CONTRACT_V1 });
+    harness = healthy;
+    const applied = await write(healthy, {
+      idempotencyKey: "idem-cccccccccccccccccccccccccccccccc",
+    });
+    expect(applied.ok).toBe(true);
+    const written = healthy.events().filter((event) => event.kind === "contract.written");
+    expect(written).toHaveLength(1);
+    expect(Object.keys(written[0]?.payload ?? {}).sort()).toEqual([
+      "reason",
+      "revision",
+      "sections",
+      "throughCommand",
+    ]);
+    expect(written[0]?.writer).toBe("contract");
+    const hashAfter = healthy.hash(`${healthy.folder}/chg-GH-901-contract.yaml`);
+
+    // The same write under a refusing capsule refuses whole: zero bytes, no
+    // second event, the previous contract bytes restored.
+    healthy.setCapsuleRefusal(true);
+    const refusedByCapsule = await write(healthy, {
+      idempotencyKey: "idem-dddddddddddddddddddddddddddddddd",
+    });
+    expect(refusedByCapsule.ok).toBe(false);
+    healthy.setCapsuleRefusal(false);
+    expect(healthy.hash(`${healthy.folder}/chg-GH-901-contract.yaml`)).toBe(hashAfter);
+    expect(healthy.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
+    expect(healthy.commits).toHaveLength(1);
+  });
+});

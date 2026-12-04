@@ -70,6 +70,7 @@
     }
   ],
   "registered": [
+    "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
     "doc/spec/features/feature-open-items-store.md",
     "doc/spec/features/feature-change-write-transaction.md",
     "doc/spec/features/feature-cost-join.md",
