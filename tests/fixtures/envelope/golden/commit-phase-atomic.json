@@ -36,6 +36,7 @@
     "telemetry": {
       "emitted": true
     },
+    "scopeSource": "plan-phase",
     "evidence": {
       "outcome": "landed"
     },

@@ -2,7 +2,7 @@
 # GH-435: One contract: the command family, the lint and the preflight
 # (structured change artifacts, T2 of epic #440).
 #
-# Plan revision: v1.6 (2026-12-03). Authored in lifecycle phase 4 from
+# Plan revision: v1.7 (2026-12-03). Authored in lifecycle phase 4 from
 # `chg-GH-435-spec.md` v1.9 (78 ACs: 77 in-change and the post-merge AC-G1-2;
 # 16 NFRs, 12 risks, 22 decisions, DM-1..10 with DM-10's field-by-field
 # projection table, three events, the sixteen `change` rows of Appendix F) and
@@ -10,6 +10,19 @@
 # groups, each with its file, case name, command, expected exit and CI job). The
 # spec is the truth where the two differ; this plan declares phases and scope
 # only.
+#
+# WHAT MOVED AT v1.7 (spec v1.10, test plan v1.8; the completion carrier
+# correction), and nothing else. No phase, scope path, AC or TC changes: the
+# plan still holds 14 phases, and the ledger still names 78 ACs and 82 TCs,
+# each exactly once.
+#   - The completion carrier is per branch, as the delivered code emits it: a
+#     landed completion flattens its commit evidence and has no `commit` block,
+#     so it discloses the staging source on `PhaseCommitData.scopeSource`,
+#     while a recovered or aborted completion keeps the nested block and
+#     discloses on `PhaseCommitData.commit.scopeSource`; both carriers are the
+#     same optional `CommitScopeSource`, and no other surface carries a staging
+#     disclosure. This records the carrier clarification against spec v1.10 and
+#     test plan v1.8 in phase 5's scope bullet and exit criteria.
 #
 # WHAT MOVED AT v1.6 (spec v1.9, test plan v1.7; DoR pass 5,
 # `readiness-review/readiness-iter-5.md`, findings 1, 2, 4, 5, 6 and 7), and
@@ -1395,12 +1408,15 @@ phases:
     #     `"contract-projection"`, so `CommitStagingPlan.scopeSource` carries it;
     #     `CommitEnvelopeData`'s `degradedScope` widens from `"plan-absent"` to
     #     `"plan-absent" | "contract-projection"` and the envelope gains no
-    #     `scopeSource`; and `PhaseCommitData.commit` gains an optional
-    #     `scopeSource` of type `CommitScopeSource`, carrying the source the
-    #     completion passed to the act, so a `phase complete` discloses the
-    #     contract origin through its own field and not only through the commit
-    #     envelope it embeds, and the `plan-phase` and `plan-absent` completions
-    #     disclose on the same field.
+    #     `scopeSource`; and the completion carries the same optional
+    #     `CommitScopeSource` on a per-branch field — a landed completion
+    #     flattens its commit evidence and has no `commit` block, so it discloses
+    #     on `PhaseCommitData.scopeSource`, while a recovered or aborted
+    #     completion discloses on `PhaseCommitData.commit.scopeSource` — so a
+    #     `phase complete` discloses the contract origin through its own field
+    #     and not only through the commit envelope it embeds, and the
+    #     `plan-phase` and `plan-absent` completions disclose on their branch's
+    #     field; no other surface carries a staging disclosure.
     #   - `packages/core/src/domain/commit-staging.ts`: `computeStagingPlan`
     #     derives `scopeDegraded` from `scopeSource` (line 77), so the widened
     #     enum reaches that derivation; `scopeDegraded` must read `true` for
@@ -1461,7 +1477,7 @@ phases:
         - packages/core/src/domain/contract-scope.ts  # access: write, edit: add
         - packages/core/src/contracts/plan.ts  # access: write, edit: modify
         - packages/core/src/contracts/index.ts  # access: write, edit: modify (the hand-maintained contracts barrel exports `PlanArtifactOrigin` and the widened `PlanArtifactRead` through the `./contracts` subpath)
-        - packages/core/src/contracts/commit.ts  # access: write, edit: modify (the scope-source enum and the `degradedScope` disclosure live here, not in the plan contract)
+        - packages/core/src/contracts/commit.ts  # access: write, edit: modify (the scope-source enum and its disclosure carriers live here, not in the plan contract: `CommitStagingPlan.scopeSource` and the completion's per-branch `PhaseCommitData.scopeSource`/`PhaseCommitData.commit.scopeSource`, both the same optional `CommitScopeSource`)
         - packages/adapters/src/file/ceremony-tier-context.ts  # access: write, edit: modify (the ceremony tier's plan read)
         - packages/core/src/domain/plan-validate.ts  # access: write, edit: modify
         - packages/core/src/domain/commit-staging.ts  # access: write, edit: modify (the widened scope-source enum reaches the `scopeDegraded` derivation at line 77)
@@ -1505,8 +1521,8 @@ phases:
       - "the scope source reads the contract's work paths with their edit values as the declared scope of a contract-only change: `PlanArtifactRead`'s `ok: true` read reports `origin: \"contract-projection\"` and `artifact: {kind: \"yaml\", path: \"chg-<ref>-contract.yaml\"}`, so the commit primitive and `phase complete` name the projection and never fall back to `plan-phase` or `plan-absent` (TC-WRITE-006 step 6)"
       - "a file inside a declared path is staged by the delivered commit primitive and committed; in the temporary repository the four lifecycle phases resolve their scope explicitly — `specification`, `test_planning` and `delivery_planning` stage the change folder (the projection adds no plan phase for them, so the contract file and the pm-notes transition that completion writes are the changed artifacts) and `delivery` stages the contract's `work` paths union the change folder (TC-WRITE-006 step 3)"
       - "an untracked file outside both the contract's `work` paths and the change folder is excluded as `stray` and disclosed in `untrackedNotStaged`, with zero staged bytes outside the scope and no commit; a standalone `commit` whose staging set is empty is refused `commit.staging-blocked-untracked`, while a lifecycle completion in phase mode with nothing left stageable returns `no-pending-work` and lands its pm-notes transition alone as a record-only completion (`commitIntent: \"record-only\"`, `commitSkipped: \"skipped-no-pending-work\"`, `atomic: false`), because that transition is always in its staging set, so `commit.staging-blocked-untracked` is unreachable for a completion (TC-WRITE-006 steps 3 and 5)"
-      - "`lint plan` and the ceremony tier read the same projection — a contract-only folder resolves a valid plan instead of `plan.artifact.missing`, `plan validate` names the artifact path the synthesized plan reports, and the tier reads the projected `tier` — with no staging field added to either verdict; the staging surfaces that carry `scopeSource` and `degradedScope` `\"contract-projection\"` are the commit envelope and `phase complete`'s own `commit` block; no plan artifact is created, and no phase claims the withdrawn scheduler or queue as a reader (TC-WRITE-006 step 6)"
-      - "`phase complete` discloses the source through its own field: `PhaseCommitData.commit.scopeSource` reads `\"contract-projection\"` for a contract-only change, and the `plan-phase` and `plan-absent` completions disclose on the same field, asserted on the `phase complete` envelope itself and not only on the embedded commit envelope (TC-WRITE-006 step 6)"
+      - "`lint plan` and the ceremony tier read the same projection — a contract-only folder resolves a valid plan instead of `plan.artifact.missing`, `plan validate` names the artifact path the synthesized plan reports, and the tier reads the projected `tier` — with no staging field added to either verdict; the staging surfaces that carry `scopeSource` and `degradedScope` `\"contract-projection\"` are the commit envelope and the completion's own per-branch field (`PhaseCommitData.scopeSource` when it lands, `PhaseCommitData.commit.scopeSource` when it is recovered or aborted); no plan artifact is created, and no phase claims the withdrawn scheduler or queue as a reader (TC-WRITE-006 step 6)"
+      - "`phase complete` discloses the source through its own field, on the carrier its branch uses and both the same optional `CommitScopeSource`: a landed completion flattens its commit evidence and has no `commit` block, so it reads `PhaseCommitData.scopeSource` (`\"contract-projection\"` for a contract-only change, `\"plan-phase\"` for a `plan-phase` completion, `\"plan-absent\"` for a plan-absent one), while a recovered or aborted completion reads `PhaseCommitData.commit.scopeSource`; no other surface carries a staging disclosure, and the value is asserted on the `phase complete` envelope itself and not only on the embedded commit envelope (TC-WRITE-006 step 6)"
       - "the live working tree, the live state root and the live index are unchanged (TC-WRITE-006 step 7)"
       - "a change with a plan artifact keeps byte-identical commit, phase, lint and tier behaviour, and a folder holding neither artifact still reads plan-absent"
 
