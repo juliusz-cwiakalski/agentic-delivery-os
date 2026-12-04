@@ -750,3 +750,42 @@ notes:
       stayed inside its declared T1 window (not run).
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 3 complete at commit dce59355db62bf5b74982ab6b94893409b7f1f32
+      (delivery-request read parity: the merge request is validated first and
+      then one bounded discussion page `?per_page=100` supplies the threads, so
+      a malformed success costs no second request; the provider title with the
+      draft marker excluded; the merged head absent when unasserted; only
+      resolvable discussions become threads with the provider count and
+      asserted author facts and no association; page fullness at or above the
+      declared size is a payload failure carrying the page's status and no
+      thread set; the four-arm classification with explicit-404 promotion; the
+      per-client discussion index that refuses a non-resolvable identity with
+      zero provider requests; and the conformance projection moved in the same
+      commit: the three failure-identity family cells to `covered` (tallies
+      12/4/2), the register's failure-classification class KEPT and
+      re-evidenced on the documented page-fullness residual, the observation
+      and adjudication values regenerated to
+      `payload-failure-with-status+page-fullness`, the family fixtures and
+      trap facts re-pointed, and the read arms added to the cross-transport
+      route table). Verify with the mandated `TMPDIR=$PWD/tmp/tmpdir` prefix:
+      typecheck 0; read-parity + thread-resolution 30/30; trap +
+      provider-credentials + closeout-request + closeout-bounds 30/30; landing
+      + content-write (the W6 conditionals, edited for the discussion route)
+      24/24; tracker-taxonomy + family-classification +
+      conformance-family-accounting 62/62; parity-gate + wiring +
+      registration-participation + tracker-literal-scan 79/79; GitLab and
+      GitHub transport parity 24/24; mock-conformance + stateful-double +
+      artifact + live-entrypoint + coverage + trap-catalog +
+      fixture-sanitization 179/179; provider-surface + content-inventory +
+      port-carrier-types 22/22; new-code-naming 0; `pnpm lint` 0 errors;
+      `pnpm format:check` 0; `git diff --check` clean. The KEEP arm was
+      chosen on evidence, not preference: after the flip the status-bearing
+      arms match the reference table exactly, and the one residual read-arm
+      difference is the documented page-fullness rule, so a DROP would claim
+      an agreement the adapter does not have. Recorded tooling observation:
+      the first commit attempt aborted `commit.atomic-abort /
+      state.lock.busy` while the parallel A5 #435 lane held the state lock;
+      four backoff retries resolved it with no change to the staging set.
+    type: info
+    date: "2026-12-04"

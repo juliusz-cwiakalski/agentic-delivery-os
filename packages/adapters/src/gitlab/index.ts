@@ -15,6 +15,14 @@ export {
   type GitLabResolveThreadInput,
 } from "./client.js";
 export {
+  boundGitLabLogExcerpt,
+  createGitLabLogExcerptReader,
+  GITLAB_LOG_EXCERPT_MAX_BYTES,
+  type GitLabLogExcerpt,
+  type GitLabLogExcerptOptions,
+  type GitLabLogExcerptReader,
+} from "./log-excerpt.js";
+export {
   createGitlabCliTransport,
   GITLAB_CLI_MAX_OUTPUT_BYTES,
   GITLAB_CLI_REFUSAL_CODES,

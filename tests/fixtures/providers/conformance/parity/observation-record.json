@@ -305,7 +305,7 @@
         },
         "pagination-model": {
           "state": "observed",
-          "value": "bound=none;count=absent"
+          "value": "bound=declared;count=absent"
         },
         "carrier-absent": {
           "state": "observed",

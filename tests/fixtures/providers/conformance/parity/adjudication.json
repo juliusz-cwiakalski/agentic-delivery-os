@@ -67,7 +67,7 @@
         },
         "pagination-model": {
           "state": "observed",
-          "value": "bound=none;count=absent"
+          "value": "bound=declared;count=absent"
         },
         "carrier-absent": {
           "state": "observed",
@@ -93,7 +93,7 @@
         }
       ],
       "adjudicatedBy": "TDR-0036",
-      "rationale": "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares no page bound and reports no page count."
+      "rationale": "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the listing declares a bounded page while reporting no page count."
     },
     {
       "provider": "gitlab",

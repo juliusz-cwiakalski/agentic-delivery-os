@@ -46,8 +46,8 @@
     },
     {
       "trapName": "GL339-PAGINATION-TRUNCATION",
-      "providerBehavior": "A GitLab pipeline read declares no page bound and reports no page count.",
-      "expectedNormalizedOutcome": "read-pipeline-run returns a bare item list with no declared bound and no reported count, so the family is recorded through pagination-model.",
+      "providerBehavior": "A GitLab pipeline read declares a bounded listing page and reports no page count; a page whose returned length reaches the declared size is treated as possibly truncated.",
+      "expectedNormalizedOutcome": "read-pipeline-run sends the declared bound, reports no count, and fails the read when the listing page's returned length reaches the declared size instead of presenting a possibly partial pipeline set as complete; the family stays recorded through pagination-model.",
       "fixtureReference": "tests/fixtures/providers/gitlab/families/pagination-truncation.json#/stimulus"
     }
   ]

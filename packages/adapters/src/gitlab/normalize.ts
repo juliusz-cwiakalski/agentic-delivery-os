@@ -194,7 +194,22 @@ const jobFrom = (value: unknown): PipelineJob | undefined => {
   if (jobName === undefined || nativeStatus === undefined) return undefined;
   const jobState = JOB_STATES[nativeStatus];
   if (jobState === undefined) return undefined;
-  return { jobName, jobState };
+  const startedAt = stringField(value, "started_at");
+  const completedAt = stringField(value, "finished_at");
+  return {
+    jobName,
+    jobState,
+    ...(startedAt === undefined ? {} : { startedAt }),
+    ...(completedAt === undefined ? {} : { completedAt }),
+  };
+};
+
+/** The declared job source for one listing entry: the fetched page of jobs. */
+export type GitLabPipelineJobs = ReadonlyMap<string, unknown>;
+
+/** Options for the pipeline normalization; the listing is already bounded. */
+export type GitLabPipelineOptions = {
+  readonly jobsByPipeline?: GitLabPipelineJobs;
 };
 
 const traceFrom = (value: unknown): TraceEvidenceRef | undefined => {
@@ -270,6 +285,7 @@ export const normalizePipelines = (
   payload: unknown,
   context: GitLabNormalizationContext,
   commitSha: string,
+  options: GitLabPipelineOptions = {},
 ): ProviderReadResult<readonly PipelineRun[]> => {
   if (!isRecord(payload) || !Array.isArray(payload.pipelines)) {
     return providerPayloadFailure("GitLab pipeline payload has no pipelines array");
@@ -284,24 +300,29 @@ export const normalizePipelines = (
     if (entityId === undefined) {
       return providerPayloadFailure("GitLab pipeline has no id");
     }
-    const rawJobs = pipeline.jobs;
+    const fetchedJobs = options.jobsByPipeline?.get(entityId);
+    const rawJobs = fetchedJobs ?? pipeline.jobs;
     if (!Array.isArray(rawJobs)) {
       return providerPayloadFailure(`GitLab pipeline ${entityId} has no jobs list`);
     }
     const jobs: PipelineJob[] = [];
+    const traces: TraceEvidenceRef[] = [];
+    const pipelineTrace = traceFrom(pipeline.trace);
+    if (pipelineTrace !== undefined) traces.push(pipelineTrace);
     for (const rawJob of rawJobs) {
       const job = jobFrom(rawJob);
       if (job === undefined) {
         return providerPayloadFailure(`GitLab pipeline ${entityId} has an unknown job state`);
       }
       jobs.push(job);
+      const jobTrace = traceFrom(isRecord(rawJob) ? rawJob.trace : undefined);
+      if (jobTrace !== undefined) traces.push(jobTrace);
     }
-    const trace = traceFrom(pipeline.trace);
     runs.push({
       identity: { systemName: context.systemName, entityId },
       pipelineName: `pipeline-${entityId}`,
       jobs,
-      traceEvidence: trace === undefined ? [] : [trace],
+      traceEvidence: traces,
     });
   }
   return { ok: true, value: runs };

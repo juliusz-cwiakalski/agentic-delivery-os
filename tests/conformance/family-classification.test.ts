@@ -40,6 +40,8 @@ type Stimulus = {
   readonly status?: number;
   readonly body?: unknown;
   readonly deliveryState?: string;
+  /** The one job-listing page a pipeline read fetches per pipeline. */
+  readonly jobs?: unknown;
 };
 
 const accounting = JSON.parse(readFileSync(join(ROOT, ACCOUNTING), "utf8")) as Accounting;
@@ -82,6 +84,9 @@ const replay = async (
     send: async (request: { method: string; url: string }) => {
       requests.push(`${request.method} ${request.url}`);
       if (stimulus.kind === "transport-failure") throw new Error("network down");
+      if (request.url.includes("/jobs")) {
+        return { status: 200, body: stimulus.jobs ?? [] };
+      }
       return { status: stimulus.status ?? 200, body: stimulus.body };
     },
   };
@@ -233,11 +238,13 @@ describe("TC-TAX-013 family replay classification", () => {
       if (entry.family === "pagination-truncation") {
         expect(result.kind).toBe("pagination");
         if (result.kind !== "pagination") throw new Error("expected pagination");
-        expect(result.bound).toBe("none");
+        // GitLab declares a listing bound and fetches one job page; the count
+        // stays absent, which is what keeps the family recorded.
+        expect(result.bound).toBe("declared");
         expect(result.count).toBe("absent");
-        expect(result.requests).toBe(1);
+        expect(result.requests).toBe(2);
         const metadata = observation[entry.provider]?.[entry.cell.operation]?.["pagination-model"];
-        expect(metadata?.value).toBe("bound=none;count=absent");
+        expect(metadata?.value).toBe("bound=declared;count=absent");
         return;
       }
       expect(result.kind).toBe("failure");

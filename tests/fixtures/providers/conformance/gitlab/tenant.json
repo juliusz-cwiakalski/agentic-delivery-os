@@ -77,47 +77,55 @@
     },
     {
       "method": "GET",
-      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/pipelines?sha=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678&per_page=20",
       "status": 200,
       "body": {
         "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
         "pipelines": [
           {
             "id": 501,
-            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-            "source": "push",
-            "jobs": [
-              {
-                "name": "typecheck",
-                "status": "success"
-              },
-              {
-                "name": "test",
-                "status": "success"
-              }
-            ],
-            "trace": {
-              "evidenceName": "job-log",
-              "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9001/trace"
-            }
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
           },
           {
             "id": 502,
-            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-            "source": "merge_request_event",
-            "jobs": [
-              {
-                "name": "verify",
-                "status": "failed"
-              }
-            ],
-            "trace": {
-              "evidenceName": "job-log",
-              "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9002/trace"
-            }
+            "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
           }
         ]
       }
+    },
+    {
+      "method": "GET",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/pipelines/501/jobs",
+      "status": 200,
+      "body": [
+        {
+          "name": "typecheck",
+          "status": "success",
+          "trace": {
+            "evidenceName": "job-log",
+            "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9001/trace"
+          }
+        },
+        {
+          "name": "test",
+          "status": "success"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/pipelines/502/jobs",
+      "status": 200,
+      "body": [
+        {
+          "name": "verify",
+          "status": "failed",
+          "trace": {
+            "evidenceName": "job-log",
+            "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9002/trace"
+          }
+        }
+      ]
     },
     {
       "method": "POST",

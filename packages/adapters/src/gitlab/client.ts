@@ -146,6 +146,13 @@ const trimBaseUrl = (baseUrl: string): string => baseUrl.replace(/\/+$/, "");
  */
 const DISCUSSION_PAGE_SIZE = 100;
 
+/**
+ * The ONE declared pipeline-listing page bound (AC-F5-1, DEC-6). A listing page
+ * whose returned length reaches this size is a classified read failure, never a
+ * possibly partial pipeline set; a shorter page is complete.
+ */
+const PIPELINES_PAGE_SIZE = 20;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -336,13 +343,48 @@ export const createGitLabClient = (options: GitLabClientOptions): GitLabClient =
       );
     },
     readPipelineRun: async (commitSha) => {
-      const response = await get(
-        `/api/v4/projects/${project}/pipelines?sha=${encodeURIComponent(commitSha)}`,
+      const listing = await get(
+        `/api/v4/projects/${project}/pipelines?sha=${encodeURIComponent(commitSha)}&per_page=${encodeURIComponent(String(PIPELINES_PAGE_SIZE))}`,
       );
-      if (!response.ok) return response;
+      if (!listing.ok) return listing;
+      if (!isRecord(listing.value.body) || !Array.isArray(listing.value.body.pipelines)) {
+        return providerPayloadFailure(
+          "GitLab pipeline payload has no pipelines array",
+          listing.value.status,
+        );
+      }
+      const entries = listing.value.body.pipelines;
+      if (entries.length >= PIPELINES_PAGE_SIZE) {
+        return providerPayloadFailure(
+          `GitLab pipeline listing page fullness reached the declared page size ${PIPELINES_PAGE_SIZE} (returned ${entries.length}); the pipeline set may be truncated`,
+          listing.value.status,
+        );
+      }
+      // At most ONE job-listing request per pipeline returned: never a per-job
+      // request, a follow-up page, or a retry.
+      const jobsByPipeline = new Map<string, unknown>();
+      for (const entry of entries) {
+        if (!isRecord(entry)) {
+          return providerPayloadFailure(
+            "GitLab pipeline entry is not an object",
+            listing.value.status,
+          );
+        }
+        const id = entry.id;
+        if (typeof id !== "string" && typeof id !== "number") {
+          return providerPayloadFailure("GitLab pipeline has no id", listing.value.status);
+        }
+        const pipelineSha = entry.sha;
+        if (typeof pipelineSha === "string" && pipelineSha !== commitSha) continue;
+        const jobs = await get(
+          `/api/v4/projects/${project}/pipelines/${encodeURIComponent(String(id))}/jobs`,
+        );
+        if (!jobs.ok) return jobs;
+        jobsByPipeline.set(String(id), jobs.value.body);
+      }
       return withStatus(
-        normalizePipelines(response.value.body, context, commitSha),
-        response.value.status,
+        normalizePipelines(listing.value.body, context, commitSha, { jobsByPipeline }),
+        listing.value.status,
       );
     },
     writeDeliveryRequest: async (input) => {

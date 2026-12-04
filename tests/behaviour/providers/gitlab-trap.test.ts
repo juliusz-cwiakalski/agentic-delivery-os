@@ -80,7 +80,10 @@ const mergeRequestUrl = (iid: number): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}`;
 
 const pipelinesUrl = (sha: string): string =>
-  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}`;
+  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines?sha=${encodeURIComponent(sha)}&per_page=20`;
+
+const jobsUrl = (pipelineId: string | number): string =>
+  `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/pipelines/${encodeURIComponent(String(pipelineId))}/jobs`;
 
 const discussionsUrl = (iid: number): string =>
   `${instance.baseUrl}/api/v4/projects/${ENCODED_PROJECT}/merge_requests/${iid}/discussions?per_page=100`;
@@ -199,18 +202,38 @@ const pipelineCheck = async (
     }
     expect(run.traceEvidence.length).toBeGreaterThan(0);
   }
-  // Order-insensitive: the same set from a reversed payload.
+  // Order-insensitive: the same set from a reversed payload, with the fetched
+  // job pages mapped by pipeline identity.
+  const jobsByPipeline = new Map<string, unknown>();
+  for (const pipeline of pipelines) {
+    const record = requireRecord(pipeline, "pipeline");
+    jobsByPipeline.set(String(record.id), record.jobs);
+  }
   const reversed = normalizePipelines(
     { pipelines: [...pipelines].reverse() },
     context,
     pipelineSha,
+    { jobsByPipeline },
   );
   const reversedRuns = requireValue(reversed, "reversed pipelines");
   expect(reversedRuns.map((run) => run.identity.entityId).sort()).toEqual(identities);
 };
 
+const pipelineJobsRoute = (pipeline: unknown, sha: string, baseUrl = pipelinesUrl(sha)) => {
+  const record = requireRecord(pipeline, "pipeline");
+  const id = record.id;
+  if (typeof id !== "number" && typeof id !== "string") throw new Error("pipeline has no id");
+  return {
+    url: baseUrl.endsWith("per_page=20") ? jobsUrl(id) : jobsUrl(id),
+    body: record.jobs,
+  };
+};
+
 const defaultPipelineReader = async (sha: string): Promise<readonly PipelineRun[]> => {
-  const client = clientFor([{ url: pipelinesUrl(sha), body: pipelineFixture }]);
+  const client = clientFor([
+    { url: pipelinesUrl(sha), body: pipelineFixture },
+    ...pipelines.map((pipeline) => pipelineJobsRoute(pipeline, sha)),
+  ]);
   return requireValue(await client.readPipelineRun(sha), PIPELINES);
 };
 
@@ -220,6 +243,7 @@ const dropOnePipelineReader = async (sha: string): Promise<readonly PipelineRun[
       url: pipelinesUrl(sha),
       body: { provenance: "mutation-control", sha, pipelines: pipelines.slice(0, 1) },
     },
+    ...pipelines.slice(0, 1).map((pipeline) => pipelineJobsRoute(pipeline, sha)),
   ]);
   return requireValue(await client.readPipelineRun(sha), "dropped pipeline control");
 };

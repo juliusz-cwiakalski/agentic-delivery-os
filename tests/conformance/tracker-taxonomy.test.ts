@@ -369,6 +369,7 @@ type FamilyStimulus = {
   readonly status?: number;
   readonly body?: unknown;
   readonly deliveryState?: string;
+  readonly jobs?: unknown;
 };
 
 type FamilyReplay =
@@ -418,6 +419,9 @@ const replayFamily = async (
     send: async (request: { method: string; url: string }) => {
       requests.push(`${request.method} ${request.url}`);
       if (stimulus.kind === "transport-failure") throw new Error("network down");
+      if (request.url.includes("/jobs")) {
+        return { status: 200, body: stimulus.jobs ?? [] };
+      }
       return { status: stimulus.status ?? 200, body: stimulus.body };
     },
   };
@@ -670,13 +674,14 @@ describe("TC-TAX-008 the pagination-truncation posture", () => {
     expect(different.url).not.toBe(replay.url);
   });
 
-  test("GitLab declares neither a bound nor a count, and Jira is gap-backed", async () => {
+  test("GitLab declares a listing bound and no count, and Jira is gap-backed", async () => {
     const replay = await replayFamily("gitlab", "pagination-truncation");
     expect(replay.kind).toBe("pagination");
     if (replay.kind !== "pagination") throw new Error("expected pagination");
-    expect(replay.bound).toBe("none");
+    expect(replay.bound).toBe("declared");
     expect(replay.count).toBe("absent");
-    expect(replay.url).not.toContain("per_page=");
+    expect(replay.requests).toBe(2);
+    expect(replay.url).toContain("per_page=");
     const jira = accounting.providers.jira?.["pagination-truncation"];
     expect(jira?.posture).toBe("gap-backed");
     expect(jira?.gapReason).toBe("provider-unsupported");
@@ -693,7 +698,7 @@ describe("TC-TAX-008 the pagination-truncation posture", () => {
       "bound=declared;count=reported",
     );
     expect(record.record.gitlab?.["read-pipeline-run"]?.["pagination-model"]?.value).toBe(
-      "bound=none;count=absent",
+      "bound=declared;count=absent",
     );
   });
 });

@@ -1,0 +1,54 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04",
+  "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  "listing": {
+    "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "pipelines": [
+      {
+        "id": 601,
+        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      },
+      {
+        "id": 602,
+        "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      }
+    ]
+  },
+  "jobs": {
+    "601": [
+      {
+        "name": "build",
+        "status": "success",
+        "started_at": "2026-12-04T10:00:00.123Z",
+        "finished_at": "2026-12-04T10:05:00.456Z",
+        "trace": {
+          "evidenceName": "job-log",
+          "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9101/trace"
+        }
+      },
+      {
+        "name": "unit",
+        "status": "failed",
+        "started_at": "2026-12-04T10:05:01Z",
+        "trace": {
+          "evidenceName": "job-log",
+          "location": "https://gitlab.example.com/group-placeholder/project-placeholder/-/jobs/9102/trace"
+        }
+      }
+    ],
+    "602": [
+      {
+        "name": "deploy",
+        "status": "running",
+        "started_at": "2026-12-04T10:06:00Z"
+      }
+    ]
+  },
+  "unknownStateJobs": [
+    {
+      "name": "mystery",
+      "status": "sideways"
+    }
+  ],
+  "emptyJobs": []
+}

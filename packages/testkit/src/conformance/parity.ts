@@ -253,7 +253,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
     operation: "read-pipeline-run",
     differenceClasses: ["identity-scheme", "pipeline-model", "pagination-model"],
     rationale:
-      "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares no page bound and reports no page count where the reference returns a bounded check-run page.",
+      "GitLab identities are bare pipeline ids, one item is a provider pipeline with its own job list and trace, and the read declares a bounded listing page while reporting no page count where the reference returns a bounded check-run page and reports one: the count dimension stays absent.",
     evidence: {
       "identity-scheme": evidence(
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-pipeline-run.identity-scheme.json",
@@ -271,7 +271,7 @@ const AUTHORED_REGISTER: readonly AuthoredRegisterEntry[] = [
         "tests/fixtures/providers/conformance/parity/evidence/gitlab-read-pipeline-run.pagination-model.json",
         "pagination-model",
         "bound=declared;count=reported",
-        "bound=none;count=absent",
+        "bound=declared;count=absent",
       ),
     },
     adjudicatedBy: "TDR-0036",

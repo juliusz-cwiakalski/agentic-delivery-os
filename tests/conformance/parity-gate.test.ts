@@ -1640,16 +1640,29 @@ describe("review F-1 remediation: the four static dimensions are replay-corrobor
   });
 
   test("removing the GitLab trace moves pipeline-model and the gate names that class", async () => {
-    const tenant = withRoute(
-      loadMockTenant("gitlab"),
-      (route) => route.method === "GET" && route.url.includes("/pipelines?sha="),
-      (body) => {
-        for (const pipeline of Array.isArray(body.pipelines) ? body.pipelines : []) {
-          const record = asRecord(pipeline);
-          if (record !== undefined) delete record.trace;
+    // From phase 4 the trace address lives on the job-listing routes, so the
+    // removal harness strips it from the jobs (and any pipeline-level copy).
+    const base = loadMockTenant("gitlab");
+    const tenant: MockTenant = {
+      ...base,
+      routes: base.routes.map((route) => {
+        if (Array.isArray(route.body)) {
+          for (const job of route.body) {
+            const record = asRecord(job);
+            if (record !== undefined) delete record.trace;
+          }
+          return route;
         }
-      },
-    );
+        const body = asRecord(route.body);
+        if (body !== undefined && Array.isArray(body.pipelines)) {
+          for (const pipeline of body.pipelines) {
+            const record = asRecord(pipeline);
+            if (record !== undefined) delete record.trace;
+          }
+        }
+        return route;
+      }),
+    };
     const derived = await derivedFor("gitlab", "read-pipeline-run", "pipeline-model", { tenant });
     expect(derived).not.toEqual(committedValue("gitlab", "read-pipeline-run", "pipeline-model"));
     named(

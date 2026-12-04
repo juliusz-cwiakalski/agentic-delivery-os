@@ -1,0 +1,2 @@
+build ok
+CANARY-TRACE-337 must stay with the caller

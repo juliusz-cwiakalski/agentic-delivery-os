@@ -390,6 +390,7 @@
     "src/gitlab/cli-transport.ts",
     "src/gitlab/client.ts",
     "src/gitlab/index.ts",
+    "src/gitlab/log-excerpt.ts",
     "src/gitlab/merge-status.ts",
     "src/gitlab/normalize.ts",
     "src/harness/claude.ts",
