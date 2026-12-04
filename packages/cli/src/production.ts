@@ -7972,6 +7972,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return parsed.ok ? parsed.facts.values : undefined;
     };
     const changeCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    // F-2: the capsule rollback point. A refused commit restores these exact
+    // bytes, so no event survives that a retry would replay.
+    const snapshotCapsule = (
+      folder: string,
+    ): { readonly folder: string; readonly bytes: string | undefined } => {
+      const eventsFile = `${folder}/events.jsonl`;
+      return {
+        folder,
+        bytes: existsSync(eventsFile) ? readFileSync(eventsFile, "utf8") : undefined,
+      };
+    };
+    const restoreCapsule = (snapshot: {
+      readonly folder: string;
+      readonly bytes: string | undefined;
+    }): void => {
+      const eventsFile = `${snapshot.folder}/events.jsonl`;
+      if (snapshot.bytes === undefined) {
+        if (existsSync(eventsFile)) rmSync(eventsFile);
+        return;
+      }
+      writeFileSync(eventsFile, snapshot.bytes, "utf8");
+    };
     const changeGenerationFacts = (
       folder: string,
     ): {
@@ -8109,6 +8131,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   ? { ok: true, appended: appended.appended }
                   : { ok: false, code: appended.code, detail: appended.detail };
               },
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
             },
           },
           request,
@@ -8231,6 +8255,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   : { ok: false, code: appended.code, detail: appended.detail };
               },
               eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+              lastAppliedEventKey: (folder, kind) => {
+                const matching = readContractEvents(folder).filter((event) => event.kind === kind);
+                return matching[matching.length - 1]?.eventKey;
+              },
+              snapshot: snapshotCapsule,
+              restore: restoreCapsule,
             },
             evidence: {
               hasVfact: (ref, id): boolean => {

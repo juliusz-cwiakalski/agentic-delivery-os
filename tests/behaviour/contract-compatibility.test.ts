@@ -180,6 +180,7 @@ describe("TC-MIGRATE-005 this change's own folder reads through the compatibilit
         capsule: {
           append: () => ({ ok: true, appended: false }),
           eventKeys: () => [],
+          lastAppliedEventKey: () => undefined,
         },
       },
       {

@@ -35,7 +35,7 @@ import {
   type ContractMilestoneExpectation,
   type ContractSection,
 } from "#contracts";
-import { deriveCapsuleEventKey } from "./capsule.js";
+import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
 import type { ChangeScannedString } from "./change-open-items.js";
 import {
   type ChangeCapsulePort,
@@ -156,6 +156,15 @@ export type ContractWriteRuntime = {
   readonly generationFacts: (folder: string) => ChangeGenerationFacts;
   readonly capsule: ChangeCapsulePort & {
     readonly eventKeys: (folder: string) => readonly string[];
+    /**
+     * The event key of the last applied write of one kind: the receipt a replay
+     * reads (F-6). A key that ever applied is no longer a receipt once a later
+     * write of its kind landed.
+     */
+    readonly lastAppliedEventKey: (
+      folder: string,
+      kind: CapsuleEventKind,
+    ) => string | undefined;
   };
   readonly milestone?: ContractMilestoneExpectation;
   readonly evidence?: ContractClassifyEvidence;
@@ -328,6 +337,116 @@ export const collectContractIdentifiers = (document: ContractDocument): readonly
   for (const nonGoal of document.goal.nonGoals) push(nonGoal);
   for (const item of document.goal.scope.interfaces) push(item);
   return ids;
+};
+
+/**
+ * Resolve every in-document reference a write can store (F-16): the obligation's
+ * criterion and test, the phase's criteria and dependencies, the step's phase
+ * and citations, and every cited command. A write never persists a dangling
+ * reference and reports `clean` without one.
+ */
+export const resolveContractReferences = (
+  document: ContractDocument,
+): readonly ContractFailure[] => {
+  const failures: ContractFailure[] = [];
+  const criteria = new Set(document.criteria.map((criterion) => criterion.id));
+  const tests = new Set(document.proofs.tests.map((test) => test.id));
+  const phases = new Set(document.work.phases.map((phase) => phase.id));
+  const commands = new Set((document.work.commands ?? []).map((definition) => definition.name));
+  const known = new Set(collectContractIdentifiers(document));
+  for (const [index, obligation] of document.proofs.obligations.entries()) {
+    const field = `proofs.obligations[${String(index)}]`;
+    if (!criteria.has(obligation.criterion)) {
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.criterion`,
+          `${obligation.criterion} is not a declared criterion`,
+        ),
+      );
+    }
+    if (obligation.test !== undefined && !tests.has(obligation.test)) {
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.test`,
+          `${obligation.test} is not a declared test`,
+        ),
+      );
+    }
+    const command = obligation.command;
+    if (command !== undefined && command.kind === "cite" && !commands.has(command.name)) {
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.command.cite`,
+          `${command.name} is not a declared command`,
+        ),
+      );
+    }
+  }
+  for (const [phaseIndex, phase] of document.work.phases.entries()) {
+    const field = `work.phases[${String(phaseIndex)}]`;
+    for (const [index, cited] of phase.criteria.entries()) {
+      if (criteria.has(cited)) continue;
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.criteria[${String(index)}]`,
+          `${cited} is not a declared criterion`,
+        ),
+      );
+    }
+    for (const [index, dependency] of phase.dependsOn.entries()) {
+      if (phases.has(dependency)) continue;
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.dependsOn[${String(index)}]`,
+          `${dependency} is not a declared phase`,
+        ),
+      );
+    }
+    for (const [index, slot] of phase.verify.entries()) {
+      if (slot.kind !== "cite" || commands.has(slot.name)) continue;
+      failures.push(
+        failure(
+          "change.ref.unresolved",
+          `${field}.verify[${String(index)}].cite`,
+          `${slot.name} is not a declared command`,
+        ),
+      );
+    }
+    for (const [stepIndex, step] of phase.steps.entries()) {
+      const stepField = `${field}.steps[${String(stepIndex)}]`;
+      if (!step.id.startsWith(`${phase.id}-S`)) {
+        failures.push(
+          failure("change.ref.unresolved", `${stepField}.id`, `${step.id} names no phase`),
+        );
+      }
+      for (const [index, cited] of (step.cites ?? []).entries()) {
+        if (known.has(cited)) continue;
+        failures.push(
+          failure(
+            "change.ref.unresolved",
+            `${stepField}.cites[${String(index)}]`,
+            `${cited} resolves to nothing`,
+          ),
+        );
+      }
+      for (const [index, slot] of step.verify.entries()) {
+        if (slot.kind !== "cite" || commands.has(slot.name)) continue;
+        failures.push(
+          failure(
+            "change.ref.unresolved",
+            `${stepField}.verify[${String(index)}].cite`,
+            `${slot.name} is not a declared command`,
+          ),
+        );
+      }
+    }
+  }
+  return failures;
 };
 
 const failure = (code: string, field: string, detail: string): ContractFailure => ({
@@ -714,7 +833,10 @@ const mergeContractValue = (
       list[index] = kept;
     }
   } else {
-    for (const [index, item] of incoming.entries()) {
+    // F-9: the allocator received only the id-less items, so the creation
+    // ordinal advances separately from the incoming list index.
+    let creationIndex = 0;
+    for (const item of incoming) {
       const id = knownId(item);
       if (id !== undefined) {
         if (!existingIds.includes(id)) {
@@ -739,7 +861,8 @@ const mergeContractValue = (
         list[target] = item;
         continue;
       }
-      const allocation = mapping.mapping.allocations[index];
+      const allocation = mapping.mapping.allocations[creationIndex];
+      creationIndex += 1;
       if (allocation === undefined) {
         return {
           ok: false,
@@ -794,9 +917,11 @@ const recoverAllocations = (
   const stored = readPath(JSON.parse(JSON.stringify(document)), path);
   const list = Array.isArray(stored) ? stored : [];
   const strip = (value: unknown): string => {
-    if (!isRecord(value)) return JSON.stringify(value);
+    if (!isRecord(value)) return canonicalCapsuleJson(value);
     const { id: _id, ...rest } = value;
-    return JSON.stringify(rest);
+    // F-10: the comparison is canonical, so a form whose key order differs from
+    // the stored emission recovers the same allocation.
+    return canonicalCapsuleJson(rest);
   };
   const allocations: { prefix: string; id: string }[] = [];
   for (const item of itemsOf(form)) {
@@ -904,6 +1029,8 @@ export const runContractWrite = async (
   const eventKey = deriveCapsuleEventKey([request.changeRef, request.verb, request.idempotencyKey]);
   let mutation: MutationResult | undefined;
   let recordedSectionList: readonly string[] = sections;
+  // F-16: the verdict the report carries is the one this write computed.
+  let computedVerdict: "clean" | undefined;
   // The event payload is the mutation's, evaluated under the lock: the one
   // declared payload key set, with this write's revision and section list.
   const stateEvent: {
@@ -1005,11 +1132,23 @@ export const runContractWrite = async (
           } satisfies ChangeTransactionRefusal;
         }
       }
+      const dangling = resolveContractReferences(document)[0];
+      if (dangling !== undefined) {
+        return {
+          ok: false,
+          code: dangling.code,
+          detail: dangling.detail,
+          field: dangling.field,
+        } satisfies ChangeTransactionRefusal;
+      }
+      computedVerdict = "clean";
       return undefined;
     },
     isReplay: (_document, idempotencyKey) => {
       const key = deriveCapsuleEventKey([request.changeRef, request.verb, idempotencyKey]);
-      return runtime.capsule.eventKeys(located.folder).includes(key);
+      const kind: CapsuleEventKind =
+        request.verb === "classify" ? "change.classified" : "contract.written";
+      return runtime.capsule.lastAppliedEventKey(located.folder, kind) === key;
     },
     revisionOf: (document) => document.revision,
     withRevision: (document, revision) => ({ ...document, revision }),
@@ -1081,6 +1220,7 @@ export const runContractWrite = async (
     document: outcome.document,
     report: {
       ...outcome.report,
+      lintVerdict: computedVerdict ?? "clean",
       role: request.role,
       sections: recordedSectionList,
       nextCommand,

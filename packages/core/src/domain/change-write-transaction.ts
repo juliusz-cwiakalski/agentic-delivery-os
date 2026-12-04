@@ -39,6 +39,17 @@ export type ChangeStateEvent = {
   readonly payload: CapsulePayload;
 };
 
+/**
+ * The capsule's pre-append bytes, captured under the lock and restored when a
+ * later step refuses (F-2): a refused commit leaves no event a retry could
+ * replay.
+ */
+export type ChangeCapsuleSnapshot = {
+  readonly folder: string;
+  /** The `events.jsonl` bytes, or `undefined` when the file did not exist. */
+  readonly bytes: string | undefined;
+};
+
 /** The injected capsule append runtime (the delivered append path). */
 export type ChangeCapsulePort = {
   readonly append: (
@@ -46,6 +57,10 @@ export type ChangeCapsulePort = {
   ) =>
     | { readonly ok: true; readonly appended: boolean }
     | { readonly ok: false; readonly code: string; readonly detail: string };
+  /** Capture the capsule bytes before an append; absent skips the rollback. */
+  readonly snapshot?: (folder: string) => ChangeCapsuleSnapshot;
+  /** Restore a captured capsule, deleting the file when it did not exist. */
+  readonly restore?: (snapshot: ChangeCapsuleSnapshot) => void;
 };
 
 /** The generation facts the runtime reads under the lock (DM-4). */
@@ -248,7 +263,7 @@ export const runTypedChangeWrite = async <TDocument>(
     if (currentParse !== undefined && !currentParse.ok) {
       return refusal(
         "change.schema.invalid",
-        "the stored document is not a valid open-items file",
+        "the stored document does not satisfy its artifact's declared schema",
         {
           ...(currentParse.issues[0]?.field === undefined
             ? {}
@@ -339,10 +354,18 @@ export const runTypedChangeWrite = async <TDocument>(
 
     // 10. Canonical bytes to a same-directory temporary and rename.
     const bytes = hooks.canonicalBytes(next);
+    // F-2: capture the capsule before it can change, so the rollback restores
+    // the exact bytes a refused commit must leave behind — no event a retry
+    // could then replay.
+    const capsuleSnapshot =
+      request.stateEvent === undefined
+        ? undefined
+        : runtime.capsule?.snapshot?.(resolved.folder);
     runtime.store.writeAtomic(resolved.file, bytes);
 
     const rollback = (): void => {
       runtime.store.restore(resolved.file, currentBytes);
+      if (capsuleSnapshot !== undefined) runtime.capsule?.restore?.(capsuleSnapshot);
     };
 
     // 11. The optional state event; its refusal refuses the whole write.

@@ -77,6 +77,32 @@ describe("TC-WRITE-002 a refused contract write leaves zero bytes and reports th
       expect(String(secret.detail)).not.toContain("RSA PRIVATE KEY");
     }
 
+    // F-16: an in-document reference is resolved on write; a dangling one is
+    // refused and the reported verdict stays the one the write computed.
+    const dangling = await write(target, {
+      idempotencyKey: "idem-99999999999999999999999999999999",
+      verb: "add",
+      section: "proofs",
+      form: {
+        item: {
+          criterion: "AC-99",
+          establishes: "the probe passes",
+          observable: "the test result",
+          predicate: "it exits zero",
+          method: "command",
+          command: { argv: ["bun", "test"], cwd: ".", origin: "author" },
+          notProven: "an unrun probe",
+          expectedOnBase: "red",
+          requiredForMerge: true,
+        },
+      },
+    });
+    expect(dangling.ok).toBe(false);
+    if (!dangling.ok) {
+      expect(dangling.code).toBe("change.ref.unresolved");
+      expect(dangling.field).toBe("proofs.obligations[0].criterion");
+    }
+
     // A capsule refusal refuses the whole write.
     target.setCapsuleRefusal(true);
     const capsule = await write(target, {
@@ -93,8 +119,9 @@ describe("TC-WRITE-002 a refused contract write leaves zero bytes and reports th
     // No same-directory temporary survives.
     const siblings = readdirSync(join(target.root, target.folder));
     expect(siblings.some((name) => name.endsWith(".tmp"))).toBe(false);
-    // A commit refusal restores the file; the one appended event stays, because
-    // the capsule is append-only and the delivered rule never withdraws an event.
+    // A commit refusal restores the file and the capsule: the appended event is
+    // withdrawn with the bytes, so a retry cannot be answered as a replay
+    // (F-2, F-17; TC-WRITE-002 "leaves zero bytes", TC-NFR-001 "no event").
     target.setCommitRefusal(true);
     const commit = await write(target, {
       idempotencyKey: "idem-88888888888888888888888888888888",
@@ -102,8 +129,17 @@ describe("TC-WRITE-002 a refused contract write leaves zero bytes and reports th
     expect(commit.ok).toBe(false);
     target.setCommitRefusal(false);
     expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
-    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
+    expect(target.events()).toHaveLength(eventCount);
     expect(target.commits).toHaveLength(commits);
+
+    // The same key now re-applies and lands: no stale receipt survives the
+    // refused commit, and the retry is not answered `replayed: true`.
+    const retried = await write(target, {
+      idempotencyKey: "idem-88888888888888888888888888888888",
+    });
+    expect(retried.ok).toBe(true);
+    if (retried.ok) expect(retried.report.replayed).toBe(false);
+    expect(target.commits).toHaveLength(commits + 1);
     expect(CHANGE_REF).toBe("GH-901");
   });
 });

@@ -7,6 +7,7 @@ import {
   CONTRACT_V1,
   createHarness,
   type Harness,
+  storedContract,
   write,
 } from "../fixtures/contract/write/harness";
 
@@ -62,5 +63,59 @@ describe("TC-WRITE-003 a replay returns the recorded result with one revision an
     expect(fresh.report.revisionAfter).toBe(3);
     expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(2);
     expect(target.commits).toHaveLength(commitsAfterWrite + 1);
+  });
+
+  test("a key that ever applied is not a receipt (F-6) and a reordered form replays its allocation (F-10)", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+
+    // F-6: confirm, remove and re-confirm of one flag. The re-confirm carries the
+    // first key again, but the latest applied classification is the removal, so
+    // the re-confirm applies instead of replaying a stale receipt.
+    const confirmKey = "idem-cccccccccccccccccccccccccccccccc";
+    const first = await write(target, {
+      verb: "classify",
+      role: "pm",
+      confirm: ["contract"],
+      idempotencyKey: confirmKey,
+    });
+    expect(first.ok).toBe(true);
+    const removed = await write(target, {
+      verb: "classify",
+      role: "pm",
+      remove: ["contract"],
+      reason: "VFACT-01",
+      idempotencyKey: "idem-dddddddddddddddddddddddddddddddd",
+    });
+    expect(removed.ok).toBe(true);
+    expect(storedContract(target).flags.active).not.toContain("contract");
+    const reconfirmed = await write(target, {
+      verb: "classify",
+      role: "pm",
+      confirm: ["contract"],
+      idempotencyKey: confirmKey,
+    });
+    expect(reconfirmed.ok).toBe(true);
+    if (reconfirmed.ok) expect(reconfirmed.report.replayed).toBe(false);
+    expect(storedContract(target).flags.active).toContain("contract");
+
+    // F-10: the replay compares canonically, so a form whose key order differs
+    // from the canonical emission still recovers the identifier it minted.
+    const addKey = "idem-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    const firstAdd = await write(target, {
+      verb: "add",
+      idempotencyKey: addKey,
+      form: { item: { type: "example", statement: "the reordered replay" } },
+    });
+    expect(firstAdd.ok).toBe(true);
+    const replay = await write(target, {
+      verb: "add",
+      idempotencyKey: addKey,
+      form: { item: { statement: "the reordered replay", type: "example" } },
+    });
+    expect(replay.ok).toBe(true);
+    if (!replay.ok) return;
+    expect(replay.report.replayed).toBe(true);
+    expect(replay.report.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
   });
 });

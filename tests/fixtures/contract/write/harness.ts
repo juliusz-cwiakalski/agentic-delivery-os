@@ -231,6 +231,25 @@ export const createHarness = (options: { readonly contract?: string } = {}): Har
           : { ok: false, code: appended.code, detail: appended.detail };
       },
       eventKeys: (path) => events(path).map((event) => event.eventKey),
+      lastAppliedEventKey: (path, kind) => {
+        const matching = events(path).filter((event) => event.kind === kind);
+        return matching[matching.length - 1]?.eventKey;
+      },
+      snapshot: (path) => {
+        const file = `${path}/events.jsonl`;
+        return {
+          folder: path,
+          bytes: existsSync(file) ? readFileSync(file, "utf8") : undefined,
+        };
+      },
+      restore: (snapshot) => {
+        const file = `${snapshot.folder}/events.jsonl`;
+        if (snapshot.bytes === undefined) {
+          if (existsSync(file)) rmSync(file);
+          return;
+        }
+        writeFileSync(file, snapshot.bytes, "utf8");
+      },
     },
     evidence: {
       hasVfact: () => true,

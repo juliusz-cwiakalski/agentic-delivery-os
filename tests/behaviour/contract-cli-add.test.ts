@@ -79,4 +79,53 @@ describe("TC-CLI-002 contract add appends one item or a list, and --id updates w
     expect(document.criteria[1]?.statement).toBe("the second criterion, tightened");
     expect(String(updated.nextCommand)).toContain("contract");
   });
+
+  test("a mixed list allocates the creation in either order (F-9)", async () => {
+    const updateFirst = createHarness({ contract: CONTRACT_V1 });
+    try {
+      const outcome = await add(
+        updateFirst,
+        "mixed-update-first.yaml",
+        `{items: [
+  {id: "AC-01", type: "example", statement: "the first criterion, tightened"},
+  {type: "property", statement: "the mixed creation"}
+]}
+`,
+      );
+      expect(outcome.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+      const document = storedContract(updateFirst);
+      expect(document.criteria.map((criterion) => criterion.id)).toEqual([
+        "AC-01",
+        "AC-02",
+        "AC-03",
+      ]);
+      expect(document.criteria[0]?.statement).toBe("the first criterion, tightened");
+      expect(document.criteria[2]?.statement).toBe("the mixed creation");
+    } finally {
+      updateFirst.dispose();
+    }
+
+    const creationFirst = createHarness({ contract: CONTRACT_V1 });
+    try {
+      const outcome = await add(
+        creationFirst,
+        "mixed-creation-first.yaml",
+        `{items: [
+  {type: "property", statement: "the mixed creation"},
+  {id: "AC-01", type: "example", statement: "the first criterion, tightened"}
+]}
+`,
+      );
+      expect(outcome.allocations).toEqual([{ prefix: "AC", id: "AC-03" }]);
+      const document = storedContract(creationFirst);
+      expect(document.criteria.map((criterion) => criterion.id)).toEqual([
+        "AC-01",
+        "AC-02",
+        "AC-03",
+      ]);
+      expect(document.criteria[2]?.statement).toBe("the mixed creation");
+    } finally {
+      creationFirst.dispose();
+    }
+  });
 });
