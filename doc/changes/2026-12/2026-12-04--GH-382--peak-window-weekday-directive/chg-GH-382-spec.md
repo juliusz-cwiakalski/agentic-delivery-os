@@ -5,7 +5,7 @@ change:
   status: Proposed
   slug: peak-window-weekday-directive
   title: "M4-S21: Peak windows must express the weekday-only directive (M4)"
-  version: "1.1"
+  version: "1.2"
   owners: ["engineering"]
   service: "delivery-os provider policy: peak-window day scope, the declared-zone civil-weekday test, peak park evidence, and the committed provider policy"
   milestone: "M4: Jaiship-native delivery"
@@ -25,6 +25,8 @@ change:
       - "delivered `peak-window` park evidence allowlist and projection (`packages/core/src/contracts/provider.ts`)"
       - "committed provider policy (`.jaiship/config.yaml`)"
       - "dependency boundary matrix and its firing negative fixture (`.dependency-cruiser.cjs`, `tests/boundaries`)"
+      - "the delivered GH-374 documentation truth table (`tests/checks/doc-conformance.test.ts`): the closed eight-page set, the adopted-policy guide's required phrases, and the retired-claim scan — re-pinned to the new truth by this change"
+      - "the adopted-policy guide (`doc/guides/provider-conditions-and-parks.md`): the admission-pause and declared-cost paragraphs that state the superseded daily policy"
       - "TDR-0077 rule-source split (provider-entry peaks gate admission; profile windows drive the lane watch) — unchanged"
       - "TDR-0083 release gate — a changeset is required for a change that edits `packages/**`"
     external: []
@@ -36,7 +38,7 @@ change:
 
 ## 1. SUMMARY
 
-This change adds one optional `days` list to both declared peak-window shapes — the provider-entry `peak` used by admission and chain resolution and the per-profile `peakWindows` used by lane pausing — over the closed tokens `mon`…`sun`, with absence meaning every day. It derives the day test from the declared zone's civil weekday as pure arithmetic over the injected zone offset, so a non-UTC window is governed by its own calendar date. It puts the effective governing day set into the `peak-window` park evidence, refuses an empty, malformed, unknown-token or repeated day list by field under the delivered configuration-invalid path (a non-list value is refused one layer earlier by the delivered configuration schema under the delivered configuration-invalid identity), and extends the profile duplicate-window identity to include the normalised day set. It corrects the committed `.jaiship/config.yaml` and the shipped default to the directive's weekday-only bounds, and it records the profile-eligibility rule as pinned unchanged (TDR-0086 DEC-3) rather than relaxing it.
+This change adds one optional `days` list to both declared peak-window shapes — the provider-entry `peak` used by admission and chain resolution and the per-profile `peakWindows` used by lane pausing — over the closed tokens `mon`…`sun`, with absence meaning every day. It derives the day test from the declared zone's civil weekday as pure arithmetic over the injected zone offset, so a non-UTC window is governed by its own calendar date. It puts the effective governing day set into the `peak-window` park evidence, refuses an empty, malformed, unknown-token or repeated day list by field under the delivered configuration-invalid path (a non-list value is refused one layer earlier by the delivered configuration schema under the delivered configuration-invalid identity), and extends the profile duplicate-window identity to include the normalised day set. It corrects the committed `.jaiship/config.yaml` and the shipped default to the directive's weekday-only bounds, and it records the profile-eligibility rule as pinned unchanged (TDR-0086 DEC-3) rather than relaxing it. It also brings the repository's documentation to the new truth: the adopted-policy guide, the configuration-layer page and the glossary gain the day dimension, and the delivered documentation truth table is re-pinned to the corrected policy without losing a page, a retired claim, or a guard control.
 
 ## 2. CONTEXT
 
@@ -59,6 +61,9 @@ Every claim below is evidence, not recollection.
 | E-11 | TDR-0077 fixes the rule-source split: provider-entry `peak` windows are admission-only and a profile that declares `peakWindows` is pausable by the lane watch. | `doc/decisions/TDR-0077-dispatch-owned-window-watch.md`; `doc/spec/features/feature-peak-pausing.md:46-56` |
 | E-12 | Profile selection marks a profile ineligible when any provider it declares is unavailable; the seat re-check consumes recorded unavailability only. | `packages/core/src/provider/profile.ts` (loop over `profile.providers`); `doc/spec/features/feature-provider-profiles.md:30,59` |
 | E-13 | The parser's day-less window validates and parks daily; the shipped default and the committed policy are both day-less. | E-3, E-8, E-9 |
+| E-14 | The GH-374 documentation truth table pins a closed eight-page set — the three guides, the provider-profiles page, `doc/00-index.md`, the provider-engine page, the peak-pausing page, and the configuration-layer page — requires the adopted-policy guide to state `closes admission **every day** from 01:00 to 10:00 UTC` and the buffered-plus-paid union window, and lists `weekday-only peak` and `weekdays only` among the retired claims that must not appear on any of the eight pages. | `tests/checks/doc-conformance.test.ts:2628-2874` |
+| E-15 | The adopted-policy guide states the superseded daily policy: admission closes every day 01:00–10:00 UTC, the union window is `[04:00, 10:00)` plus `01:00–10:00`, and weekends and the Chinese public holidays are paused as well. | `doc/guides/provider-conditions-and-parks.md:241-244,255-259` |
+| E-16 | The configuration-layer page states the optional `peak` window without a day member and the shipped default as a UTC 06:00–10:00 peak with a 7200-second buffer; the glossary's peak-window and peak-window-rules rows state no day dimension. | `doc/spec/features/feature-config-layer.md:100,126`; `doc/overview/glossary.md:205,219` |
 
 ### 2.2 Pain Points / Gaps
 
@@ -69,10 +74,11 @@ Every claim below is evidence, not recollection.
 - **A malformed day declaration has no refusal path.** A day list is not a declared field (E-5, E-6), so an empty or malformed list would be either ignored or read as an empty window rather than refused by field.
 - **The duplicate-window identity ignores days.** Two windows with the same span are refused as ambiguous (E-6) even when their day sets are disjoint, so the obvious weekday-window/weekend-window declaration cannot be expressed; conversely, a day dimension must not let a genuinely identical rule evade the refusal.
 - **The lane rail is a second evaluation site.** A day test placed only in `evaluatePeakWindow` would leave weekend lanes paused by a daily profile window (E-4), so the day test must be shared, not reimplemented.
+- **The documentation guards the superseded policy.** The adopted-policy guide states a daily 01:00–10:00Z admission pause with weekends paused too (E-15), the configuration-layer page and the glossary state a day-less window (E-16), and the delivered truth table *requires* the guide to say "every day" while listing "weekday-only peak" and "weekdays only" as retired claims (E-14). A corrected policy makes both halves of that guard false, so the change must state the new truth on every page that carries the old one and re-pin the guard to it.
 
 ## 3. PROBLEM STATEMENT
 
-Because a declared peak window has no day dimension, the committed policy cannot state the owner directive, every window parks or pauses on weekends, a weekday-only correction is unstatable, and a park cannot explain its governing days; because the two declared window shapes are evaluated at two separate sites, a day test added in one place would still leave the other rail parking daily; and because the duplicate-window check ignores days, a legitimate weekday/weekend split at the same hours is refused as ambiguous while a genuinely identical rule must remain refused.
+Because a declared peak window has no day dimension, the committed policy cannot state the owner directive, every window parks or pauses on weekends, a weekday-only correction is unstatable, and a park cannot explain its governing days; because the two declared window shapes are evaluated at two separate sites, a day test added in one place would still leave the other rail parking daily; because the duplicate-window check ignores days, a legitimate weekday/weekend split at the same hours is refused as ambiguous while a genuinely identical rule must remain refused; and because the repository's documentation guards the superseded daily policy, a corrected policy leaves the adopted-policy guide and the documentation truth table stating a truth the code no longer has.
 
 ## 4. GOALS
 
@@ -82,6 +88,7 @@ Because a declared peak window has no day dimension, the committed policy cannot
 - **G-4**: A `peak-window` park carries its effective governing day set in evidence, in canonical `mon`…`sun` order, so `provider parks list` explains why a day is parked.
 - **G-5**: An empty, non-string-element, unknown-token or repeated day list that reaches the parser is a field-named refusal under the delivered configuration-invalid path; a non-list `days` value is refused one layer earlier by the delivered configuration schema under the delivered configuration-invalid identity; the profile duplicate-window identity includes the normalised day set and still refuses a genuinely ambiguous duplicate.
 - **G-6**: The committed policy and the shipped default state the directive exactly (weekday day sets; `deepseek` start corrected to 06:00Z), every existing configuration without a day qualifier keeps validating and parking daily, and the profile-eligibility rule is recorded as pinned unchanged.
+- **G-7**: Every page that states the peak-window policy states the new truth — the adopted-policy guide's policy paragraph is weekday-only 06:00–10:00Z with the day dimension, the configuration-layer page's `peak` shape rows and shipped-default statement carry the day scope, the glossary's peak-window terms gain the day dimension — and the delivered documentation truth table is re-pinned to that truth without losing a page, a retired claim, or a guard control.
 
 ### 4.1 Success Metrics / KPIs
 
@@ -206,7 +213,8 @@ Flow 4: Park reading
 - The dependency boundary matrix and its firing negative fixture: `.dependency-cruiser.cjs` and the `tests/boundaries` fixture/registry, so the new helper imported by the domain site is inside the declared `tier-domain-not-provider` exception and the negative test still proves the edge is closed except by name.
 - Fixtures and tests for the weekday/weekend, empty-list, non-UTC-civil, duplicate-identity, and adopter-compatibility arms.
 - A `.changeset/gh-382-peak-window-day-scope-minor.md` entry (the change edits `packages/**` and is release-affecting under TDR-0083).
-- The phase-7 documentation reconciliation of the provider-engine, provider-profiles, peak-pausing, and dispatch-engine pages (delivered by `@doc-syncer`).
+- The phase-7 documentation reconciliation (delivered by `@doc-syncer`) of `feature-provider-engine.md`, `feature-provider-profiles.md`, `feature-peak-pausing.md`, and `feature-dispatch-engine.md`; of `doc/spec/features/feature-config-layer.md`, whose `peak` shape rows and shipped-default statement gain the day dimension; of `doc/overview/glossary.md`, whose peak-window terms gain the day dimension; and of `doc/guides/provider-conditions-and-parks.md`, whose admission-pause and declared-cost paragraphs are rewritten to weekday-only 06:00–10:00Z with the day dimension.
+- `tests/checks/doc-conformance.test.ts`: the GH-374 documentation truth table re-pinned to the new truth in the same commit as the pages — the adopted-policy guide's changed required phrases, `weekday-only peak` and `weekdays only` leaving the retired-claim set because they are now true statements, the retired-claim count assertion re-pinned to the new count (ten of twelve), and a delta marker added if the guide records the change as a delta line — with no page leaving the closed eight-page set, no other retired claim removed, and no stale-phrase or non-vacuity control deleted.
 
 ### 7.2 Out of Scope
 
@@ -275,6 +283,7 @@ None. No vendor, API, credential, or transport is added or changed. The day test
 | NFR-7 | Probe budget | The day test adds at most one `offsetSecondsAt` probe per evaluation and 0 `nextTransitionAtOrAfter` lookups; a predicate that reuses the already-taken local-second-of-day offset reading is compliant (a delta of 0) and one that takes a second reading is also compliant (a delta of 1), while the total per evaluation stays within the delivered per-call budget of at most three offset probes and at most three transition lookups |
 | NFR-8 | Both-rail coverage | 100% of the two evaluation sites call the one shared predicate; 0 duplicate day-test implementations |
 | NFR-9 | Hermetic evidence | 0 live network calls, 0 live credential reads, and 0 real sleeps in the automated suite; fixtures use an injected instant and injected zone facts |
+| NFR-10 | Documentation-truth integrity | The GH-374 closed page set stays at exactly 8 pages; exactly 2 retired claims leave the set (`weekday-only peak`, `weekdays only`) and 0 others are removed; 0 stale-phrase controls, 0 required-phrase controls, and 0 non-vacuity arms are deleted, and the retired-claim count assertion is re-pinned to the new count (10 of the delivered 12) rather than relaxed to a bare bound or removed; 100% of the remaining retired claims still fail by name when injected into a closed-set page; 100% of the re-pinned required phrases match the delivered policy word for word; the documentation truth table and the pages it pins change in one commit |
 
 ## 10. TELEMETRY & OBSERVABILITY REQUIREMENTS
 
@@ -332,6 +341,8 @@ None at specification time. The points the ticket and TDR-0086 leave open are se
 
 At revision 1.1 the four test-plan findings (F-1..F-4 in the test plan's §8.3) are closed by PM ruling and are not open questions: the refusal path is split by layer (F-4, DM-5, DM-7, NFR-4, AC-F4-4), NFR-7 is a delta over the delivered probe budget, AC-F5-1 compares each window in its own declared zone, and DM-4 fixes merged chain evidence to the first contributing `peak-window` condition.
 
+At revision 1.2 the three plan-time findings that reopened the `specification` phase (S-1..S-3 in the plan's findings note) are closed by this revision and are not open questions. **S-1** (§22 named neither the configuration-layer page nor the glossary): both are named in §7.1, §16 and §22, with what changes in each — the `peak` shape rows and the shipped-default statement, and the four peak-window terms that gain the day dimension. **S-2** (§22 named neither the adopted-policy guide nor a route to the documentation truth table): the PM ruling is recorded as G-7, NFR-10 and DEC-11, carries the in-scope obligation in §7.1, the affected-component rows in §16, and the reconciliation obligation in §22, and is stated there as a current-truth update rather than a loosening of the guard. **S-3** (§18 placed the changeset and the boundary fixture after the tests): §18's delivery order now places the changeset with the first contracts step, as TDR-0083 requires, and the boundary matrix and fixture with the predicate step, as RSK-7 requires. No acceptance criterion was added or removed for any of the three; they are held by G-7, NFR-10, DEC-11, §7.1, §16, §22 and Appendix E.
+
 ## 15. DECISION LOG
 
 | ID | Decision | Rationale | Date |
@@ -346,6 +357,7 @@ At revision 1.1 the four test-plan findings (F-1..F-4 in the test plan's §8.3) 
 | DEC-8 | The `days` list is the sole day encoding; `weekdaysOnly` is not a delivered key and is refused as an unknown key. The ticket's "either a `days` list or an explicit `weekdaysOnly` boolean" is settled in favour of `days` by TDR-0086 DEC-1 and its Alternative 1. | A boolean cannot express a weekend-only window, invites a complement boolean, and the `days: []` refusal arm needs the list anyway | 2026-12-04 |
 | DEC-9 | The parser refusal field paths for a semantically invalid day list are `entries.<name>.peak.days` (provider branch, delivered `provider.chain.invalid` configuration-invalid path) and `profiles.<name>.peakWindows.windows[<index>].days` (profile branch, delivered `provider.profile.invalid` path); a non-list `days` value is refused one layer earlier by the configuration schema under `config.value.invalid` with no parser field path; no new error identity. | Matches the delivered parser prefixing and the delivered config-invalid discipline; a field-named parser refusal is required for semantic defects and no new identity is permitted | 2026-12-04 |
 | DEC-10 | The park evidence allowlist grows by one optional field (`days`), from fourteen to fifteen; announcement evidence grows from seventeen to eighteen, within the delivered 20-field bound. TDR-0086 DEC-6's "no closed set changes" is read as the park-cause, condition-kind, skip-reason, announcement-code, and error-identity vocabularies, not the bounded evidence allowlist. | DEC-6 requires the evidence to carry the days, so one bounded allowlist field must be added; the change is additive and within the published bound | 2026-12-04 |
+| DEC-11 | The GH-374 documentation truth table in `tests/checks/doc-conformance.test.ts` is re-pinned to the new truth: the adopted-policy guide's policy paragraph is rewritten to weekday-only 06:00–10:00Z with the day dimension, its required phrases become the new truth, and `weekday-only peak` and `weekdays only` leave the retired-claim set because they are now true statements; no page leaves the eight-page closed set, no other retired claim is removed, the retired-claim count assertion follows the new count rather than being lowered to a bare bound or dropped, and the guard keeps firing on everything else, with a delta marker added if the guide records the change as a delta line. | A guard that pins the superseded daily policy would fail the delivered truth, and a change cannot land while its own documentation check is red. Removing pages or claims would weaken the guard, so the ruling is a current-truth update and not a loosening: the closed set, the both-directions arms and the non-vacuity assertions stay | 2026-12-04 |
 
 ## 16. AFFECTED COMPONENTS (HIGH-LEVEL)
 
@@ -364,7 +376,10 @@ At revision 1.1 the four test-plan findings (F-1..F-4 in the test plan's §8.3) 
 | Dependency boundary matrix and fixture (`.dependency-cruiser.cjs`, `tests/boundaries`) | The declared domain→provider exception and its firing negative fixture stay correct by name |
 | Fixtures and tests | Weekday/weekend, empty-list, non-UTC-civil, duplicate-identity, and adopter-compatibility arms; boundary suite |
 | Changeset (`.changeset/gh-382-peak-window-day-scope-minor.md`) | Minor release entry under TDR-0083 |
-| System spec pages (phase 7) | `feature-provider-engine.md`, `feature-provider-profiles.md`, `feature-peak-pausing.md`, `feature-dispatch-engine.md` |
+| System spec pages (phase 7) | `feature-provider-engine.md`, `feature-provider-profiles.md`, `feature-peak-pausing.md`, `feature-dispatch-engine.md`; and `feature-config-layer.md`, whose `peak` shape rows gain the optional `days` member (closed tokens, absent means all seven, no catalog default) and whose shipped-default statement gains the weekday set |
+| Glossary (`doc/overview/glossary.md`) | The peak-window rows gain the day dimension: day scope, governing day set, civil weekday of the declared zone, and normalised day set |
+| Adopted-policy guide (`doc/guides/provider-conditions-and-parks.md`) | The admission-pause paragraph rewritten to weekday-only 06:00–10:00Z with the day dimension, the declared-cost paragraph restated, and the fourteen- and seventeen-field allowlist counts re-pinned to the delivered counts |
+| Documentation truth table (`tests/checks/doc-conformance.test.ts`) | The GH-374 phrase rows re-pinned to the new truth, the two now-true claims leaving the retired set, and the retired-claim count assertion re-pinned to the new count, in the same commit as the pages; the closed page set, the remaining retired claims, and every other control stay |
 
 ## 17. ACCEPTANCE CRITERIA
 
@@ -414,7 +429,7 @@ At revision 1.1 the four test-plan findings (F-1..F-4 in the test plan's §8.3) 
 ## 18. ROLLOUT & CHANGE MANAGEMENT (HIGH-LEVEL)
 
 - One pull request against `main-tools`, carrying the contract members, the shared predicate, both consumers, both parsers, the catalog and shipped default, the evidence field, the committed policy, the boundary fixture, the tests, the changeset, and the phase-7 documentation reconciliation.
-- Delivery order: contracts and the closed day vocabulary, then the shared predicate and both consumers, then both parsers and the catalog, then the evidence projection, then the committed policy and shipped default, then fixtures and tests, then the boundary fixture and the changeset, then the documentation reconciliation.
+- Delivery order: the contract members, the closed day vocabulary, the decision record and the changeset (TDR-0083 makes the changeset a precondition of the first gate run and of every `packages/**` edit), then the shared predicate with both consumers and, in the same step, the dependency boundary matrix with its firing negative fixture (RSK-7 ties the fixture to the step that imports the helper), then both parsers and the catalog shapes, then the park evidence projection and its allowlist, then the committed policy, the shipped default and the pins that state them, then the remaining cross-cutting tests, then the documentation reconciliation with the re-pinned documentation truth table in the same commit as the pages.
 - **Merge-step operator obligation:** the operator retires the local `.jaiship/config.local.yaml` overlay (its zero-length `deepseek` window) on merge, so the committed policy is the sole source of the directive. The testable part is AC-F5-3 (a Sunday resolves from the committed policy alone); the overlay retirement is an operator act, not a committed-tree change.
 - The changeset `.changeset/gh-382-peak-window-day-scope-minor.md` declares the minor release under TDR-0083; no `package.json` version or lockfile is hand-edited.
 - No feature flag, state migration, backfill, or operator action is required for a host with no day qualifier; such a host keeps its delivered daily behaviour.
@@ -446,8 +461,16 @@ None. No persisted schema, park record, announcement record, or stored document 
 - The committed policy states the directive directly; the operator-local overlay is retired on merge, removing an uncommitted per-host correction.
 - A future third window shape inherits the obligation to carry the day dimension and consume the shared predicate; the one-predicate rule keeps the rails from drifting.
 - The recurring risk is calendar arithmetic: the boundary fixture and the anchor/non-UTC tests are the tripwire for an off-by-one in the weekday derivation.
-- Phase-7 reconciliation: `feature-provider-engine.md` (config table peak rows, shipped default, the evaluation paragraph, the day test and evidence), `feature-provider-profiles.md` (per-profile window rule data and the duplicate identity), `feature-peak-pausing.md` (the window rule data and the duplicate/grace interaction), and `feature-dispatch-engine.md` (the park descriptions that quote window facts).
-- No runbook, alert, or on-call change is required; the surface is configuration evaluation and a read-only park listing.
+- **Phase-7 reconciliation, page by page.** Every page listed in this item states the day-less window or the daily policy today and is stale by omission once the day dimension exists:
+  - `feature-provider-engine.md` — the `peak` config rows, the shipped default, the evaluation paragraph, and the day test and evidence.
+  - `feature-provider-profiles.md` — the per-profile window rule data and the duplicate identity.
+  - `feature-peak-pausing.md` — the window rule data and the duplicate/grace interaction.
+  - `feature-dispatch-engine.md` — the park descriptions that quote window facts.
+  - `doc/spec/features/feature-config-layer.md` — the `peak` window shape rows gain the optional `days` member over the closed tokens with absence meaning all seven and no catalog default, and the shipped-default statement gains the weekday day set beside the UTC 06:00–10:00 window and its 7200-second buffer.
+  - `doc/overview/glossary.md` — the peak-window rows gain the day dimension and define the same four terms the specification's glossary uses: **day scope** (the optional `days` list, absent meaning all seven), **governing day set** (the effective set on which a window can park), **civil weekday** (the weekday of the declared zone's civil date, derived from the local epoch second), and **normalised day set** (the declared set in canonical `mon`…`sun` order, absent normalised to all seven, the duplicate-identity basis). The definitions are worded to match §23 and the terms the test plan's cases assert against; no term is defined twice with two meanings.
+- **Documentation truth (the material obligation).** `tests/checks/doc-conformance.test.ts` pins the GH-374 truth table, whose closed page set is the three guides, the provider-profiles page, `doc/00-index.md`, the provider-engine page, the peak-pausing page, and the configuration-layer page (E-14). For the adopted-policy guide it *requires* the phrases describing a daily 01:00–10:00Z admission pause and the buffered-plus-paid union window, and it lists `weekday-only peak` and `weekdays only` among the retired claims the eight pages must not state. This change makes both halves false (E-14, E-15), so phase 7 re-pins that table to the new truth in the same commit as the pages: the guide's policy paragraph is rewritten to weekday-only 06:00–10:00Z with the day dimension, the table's required phrases become the new truth, and `weekday-only peak` and `weekdays only` leave the retired set because they are now true statements. No page leaves the closed set, no other retired claim is removed, the stale-phrase and non-vacuity controls stay, and the guard keeps firing on everything else; if the guide records the change as a delta line, a delta marker is added so a line recording the change never trips the stale arm. The delivered non-vacuity assertion on the retired-claim count (`toBeGreaterThanOrEqual(12)`) is re-pinned to the new count — ten of the delivered twelve claims remain — rather than lowered to a bare bound or dropped, so the assertion still proves the list is populated. **This is a current-truth update and not a loosening of the check**: the check keeps its closed set, its both-directions arms and its non-vacuity assertions, and those assertions still prove it fails when a retired claim is injected or a required phrase is removed (NFR-10, DEC-11).
+- `doc/guides/provider-conditions-and-parks.md` is this repository's adopted-policy statement and must agree with the committed configuration: its admission-pause paragraph states weekdays-only 06:00–10:00Z with the day dimension instead of the daily 01:00–10:00Z pause and the paused weekends, and its declared-cost paragraph is restated against the corrected windows. The page stays `redistributable`.
+- No runbook, alert, or on-call change is required; the surface is configuration evaluation, a read-only park listing, and the documentation the reconciliation touches.
 
 ## 23. GLOSSARY
 
@@ -504,7 +527,7 @@ For both consumers: (1) resolve the declared zone facts; (2) compute the local e
 - The GH-382 ticket body (required behaviour and acceptance criteria) and the owner comments that extend the scope to the committed bounds and the eligibility rule, and amend the vocabulary.
 - TDR-0086 (DEC-1..DEC-6) and TDR-0077 (rule-source split).
 - The delivered contracts, provider peak module, domain lane-watch evaluation, both parsers, the catalog, the shipped defaults, the park evidence allowlist, the committed policy, the dependency matrix, and the boundary fixture.
-- The provider-engine, provider-profiles, peak-pausing, and dispatch-engine feature pages.
+- The provider-engine, provider-profiles, peak-pausing, dispatch-engine, and configuration-layer feature pages, the glossary, and the adopted-policy guide, including the delivered GH-374 documentation truth table that pins them.
 - The change-spec template and the delivered GH-419 and GH-337 specifications for form.
 
 ### Appendix E: Definition of Done
@@ -521,8 +544,9 @@ The change is done when every bullet below is true and evidenced.
 8. The evaluation semantics, cause, condition kind, announcement code, expiry derivation, admission gate, and rule-source split are unchanged. [F-6, AC-F6-2, AC-F6-3, NFR-6]
 9. The dependency boundary exception names the `provider/peak.ts` file and the boundary negative fixture still proves the edge is closed except by name. [§7.1, RSK-7]
 10. The profile-eligibility rule is recorded as pinned unchanged and no code changes it. [DEC-4, §5.2]
-11. The changeset is present at `minor`, and the phase-7 reconciliation covers the four named pages. [§7.1, §22]
-12. `pnpm check` passes and the supplementary commit-range gate reports `PASS` or `SKIP`; an unresolved `ERROR` is never recorded as a pass.
+11. The changeset is present at `minor`, and the phase-7 reconciliation covers every named page: the four provider pages, the configuration-layer page, the glossary, and the adopted-policy guide. [§7.1, §22]
+12. The documentation truth table is re-pinned in the same commit as the pages: the guide's required phrases state the new truth, `weekday-only peak` and `weekdays only` no longer appear as retired claims, the closed page set is still the same eight pages, no other retired claim or control is removed, the retired-claim count assertion follows the new count, and the check still fails by name when a remaining retired claim is injected or a required phrase is removed. [§7.1, §22, NFR-10, DEC-11]
+13. `pnpm check` passes and the supplementary commit-range gate reports `PASS` or `SKIP`; an unresolved `ERROR` is never recorded as a pass.
 
 ## 25. DOCUMENT HISTORY
 
@@ -530,6 +554,7 @@ The change is done when every bullet below is true and evidenced.
 |---------|------|--------|---------|
 | 1.0 | 2026-12-04 | `@spec-writer` | Initial specification for GH-382; cites TDR-0086 DEC-1..DEC-6, settles the evidence field and absent rendering (DEC-7), the sole day encoding (DEC-8), the failure paths (DEC-9), and the evidence-allowlist growth (DEC-10); adds the two-consumer requirement and the day-set-aware duplicate identity |
 | 1.1 | 2026-12-04 | `@spec-writer` | Revision after the `specification` phase reopened for the test-plan author's four findings. Split the refusal path by layer (F-4, DM-5, DM-7, NFR-4, AC-F4-4, Flow 3): a non-list `days` value is refused by the delivered configuration schema under the delivered configuration-invalid identity, while semantic defects in a list are named by the parser. Restated NFR-7 as a delta over the delivered probe budget. Rewrote AC-F5-1 (with F-5 and DM-6) to compare each committed window's bounds in its own declared zone, noting both declare `UTC` today. Fixed DM-4 (with F-3 and AC-F3-3) to the first-contributing `peak-window` condition for merged chain evidence. Closed the four findings in §14. No id was renumbered or added. |
+| 1.2 | 2026-12-04 | `@spec-writer` | Revision after the `specification` phase reopened for the plan-time findings S-1..S-3. **S-1:** §22 now names the two omitted documentation surfaces with what changes in each — `doc/spec/features/feature-config-layer.md` (the `peak` shape rows and the shipped-default statement gain the day dimension) and `doc/overview/glossary.md` (day scope, governing day set, civil weekday and normalised day set, worded as §23 and the test plan's cases use them); both also enter §7.1 and §16. **S-2:** the PM ruling is recorded as G-7, DEC-11 and NFR-10 with the §22 obligation and the §7.1/§16 scope: the GH-374 truth table is re-pinned to the new truth (weekdays-only 06:00–10:00Z guide paragraph, new required phrases, `weekday-only peak` and `weekdays only` leaving the retired set, a delta marker if a delta line is recorded), with no page leaving the eight-page closed set, no other retired claim removed and the guard still firing, the retired-claim count assertion following the new count rather than being dropped — stated as a current-truth update, not a loosening. `tests/checks/doc-conformance.test.ts` and `doc/guides/provider-conditions-and-parks.md` added to §7.1, §16 and the §22 reconciliation list; §2.1 gains E-14..E-16 and §2.2 and §3 the documentation gap. **S-3:** §18's delivery order now places the changeset with the first contracts step (TDR-0083) and the boundary matrix and fixture with the predicate step (RSK-7). §14 records all three as closed; Appendix D and Appendix E item 11/12 follow. **No acceptance criterion was added or removed: the count stays 28** (documentation truth is held by G-7, NFR-10, DEC-11, §7.1, §16, §22 and Appendix E, matching how the previous documentation obligations were held). No existing id was renumbered. |
 
 ---
 
@@ -540,6 +565,8 @@ This specification was authored from the GH-382 ticket body and its owner commen
 Three points the ticket and TDR-0086 do not settle are made visible as decisions rather than silent choices: the evidence field name and the absent rendering (DEC-7), the failure field paths (DEC-9), and the reading of DEC-6's "no closed set changes" against the bounded evidence allowlist (DEC-10). The two-evaluation-site requirement and the day-set-aware duplicate identity are stated as first-class requirements (F-2, F-7) because a single-site day test would leave the lane rail daily and a span-only duplicate rule would refuse a legitimate weekday/weekend split.
 
 No implementation steps, commit instructions, or code-level tasks are included. The document states contracts, behaviour, evidence, and acceptance only, so the test plan and delivery plan can be derived deterministically.
+
+The documentation obligations are stated as scope (§7.1), affected components (§16) and maintenance obligations (§22), with one measured requirement (NFR-10) and one ruling (DEC-11), rather than as acceptance criteria, because the documentation surface already has an automated guard of its own: the delivered documentation truth table fails the build when a page drifts. That keeps the acceptance-criteria set at the delivery behaviour it describes and keeps the documentation obligation where the repository already enforces it.
 
 ## VALIDATION CHECKLIST
 
@@ -556,6 +583,9 @@ No implementation steps, commit instructions, or code-level tasks are included. 
 - [x] No implementation steps or commit instructions
 - [x] The phase-7 reconciliation targets are named
 - [x] The profile-eligibility rule is cited to TDR-0086 DEC-3 and explicitly not a code change
-- [x] Front matter validates per the front-matter rules, carries `version: "1.1"`, and §25 records the revision
+- [x] Front matter validates per the front-matter rules, carries `version: "1.2"`, and §25 records the revision
 - [x] The four test-plan findings are closed in §14 rather than left open
+- [x] The three plan-time findings S-1..S-3 are closed in §14, and §22 names the configuration-layer page, the glossary, the adopted-policy guide and the documentation truth table with what changes in each
+- [x] The GH-374 truth-table re-pin is stated as a current-truth update (G-7, DEC-11, NFR-10) that keeps the eight-page closed set, every other retired claim and every control, with the retired-claim count assertion re-pinned to the new count
+- [x] §18's delivery order places the changeset before the first `packages/**` edit (TDR-0083) and the boundary fixture with the predicate step (RSK-7)
 - [x] The spec type name `ProviderProfilePeakWindow` is used, and both evaluation consumers are named

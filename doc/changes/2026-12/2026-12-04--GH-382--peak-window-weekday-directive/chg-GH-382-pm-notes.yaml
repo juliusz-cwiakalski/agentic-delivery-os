@@ -11,8 +11,8 @@ variant: full
 
 phases:
   clarify_scope: { started: null, completed: 2026-12-04T21:17:57.208Z }
-  specification: { started: null, completed: 2026-12-04T21:38:45.619Z }
-  test_planning: { started: null, completed: 2026-12-04T21:42:49.427Z }
+  specification: { started: null, completed: 2026-12-04T22:53:46.843Z }
+  test_planning: { started: null, completed: null }
   delivery_planning: { started: null, completed: null }
   dor_check: { started: null, completed: null }
   delivery: { started: null, completed: null }
@@ -28,12 +28,12 @@ notes:
       lane: `jaiship dispatch status GH-382` reports delivering=true,
       probe=live, sessionId=ses_dbd191353ffe51B1Cp5gh4Od7s (this session),
       attemptId=attempt-GH-382-1796418754399-db8112e2-893c-479c-88f2-d16eee471bdd,
-      worktreePath set to this lane's worktree, behind=false. HEAD
-      was a detached checkout at 5a9ef2a3d, equal to origin/main-tools, clean
-      tree. `jaiship phase list GH-382` returned `phases: {}`; no
-      doc/changes/**/*382* folder existed, no feat/GH-382 branch existed locally
-      or on origin, no pull request named the ref. This is a fresh lifecycle
-      start inside an already dispatched lane, not a resume of prior phases.
+      worktreePath set to this lane's worktree, behind=false. HEAD was a
+      detached checkout at 5a9ef2a3d, equal to origin/main-tools, clean tree.
+      `jaiship phase list GH-382` returned `phases: {}`; no doc/changes/**/*382*
+      folder existed, no feat/GH-382 branch existed locally or on origin, no
+      pull request named the ref. This is a fresh lifecycle start inside an
+      already dispatched lane, not a resume of prior phases.
     type: info
     date: "2026-12-04"
   - text: >-
@@ -288,50 +288,105 @@ notes:
   - text: >-
       Host restart survived, state re-observed rather than assumed. HEAD was
       61e1ecc33 with the test plan already committed inside the specification
-      completion (the completion's staging set is the whole change folder, so the
-      untracked test plan landed early); tracked tree clean, only TDR-0086
+      completion (the completion's staging set is the whole change folder, so
+      the untracked test plan landed early); tracked tree clean, only TDR-0086
       untracked. `phase complete GH-382 test_planning` then landed 64e9d0b8f at
       2026-12-04T21:42:49Z. Phases 1-3 are complete; the branch is four commits
-      ahead of origin/main-tools plus the stop-note commit that follows this entry.
+      ahead of origin/main-tools plus the stop-note commit that follows this
+      entry.
     type: info
     date: "2026-12-04"
   - text: >-
       Stop at the delivery_planning boundary, not a gate skip. Re-probed at
-      21:44Z: the @plan-writer seat still refuses with "Usage limit reached for 5
-      hour. Your limit will reset at 2026-12-05 05:48:35" (local +0100, so
+      21:44Z: the @plan-writer seat still refuses with "Usage limit reached for
+      5 hour. Your limit will reset at 2026-12-05 05:48:35" (local +0100, so
       2026-12-05T04:48:35Z, a Saturday — no weekday peak window applies). The
       @readiness-reviewer and @reviewer seats bind the same rail, so phases 4, 5
-      and 8 cannot run before that instant. DoR is a hard gate before delivery, so
-      delivery (whose @coder seat is available) cannot start either, and no phase
-      may be skipped to work around an unavailable seat.
+      and 8 cannot run before that instant. DoR is a hard gate before delivery,
+      so delivery (whose @coder seat is available) cannot start either, and no
+      phase may be skipped to work around an unavailable seat.
     type: blocker
     date: "2026-12-04"
   - text: >-
       Resume instruction for this lane. Next action is delivery_planning:
       delegate @plan-writer with the completed spec (v1.1) and test plan (v1.1)
-      plus TDR-0086. The plan must declare `.changeset/gh-382-peak-window-day-scope-minor.md`
-      and `doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md`
-      in a plan phase's scope, because TDR-0086 is still untracked: a plan-absent
-      lifetime stages only the change folder, so the decision record lands with
-      the first plan-scoped commit. Resume in THIS lane's worktree
-      until that commit exists, or the untracked record is lost to a fresh clone.
-      Then dor_check (@readiness-reviewer), delivery (@coder via /run-plan
-      execute all remaining phases), system_spec_update (@doc-syncer), review_fix
-      (@reviewer), quality_gates (@runner plus the commit-range gate),
-      dod_check, pr_creation.
+      plus TDR-0086. The plan must declare
+      `.changeset/gh-382-peak-window-day-scope-minor.md` and
+      `doc/decisions/TDR-0086-peak-window-day-scope-and-zone-civil-weekday.md`
+      in a plan phase's scope, because TDR-0086 is still untracked: a
+      plan-absent lifetime stages only the change folder, so the decision record
+      lands with the first plan-scoped commit. Resume in THIS lane's worktree
+      until that commit exists, or the untracked record is lost to a fresh
+      clone. Then dor_check (@readiness-reviewer), delivery (@coder via
+      /run-plan execute all remaining phases), system_spec_update (@doc-syncer),
+      review_fix (@reviewer), quality_gates (@runner plus the commit-range
+      gate), dod_check, pr_creation.
     type: decision
     date: "2026-12-04"
   - text: >-
       Retro, and a product-relevant observation. The committed provider policy
       declares `preferenceChain: { base: delivery, fallbacks: [paid] }` with
-      `allowPaidFallback: true`, and the `paid` profile binds every judgment seat
-      to a pay-per-token model. Yet a plan-quota exhaustion on the subscription
-      rail does not reach the eligibility probe, which reads declaration,
-      enablement, declared peak, recorded parks and watch freshness only, so the
-      chain keeps nominating `delivery` and the lane discovers the exhaustion at
-      the first judgment seat instead of falling back. The fallback exists and is
-      unreachable for this cause. This is adjacent to, and not part of, this
-      ticket's subject; it is recorded here rather than as a new ticket because
-      ticket creation is the owner's decision.
+      `allowPaidFallback: true`, and the `paid` profile binds every judgment
+      seat to a pay-per-token model. Yet a plan-quota exhaustion on the
+      subscription rail does not reach the eligibility probe, which reads
+      declaration, enablement, declared peak, recorded parks and watch freshness
+      only, so the chain keeps nominating `delivery` and the lane discovers the
+      exhaustion at the first judgment seat instead of falling back. The
+      fallback exists and is unreachable for this cause. This is adjacent to,
+      and not part of, this ticket's subject; it is recorded here rather than as
+      a new ticket because ticket creation is the owner's decision.
     type: retro
+    date: "2026-12-04"
+  - text: >-
+      Delivery planning resumed 2026-12-04T22:17Z after the seat limit reset (a
+      direct probe of @plan-writer answered READY; the quota note and the
+      earlier refusal were both re-probed rather than trusted). The plan was
+      authored with `plan validate` = valid, `readyForDevelopment=true`, and
+      `lint plan` = valid: 7 delivery-kind phases, 55 files plus one folder, the
+      untracked TDR-0086 and the changeset both declared in phase 1 so the
+      record lands with the coder's first commit.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      PM ruling on the doc-conformance blocker the plan surfaced (verified by
+      reading the check myself). tests/checks/doc-conformance.test.ts pins the
+      GH-374 truth table: doc/guides/provider-conditions-and-parks.md must state
+      "closes admission **every day** from 01:00 to 10:00 UTC" and must NOT
+      state "weekday-only peak" or "weekdays only", and the closed page set
+      includes the three provider spec pages, the config-layer page and the
+      index. This change makes both halves false, so the change must re-pin the
+      table to the new truth: the guide's policy paragraph is rewritten to
+      weekdays-only 06:00-10:00Z with the day dimension, the required phrases
+      become the new truth, "weekday-only peak" and "weekdays only" leave the
+      retired set because they are now true, and no page leaves the closed set
+      and no control is deleted. This is a current-truth update, not a
+      loosening: the guard keeps firing on every other retired claim. It belongs
+      in the change's scope and is reported to the owner at the pull-request
+      review.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Reopen-on-gap, second cycle. The plan's author routed S-1..S-3 (spec) and
+      T-1..T-11 (test plan) plus the doc-conformance blocker above. Both
+      `specification` and `test_planning` are reopened for one revision pass
+      each: the spec gains the config-layer page, the glossary, the parks guide
+      and the conformance table in its documentation obligations, and the §18
+      order is aligned to TDR-0083/RSK-7; the test plan absorbs the additional
+      suites that hardcode the 14/17 evidence counts, the two GH-374 arms that
+      encode the old daily policy (`TC-POL-CFG-009`, `TC-POL-NOM-002`), the
+      export-pin surfaces, the boundary assertions with no home, and its own
+      internal corrections (T-5..T-11).
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Cross-lane note for the owner and the CEO: running the delivered overlap
+      function over this plan and GH-435's returns `run-in-sequence` on 14
+      shared paths - the committed policy, its pin, the catalog, the contracts
+      barrel, both inventories and the conformance table. GH-435's hunks there
+      are seats and seat counts, not peaks, so the conflict is textual rather
+      than semantic, but the printed order is a lexicographic fallback and not a
+      ruling. GH-435's draft command allowlist would also reject six command
+      prefixes this plan's verify lines use; that needs reconciling if GH-435
+      lands first.
+    type: risk
     date: "2026-12-04"
