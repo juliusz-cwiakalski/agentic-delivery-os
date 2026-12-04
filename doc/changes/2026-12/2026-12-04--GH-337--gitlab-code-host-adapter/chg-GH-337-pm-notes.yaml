@@ -1211,3 +1211,36 @@ notes:
       clean.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 8 boundary commit: f2fcc9b1a498b79eeebe9b52028394e54168fd23,
+      created through the commit primitive as one increment over 32 staged
+      paths (the phase's declared source, fixture, test and documentation
+      edits, the two new fixtures and the new shape-guard suite, plus this
+      ledger). The primitive staged every tracked pending path and reported no
+      forbidden path, no oversized binary, no unstaged untracked file and no
+      stripped noise; its single scope-drift entry is this pm-notes file, which
+      every phase's evidence commit carries. Running the phase's declared
+      verify line at that tree: `bun test tests/structure
+      tests/behaviour/gitlab-transport-selection.test.ts` 16/16 and
+      `tests/behaviour/providers/gitlab-provider-shapes.test.ts` 13/13 (the
+      entry probe and the acceptance probe), `pnpm typecheck` 0,
+      `tests/structure tests/behaviour` 11372 pass / 4 skip / 0 fail over 1368
+      files, `tests/conformance` 554/554 over 48 files, `tests/checks
+      --timeout 60000` 1982/1982 over 213 files, `tests/boundaries` 157/157,
+      `pnpm check:boundaries` clean (566 modules), the secret-read script clean
+      (531 files, five entries), `scripts/checks/new-code-naming.ts` 0
+      violations, `scripts/checks/changeset-precheck.ts` satisfied, `pnpm lint`
+      0, `pnpm format:check` 0, `git diff --check` clean, `jaiship plan
+      validate GH-337` valid with readyForDevelopment=true and `jaiship lint
+      GH-337` conforms. The plan's mechanical scope fallback was used because
+      `jaiship plan diff GH-337` still cannot read the repository diff in this
+      worktree lane: `git diff --name-only HEAD` plus untracked lists 32 paths,
+      every one inside the 42 declared files or the two declared folders, with
+      the change folder's own ledger as the remainder. One defect beyond the
+      review was found and fixed in this phase: the declared window's ceiling
+      `1.99.99` excluded the reference host's own `1.135.0`, so even a correct
+      parse would have degraded every request to the `api` fallback; the
+      ceiling is now `1.999.99` and the committed capture sits inside the
+      window. Nothing was pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"
