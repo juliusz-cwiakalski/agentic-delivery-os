@@ -201,6 +201,20 @@ const applyAndReport = async (
   return outcome.ok ? writeData(request.changeRef, outcome) : refusalOf(request.changeRef, outcome);
 };
 
+/**
+ * The `docs:` candidates the preflight derives from the declared paths: every
+ * current-truth document the change touches, sorted and de-duplicated, proposed
+ * and never written here (DEC-14).
+ */
+const docProposalsOf = (document: ContractDocument): readonly string[] =>
+  [
+    ...new Set(
+      document.work.phases
+        .flatMap((phase) => phase.paths.map((entry) => entry.path))
+        .filter((path) => path.startsWith("doc/spec/")),
+    ),
+  ].sort();
+
 const setHandler = async (
   runtime: ContractCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -215,10 +229,12 @@ const setHandler = async (
   if (fromFile === undefined) {
     const current = runtime.read(ref);
     const revision = current.ok ? current.document.revision : 0;
+    const proposals = current.ok ? docProposalsOf(current.document) : [];
     const text = contractFormTemplate({
       changeRef: ref,
       revision,
       generatedBy: runtime.generatedBy,
+      proposals,
     });
     const path = runtime.formPath(ref);
     const written = runtime.writeForm(path, text);
@@ -226,6 +242,7 @@ const setHandler = async (
       arm: "contract-form",
       ref,
       revision,
+      proposals,
       text,
       path: written ? path : null,
       nextCommand: contractNextCommand({ verb: "set", changeRef: ref }),

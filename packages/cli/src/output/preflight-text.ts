@@ -60,7 +60,12 @@ export const renderPreflightText = (data: unknown): string | undefined => {
   }
   if (report.finding !== undefined) lines.push(`finding=${report.finding}`);
 
-  const bounded = lines.slice(0, PREFLIGHT_MAX_HUMAN_LINES);
+  // The bound counts the truncation line too: a report that is cut says so
+  // inside its declared 200 lines instead of one line past them.
+  const bounded =
+    lines.length > PREFLIGHT_MAX_HUMAN_LINES
+      ? lines.slice(0, PREFLIGHT_MAX_HUMAN_LINES - 1)
+      : [...lines];
   if (lines.length > bounded.length) {
     bounded.push(`truncated=true totalLines=${String(lines.length)} (the verdict is unchanged)`);
   }

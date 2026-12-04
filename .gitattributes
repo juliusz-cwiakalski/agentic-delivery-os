@@ -1,0 +1,24 @@
+# Tool-written files are collapsed in a diff (GH-435, AC-F8-2; decision 52).
+#
+# The contract is one tool-written YAML file per change, stored in the compact
+# form: it exists to be read through `jaiship contract show <ref>`, never as a
+# raw YAML diff. Marking it `-diff` and `linguist-generated` makes a
+# pull-request diff collapse it, so the rendered contract is the review surface,
+# and the rendering makes the compact defaults explicit (a path's effective
+# access and edit, a step's inherited phase paths, a cited command's definition
+# once) without changing a stored byte.
+#
+# Exactly three shapes are marked: the contract under a change folder, and the
+# two stored contract examples the CI schema check validates. Nothing else is.
+
+doc/changes/**/chg-*-contract.yaml -diff linguist-generated
+doc/planning/concepts/structured-change-artifacts/examples/small-GH-389/chg-GH-389-contract.yaml -diff linguist-generated
+doc/planning/concepts/structured-change-artifacts/examples/large-GH-416/chg-GH-416-contract.yaml -diff linguist-generated
+
+# Deliberately NOT marked, and this file declares no pattern for them: the
+# capsule event log (`events.jsonl`), the open-items file
+# (`chg-*-open-items.yaml`) and the memory candidates (`candidates/`). The event
+# log and the open-items file are reviewed as they are, so they stay diffable,
+# and so do the specification, the test plan, the plan, the pm-notes ledger and
+# every hand-written file. There is no exception: only the three patterns above
+# collapse anything.
