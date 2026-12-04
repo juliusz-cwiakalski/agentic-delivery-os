@@ -1,0 +1,41 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04",
+  "cases": {
+    "proxy-preamble": {
+      "stdout": "HTTP/1.1 200 Connection established\n\nHTTP/2.0 201 Created\ncontent-type: application/json\n\n{\"id\":42}\n",
+      "expected": {
+        "status": 201,
+        "body": {
+          "id": 42
+        }
+      }
+    },
+    "status-shaped-body-line": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: application/json\n\n{\n  \"note\": \"HTTP/1.1 200 is a body line, not a status\"\n}\n",
+      "expected": {
+        "status": 200,
+        "body": {
+          "note": "HTTP/1.1 200 is a body line, not a status"
+        }
+      }
+    },
+    "unparsable": {
+      "stdout": "{\"ok\":true}\n",
+      "expected": null
+    },
+    "non-json-2xx": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\nnot json at all\n",
+      "expected": {
+        "status": 200,
+        "body": "not json at all"
+      }
+    },
+    "text-success": {
+      "stdout": "HTTP/2.0 200 OK\ncontent-type: text/plain\n\nTail line 1\nTail line 2\n",
+      "expected": {
+        "status": 200,
+        "body": "Tail line 1\nTail line 2"
+      }
+    }
+  }
+}

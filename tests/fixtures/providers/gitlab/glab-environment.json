@@ -1,0 +1,21 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04",
+  "baseUrl": "https://gitlab.example.com",
+  "hostname": "gitlab.example.com",
+  "token": "canary-gitlab-token",
+  "injected": {
+    "PATH": "/opt/example/bin",
+    "TMPDIR": "/opt/example-tmp"
+  },
+  "expected": {
+    "PATH": "/opt/example/bin",
+    "GITLAB_HOST": "gitlab.example.com",
+    "GLAB_CONFIG_DIR": "/opt/example-tmp/jaiship-glab-config",
+    "XDG_CONFIG_HOME": "/opt/example-tmp/jaiship-glab-config",
+    "XDG_STATE_HOME": "/opt/example-tmp/jaiship-glab-state",
+    "XDG_CACHE_HOME": "/opt/example-tmp/jaiship-glab-cache",
+    "GLAB_NO_PROMPT": "1",
+    "NO_COLOR": "1",
+    "GITLAB_TOKEN": "canary-gitlab-token"
+  }
+}

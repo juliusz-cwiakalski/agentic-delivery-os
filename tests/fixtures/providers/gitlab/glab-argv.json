@@ -1,0 +1,76 @@
+{
+  "provenance": "hand-authored-synthetic 2026-12-04",
+  "baseUrl": "https://gitlab.example.com",
+  "hostname": "gitlab.example.com",
+  "operations": [
+    {
+      "name": "read-delivery-request",
+      "request": {
+        "method": "GET",
+        "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "argv": [
+        "api",
+        "projects/project-placeholder/merge_requests/42",
+        "--method",
+        "GET",
+        "--hostname",
+        "gitlab.example.com",
+        "-i",
+        "--header",
+        "Accept: application/json"
+      ]
+    },
+    {
+      "name": "write-delivery-request-create",
+      "request": {
+        "method": "POST",
+        "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests",
+        "headers": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "body": "{\"title\":\"Crafted\"}"
+      },
+      "argv": [
+        "api",
+        "projects/project-placeholder/merge_requests",
+        "--method",
+        "POST",
+        "--hostname",
+        "gitlab.example.com",
+        "-i",
+        "--header",
+        "Accept: application/json",
+        "--header",
+        "Content-Type: application/json",
+        "--input",
+        "-"
+      ]
+    },
+    {
+      "name": "resolve-delivery-thread",
+      "request": {
+        "method": "PUT",
+        "url": "https://gitlab.example.com/api/v4/projects/project-placeholder/merge_requests/42/discussions/discussion-1?resolved=true",
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "argv": [
+        "api",
+        "projects/project-placeholder/merge_requests/42/discussions/discussion-1?resolved=true",
+        "--method",
+        "PUT",
+        "--hostname",
+        "gitlab.example.com",
+        "-i",
+        "--header",
+        "Accept: application/json"
+      ]
+    }
+  ]
+}

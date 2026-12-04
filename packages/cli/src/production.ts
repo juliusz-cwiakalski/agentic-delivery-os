@@ -114,6 +114,13 @@ import {
   OPENCODE_CAPABILITIES,
 } from "@delivery-os/adapters/harness";
 import { createHostSpawnRunner, createHostSpawnStarter } from "@delivery-os/adapters/host";
+import {
+  type GitlabChildRunner,
+  type GitlabTransportPolicy,
+  type GitlabTransportSelection,
+  probeGitlabCli,
+  resolveGitlabTransportSelection,
+} from "@delivery-os/adapters/gitlab";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -997,6 +1004,14 @@ export type ProductionCompositionFacts = {
    * probe and no selection value.
    */
   readonly githubTransportSelection?: GithubTransportSelection;
+  /**
+   * The composition-edge GitLab transport selection (TDR-0085). It is consumed
+   * only to render exactly one human diagnostic line when `prefer-cli`
+   * degraded; it is never persisted and adds no readable surface. An absent
+   * fact is the declared third state: the native-`fetch` transport serves with
+   * no probe and no selection value.
+   */
+  readonly gitlabTransportSelection?: GitlabTransportSelection;
   /**
    * The injected CLI child runner. Production omits it (the adapter's bounded
    * `execFile` default applies); tests inject a recording runner so composition
@@ -2178,6 +2193,40 @@ export const resolveCompositionTransportSelection = async (
   return resolveTransportSelection({ policy, probe });
 };
 
+/**
+ * The composition-edge GitLab transport facts (TDR-0085 DM-3).
+ *
+ * `hostname` is the declared CLI host identity, produced once at composition
+ * from the declared instance address so the transport never re-derives it.
+ */
+export type GitlabCompositionTransportFacts = {
+  readonly policy?: GitlabTransportPolicy;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly hostname: string;
+  readonly runner?: GitlabChildRunner;
+  readonly timeoutMs?: number;
+};
+
+/**
+ * Resolve the GitLab transport selection at the composition edge (async).
+ *
+ * `api-only` never probes; `prefer-cli` awaits exactly one bounded probe and
+ * degrades to the API transport with the probe refusal code.
+ */
+export const resolveGitlabCompositionTransportSelection = async (
+  facts: GitlabCompositionTransportFacts,
+): Promise<GitlabTransportSelection> => {
+  const policy = facts.policy ?? "prefer-cli";
+  if (policy === "api-only") return resolveGitlabTransportSelection({ policy });
+  const probe = await probeGitlabCli({
+    ...(facts.runner === undefined ? {} : { runner: facts.runner }),
+    environment: facts.environment,
+    hostname: facts.hostname,
+    ...(facts.timeoutMs === undefined ? {} : { timeoutMs: facts.timeoutMs }),
+  });
+  return resolveGitlabTransportSelection({ policy, probe });
+};
+
 /** One runner-log entry's date directory name (the runner writes `YYYY-MM-DD`). */
 const DATED_RUNNER_LOG_ENTRY = /^\d{4}-\d{2}-\d{2}$/u;
 
@@ -2533,6 +2582,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const selectionDegradation = facts.githubTransportSelection?.degradation;
     if (selectionDegradation !== undefined) {
       const selectionLine = `GitHub CLI transport unavailable (${selectionDegradation.code}); using the API transport.`;
+      compositionNotices.push(selectionLine);
+      invocation?.onCompositionNotice?.(selectionLine);
+    }
+    const gitlabSelectionDegradation = facts.gitlabTransportSelection?.degradation;
+    if (gitlabSelectionDegradation !== undefined) {
+      const selectionLine = `GitLab CLI transport unavailable (${gitlabSelectionDegradation.code}); using the API transport.`;
       compositionNotices.push(selectionLine);
       invocation?.onCompositionNotice?.(selectionLine);
     }

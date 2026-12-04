@@ -108,7 +108,14 @@ export type GitLabClient = {
   ) => Promise<ProviderWriteResult<DeliveryThread>>;
 };
 
-const nativeFetchTransport = (): ProviderTransport => ({
+/**
+ * The delivered native-`fetch` transport, exported additively (TDR-0085) so
+ * composition can choose it explicitly when the CLI transport is not selected,
+ * and so an embedder can construct it without ambient state. A body is JSON
+ * when it parses and otherwise the exact text it was, because the job-trace
+ * surface yields text.
+ */
+export const createGitLabNativeTransport = (): ProviderTransport => ({
   send: async (request) => {
     const response = await fetch(request.url, {
       method: request.method,
@@ -116,8 +123,14 @@ const nativeFetchTransport = (): ProviderTransport => ({
       ...(request.body === undefined ? {} : { body: request.body }),
       signal: AbortSignal.timeout(request.timeoutMs ?? CLOSEOUT_OPERATION_TIMEOUT_MS),
     });
-    const body: unknown = await response.json();
-    return { status: response.status, body };
+    const text = await response.text();
+    if (text.trim().length === 0) return { status: response.status, body: undefined };
+    try {
+      const body: unknown = JSON.parse(text);
+      return { status: response.status, body };
+    } catch {
+      return { status: response.status, body: text };
+    }
   },
 });
 
@@ -156,7 +169,7 @@ const commitIdentityOf = (body: unknown): string | undefined => {
 export const createGitLabClient = (options: GitLabClientOptions): GitLabClient => {
   const baseUrl = trimBaseUrl(options.instance.baseUrl);
   const project = encodeURIComponent(options.projectPath);
-  const transport = options.transport ?? nativeFetchTransport();
+  const transport = options.transport ?? createGitLabNativeTransport();
   const timeoutMs = options.timeoutMs ?? CLOSEOUT_OPERATION_TIMEOUT_MS;
   const context = { systemName: options.instance.instanceName };
 

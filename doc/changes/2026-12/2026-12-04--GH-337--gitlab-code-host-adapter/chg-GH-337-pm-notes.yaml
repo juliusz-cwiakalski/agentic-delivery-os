@@ -696,3 +696,34 @@ notes:
       delivery blocker.
     type: risk
     date: "2026-12-04"
+  - text: >-
+      Plan phase 1 complete at commit 19fc5aa813ac1070bf7d9690bbe1af45814e0e74
+      (the capability boundary, the three promoted write operations with their
+      client members, normalization, the parity column with the family
+      accounting / observation / adjudication data its gate reads, the
+      GitLab-supplied closeout runtime delegating the thread step, TDR-0085 and
+      the one minor changeset). Verify, every line run with the mandated
+      `TMPDIR=$PWD/tmp/tmpdir` prefix: changeset-precheck `satisfied` (1
+      changeset, five packages, minor, testkit absent); `pnpm typecheck` 0;
+      capabilities suites 20/20; the three new write suites 35/35; closeout
+      suites 42/42; tracker-taxonomy/family-classification/
+      conformance-family-accounting 62/62; parity-gate + wiring +
+      registration-participation + tracker-literal-scan 79/79; mock-conformance
+      + stateful-double + artifact + control-registration +
+      broken-adapter-control + conformance-coverage + fixture-sanitization
+      162/162; contract/structure group 59/59; closeout-contract +
+      error-table-sync 120/120; changeset/decision group 42/42;
+      new-code-naming 0 violations; `pnpm lint` 0 errors; `pnpm format:check` 0;
+      `git diff --check` clean. 621 tests, 0 failures. The reviewer census was
+      honoured: parityViolations and familyAccountingViolations report nothing
+      over the committed data in the same commit as the flip, and
+      `tests/structure/reference-behavior.test.ts` stayed inside its declared
+      T1 window (not run). Deliberate, recorded deviation from the plan's prose:
+      a draft create's read-back is asserted through the write's returned view
+      (which carries the optional title) while `readDeliveryRequest` keeps its
+      delivered key set until phase 3, where the read gains `title`; both
+      normalizations are one implementation with one option, and the trap
+      suite's key-set pin therefore stays green at this commit. No other
+      undeclared path changed.
+    type: info
+    date: "2026-12-04"

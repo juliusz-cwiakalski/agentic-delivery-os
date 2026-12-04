@@ -387,6 +387,7 @@
     "src/github/thread-discussion.ts",
     "src/github/workflow-map.ts",
     "src/gitlab/capabilities.ts",
+    "src/gitlab/cli-transport.ts",
     "src/gitlab/client.ts",
     "src/gitlab/index.ts",
     "src/gitlab/merge-status.ts",

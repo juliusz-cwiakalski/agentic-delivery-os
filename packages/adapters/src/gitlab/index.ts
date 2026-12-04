@@ -8,8 +8,28 @@
 export { GITLAB_ADAPTER_CONTRACT } from "./capabilities.js";
 export {
   createGitLabClient,
+  createGitLabNativeTransport,
   type GitLabClient,
   type GitLabClientOptions,
   type GitLabDeliveryRequestWriteInput,
   type GitLabResolveThreadInput,
 } from "./client.js";
+export {
+  createGitlabCliTransport,
+  GITLAB_CLI_MAX_OUTPUT_BYTES,
+  GITLAB_CLI_REFUSAL_CODES,
+  GITLAB_CLI_VERSION_WINDOW,
+  GITLAB_TRANSPORT_MATRIX,
+  GITLAB_TRANSPORT_POLICIES,
+  type GitlabChildRunner,
+  type GitlabChildRunnerResult,
+  type GitlabCliProbeResult,
+  type GitlabCliRefusalCode,
+  type GitlabCliTransportOptions,
+  type GitlabTransportPolicy,
+  type GitlabTransportPreference,
+  type GitlabTransportSelection,
+  probeGitlabCli,
+  resolveGitlabCliConfigDirectory,
+  resolveGitlabTransportSelection,
+} from "./cli-transport.js";
