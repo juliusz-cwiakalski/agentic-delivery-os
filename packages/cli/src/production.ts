@@ -112,7 +112,13 @@ import {
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
 } from "@delivery-os/adapters/harness";
-import { createHostSpawnRunner, createHostSpawnStarter } from "@delivery-os/adapters/host";
+import {
+  COMMAND_POLICY_DECLARATION_PATH,
+  createCommandPolicyRunner,
+  createHostSpawnRunner,
+  createHostSpawnStarter,
+  readCommandPolicyDeclaration,
+} from "@delivery-os/adapters/host";
 import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
@@ -169,7 +175,9 @@ import {
   type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  decideCommandPolicy,
   declaredBindingEntries,
+  deriveChangedLiterals,
   deriveLaneWorktreeEnvironment,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -221,6 +229,7 @@ import {
   orderProjectEntries,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
+  type PreflightRuntime,
   type ProjectsScopeFailure,
   parseCapsuleEvents,
   parseContractDocument,
@@ -301,6 +310,7 @@ import {
   type WorkspaceLocatedMember,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
+import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
@@ -420,7 +430,6 @@ import {
   VERIFY_GATES_CI_RUN_LIMIT,
   type WorkItem,
 } from "@delivery-os/core/contracts";
-import type { CapsuleProducerRequest } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
   nominateProviderProfile,
@@ -3283,7 +3292,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         worktreeRoot: cwd,
         pathExists: (path: string) => existsSync(join(cwd, path)),
         diff: undefined,
-        secretScan: (value: string) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+        secretScan: (value: string) =>
+          CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
         shippedGeneratedBy: [
           "contract set",
           "contract add",
@@ -3296,6 +3306,278 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       readHeadSha: () => commitRuntime.currentHead(),
       capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
+    };
+
+    /**
+     * The command policy's declaration, read at the MERGE BASE (GH-435 F-6,
+     * DM-6, AC-F6-1). The merge base is resolved once per composition and the
+     * declaration is read at that ref through the delivered git read, never from
+     * the working tree, so a change cannot widen its own allowlist. An
+     * unresolvable base, an absent declaration and an undeclared key all leave
+     * the allowlist empty, so nothing is silently permitted.
+     */
+    let commandPolicyAllowlist: Promise<readonly (readonly string[])[]> | undefined;
+    const mergeBaseOf = async (): Promise<string | undefined> => {
+      try {
+        return await gitBranches.mergeBase({ baseRef: CLOSEOUT_INTEGRATION_BASE });
+      } catch {
+        return undefined;
+      }
+    };
+    const readCommandAllowlist = (): Promise<readonly (readonly string[])[]> => {
+      commandPolicyAllowlist ??= (async () => {
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return [];
+        let text: string | undefined;
+        try {
+          text = await gitBranches.readCommittedBlobAt({
+            ref: mergeBase,
+            path: COMMAND_POLICY_DECLARATION_PATH,
+            maxBytes: 256 * 1024,
+          });
+        } catch {
+          text = undefined;
+        }
+        const declaration = readCommandPolicyDeclaration({
+          ref: mergeBase,
+          readBlob: () => text,
+          parse: (value) => {
+            const parsed = parseConfigYaml(value, "repository-committed", mergeBase);
+            return parsed.ok ? parsed.facts.values : {};
+          },
+        });
+        return declaration.ok ? declaration.allowlist : [];
+      })();
+      return commandPolicyAllowlist;
+    };
+
+    /**
+     * The gate names the CI configuration declares (GH-435 AC-F5-5): every job
+     * id and every job's display name, read from the one workflow path. An
+     * absent or unparseable workflow declares no gate, so a proof naming one is
+     * a miss rather than a silent pass.
+     */
+    let ciGateNamesCache: readonly string[] | undefined;
+    const ciGateNames = (): readonly string[] => {
+      if (ciGateNamesCache !== undefined) return ciGateNamesCache;
+      const names: string[] = [];
+      const file = join(cwd, ".github/workflows/ci.yml");
+      if (existsSync(file)) {
+        try {
+          const parsed = parseConfigYaml(
+            readFileSync(file, "utf8"),
+            "repository-committed",
+            "ci.yml",
+          );
+          const jobs = parsed.ok ? parsed.facts.values.jobs : undefined;
+          if (typeof jobs === "object" && jobs !== null && !Array.isArray(jobs)) {
+            for (const [id, job] of Object.entries(jobs as Record<string, unknown>)) {
+              names.push(id);
+              if (typeof job === "object" && job !== null && !Array.isArray(job)) {
+                const display = (job as { readonly name?: unknown }).name;
+                if (typeof display === "string") names.push(display);
+              }
+            }
+          }
+        } catch {
+          // An unreadable workflow declares no gate.
+        }
+      }
+      ciGateNamesCache = names;
+      return names;
+    };
+
+    /**
+     * The version resolver (GH-435 AC-F5-2): the one local source, the workspace
+     * manifests. A cited version resolves when a manifest declares it as a
+     * package version, a dependency, a dev dependency or an engine. No registry
+     * is invented and no network lookup occurs.
+     */
+    let declaredVersionsCache: readonly string[] | undefined;
+    const declaredVersions = (): readonly string[] => {
+      if (declaredVersionsCache !== undefined) return declaredVersionsCache;
+      const versions = new Set<string>();
+      const directories = [
+        cwd,
+        ...["core", "adapters", "cli", "mcp", "opencode", "testkit"].map((name) =>
+          join(cwd, "packages", name),
+        ),
+      ];
+      for (const directory of directories) {
+        const file = join(directory, "package.json");
+        if (!existsSync(file)) continue;
+        try {
+          const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+          if (typeof manifest.version === "string") versions.add(manifest.version);
+          for (const field of ["dependencies", "devDependencies", "engines"] as const) {
+            const record = manifest[field];
+            if (typeof record !== "object" || record === null) continue;
+            for (const value of Object.values(record as Record<string, unknown>)) {
+              if (typeof value === "string") versions.add(value.replace(/^[~^]/u, ""));
+            }
+          }
+        } catch {}
+      }
+      declaredVersionsCache = [...versions];
+      return declaredVersionsCache;
+    };
+
+    /** The four declared literal-search surfaces (GH-435 AC-F5-4). */
+    const LITERAL_SEARCH_ROOTS = [
+      { root: "packages", surface: "repository" as const },
+      { root: "scripts", surface: "repository" as const },
+      { root: "tools", surface: "repository" as const },
+      { root: "tests", surface: "tests" as const },
+      { root: ".github", surface: "ci" as const },
+      { root: "doc", surface: "documentation" as const },
+    ];
+    const LITERAL_SEARCH_FILE_CAP = 5000;
+    const LITERAL_SEARCH_BYTES_CAP = 256 * 1024;
+    /** The offline literal search: a bounded worktree walk, no git, no network. */
+    const searchLiteral = (
+      literal: string,
+    ): readonly {
+      literal: string;
+      path: string;
+      surface: "repository" | "tests" | "ci" | "documentation";
+    }[] => {
+      const occurrences: {
+        literal: string;
+        path: string;
+        surface: "repository" | "tests" | "ci" | "documentation";
+      }[] = [];
+      for (const { root, surface } of LITERAL_SEARCH_ROOTS) {
+        const base = join(cwd, root);
+        if (!existsSync(base)) continue;
+        const stack: string[] = [base];
+        let seen = 0;
+        while (stack.length > 0 && seen < LITERAL_SEARCH_FILE_CAP) {
+          const current = stack.pop();
+          if (current === undefined) break;
+          let entries: readonly {
+            readonly name: string;
+            isDirectory(): boolean;
+            isFile(): boolean;
+          }[];
+          try {
+            entries = readdirSync(current, { withFileTypes: true });
+          } catch {
+            continue;
+          }
+          for (const entry of entries) {
+            const path = join(current, entry.name);
+            if (entry.isDirectory()) {
+              if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") {
+                continue;
+              }
+              stack.push(path);
+              continue;
+            }
+            if (!entry.isFile()) continue;
+            seen += 1;
+            if (seen > LITERAL_SEARCH_FILE_CAP) break;
+            try {
+              const text = readFileSync(path, "utf8");
+              if (text.length > LITERAL_SEARCH_BYTES_CAP) continue;
+              if (!text.includes(literal)) continue;
+              occurrences.push({ literal, path: path.slice(cwd.length + 1), surface });
+            } catch {}
+          }
+        }
+      }
+      return occurrences;
+    };
+
+    /**
+     * The `preflight` composition (GH-435 F-5, AC-F5-1..AC-F5-8): the stored
+     * contract, the merge-base allowlist, the confined policy runner, the CI gate
+     * set, the workspace manifests and the offline literal search. Every fact is
+     * injected; the run makes no model, provider or network call.
+     */
+    const preflightRuntime: PreflightRuntime = {
+      read: (changeRef: string) => {
+        const located = contractStore.resolve(changeRef);
+        if (!located.ok) return { ok: false, reason: "missing" as const };
+        const text = contractStore.read(located.file);
+        return text === undefined
+          ? { ok: false, reason: "missing" as const }
+          : { ok: true, folder: located.folder, file: located.file, bytes: text };
+      },
+      yaml: { parse: (text: string) => contractYamlParse(text) },
+      worktreeRoot: cwd,
+      headSha: () => commitRuntime.currentHead(),
+      pathExists: (path: string) => existsSync(join(cwd, path)),
+      anchorResolves: (path: string, anchor: string) => {
+        let text: string;
+        try {
+          text = readFileSync(join(cwd, path), "utf8");
+        } catch {
+          return false;
+        }
+        const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+        return new RegExp(`\\b${escaped}\\b`, "u").test(text);
+      },
+      versionResolves: (version: string) => declaredVersions().includes(version),
+      runCommand: async (cited) => {
+        const allowlist = await readCommandAllowlist();
+        const runner = createCommandPolicyRunner({
+          decide: decideCommandPolicy,
+          spawn: harnessSpawnRunner,
+          environment: facts.environment,
+        });
+        const gateNames = ciGateNames();
+        const result = await runner.run({
+          argv: cited.argv,
+          cwd: cited.cwd,
+          origin: cited.origin,
+          allowlist,
+          worktreeRoot: cwd,
+          trackerHint: { gateNames, existingPath: (path) => existsSync(join(cwd, path)) },
+        });
+        return {
+          ran: result.denial === undefined,
+          ...(result.record.exitCode === undefined ? {} : { exitCode: result.record.exitCode }),
+          ...(result.stdout === undefined ? {} : { stdout: result.stdout }),
+          ...(result.stderr === undefined ? {} : { stderr: result.stderr }),
+          record: {
+            argv: result.record.argv,
+            cwd: result.record.cwd,
+            origin: result.record.origin ?? cited.origin,
+            outcome: result.record.outcome,
+            ...(result.record.exitCode === undefined ? {} : { exitCode: result.record.exitCode }),
+            result: result.record.result,
+            decisionId: result.record.decisionId,
+          },
+          ...(result.denial === undefined
+            ? {}
+            : {
+                denial: {
+                  reason: result.denial.reason,
+                  detail: result.denial.detail,
+                  decisionId: result.denial.decisionId,
+                },
+              }),
+        };
+      },
+      literals: async (changeRef: string) => {
+        const mergeBase = await mergeBaseOf();
+        const diff =
+          mergeBase === undefined
+            ? []
+            : ((await gitBranches.changedPathsSince({ ref: mergeBase })) ?? []);
+        const declared: string[] = [];
+        const stored = contractRead(changeRef);
+        for (const phase of stored.ok ? stored.document.work.phases : []) {
+          for (const entry of phase.paths) declared.push(entry.path);
+          for (const step of phase.steps) {
+            for (const entry of step.paths ?? []) declared.push(entry.path);
+          }
+        }
+        return deriveChangedLiterals({ declaredPaths: declared, diff });
+      },
+      searchLiteral,
+      gateNames: ciGateNames(),
+      typedBlock: { state: "absent", checks: [] },
     };
 
     const queueFacts = {
@@ -7986,6 +8268,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? {}
         : { priorConfigurationDirectoryName: priorNames.configDirectoryName }),
       lint: lintRuntime,
+      // GH-435 F-5: the preflight runs before any reader and again at admission;
+      // its one gate event is the delivered `verify` writer's append.
+      preflight: {
+        preflight: preflightRuntime,
+        readHeadSha: () => commitRuntime.currentHead(),
+        capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
+      },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
       phase: committedPhaseRuntime,
       commit: commitOptions,

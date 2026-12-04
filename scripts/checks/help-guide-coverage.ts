@@ -65,6 +65,8 @@ const pageFor = (command: string): string => {
   if (command === "decisions") return `${M6_PAGE_ROOT}/decisions.md`;
   // GH-435: the contract family documents itself in the same M6 root.
   if (command === "contract") return `${M6_PAGE_ROOT}/contract.md`;
+  // GH-435: the preflight documents itself in the same M6 root.
+  if (command === "preflight") return `${M6_PAGE_ROOT}/preflight.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

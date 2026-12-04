@@ -330,6 +330,11 @@ export {
   parseStepIdentifier,
 } from "./contract-identifiers.js";
 export {
+  decideLightCard,
+  type LightCardDecision,
+  type LightCardTicket,
+} from "./contract-light-card.js";
+export {
   type ContractScopeInput,
   type ContractScopePath,
   type ContractScopePhase,
@@ -884,6 +889,33 @@ export {
   pollIssued,
   pollSuccess,
 } from "./poll-policy.js";
+export {
+  citationParts,
+  deriveChangedLiterals,
+  PREFLIGHT_CHECK_IDS,
+  PREFLIGHT_CHECK_STATUSES,
+  PREFLIGHT_GATE_SET,
+  PREFLIGHT_LITERAL_SURFACES,
+  PREFLIGHT_MISS_CATEGORIES,
+  PREFLIGHT_MISS_CODES,
+  PREFLIGHT_TYPED_BLOCK_STATES,
+  type PreflightCheckId,
+  type PreflightCheckReport,
+  type PreflightCheckStatus,
+  type PreflightCommandRun,
+  type PreflightFileRead,
+  type PreflightLiteralOccurrence,
+  type PreflightLiteralSurface,
+  type PreflightMiss,
+  type PreflightMissCategory,
+  type PreflightOutcome,
+  type PreflightReport,
+  type PreflightRuntime,
+  type PreflightTypedBlockCheck,
+  type PreflightTypedBlockFacts,
+  type PreflightTypedBlockState,
+  runPreflight,
+} from "./preflight.js";
 export {
   createDeployGateState,
   deployEvidenceOf,

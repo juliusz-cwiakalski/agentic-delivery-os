@@ -8,11 +8,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { payloadFieldViolations } from "@delivery-os/core";
 import {
+  CAPSULE_EVENT_KINDS,
   CAPSULE_PAYLOAD_FIELDS,
   CAPSULE_WRITERS,
   CHANGE_CLASSIFIED_PAYLOAD_FIELDS,
   CONTRACT_WRITTEN_PAYLOAD_FIELDS,
 } from "@delivery-os/core/contracts";
+import { createHarness as createLintHarness } from "../fixtures/contract/lint/harness";
+import { createPreflightHarness } from "../fixtures/contract/preflight/harness";
 import {
   CONTRACT_V1,
   createHarness,
@@ -159,5 +162,83 @@ describe("TC-EVT-002 change.classified has one kind, one writer and two producer
     });
     expect(stale.ok).toBe(false);
     if (!stale.ok) expect(stale.code).toBe("change.generation.stale");
+  });
+});
+
+describe("TC-EVT-003 lint change and preflight record gate.outcome under the verify writer with the delivered payload and no new kind", () => {
+  test("lint change and preflight record gate.outcome under the verify writer with the delivered payload and no new kind", async () => {
+    // 1. A passing lint appends one gate.outcome under the verify writer.
+    const lintHarness = createLintHarness();
+    try {
+      const lintRun = await lintHarness.run(["change", "GH-901"]);
+      expect(lintRun.exitCode).toBe(0);
+      const lintGates = lintHarness
+        .events()
+        .filter((event) => event.kind === "gate.outcome" && event.writer === "verify");
+      expect(lintGates).toHaveLength(1);
+      expect(Object.keys(lintGates[0]?.payload ?? {}).sort()).toEqual([
+        "gateSet",
+        "gates",
+        "headSha",
+      ]);
+      expect(payloadFieldViolations("gate.outcome", lintGates[0]?.payload ?? {})).toEqual([]);
+    } finally {
+      lintHarness.dispose();
+    }
+
+    // 2. A passing preflight records the same writer and payload for its subject.
+    const preflightHarness = createPreflightHarness();
+    try {
+      const pass = await preflightHarness.run(["GH-902"]);
+      expect(pass.exitCode).toBe(0);
+      const gates = preflightHarness.events().filter((event) => event.kind === "gate.outcome");
+      expect(gates).toHaveLength(1);
+      expect(gates[0]?.writer).toBe("verify");
+      expect(Object.keys(gates[0]?.payload ?? {}).sort()).toEqual(["gateSet", "gates", "headSha"]);
+      expect(payloadFieldViolations("gate.outcome", gates[0]?.payload ?? {})).toEqual([]);
+
+      // 3. The append is non-gating and a capsule refusal is disclosed beside the
+      //    unchanged verdict.
+      const refusing = createPreflightHarness({ refuseCapsule: true });
+      try {
+        const refused = await refusing.run(["GH-902"]);
+        expect(refused.exitCode).toBe(0);
+        expect((refused.envelope?.data as Record<string, unknown>).verdict).toBe("pass");
+      } finally {
+        refusing.dispose();
+      }
+    } finally {
+      preflightHarness.dispose();
+    }
+
+    // 4. A preflight miss returns the deterministic mechanical RFIND- and stores
+    //    no finding.
+    const missing = createPreflightHarness({ pathExists: () => false });
+    try {
+      const miss = await missing.run(["GH-902"]);
+      expect(miss.exitCode).toBe(1);
+      expect(String((miss.envelope?.error as Record<string, unknown>).summary)).toMatch(
+        /finding RFIND-[0-9]{2}$/u,
+      );
+      expect(missing.folderFiles().filter((name) => /finding/iu.test(name))).toEqual([]);
+    } finally {
+      missing.dispose();
+    }
+
+    // 5. No kind, envelope version or alias is added: the delivered kind governs.
+    expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
+    expect(CAPSULE_EVENT_KINDS).not.toContain("gate.run");
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(13);
+
+    // 6. The preflight's own artifact write stays empty on a pass.
+    const clean = createPreflightHarness();
+    try {
+      const before = clean.contractBytes();
+      await clean.run(["GH-902"]);
+      expect(clean.contractBytes()).toBe(before);
+      expect(clean.folderFiles()).toEqual(["chg-GH-902-contract.yaml", "events.jsonl"]);
+    } finally {
+      clean.dispose();
+    }
   });
 });

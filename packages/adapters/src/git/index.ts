@@ -174,6 +174,31 @@ export type GitBranchSeam = {
     readonly expectedHead?: string;
   }) => Promise<GitMutationResult>;
   readonly isClean: () => Promise<boolean>;
+  /**
+   * The merge base of `HEAD` and one base ref (GH-435 F-6, DM-6): one bounded
+   * fixed-argv `git merge-base` read. An unsafe or unrelated base yields
+   * `undefined`, never a guessed commit.
+   */
+  readonly mergeBase: (input: { readonly baseRef: string }) => Promise<string | undefined>;
+  /**
+   * One bounded committed-blob read at one ref (GH-435 F-6, DM-6): a fixed-argv
+   * `git show <ref>:<path>` with a validated ref and path, so the command policy
+   * reads its declaration from the merge base and never from the working tree.
+   */
+  readonly readCommittedBlobAt: (input: {
+    readonly ref: string;
+    readonly path: string;
+    readonly maxBytes?: number;
+  }) => Promise<string | undefined>;
+  /**
+   * The working tree's changed paths since one ref (GH-435 AC-F5-4): one
+   * bounded fixed-argv `git diff --name-only` read, so the preflight's
+   * changed-literal set is derived from the change's own diff.
+   */
+  readonly changedPathsSince: (input: {
+    readonly ref: string;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
   readonly resolveRef: (input: { readonly ref: string }) => Promise<boolean>;
   readonly restoreCheckout: (input: { readonly baseRef: string }) => Promise<GitMutationResult>;
   readonly deleteBranch: (input: {
@@ -593,6 +618,40 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
     isClean: async () => {
       const output = await stdoutOrThrow(["status", "--porcelain"], "status");
       return output.trim().length === 0;
+    },
+    mergeBase: async (input) => {
+      if (!isSafeRef(input.baseRef)) return undefined;
+      const result = await git(["merge-base", "HEAD", input.baseRef]);
+      if (result.status !== 0) return undefined;
+      const sha = result.stdout.trim();
+      return /^[0-9a-f]{7,64}$/u.test(sha) ? sha : undefined;
+    },
+    changedPathsSince: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const result = await git(
+        ["diff", "--name-only", "--no-color", `${input.ref}...HEAD`],
+        input.maxBytes,
+      );
+      if (result.status !== 0) return undefined;
+      return result.stdout
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+    },
+    readCommittedBlobAt: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const path = input.path;
+      if (
+        path.length === 0 ||
+        path.startsWith("-") ||
+        path.includes(":") ||
+        path.includes("..") ||
+        path.includes("\\")
+      ) {
+        return undefined;
+      }
+      const result = await git(["show", `${input.ref}:${path}`], input.maxBytes);
+      return result.status === 0 ? result.stdout : undefined;
     },
     resolveRef: async (input) => {
       if (!isSafeRef(input.ref)) return false;

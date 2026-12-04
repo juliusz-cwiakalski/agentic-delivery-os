@@ -44,6 +44,9 @@ const GH408_CLAUSE =
 /** The GH-435 clause: the contract family, the thirty-fourth, before `sync`. */
 const GH435_CLAUSE =
   " Regenerated deliberately for GH-435: the help cell's Commands list gained the `contract` line immediately before `sync` (the thirty-five-family set; `contract` 34th, `sync` 35th and last), and every other cell is byte-unchanged.";
+/** The GH-435 preflight clause: the same family moved once more, 35 -> 36. */
+const GH435_PREFLIGHT_CLAUSE =
+  " Regenerated deliberately for GH-435's preflight as the thirty-fifth family: the help cell's Commands list gained the `preflight` line immediately before `sync` (the thirty-six-family set; `preflight` 35th, `sync` 36th and last), and every other cell is byte-unchanged.";
 /** The GH-434 clause: the typed working-state and decisions families. */
 const GH434_CLAUSE =
   " Regenerated deliberately for GH-434: the help cell's Commands list gained the `state` and `decisions` lines immediately before `sync` (the thirty-four-family set; `state` 32nd, `decisions` 33rd), and every other cell is byte-unchanged.";
@@ -202,6 +205,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const stateSummary = helpEntryFor(["state"])?.summary;
     const decisionsSummary = helpEntryFor(["decisions"])?.summary;
     const contractSummary = helpEntryFor(["contract"])?.summary;
+    const preflightSummary = helpEntryFor(["preflight"])?.summary;
     const syncSummary = helpEntryFor(["sync"])?.summary;
     for (const summary of [
       productsSummary,
@@ -212,27 +216,29 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       stateSummary,
       decisionsSummary,
       contractSummary,
+      preflightSummary,
       syncSummary,
     ]) {
       expect(summary).toBeDefined();
     }
     // The live product and clone lines sit immediately after supervise, ahead of
     // the unchanged install/loop/provider/push/sync tail.
-    expect(afterOther.at(-10)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
-    expect(afterOther.at(-9)).toBe(`  products  ${productsSummary ?? ""}`);
-    expect(afterOther.at(-8)).toBe(`  clones  ${clonesSummary ?? ""}`);
-    expect(afterOther.at(-7)).toBe(`  loop  ${loopSummary ?? ""}`);
-    expect(afterOther.at(-6)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-5)).toBe(`  push  ${pushSummary ?? ""}`);
-    expect(afterOther.at(-4)).toBe(`  state  ${stateSummary ?? ""}`);
-    expect(afterOther.at(-3)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
-    expect(afterOther.at(-2)).toBe(`  contract  ${contractSummary ?? ""}`);
+    expect(afterOther.at(-11)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
+    expect(afterOther.at(-10)).toBe(`  products  ${productsSummary ?? ""}`);
+    expect(afterOther.at(-9)).toBe(`  clones  ${clonesSummary ?? ""}`);
+    expect(afterOther.at(-8)).toBe(`  loop  ${loopSummary ?? ""}`);
+    expect(afterOther.at(-7)).toBe(`  provider  ${providerSummary ?? ""}`);
+    expect(afterOther.at(-6)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-5)).toBe(`  state  ${stateSummary ?? ""}`);
+    expect(afterOther.at(-4)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
+    expect(afterOther.at(-3)).toBe(`  contract  ${contractSummary ?? ""}`);
+    expect(afterOther.at(-2)).toBe(`  preflight  ${preflightSummary ?? ""}`);
     expect(afterOther.at(-1)).toBe(`  sync  ${syncSummary ?? ""}`);
     // Removing the two new lines yields exactly the pre-GH-408 set.
     const withoutNew = afterOther.filter(
       (row) => !row.startsWith("  products  ") && !row.startsWith("  clones  "),
     );
-    expect(withoutNew).toHaveLength(beforeOther.length + 7);
+    expect(withoutNew).toHaveLength(beforeOther.length + 8);
     // GH-434 phase 13 B8: the blockers row moved to the two-armed help, so the
     // expected pre-GH-408 set takes that one row from the live render.
     const liveBlockersRow = afterOther.find((row) => row.startsWith("  blockers  "));
@@ -247,18 +253,19 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       `  state  ${stateSummary ?? ""}`,
       `  decisions  ${decisionsSummary ?? ""}`,
       `  contract  ${contractSummary ?? ""}`,
+      `  preflight  ${preflightSummary ?? ""}`,
       `  sync  ${syncSummary ?? ""}`,
     ]);
     expect(beforeOther).toHaveLength(25);
     expect(loopOther).toHaveLength(26);
-    expect(afterOther).toHaveLength(34);
+    expect(afterOther).toHaveLength(35);
     expect(before.rows).toHaveLength(26);
-    expect(after.rows).toHaveLength(35);
+    expect(after.rows).toHaveLength(36);
   });
 
   test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434 and GH-435 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}`,
     );
   });
 

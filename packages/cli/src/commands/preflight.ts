@@ -1,0 +1,146 @@
+/**
+ * `preflight <ref>` (GH-435 F-5; AC-F5-1..AC-F5-8, AC-F11-2, AC-F12-1).
+ *
+ * A tool step that runs before any reader and again at admission: the ordered
+ * checks of the injected runtime, the run reported in full, the first miss as
+ * the classified failure carrying its deterministic mechanical `RFIND-`, and
+ * exactly one non-gating `gate.outcome` on either verdict under the delivered
+ * `verify` writer with the delivered `gateSet`/`headSha`/`gates` payload.
+ *
+ * The run writes no artifact byte. A capsule refusal is disclosed beside the
+ * unchanged verdict and never turns a pass into an artifact write.
+ */
+import {
+  capsuleDisclosureOf,
+  capsuleGateEventKey,
+  PREFLIGHT_GATE_SET,
+  type PreflightOutcome,
+  type PreflightReport,
+  type PreflightRuntime,
+  runPreflight,
+} from "@delivery-os/core";
+import type { BrandIdentity, CapsuleProducerPort } from "@delivery-os/core/contracts";
+import type { CommandDefinition } from "../index.js";
+import { renderPreflightText } from "../output/preflight-text.js";
+
+/** The runtime the command consumes: the preflight facts plus the gate writer. */
+export type PreflightCommandRuntime = {
+  /** The injected facts; absent refuses the command as unconfigured. */
+  readonly preflight?: PreflightRuntime;
+  /** The head SHA the `gate.outcome` records; absent appends no event. */
+  readonly readHeadSha?: () => Promise<string | undefined>;
+  /** The delivered capsule producer the non-gating `gate.outcome` appends through. */
+  readonly capsule?: CapsuleProducerPort;
+};
+
+const invocationError = (summary: string): { readonly error: Record<string, unknown> } => ({
+  error: { kind: "input", code: "input.value.rejected", summary },
+});
+
+/**
+ * Append the one non-gating `gate.outcome` this run records.
+ *
+ * The payload is the delivered key set — `gateSet`, `headSha`, `gates` — under
+ * the delivered `verify` writer. A refusal is disclosed as data; it never
+ * changes the verdict and never writes an artifact byte.
+ */
+const appendPreflightGate = async (
+  runtime: PreflightCommandRuntime,
+  changeRef: string,
+  report: PreflightReport,
+): Promise<
+  | {
+      readonly appended: boolean;
+      readonly eventKey: string;
+      readonly code?: string;
+      readonly retryable?: boolean;
+      readonly detail?: string;
+    }
+  | undefined
+> => {
+  if (runtime.capsule === undefined || runtime.readHeadSha === undefined) return undefined;
+  const headSha = (await runtime.readHeadSha()) ?? "";
+  if (headSha.length === 0) return undefined;
+  const eventKey = capsuleGateEventKey(PREFLIGHT_GATE_SET, headSha);
+  const gates = report.checks.map((check) => ({
+    gateId: check.id,
+    verdict: check.status,
+    reason: check.misses[0]?.code ?? (check.detail === undefined ? "clean" : "noted"),
+  }));
+  try {
+    return capsuleDisclosureOf(
+      runtime.capsule.append({
+        changeRef,
+        writer: "verify",
+        kind: "gate.outcome",
+        eventKey,
+        payload: { gateSet: PREFLIGHT_GATE_SET, headSha, gates },
+      }),
+      eventKey,
+    );
+  } catch {
+    return {
+      appended: false,
+      eventKey,
+      code: "capsule.append-failed",
+      detail: "the capsule append threw",
+    };
+  }
+};
+
+/** Run one preflight and shape its outcome as data or a classified failure. */
+const runTarget = async (
+  runtime: PreflightCommandRuntime,
+  changeRef: string,
+): Promise<
+  | { readonly ok: true; readonly data: Record<string, unknown> }
+  | { readonly ok: false; readonly error: Record<string, unknown> }
+> => {
+  if (runtime.preflight === undefined) {
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: "preflight.runtime.unconfigured",
+        summary: "the preflight runtime is not composed",
+      },
+    };
+  }
+  const outcome: PreflightOutcome = await runPreflight(runtime.preflight, changeRef);
+  const disclosure = await appendPreflightGate(runtime, changeRef, outcome.report);
+  const payload = {
+    ...outcome.report,
+    ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+  };
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      error: {
+        kind: "change",
+        code: outcome.code,
+        summary: [outcome.detail, `finding ${outcome.finding}`].join("; "),
+        field: outcome.field,
+        finding: outcome.finding,
+        ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
+        report: payload,
+      },
+    };
+  }
+  return { ok: true, data: payload };
+};
+
+export const createPreflightCommandDefinition = (
+  runtime: PreflightCommandRuntime,
+): CommandDefinition => ({
+  flags: [],
+  positionals: { max: 1 },
+  humanSuccess: true,
+  humanText: (data: unknown, _brand: BrandIdentity) => renderPreflightText(data),
+  handler: async ({ positionals }) => {
+    if (positionals.length !== 1) {
+      return invocationError("preflight requires exactly one change ref");
+    }
+    const result = await runTarget(runtime, positionals[0] as string);
+    return result.ok ? { data: result.data } : { error: result.error };
+  },
+});

@@ -49,6 +49,7 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "state",
   "decisions",
   "contract",
+  "preflight",
   "sync",
 ];
 

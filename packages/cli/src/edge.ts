@@ -164,6 +164,7 @@ import {
   decodeTelemetryStepFrame,
   defaultParkRecheckMs,
   deriveCapsuleEventKey,
+  deriveContractPlan,
   dispatchLogByteLength,
   emitProjectedPlan,
   emptyIngestTally,
@@ -198,7 +199,6 @@ import {
   planDispatchResume,
   planOriginOf,
   prioritizeQueueEntry,
-  deriveContractPlan,
   type QueueCiFact,
   type QueueCloseFact,
   type QueueDependencyRemovalResult,
@@ -610,6 +610,10 @@ import {
   type PhasePlanRead,
 } from "./commands/phase.js";
 import { createPlanCommandDefinition, type PlanCommandRuntime } from "./commands/plan.js";
+import {
+  createPreflightCommandDefinition,
+  type PreflightCommandRuntime,
+} from "./commands/preflight.js";
 import {
   createProductsCommandDefinition,
   type ProductsCommandRuntime,
@@ -4733,6 +4737,8 @@ export type ConfigProgramOptions = {
   readonly resolveBrand?: (input: ResolverInput) => Result<BrandIdentity, BrandingInputError>;
   readonly warn?: (message: string) => void;
   readonly lint?: LintCommandRuntime;
+  /** GH-435: the preflight that runs before any reader and again at admission. */
+  readonly preflight?: PreflightCommandRuntime;
   readonly plan?: PlanRuntimeOptions;
   readonly phase?: PhaseCommandRuntime;
   readonly commit?: CommitRuntimeOptions;
@@ -5617,6 +5623,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
         ? {}
         : { readPlan: planRuntime.readPlan, parseYaml: planRuntime.parseYaml }),
     });
+  }
+  if (options.preflight !== undefined) {
+    commands.preflight = createPreflightCommandDefinition(options.preflight);
   }
   if (options.plan !== undefined) {
     commands.plan = createPlanCommandDefinition(createPlanCommandRuntime(options.plan));

@@ -1482,7 +1482,15 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract show GH-435 --since-revision 4",
     ],
   ),
-  // GH-412: the lane's sync before the pull request is the thirty-fifth and last.
+  // GH-435: the preflight documents itself in the M6 root, before the tail.
+  m6PageEntry("preflight")(
+    ["preflight"],
+    "Check every citation, version, command, gate, changed literal and obligation before any reader",
+    ["<binary> preflight <ref>"],
+    [],
+    ["<binary> preflight GH-435", "<binary> preflight GH-435 --json"],
+  ),
+  // GH-412: the lane's sync before the pull request is the thirty-sixth and last.
   m4PageEntry("sync")(
     ["sync"],
     "Fetch the base once, test the lane's head, record the sync fact, and answer behind-ness and whether the lane consumed its merge",

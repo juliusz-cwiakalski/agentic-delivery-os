@@ -116,6 +116,8 @@ export type {
 export { createPhaseCommandDefinition } from "./phase.js";
 export type { PlanCommandRuntime } from "./plan.js";
 export { createPlanCommandDefinition } from "./plan.js";
+export type { PreflightCommandRuntime } from "./preflight.js";
+export { createPreflightCommandDefinition } from "./preflight.js";
 export {
   createProductsCommandDefinition,
   type ProductsCommandRuntime,

@@ -50,7 +50,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   "decisions",
   // GH-435 appends the contract family as the thirty-fourth, before the tail.
   "contract",
-  // GH-412 appends the lane's sync as the thirty-fifth and last.
+  // GH-435 appends the preflight as the thirty-fifth, before the tail.
+  "preflight",
+  // GH-412 appends the lane's sync as the thirty-sixth and last.
   "sync",
 ] as const;
 

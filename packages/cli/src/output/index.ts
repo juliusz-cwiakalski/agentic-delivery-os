@@ -34,6 +34,11 @@ export {
 export { renderLoopStartHuman, renderLoopStatusHuman } from "./loop-text.js";
 export { renderDryRunHuman, renderMergeHuman } from "./merge-text.js";
 export {
+  PREFLIGHT_MAX_HUMAN_BYTES,
+  PREFLIGHT_MAX_HUMAN_LINES,
+  renderPreflightText,
+} from "./preflight-text.js";
+export {
   daemonCell,
   isProjectGroupsListData,
   renderProjectGroupsText,

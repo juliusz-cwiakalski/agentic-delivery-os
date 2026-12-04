@@ -1922,6 +1922,19 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "mapLegacyChange",
     "runChangeMigrate",
   ],
+  "core/src/domain/contract-light-card.ts": ["decideLightCard"],
+  "core/src/domain/preflight.ts": [
+    "PREFLIGHT_CHECK_IDS",
+    "PREFLIGHT_CHECK_STATUSES",
+    "PREFLIGHT_GATE_SET",
+    "PREFLIGHT_LITERAL_SURFACES",
+    "PREFLIGHT_MISS_CATEGORIES",
+    "PREFLIGHT_MISS_CODES",
+    "PREFLIGHT_TYPED_BLOCK_STATES",
+    "citationParts",
+    "deriveChangedLiterals",
+    "runPreflight",
+  ],
   "core/src/domain/command-policy.ts": [
     "COMMAND_POLICY_DENIAL_CODE",
     "COMMAND_POLICY_EGRESS_PROGRAMS",
@@ -2839,6 +2852,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/brief.ts": ["createBriefCommandDefinition"],
   "cli/src/commands/lint.ts": ["createLintCommandDefinition"],
   "cli/src/commands/phase.ts": ["createPhaseCommandDefinition", "runPhaseCompleteForCommit"],
+  "cli/src/commands/preflight.ts": ["createPreflightCommandDefinition"],
+  "cli/src/output/preflight-text.ts": [
+    "PREFLIGHT_MAX_HUMAN_BYTES",
+    "PREFLIGHT_MAX_HUMAN_LINES",
+    "renderPreflightText",
+  ],
   "cli/src/commands/plan.ts": ["createPlanCommandDefinition"],
   "cli/src/commands/provider.ts": ["createProviderCommandDefinition"],
   "cli/src/commands/queue.ts": [
