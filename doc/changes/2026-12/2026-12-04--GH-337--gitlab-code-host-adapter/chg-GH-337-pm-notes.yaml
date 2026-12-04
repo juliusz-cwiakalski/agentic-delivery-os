@@ -844,3 +844,65 @@ notes:
       `git diff --check` clean; 405 tests across the phase, 0 failures.
     type: info
     date: "2026-12-04"
+  - text: >-
+      Plan phase 6 complete at commit efd06d466df710f06c1130d1fe3b31ed021060a8
+      (the structural gates over the delivered surface and the delivery-owned
+      documentation pins: ten doc-conformance rows, one per page spec Appendix A
+      names, each with SENTENCE-LEVEL stale phrases — never the bare
+      `adapter-not-implemented` literal, which survives wherever Jira's
+      `write-comment` is stated — and required phrases that are verbatim
+      obligations on the lifecycle's documentation phase; the required side is
+      asserted in the same scan, so phase 7 must land it; and the test plan's
+      section 10 execution log filled row by row from what actually ran). The
+      suite is the declared transient T2: it is red until the reconciliation and
+      was NOT run in this phase's boundary; its single failing case names
+      exactly the eleven stale clauses plus the ten missing required phrases, so
+      the window is bounded and the rows are non-vacuous. Verify with the
+      mandated `TMPDIR=$PWD/tmp/tmpdir` prefix: typecheck 0; provider-surface +
+      content-inventory + subpaths + port-contract-inventory 38/38;
+      `pnpm check:boundaries` clean (531 production files, five secret-read
+      entries, one `credential-material`); `bun test tests/boundaries` 157/157;
+      the secret-read script and both allowlist suites 39/39; the identifier
+      register 27 rows / 0 findings; the changeset precheck `satisfied`; the
+      additivity and decision suites 50/50 (the changeset-precheck suite needs
+      `--timeout 30000` on this host because a global `commit.gpgsign=true`
+      pushes its fixture commits past the 5 s default, where it is 13/13);
+      help-guide coverage green; error-table-sync + operation-count-pages +
+      help-guide-coverage 120/120; `pnpm lint` 0 errors; `pnpm format:check` 0;
+      `git diff --check` clean. The accepted minor about
+      `TC-GLB-GATE-003` step 4 is recorded here as the constraint required: no
+      delivered check performs a "credential as a literal fails naming its
+      location" mutation and `tests/checks/secret-read-boundary.test.ts` stays
+      an unedited control; the case's substantive property — no credential
+      material as a literal and no ambient material read — is proven by the
+      delivered live-tree scan and the tripwire/mutation controls, and no scope
+      was widened to invent the missing arm.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Plan phase 7 (finalize declaration) complete — declaration only, no file
+      authored by the delivery. The reconciliation input is declared: the ten
+      pages of spec Appendix A with what each must say, the PINNED anchors no
+      delivery phase may edit (the nine operation-count pin locations across
+      feature-provider-client-seeds.md lines 9/21/58/72/297,
+      doc/spec/nonfunctional.md 355/358 and
+      doc/overview/architecture-overview.md 107/127; the reference page's
+      transport-matrix, probe-code, hosts-table, isolation and evidence
+      constraints; and the corrected feature-closeout.md refused-thread arm at
+      :574), and the requirement that the pin map move with the pages in the same
+      lifecycle-phase-7 commit. Verdict evidence: `jaiship plan validate GH-337`
+      reads `valid` with `readyForDevelopment=true`; `jaiship lint plan GH-337`
+      reports zero errors; `jaiship plan diff GH-337 --against fc8cc96f0`
+      cannot read the repository diff in this worktree lane
+      (`input.value.rejected: repository diff for GH-337 could not be read`), so
+      the plan's declared mechanical fallback was applied: `git diff --name-only
+      fc8cc96f0` lists 81 changed paths, zero of them outside the seventy-six
+      declared files and folder scopes (the change folder's own artifacts are
+      the remainder). Changeset confirmation: exactly one added changeset,
+      `@delivery-os/{core,adapters,cli,mcp,opencode}` at `minor`, testkit absent,
+      `changeset-precheck` `satisfied`, no package version or lockfile edit.
+      TDR-0085 landed Proposed with `decision_date: null` in phase 1 and is
+      unedited since; its acceptance stays the owner's at the pull request. The
+      merge authority is the CEO's: this lane stops with the pull request open.
+    type: info
+    date: "2026-12-04"
