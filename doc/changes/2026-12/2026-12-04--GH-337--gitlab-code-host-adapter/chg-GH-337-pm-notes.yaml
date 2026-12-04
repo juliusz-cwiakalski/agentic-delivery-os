@@ -15,7 +15,7 @@ phases:
   delivery_planning: { started: null, completed: 2026-12-04T11:48:16.816Z }
   dor_check: { started: null, completed: 2026-12-04T12:21:19.179Z }
   delivery: { started: null, completed: 2026-12-04T16:36:17.796Z }
-  system_spec_update: { started: null, completed: 2026-12-04T14:11:34.834Z }
+  system_spec_update: { started: null, completed: 2026-12-04T16:47:41.880Z }
   review_fix: { started: null, completed: null }
   quality_gates: { started: null, completed: null }
   dod_check: { started: null, completed: null }
@@ -1241,5 +1241,27 @@ notes:
       degraded every request to the `api` fallback; the ceiling is now
       `1.999.99` and the committed capture sits inside the window. Nothing was
       pushed and no pull request was created.
+    type: info
+    date: "2026-12-04"
+  - text: >-
+      Phase-8 documentation verification (a targeted pass, not a re-sync): four
+      current-truth pages were corrected against the delivered source and the
+      rest verified accurate and left byte-unchanged.
+      feature-provider-client-seeds.md gained the scoped draft-marker rule
+      (three documented markers, stripped only when the provider asserts
+      `draft`), the thirteen documented job states, the
+      one-trace-address-per-job derivation from the job id, the job listing's
+      `per_page` and page-fullness rule, and the corrected 112-fixture count;
+      feature-closeout.md's GitLab codebase row no longer claims "no writes" and
+      cites the delivered thread-resolution and read-parity suites instead of a
+      nonexistent gitlab-closeout test; feature-adapter-conformance.md and
+      doc/overview/glossary.md were corrected in wording and in the two
+      transport-selection and confinement omissions. No pinned anchor moved, so
+      the pin map is untouched. Doc-sensitive census: reference-behavior +
+      doc-conformance + operation-count-pages + help-guide 95/95; the doc
+      distribution guard reports no drift over 96 in-scope docs; the
+      trap-catalog, family-accounting and parity-gate corroboration 79/79; the
+      changeset precheck 13/13 at the explicit budget. Residual documentation
+      gaps: none.
     type: info
     date: "2026-12-04"
