@@ -1032,3 +1032,59 @@ notes:
       on the committed tree."
     type: info
     date: "2026-12-04"
+  - text: "Plan phase 6 complete (delivery): commit
+      7859e4259704e2ab5f533555c3727e1f2e92b523. The earlier-shape migration
+      lands. packages/core/src/domain/change-migrate.ts converts one change in
+      flight from the earlier specification, test plan, plan and ledger onto one
+      contract through the delivered typed transaction (lock, idempotency
+      receipt, committed-blob comparison, whole-file validation, canonical bytes
+      through a same-directory temporary and rename, one `contract.written` with
+      throughCommand `state migrate`, stage-only-the-written plus the created
+      open-items file, the delivered commit primitive): every mapping entry is
+      verbatim, a declared renamed form of the same reference (a numeric phase id
+      becomes PH-01; a verify string becomes its argument vector) or a declared
+      default, no value changes, and a fact the contract cannot carry refuses the
+      whole conversion with change.migrate.loss naming the source and the fact
+      with zero bytes and no commit (a phase field, an unrecognised top-level
+      plan key, a shell string an argument vector cannot carry, a phase citing no
+      declared criterion, an unplaceable milestone, an unparseable source). A
+      second run is idempotent (the same mapping, zero bytes, no second commit)
+      and `--dry-run` prints the mapping and writes nothing. The recorded backup
+      SHA is the committed earlier-shape HEAD and the one conversion commit's
+      parent is that SHA, which is exactly what TC-MIGRATE-003's fixture records;
+      the earlier files stay where they are (DEC-20), and this change's own
+      folder is never converted. packages/cli/src/commands/state.ts carries the
+      additive `migrate <ref> [--dry-run]` verb beside the byte-unchanged
+      `repair` path, and the family-level `--dry-run` declaration is contained so
+      the delivered repair surface does not widen: `migrate` refuses `--file` and
+      `repair` refuses `--dry-run` as the delivered `fallback.invocation`.
+      packages/cli/src/production.ts composes the migrate runtime over the same
+      contract store, host-local lock, generation facts, capsule producer and
+      commit primitive as the typed write path, so there is no second write path;
+      the new core module reaches the CLI only through packages/core/src/index.ts
+      and the domain barrel. doc/planning/oss-tooling/milestones/m6/commands/
+      state.md documents the verb in place. Declared paths the plan listed that
+      needed no edit: packages/cli/src/edge.ts, because the family's handler is
+      already registered and the migrate seam joins the existing
+      StateCommandRuntime rather than a new runtime module. One new-code naming
+      finding, mine and closed: the first run of the whole battery failed
+      TC-NAMEFENCE-001/005 on the retired segment `project` in the new file's
+      export, so the projection function is named mapLegacyChange
+      (packages/core/src/domain/index.ts, packages/core/src/index.ts and the
+      content-inventory allowance follow); the battery's own case was the catch,
+      no delivered assertion moved and no baseline entry was added. Verify, every
+      declared line exit 0 on the committed tree: the migrate case 3/3 (31
+      expects), state-repair plus contract-compatibility 16/16 byte-unchanged,
+      help-guide-coverage all prompt-required commands covered, the whole
+      tests/behaviour tests/checks battery 11,079 pass / 4 skip / 0 fail across
+      11,083 tests in 1,368 files (1,480.10s), content-inventory 12/12, the whole
+      tests/structure suite 2,148 pass / 0 fail, typecheck, check:boundaries
+      (574 modules, 1,890 dependencies), git diff --check and plan validate
+      (verdict=valid, artifact yaml:chg-GH-435-plan.yaml, tier=full) clean. The
+      known environmental failure did not appear: the battery ran between about
+      10:57 and 11:22 UTC, outside both live provider peak windows (01:00-04:00Z
+      and 06:00-10:00Z with their 300s/600s grace), and
+      tests/behaviour/seat-binding-admission.test.ts TC-SEATB-ADMIT-001 passed
+      with 0 failures, so the time-of-day property is unchanged and not hidden."
+    type: info
+    date: "2026-12-04"
