@@ -30,7 +30,14 @@ type Provider = (typeof PROVIDERS)[number];
 
 const EXPECTED_SURFACE: Readonly<Record<Provider, readonly string[]>> = {
   jira: ["createJiraClient", "JIRA_ADAPTER_CONTRACT", "JiraClient", "JiraClientOptions"],
-  gitlab: ["createGitLabClient", "GITLAB_ADAPTER_CONTRACT", "GitLabClient", "GitLabClientOptions"],
+  gitlab: [
+    "createGitLabClient",
+    "GITLAB_ADAPTER_CONTRACT",
+    "GitLabClient",
+    "GitLabClientOptions",
+    "GitLabDeliveryRequestWriteInput",
+    "GitLabResolveThreadInput",
+  ],
   github: [
     "createGitHubClient",
     "createGithubCliTransport",

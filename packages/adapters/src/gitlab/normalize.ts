@@ -24,6 +24,92 @@ export type GitLabNormalizationContext = {
   readonly systemName: string;
 };
 
+/** Per-call normalization switches; the shape of the view never changes. */
+export type GitLabNormalizationOptions = {
+  /**
+   * Include the optional provider-asserted title. The delivery-request read
+   * gains it in phase 3 of GH-337; the content write's returned view carries it
+   * from the write that produced it.
+   */
+  readonly includeTitle?: boolean;
+};
+
+/**
+ * The declared draft convention, as data: a create marks a draft by prefixing
+ * the transmitted provider title, and the provider asserts the fact on the read
+ * as `draft`. The marker is adapter data and is stripped from the normalized
+ * title so it never looks like a crafted-title divergence (spec DEC-4).
+ */
+export const GITLAB_DRAFT_TITLE_PREFIX = "Draft: ";
+
+const DRAFT_MARKER = /^(?:draft|wip)\s*[:-]\s?/iu;
+const DRAFT_PAREN_MARKER = /^\(\s*draft\s*\)\s?/iu;
+
+/**
+ * Remove every declared draft marker from a provider-asserted title.
+ *
+ * Only the marker and at most the one separator space belong to it: the
+ * caller's crafted title is preserved exactly, including its own leading and
+ * trailing whitespace.
+ */
+export const stripDraftMarker = (title: string): string => {
+  let current = title;
+  for (;;) {
+    if (current.startsWith(GITLAB_DRAFT_TITLE_PREFIX)) {
+      current = current.slice(GITLAB_DRAFT_TITLE_PREFIX.length);
+      continue;
+    }
+    const marker = DRAFT_MARKER.exec(current) ?? DRAFT_PAREN_MARKER.exec(current);
+    if (marker === null) return current;
+    current = current.slice(marker[0].length);
+  }
+};
+
+const authorKindOf = (value: unknown): "human" | "non-human" | "unknown" | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (value.bot === true) return "non-human";
+  if (value.bot === false) return "human";
+  return undefined;
+};
+
+const authorLoginOf = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  return stringField(value, "username") ?? stringField(value, "login");
+};
+
+/**
+ * Normalize one provider discussion into a review thread.
+ *
+ * Only a discussion the provider marks resolvable is a review thread: a
+ * discussion with no resolvable note is `undefined`. `resolved` is the
+ * provider's verbatim fact, `commentCount` is the provider's note count, the
+ * root author's login and kind are populated when asserted, and the author
+ * association stays absent because the provider asserts none.
+ */
+export const normalizeDiscussionThread = (value: unknown): DeliveryThread | undefined => {
+  if (!isRecord(value)) return undefined;
+  const threadId = identityField(value, "id");
+  if (threadId === undefined) return undefined;
+  const notes = Array.isArray(value.notes) ? value.notes : undefined;
+  if (notes === undefined) return undefined;
+  const resolvable = notes.filter((note) => isRecord(note) && note.resolvable === true);
+  if (resolvable.length === 0) return undefined;
+  const resolved =
+    typeof value.resolved === "boolean"
+      ? value.resolved
+      : resolvable.every((note) => isRecord(note) && note.resolved === true);
+  const root = notes[0];
+  const authorLogin = authorLoginOf(isRecord(root) ? root.author : undefined);
+  const authorKind = authorKindOf(isRecord(root) ? root.author : undefined);
+  return {
+    threadId,
+    resolved,
+    commentCount: notes.length,
+    ...(authorLogin === undefined ? {} : { authorLogin }),
+    ...(authorKind === undefined ? {} : { authorKind }),
+  };
+};
+
 const JOB_STATES: Readonly<Record<string, PipelineJobState>> = {
   created: "queued",
   pending: "queued",
@@ -97,6 +183,7 @@ const traceFrom = (value: unknown): TraceEvidenceRef | undefined => {
 export const normalizeMergeRequest = (
   payload: unknown,
   context: GitLabNormalizationContext,
+  options: GitLabNormalizationOptions = {},
 ): ProviderReadResult<DeliveryRequest> => {
   if (!isRecord(payload)) return providerPayloadFailure("GitLab MR payload is not an object");
   const entityId = identityField(payload, "iid") ?? identityField(payload, "id");
@@ -133,6 +220,11 @@ export const normalizeMergeRequest = (
         return thread === undefined ? [] : [thread];
       })
     : [];
+  const rawTitle = stringField(payload, "title");
+  const title =
+    options.includeTitle === true && rawTitle !== undefined
+      ? stripDraftMarker(rawTitle)
+      : undefined;
 
   return {
     ok: true,
@@ -142,6 +234,7 @@ export const normalizeMergeRequest = (
       targetRef,
       reviewState: resolution.reviewState,
       threads,
+      ...(title === undefined ? {} : { title }),
       ...(headSha === undefined ? {} : { headSha }),
     },
   };

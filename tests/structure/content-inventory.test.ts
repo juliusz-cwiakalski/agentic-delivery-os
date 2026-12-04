@@ -3708,7 +3708,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createGitLabReviewStateResolver",
     "resolveGitLabReviewState",
   ],
-  "adapters/src/gitlab/normalize.ts": ["normalizeMergeRequest", "normalizePipelines"],
+  "adapters/src/gitlab/normalize.ts": [
+    "GITLAB_DRAFT_TITLE_PREFIX",
+    "normalizeDiscussionThread",
+    "normalizeMergeRequest",
+    "normalizePipelines",
+    "stripDraftMarker",
+  ],
   "adapters/src/jira/workflow-map.ts": [
     "JIRA_WORKFLOW_MAP",
     "nativeStatusForDeliveryState",

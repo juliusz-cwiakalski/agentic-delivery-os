@@ -4,7 +4,16 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 setDefaultTimeout(120_000);
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
-import { createCloseoutComposition, createConfigProgram } from "../../packages/cli/src/edge";
+import {
+  type CloseoutComposition,
+  createCloseoutCommandRuntime,
+  createCloseoutComposition,
+  createConfigProgram,
+} from "../../packages/cli/src/edge";
+import { createCloseoutCommandDefinition } from "../../packages/cli/src/commands/closeout";
+import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
+import { createGitLabClient } from "../../packages/adapters/src/gitlab/client";
+import type { ExternalSystemInstance } from "../../packages/core/src/contracts/index";
 import type { CliDependencies } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import { CLOSEOUT_INTEGRATION_BASE } from "../../packages/core/src/contracts/index";
@@ -25,13 +34,17 @@ import {
 import {
   CLOSEOUT_TIMESTAMP,
   makeFacts,
+  makeGit,
   makeMergedRequest,
   makeProvider,
   makeState,
   makeWorkItem,
   observed,
+  SYNTHETIC_BRAND,
   WORK_ITEM_REF,
 } from "../fixtures/closeout/harness";
+import { fixtureBrand } from "../fixtures/credentials/cases";
+import { createFixtureTransport } from "./providers/support";
 import { fakeInvalidPayload, fakeNotFound } from "../fixtures/closeout/read-observation";
 import { createTempRepo, type TempRepo } from "../fixtures/closeout/temp-git";
 import { makeIdentity, openStore, removeRoot } from "../fixtures/state/harness";
@@ -91,9 +104,19 @@ describe("TC-CLOSE-056 declared-gap transaction", () => {
     expect(data.steps.find((step) => step.stepId === "ticket-to-done")?.outcome).toBe(
       "skipped-gap",
     );
+    // The declaration now supports `resolve-delivery-thread`, so the thread step
+    // is composed instead of skipped; the remaining gaps still skip.
     expect(data.steps.find((step) => step.stepId === "comment-resolution")?.outcome).toBe(
+      "applied",
+    );
+    expect(data.steps.find((step) => step.stepId === "ticket-to-done")?.outcome).toBe(
       "skipped-gap",
     );
+    for (const stepId of ["lifecycle-label-sweep", "unassign", "owed-flip-sweep"]) {
+      expect(["skipped-gap", "skipped-noop"]).toContain(
+        data.steps.find((step) => step.stepId === stepId)?.outcome as string,
+      );
+    }
   });
 });
 
@@ -267,5 +290,202 @@ describe("TC-CLOSE-010/011 production composition over the real git seam", () =>
       repo.remove();
       removeRoot(stateRoot);
     }
+  });
+});
+
+// --- TC-GLB-THREAD-006: the flipped declaration's one delivered consumer -----
+
+const gitlabInstance: ExternalSystemInstance = {
+  instanceName: "gitlab",
+  systemKind: "vcs",
+  baseUrl: "https://gitlab.example.com",
+  authMethod: {
+    mechanism: "credential-reference",
+    reference: {
+      referenceName: "gitlab-read",
+      sourceKey: { style: "literal", name: "FIXTURE_GITLAB_TOKEN" },
+    },
+  },
+};
+
+const GITLAB_PROJECT = "group-placeholder/project-placeholder";
+const GITLAB_THREAD_ID = "PRRT_2";
+const gitlabDiscussionUrl = (): string =>
+  `https://gitlab.example.com/api/v4/projects/${encodeURIComponent(GITLAB_PROJECT)}/merge_requests/42/discussions/${GITLAB_THREAD_ID}?resolved=true`;
+
+const gitlabDiscussionBody = (): Record<string, unknown> => ({
+  id: GITLAB_THREAD_ID,
+  notes: [
+    {
+      id: 9001,
+      resolvable: true,
+      resolved: true,
+      author: { username: "dependabot-placeholder", bot: true },
+    },
+  ],
+});
+
+const gitlabFacts = () =>
+  makeFacts({
+    provider: { systemName: "gitlab", capabilities: GITLAB_CLOSEOUT_CAPABILITIES },
+    mergedRequest: observed(
+      makeMergedRequest({ identity: { systemName: "gitlab", entityId: "42" } }),
+    ),
+  });
+
+type GitlabCloseoutRun = {
+  readonly exitCode: number;
+  readonly envelope: Record<string, unknown>;
+  readonly requests: readonly { readonly method: string; readonly url: string }[];
+  readonly records: ReturnType<typeof makeState>["records"];
+};
+
+const runGitlabCloseout = async (input: {
+  readonly routes: readonly Parameters<typeof createFixtureTransport>[0][number][];
+  readonly apply: boolean;
+  readonly restoreCompositionRefusal?: boolean;
+}): Promise<GitlabCloseoutRun> => {
+  const stateRoot = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh337-thread-"));
+  try {
+    const identity = makeIdentity(stateRoot);
+    const { store } = openStore(identity);
+    const transport = createFixtureTransport(input.routes);
+    const client = createGitLabClient({
+      instance: gitlabInstance,
+      credentials: createEnvironmentCredentialPort({
+        environment: { FIXTURE_GITLAB_TOKEN: "canary-gitlab-token" },
+        brand: fixtureBrand,
+      }),
+      projectPath: GITLAB_PROJECT,
+      transport,
+    });
+    const produced = createCloseoutComposition({
+      workspaceId: "workspace-a",
+      provider: { kind: "gitlab", client },
+      git: makeGit().runtime,
+      store,
+      nowIso: () => CLOSEOUT_TIMESTAMP,
+      newFenceToken: () => "fence-gitlab-thread",
+    });
+    const providerRuntime =
+      input.restoreCompositionRefusal === true
+        ? {
+            ...produced.provider,
+            resolveDeliveryThread: async () => ({
+              ok: false as const,
+              code: "provider.payload.invalid",
+              detail: "GitLab has no delivery-thread surface",
+            }),
+          }
+        : produced.provider;
+    const state = makeState();
+    const facts = gitlabFacts();
+    const composition: CloseoutComposition = {
+      planFacts: async () => facts,
+      provider: providerRuntime,
+      git: makeGit().runtime,
+      state: state.runtime,
+      nowIso: () => CLOSEOUT_TIMESTAMP,
+      newFenceToken: () => "fence-gitlab-thread",
+      ...(facts.retro === undefined ? {} : { retro: facts.retro }),
+      ...(facts.sessions === undefined ? {} : { sessions: facts.sessions }),
+    };
+    const runtime = createCloseoutCommandRuntime(composition);
+    const deps: CliDependencies = {
+      brand: SYNTHETIC_BRAND,
+      clock: { now: () => 1 },
+      newRunId: () => "run-gitlab-thread",
+      secrets: [],
+      program: { commands: { closeout: createCloseoutCommandDefinition(runtime) } },
+    };
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const argv = input.apply
+      ? ["closeout", WORK_ITEM_REF, "--apply", "--json"]
+      : ["closeout", WORK_ITEM_REF, "--json"];
+    const exitCode = await runCli(argv, { stdout, stderr }, deps);
+    const text = stdout.value.trim();
+    const envelope: Record<string, unknown> =
+      text.length === 0 ? {} : (JSON.parse(text) as Record<string, unknown>);
+    return { exitCode, envelope, requests: transport.requests, records: state.records };
+  } finally {
+    removeRoot(stateRoot);
+  }
+};
+
+describe("TC-GLB-THREAD-006 the flipped declaration and its one delivered consumer agree", () => {
+  test("the plan composes the thread step and keeps the remaining gaps", async () => {
+    const run = await runGitlabCloseout({ routes: [], apply: false });
+    expect(run.exitCode).toBe(0);
+    const steps = closeoutData(run.envelope).steps;
+    expect(steps.find((step) => step.stepId === "comment-resolution")?.outcome).not.toBe(
+      "skipped-gap",
+    );
+    expect(steps.find((step) => step.stepId === "ticket-to-done")?.outcome).toBe("skipped-gap");
+    expect(run.requests).toEqual([]);
+  });
+
+  test("a successful application resolves through the adapter and keeps exit 0", async () => {
+    const run = await runGitlabCloseout({
+      routes: [{ url: gitlabDiscussionUrl(), method: "PUT", body: gitlabDiscussionBody() }],
+      apply: true,
+    });
+    expect(run.exitCode).toBe(0);
+    const resolutionWrites = run.requests.filter(
+      (request) => request.method === "PUT" && request.url === gitlabDiscussionUrl(),
+    );
+    expect(resolutionWrites).toHaveLength(1);
+    expect(
+      closeoutData(run.envelope).steps.find((step) => step.stepId === "comment-resolution")
+        ?.outcome,
+    ).toBe("applied");
+    for (const step of closeoutData(run.envelope).steps) {
+      expect(step.outcome).not.toBe("failed");
+    }
+  });
+
+  test("a provider refusal is a failed step at exit 2 carrying the provider's own code", async () => {
+    const run = await runGitlabCloseout({
+      routes: [
+        {
+          url: gitlabDiscussionUrl(),
+          method: "PUT",
+          status: 403,
+          body: { message: "forbidden" },
+        },
+      ],
+      apply: true,
+    });
+    expect(run.exitCode).toBe(2);
+    expect(errorOf(run.envelope).code).toBe("closeout.write.failed");
+    const failed = run.records.find(
+      (record) => record.operation === "resolve-delivery-thread" && record.outcome === "failed",
+    );
+    expect(failed).toBeDefined();
+    expect(failed?.reason).toBe("provider.payload.invalid");
+    expect(
+      run.requests.filter(
+        (request) => request.method === "PUT" && request.url === gitlabDiscussionUrl(),
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("a restored composition-invented refusal fails by name and reaches no adapter write", async () => {
+    const run = await runGitlabCloseout({
+      routes: [{ url: gitlabDiscussionUrl(), method: "PUT", body: gitlabDiscussionBody() }],
+      apply: true,
+      restoreCompositionRefusal: true,
+    });
+    expect(run.exitCode).not.toBe(0);
+    expect(errorOf(run.envelope).code).toBe("closeout.write.failed");
+    expect(
+      run.requests.filter(
+        (request) => request.method === "PUT" && request.url === gitlabDiscussionUrl(),
+      ),
+    ).toEqual([]);
+    const failed = run.records.find(
+      (record) => record.operation === "resolve-delivery-thread" && record.outcome === "failed",
+    );
+    expect(failed?.reason).toBe("provider.payload.invalid");
   });
 });

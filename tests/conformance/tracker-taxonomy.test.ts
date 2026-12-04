@@ -639,7 +639,7 @@ describe("TC-TAX-007 the workflow-state-mismatch posture", () => {
   test("GitLab is gap-backed on its own transition operation with the exact reason", () => {
     const cell = accounting.providers.gitlab?.["workflow-state-mismatch"];
     expect(cell?.posture).toBe("gap-backed");
-    expect(cell?.gapReason).toBe("adapter-not-implemented");
+    expect(cell?.gapReason).toBe("plan-restriction");
   });
 });
 

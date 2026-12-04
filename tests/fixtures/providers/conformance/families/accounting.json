@@ -70,7 +70,7 @@
       "workflow-state-mismatch": {
         "posture": "gap-backed",
         "operation": "transition-work-item",
-        "gapReason": "adapter-not-implemented"
+        "gapReason": "plan-restriction"
       },
       "pagination-truncation": {
         "posture": "recorded-difference",

@@ -640,3 +640,59 @@ notes:
       way to close the four remaining undeclared red windows.
     type: info
     date: "2026-12-04"
+  - text: >-
+      DoR iteration 3 verdict: READY (readiness-review/readiness-iter-3.md; 0
+      critical, 0 major, 4 minor, 5 nit, 6 info; all ten facets PASS). The gate
+      re-derived everything itself: it re-ran the phase-1 simulation over the
+      delivered gate modules (23 gate violations and 1 accounting violation
+      without the three data files, 0 and 0 with them), built an independent
+      import-and-read census over all 1,693 suites to test the two-transient
+      claim, diffed the ownership ledger mechanically, and confirmed the closeout
+      transaction in source. dor_check landed at commit fc342f9ed with the verdict
+      record committed; five of eleven phases are complete and delivery has not
+      started.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Correction, found by the iteration-3 gate and accepted: I had read issue
+      #337's body and #342's body but never #337's comments, and the owner's
+      2026-11-27 comment governs the very evidence boundary this change argues
+      about. It directs that the acceptance-criterion run "is shown on a neutral
+      test repository and is recorded on the pull request with no account
+      figures; the lane itself proves the behaviour with an injected transport".
+      That supports the lane's injected-transport proof but falsifies my earlier
+      recorded claim that the owner's material did not support the alternative.
+      The owner also recorded on 2026-12-04 that B8 #337 is the line-B lane beside
+      A5 #435 with a declared surface that edits none of the lifecycle core, and
+      that the CLI command registry and the code-host port may meet A5 and both
+      PMs resolve the overlap keeping both sides.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Evidence-boundary reconciliation now recorded on the ticket, so the pull
+      request cannot silently claim a run nobody performed: the lane's obligation
+      is met as the owner directed (the code-host lifecycle proven offline end to
+      end through the production clients against a stateful mock tenant, with zero
+      network calls and zero child processes, plus parity and conformance
+      evidence); the neutral-repository run cannot be performed by the lane because
+      no production composition constructs a GitLab client in this change; and the
+      pull request states that run as owed and to be recorded there by the owner
+      or the CEO. The split is now sourced to the owner's own direction rather than
+      to an inference, which is what the gate asked for.
+    type: decision
+    date: "2026-12-04"
+  - text: >-
+      Two iteration-3 minors accepted as non-blocking with their disposition
+      recorded rather than silently deferred: minor 1, the v1.3 amendment to
+      TC-GLB-GATE-003 step 4 demands a mutation (material inlined as a literal,
+      failing by name) that no delivered check performs, while the plan keeps that
+      suite an unedited control - the case's substantive property (no material as a
+      literal, no ambient read) is still asserted, and no acceptance criterion is
+      stranded, so the allowed resolution at delivery is to satisfy the arm through
+      the existing tripwire or mutation controls and record the deviation rather
+      than to widen the check's scope; and minor 4, the test plan's own register
+      still lags the plan on four declared updates plus the subpaths label and the
+      CONF-011 row, which is a documentation-drift item for phase 7 rather than a
+      delivery blocker.
+    type: risk
+    date: "2026-12-04"

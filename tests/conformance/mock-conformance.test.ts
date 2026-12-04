@@ -711,15 +711,16 @@ describe("TC-PARITY-004 the landing operation has a route and an expected projec
     expect(report.status).toBe("passed");
   });
 
-  test("GitLab and Jira skip the landing step with their declared gap reasons", async () => {
+  test("GitLab executes the landing and Jira skips it with its declared gap reason", async () => {
     const report = await runProduction("landing-gaps");
-    const reasonFor = (provider: string): string | null | undefined =>
+    const stepFor = (provider: string) =>
       report.steps.find(
         (step) =>
           step.provider === provider && step.stepId === "change-lifecycle.merge-delivery-request",
-      )?.skipReason;
-    expect(reasonFor("gitlab")).toBe("adapter-not-implemented");
-    expect(reasonFor("jira")).toBe("provider-unsupported");
+      );
+    expect(stepFor("gitlab")?.status).toBe("executed");
+    expect(stepFor("gitlab")?.skipReason).toBeNull();
+    expect(stepFor("jira")?.skipReason).toBe("provider-unsupported");
   });
 
   test("a corrupted landing projection fails naming the step", async () => {
@@ -891,12 +892,14 @@ describe("TC-PARITY-002 the carrier roundtrip is capability-absent for GitHub", 
       skipKind: "capability-absent",
       skipReason: "no-declared-carrier",
     });
-    for (const provider of ["gitlab", "jira"]) {
-      expect(carrierStepFor(report, provider)).toEqual({
-        skipKind: "declared-gap",
-        skipReason: "adapter-not-implemented",
-      });
-    }
+    expect(carrierStepFor(report, "gitlab")).toEqual({
+      skipKind: "declared-gap",
+      skipReason: "plan-restriction",
+    });
+    expect(carrierStepFor(report, "jira")).toEqual({
+      skipKind: "declared-gap",
+      skipReason: "adapter-not-implemented",
+    });
   });
 
   test("reclassifying the GitHub carrier skip as declared-gap fails the assertion", async () => {
@@ -1169,7 +1172,18 @@ describe("TC-CONF-008 GitLab operation matrix", () => {
 
     const report = await runSingle("gitlab", tenant, "gitlab-matrix");
     for (const step of report.steps.filter((entry) => entry.status === "skipped")) {
-      expect(step.skipReason).toBe("adapter-not-implemented");
+      expect(step.skipReason).toBe("plan-restriction");
+    }
+    for (const operation of [
+      "write-delivery-request",
+      "resolve-delivery-thread",
+      "merge-delivery-request",
+    ]) {
+      expect(
+        report.steps
+          .filter((step) => step.operation === operation)
+          .every((step) => step.status === "executed"),
+      ).toBe(true);
     }
     const workItemSteps = report.steps.filter((step) => step.operation === "read-work-item");
     expect(workItemSteps).toHaveLength(3);
@@ -1306,6 +1320,9 @@ describe("TC-CONF-012 comment provenance and shipped carrier skip", () => {
         // make the roundtrip `capability-absent`, never `declared-gap`.
         expect(step.skipKind).toBe("capability-absent");
         expect(step.skipReason).toBe("no-declared-carrier");
+      } else if (step.provider === "gitlab") {
+        expect(step.skipKind).toBe("declared-gap");
+        expect(step.skipReason).toBe("plan-restriction");
       } else {
         expect(step.skipKind).toBe("declared-gap");
         expect(step.skipReason).toBe("adapter-not-implemented");

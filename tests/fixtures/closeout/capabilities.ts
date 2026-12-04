@@ -32,14 +32,19 @@ export const JIRA_CLOSEOUT_CAPABILITIES: AdapterCapabilityDeclaration = {
 };
 
 export const GITLAB_CLOSEOUT_CAPABILITIES: AdapterCapabilityDeclaration = {
-  supportedOperations: ["read-delivery-request", "read-pipeline-run"],
+  supportedOperations: [
+    "read-delivery-request",
+    "write-delivery-request",
+    "read-pipeline-run",
+    "resolve-delivery-thread",
+    "merge-delivery-request",
+  ],
   declaredGaps: [
-    { operation: "read-work-item", reason: "adapter-not-implemented" },
-    { operation: "write-work-item", reason: "adapter-not-implemented" },
-    { operation: "transition-work-item", reason: "adapter-not-implemented" },
-    { operation: "write-comment", reason: "adapter-not-implemented" },
-    { operation: "write-delivery-request", reason: "adapter-not-implemented" },
-    { operation: "resolve-delivery-thread", reason: "adapter-not-implemented" },
+    { operation: "read-work-item", reason: "plan-restriction" },
+    { operation: "write-work-item", reason: "plan-restriction" },
+    { operation: "transition-work-item", reason: "plan-restriction" },
+    { operation: "write-comment", reason: "plan-restriction" },
+    { operation: "close-milestone", reason: "plan-restriction" },
   ],
   writableCarriers: [],
   readableCarriers: [],

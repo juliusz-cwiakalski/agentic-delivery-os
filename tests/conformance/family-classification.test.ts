@@ -258,7 +258,7 @@ describe("TC-TAX-013 family replay classification", () => {
     for (const entry of gapBacked) {
       expect(entry.cell.posture).toBe("gap-backed");
       expect(entry.cell.gapReason).toBe(
-        entry.provider === "jira" ? "provider-unsupported" : "adapter-not-implemented",
+        entry.provider === "jira" ? "provider-unsupported" : "plan-restriction",
       );
     }
   });
